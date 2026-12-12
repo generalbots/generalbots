@@ -367,6 +367,18 @@ pub(super) fn entries() -> Vec<AppDefinition> {
             keywords: "products catalog price",
             icon: "<path d=\"M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z\"/><polyline points=\"3.27 6.96 12 12.01 20.73 6.96\"/><line x1=\"12\" y1=\"22.08\" x2=\"12\" y2=\"12\"/>",
         }),
+        // #3321 — Vault credentials: metadata is searchable, secret values only
+        // live in HashiCorp Vault and every reveal is audited.
+        app(AppSpec {
+            id: "vault",
+            title: "Vault",
+            category: "business",
+            color: "#14b8a6",
+            url: "/suite/vault/vault.html",
+            description: "Team credentials with audited reveal, rotation and sharing.",
+            keywords: "vault credentials secrets passwords rotation audit",
+            icon: "<rect x=\"3\" y=\"11\" width=\"18\" height=\"11\" rx=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/>",
+        }),
         app(AppSpec {
             id: "tickets",
             title: "Tickets",

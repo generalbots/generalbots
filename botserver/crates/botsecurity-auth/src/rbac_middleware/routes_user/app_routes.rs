@@ -19,6 +19,13 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         // #1682 — lock/unlock a conversation behind a PIN.
         RoutePermission::new("/api/chat/history/**", "POST", ""),
 
+        // #3321 — Vault credentials. Authenticated users reach the handlers;
+        // ownership/share checks and the admin-only import are enforced there.
+        RoutePermission::new("/api/vault/**", "GET", ""),
+        RoutePermission::new("/api/vault/**", "POST", ""),
+        RoutePermission::new("/api/vault/**", "PUT", ""),
+        RoutePermission::new("/api/vault/**", "DELETE", ""),
+
         // i18n preference: the POST was in the public routes (GET only), so
         // setting a locale returned 403 for authenticated users (#2562).
         RoutePermission::new("/api/i18n/preference", "POST", ""),

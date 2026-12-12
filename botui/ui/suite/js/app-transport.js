@@ -24,6 +24,7 @@
     "xrm": "htmx-first",
     "billing": "htmx-first",
     "products": "htmx-first",
+    "vault": "htmx-first",
     "mail": "htmx-first"
   };
   window.GB_APP_TRANSPORT = Object.freeze(classifications);

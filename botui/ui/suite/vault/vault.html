@@ -1,0 +1,78 @@
+<link rel="stylesheet" href="/suite/css/palette-tokens.css" />
+<link rel="stylesheet" href="/suite/vault/vault.css" />
+<div class="gb-app vault-app" data-gb-app="vault">
+  <header class="vault-header">
+    <div class="vault-heading">
+      <p class="vault-eyebrow" data-i18n="vault-eyebrow">Credentials</p>
+      <h1 data-i18n="vault-title">Vault</h1>
+      <p class="vault-subtitle" data-i18n="vault-subtitle">Team logins and service credentials. Values stay in Vault; every reveal is audited.</p>
+    </div>
+    <div class="vault-header-actions">
+      <span class="vault-health" id="vault-health" role="status" aria-live="polite">
+        <span class="vault-health-dot" aria-hidden="true"></span>
+        <span id="vault-health-text" data-i18n="vault-health-checking">Checking Vault</span>
+      </span>
+      <button type="button" class="vault-btn vault-btn-ghost" id="vault-refresh" data-i18n="vault-refresh">Refresh</button>
+      <button type="button" class="vault-btn vault-btn-ghost" id="vault-import-open" data-admin-only data-i18n="vault-import">Import</button>
+      <button type="button" class="vault-btn vault-btn-primary" id="vault-new" data-i18n="vault-new">New credential</button>
+    </div>
+  </header>
+
+  <div class="vault-banner" id="vault-banner" role="alert" aria-live="assertive" hidden></div>
+
+  <div class="vault-toolbar" role="search">
+    <label class="vault-field vault-search">
+      <span class="vault-label" data-i18n="vault-search-label">Search</span>
+      <input type="search" id="vault-search" autocomplete="off"
+             data-i18n-placeholder="vault-search-placeholder"
+             data-i18n-aria-label="vault-search-label" />
+    </label>
+    <label class="vault-field">
+      <span class="vault-label" data-i18n="vault-filter-category">Category</span>
+      <select id="vault-category"></select>
+    </label>
+    <label class="vault-field">
+      <span class="vault-label" data-i18n="vault-filter-status">Status</span>
+      <select id="vault-status"></select>
+    </label>
+    <label class="vault-field">
+      <span class="vault-label" data-i18n="vault-filter-environment">Environment</span>
+      <select id="vault-environment"></select>
+    </label>
+  </div>
+
+  <main class="vault-main">
+    <div class="vault-table-wrap">
+      <table class="vault-table">
+        <thead>
+          <tr>
+            <th scope="col" data-i18n="vault-col-name">Name</th>
+            <th scope="col" data-i18n="vault-col-category">Category</th>
+            <th scope="col" data-i18n="vault-col-environment">Environment</th>
+            <th scope="col" data-i18n="vault-col-username">Username</th>
+            <th scope="col" data-i18n="vault-col-owner">Owner</th>
+            <th scope="col" data-i18n="vault-col-status">Status</th>
+            <th scope="col" data-i18n="vault-col-expiry">Expiry</th>
+            <th scope="col" data-i18n="vault-col-rotation">Last rotation</th>
+            <th scope="col" data-i18n="vault-col-version">Version</th>
+          </tr>
+        </thead>
+        <tbody id="vault-list-body"></tbody>
+      </table>
+      <p class="vault-empty" id="vault-empty" role="status" aria-live="polite" data-i18n="vault-empty" hidden>No credentials match these filters.</p>
+      <p class="vault-loading" id="vault-loading" role="status" aria-live="polite" data-i18n="vault-loading">Loading credentials…</p>
+    </div>
+    <aside class="vault-drawer" id="vault-drawer" aria-live="polite" hidden></aside>
+  </main>
+
+  <dialog class="vault-dialog" id="vault-dialog">
+    <form method="dialog" id="vault-dialog-form" class="vault-dialog-form"></form>
+  </dialog>
+
+  <div class="sr-only" id="vault-status" role="status" aria-live="polite" aria-atomic="true"></div>
+  <div class="sr-only" id="vault-alert" role="alert" aria-live="assertive" aria-atomic="true"></div>
+</div>
+<script src="/suite/vault/modules/01_state.js"></script>
+<script src="/suite/vault/modules/02_render.js"></script>
+<script src="/suite/vault/modules/03_events.js"></script>
+<script src="/suite/vault/modules/99_init.js"></script>

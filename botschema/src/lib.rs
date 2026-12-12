@@ -127,6 +127,10 @@ pub use self::database_manager::*;
 pub mod weba;
 pub use self::weba::*;
 
+// #3321 — Vault metadata, shares, audit events and step-up grants.
+pub mod vault;
+pub use self::vault::*;
+
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

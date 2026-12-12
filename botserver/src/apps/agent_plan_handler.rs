@@ -199,6 +199,8 @@ pub(super) fn is_app_compiled(id: &str) -> bool {
         "terminal" => cfg!(feature = "terminal") && cfg!(feature = "agent-vm"),
         "tickets" | "itsm" => cfg!(feature = "tickets"),
         "timeclock" => cfg!(feature = "timeclock"),
+        // #3321 — Vault has UI and routes in every build; no Cargo feature.
+        "vault" => true,
         "vibe" => cfg!(feature = "vibe"),
         "video" => cfg!(feature = "video"),
         "vision" => cfg!(feature = "vision"),

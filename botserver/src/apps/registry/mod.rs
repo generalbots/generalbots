@@ -300,6 +300,7 @@ mod launcher_split_guard_tests {
         "templates",
         "tickets",
         "timeclock",
+        "vault",
         "vibe",
         "video",
         "vision",

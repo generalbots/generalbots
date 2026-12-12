@@ -208,6 +208,23 @@ impl SecretsManager {
             .ok_or_else(|| anyhow!("Key '{}' not found in '{}'", key, path))
     }
 
+    /// Reads a secret straight from Vault with no cache and no environment
+    /// fallback. The Vault credentials app uses this for reveals so a rotated
+    /// value is served immediately and a disabled Vault fails closed.
+    pub async fn get_secret_uncached(&self, path: &str) -> Result<HashMap<String, String>> {
+        if !self.enabled {
+            return Err(anyhow!("Vault is not enabled"));
+        }
+
+        let client = self
+            .client
+            .as_ref()
+            .ok_or_else(|| anyhow!("No Vault client"))?;
+
+        let data: HashMap<String, String> = kv2::read(client.as_ref(), "secret", path).await?;
+        Ok(sanitize_field_values(path, data))
+    }
+
     /// Reads a secret strictly from Vault - never falls back to environment
     /// variables and never serves env-derived cache entries. Callers that
     /// must fail closed (e.g. integration connection envelopes) use this.

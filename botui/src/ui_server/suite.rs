@@ -8,9 +8,9 @@ use serde::Deserialize;
 use std::fs;
 
 use crate::shared::AppState;
+use crate::ui_server::constants::get_ui_root;
 #[cfg(feature = "embed-ui")]
 use crate::ui_server::constants::Assets;
-use crate::ui_server::constants::get_ui_root;
 use crate::ui_server::suite_ops::remove_section;
 
 /// Bot names are safe-to-embed identifiers: letters, digits, `-`, `_` and `.`,
@@ -166,6 +166,7 @@ pub async fn index(
         "designer",
         "vibe",
         "integrations",
+        "vault",
         "erp",
         "fraud",
         "attendant",
@@ -174,8 +175,8 @@ pub async fn index(
         "brazil",
         "browser",
         "campaigns",
-    "events",
-    "approvals",
+        "events",
+        "approvals",
         "compliance",
         "database",
         "desktop",
@@ -306,6 +307,7 @@ pub async fn index(
         "designer",
         "vibe",
         "integrations",
+        "vault",
         "erp",
         "fraud",
         "settings",
@@ -317,8 +319,8 @@ pub async fn index(
         "brazil",
         "browser",
         "campaigns",
-    "events",
-    "approvals",
+        "events",
+        "approvals",
         "compliance",
         "database",
         "desktop",
@@ -404,6 +406,7 @@ pub async fn index(
         "designer",
         "vibe",
         "integrations",
+        "vault",
         "erp",
         "fraud",
         "attendant",
@@ -412,8 +415,8 @@ pub async fn index(
         "brazil",
         "browser",
         "campaigns",
-    "events",
-    "approvals",
+        "events",
+        "approvals",
         "compliance",
         "database",
         "desktop",
@@ -756,16 +759,11 @@ pub async fn index(
                 let content_type = crate::ui_server::embedded_content_type(mime.as_ref());
                 // #3312 — a suite page served straight from the embedded tree
                 // still needs `window.GB_LOGIN_URL` for the session expiry.
-                let data =
-                    crate::ui_server::html_login_url::inject_for_content_type(
-                        mime.as_ref(),
-                        content.data.into_owned(),
-                    );
-                return (
-                    [(axum::http::header::CONTENT_TYPE, content_type)],
-                    data,
-                )
-                    .into_response();
+                let data = crate::ui_server::html_login_url::inject_for_content_type(
+                    mime.as_ref(),
+                    content.data.into_owned(),
+                );
+                return ([(axum::http::header::CONTENT_TYPE, content_type)], data).into_response();
             }
         }
 
@@ -774,17 +772,19 @@ pub async fn index(
             // #2904 — canonicalize and verify containment before serving.
             // `canonicalize` collapses `..` and resolves symlinks, so a link
             // inside the UI root that points outside is rejected here.
-            let safe_full_path =
-                match crate::ui_server::safe_path::resolve_static_path(&get_ui_root(), &full_path) {
-                    Some(path) => path,
-                    None => {
-                        warn!(
-                            "index: Static path outside UI root or missing: {} -> {:?}",
-                            path, full_path
-                        );
-                        return StatusCode::NOT_FOUND.into_response();
-                    }
-                };
+            let safe_full_path = match crate::ui_server::safe_path::resolve_static_path(
+                &get_ui_root(),
+                &full_path,
+            ) {
+                Some(path) => path,
+                None => {
+                    warn!(
+                        "index: Static path outside UI root or missing: {} -> {:?}",
+                        path, full_path
+                    );
+                    return StatusCode::NOT_FOUND.into_response();
+                }
+            };
 
             if let Ok(bytes) = tokio::fs::read(&safe_full_path).await {
                 let mime = mime_guess::from_path(&safe_full_path).first_or_octet_stream();
@@ -795,10 +795,8 @@ pub async fn index(
                 };
                 // #3312 — the login origin rides on every HTML page, never on
                 // a script, stylesheet or image.
-                let data = crate::ui_server::html_login_url::inject_for_content_type(
-                    mime.as_ref(),
-                    bytes,
-                );
+                let data =
+                    crate::ui_server::html_login_url::inject_for_content_type(mime.as_ref(), bytes);
                 return (StatusCode::OK, [("content-type", content_type)], data).into_response();
             }
             // Directory index: serve index.html for directories

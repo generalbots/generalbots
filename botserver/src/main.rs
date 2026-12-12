@@ -106,6 +106,11 @@ pub mod video;
 #[cfg(feature = "workspaces")]
 pub mod workspaces;
 pub mod apps;
+// #3321 — Vault credentials app (metadata in PostgreSQL, secrets in Vault KV).
+// The routes authenticate through botsecurity, so the module follows the
+// `security` feature like every other authenticated application.
+#[cfg(feature = "security")]
+pub mod vault;
 
 
 #[cfg(feature = "desktop")]

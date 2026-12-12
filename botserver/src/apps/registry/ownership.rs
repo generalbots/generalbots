@@ -124,6 +124,9 @@ pub const OWNERSHIP: &[(&str, &str, AppStatus)] = &[
     ("tickets", "business", AppStatus::Preview),
     ("timeclock", "office", AppStatus::Preview),
     ("timer", "desktop", AppStatus::Supported),
+    // #3321 — Vault credentials ship behind Preview on every server tier and
+    // stay hidden in gblite; the matrix is the single classification.
+    ("vault", "platform", AppStatus::Preview),
     ("vibe", "chat-ai", AppStatus::Preview),
     ("video", "chat-ai", AppStatus::Preview),
     ("vision", "chat-ai", AppStatus::Preview),

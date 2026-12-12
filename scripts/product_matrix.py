@@ -126,6 +126,7 @@ APP_FEATURES: dict[str, str | None] = {
     "timeclock": "timeclock",
     "translation": None,
     "timer": None,
+    "vault": None,
     "vibe": "vibe",
     "video": "video",
     "vision": "vision",

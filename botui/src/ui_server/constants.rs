@@ -87,6 +87,7 @@ pub const SUITE_DIRS: &[&str] = &[
     "handoff",
     "hr",
     "integrations",
+    "vault",
     "erp",
     "itsm",
     "kyc",
