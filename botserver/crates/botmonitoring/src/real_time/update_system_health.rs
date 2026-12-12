@@ -54,7 +54,7 @@ impl MetricsCollector {
             .broadcast_tx
             .send(MonitoringMessage::HealthUpdate { health })
         {
-            log::warn!("failed to broadcast health update: {e}");
+            log::trace!("no health subscriber: {e}");
         }
     }
 

@@ -74,10 +74,10 @@ pub async fn auth_middleware_with_providers(
     let path = request.uri().path().to_string();
     let method = request.method().clone();
 
-    info!("Processing {} {}", method, path);
+    debug!("Processing {} {}", method, path);
 
     if state.config.is_public_route(&method, &path) {
-        info!("Path is public/anonymous, skipping auth: {}", path);
+        debug!("Path is public/anonymous, skipping auth: {}", path);
         // Public/anonymous paths must still resolve a supplied Bearer token
         // so handlers (e.g. the bot access check) can tell real users apart
         // from anonymous callers. Fall back to the profile's anonymous/local
@@ -93,7 +93,7 @@ pub async fn auth_middleware_with_providers(
         {
             Ok(user) => user,
             Err(e) => {
-                info!(
+                debug!(
                     "Public path token resolution failed, using fallback identity: {:?}",
                     e
                 );
@@ -103,7 +103,7 @@ pub async fn auth_middleware_with_providers(
         request.extensions_mut().insert(user);
         request.extensions_mut().insert(PublicPathAllowed);
         let response = next.run(request).await;
-        info!("Public path response status: {}", response.status());
+        debug!("Public path response status: {}", response.status());
         return response;
     }
 
@@ -114,13 +114,13 @@ pub async fn auth_middleware_with_providers(
             .and_then(|v| v.to_str().ok())
             .unwrap_or("");
         if !supplied.is_empty() && botsecurity_core::constant_time::eq_str(supplied, expected) {
-            info!("Internal token accepted for {} {}", method, path);
+            debug!("Internal token accepted for {} {}", method, path);
             request
                 .extensions_mut()
                 .insert(AuthenticatedUser::service("internal"));
             request.extensions_mut().insert(PublicPathAllowed);
             let response = next.run(request).await;
-            info!("Internal path response status: {}", response.status());
+            debug!("Internal path response status: {}", response.status());
             return response;
         }
     }
@@ -133,7 +133,7 @@ pub async fn auth_middleware_with_providers(
 
     // Never log the raw header or any part of the bearer token. Log only a fixed
     // marker plus a non-reversible fingerprint (see `redact_auth_header`).
-    info!("Authorization header: {}", redact_auth_header(auth_header));
+    debug!("Authorization header: {}", redact_auth_header(auth_header));
 
     let extracted = ExtractedAuthData::from_request(&request, &state.config);
     if !extracted.has_credential() {
@@ -153,7 +153,7 @@ pub async fn auth_middleware_with_providers(
 
     match user {
         Ok(authenticated_user) => {
-            info!(
+            debug!(
                 "Success: user={} roles={:?}",
                 authenticated_user.username, authenticated_user.roles
             );
@@ -162,7 +162,7 @@ pub async fn auth_middleware_with_providers(
         }
         Err(e) => {
             if !state.config.require_auth {
-                info!(
+                debug!(
                     "Failed but not required, using local desktop identity: {:?}",
                     e
                 );
@@ -171,7 +171,7 @@ pub async fn auth_middleware_with_providers(
                     .insert(AuthenticatedUser::desktop_local());
                 return next.run(request).await;
             }
-            info!("Failed: {:?}", e);
+            debug!("Failed: {:?}", e);
             e.into_response()
         }
     }

@@ -57,7 +57,7 @@ impl MetricsCollector {
             if let Err(e) = self.broadcast_tx.send(MonitoringMessage::MetricUpdate {
                 metric: metric.clone(),
             }) {
-                log::warn!("failed to broadcast metric update: {e}");
+                log::trace!("no metric subscriber: {e}");
             }
         } else {
             let metric = Metric {
@@ -74,7 +74,7 @@ impl MetricsCollector {
             if let Err(e) = self.broadcast_tx.send(MonitoringMessage::MetricUpdate {
                 metric: metric.clone(),
             }) {
-                log::warn!("failed to broadcast metric update: {e}");
+                log::trace!("no metric subscriber: {e}");
             }
 
             metrics.insert(name.to_string(), metric);
@@ -169,7 +169,8 @@ impl MetricsCollector {
         let mut alerts = self.alerts.write().await;
 
         let existing = alerts.values().find(|a| {
-            a.rule_id == rule.id && matches!(a.status, AlertStatus::Firing | AlertStatus::Acknowledged)
+            a.rule_id == rule.id
+                && matches!(a.status, AlertStatus::Firing | AlertStatus::Acknowledged)
         });
 
         if existing.is_some() {
@@ -275,7 +276,8 @@ impl MetricsCollector {
 
     pub fn record_request(&self, latency_ms: u64, is_error: bool) {
         self.request_counter.fetch_add(1, Ordering::Relaxed);
-        self.total_latency_ms.fetch_add(latency_ms, Ordering::Relaxed);
+        self.total_latency_ms
+            .fetch_add(latency_ms, Ordering::Relaxed);
 
         if is_error {
             self.error_counter.fetch_add(1, Ordering::Relaxed);
