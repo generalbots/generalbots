@@ -44,7 +44,7 @@ on:
         type: string
         default: manual
       release_tag:
-        description: "Optional existing release tag to upload assets to (e.g. v7.0.36)"
+        description: "Product tag whose <tag>-mobile pre-release receives the assets (e.g. v7.0.36)"
         required: false
         type: string
         default: ""
@@ -377,9 +377,27 @@ jobs:
           set -euo pipefail
           test -d dist
           find dist -maxdepth 1 -type f -name 'generalbots-*' -print
-          # A single checksum file for the mobile set, next to the primary
-          # SHA256SUMS the release publish job generated for the desktop assets.
+          # A single checksum file for the mobile set.
           (cd dist && find . -maxdepth 1 -type f -name 'generalbots-*' -printf '%f\n' | sort | while IFS= read -r asset; do sha256sum "$asset"; done > SHA256SUMS-mobile)
           (cd dist && sha256sum -c SHA256SUMS-mobile)
-          gh release upload "$RELEASE_TAG" dist/* --clobber
-          gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' | sort
+          # Product releases are immutable after publication, so mobile files
+          # live in a `<tag>-mobile` pre-release. The downloads page resolves
+          # `.apk`/`.aab`/`.ipa` assets from those releases without making them
+          # the primary catalog release.
+          MOBILE_TAG="${RELEASE_TAG}-mobile"
+          if gh release view "$MOBILE_TAG" >/dev/null 2>&1; then
+            gh release upload "$MOBILE_TAG" dist/* --clobber
+          else
+            gh release create "$MOBILE_TAG" \
+              --prerelease \
+              --latest=false \
+              --title "${RELEASE_TAG} mobile builds (APK + IPA)" \
+              --notes "Mobile thin-client builds for ${RELEASE_TAG}. The product release is immutable, so these files are published separately.
+
+          - Android: \`generalbots-*-android.apk\` (debug-signed) and \`.aab\`.
+          - iOS: \`generalbots-*-ios.ipa\` (unsigned; sign it with Xcode, Sideloadly or AltStore before installing).
+
+          Verify with \`sha256sum -c SHA256SUMS-mobile\`." \
+              dist/*
+          fi
+          gh release view "$MOBILE_TAG" --json assets --jq '.assets[].name' | sort

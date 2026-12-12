@@ -2261,12 +2261,12 @@ jobs:
             - macOS: `generalbots-<version>-macos-<arch>.dmg` and
               `.app.zip` (unsigned; arm64 or x86_64 depending on the runner
               GitHub assigns, the name says which).
-            - iOS and Android thin clients: `generalbots-<version>-ios.ipa`
-              (unsigned; sign it with Xcode, Sideloadly or AltStore),
-              `generalbots-<version>-android.apk` (debug-signed) and
-              `.aab`, plus `SHA256SUMS-mobile`. These are attached by the
-              `Mobile artifacts` workflow right after this release is created,
-              built against the configured `MOBILE_SERVER_URL` origin.
+            - iOS and Android thin clients:
+              `generalbots-<version>-ios.ipa` (unsigned; sign it with Xcode,
+              Sideloadly or AltStore), `generalbots-<version>-android.apk`
+              (debug-signed) and `.aab`, plus `SHA256SUMS-mobile`. Product
+              releases are immutable, so these files are published in a
+              `<version>-mobile` pre-release and linked from the downloads page.
             - General Bots OS: `generalbots-os.iso.zst.NN.part` (reassemble
               with `cat generalbots-os.iso.zst.*.part > generalbots-os.iso.zst`,
               then `zstd -d generalbots-os.iso.zst -o generalbots-os.iso`),
