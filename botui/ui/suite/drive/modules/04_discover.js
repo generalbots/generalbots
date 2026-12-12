@@ -15,16 +15,6 @@ async function probeLayout(bucket, path) {
 
 async function discoverBuckets() {
     try {
-        if (window.__BOT_IS_PUBLIC__ && !currentBucket && !bucketLayoutResolved) {
-            bucketLayoutResolved = true;
-            var localBot = window.__INITIAL_BOT_NAME__ || "default";
-            currentBucket = localBot + ".gbai";
-            currentGborgBucket = null;
-            currentGborgBranch = localBot;
-            retryCount = 0;
-            return;
-        }
-
         if (userInfo && userInfo.bucket) {
             var bucketName = userInfo.bucket;
             currentBucket = bucketName;
