@@ -37,10 +37,17 @@ impl std::fmt::Debug for SecretsManager {
 
 impl SecretsManager {
     pub fn from_env() -> Result<Self> {
-        let addr = env::var("VAULT_ADDR").unwrap_or_else(|e| {
-            warn!("VAULT_ADDR unavailable ({e}); Vault stays disabled");
-            String::new()
-        });
+        let addr = match env::var("VAULT_ADDR") {
+            Ok(value) if !value.trim().is_empty() => value,
+            _ => {
+                // #3321 — the server stack reaches Vault through the local
+                // listener even when VAULT_ADDR was not copied into the
+                // process environment. The CSRF/DB paths already use this
+                // fallback; the manager must agree or the Vault app looks
+                // disabled while the probe reports healthy.
+                crate::vault_addr::local_vault_addr().to_string()
+            }
+        };
         let token = crate::token_source::vault_token().unwrap_or_else(|| {
             warn!("Neither VAULT_TOKEN nor VAULT_TOKEN_FILE gives a token; Vault stays disabled");
             String::new()
