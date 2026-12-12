@@ -51,7 +51,10 @@ fn empty_secret_fields_are_omitted() {
     let fields = filled.to_fields().unwrap_or_default();
     assert!(!fields.is_empty(), "filled fields should not be empty");
     assert_eq!(fields.get("username").map(String::as_str), Some("User One"));
-    assert_eq!(fields.get("api_key").map(String::as_str), Some("synthetic-key"));
+    assert_eq!(
+        fields.get("api_key").map(String::as_str),
+        Some("synthetic-key")
+    );
     assert!(!fields.contains_key("notes"));
 }
 
@@ -75,6 +78,60 @@ fn metadata_and_tags_are_normalized() {
         normalize_tags(Some(vec![" one ".into(), "".into(), "two".into()])),
         vec![Some("one".to_string()), Some("two".to_string())]
     );
-    assert_eq!(normalize_optional(Some(" x ".to_string())), Some("x".to_string()));
+    assert_eq!(
+        normalize_optional(Some(" x ".to_string())),
+        Some("x".to_string())
+    );
     assert_eq!(normalize_optional(Some(" ".into())), None);
+}
+
+fn sample_item(owner: Uuid) -> super::models::VaultItem {
+    super::models::VaultItem {
+        id: Uuid::from_u128(9),
+        org_id: Uuid::from_u128(1),
+        branch_id: None,
+        owner_user_id: owner,
+        owner_username: "owner".into(),
+        name: "Sample".into(),
+        category: "app".into(),
+        environment: "prod".into(),
+        username: None,
+        url: None,
+        notes: None,
+        status: "active".into(),
+        expires_at: None,
+        last_rotated_at: None,
+        credential_version: 1,
+        tags: None,
+        metadata: json!({}),
+        vault_path: "gbo/credentials/sample".into(),
+        secret_present: true,
+        created_at: chrono::Utc::now(),
+        updated_at: chrono::Utc::now(),
+    }
+}
+
+#[test]
+fn owner_share_and_admin_are_separate_permissions() {
+    use botsecurity::auth::{AuthenticatedUser, Role};
+
+    let owner = AuthenticatedUser::new(Uuid::from_u128(10), "owner".into());
+    let mut other = AuthenticatedUser::new(Uuid::from_u128(11), "other".into());
+    let item = sample_item(owner.user_id);
+
+    let own = super::acl::evaluate(&item, &owner, None);
+    assert!(own.can_view && own.can_reveal && own.can_manage);
+
+    let viewer = super::acl::evaluate(&item, &other, Some("viewer"));
+    assert!(viewer.can_view && !viewer.can_reveal && !viewer.can_manage);
+
+    let revealer = super::acl::evaluate(&item, &other, Some("revealer"));
+    assert!(revealer.can_view && revealer.can_reveal && !revealer.can_manage);
+
+    let stranger = super::acl::evaluate(&item, &other, None);
+    assert!(!stranger.can_view && !stranger.can_reveal && !stranger.can_manage);
+
+    other.roles.push(Role::Admin);
+    let admin = super::acl::evaluate(&item, &other, None);
+    assert!(admin.can_view && admin.can_reveal && admin.can_manage);
 }
