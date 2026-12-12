@@ -26,7 +26,7 @@ serde_json = { workspace = true }
 chrono = { workspace = true, features = ["serde"] }
 uuid = { workspace = true, features = ["v4", "serde"] }
 reqwest = { workspace = true, features = ["json"] }
-tokio = { workspace = true, features = ["sync"] }
+tokio = { workspace = true, features = ["sync", "rt"] }
 log = { workspace = true }
 thiserror = { workspace = true }
 anyhow = { workspace = true }

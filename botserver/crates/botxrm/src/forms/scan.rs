@@ -319,6 +319,49 @@ fn private_host(host: &str) -> bool {
     false
 }
 
+fn bound_body(body: String) -> String {
+    if body.len() <= 2_000_000 {
+        return body;
+    }
+    let mut cut = 2_000_000;
+    while cut > 0 && !body.is_char_boundary(cut) {
+        cut -= 1;
+    }
+    body[..cut].to_string()
+}
+
+/// Fallback for servers whose compressed body reqwest cannot decode.
+async fn curl_html(url: &str) -> Result<String, String> {
+    let url = url.to_string();
+    tokio::task::spawn_blocking(move || {
+        let output = std::process::Command::new("curl")
+            .args([
+                "-sS",
+                "-L",
+                "--max-time",
+                "20",
+                "--max-filesize",
+                "2000000",
+                "-A",
+                "GeneralBots-XRM/1.0 (form scan)",
+                "--proto",
+                "=http,https",
+                url.as_str(),
+            ])
+            .output()
+            .map_err(|_| "could not fetch URL".to_string())?;
+        if !output.status.success() {
+            log::warn!("XRM form curl fallback failed: {:?}", output.status);
+            return Err("could not fetch URL".to_string());
+        }
+        Ok(bound_body(
+            String::from_utf8_lossy(&output.stdout).to_string(),
+        ))
+    })
+    .await
+    .map_err(|_| "could not fetch URL".to_string())?
+}
+
 /// Fetch a URL for scanning. Only public HTTP(S) hosts; bounded time and size.
 pub async fn fetch_html(url: &str) -> Result<String, String> {
     let parsed = reqwest::Url::parse(url).map_err(|_| "invalid URL".to_string())?;
@@ -358,7 +401,7 @@ pub async fn fetch_html(url: &str) -> Result<String, String> {
             Err(error) => {
                 log::warn!("XRM form fetch failed (attempt {attempt}): {error:?}");
                 if attempt >= 3 {
-                    return Err("could not fetch URL".to_string());
+                    return curl_html(url).await;
                 }
                 tokio::time::sleep(std::time::Duration::from_millis(300 * u64::from(attempt)))
                     .await;
@@ -371,16 +414,12 @@ pub async fn fetch_html(url: &str) -> Result<String, String> {
     if response.content_length().unwrap_or(0) > 2_000_000 {
         return Err("page is too large to scan".to_string());
     }
-    let body = response
-        .text()
-        .await
-        .map_err(|_| "could not read page body".to_string())?;
-    if body.len() > 2_000_000 {
-        let mut cut = 2_000_000;
-        while cut > 0 && !body.is_char_boundary(cut) {
-            cut -= 1;
+    let body = match response.text().await {
+        Ok(body) => body,
+        Err(error) => {
+            log::warn!("XRM form body read failed: {error}; using curl fallback");
+            return curl_html(url).await;
         }
-        return Ok(body[..cut].to_string());
-    }
-    Ok(body)
+    };
+    Ok(bound_body(body))
 }
