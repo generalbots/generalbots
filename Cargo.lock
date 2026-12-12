@@ -1850,31 +1850,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "botxrm"
-version = "7.1.2"
-dependencies = [
- "anyhow",
- "axum 0.7.9",
- "bigdecimal",
- "botlib",
- "botschema",
- "botsecurity-auth",
- "botsecurity-core",
- "chrono",
- "csv",
- "diesel",
- "diesel_migrations",
- "log",
- "reqwest 0.12.28",
- "serde",
- "serde_json",
- "serde_urlencoded",
- "thiserror 2.0.21",
- "tokio",
- "uuid",
-]
-
-[[package]]
 name = "botcore"
 version = "7.1.2"
 dependencies = [
@@ -3366,7 +3341,6 @@ dependencies = [
  "botcompliance",
  "botconnectors",
  "botconsent",
- "botxrm",
  "botcore",
  "botcorebot",
  "botcoredirectory",
@@ -3450,6 +3424,7 @@ dependencies = [
  "botweba",
  "botwhatsapp",
  "botworkspaces",
+ "botxrm",
  "calamine",
  "chrono",
  "color-eyre",
@@ -3920,7 +3895,6 @@ dependencies = [
  "axum 0.7.9",
  "base64 0.23.1",
  "botautotask",
- "botxrm",
  "botcore",
  "botcoresecrets",
  "botdeployment",
@@ -3930,6 +3904,7 @@ dependencies = [
  "botresearch",
  "botsecurity-auth",
  "botsecurity-core",
+ "botxrm",
  "chrono",
  "diesel",
  "futures",
@@ -3998,10 +3973,10 @@ name = "botweba"
 version = "7.1.2"
 dependencies = [
  "axum 0.7.9",
- "botxrm",
  "botcore",
  "botsecurity-auth",
  "botsecurity-core",
+ "botxrm",
  "chrono",
  "diesel",
  "log",
@@ -4047,6 +4022,34 @@ dependencies = [
  "r2d2",
  "serde",
  "serde_json",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
+name = "botxrm"
+version = "7.1.2"
+dependencies = [
+ "anyhow",
+ "axum 0.7.9",
+ "bigdecimal",
+ "botlib",
+ "botschema",
+ "botsecurity-auth",
+ "botsecurity-core",
+ "chrono",
+ "csv",
+ "diesel",
+ "diesel_migrations",
+ "log",
+ "regex",
+ "reqwest 0.12.28",
+ "scraper",
+ "serde",
+ "serde_json",
+ "serde_urlencoded",
+ "sha2 0.10.9",
+ "thiserror 2.0.21",
  "tokio",
  "uuid",
 ]

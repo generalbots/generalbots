@@ -37,6 +37,13 @@ pub use botschema::{
     xrm_programme_fields, xrm_programmes, xrm_signals, xrm_tag_links, xrm_tags, xrm_tools,
 };
 
+// #3330 / #3331 — form tricks, fill runs, XRM tasks, discovered programme
+// forms, profile facts and versioned prompts (migration 6.9.40).
+pub use botschema::{
+    xrm_form_fill_runs, xrm_form_tricks, xrm_profile_fields, xrm_profile_form_data,
+    xrm_programme_forms, xrm_prompts, xrm_tasks,
+};
+
 // #3071 — deal-attachment registry (migration 6.9.8-xrm-attachments). The
 // handler records a Drive object per deal; the table lives in `botschema` like
 // every other XRM table.
