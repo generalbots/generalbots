@@ -14,8 +14,9 @@ use axum::{
 };
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
-use std::sync::Arc;
-use tracing::info;
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
+use tracing::{debug, info};
 use uuid::Uuid;
 
 use crate::auth_provider::AuthProviderRegistry;
@@ -135,6 +136,18 @@ pub async fn auth_middleware_with_providers(
     info!("Authorization header: {}", redact_auth_header(auth_header));
 
     let extracted = ExtractedAuthData::from_request(&request, &state.config);
+    if !extracted.has_credential() {
+        // Nothing to verify: skip the provider chain and any tenant/branch
+        // lookup. A stale browser with a missing cookie must not cost a DB
+        // round trip on every poll (#3335).
+        if anonymous_warn_due() {
+            info!(
+                "Rejecting {} {} without a credential (one log line per minute)",
+                method, path
+            );
+        }
+        return AuthError::MissingToken.into_response();
+    }
     let user =
         authenticate_with_extracted_data(extracted, &state.config, &state.provider_registry).await;
 
@@ -170,6 +183,25 @@ pub async fn auth_middleware_with_providers(
 /// normally rejects it). A single-user desktop install sets
 /// `require_auth=false`; there the local OS user owns the instance, so
 /// handlers receive an explicit local identity instead of an anonymous one.
+/// Logs the anonymous-401 path at most once per minute so a stale browser
+/// polling in a loop cannot flood the journal.
+fn anonymous_warn_due() -> bool {
+    static LAST: OnceLock<Mutex<Option<Instant>>> = OnceLock::new();
+    let last = LAST.get_or_init(|| Mutex::new(None));
+    let mut guard = match last.lock() {
+        Ok(guard) => guard,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    let now = Instant::now();
+    match *guard {
+        Some(previous) if now.duration_since(previous) < Duration::from_secs(60) => false,
+        _ => {
+            *guard = Some(now);
+            true
+        }
+    }
+}
+
 fn fallback_user(config: &AuthConfig) -> AuthenticatedUser {
     if config.require_auth {
         AuthenticatedUser::anonymous()
@@ -428,4 +460,3 @@ pub async fn bot_operator_middleware(
 #[cfg(test)]
 #[path = "middleware_tests.rs"]
 mod middleware_tests;
-

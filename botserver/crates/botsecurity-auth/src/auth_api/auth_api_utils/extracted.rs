@@ -11,8 +11,7 @@ use tracing::{debug, warn};
 use uuid::Uuid;
 
 use super::extraction::{
-    authorization_scheme, extract_bot_id_from_request, extract_cookie_token,
-    extract_query_token,
+    authorization_scheme, extract_bot_id_from_request, extract_cookie_token, extract_query_token,
 };
 use super::tokens::basic_password_as_token;
 
@@ -118,6 +117,21 @@ impl ExtractedAuthData {
     /// verified identity, so an explicit `Authorization` header wins over the
     /// cookie a page happens to carry, while a stale header cannot lock a
     /// cookie-authenticated browser out.
+    /// True when the request carries at least one non-empty credential.
+    ///
+    /// A request with none cannot authenticate, so the middleware rejects it
+    /// immediately instead of walking every provider and resolving a tenant
+    /// scope for an anonymous caller (#3335).
+    pub fn has_credential(&self) -> bool {
+        let non_empty = |value: &Option<String>| {
+            value
+                .as_deref()
+                .map(str::trim)
+                .is_some_and(|value| !value.is_empty())
+        };
+        non_empty(&self.api_key) || !self.credentials_in_order().is_empty()
+    }
+
     pub fn credentials_in_order(&self) -> Vec<(&'static str, String)> {
         [
             ("Authorization header", self.bearer_token.as_ref()),

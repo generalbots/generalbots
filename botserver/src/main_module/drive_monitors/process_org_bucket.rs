@@ -321,9 +321,19 @@ pub(super) async fn start_org_bot_monitor(
         let org_slug_for_spawn = format!("{}-org", ts);
         let bn_for_log = bn.clone();
         let bucket_for_log = bucket.clone();
+        // Stagger monitor starts: without this every bot on the instance
+        // scanned its bucket in the same second after a restart, so the object
+        // store and the CPU saw a thundering herd (#3333). The delay is
+        // deterministic per bot, so restarts distribute evenly.
+        let stagger_secs = bn_for_log.bytes().fold(0u64, |acc, byte| {
+            acc.wrapping_mul(31).wrapping_add(byte as u64)
+        }) % 60;
         tokio::spawn(async move {
             use crate::drive::drive_monitor::DriveMonitor;
             use botcore::shared::memory_monitor::register_thread;
+            if stagger_secs > 0 {
+                tokio::time::sleep(std::time::Duration::from_secs(stagger_secs)).await;
+            }
             register_thread(&format!("drive-monitor-{}", bn_for_log), "drive");
             let monitor =
                 DriveMonitor::new_with_params(botdrive::drive_monitor::DriveMonitorParams {
