@@ -376,7 +376,6 @@ pub(super) fn build_base_router(
     // #3329 — old `/suite/crm` deep links keep working after the XRM rename.
     let base_router = base_router
         .route("/suite/crm", axum::routing::get(legacy_crm_redirect))
-        .route("/suite/crm/", axum::routing::get(legacy_crm_redirect))
         .route("/suite/crm/*rest", axum::routing::get(legacy_crm_redirect));
 
     let ui_path = std::env::var("BOTUI_PATH").unwrap_or_else(|_| {
@@ -396,7 +395,6 @@ pub(super) fn build_base_router(
         let utf8_router = |dir: ServeDir| {
             axum::Router::new()
                 .route("/crm", axum::routing::get(legacy_crm_redirect))
-                .route("/crm/", axum::routing::get(legacy_crm_redirect))
                 .route("/crm/*rest", axum::routing::get(legacy_crm_redirect))
                 .fallback_service(dir)
                 .layer(axum::middleware::map_response(with_utf8_charset))

@@ -304,7 +304,6 @@ pub fn configure_router() -> Router {
     // #3329 — old CRM deep links land on XRM.
     router = router
         .route("/suite/crm", get(legacy_crm_redirect))
-        .route("/suite/crm/", get(legacy_crm_redirect))
         .route("/suite/crm/*path", get(legacy_crm_redirect));
 
     router = add_static_routes(router, &suite_path);
