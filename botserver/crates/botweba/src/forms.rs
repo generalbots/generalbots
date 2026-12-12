@@ -48,18 +48,28 @@ pub fn validate(request: &FormSubmitRequest) -> Option<&'static str> {
     if email.split('@').count() != 2 {
         return Some("invalid_email");
     }
-    if request.name.as_ref().is_some_and(|name| name.len() > MAX_NAME_LEN) {
+    if request
+        .name
+        .as_ref()
+        .is_some_and(|name| name.len() > MAX_NAME_LEN)
+    {
         return Some("invalid_name");
     }
-    if request.message.as_ref().is_some_and(|text| text.len() > MAX_MESSAGE_LEN) {
+    if request
+        .message
+        .as_ref()
+        .is_some_and(|text| text.len() > MAX_MESSAGE_LEN)
+    {
         return Some("invalid_message");
     }
     if request.fields.len() > MAX_FIELDS {
         return Some("too_many_fields");
     }
-    if request.fields.iter().any(|(key, value)| {
-        key.len() > MAX_FIELD_KEY_LEN || value.len() > MAX_FIELD_VALUE_LEN
-    }) {
+    if request
+        .fields
+        .iter()
+        .any(|(key, value)| key.len() > MAX_FIELD_KEY_LEN || value.len() > MAX_FIELD_VALUE_LEN)
+    {
         return Some("invalid_field");
     }
     None
@@ -100,10 +110,13 @@ impl RateLimiter {
             Ok(buckets) => buckets,
             Err(_) => return false,
         };
-        let bucket = buckets
-            .entry(key.to_string())
-            .or_insert(Bucket { tokens: self.capacity, last_refill: now });
-        let elapsed = now.saturating_duration_since(bucket.last_refill).as_secs_f64();
+        let bucket = buckets.entry(key.to_string()).or_insert(Bucket {
+            tokens: self.capacity,
+            last_refill: now,
+        });
+        let elapsed = now
+            .saturating_duration_since(bucket.last_refill)
+            .as_secs_f64();
         bucket.tokens = (bucket.tokens + elapsed * self.refill_per_second).min(self.capacity);
         bucket.last_refill = now;
         if bucket.tokens < 1.0 {
@@ -117,7 +130,8 @@ impl RateLimiter {
     pub fn prune(&self, max_idle: Duration) {
         let now = Instant::now();
         if let Ok(mut buckets) = self.buckets.lock() {
-            buckets.retain(|_, bucket| now.saturating_duration_since(bucket.last_refill) < max_idle);
+            buckets
+                .retain(|_, bucket| now.saturating_duration_since(bucket.last_refill) < max_idle);
         }
     }
 }
@@ -226,9 +240,10 @@ pub async fn sync_crm(
             return Ok(());
         }
     }
-    let bot_lookup: botcontacts::GetDefaultBotFn = std::sync::Arc::new(
-        move |conn: &mut diesel::PgConnection| default_bot_in_branch(conn, branch),
-    );
+    let bot_lookup: botcontacts::GetDefaultBotFn =
+        std::sync::Arc::new(move |conn: &mut diesel::PgConnection| {
+            default_bot_in_branch(conn, branch)
+        });
     let state = botcontacts::CrateState::new(
         (*pool).clone(),
         bot_lookup,
@@ -249,6 +264,7 @@ pub async fn sync_crm(
         description: submission.message.clone(),
         currency: None,
         lost_reason: None,
+        custom_fields: None,
     };
     match botcontacts::handlers::deals::create_lead_form_for_site(
         branch,
