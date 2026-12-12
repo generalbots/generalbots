@@ -12,7 +12,7 @@
 (function (namespace) {
   var M = namespace;
 
-  var GATE_IDS = ["inventory", "identity", "dryrun", "seed", "verification", "drill", "approvers"];
+  var GATE_IDS = ["inventory", "map", "dryrun", "freeze", "verification", "rollback", "approvers"];
 
   function state() {
     return M.state;
@@ -26,10 +26,17 @@
     return typeof cutover().payload === "function" ? cutover().payload() : {};
   }
 
+  var GATE_ALIASES = {
+    map: ["identity"],
+    freeze: ["seed"],
+    rollback: ["drill"]
+  };
+
   function servedGate(id) {
     var gates = payload().gates || [];
+    var wanted = [id].concat(GATE_ALIASES[id] || []);
     for (var index = 0; index < gates.length; index += 1) {
-      if (gates[index] && gates[index].id === id) return gates[index];
+      if (gates[index] && wanted.indexOf(gates[index].id) !== -1) return gates[index];
     }
     return null;
   }
@@ -117,7 +124,7 @@
 
   var CONSOLE_GATES = {
     inventory: inventoryGate,
-    identity: identityGate,
+    map: identityGate,
     dryrun: dryRunGate
   };
 

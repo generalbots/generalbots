@@ -72,6 +72,7 @@ mod report;
 mod scope;
 mod spot_checks;
 mod store;
+mod xrm;
 
 pub use apply::{apply_bundle, record_dry_run, ApplyOutcome};
 pub use audit::{audit_key, list_audit_records, read_audit_record, write_record, AuditRecord};

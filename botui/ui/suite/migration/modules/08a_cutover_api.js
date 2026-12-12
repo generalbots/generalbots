@@ -1,19 +1,12 @@
 "use strict";
 
-/* Migration cutover — endpoint contract (#3139).
+/* Migration cutover — endpoint contract (#3139, wired by #3325).
  *
  * `GET /api/migrations/:id/cutover` is the readiness/freeze/switch/verify/
- * rollback/decommission document. Every action posts a sibling path. None of
- * them exists in this tree:
- *
- *   grep -rn "api/migrations" botserver --include=*.rs   → no match
- *   ls botserver/crates | grep -i migr                    → no crate
- *
- * So each call resolves to `engine_unavailable` (02_api.js maps 404/405) and the
- * console renders the gate list with "engine required" instead of claiming a
- * cutover is possible. Adjacent, unrelated endpoints that this app never uses as
- * a substitute: POST /api/admin/migrate/office365 (Graph sync, api_setup.rs:420)
- * and GET /api/organizations/current/export (JSON counts, api_setup.rs:414).
+ * rollback/decommission document. Every action posts a sibling path (see
+ * 02_api.js, which owns the requests and the CSRF/cookie details). The preview
+ * fixture in 08h is a fallback for the rig only: when the server answers, the
+ * document and every action are real.
  *
  * Contract consumed here (all admin-only, tenant-scoped, audited):
  *   GET  .../cutover            → { gates, approvals, approvals_required,
@@ -33,10 +26,6 @@
   var M = namespace;
   var state = M.state;
 
-  function base() {
-    return M.api.BASE + "/" + encodeURIComponent(state.jobId) + "/cutover";
-  }
-
   function requireJob() {
     if (!state.jobId) {
       var missing = new Error("no_job");
@@ -45,20 +34,9 @@
     }
   }
 
-  function request(suffix, options) {
-    requireJob();
-    var settings = options || {};
-    return M.api.request(base() + (suffix || ""), settings);
-  }
-
-  function post(suffix, body) {
-    return request(suffix, { method: "POST", body: body || {} });
-  }
-
   function reportUrl(kind) {
     requireJob();
-    return M.api.BASE + "/" + encodeURIComponent(state.jobId) +
-      "/report?kind=" + encodeURIComponent(kind || "verification") + "&format=json";
+    return M.api.reportUrl(kind || "verification");
   }
 
   /* Preview source (rig only): 08h_cutover_preview.js. Never selected unless
@@ -66,6 +44,17 @@
   function preview() {
     return window.GBMigrationCutoverPreview || null;
   }
+
+  var LIVE = {
+    load: function () { return M.api.cutover(); },
+    freeze: function (body) { return M.api.freeze(body); },
+    "final-delta": function () { return M.api.finalDelta(); },
+    approve: function (body) { return M.api.approve(body); },
+    switch: function (body) { return M.api.switchSurfaces(body); },
+    verify: function (body) { return M.api.verify(body); },
+    rollback: function (body) { return M.api.rollback(body); },
+    decommission: function (body) { return M.api.decommission(body); }
+  };
 
   function call(name, args) {
     if (state.source === "preview") {
@@ -75,9 +64,10 @@
       }
       return Promise.reject(new Error("preview_unavailable"));
     }
-    if (name === "load") return request("");
     if (name === "report") return Promise.resolve({ url: reportUrl(args[0]) });
-    return post("/" + name, args[0]);
+    var action = LIVE[name];
+    if (!action) return Promise.reject(new Error("engine_unavailable"));
+    return action(args && args[0]);
   }
 
   M.cutoverApi = {

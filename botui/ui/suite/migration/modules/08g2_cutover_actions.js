@@ -154,6 +154,18 @@
           "The verification report is opening in a new tab."), "ok");
         return Promise.resolve(true);
       },
+      "manifest-json": function () {
+        window.open(M.api.manifestUrl("json"), "_blank", "noopener");
+        M.status(M.t("migration-cutover-manifest-downloading",
+          "The decommission manifest is opening in a new tab."), "ok");
+        return Promise.resolve(true);
+      },
+      "manifest-csv": function () {
+        window.open(M.api.manifestUrl("csv"), "_blank", "noopener");
+        M.status(M.t("migration-cutover-manifest-downloading",
+          "The decommission manifest is opening in a new tab."), "ok");
+        return Promise.resolve(true);
+      },
       "copy-job": function () {
         var text = String(state.jobId || "");
         if (!text) {

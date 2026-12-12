@@ -93,9 +93,56 @@
     if (signature) {
       signature.textContent = result && result.report
         ? M.t("migration-dryrun-signed", "Signed {at}", {
-            at: result.report.signed_at || result.report.signature || ""
+            at: (result.report && (result.report.signed_at || result.report.signature)) ||
+              result.report_sha256 || ""
           })
         : "";
+      if (result && result.counts) {
+        signature.textContent = M.t("migration-dryrun-run-id", "Run {id} · {sha}", {
+          id: String(result.run_id || "").slice(0, 8),
+          sha: String(result.report_sha256 || "").slice(0, 12)
+        });
+      }
+    }
+    if (result && result.counts) {
+      var serverCards = [
+        {
+          key: "tables",
+          label: M.t("migration-dryrun-count-tables", "Tables"),
+          value: M.fmtInt(result.counts.tables || 0)
+        },
+        {
+          key: "rows",
+          label: M.t("migration-dryrun-count-rows", "Rows"),
+          value: M.fmtInt(result.counts.rows || 0)
+        },
+        {
+          key: "duplicates",
+          label: M.t("migration-dryrun-count-duplicates", "Duplicates"),
+          value: M.fmtInt(result.counts.duplicates || 0),
+          tone: (result.counts.duplicates || 0) > 0 ? "warn" : null
+        },
+        {
+          key: "rejects",
+          label: M.t("migration-dryrun-count-rejects", "Rejects"),
+          value: M.fmtInt(result.counts.rejects || 0),
+          tone: (result.counts.rejects || 0) > 0 ? "warn" : null
+        },
+        {
+          key: "unsupported",
+          label: M.t("migration-dryrun-count-unsupported", "Archive-only"),
+          value: M.fmtInt(result.counts.unsupported || 0)
+        }
+      ];
+      host.textContent = "";
+      serverCards.forEach(function (card) {
+        var node = M.el("div", "gb-mig-stat");
+        if (card.tone) node.setAttribute("data-tone", card.tone);
+        node.appendChild(M.el("span", "gb-mig-stat-label", card.label));
+        node.appendChild(M.el("span", "gb-mig-stat-value", card.value));
+        host.appendChild(node);
+      });
+      return;
     }
     if (!estimate) {
       host.appendChild(M.el("p", "gb-mig-note",
@@ -197,12 +244,44 @@
         if (totals[conflict.class] === undefined) totals.info += 1;
         else totals[conflict.class] += 1;
       });
-      counts.textContent = M.t("migration-dryrun-counts",
-        "{blocking} blocking · {warning} warning · {info} info", {
-          blocking: M.fmtInt(totals.blocking),
-          warning: M.fmtInt(totals.warning),
-          info: M.fmtInt(totals.info)
-        });
+      counts.textContent = result && result.counts
+        ? M.t("migration-dryrun-xrm-counts",
+            "{tables} tables · {rows} rows · {duplicates} duplicates · {rejects} rejects", {
+              tables: M.fmtInt(result.counts.tables || 0),
+              rows: M.fmtInt(result.counts.rows || 0),
+              duplicates: M.fmtInt(result.counts.duplicates || 0),
+              rejects: M.fmtInt(result.counts.rejects || 0)
+            })
+        : M.t("migration-dryrun-counts",
+            "{blocking} blocking · {warning} warning · {info} info", {
+              blocking: M.fmtInt(totals.blocking),
+              warning: M.fmtInt(totals.warning),
+              info: M.fmtInt(totals.info)
+            });
+    }
+    if (result && Array.isArray(result.tables) && result.tables.length) {
+      result.tables.forEach(function (table) {
+        var row = M.el("div", "gb-mig-conflict");
+        var pill = M.el("span", "gb-mig-pill", table.decision || "");
+        pill.setAttribute("data-class", table.status === "ok" ? "info" : "warning");
+        if (table.status === "ok") pill.setAttribute("data-state", "ready");
+        row.appendChild(pill);
+        var body = M.el("div", null);
+        body.appendChild(M.el("div", null, table.table || ""));
+        body.appendChild(M.el("span", "gb-mig-sub gb-mig-mono",
+          M.t("migration-dryrun-table-meta",
+            "{rows} rows · {duplicates} duplicates · checksum {checksum}", {
+              rows: M.fmtInt(table.source_rows || 0),
+              duplicates: M.fmtInt(table.duplicate_rows || 0),
+              checksum: String(table.checksum || "").slice(0, 12)
+            })));
+        row.appendChild(body);
+        if (table.reason) {
+          row.appendChild(M.el("span", "gb-mig-sub", table.reason));
+        }
+        host.appendChild(row);
+      });
+      return;
     }
     if (!conflicts.length) {
       host.appendChild(M.el("div", "gb-mig-empty", result
@@ -224,7 +303,8 @@
 
   function ingest(payload) {
     state.dryRun.result = payload || null;
-    state.dryRun.status = (payload && payload.status) === "ready" ? "ready" : "blocked";
+    var ready = payload && (payload.go === true || payload.status === "ready");
+    state.dryRun.status = ready ? "ready" : "blocked";
     state.dryRun.mapVersionAtRun = state.mapping.version;
     state.dryRun.snapshotIdAtRun = state.inventory.snapshotId;
     render();

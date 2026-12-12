@@ -24,18 +24,18 @@
   var GATE_TEXT = {
     inventory: ["Inventory complete",
       "Every surface has a timestamped snapshot and none is waiting for a rescan."],
-    identity: ["Identity map complete",
-      "Every source principal is mapped or skipped with a written reason."],
+    map: ["Table map complete",
+      "Every legacy table is mapped, archived or skipped with a written decision."],
     dryrun: ["Dry run clean",
-      "No blocking conflict remains, or each exception carries an approver signature."],
-    seed: ["Seed complete",
-      "The seed pass finished and dead letters stay under the approved threshold."],
+      "The last dry run reported Go against this snapshot and map."],
+    freeze: ["Source frozen",
+      "The legacy source is read-only for the cutover window."],
     verification: ["Verification sample passed",
-      "Counts, checksums, opens and permissions were sampled on the target."],
-    drill: ["Rollback drill passed",
-      "A rehearsal of this job type restored routing inside the window."],
+      "Counts and per-table checksums match the pre-cutover snapshot."],
+    rollback: ["Rollback drill passed",
+      "A rollback drill is recorded or explicitly waived."],
     approvers: ["Two approvers available",
-      "Two distinct SuperAdmins reviewed the evidence and signed."]
+      "Two distinct administrators reviewed the evidence and signed."]
   };
 
   function gateText(id, part) {

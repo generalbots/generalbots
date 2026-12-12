@@ -34,6 +34,7 @@
       query: "",
       surfaces: [],
       totals: null,
+      tables: [],
       nodes: [],
       items: [],
       loadedAt: null

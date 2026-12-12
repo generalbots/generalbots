@@ -142,17 +142,22 @@
       { count: M.fmtInt(check.blocked + check.unknown) });
   }
 
+  function prerequisitesReady() {
+    var rows = gateModel.verdict ? gateModel.verdict().rows : [];
+    var required = { inventory: true, map: true, dryrun: true };
+    return rows.every(function (gate) {
+      return !required[gate.id] || gate.state === "ready";
+    });
+  }
+
   function whyDisabled(action) {
     if (!engine()) {
       return M.t("migration-cutover-requires-engine",
         "This step is recorded by the migration engine, which is not available on this server.");
     }
     var check = gateModel.verdict ? gateModel.verdict() : { state: "blocked", blocked: 0, unknown: 0 };
-    if (action === "freeze" && check.state !== "ready" && check.blocked > 0) {
-      return blockedReason(check);
-    }
-    if (action === "approve" && check.state !== "ready") {
-      return blockedReason(check);
+    if ((action === "freeze" || action === "approve") && !prerequisitesReady()) {
+      return blockedReason({ blocked: 1, unknown: 0 });
     }
     if (action === "switch" && !approvals().complete) {
       return M.t("migration-cutover-switch-needs-approval",
@@ -161,17 +166,10 @@
     if (action === "switch" && check.state !== "ready") {
       return blockedReason(check);
     }
-    if (action === "verify" && section("switch").state !== "done") {
-      return M.t("migration-cutover-verify-needs-switch",
-        "Verification starts after the switch reported every surface as done.");
-    }
-    if (action === "rollback" && !section("rollback").armed) {
-      return M.t("migration-cutover-rollback-not-armed-hint",
-        "No rollback window is armed for this job.");
-    }
     if (action === "decommission") {
-      var report = section("verification").report;
-      if (!section("decommission").available || !(report && report.hash)) {
+      var report = section("verification");
+      if (!section("decommission").available && report.status !== "verified" &&
+          section("decommission").state !== "archived") {
         return M.t("migration-cutover-decommission-unavailable",
           "Not available while the cutover is open.");
       }

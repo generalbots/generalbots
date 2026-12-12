@@ -71,9 +71,11 @@
   function ingest(payload) {
     var inventory = state.inventory;
     var snapshot = M.pick(payload, ["snapshot", "current_snapshot"], null);
-    inventory.snapshotId = M.pick(snapshot, ["id"], inventory.snapshotId);
+    inventory.snapshotId = M.pick(payload, ["snapshot_id", "run_id"], null) ||
+      M.pick(snapshot, ["id"], inventory.snapshotId);
     inventory.snapshots = M.pick(payload, ["snapshots", "versions"], inventory.snapshots) || [];
     inventory.totals = M.pick(payload, ["totals", "summary"], null);
+    inventory.tables = M.pick(payload, ["tables"], []) || [];
     inventory.surfaces = M.pick(payload, ["surfaces", "by_surface"], []) || [];
     inventory.nodes = M.pick(payload, ["tree", "folders", "nodes"], []) || [];
     inventory.items = M.pick(payload, ["items", "entries"], []) || [];
@@ -121,6 +123,40 @@
     if (!totals) {
       host.appendChild(M.el("div", "gb-mig-empty",
         M.t("migration-inventory-no-totals", "The snapshot has no totals.")));
+      return;
+    }
+    if (M.pick(totals, ["tables"], null) !== null) {
+      var xrmCards = [
+        {
+          key: "tables",
+          label: M.t("migration-inventory-xrm-tables", "Legacy tables"),
+          value: M.fmtInt(M.pick(totals, ["tables"], 0))
+        },
+        {
+          key: "rows",
+          label: M.t("migration-inventory-xrm-rows", "Legacy rows"),
+          value: M.fmtInt(M.pick(totals, ["rows"], 0))
+        },
+        {
+          key: "archive",
+          label: M.t("migration-inventory-xrm-archive", "Archive-only tables"),
+          value: M.fmtInt(M.pick(totals, ["archive_only_tables"], 0)),
+          tone: M.pick(totals, ["archive_only_tables"], 0) > 0 ? "warn" : null
+        },
+        {
+          key: "unreviewed",
+          label: M.t("migration-inventory-xrm-unreviewed", "Unreviewed tables"),
+          value: M.fmtInt(M.pick(totals, ["unreviewed_tables"], 0)),
+          tone: M.pick(totals, ["unreviewed_tables"], 0) > 0 ? "warn" : null
+        }
+      ];
+      xrmCards.forEach(function (card) {
+        var node = M.el("div", "gb-mig-stat");
+        if (card.tone) node.setAttribute("data-tone", card.tone);
+        node.appendChild(M.el("span", "gb-mig-stat-label", card.label));
+        node.appendChild(M.el("span", "gb-mig-stat-value", card.value));
+        host.appendChild(node);
+      });
       return;
     }
     var largest = M.pick(totals, ["largest", "largest_item"], null);
@@ -296,8 +332,49 @@
     });
   }
 
+  function renderXrmTables() {
+    var host = document.querySelector("[data-inventory-list]");
+    var count = document.querySelector("[data-inventory-count]");
+    if (!host) return;
+    var rows = state.inventory.tables || [];
+    if (count) {
+      count.textContent = M.t("migration-inventory-xrm-shown", "{count} legacy tables", {
+        count: M.fmtInt(rows.length)
+      });
+    }
+    virtualList(host, {
+      rows: rows,
+      rowHeight: 40,
+      emptyKey: "migration-inventory-xrm-empty",
+      emptyText: "The snapshot reported no legacy table.",
+      renderRow: function (table) {
+        var row = M.el("div", "gb-mig-row gb-mig-item-row gb-mig-xrm-row");
+        row.setAttribute("role", "listitem");
+        row.appendChild(M.el("span", "gb-mig-name", table.table || ""));
+        row.appendChild(M.el("span", "gb-mig-num", table.area || ""));
+        row.appendChild(M.el("span", "gb-mig-num", M.fmtInt(table.source_rows || 0)));
+        var checksum = M.el("span", "gb-mig-num gb-mig-mono",
+          String(table.checksum || "").slice(0, 12));
+        if (table.checksum) checksum.title = table.checksum;
+        row.appendChild(checksum);
+        var archive = M.el("span", "gb-mig-pill",
+          table.archive_only
+            ? M.t("migration-inventory-xrm-archive-only", "Archive only")
+            : M.t("migration-inventory-xrm-mapped", "Mappable"));
+        archive.setAttribute("data-state", table.archive_only ? "stale" : "ready");
+        if (table.reason) archive.title = table.reason;
+        row.appendChild(archive);
+        return row;
+      }
+    });
+  }
+
   function render() {
     renderStats();
+    if ((state.inventory.tables || []).length) {
+      renderXrmTables();
+      return;
+    }
     renderSurfaceFilters();
     renderTree();
     renderItems();

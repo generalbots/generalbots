@@ -84,8 +84,16 @@ pub fn router() -> Router<Arc<AppState>> {
         )
         .route(
             "/api/migrations/:job_id/report",
-            get(super::engine_routes::report),
+            get(super::xrm::api::get_report),
         )
+        // #3325 XRM console routes (implemented in `xrm::routes`, merged here):
+        //   GET|POST /api/migrations/:job_id/inventory
+        //   GET|PUT  /api/migrations/:job_id/map
+        //   POST     /api/migrations/:job_id/dry-run
+        //   GET      /api/migrations/:job_id/cutover
+        //   POST     /api/migrations/:job_id/cutover/{freeze,final-delta,approve,switch,verify,rollback,decommission}
+        //   GET      /api/migrations/:job_id/decommission/manifest
+        .merge(super::xrm::routes::router())
         .route("/api/migration/inventory", get(inventory))
         .route("/api/migration/import", post(upload))
         .route("/api/migration/imports", get(history))

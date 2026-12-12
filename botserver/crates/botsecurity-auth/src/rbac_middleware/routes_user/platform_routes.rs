@@ -31,6 +31,15 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         // in the handlers (`require_admin`) and idempotent per bundle.
         RoutePermission::new("/api/migration/**", "GET", ""),
         RoutePermission::new("/api/migration/**", "POST", ""),
+        // #3325 — the migration console's job-scoped XRM surface
+        // (`/api/migrations/:id/inventory|map|dry-run|cutover|manifest`). The
+        // handlers repeat the admin and tenant-organization checks.
+        RoutePermission::new("/api/migrations/**", "GET", "")
+            .with_roles(vec!["Admin".into(), "SuperAdmin".into()]),
+        RoutePermission::new("/api/migrations/**", "POST", "")
+            .with_roles(vec!["Admin".into(), "SuperAdmin".into()]),
+        RoutePermission::new("/api/migrations/**", "PUT", "")
+            .with_roles(vec!["Admin".into(), "SuperAdmin".into()]),
     ]
 }
 
@@ -55,5 +64,13 @@ mod tests {
         assert!(has("GET", "/api/migration/import/abc/audit"));
         assert!(has("POST", "/api/migration/import"));
         assert!(has("POST", "/api/migration/import/abc/apply"));
+        // #3325 — the XRM cutover console under the plural job namespace.
+        assert!(has("GET", "/api/migrations/abc/inventory"));
+        assert!(has("POST", "/api/migrations/abc/inventory"));
+        assert!(has("PUT", "/api/migrations/abc/map"));
+        assert!(has("POST", "/api/migrations/abc/dry-run"));
+        assert!(has("GET", "/api/migrations/abc/cutover"));
+        assert!(has("POST", "/api/migrations/abc/cutover/approve"));
+        assert!(has("GET", "/api/migrations/abc/decommission/manifest"));
     }
 }
