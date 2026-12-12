@@ -1,0 +1,119 @@
+#xrm-automation-view {
+    container-type: inline-size;
+}
+
+.xa-grid,
+.xa-stack,
+.xa-card,
+.xa-task,
+.xa-card label {
+    display: grid;
+    min-width: 0;
+    align-content: start;
+    gap: var(--id-space-3, 12px);
+}
+
+.xa-grid {
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    padding: var(--id-space-4, 16px);
+    gap: var(--id-space-4, 16px);
+}
+
+.xa-card {
+    padding: var(--id-space-4, 16px);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-card);
+    background: var(--id-surface);
+    font-size: var(--id-text-sm);
+    overflow-wrap: anywhere;
+}
+
+.xa-card :is(h2, h3, p) {
+    margin: 0;
+}
+
+.xa-card h3 {
+    font-size: var(--id-text-md);
+    margin-inline-end: auto;
+}
+
+.xa-card p,
+.xa-status {
+    color: var(--id-muted);
+    line-height: 1.5;
+}
+
+.xa-card [hidden],
+.xa-status:empty {
+    display: none;
+}
+
+.xa-card label {
+    gap: var(--id-space-2, 8px);
+    font-weight: 600;
+}
+
+.xa-card :is(textarea, select) {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    background: var(--id-surface-solid);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm, 6px);
+    padding: var(--id-space-2, 8px);
+    color: inherit;
+    font: inherit;
+    font-weight: 400;
+    line-height: 1.5;
+    resize: vertical;
+}
+
+.xa-card :focus-visible {
+    outline: 2px solid var(--id-accent);
+    outline-offset: 2px;
+}
+
+.xa-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--id-space-2, 8px);
+}
+
+.xa-row:has(label) {
+    align-items: end;
+}
+
+.xa-row label {
+    flex: 1 1 12rem;
+}
+
+.xa-card button:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+
+.xa-list {
+    min-width: 0;
+    max-height: 55vh;
+    overflow: auto;
+}
+
+.xa-task {
+    gap: var(--id-space-2, 8px);
+    justify-items: start;
+    border-top: 1px solid var(--id-line);
+    padding: var(--id-space-3, 12px) var(--id-space-1, 4px);
+}
+
+.xa-email {
+    color: var(--id-accent);
+    font-weight: 600;
+}
+
+@container (max-width: 800px) {
+    .xa-grid {
+        grid-template-columns: minmax(0, 1fr);
+        padding: var(--id-space-2, 8px);
+    }
+}

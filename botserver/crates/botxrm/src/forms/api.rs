@@ -19,7 +19,7 @@ use crate::CrateState;
 use super::api_autopilot::{step_task, tick_task};
 use super::api_fill::fill_plan;
 use super::api_forms::{confirm_run, handoff_form, map_form, scan_form};
-use super::api_hunt::{active_prompt, hunt_apply, hunt_dry_run};
+use super::api_hunt::{active_prompt, hunt_apply, hunt_dry_run, save_prompt};
 use super::api_profile::{get_profile, put_profile};
 use super::api_tasks::{block_task, claim_task, done_task, list_tasks};
 use super::api_tricks::list_tricks;
@@ -41,7 +41,7 @@ pub fn routes() -> Router<Arc<CrateState>> {
         .route("/api/xrm/autopilot/step", post(step_task))
         .route("/api/xrm/hunt/dry-run", post(hunt_dry_run))
         .route("/api/xrm/hunt/apply", post(hunt_apply))
-        .route("/api/xrm/prompts/:slug", get(active_prompt))
+        .route("/api/xrm/prompts/:slug", get(active_prompt).put(save_prompt))
 }
 
 pub(super) fn db_err<E: std::fmt::Display>(error: E) -> (StatusCode, String) {

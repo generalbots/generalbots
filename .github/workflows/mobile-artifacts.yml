@@ -52,10 +52,6 @@ on:
 permissions:
   contents: write
 
-concurrency:
-  group: mobile-artifacts-${{ inputs.release_tag || inputs.tag || 'manual' }}
-  cancel-in-progress: false
-
 jobs:
   validate:
     name: Validate manual inputs

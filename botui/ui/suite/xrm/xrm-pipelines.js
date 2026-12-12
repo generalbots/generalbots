@@ -1,160 +1,293 @@
 "use strict";
-/* #3328 — pipeline editor: pick a category pipeline, clone it for the branch,
-   rename/reorder stages, set probability and the required fields per stage. */
-(function() {
-    var state = { pipelines: [], selected: null };
+/* #3328 — branch pipelines. Persisted stage keys identify records and must
+   survive label edits. PUT upserts stages and cannot remove persisted rows. */
+(function () {
+    const endpoint = "/api/xrm/pipelines";
+    const t = (key, fallback) => window.gbT ? window.gbT(key, fallback) : fallback;
+    const esc = value => String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const tr = (key, fallback) => esc(t(key, fallback));
 
-    function t(key, fallback) {
-        return (typeof window.gbT === "function") ? window.gbT(key, fallback) : fallback;
-    }
-
-    function esc(value) {
-        return String(value == null ? "" : value)
-            .replace(/&/g, "&amp;").replace(/</g, "&lt;")
-            .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-    }
-
-    function api(url, opts) {
-        return fetch(url, Object.assign({
-            headers: window.authHeaders ? window.authHeaders({ "Content-Type": "application/json" }) : { "Content-Type": "application/json" }
-        }, opts || {}));
-    }
-
-    function result(text) {
-        var el = document.getElementById("xp-result");
-        if (el) el.textContent = text || "";
-    }
-
-    function requiredText(stage) {
-        if (Array.isArray(stage.required_fields)) return stage.required_fields.join(", ");
-        return "";
-    }
-
-    function renderStages() {
-        var box = document.getElementById("xp-stages");
-        if (!box || !state.selected) return;
-        var stages = state.selected.stages || [];
-        if (!stages.length) {
-            box.innerHTML = '<p class="xrm-bulk-result">' + esc(t("xrm-stages-empty", "This pipeline has no stages yet")) + "</p>";
-            return;
+    async function request(url, method = "GET", body) {
+        const headers = { Accept: "application/json" };
+        if (body) {
+            headers["Content-Type"] = "application/json";
+            const token = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]+)/);
+            if (token) headers["X-CSRF-Token"] = decodeURIComponent(token[1]);
         }
-        box.innerHTML = stages.map(function(stage, index) {
-            return '<div class="xp-stage-row" data-stage-id="' + esc(stage.id) + '" data-key="' + esc(stage.key || stage.name) + '">' +
-                '<input class="xrm-form-input xp-label" value="' + esc(stage.label || stage.name) + '" aria-label="' + esc(t("xrm-col-stage", "Stage")) + '">' +
-                '<input class="xrm-form-input xp-prob" type="number" min="0" max="100" value="' + esc(stage.probability) + '" aria-label="' + esc(t("xrm-col-probability", "Probability")) + '">' +
-                '<input class="xrm-form-input xp-required" value="' + esc(requiredText(stage)) + '" placeholder="' + esc(t("xrm-required-fields", "Required fields (comma separated)")) + '">' +
-                '<button type="button" class="btn-secondary xp-up" data-index="' + index + '" aria-label="' + esc(t("xrm-move-up", "Move up")) + '">↑</button>' +
-                '<button type="button" class="btn-secondary xp-down" data-index="' + index + '" aria-label="' + esc(t("xrm-move-down", "Move down")) + '">↓</button>' +
-                "</div>";
-        }).join("");
+        const options = { method, credentials: "include", headers, body: JSON.stringify(body) };
+        if (!window.GBSession?.fetch && window.authHeaders) options.headers = window.authHeaders(headers);
+        const response = window.GBSession?.fetch
+            ? await window.GBSession.fetch(url, options)
+            : await fetch(url, options);
+        if (!response.ok) {
+            const error = new Error();
+            error.status = response.status;
+            throw error;
+        }
+        return response.json();
     }
 
-    function collectStages() {
-        var rows = document.querySelectorAll("#xp-stages .xp-stage-row");
-        return Array.prototype.map.call(rows, function(row, index) {
-            var required = (row.querySelector(".xp-required").value || "")
-                .split(",").map(function(value) { return value.trim(); }).filter(Boolean);
-            return {
-                id: row.getAttribute("data-stage-id"),
-                key: row.getAttribute("data-key"),
-                label: row.querySelector(".xp-label").value.trim(),
-                stage_order: index + 1,
-                probability: parseInt(row.querySelector(".xp-prob").value, 10) || 0,
-                required_fields: required
-            };
-        });
+    function stageRow(stage) {
+        const name = stage.label || stage.name;
+        const fields = Array.isArray(stage.required_fields) ? stage.required_fields.join(", ") : "";
+        const outcome = stage.is_won ? tr("xrm-stage-won", "Won") : stage.is_lost ? tr("xrm-stage-lost", "Lost") : "";
+        return `<div class="xp-stage-row" data-stage-id="${esc(stage.id)}">
+            <div class="xp-position"></div>
+            <label class="xp-name"><span>${tr("xrm-col-stage", "Stage")}</span>
+                <input class="xrm-form-input xp-label" required maxlength="120" value="${esc(name)}">
+                ${outcome ? `<small class="${stage.is_won ? "xp-won" : "xp-lost"}">${outcome}</small>` : ""}
+            </label>
+            <label><span>${tr("xrm-col-probability", "Probability")} (%)</span>
+                <input class="xrm-form-input xp-prob" type="number" required min="0" max="100" value="${esc(stage.probability ?? 0)}">
+            </label>
+            <label><span>${tr("xrm-editor-sla", "SLA (days)")}</span>
+                <input class="xrm-form-input xp-sla" type="number" min="0" max="2147483647" value="${esc(stage.sla_days)}">
+            </label>
+            <label class="xp-fields"><span>${tr("xrm-editor-fields", "Required fields")}</span>
+                <input class="xrm-form-input xp-required" value="${esc(fields)}"
+                    placeholder="${tr("xrm-required-fields", "Required fields (comma separated)")}">
+            </label>
+            <div class="xp-controls">
+                <button type="button" class="xp-up" aria-label="${tr("xrm-move-up", "Move up")}">↑</button>
+                <button type="button" class="xp-down" aria-label="${tr("xrm-move-down", "Move down")}">↓</button>
+                ${stage.id ? "" : `<button type="button" class="xp-remove" aria-label="${tr("action-remove", "Remove")}">×</button>`}
+            </div>
+        </div>`;
     }
 
-    function loadPipelines(selectedCategory) {
-        return api("/api/xrm/pipelines").then(function(r) {
-            if (!r.ok) throw r.status;
-            return r.json();
-        }).then(function(rows) {
-            state.pipelines = rows;
-            var select = document.getElementById("xp-pipeline");
-            if (!select) return;
-            select.innerHTML = rows.map(function(view) {
-                var pipeline = view.pipeline;
-                return '<option value="' + esc(pipeline.id) + '" data-category="' + esc(pipeline.category_slug) + '">' +
-                    esc(pipeline.category_slug + " · " + pipeline.name) + "</option>";
-            }).join("");
-            var match = rows.filter(function(view) {
-                return !selectedCategory || view.pipeline.category_slug === selectedCategory;
-            })[0] || rows[0];
-            if (match) {
-                select.value = match.pipeline.id;
-                state.selected = match;
-                renderStages();
+    function collectStages(list, selected) {
+        const keys = new Set(selected.stages.map(stage => stage.key || stage.name));
+        const names = new Set();
+        const stages = [];
+        for (const row of list.children) {
+            const current = selected.stages.find(stage => stage.id === row.dataset.stageId);
+            const input = row.querySelector(".xp-label");
+            const label = input.value.trim();
+            const normalized = label.toLowerCase();
+            if (!label || names.has(normalized)) {
+                input.focus();
+                input.setCustomValidity(label ? t("xrm-editor-duplicate", "Use a different name for each stage.")
+                    : t("xrm-name-required", "Name is required"));
+                input.reportValidity();
+                input.setCustomValidity("");
+                return null;
             }
-        }).catch(function() {
-            result(t("xrm-load-failed", "Could not load pipelines"));
-        });
-    }
-
-    function openEditor() {
-        var modal = document.getElementById("xrm-modal");
-        var content = document.getElementById("xrm-modal-content");
-        if (!modal || !content) return;
-        content.innerHTML = "<h3>" + esc(t("xrm-pipelines-editor", "Pipelines")) + "</h3>" +
-            '<div class="xrm-form-group"><label class="xrm-form-label">' + esc(t("xrm-pipeline", "Pipeline")) +
-            '</label><select id="xp-pipeline" class="xrm-form-select"></select></div>' +
-            '<div class="xrm-form-group"><label class="xrm-form-label">' + esc(t("xrm-clone-name", "Clone name")) +
-            '</label><input id="xp-clone-name" class="xrm-form-input" placeholder="' + esc(t("xrm-clone-placeholder", "Custom pipeline")) + '">' +
-            '<button type="button" class="btn-secondary" id="xp-clone">' + esc(t("xrm-clone", "Clone")) + "</button></div>" +
-            '<div id="xp-stages" class="xp-stages"></div>' +
-            '<div class="xrm-form-actions"><button type="button" class="xrm-form-btn secondary" onclick="closeXrmModal()">' +
-            esc(t("action-cancel", "Cancel")) + '</button><button type="button" class="xrm-form-btn primary" id="xp-save">' +
-            esc(t("action-save", "Save")) + "</button></div>" +
-            '<p class="xrm-bulk-result" id="xp-result" role="status" aria-live="polite"></p>';
-        modal.classList.add("open");
-        loadPipelines(null);
-
-        document.getElementById("xp-pipeline").addEventListener("change", function() {
-            var id = this.value;
-            state.selected = state.pipelines.filter(function(view) { return view.pipeline.id === id; })[0] || null;
-            renderStages();
-        });
-        document.getElementById("xp-clone").addEventListener("click", function() {
-            if (!state.selected) return;
-            var name = (document.getElementById("xp-clone-name").value || "").trim();
-            if (!name) { result(t("xrm-clone-name-required", "Clone name is required")); return; }
-            api("/api/xrm/pipelines", {
-                method: "POST",
-                body: JSON.stringify({
-                    category_slug: state.selected.pipeline.category_slug,
-                    name: name,
-                    clone_from: state.selected.pipeline.id
-                })
-            }).then(function(resp) {
-                if (!resp.ok) { result(t("xrm-save-failed", "Save failed") + " (" + resp.status + ")"); return; }
-                result(t("xrm-cloned", "Pipeline cloned"));
-                loadPipelines(state.selected.pipeline.category_slug);
+            names.add(normalized);
+            let key = current?.key || current?.name;
+            if (!key) {
+                // New stages are intermediate, even if a user calls one "Won".
+                const stem = "stage_" + normalized.normalize("NFKD").replace(/[^a-z0-9]+/g, "_").slice(0, 45);
+                key = stem;
+                for (let suffix = 2; keys.has(key); suffix++) key = stem + "_" + suffix;
+                keys.add(key);
+            }
+            const fields = row.querySelector(".xp-required");
+            const sla = row.querySelector(".xp-sla");
+            stages.push({
+                id: current?.id ?? null, key, label, stage_order: stages.length + 1,
+                probability: row.querySelector(".xp-prob").valueAsNumber,
+                sla_days: sla.value === "" ? null : sla.valueAsNumber,
+                required_fields: current && fields.value === fields.defaultValue ? current.required_fields :
+                    [...new Set(fields.value.split(",").map(value => value.trim()).filter(Boolean))]
             });
-        });
-        document.getElementById("xp-save").addEventListener("click", function() {
-            if (!state.selected) return;
-            var stages = collectStages();
-            if (!stages.length) { result(t("xrm-stages-empty", "This pipeline has no stages yet")); return; }
-            api("/api/xrm/pipelines/" + state.selected.pipeline.id + "/stages", {
-                method: "PUT",
-                body: JSON.stringify({ stages: stages })
-            }).then(function(resp) {
-                if (!resp.ok) { result(t("xrm-save-failed", "Save failed") + " (" + resp.status + ")"); return; }
-                result(t("xrm-saved", "Saved"));
-                if (window.loadXrmStages) window.loadXrmStages();
-            });
-        });
-    }
-
-    document.addEventListener("click", function(event) {
-        if (event.target.closest("#pipeline-editor-btn")) { openEditor(); return; }
-        var row = event.target.closest("#xp-stages .xp-stage-row");
-        if (!row) return;
-        var list = document.querySelector("#xp-stages");
-        if (event.target.closest(".xp-up") && row.previousElementSibling) {
-            list.insertBefore(row, row.previousElementSibling);
-        } else if (event.target.closest(".xp-down") && row.nextElementSibling) {
-            list.insertBefore(row.nextElementSibling, row);
         }
-    });
+        return stages;
+    }
+
+    function openEditor(categorySlug, pipelineId) {
+        const modal = document.getElementById("xrm-modal");
+        const content = document.getElementById("xrm-modal-content");
+        if (!modal || !content) return;
+        const opener = document.activeElement;
+        content.innerHTML = `<form id="xp-editor" role="dialog" aria-modal="true" aria-labelledby="xp-title">
+            <header><h3 id="xp-title">${tr("xrm-pipelines-editor", "Pipelines")}</h3>
+                <p>${tr("xrm-editor-branch", "Changes apply to this branch. Clone a pipeline to create a separate workflow.")}</p>
+            </header>
+            <fieldset disabled>
+                <div class="xp-toolbar">
+                    <label>${tr("xrm-pipeline", "Pipeline")}<select id="xp-pipeline" class="xrm-form-select"></select></label>
+                    <label>${tr("xrm-clone-name", "Clone name")}
+                        <input id="xp-clone-name" maxlength="120" class="xrm-form-input" placeholder="${tr("xrm-clone-placeholder", "Custom pipeline")}">
+                    </label>
+                    <button type="button" class="xrm-form-btn secondary" id="xp-clone">${tr("xrm-clone", "Clone")}</button>
+                </div>
+                <div id="xp-stages"></div>
+                <p id="xp-empty" hidden>${tr("xrm-stages-empty", "This pipeline has no stages yet")}</p>
+                <button type="button" class="xrm-form-btn secondary" id="xp-add">+ ${tr("xrm-editor-add", "Add stage")}</button>
+            </fieldset>
+            <footer>
+                <p id="xp-result" role="status" aria-live="polite"></p>
+                <button type="button" class="xrm-form-btn secondary" id="xp-retry" hidden>${tr("action-retry", "Retry")}</button>
+                <button type="button" class="xrm-form-btn secondary" id="xp-close">${tr("action-cancel", "Cancel")}</button>
+                <button type="submit" class="xrm-form-btn primary" id="xp-save" disabled>${tr("action-save", "Save")}</button>
+            </footer>
+        </form>`;
+        modal.classList.add("open");
+        const form = content.querySelector("#xp-editor");
+        const find = selector => form.querySelector(selector);
+        const select = find("#xp-pipeline");
+        const list = find("#xp-stages");
+        const cloneName = find("#xp-clone-name");
+        const status = find("#xp-result");
+        let rows = [], selected = null, busy = false, dirty = false;
+
+        function report(message, error = false) {
+            status.textContent = message;
+            status.classList.toggle("xp-error", error);
+        }
+
+        function update() {
+            find("fieldset").disabled = busy || !selected;
+            find("#xp-save").disabled = busy || !dirty || !list.children.length;
+            find("#xp-add").disabled = list.children.length >= 999;
+            find("#xp-empty").hidden = !!list.children.length || !selected;
+            for (const row of list.children) {
+                row.querySelector(".xp-up").disabled = !row.previousElementSibling;
+                row.querySelector(".xp-down").disabled = !row.nextElementSibling;
+            }
+        }
+
+        function choose(view) {
+            selected = view;
+            dirty = false;
+            select.replaceChildren();
+            for (const { pipeline } of rows) {
+                const slug = pipeline.category_slug;
+                const category = t("xrm-cat-" + slug.replace(/_/g, "-"), slug.replace(/_/g, " "));
+                select.add(new Option(category + " · " + pipeline.name, pipeline.id));
+            }
+            select.value = view.pipeline.id;
+            list.innerHTML = view.stages.map(stageRow).join("");
+            cloneName.value = "";
+            report("");
+            update();
+        }
+
+        async function load() {
+            find("#xp-retry").hidden = true;
+            report(t("xrm-loading", "Loading…"));
+            try {
+                rows = await request(endpoint);
+                const match = rows.find(view => view.pipeline.id === pipelineId)
+                    || rows.find(view => view.pipeline.category_slug === categorySlug && view.pipeline.is_default)
+                    || rows.find(view => view.pipeline.category_slug === categorySlug)
+                    || rows[0];
+                if (!match) {
+                    report(t("xrm-editor-empty", "No pipelines available."));
+                    find("#xp-retry").hidden = false;
+                    return;
+                }
+                choose(match);
+                if (form.isConnected) select.focus();
+            } catch (error) {
+                report(t("xrm-load-failed", "Could not load records") + (error.status ? " (" + error.status + ")" : ""), true);
+                find("#xp-retry").hidden = false;
+            }
+        }
+
+        async function persist(clone) {
+            if (busy || !selected) return;
+            const source = selected.pipeline;
+            const name = cloneName.value.trim();
+            if (clone && dirty) return report(t("xrm-editor-clone-dirty", "Save your stage changes before cloning."), true);
+            if (clone && !name) {
+                cloneName.focus();
+                return report(t("xrm-clone-name-required", "Clone name is required"), true);
+            }
+            const stages = clone ? null : collectStages(list, selected);
+            if (!clone && !stages?.length) return;
+            busy = true;
+            update();
+            report(t("label-saving", "Saving..."));
+            try {
+                const view = clone ? await request(endpoint, "POST", {
+                    category_slug: source.category_slug, name, clone_from: source.id, entity_type: source.entity_type
+                }) : await request(endpoint + "/" + encodeURIComponent(source.id) + "/stages", "PUT", { stages });
+                if (clone) rows.push(view);
+                else rows[rows.indexOf(selected)] = view;
+                choose(view);
+                report(clone ? t("xrm-cloned", "Pipeline cloned") : t("xrm-saved", "Saved"));
+                document.dispatchEvent(new CustomEvent("xrm:pipelines-changed", {
+                    detail: { categorySlug: view.pipeline.category_slug, pipelineId: view.pipeline.id }
+                }));
+            } catch (error) {
+                if (error.status === 403) report(t("xrm-editor-admin", "Only branch administrators can edit pipelines."), true);
+                else if (clone && error.status === 422) report(t("xrm-editor-bot", "This branch needs an active bot to create a pipeline."), true);
+                else if (!error.status) report(t("xrm-editor-network", "Connection interrupted. Reload the pipeline to check for saved changes."), true);
+                else report(t("xrm-save-failed", "Save failed") + " (" + error.status + ")", true);
+            } finally {
+                busy = false;
+                update();
+            }
+        }
+
+        function change() {
+            dirty = true;
+            report("");
+            update();
+        }
+
+        function discard() {
+            return !busy && (!dirty || window.confirm(t("xrm-editor-discard", "Discard unsaved stage changes?")));
+        }
+
+        function close() {
+            if (!discard()) return;
+            window.closeXrmModal();
+            opener?.focus();
+        }
+
+        select.onchange = () => {
+            if (!discard()) select.value = selected.pipeline.id;
+            else choose(rows.find(view => view.pipeline.id === select.value));
+        };
+        list.oninput = change;
+        list.onclick = event => {
+            const button = event.target.closest("button");
+            if (!button) return;
+            const row = button.closest(".xp-stage-row");
+            if (button.matches(".xp-remove")) row.remove();
+            else if (button.matches(".xp-up")) list.insertBefore(row, row.previousElementSibling);
+            else if (button.matches(".xp-down")) list.insertBefore(row.nextElementSibling, row);
+            change();
+            (row.isConnected ? row.querySelector(".xp-label") : find("#xp-add")).focus();
+        };
+        find("#xp-add").onclick = () => {
+            list.insertAdjacentHTML("beforeend", stageRow({}));
+            change();
+            list.lastElementChild.querySelector(".xp-label").focus();
+        };
+        find("#xp-retry").onclick = load;
+        find("#xp-close").onclick = close;
+        find("#xp-clone").onclick = () => persist(true);
+        cloneName.onkeydown = event => {
+            if (event.key === "Enter") { event.preventDefault(); persist(true); }
+        };
+        form.onsubmit = event => {
+            event.preventDefault();
+            if (dirty) persist(false);
+        };
+        form.onkeydown = event => {
+            if (event.key === "Escape") { event.stopPropagation(); close(); }
+            if (event.key !== "Tab") return;
+            const controls = [...form.querySelectorAll("button:enabled:not([hidden]), input:enabled, select:enabled")];
+            const first = controls[0], last = controls[controls.length - 1];
+            if (event.shiftKey && event.target === first) { event.preventDefault(); last.focus(); }
+            if (!event.shiftKey && event.target === last) { event.preventDefault(); first.focus(); }
+        };
+        find("#xp-close").focus();
+        load();
+    }
+
+    window.openXrmPipelineEditor = openEditor;
+    if (window.__xrmEditorBound) return;
+    window.__xrmEditorBound = true;
+    document.addEventListener("click", event => {
+        if (event.target.closest("#pipeline-editor-btn")) window.openXrmPipelineEditor();
+        if (event.target.closest("#xrm-modal.open .xrm-modal-backdrop")) {
+            const close = document.querySelector("#xp-editor #xp-close");
+            if (close) { event.stopPropagation(); close.click(); }
+        }
+    }, true);
 })();

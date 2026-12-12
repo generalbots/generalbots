@@ -13,20 +13,20 @@
 # -----------------------------------------------------------------------------
 xrm-title = XRM
 xrm-pipeline = Pipeline
-xrm-leads = Führt
-xrm-opportunities = Chancen
-xrm-accounts = Konten
+xrm-leads = Leads
+xrm-opportunities = Verkaufschancen
+xrm-accounts = Firmen
 xrm-contacts = Kontakte
 xrm-activities = Aktivitäten
 
 # -----------------------------------------------------------------------------
 # XRM Entities
 # -----------------------------------------------------------------------------
-xrm-lead = Führen
+xrm-lead = Lead
 xrm-lead-desc = Unqualifizierter Interessent
-xrm-opportunity = Gelegenheit
+xrm-opportunity = Verkaufschance
 xrm-opportunity-desc = Qualifizierte Verkaufsmöglichkeit
-xrm-account = Konto
+xrm-account = Firma
 xrm-account-desc = Unternehmen oder Organisation
 xrm-contact = Kontakt
 xrm-contact-desc = Person auf einem Konto
@@ -106,7 +106,7 @@ mail-add-to-list = Zur Liste hinzufügen
 campaign-send-email = E-Mail senden
 xrm-add-lead = Add Lead
 xrm-audit-title = Audit trail
-xrm-campaigns = Campaigns
+xrm-campaigns = Kampagnen
 xrm-col-account = Account
 xrm-col-actions = Actions
 xrm-col-city = City
@@ -151,7 +151,7 @@ xrm-new = New
 xrm-new-deal = New Deal
 xrm-notes = Notes
 xrm-orders = Orders
-xrm-quotes = Quotes & Orders
+xrm-quotes = Angebote und Aufträge
 xrm-search-placeholder-deals = Search deals, accounts...
 xrm-source-cold-call = Cold Call
 xrm-source-email = Email Campaign
@@ -270,10 +270,10 @@ xrm-cf-error-too-long = Der Wert ist zu lang.
 xrm-cf-error-invalid = Ungültiger Wert.
 
 # #3328 — XRM categories, ideas/content, programmes and Intel.
-xrm-ideas = Ideas
+xrm-ideas = Ideen
 xrm-content = Content
-xrm-programs = Programs
-xrm-intel = Intel
+xrm-programs = Programme
+xrm-intel = Marktinformationen
 xrm-new-idea = New Idea
 xrm-new-programme = New Programme
 xrm-intel-new = New entry
@@ -347,7 +347,7 @@ xrm-programme-no-fields = No fields defined
 xrm-programme-no-applications = No applications yet
 
 # #3331 — Needs you queue and human form handoff
-xrm-tasks = Braucht dich
+xrm-tasks = Zur Prüfung
 xrm-tasks-empty = Keine Formularaufgabe braucht dich gerade
 xrm-task-blocker = Blockierung
 xrm-task-proposed-map = Vorgeschlagene Zuordnung

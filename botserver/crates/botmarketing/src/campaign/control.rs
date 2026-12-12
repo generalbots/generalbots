@@ -5,7 +5,7 @@
 
 use axum::{
     extract::{Path, State},
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
     Json,
 };
 use chrono::{DateTime, Utc};
@@ -20,19 +20,16 @@ use crate::state::AppState;
 /// `marketing_campaigns` so the durable worker honours it across restarts.
 pub async fn control_campaign(
     State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
     Path((id, action)): Path<(Uuid, String)>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     let mut conn = state.conn.get().map_err(|e| {
         (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
     })?;
 
-    let exists: bool = diesel::select(diesel::dsl::exists(
-        marketing_campaigns::table.filter(marketing_campaigns::id.eq(id)),
-    ))
-    .get_result(&mut conn)
-    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query error: {e}")))?;
-    if !exists {
-        return Err((StatusCode::NOT_FOUND, "Campaign not found".to_string()));
+    let campaign = crate::campaign_approval::load_campaign(&mut conn, &headers, id)?;
+    if crate::campaign_audience::targeted(&campaign) {
+        return Err(crate::campaign_audience::conflict());
     }
 
     let (pause, stop, status) = match action.as_str() {
@@ -119,11 +116,14 @@ pub async fn control_worker(
 /// Realtime campaign event log used by the marketing monitor.
 pub async fn campaign_events(
     State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
     Path(id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     let mut conn = state.conn.get().map_err(|e| {
         (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
     })?;
+
+    crate::campaign_approval::load_campaign(&mut conn, &headers, id)?;
 
     #[derive(diesel::QueryableByName)]
     #[diesel(check_for_backend(diesel::pg::Pg))]

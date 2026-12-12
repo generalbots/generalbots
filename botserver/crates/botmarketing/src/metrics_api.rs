@@ -1,6 +1,6 @@
 use axum::{
     extract::{Path, State},
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
     Json,
 };
 use chrono::{DateTime, Utc};
@@ -241,8 +241,13 @@ fn get_default_context(state: &Arc<AppState>) -> Uuid {
 
 pub async fn get_campaign_metrics_api(
     State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
     Path(campaign_id): Path<Uuid>,
 ) -> Result<Json<crate::metrics::CampaignMetrics>, (StatusCode, String)> {
+    {
+        let mut conn = state.conn.get().map_err(|_| (StatusCode::SERVICE_UNAVAILABLE, "Database unavailable".to_string()))?;
+        crate::campaign_approval::load_campaign(&mut conn, &headers, campaign_id)?;
+    }
     match crate::metrics::get_campaign_metrics(&state, campaign_id).await {
         Ok(metrics) => Ok(Json(metrics)),
         Err(e) => Err((StatusCode::INTERNAL_SERVER_ERROR, e)),
@@ -251,8 +256,13 @@ pub async fn get_campaign_metrics_api(
 
 pub async fn get_campaign_channel_breakdown_api(
     State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
     Path(campaign_id): Path<Uuid>,
 ) -> Result<Json<Vec<ChannelBreakdown>>, (StatusCode, String)> {
+    {
+        let mut conn = state.conn.get().map_err(|_| (StatusCode::SERVICE_UNAVAILABLE, "Database unavailable".to_string()))?;
+        crate::campaign_approval::load_campaign(&mut conn, &headers, campaign_id)?;
+    }
     match crate::metrics::get_campaign_metrics_by_channel(&state, campaign_id).await {
         Ok(breakdown) => Ok(Json(breakdown)),
         Err(e) => Err((StatusCode::INTERNAL_SERVER_ERROR, e)),
@@ -261,8 +271,13 @@ pub async fn get_campaign_channel_breakdown_api(
 
 pub async fn get_campaign_timeseries_api(
     State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
     Path((campaign_id, interval)): Path<(Uuid, i32)>,
 ) -> Result<Json<Vec<TimeSeriesMetric>>, (StatusCode, String)> {
+    {
+        let mut conn = state.conn.get().map_err(|_| (StatusCode::SERVICE_UNAVAILABLE, "Database unavailable".to_string()))?;
+        crate::campaign_approval::load_campaign(&mut conn, &headers, campaign_id)?;
+    }
     match get_time_series_metrics(&state, campaign_id, interval).await {
         Ok(metrics) => Ok(Json(metrics)),
         Err(e) => Err((StatusCode::INTERNAL_SERVER_ERROR, e)),
