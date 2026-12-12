@@ -84,13 +84,49 @@
         transform: translateX(0);
     }
 
-    .view-selector {
-        display: none;
+    #calendar-app .calendar-header {
+        flex-wrap: wrap;
+        gap: var(--id-space-2);
+        padding: var(--id-space-2) var(--id-space-3);
+    }
+
+    #calendar-app .header-left {
+        gap: var(--id-space-1);
+    }
+
+    #calendar-app .header-right,
+    #calendar-app .view-selector,
+    #calendar-app .view-btn {
+        flex: 1;
+    }
+
+    #calendar-app .header-right {
+        flex-basis: 100%;
+    }
+
+    #calendar-app .view-selector {
+        display: flex;
+    }
+
+    #calendar-app .month-weekdays,
+    #calendar-app .month-grid {
+        grid-template-columns: repeat(7, minmax(0, 1fr));
     }
 
     .month-weekdays span {
         font-size: var(--text-2xs);
-        padding: 8px 4px;
+        padding: 8px 2px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    #calendar-app .month-weekdays [data-short-day] {
+        font-size: 0;
+    }
+
+    #calendar-app .month-weekdays [data-short-day]::before {
+        content: attr(data-short-day);
+        font-size: var(--id-text-xs);
     }
 
     .month-day {
