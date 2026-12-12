@@ -11,8 +11,8 @@ pub mod security_headers;
 pub mod suite;
 pub mod suite_ops;
 pub mod tls_policy;
-mod ws_proxy_loop;
 pub mod ws;
+mod ws_proxy_loop;
 
 /// Declares UTF-8 on a text response that did not state a charset.
 ///
@@ -33,7 +33,8 @@ pub(crate) async fn with_utf8_charset(
         .map(str::to_owned);
     if let Some(mime) = declared {
         if mime.starts_with("text/") && !mime.contains("charset") {
-            if let Ok(value) = axum::http::HeaderValue::from_str(&format!("{mime}; charset=utf-8")) {
+            if let Ok(value) = axum::http::HeaderValue::from_str(&format!("{mime}; charset=utf-8"))
+            {
                 response.headers_mut().insert(CONTENT_TYPE, value);
             }
         }
@@ -84,11 +85,11 @@ use log::info;
 use std::path::Path;
 #[cfg(not(feature = "embed-ui"))]
 use tower::Layer;
+use tower_http::compression::CompressionLayer;
 #[cfg(not(feature = "embed-ui"))]
 use tower_http::services::{ServeDir, ServeFile};
 #[cfg(not(feature = "embed-ui"))]
 use tower_http::set_header::SetResponseHeaderLayer;
-use tower_http::compression::CompressionLayer;
 
 use crate::shared::AppState;
 #[cfg(not(feature = "embed-ui"))]
@@ -115,7 +116,9 @@ fn harden(router: Router) -> Router {
         // backend budgets, so no route needs a `DefaultBodyLimit::disable()`.
         .layer(DefaultBodyLimit::max(proxy_body_limit_bytes()))
         .layer(CompressionLayer::new())
-        .layer(axum::middleware::from_fn(security_headers::ui_header_policy))
+        .layer(axum::middleware::from_fn(
+            security_headers::ui_header_policy,
+        ))
 }
 
 fn create_api_router() -> Router<AppState> {
@@ -151,6 +154,10 @@ fn create_apps_router() -> Router<AppState> {
 
 fn create_ui_router() -> Router<AppState> {
     Router::new().route("/*path", any(proxy_api))
+}
+
+async fn legacy_crm_redirect() -> Redirect {
+    Redirect::permanent("/suite/xrm/xrm.html")
 }
 
 fn add_static_routes(router: Router<AppState>, _suite_path: &Path) -> Router<AppState> {
@@ -293,6 +300,12 @@ pub fn configure_router() -> Router {
     router = router
         .route("/render/*path", any(proxy_api))
         .route("/forms/*path", any(proxy_api));
+
+    // #3329 — old CRM deep links land on XRM.
+    router = router
+        .route("/suite/crm", get(legacy_crm_redirect))
+        .route("/suite/crm/", get(legacy_crm_redirect))
+        .route("/suite/crm/*path", get(legacy_crm_redirect));
 
     router = add_static_routes(router, &suite_path);
 

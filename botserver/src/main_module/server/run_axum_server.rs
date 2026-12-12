@@ -359,6 +359,9 @@ pub(super) fn build_base_router(
     let base_router = add_video_routes(base_router, &app_state);
     #[cfg(feature = "workspaces")]
     let base_router = add_workspaces_routes(base_router, &app_state);
+    // #3321 — Vault credentials (metadata + audited reveal/rotate).
+    #[cfg(feature = "security")]
+    let base_router = add_vault_routes(base_router, &app_state);
     #[cfg(feature = "products")]
     let base_router = add_products_routes(base_router, &app_state);
     #[cfg(feature = "tickets")]
@@ -392,6 +395,9 @@ pub(super) fn build_base_router(
         // #3087 — ServeDir answers `text/html` with no charset; declare UTF-8.
         let utf8_router = |dir: ServeDir| {
             axum::Router::new()
+                .route("/crm", axum::routing::get(legacy_crm_redirect))
+                .route("/crm/", axum::routing::get(legacy_crm_redirect))
+                .route("/crm/*rest", axum::routing::get(legacy_crm_redirect))
                 .fallback_service(dir)
                 .layer(axum::middleware::map_response(with_utf8_charset))
         };
