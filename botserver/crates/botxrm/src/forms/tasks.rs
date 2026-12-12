@@ -269,8 +269,8 @@ pub fn block(
     get_scoped(conn, org_id, branch_id, id)
 }
 
-/// Dry-run tick: claim exactly one open task and record claim evidence.
-/// No network, no page interaction — safe for tests and scheduled dry runs.
+/// Claim exactly one open form/hunt task for the autopilot runner.
+/// `human_review`, `blocked` and bulk-send tasks are never claimed here.
 pub fn tick(
     conn: &mut PgConnection,
     org_id: Uuid,
@@ -279,7 +279,7 @@ pub fn tick(
     let candidate = xrm_tasks::table
         .filter(xrm_tasks::org_id.eq(org_id))
         .filter(xrm_tasks::branch_id.eq(branch_id))
-        .filter(xrm_tasks::task_type.eq_any(["form", "hunt"]))
+        .filter(xrm_tasks::task_type.eq_any(vec!["form", "hunt"]))
         .filter(xrm_tasks::status.eq("open"))
         .order((xrm_tasks::priority.desc(), xrm_tasks::created_at.asc()))
         .first::<XrmTask>(conn)
