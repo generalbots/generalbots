@@ -279,7 +279,8 @@ pub fn tick(
     let candidate = xrm_tasks::table
         .filter(xrm_tasks::org_id.eq(org_id))
         .filter(xrm_tasks::branch_id.eq(branch_id))
-        .filter(xrm_tasks::status.eq_any(OPEN_STATUSES))
+        .filter(xrm_tasks::task_type.eq_any(["form", "hunt"]))
+        .filter(xrm_tasks::status.eq("open"))
         .order((xrm_tasks::priority.desc(), xrm_tasks::created_at.asc()))
         .first::<XrmTask>(conn)
         .optional()?;
