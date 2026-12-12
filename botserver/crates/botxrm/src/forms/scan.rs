@@ -6,6 +6,7 @@
 //! HTML; it applies a small SSRF guard and a size/time bound.
 
 use std::collections::HashMap;
+use std::net::ToSocketAddrs;
 
 use scraper::{ElementRef, Html, Selector};
 use serde::{Deserialize, Serialize};
@@ -328,8 +329,20 @@ pub async fn fetch_html(url: &str) -> Result<String, String> {
         Some(host) if !private_host(host) => {}
         _ => return Err("URL host is not allowed".to_string()),
     }
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(15))
+    let host = parsed
+        .host_str()
+        .ok_or_else(|| "URL host is not allowed".to_string())?
+        .to_string();
+    let port = parsed
+        .port_or_known_default()
+        .ok_or_else(|| "invalid URL port".to_string())?;
+    let mut builder = reqwest::Client::builder().timeout(std::time::Duration::from_secs(15));
+    if let Ok(addrs) = (host.as_str(), port).to_socket_addrs() {
+        if let Some(addr) = addrs.find(|addr| addr.is_ipv4()) {
+            builder = builder.resolve(&host, addr);
+        }
+    }
+    let client = builder
         .build()
         .map_err(|_| "could not build HTTP client".to_string())?;
     let response = client
@@ -337,7 +350,10 @@ pub async fn fetch_html(url: &str) -> Result<String, String> {
         .header("user-agent", "GeneralBots-XRM/1.0 (form scan)")
         .send()
         .await
-        .map_err(|_| "could not fetch URL".to_string())?;
+        .map_err(|error| {
+            log::warn!("XRM form fetch failed: {error}");
+            "could not fetch URL".to_string()
+        })?;
     if !response.status().is_success() {
         return Err(format!("fetch failed with HTTP {}", response.status()));
     }
