@@ -1,12 +1,19 @@
 "use strict";
 
+function isMobileShell() {
+  return !!window.__GB_MOBILE_SERVER_ORIGIN__;
+}
+
 function isLocalDesktopShell() {
   return (
-    !!(window.__TAURI__ || window.__TAURI_INTERNALS__) ||
-    !!(
-      window.productConfig &&
-      (window.productConfig.shell_mode === true ||
-        window.productConfig.edition === "os")
+    !isMobileShell() &&
+    (
+      !!(window.__TAURI__ || window.__TAURI_INTERNALS__) ||
+      !!(
+        window.productConfig &&
+        (window.productConfig.shell_mode === true ||
+          window.productConfig.edition === "os")
+      )
     )
   );
 }
@@ -103,6 +110,12 @@ function proceedWithChatInit() {
       } else {
         try { sessionStorage.setItem("gb-access-token", urlTok); } catch (e) { window.gbLogError ? gbLogError(e, "clearStaleChatAuthTokens") : console.error("clearStaleChatAuthTokens", e); }
       }
+      if (isMobileShell()) {
+        // The mobile WebView has no persistent sessionStorage between launches,
+        // so keep a copy in localStorage. The login page and the next boot
+        // restore it; logout clears it explicitly.
+        try { localStorage.setItem("gb-access-token", urlTok); } catch (e) { window.gbLogError ? gbLogError(e, "clearStaleChatAuthTokens") : console.error("clearStaleChatAuthTokens", e); }
+      }
     } else {
       var legacyPersisted =
         (function () { try { return localStorage.getItem("gb-access-token"); } catch (e) { return ""; } })() ||
@@ -121,6 +134,7 @@ function proceedWithChatInit() {
           }
         }
         ["gb-access-token", "management_token", "token", "id_token", "gb_token"].forEach(function (k) {
+          if (isMobileShell() && k === "gb-access-token") { return; }
           try { localStorage.removeItem(k); } catch (e) { window.gbLogError ? gbLogError(e, "clearStaleChatAuthTokens") : console.error("clearStaleChatAuthTokens", e); }
         });
       }
@@ -205,7 +219,7 @@ function proceedWithChatInit() {
            * this request and the WebSocket handshake too. */
           if (!isAuth && window.__GB_COOKIE_SESSION__ === true) isAuth = true;
           if (!isPub && !isAuth) {
-            if (isLocalDesktopShell() || botName === "default") {
+            if (isLocalDesktopShell() || (!isMobileShell() && botName === "default")) {
               console.warn("[chat] bot access could not be verified; staying in the local desktop shell");
             } else {
               window.location.href = (window.GB_LOGIN_URL || "/login") + "?redirect=" + encodeURIComponent(window.location.href);
