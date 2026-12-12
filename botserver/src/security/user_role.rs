@@ -66,7 +66,7 @@ pub fn resolve_user_role(pool: &DbPool, user_id: Uuid) -> String {
 
     for name in &group_names {
         if is_admin_group_name(name) {
-            info!("resolve_user_role: user {user_id} is admin via group '{name}'");
+            debug!("resolve_user_role: user {user_id} is admin via group '{name}'");
             return ROLE_ADMIN.to_string();
         }
     }

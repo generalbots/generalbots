@@ -37,7 +37,7 @@ pub async fn tracing_middleware_fn(
     // Path only: a query string can carry an access token (`?token=`,
     // `?access_token=`), and request logs must never hold a credential.
     let path = req.uri().path().to_owned();
-    log::info!(
+    log::debug!(
         "tracing.span.start name={} method={} uri={} trace_id={}",
         name,
         method,
@@ -48,7 +48,7 @@ pub async fn tracing_middleware_fn(
     if let Some(ctx) = parent.as_ref() {
         inject_context(ctx, response.headers_mut());
     }
-    log::info!(
+    log::debug!(
         "tracing.span.end name={} trace_id={} status={}",
         name,
         span.trace_id,

@@ -54,7 +54,7 @@ impl AuthProvider for SaasJwtAuthProvider {
     }
 
     async fn authenticate(&self, token: &str) -> Result<AuthenticatedUser, AuthError> {
-        log::info!("saas-jwt provider validating token");
+        log::debug!("saas-jwt provider validating token");
         let claims = verify_hs256_jwt(token, &self.secret).map_err(|reason| {
             log::warn!("saas-jwt token rejected: {reason}");
             AuthError::InvalidToken
