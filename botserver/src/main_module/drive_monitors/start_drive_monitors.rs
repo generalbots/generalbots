@@ -6,6 +6,11 @@ pub(crate) async fn start_drive_monitors(
 ) {
     use botcore::shared::memory_monitor::register_thread;
 
+    if botdrive::drive_monitor::drive_monitor_disabled() {
+        warn!("Drive monitors disabled by DRIVE_MONITOR_DISABLED");
+        return;
+    }
+
     let pool_clone = _pool.clone();
     let state_for_scan = app_state.clone();
     let scan_pool = _pool.clone();

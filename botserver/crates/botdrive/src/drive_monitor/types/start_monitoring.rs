@@ -2,6 +2,13 @@ use super::*;
 
 impl DriveMonitor {
     pub async fn start_monitoring(&self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        if crate::drive_monitor::drive_monitor_disabled() {
+            log::warn!(
+                "DriveMonitor disabled by DRIVE_MONITOR_DISABLED for {}",
+                self.bucket_name
+            );
+            return Ok(());
+        }
         log::trace!(
             "DriveMonitor monitoring started for bucket: {}",
             self.bucket_name

@@ -14,10 +14,10 @@
 
 mod apply;
 mod import_once;
-pub(crate) mod retirement_guard;
 mod mapping;
 mod mapping_rows;
 mod plan;
+pub(crate) mod retirement_guard;
 
 #[cfg(test)]
 #[path = "mapping_tests.rs"]

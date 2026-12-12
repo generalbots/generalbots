@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use super::apply::{
     apply_plan, ApplyOutcome, SettingsStore, IMPORTED_AT_KEY, IMPORTED_DIGEST_KEY,
-    IMPORTED_SUMMARY_KEY, IMPORT_STATUS_KEY, IMPORT_STATUS_COMPLETE, IMPORT_STATUS_FAILED,
+    IMPORTED_SUMMARY_KEY, IMPORT_STATUS_COMPLETE, IMPORT_STATUS_FAILED, IMPORT_STATUS_KEY,
 };
 use super::plan::plan_from_content;
 
@@ -124,7 +124,11 @@ fn an_already_equal_value_is_counted_unchanged() {
         }
         ApplyOutcome::AlreadyImported { .. } => panic!("no marker yet"),
     }
-    assert_eq!(store.writes(), before + 4, "three import markers plus status");
+    assert_eq!(
+        store.writes(),
+        before + 4,
+        "three import markers plus status"
+    );
 }
 
 #[test]

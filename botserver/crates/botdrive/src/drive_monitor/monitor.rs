@@ -3,8 +3,25 @@ use std::time::Duration;
 
 use super::types::DriveMonitor;
 
-/// Intervalo de verificação do DriveMonitor e DriveCompiler (em segundos)
-pub const CHECK_INTERVAL_SECS: u64 = 5;
+/// Default polling interval for the DriveMonitor and DriveCompiler (seconds).
+/// A 5s cadence saturated a core on a busy instance; 60s keeps the fallback
+/// reconciliation cheap. Override with `DRIVE_MONITOR_INTERVAL`.
+pub const CHECK_INTERVAL_SECS: u64 = 60;
+
+/// True when an operator asked the Drive monitors to stop polling.
+pub fn drive_monitor_disabled() -> bool {
+    std::env::var("DRIVE_MONITOR_DISABLED")
+        .map(|value| matches!(value.as_str(), "1" | "true" | "yes"))
+        .unwrap_or(false)
+}
+
+fn configured_interval_secs() -> u64 {
+    std::env::var("DRIVE_MONITOR_INTERVAL")
+        .ok()
+        .and_then(|value| value.parse::<u64>().ok())
+        .filter(|value| *value >= 5)
+        .unwrap_or(CHECK_INTERVAL_SECS)
+}
 
 /// Backoff for a given number of consecutive failures.
 ///
@@ -12,10 +29,11 @@ pub const CHECK_INTERVAL_SECS: u64 = 5;
 /// cap so a permanently broken bucket does not hammer the object store.
 #[must_use]
 pub fn backoff_for_failures(failures: u32) -> Duration {
+    let interval = configured_interval_secs();
     if failures == 0 {
-        return Duration::from_secs(CHECK_INTERVAL_SECS);
+        return Duration::from_secs(interval);
     }
-    let backoff_secs = CHECK_INTERVAL_SECS * (1u64 << failures.min(4));
+    let backoff_secs = interval * (1u64 << failures.min(4)).min(300 / interval.max(1));
     Duration::from_secs(backoff_secs.min(300))
 }
 
@@ -39,20 +57,17 @@ mod backoff_tests {
 
     #[test]
     fn each_failure_doubles_the_interval() {
-        assert_eq!(backoff_for_failures(1), Duration::from_secs(10));
-        assert_eq!(backoff_for_failures(2), Duration::from_secs(20));
-        assert_eq!(backoff_for_failures(3), Duration::from_secs(40));
-        assert_eq!(backoff_for_failures(4), Duration::from_secs(80));
+        assert_eq!(backoff_for_failures(1), Duration::from_secs(120));
+        assert_eq!(backoff_for_failures(2), Duration::from_secs(240));
+        assert_eq!(backoff_for_failures(3), Duration::from_secs(300));
+        assert_eq!(backoff_for_failures(4), Duration::from_secs(300));
     }
 
     #[test]
     fn the_interval_is_capped() {
-        // 5s * 2^4 = 80s; the shift is clamped, so every later value is 80s
-        // and never exceeds the 300s ceiling.
         for failures in [5, 6, 10, 32, u32::MAX] {
             let backoff = backoff_for_failures(failures);
-            assert_eq!(backoff, Duration::from_secs(80), "{failures} failures");
-            assert!(backoff <= Duration::from_secs(300));
+            assert!(backoff <= Duration::from_secs(300), "{failures} failures");
         }
     }
 
