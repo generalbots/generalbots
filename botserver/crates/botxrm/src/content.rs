@@ -94,7 +94,12 @@ pub async fn list_ideas(
     if let Some(status) = query.status.as_deref().filter(|s| !s.is_empty()) {
         q = q.filter(xrm_ideas::status.eq(status.to_string()));
     }
-    if let Some(search) = query.search.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+    if let Some(search) = query
+        .search
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         let pattern = format!("%{search}%");
         q = q.filter(xrm_ideas::title.ilike(pattern));
     }
@@ -183,7 +188,8 @@ pub async fn update_idea(
         req.source.map(|v| xrm_ideas::source.eq(v)),
         req.status.map(|v| xrm_ideas::status.eq(v)),
         req.owner_id.map(|v| xrm_ideas::owner_id.eq(v)),
-        req.tags.map(|v| xrm_ideas::tags.eq(v.into_iter().map(Some).collect())),
+        req.tags
+            .map(|v| xrm_ideas::tags.eq(v.into_iter().map(Some).collect::<Vec<Option<String>>>())),
         req.metadata.map(|v| xrm_ideas::metadata.eq(v)),
         xrm_ideas::updated_at.eq(chrono::Utc::now()),
     ))
@@ -269,7 +275,12 @@ pub async fn list_content(
     if let Some(kind) = query.status.as_deref().filter(|s| !s.is_empty()) {
         q = q.filter(xrm_content::kind.eq(kind.to_string()));
     }
-    if let Some(search) = query.search.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+    if let Some(search) = query
+        .search
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         q = q.filter(xrm_content::title.ilike(format!("%{search}%")));
     }
     let rows = q
@@ -354,7 +365,9 @@ pub async fn update_content(
         req.published_at.map(|v| xrm_content::published_at.eq(v)),
         req.account_id.map(|v| xrm_content::account_id.eq(v)),
         req.status.map(|v| xrm_content::status.eq(v)),
-        req.tags.map(|v| xrm_content::tags.eq(v.into_iter().map(Some).collect())),
+        req.tags.map(|v| {
+            xrm_content::tags.eq(v.into_iter().map(Some).collect::<Vec<Option<String>>>())
+        }),
         req.metadata.map(|v| xrm_content::metadata.eq(v)),
         xrm_content::updated_at.eq(chrono::Utc::now()),
     ))

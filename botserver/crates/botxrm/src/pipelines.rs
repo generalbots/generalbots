@@ -71,8 +71,11 @@ pub async fn list_pipelines(
         q = q.filter(xrm_pipelines::category_slug.eq(category.to_string()));
     }
     let pipelines: Vec<XrmPipeline> = q
-        .order((xrm_pipelines::category_slug.asc(), xrm_pipelines::name.asc()))
-        .load(&mut conn)
+        .order((
+            xrm_pipelines::category_slug.asc(),
+            xrm_pipelines::name.asc(),
+        ))
+        .load(conn)
         .map_err(db_err)?;
 
     let mut views = Vec::with_capacity(pipelines.len());
@@ -123,7 +126,10 @@ pub async fn create_pipeline(
     let category = crate::categories::validate_category(&mut conn, &req.category_slug)?;
     let name = req.name.trim();
     if name.is_empty() || name.len() > 120 {
-        return Err((StatusCode::BAD_REQUEST, "name must be 1..120 chars".to_string()));
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "name must be 1..120 chars".to_string(),
+        ));
     }
     let bot_id = state.bot_for_branch(branch_id);
     if bot_id.is_nil() {
@@ -135,8 +141,12 @@ pub async fn create_pipeline(
 
     let source = match req.clone_from {
         Some(id) => id,
-        None => crate::categories::default_pipeline_id(&mut conn, &category)
-            .ok_or_else(|| (StatusCode::NOT_FOUND, "category has no default pipeline".to_string()))?,
+        None => crate::categories::default_pipeline_id(&mut conn, &category).ok_or_else(|| {
+            (
+                StatusCode::NOT_FOUND,
+                "category has no default pipeline".to_string(),
+            )
+        })?,
     };
 
     let id = Uuid::new_v4();
@@ -147,9 +157,7 @@ pub async fn create_pipeline(
         branch_id,
         category_slug: category.clone(),
         name: name.to_string(),
-        entity_type: req
-            .entity_type
-            .unwrap_or_else(|| "account".to_string()),
+        entity_type: req.entity_type.unwrap_or_else(|| "account".to_string()),
         is_default: false,
         metadata: serde_json::json!({"cloned_from": source}),
         created_at: now,
@@ -262,13 +270,19 @@ pub async fn update_pipeline_stages(
     let org_id = state.org_for_branch(branch_id);
     let bot_id = state.bot_for_branch(branch_id);
     if req.stages.is_empty() {
-        return Err((StatusCode::UNPROCESSABLE_ENTITY, "stages is empty".to_string()));
+        return Err((
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "stages is empty".to_string(),
+        ));
     }
 
     for input in req.stages {
         let key = input.key.trim();
         if key.is_empty() || key.len() > 60 {
-            return Err((StatusCode::BAD_REQUEST, "stage key must be 1..60 chars".to_string()));
+            return Err((
+                StatusCode::BAD_REQUEST,
+                "stage key must be 1..60 chars".to_string(),
+            ));
         }
         let label = input.label.unwrap_or_else(|| key.to_string());
         let probability = input.probability.unwrap_or(0).clamp(0, 100);

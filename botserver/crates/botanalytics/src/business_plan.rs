@@ -59,7 +59,7 @@ fn db_error<E: std::fmt::Display>(e: E) -> (axum::http::StatusCode, String) {
 /// The current plan is the single `is_current` row of a language; a newer
 /// version always supersedes it. Kept pure so the uniqueness rule is testable
 /// without a database.
-pub fn select_current(plans: &[BusinessPlan], language: &str) -> Option<&BusinessPlan> {
+pub fn select_current<'a>(plans: &'a [BusinessPlan], language: &str) -> Option<&'a BusinessPlan> {
     let mut candidates: Vec<&BusinessPlan> = plans
         .iter()
         .filter(|p| p.language == language && p.is_current)
@@ -157,7 +157,13 @@ pub async fn put_business_plan(
         .execute(&mut conn)
         .map_err(db_error)?;
 
-    get_business_plan(State((pool, get_bot_context)), Query(BusinessPlanQuery { language: Some(row.language) })).await
+    get_business_plan(
+        State((pool, get_bot_context)),
+        Query(BusinessPlanQuery {
+            language: Some(row.language),
+        }),
+    )
+    .await
 }
 
 #[cfg(test)]
