@@ -91,9 +91,20 @@ pub(super) async fn step_task(
     let programme_form_id = payload_uuid(payload, "programme_form_id").or(task.form_id);
     let browser_session_id = task.browser_session_id.clone();
 
-    let html = scan::fetch_html(&url)
-        .await
-        .map_err(|reason| (StatusCode::BAD_GATEWAY, reason))?;
+    let html = match scan::fetch_html(&url).await {
+        Ok(html) => html,
+        Err(reason) => {
+            let _ = tasks::block(
+                &mut conn,
+                org_id,
+                branch_id,
+                task.id,
+                &reason,
+                Some("autopilot step scan failed"),
+            );
+            return Err((StatusCode::BAD_GATEWAY, reason));
+        }
+    };
     let fields = scan::scan_html(&html);
     let rows = tricks::lookup(&mut conn, org_id, branch_id, &vendor, &url, &fingerprint)
         .map_err(db_err)?;

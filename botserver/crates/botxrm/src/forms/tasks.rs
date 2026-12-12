@@ -288,9 +288,8 @@ pub fn tick(
     };
     let now = chrono::Utc::now();
     let evidence = serde_json::json!({
-        "tick": "dry_run",
-        "claimed_at": now.to_rfc3339(),
-        "dry_run": true
+        "tick": "autopilot",
+        "claimed_at": now.to_rfc3339()
     });
     diesel::update(xrm_tasks::table.filter(xrm_tasks::id.eq(task.id)))
         .set((
