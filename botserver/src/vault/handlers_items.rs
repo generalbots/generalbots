@@ -8,9 +8,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::Extension;
 use axum::Json;
 use diesel::prelude::*;
-use diesel::sql_types::{
-    Array, Bool, Jsonb, Nullable, Text, Timestamptz, Uuid as SqlUuid,
-};
+use diesel::sql_types::{Array, Bool, Jsonb, Nullable, Text, Timestamptz, Uuid as SqlUuid};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
@@ -41,7 +39,11 @@ pub async fn list_items(
     Extension(user): Extension<AuthenticatedUser>,
     Query(query): Query<ListQuery>,
 ) -> Result<Json<Value>, ApiError> {
-    if query.category.as_deref().is_some_and(|c| !valid_category(c)) {
+    if query
+        .category
+        .as_deref()
+        .is_some_and(|c| !valid_category(c))
+    {
         return Err(error(StatusCode::BAD_REQUEST, "invalid_request"));
     }
     if query.status.as_deref().is_some_and(|s| !valid_status(s)) {
@@ -89,7 +91,9 @@ pub async fn list_items(
         let access = access_for(&mut conn, &row, &user)?;
         items.push(row.to_response(access.can_reveal, access.can_manage));
     }
-    Ok(Json(json!({ "items": items, "limit": limit, "offset": offset })))
+    Ok(Json(
+        json!({ "items": items, "limit": limit, "offset": offset }),
+    ))
 }
 
 pub async fn get_item(
@@ -119,7 +123,9 @@ pub async fn get_item(
         );
         return Err(error(StatusCode::NOT_FOUND, "not_found"));
     }
-    Ok(Json(json!(item.to_response(access.can_reveal, access.can_manage))))
+    Ok(Json(json!(
+        item.to_response(access.can_reveal, access.can_manage)
+    )))
 }
 
 pub async fn create_item(
@@ -136,8 +142,9 @@ pub async fn create_item(
     if !valid_category(&category) {
         return Err(error(StatusCode::BAD_REQUEST, "invalid_request"));
     }
-    let environment = normalize_optional(Some(req.environment.unwrap_or_else(|| "prod".to_string())))
-        .unwrap_or_else(|| "prod".to_string());
+    let environment =
+        normalize_optional(Some(req.environment.unwrap_or_else(|| "prod".to_string())))
+            .unwrap_or_else(|| "prod".to_string());
     if environment.len() > 20 {
         return Err(error(StatusCode::BAD_REQUEST, "invalid_request"));
     }
@@ -152,7 +159,7 @@ pub async fn create_item(
     // Metadata-only creates must work without Vault. Only a create that
     // actually carries a secret opens the secrets manager and fails closed.
     let manager = if has_secret {
-        Some(SecretsManager::get_clone().map_err(|e| {
+        Some(SecretsManager::from_env().map_err(|e| {
             log::warn!("vault: secrets manager unavailable: {e}");
             error(StatusCode::SERVICE_UNAVAILABLE, "vault_unavailable")
         })?)
@@ -189,11 +196,7 @@ pub async fn create_item(
     .bind::<Nullable<Text>, _>(normalize_optional(req.url))
     .bind::<Nullable<Text>, _>(normalize_optional(req.notes))
     .bind::<Nullable<Timestamptz>, _>(req.expires_at)
-    .bind::<Nullable<Array<Nullable<Text>>>, _>(if tags.is_empty() {
-        None
-    } else {
-        Some(tags)
-    })
+    .bind::<Nullable<Array<Nullable<Text>>>, _>(if tags.is_empty() { None } else { Some(tags) })
     .bind::<Jsonb, _>(metadata)
     .bind::<Text, _>(&vault_path)
     .bind::<Bool, _>(has_secret)
@@ -225,7 +228,9 @@ pub async fn create_item(
     let item = load_item(&mut conn, org, item_id)?
         .ok_or_else(|| error(StatusCode::INTERNAL_SERVER_ERROR, "database_unavailable"))?;
     let access = access_for(&mut conn, &item, &user)?;
-    Ok(Json(json!(item.to_response(access.can_reveal, access.can_manage))))
+    Ok(Json(json!(
+        item.to_response(access.can_reveal, access.can_manage)
+    )))
 }
 
 pub async fn update_item(
@@ -243,7 +248,11 @@ pub async fn update_item(
     if !access.can_manage {
         return Err(error(StatusCode::FORBIDDEN, "forbidden"));
     }
-    if req.name.as_deref().is_some_and(|name| name.trim().is_empty() || name.len() > 200) {
+    if req
+        .name
+        .as_deref()
+        .is_some_and(|name| name.trim().is_empty() || name.len() > 200)
+    {
         return Err(error(StatusCode::BAD_REQUEST, "invalid_request"));
     }
     if req.category.as_deref().is_some_and(|c| !valid_category(c)) {
@@ -255,7 +264,13 @@ pub async fn update_item(
     let tags = req
         .tags
         .map(|values| normalize_tags(Some(values)))
-        .and_then(|values| if values.is_empty() { None } else { Some(values) });
+        .and_then(|values| {
+            if values.is_empty() {
+                None
+            } else {
+                Some(values)
+            }
+        });
     let metadata = req.metadata.map(|value| normalize_metadata(Some(value)));
 
     diesel::sql_query(
@@ -305,7 +320,9 @@ pub async fn update_item(
     let item = load_item(&mut conn, org, item_id)?
         .ok_or_else(|| error(StatusCode::NOT_FOUND, "not_found"))?;
     let access = access_for(&mut conn, &item, &user)?;
-    Ok(Json(json!(item.to_response(access.can_reveal, access.can_manage))))
+    Ok(Json(json!(
+        item.to_response(access.can_reveal, access.can_manage)
+    )))
 }
 
 pub async fn share_item(
@@ -350,7 +367,9 @@ pub async fn share_item(
             metadata: json!({ "target_user_id": req.user_id, "role": role }),
         },
     );
-    Ok(Json(json!({ "item_id": item_id, "user_id": req.user_id, "role": role })))
+    Ok(Json(
+        json!({ "item_id": item_id, "user_id": req.user_id, "role": role }),
+    ))
 }
 
 pub async fn delete_item(
@@ -368,7 +387,7 @@ pub async fn delete_item(
         return Err(error(StatusCode::FORBIDDEN, "forbidden"));
     }
 
-    if let Ok(manager) = SecretsManager::get_clone() {
+    if let Ok(manager) = SecretsManager::from_env() {
         if manager.is_enabled() {
             if let Err(e) = manager.delete_secret(&item.vault_path).await {
                 log::warn!("vault: best-effort Vault delete failed for {item_id}: {e}");

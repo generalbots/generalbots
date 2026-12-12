@@ -43,9 +43,9 @@ pub async fn health() -> Json<Value> {
             ("ok", health.reason())
         }
         VaultState::Sealed | VaultState::NotInitialized => ("sealed", health.reason()),
-        VaultState::NotConfigured
-        | VaultState::Unreachable
-        | VaultState::ProbeUnavailable => ("unreachable", health.reason()),
+        VaultState::NotConfigured | VaultState::Unreachable | VaultState::ProbeUnavailable => {
+            ("unreachable", health.reason())
+        }
     };
     Json(json!({
         "state": state,
@@ -88,7 +88,15 @@ pub async fn reveal(
     let mut conn = state.conn.get().map_err(db_error)?;
     let item = load_item(&mut conn, org, item_id)?;
     let Some(item) = item else {
-        deny(&mut conn, None, &user, org, &headers, "reveal_denied", "not_found");
+        deny(
+            &mut conn,
+            None,
+            &user,
+            org,
+            &headers,
+            "reveal_denied",
+            "not_found",
+        );
         return Err(error(StatusCode::NOT_FOUND, "not_found"));
     };
 
@@ -124,7 +132,7 @@ pub async fn reveal(
         return Err(error(StatusCode::FORBIDDEN, "forbidden"));
     }
 
-    let manager = SecretsManager::get_clone().map_err(|e| {
+    let manager = SecretsManager::from_env().map_err(|e| {
         log::warn!("vault: secrets manager unavailable: {e}");
         error(StatusCode::SERVICE_UNAVAILABLE, "vault_unavailable")
     })?;
@@ -223,7 +231,7 @@ pub async fn rotate(
     let Some(fields) = req.secret.to_fields() else {
         return Err(error(StatusCode::BAD_REQUEST, "invalid_request"));
     };
-    let manager = SecretsManager::get_clone().map_err(|e| {
+    let manager = SecretsManager::from_env().map_err(|e| {
         log::warn!("vault: secrets manager unavailable: {e}");
         error(StatusCode::SERVICE_UNAVAILABLE, "vault_unavailable")
     })?;
