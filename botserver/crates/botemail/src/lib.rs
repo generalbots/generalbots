@@ -29,6 +29,10 @@ pub mod spool_drain;
 #[cfg(feature = "mail")]
 pub mod imap_auth;
 #[cfg(feature = "mail")]
+mod backoff;
+#[cfg(feature = "mail")]
+mod poller_fetch;
+#[cfg(feature = "mail")]
 pub mod poller;
 /// One-shot mailbox sync for the Mail app's retry action (#3206).
 #[cfg(feature = "mail")]
