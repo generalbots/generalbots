@@ -123,6 +123,7 @@ pub mod custom_fields;
 pub mod email_integration;
 pub mod error;
 pub mod forecast;
+pub mod forms;
 pub mod handlers;
 pub mod intel;
 pub mod intel_signals;

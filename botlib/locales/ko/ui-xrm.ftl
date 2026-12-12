@@ -345,3 +345,23 @@ xrm-programme-fields = Form fields
 xrm-programme-applications = Applications
 xrm-programme-no-fields = No fields defined
 xrm-programme-no-applications = No applications yet
+
+# #3331 — Needs you queue and human form handoff
+xrm-tasks = 확인 필요
+xrm-tasks-empty = 지금 확인이 필요한 양식 작업이 없습니다
+xrm-task-blocker = 차단 사유
+xrm-task-proposed-map = 제안 매핑
+xrm-task-evidence = 증거
+xrm-task-open-browser = 브라우저에서 열기
+xrm-task-focus-browser = 브라우저에서 포커스
+xrm-task-mark-done = 완료로 표시
+xrm-task-submitted = 제출됨
+xrm-task-failed = 제출되지 않음
+xrm-task-refresh = 새로 고침
+xrm-task-confirm-submit = 이 양식을 제출됨으로 표시할까요?
+xrm-task-confirm-failed = 이 양식을 제출되지 않음으로 표시할까요?
+xrm-task-done-failed = 작업을 완료할 수 없습니다
+xrm-task-open-failed = 브라우저를 열 수 없습니다
+xrm-task-no-url = 이 작업에는 URL이 없습니다
+xrm-task-no-run = 이 작업에는 채우기 실행이 없습니다
+xrm-task-record-failed = 결과를 기록할 수 없습니다

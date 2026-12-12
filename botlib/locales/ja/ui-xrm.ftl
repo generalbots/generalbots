@@ -345,3 +345,23 @@ xrm-programme-fields = Form fields
 xrm-programme-applications = Applications
 xrm-programme-no-fields = No fields defined
 xrm-programme-no-applications = No applications yet
+
+# #3331 — Needs you queue and human form handoff
+xrm-tasks = あなたの対応が必要
+xrm-tasks-empty = 今対応が必要なフォームタスクはありません
+xrm-task-blocker = ブロッカー
+xrm-task-proposed-map = 提案マップ
+xrm-task-evidence = 証跡
+xrm-task-open-browser = ブラウザで開く
+xrm-task-focus-browser = ブラウザでフォーカス
+xrm-task-mark-done = 完了にする
+xrm-task-submitted = 送信済み
+xrm-task-failed = 未送信
+xrm-task-refresh = 更新
+xrm-task-confirm-submit = このフォームを送信済みにしますか？
+xrm-task-confirm-failed = このフォームを未送信にしますか？
+xrm-task-done-failed = タスクを完了できませんでした
+xrm-task-open-failed = ブラウザを開けませんでした
+xrm-task-no-url = このタスクには URL がありません
+xrm-task-no-run = このタスクには入力実行がありません
+xrm-task-record-failed = 結果を記録できませんでした

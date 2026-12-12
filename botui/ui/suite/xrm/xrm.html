@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="/suite/xrm/xrm-crud.css?v=2">
 <link rel="stylesheet" href="/suite/xrm/xrm-revenue.css?v=1">
 <link rel="stylesheet" href="/suite/xrm/xrm-compliance.css?v=1">
+<link rel="stylesheet" href="/suite/xrm/xrm-tasks.css?v=1">
 <link rel="stylesheet" href="/suite/css/gb-panes.css?v=1" />
 <script src="/suite/js/panes/01_contract.js?v=1"></script>
 <div class="gb-state gb-state-loading" role="status" aria-live="polite"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
@@ -31,6 +32,8 @@
                      programmes and Intel share the same relationship model. -->
                 <button class="xrm-tab" data-view="ideas" data-i18n="xrm-ideas">Ideas</button>
                 <button class="xrm-tab" data-view="programs" data-i18n="xrm-programs">Programs</button>
+                <!-- #3331 — the human-review queue for forms that need a person. -->
+                <button class="xrm-tab" data-view="tasks" data-i18n="xrm-tasks">Needs you</button>
                 <button class="xrm-tab" data-view="intel" data-i18n="xrm-intel">Intel</button>
                 <button class="xrm-tab" data-view="campaigns" data-i18n="xrm-campaigns">Campaigns</button>
                 <!-- #2015 — quotes and orders used to live in a second launcher
@@ -414,7 +417,7 @@
     <div class="xrm-audit-body" id="xrm-audit-body" role="status" aria-live="polite" aria-atomic="false"></div>
 </div>
 
-<script src="/suite/xrm/xrm.js?v=7"></script>
+<script src="/suite/xrm/xrm.js?v=8"></script>
 <script src="/suite/xrm/xrm-pipeline.js?v=9"></script>
 <script src="/suite/xrm/xrm-bulk.js?v=4"></script>
 <script src="/suite/xrm/xrm-bulk-campaigns.js?v=3"></script>
@@ -437,5 +440,7 @@
 <script src="/suite/xrm/xrm-content.js?v=1"></script>
 <script src="/suite/xrm/xrm-intel.js?v=1"></script>
 <script src="/suite/xrm/xrm-pipelines.js?v=1"></script>
+<script src="/suite/xrm/xrm-forms.js?v=1"></script>
+<script src="/suite/xrm/xrm-tasks.js?v=1"></script>
 <script src="/suite/xrm/modules/05_hydrateXrmSummary.js?v=1"></script>
 <script src="/suite/xrm/modules/90_revenue_attribution.js?v=1"></script>

@@ -1,0 +1,70 @@
+/* #3331 — the XRM "Needs you" queue. Identity tokens only. */
+.xrm-tasks-list {
+    display: grid;
+    gap: var(--id-space-3, 12px);
+    padding: var(--id-space-3, 12px);
+}
+
+.xrm-task-card {
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-card);
+    background: var(--id-surface);
+    padding: var(--id-space-3, 12px);
+    display: grid;
+    gap: var(--id-space-2, 8px);
+}
+
+.xrm-task-card header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--id-space-2, 8px);
+}
+
+.xrm-task-card h3 {
+    font-size: var(--id-text-md);
+    margin: 0;
+}
+
+.xrm-task-status {
+    text-transform: uppercase;
+    font-size: var(--id-text-xs);
+    letter-spacing: 0.04em;
+    color: var(--id-muted);
+}
+
+.xrm-task-status[data-status="blocked"] {
+    color: var(--id-warn);
+}
+
+.xrm-task-status[data-status="in_progress"] {
+    color: var(--id-accent);
+}
+
+.xrm-task-meta {
+    margin: 0;
+    color: var(--id-muted);
+    font-size: var(--id-text-sm);
+}
+
+.xrm-task-blocker {
+    margin: 0;
+    color: var(--id-warn);
+}
+
+.xrm-task-card pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 220px;
+    overflow: auto;
+    margin: var(--id-space-2, 8px) 0 0;
+    padding: var(--id-space-2, 8px);
+    border-radius: var(--id-radius-sm, 6px);
+    background: var(--id-surface-solid);
+}
+
+.xrm-task-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--id-space-2, 8px);
+}

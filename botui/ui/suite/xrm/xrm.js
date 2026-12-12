@@ -12,6 +12,8 @@
                 window.loadXrmIdeas();
             } else if (view === 'programs' && typeof window.loadXrmProgrammes === 'function') {
                 window.loadXrmProgrammes();
+            } else if (view === 'tasks' && typeof window.loadXrmTasks === 'function') {
+                window.loadXrmTasks();
             } else if (view === 'intel' && typeof window.loadXrmIntel === 'function') {
                 window.loadXrmIntel();
             } else if (typeof window.reloadXrmGrid === 'function' && ['deals', 'opportunities', 'contacts', 'accounts'].indexOf(view) !== -1) {

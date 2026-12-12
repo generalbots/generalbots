@@ -10,6 +10,10 @@ pub mod xrm_intel;
 pub use self::xrm_intel::*;
 pub mod xrm_programme_tables;
 pub use self::xrm_programme_tables::*;
+// #3330 / #3331 — form tricks, fill runs, XRM tasks, discovered forms,
+// profile facts and versioned prompts.
+pub mod xrm_forms;
+pub use self::xrm_forms::*;
 #[cfg(feature = "tasks")]
 pub mod tasks;
 #[cfg(feature = "mail")]

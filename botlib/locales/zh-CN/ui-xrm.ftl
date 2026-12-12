@@ -345,3 +345,23 @@ xrm-programme-fields = Form fields
 xrm-programme-applications = Applications
 xrm-programme-no-fields = No fields defined
 xrm-programme-no-applications = No applications yet
+
+# #3331 — Needs you queue and human form handoff
+xrm-tasks = 需要你
+xrm-tasks-empty = 当前没有需要你处理的表单任务
+xrm-task-blocker = 阻断项
+xrm-task-proposed-map = 建议映射
+xrm-task-evidence = 证据
+xrm-task-open-browser = 在浏览器中打开
+xrm-task-focus-browser = 在浏览器中聚焦
+xrm-task-mark-done = 标记为完成
+xrm-task-submitted = 已提交
+xrm-task-failed = 未提交
+xrm-task-refresh = 刷新
+xrm-task-confirm-submit = 将此表单标记为已提交？
+xrm-task-confirm-failed = 将此表单标记为未提交？
+xrm-task-done-failed = 无法完成任务
+xrm-task-open-failed = 无法打开浏览器
+xrm-task-no-url = 此任务没有 URL
+xrm-task-no-run = 此任务没有填写运行记录
+xrm-task-record-failed = 无法记录结果

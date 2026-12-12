@@ -31,6 +31,9 @@ log = { workspace = true }
 thiserror = { workspace = true }
 anyhow = { workspace = true }
 serde_urlencoded = "0.7"
+regex = { workspace = true }
+scraper = { workspace = true }
+sha2 = { workspace = true }
 
 [lints]
 workspace = true

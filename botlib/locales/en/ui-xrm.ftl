@@ -349,3 +349,23 @@ xrm-programme-fields = Form fields
 xrm-programme-applications = Applications
 xrm-programme-no-fields = No fields defined
 xrm-programme-no-applications = No applications yet
+
+# #3331 — Needs you queue and human form handoff
+xrm-tasks = Needs you
+xrm-tasks-empty = No form tasks need you right now
+xrm-task-blocker = Blocker
+xrm-task-proposed-map = Proposed map
+xrm-task-evidence = Evidence
+xrm-task-open-browser = Open in Browser
+xrm-task-focus-browser = Focus in Browser
+xrm-task-mark-done = Mark done
+xrm-task-submitted = Submitted
+xrm-task-failed = Not submitted
+xrm-task-refresh = Refresh
+xrm-task-confirm-submit = Mark this form as submitted?
+xrm-task-confirm-failed = Mark this form as not submitted?
+xrm-task-done-failed = Could not complete the task
+xrm-task-open-failed = Could not open the Browser
+xrm-task-no-url = This task has no URL
+xrm-task-no-run = This task has no fill run
+xrm-task-record-failed = Could not record the outcome

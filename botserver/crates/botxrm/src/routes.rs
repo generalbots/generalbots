@@ -126,6 +126,9 @@ pub fn configure_xrm_api_routes() -> Router<Arc<CrateState>> {
             put(crate::intel_signals::update_signal).delete(crate::intel_signals::delete_signal),
         )
         .route("/api/xrm/intel/links", get(crate::intel_signals::list_intel_links).post(crate::intel_signals::create_intel_link))
+        // #3330 / #3331 — form scan/map, human handoff, tricks, task queue
+        // and the deterministic hunt dry-run/apply pair.
+        .merge(crate::forms::routes())
 }
 
 pub fn configure_xrm_ui_routes() -> Router<Arc<CrateState>> {
