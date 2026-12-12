@@ -4,6 +4,7 @@
   if (!WM) return;
   var WindowManager = WM.WindowManager;
   var APPS_REGISTRY = WM.APPS_REGISTRY;
+  const desktopBounds = new WeakMap();
 
   var chromeWork = [], chromeWorkQueued = false;
   var chromeBootFlipped = false, chromeCursor = 0, CHROME_CHUNK = 8;
@@ -61,12 +62,9 @@
     };
   },
 
-  _isCoarsePointer() {
-    return !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
-  },
-
   _isSheetMode() {
-    return this._isCoarsePointer() && window.innerWidth < 768;
+    // Match compact layout when a desktop browser is resized with a mouse.
+    return window.innerWidth < 768;
   },
 
   _clampWindowIntoView(id) {
@@ -77,6 +75,12 @@
     const b = this._viewportBounds();
 
     if (this._isSheetMode()) {
+      // Do not let the temporary phone width overwrite a desktop window's
+      // CSS sizing or the user's last drag/resize coordinates.
+      if (!desktopBounds.has(win)) {
+        const { left, top, width, height } = win.style;
+        desktopBounds.set(win, { left, top, width, height });
+      }
       win.classList.add("gb-window-sheet");
       const sheetWidth = Math.max(160, b.width - b.margin * 2);
       win.style.left = `${b.margin}px`;
@@ -88,6 +92,10 @@
       return;
     }
     win.classList.remove("gb-window-sheet");
+    if (desktopBounds.has(win)) {
+      Object.assign(win.style, desktopBounds.get(win));
+      desktopBounds.delete(win);
+    }
     win.style.maxWidth = "";
     win.style.maxHeight = "";
 

@@ -46,6 +46,13 @@
             cursor: pointer;
         }
         html[data-shell-mode="compact"] .main-wrapper { width: 100vw; }
+        /* Leave room for the fixed 44px drawer button, including when the
+           active window is maximized against the left edge. */
+        html[data-shell-mode="compact"] :is(.window-header, .window-header-glass) {
+            padding-left: calc(52px + var(--id-space-2));
+            min-height: calc(52px + env(safe-area-inset-top, 0px));
+            padding-top: env(safe-area-inset-top, 0px);
+        }
         html[data-shell-mode="compact"] .window-element,
         html[data-shell-mode="compact"] .window-element-glass {
             left: 0;

@@ -97,6 +97,34 @@
 
   inject("mailTplSlot1", mainLayout);
 
+  // HTMX keeps the previous content on a failed swap. On the initial
+  // inbox request that would leave the loading spinner up indefinitely.
+  var mailList = document.getElementById("mail-list");
+  if (mailList) {
+    mailList.addEventListener("htmx:beforeSwap", function (event) {
+      var detail = event.detail;
+      if (!detail || detail.target !== mailList || !detail.xhr || !window.gbStates) return;
+      if (detail.xhr.status === 401) {
+        mailList.replaceChildren();
+        window.gbStates.empty(mailList, {
+          icon: "inbox",
+          titleKey: "mail-inbox", titleFallback: "Inbox",
+          descKey: "auth-sign-in-to-account", descFallback: "Sign in to your General Bots account",
+          actionKey: "auth-sign-in-link", actionFallback: "Sign in",
+          actionHref: (window.GB_LOGIN_URL || "/login") +
+            "?redirect=" + encodeURIComponent(window.location.origin + "/mail")
+        });
+      } else if (detail.xhr.status >= 400 &&
+          mailList.querySelector('.loading-state, [data-gb-states-block="loading"]')) {
+        mailList.replaceChildren();
+        window.gbStates.error(mailList, { retry: function () {
+          window.htmx.ajax("GET", "/api/ui/email/list?folder=inbox",
+            { target: mailList, swap: "innerHTML" });
+        } });
+      }
+    });
+  }
+
   var composeForm = [
     '<form id="compose-form" class="compose-form">',
     '  <select id="compose-account" name="account_id" class="compose-input"',

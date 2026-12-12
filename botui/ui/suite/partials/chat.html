@@ -41,6 +41,9 @@
         <section id="messages" role="log" aria-live="polite" aria-relevant="additions" aria-label="Chat messages" data-i18n-aria-label="a11y-chat-messages" data-chat-messages="stock" data-tour="chat.messages">
             <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="chat-connecting">Connecting…</span></div>
             <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="chat-connection-failed">Connection failed</span></div>
+            <div class="gb-state gb-state-permission" role="status" aria-live="polite">
+                <a class="gb-state-msg" id="chatPrivateLogin" data-i18n="chat-bot-private-signin"></a>
+            </div>
         </section>
         <footer role="group" aria-label="Message composer" data-i18n-aria-label="chat-message-composer">
             <div class="chat-footer-content">
@@ -243,13 +246,13 @@
 <script src="/suite/chat/chat-model-tag.js?v=3"></script>
 <script src="/suite/chat/chat-output-polish.js?v=4"></script>
 <script src="/suite/chat/chat-suggestions.js?v=6"></script>
-<script src="/suite/chat/chat-export.js?v=1"></script>
+<script defer src="/suite/chat/chat-export.js?v=1"></script>
 <script src="/suite/chat/chat-conversation-header.js?v=1"></script>
 <script src="/suite/chat/chat-edit-last.js?v=1"></script>
-<script src="/suite/chat/chat-feedback.js?v=1"></script>
+<script defer src="/suite/chat/chat-feedback.js?v=1"></script>
 <script src="/suite/chat/chat-staged-files.js?v=1"></script>
 <script src="/suite/chat/chat-theme.js?v=6"></script>
-<script src="/suite/chat/chat-websocket_a.js?v=33"></script>
+<script src="/suite/chat/chat-websocket_a.js?v=34"></script>
 <script src="/suite/chat/chat-websocket_b.js?v=33"></script>
 <script src="/suite/chat/chat-session.js?v=12"></script>
 <script src="/suite/chat/chat-send_a.js?v=9"></script>

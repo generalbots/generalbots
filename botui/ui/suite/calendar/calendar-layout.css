@@ -118,6 +118,19 @@
 }
 
 /* Calendar Grid */
+#calendar-events-status {
+    padding: var(--id-space-2) var(--id-space-3);
+    background: var(--id-accent-soft);
+    color: var(--id-ink);
+    font-size: var(--id-text-xs);
+    text-align: center;
+}
+
+#calendar-events-status a {
+    color: inherit;
+    text-decoration: underline;
+}
+
 .calendar-grid-container {
     flex: 1;
     overflow: auto;

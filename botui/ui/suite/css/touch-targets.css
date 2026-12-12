@@ -77,19 +77,7 @@
   }
 }
 
-/* #2325 — on a 390px composer six 44px tool buttons left #messageInput only
-   8px wide. Keep every tool reachable but let the field own its own row. */
 @media (pointer: coarse) {
-  html[data-shell-mode="compact"] form.input-container {
-    flex-wrap: wrap;
-  }
-
-  html[data-shell-mode="compact"] #messageInput {
-    flex: 1 1 100%;
-    min-width: 44px;
-    order: -1;
-  }
-
   a.info-link {
     display: inline-flex;
     align-items: center;
@@ -97,15 +85,31 @@
   }
 }
 
-/* #chat-app #messageInput sets flex:1 (two IDs), so the compact override must
-   out-rank it to give the field a full row. */
-@media (pointer: coarse) {
-  html[data-shell-mode="compact"] #chat-app #messageInput {
-    flex: 1 1 100%;
-    min-width: 44px;
-    min-height: 44px;
-    order: -1;
-  }
+/* The compact shell also runs in narrow desktop windows with a mouse.
+   Keep the field and Send together above the dynamically added tools. */
+html[data-shell-mode="compact"] #chat-app #chatForm {
+  flex-wrap: wrap;
+  gap: var(--id-space-1);
+}
+
+html[data-shell-mode="compact"] #chat-app #messageInput {
+  flex: 1 1 calc(100% - 44px - var(--id-space-1));
+  min-width: 44px;
+  min-height: 44px;
+  order: -2;
+}
+
+html[data-shell-mode="compact"] #chat-app #sendBtn {
+  flex: 0 0 44px;
+  min-height: 44px;
+  order: -1;
+}
+
+/* The phone intake sheet already offers file, camera and voice input.
+   Keep the independent Drive picker available. */
+html[data-shell-mode="compact"] #chatForm:has(#gbIntakeBtn) :is(#fileBtn, #cameraBtn, #voiceBtn, #voiceDuplexBtn),
+#chat-app #gbChatStopBtn[hidden] {
+  display: none;
 }
 
 /* The composer's own ID rule sets a 38px min-height; keep the 44px floor on
