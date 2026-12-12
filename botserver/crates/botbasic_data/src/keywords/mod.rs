@@ -1,6 +1,5 @@
 pub mod bot_memory;
 pub mod clear_kb;
-pub mod xrm;
 pub mod data_operations;
 pub mod db_api;
 pub mod detect;
@@ -23,6 +22,7 @@ pub mod think_kb;
 pub mod use_account;
 pub mod use_kb;
 pub mod user_memory;
+pub mod xrm;
 
 use botbasic_types::BasicRuntime;
 use botbasic_types::UserSession;
@@ -36,7 +36,7 @@ pub fn register_data_keywords(
 ) {
     bot_memory::register_bot_memory_keywords(state.clone(), user.clone(), engine);
     clear_kb::register_clear_kb_keyword(state.clone(), user.clone(), engine);
-    crm::register_xrm_keywords(state.clone(), user.clone(), engine);
+    xrm::register_xrm_keywords(state.clone(), user.clone(), engine);
     data_operations::register_data_operations(state.clone(), user.clone(), engine);
     // db_api is a route config module, not keyword registration
     detect::register_detect_keyword(state.clone(), user.clone(), engine);

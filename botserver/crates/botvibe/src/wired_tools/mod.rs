@@ -26,12 +26,22 @@ use std::sync::Arc;
 
 /// Success result for a tool handler.
 pub fn ok(data: Value) -> VibeToolResult {
-    VibeToolResult { success: true, data, error: None, latency_ms: 0 }
+    VibeToolResult {
+        success: true,
+        data,
+        error: None,
+        latency_ms: 0,
+    }
 }
 
 /// Failure result for a tool handler.
 pub fn err(msg: String) -> VibeToolResult {
-    VibeToolResult { success: false, data: Value::Null, error: Some(msg), latency_ms: 0 }
+    VibeToolResult {
+        success: false,
+        data: Value::Null,
+        error: Some(msg),
+        latency_ms: 0,
+    }
 }
 
 /// Reads a required string argument, returning an error message when missing.
@@ -90,9 +100,8 @@ pub fn number_array(args: &Value, key: &str) -> Result<Vec<f64>, String> {
         .and_then(|arr| {
             arr.iter()
                 .map(|item| {
-                    item.as_f64().or_else(|| {
-                        item.as_str().and_then(|s| s.parse::<f64>().ok())
-                    })
+                    item.as_f64()
+                        .or_else(|| item.as_str().and_then(|s| s.parse::<f64>().ok()))
                 })
                 .collect::<Option<Vec<f64>>>()
         })
@@ -103,7 +112,7 @@ pub fn number_array(args: &Value, key: &str) -> Result<Vec<f64>, String> {
 pub fn all_wired_tools() -> Vec<(String, ToolSchema, ToolHandler)> {
     let mut out: Vec<(String, ToolSchema, ToolHandler)> = Vec::new();
     out.extend(autotask::autotask_tools());
-    out.extend(crm::xrm_tools());
+    out.extend(xrm::xrm_tools());
     out.extend(analysis::analysis_tools());
     out.extend(code::code_tools());
     out
