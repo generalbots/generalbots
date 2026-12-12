@@ -95,6 +95,7 @@ pub struct UpdateOpportunityRequest {
     pub description: Option<String>,
     pub source: Option<String>,
     pub owner_id: Option<Uuid>,
+    pub custom_fields: Option<HashMap<String, serde_json::Value>>,
 }
 
 #[derive(Debug, Deserialize)]
