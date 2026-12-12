@@ -27,7 +27,10 @@ use crate::CrateState;
 /// Cuts one page out of an already-ranked vector.
 pub fn page<T>(rows: Vec<T>, offset: i64) -> Vec<T> {
     let start = offset.max(0) as usize;
-    rows.into_iter().skip(start).take(PAGE_SIZE as usize).collect()
+    rows.into_iter()
+        .skip(start)
+        .take(PAGE_SIZE as usize)
+        .collect()
 }
 
 /// Non-empty trimmed value, or `"-"` — never renders a raw `None`.
@@ -70,10 +73,7 @@ pub fn full_name(c: &CrmContact) -> String {
 }
 
 /// `users.id` → email, so `owner_id` renders as a name without one query per row.
-pub fn owner_emails(
-    conn: &mut diesel::PgConnection,
-    owners: &[Uuid],
-) -> HashMap<Uuid, String> {
+pub fn owner_emails(conn: &mut diesel::PgConnection, owners: &[Uuid]) -> HashMap<Uuid, String> {
     if owners.is_empty() {
         return HashMap::new();
     }
@@ -197,7 +197,15 @@ pub async fn handle_crm_contacts(
         rows.retain(|c| c.owner_id == Some(owner));
     }
 
-    let asc = is_ascending(query.dir.as_deref());
+    // Default to newest-first for the time column. The SQL window is already
+    // `created_at DESC`; re-sorting it ascending hid the newest rows behind
+    // older imports with blank names (#3318).
+    let default_desc = query.sort.as_deref().unwrap_or("created_at") == "created_at";
+    let asc = if default_desc {
+        !matches!(query.dir.as_deref(), Some(dir) if dir.eq_ignore_ascii_case("asc"))
+    } else {
+        is_ascending(query.dir.as_deref())
+    };
     match query.sort.as_deref().unwrap_or("created_at") {
         "name" => rows.sort_by(|a, b| {
             order_by(
@@ -241,7 +249,12 @@ pub async fn handle_crm_contacts(
     if html.is_empty() {
         return Html(r#"<tr><td colspan="8">No contacts yet</td></tr>"#.to_string());
     }
-    html.push_str(&pager_bar("contacts", &filter_suffix(&query), total, offset));
+    html.push_str(&pager_bar(
+        "contacts",
+        &filter_suffix(&query),
+        total,
+        offset,
+    ));
     Html(html)
 }
 
@@ -280,7 +293,15 @@ pub async fn handle_crm_accounts(
         });
     }
 
-    let asc = is_ascending(query.dir.as_deref());
+    // Default to newest-first for the time column. The SQL window is already
+    // `created_at DESC`; re-sorting it ascending hid the newest rows behind
+    // older imports with blank names (#3318).
+    let default_desc = query.sort.as_deref().unwrap_or("created_at") == "created_at";
+    let asc = if default_desc {
+        !matches!(query.dir.as_deref(), Some(dir) if dir.eq_ignore_ascii_case("asc"))
+    } else {
+        is_ascending(query.dir.as_deref())
+    };
     match query.sort.as_deref().unwrap_or("created_at") {
         "name" => rows.sort_by(|a, b| {
             order_by(
@@ -289,7 +310,9 @@ pub async fn handle_crm_accounts(
                 asc,
             )
         }),
-        "industry" => rows.sort_by(|a, b| order_by(a.industry.as_deref(), b.industry.as_deref(), asc)),
+        "industry" => {
+            rows.sort_by(|a, b| order_by(a.industry.as_deref(), b.industry.as_deref(), asc))
+        }
         "revenue" => {
             rows.sort_by(|a, b| order_by(a.annual_revenue.as_ref(), b.annual_revenue.as_ref(), asc))
         }
@@ -350,7 +373,12 @@ pub async fn handle_crm_accounts(
     if html.is_empty() {
         return Html(r#"<tr><td colspan="7">No accounts yet</td></tr>"#.to_string());
     }
-    html.push_str(&pager_bar("accounts", &filter_suffix(&query), total, offset));
+    html.push_str(&pager_bar(
+        "accounts",
+        &filter_suffix(&query),
+        total,
+        offset,
+    ));
     Html(html)
 }
 
