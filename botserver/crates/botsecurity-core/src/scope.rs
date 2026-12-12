@@ -15,11 +15,15 @@
 //! branch (issue #730). When no JWT/email is present, callers fall back to
 //! their crate-level default context.
 
-use axum::http::HeaderMap;
+use axum::http::{header, HeaderMap};
 use diesel::prelude::*;
 use uuid::Uuid;
 
 use crate::verified_jwt::verify_saas_jwt;
+
+/// HttpOnly credential cookie set by the login/SSO hop. Page JavaScript cannot
+/// read it, so tenant-scoping helpers must accept it as a transport fallback.
+const ACCESS_TOKEN_COOKIE: &str = "gb-access-token";
 
 /// Extracts the `email` claim from a **verified** Bearer JWT.
 ///
@@ -27,8 +31,8 @@ use crate::verified_jwt::verify_saas_jwt;
 /// present any email and have it resolved to another tenant's CRM contact. The
 /// signature is now checked against the configured SaaS secret first.
 pub fn email_from_jwt(headers: &HeaderMap) -> Option<String> {
-    let token = bearer_token(headers)?;
-    verify_saas_jwt(token).ok()?.email
+    let token = credential_token(headers)?;
+    verify_saas_jwt(&token).ok()?.email
 }
 
 /// Extracts the user email from an opaque suite session token (`gb_*`).
@@ -36,11 +40,11 @@ pub fn email_from_jwt(headers: &HeaderMap) -> Option<String> {
 /// middleware resolves via the session cache (populated at login); the
 /// cached entry carries the real user email used to scope CRM data.
 pub fn email_from_session(headers: &HeaderMap) -> Option<String> {
-    let token = bearer_token(headers)?;
+    let token = credential_token(headers)?;
     if token.contains('.') {
         return None;
     }
-    crate::lookup_session_cache(token).map(|u| u.email)
+    crate::lookup_session_cache(&token).map(|u| u.email)
 }
 
 /// Extracts the server-minted `branch_id` JWT claim. Minted at login from
@@ -52,8 +56,8 @@ pub fn email_from_session(headers: &HeaderMap) -> Option<String> {
 /// expiry is still valid. A forged, tampered, `alg=none` or expired token
 /// yields `None` and callers fall back to their crate default context.
 pub fn branch_from_claim(headers: &HeaderMap) -> Option<Uuid> {
-    let token = bearer_token(headers)?;
-    verify_saas_jwt(token).ok()?.branch_id
+    let token = credential_token(headers)?;
+    verify_saas_jwt(&token).ok()?.branch_id
 }
 
 /// The Bearer token carried by the `Authorization` header.
@@ -68,15 +72,31 @@ fn bearer_token(headers: &HeaderMap) -> Option<&str> {
         .map(|t| t.split(',').next().unwrap_or(t).trim())
 }
 
+/// The bearer-equivalent credential, canonical header first and the HttpOnly
+/// `gb-access-token` cookie second. The cookie is the only credential a
+/// cookie-only browser session carries; without this fallback CRM/XRM handlers
+/// fell back to the default bot branch and showed another tenant's data (#3315).
+fn credential_token(headers: &HeaderMap) -> Option<String> {
+    if let Some(token) = bearer_token(headers) {
+        return Some(token.to_string());
+    }
+    headers
+        .get(header::COOKIE)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|cookies| {
+            cookies.split(';').find_map(|cookie| {
+                let (name, value) = cookie.trim().split_once('=')?;
+                (name == ACCESS_TOKEN_COOKIE && !value.is_empty()).then(|| value.trim().to_string())
+            })
+        })
+}
+
 /// Resolves the branch id for the authenticated user. The server-minted
 /// `branch_id` claim wins when present (issue #736); otherwise the JWT email
 /// (or the session-cache email for opaque suite tokens) is looked up in
 /// `crm_contacts` to derive the contact's `branch_id`. Only verified
 /// credentials are consulted — never the caller-supplied `X-User-ID` (#2122).
-pub fn branch_from_jwt(
-    headers: &HeaderMap,
-    conn: &mut diesel::PgConnection,
-) -> Option<Uuid> {
+pub fn branch_from_jwt(headers: &HeaderMap, conn: &mut diesel::PgConnection) -> Option<Uuid> {
     if let Some(claim) = branch_from_claim(headers) {
         return Some(claim);
     }
@@ -87,15 +107,13 @@ pub fn branch_from_jwt(
             #[diesel(sql_type = diesel::sql_types::Uuid)]
             branch_id: Uuid,
         }
-        diesel::sql_query(
-            "SELECT branch_id FROM crm_contacts WHERE email = $1 LIMIT 1",
-        )
-        .bind::<diesel::sql_types::Text, _>(&email)
-        .get_result::<Row>(conn)
-        .optional()
-        .ok()
-        .flatten()
-        .map(|r| r.branch_id)
+        diesel::sql_query("SELECT branch_id FROM crm_contacts WHERE email = $1 LIMIT 1")
+            .bind::<diesel::sql_types::Text, _>(&email)
+            .get_result::<Row>(conn)
+            .optional()
+            .ok()
+            .flatten()
+            .map(|r| r.branch_id)
     };
     // Fall back to the user→org→branch binding when no CRM contact owns the
     // email (issue #808: prod admins without a crm_contacts row were scoped
@@ -124,8 +142,62 @@ mod tests {
         headers
     }
 
+    fn cookie_with(value: &str) -> HeaderMap {
+        let mut headers = HeaderMap::new();
+        headers.insert(header::COOKIE, value.parse().expect("valid cookie value"));
+        headers
+    }
+
+    #[test]
+    fn branch_from_claim_reads_the_http_only_cookie() {
+        let branch = Uuid::new_v4();
+        let token = signed(&claims_with(branch, "user@example.com"));
+        let headers = cookie_with(&format!(
+            "theme=dark; {ACCESS_TOKEN_COOKIE}={token}; lang=en"
+        ));
+        assert_eq!(branch_from_claim(&headers), Some(branch));
+    }
+
+    #[test]
+    fn email_from_jwt_reads_the_http_only_cookie() {
+        let token = signed(&claims_with(Uuid::new_v4(), "cookie@example.com"));
+        let headers = cookie_with(&format!("{ACCESS_TOKEN_COOKIE}={token}"));
+        assert_eq!(
+            email_from_jwt(&headers).as_deref(),
+            Some("cookie@example.com")
+        );
+    }
+
+    #[test]
+    fn authorization_header_wins_over_the_cookie() {
+        let header_branch = Uuid::new_v4();
+        let cookie_branch = Uuid::new_v4();
+        let header_token = signed(&claims_with(header_branch, "header@example.com"));
+        let cookie_token = signed(&claims_with(cookie_branch, "cookie@example.com"));
+        let mut headers = header_with(&format!("Bearer {header_token}"));
+        headers.insert(
+            header::COOKIE,
+            format!("{ACCESS_TOKEN_COOKIE}={cookie_token}")
+                .parse()
+                .expect("valid cookie value"),
+        );
+        assert_eq!(branch_from_claim(&headers), Some(header_branch));
+    }
+
+    #[test]
+    fn a_cookie_without_the_access_token_is_ignored() {
+        let headers = cookie_with("theme=dark; lang=en");
+        assert_eq!(branch_from_claim(&headers), None);
+        assert_eq!(email_from_jwt(&headers), None);
+    }
+
     fn claims_with(branch: Uuid, email: &str) -> serde_json::Value {
-        tenant_claims(&branch.to_string(), &Uuid::nil().to_string(), "user-1", email)
+        tenant_claims(
+            &branch.to_string(),
+            &Uuid::nil().to_string(),
+            "user-1",
+            email,
+        )
     }
 
     #[test]
@@ -141,7 +213,10 @@ mod tests {
     fn email_from_jwt_tolerates_a_comma_separated_header() {
         let token = signed(&claims_with(Uuid::new_v4(), "user@example.com"));
         let headers = header_with(&format!("Bearer {token},extra-credential"));
-        assert_eq!(email_from_jwt(&headers).as_deref(), Some("user@example.com"));
+        assert_eq!(
+            email_from_jwt(&headers).as_deref(),
+            Some("user@example.com")
+        );
     }
 
     #[test]
@@ -194,7 +269,8 @@ mod tests {
         use base64::Engine as _;
         let encode = |bytes: &[u8]| base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes);
         let branch = Uuid::new_v4();
-        let payload = encode(format!(r#"{{"branch_id":"{branch}","sub":"u","exp":4102444800}}"#).as_bytes());
+        let payload =
+            encode(format!(r#"{{"branch_id":"{branch}","sub":"u","exp":4102444800}}"#).as_bytes());
         for header in [r#"{"alg":"none","typ":"JWT"}"#, r#"{"alg":"NONE"}"#] {
             let forged = format!("{}.{payload}.", encode(header.as_bytes()));
             assert_eq!(
