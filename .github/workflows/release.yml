@@ -67,7 +67,11 @@ on:
 
 permissions:
   contents: write
-  actions: read
+  actions: write
+
+# Release assets include the Android/iOS thin clients. The publish job below
+# dispatches `mobile-artifacts.yml` because a GITHUB_TOKEN-created release does
+# not emit a `release: published` event that could trigger it directly.
 
 env:
   PYTHON_VERSION: "3.12"
@@ -2257,6 +2261,12 @@ jobs:
             - macOS: `generalbots-<version>-macos-<arch>.dmg` and
               `.app.zip` (unsigned; arm64 or x86_64 depending on the runner
               GitHub assigns, the name says which).
+            - iOS and Android thin clients: `generalbots-<version>-ios.ipa`
+              (unsigned; sign it with Xcode, Sideloadly or AltStore),
+              `generalbots-<version>-android.apk` (debug-signed) and
+              `.aab`, plus `SHA256SUMS-mobile`. These are attached by the
+              `Mobile artifacts` workflow right after this release is created,
+              built against the configured `MOBILE_SERVER_URL` origin.
             - General Bots OS: `generalbots-os.iso.zst.NN.part` (reassemble
               with `cat generalbots-os.iso.zst.*.part > generalbots-os.iso.zst`,
               then `zstd -d generalbots-os.iso.zst -o generalbots-os.iso`),
@@ -2291,3 +2301,26 @@ jobs:
           files: |
             dist/*
           fail_on_unmatched_files: true
+
+      - name: Dispatch the mobile build for this release
+        # A release created with GITHUB_TOKEN does not trigger `release:
+        # published`, so ask the mobile workflow explicitly. It checks out this
+        # tag, builds the APK/IPA and uploads them with --clobber. Unset
+        # MOBILE_SERVER_URL means this project has no mobile origin to bake in;
+        # the desktop release is still complete.
+        if: ${{ vars.MOBILE_SERVER_URL != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MOBILE_SERVER_URL: ${{ vars.MOBILE_SERVER_URL }}
+          RELEASE_TAG: ${{ needs.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          gh workflow run mobile-artifacts.yml \
+            --repo "$GITHUB_REPOSITORY" \
+            --ref main \
+            -f platform=both \
+            -f botserver_url="$MOBILE_SERVER_URL" \
+            -f ref="$RELEASE_TAG" \
+            -f tag="$RELEASE_TAG" \
+            -f release_tag="$RELEASE_TAG"
+          echo "mobile build dispatched for $RELEASE_TAG"
