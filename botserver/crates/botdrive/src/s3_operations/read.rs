@@ -178,6 +178,11 @@ impl S3Repository {
         if bucket_name == self.bucket_name {
             return Ok(self.bucket.clone());
         }
+        if let Ok(cache) = self.buckets.lock() {
+            if let Some(cached) = cache.get(bucket_name) {
+                return Ok(cached.clone());
+            }
+        }
         let region = self.bucket.region().clone();
         let creds = s3::creds::Credentials::new(
             Some(&self.access_key),
@@ -187,8 +192,11 @@ impl S3Repository {
             None,
         )
         .map_err(|e| anyhow::anyhow!("Failed to create credentials: {}", e))?;
-        let target = Bucket::new(bucket_name, region, creds)?.with_path_style();
-        Ok(Arc::new((*target).clone()))
+        let target = Arc::new(Bucket::new(bucket_name, region, creds)?.with_path_style());
+        if let Ok(mut cache) = self.buckets.lock() {
+            cache.insert(bucket_name.to_string(), target.clone());
+        }
+        Ok(target)
     }
 
     /// List all buckets in S3/OtterIO using rust-s3 crate's list_buckets
@@ -232,17 +240,7 @@ impl S3Repository {
             bucket, delimiter
         );
 
-        let region = self.bucket.region().clone();
-        let creds = s3::creds::Credentials::new(
-            Some(&self.access_key),
-            Some(&self.secret_key),
-            None,
-            None,
-            None,
-        )
-        .map_err(|e| anyhow::anyhow!("Failed to create credentials: {}", e))?;
-
-        let target_bucket = Bucket::new(bucket, region, creds)?.with_path_style();
+        let target_bucket = self.bucket_for(bucket)?;
 
         let results = tokio::time::timeout(
             super::LIST_TIMEOUT,

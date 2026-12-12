@@ -7,7 +7,8 @@
 
 use anyhow::{Context, Result};
 use s3::{creds::Credentials, Bucket, Region};
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 
 use crate::s3_shims::{
     S3CopyBuilder, S3CreateBucketBuilder, S3DeleteBuilder, S3GetBuilder, S3HeadBucketBuilder,
@@ -28,6 +29,10 @@ pub struct S3Repository {
     pub(crate) fallback: Option<Arc<Bucket>>,
     /// Running egress counters, so a provider bill can be explained (#1468).
     pub(crate) egress: Arc<EgressMeter>,
+    /// One client per bucket. Building a fresh `Bucket` for every monitor scan
+    /// created a new connection pool (and its buffers) on each pass, which the
+    /// allocator retained; the per-bot cache keeps RSS flat (#3337).
+    pub(crate) buckets: Arc<Mutex<HashMap<String, Arc<Bucket>>>>,
 }
 
 impl S3Repository {
@@ -73,6 +78,7 @@ impl S3Repository {
             selection: selection.clone(),
             fallback,
             egress: Arc::new(EgressMeter::new()),
+            buckets: Arc::new(Mutex::new(HashMap::new())),
         })
     }
 

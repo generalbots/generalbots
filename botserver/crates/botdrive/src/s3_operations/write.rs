@@ -1,9 +1,7 @@
 use anyhow::{Context, Result};
 use hmac::{Hmac, Mac};
 use log::{debug, info, warn};
-use s3::Bucket;
 use sha2::{Digest, Sha256};
-use std::sync::Arc;
 
 use crate::s3_repository::S3Repository;
 use crate::s3_shims::{ObjectMetadata, S3ObjectInfo};
@@ -19,17 +17,7 @@ impl S3Repository {
             bucket, prefix
         );
 
-        let region = self.bucket.region().clone();
-        let creds = s3::creds::Credentials::new(
-            Some(&self.access_key),
-            Some(&self.secret_key),
-            None,
-            None,
-            None,
-        )
-        .map_err(|e| anyhow::anyhow!("Failed to create credentials: {}", e))?;
-
-        let target_bucket = Bucket::new(bucket, region, creds)?.with_path_style();
+        let target_bucket = self.bucket_for(bucket)?;
 
         let prefix_str = prefix.unwrap_or("");
         let results = tokio::time::timeout(
