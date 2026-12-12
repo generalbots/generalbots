@@ -1,4 +1,4 @@
-pub mod crm_activity;
+pub mod xrm_activity;
 pub mod email_triage;
 pub mod mail_reason;
 pub mod account_types;

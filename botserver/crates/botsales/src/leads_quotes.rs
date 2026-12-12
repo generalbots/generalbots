@@ -1,4 +1,4 @@
-//! Leads, quotes and orders endpoints for the Sales CRM suite app.
+//! Leads, quotes and orders endpoints for the Sales XRM suite app.
 //!
 //! The implementation lives in focused modules so no file carries the whole
 //! sales surface on its own: [`crate::leads`] for leads, [`crate::documents`]

@@ -55,7 +55,7 @@ pub fn request_campaign(
 ///
 /// `serde_urlencoded` cannot decode the nested `fields` map, so a browser form
 /// posting `company=…` lost every extra field. Known keys are lifted, the rest
-/// stay in `fields` where the CRM lookup reads them.
+/// stay in `fields` where the XRM lookup reads them.
 #[must_use]
 pub fn request_from_form(values: HashMap<String, String>) -> FormSubmitRequest {
     let mut fields = values;
@@ -84,7 +84,7 @@ pub fn request_from_form(values: HashMap<String, String>) -> FormSubmitRequest {
 /// Records the campaign attribution of a captured form lead.
 ///
 /// The row lands in `marketing_campaign_events` — the table the Campaign Studio
-/// monitor already reads (`GET /api/crm/campaigns/:id/events`) — so the
+/// monitor already reads (`GET /api/xrm/campaigns/:id/events`) — so the
 /// attribution is durable and visible to both actors. The write is scoped to
 /// the branch that owns the site (#3078): a campaign of another tenant is
 /// reported as an error instead of silently matching no row, and the

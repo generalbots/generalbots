@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Offline guard for the #2540 `/api/sales/*` -> `/api/crm/*` consolidation.
+"""Offline guard for the #2540 `/api/sales/*` -> `/api/xrm/*` consolidation.
 
 The duplicate funnel/forecast/tracked-email surface is tombstoned in
-``botserver/crates/botcontacts/src/routes_sales.rs``: each retired path answers
+``botserver/crates/botxrm/src/routes_sales.rs``: each retired path answers
 410 Gone with a canonical hint, and the canonical successor must be a real,
-mounted `/api/crm/*` route. This guard proves the three criteria that need no
+mounted `/api/xrm/*` route. This guard proves the three criteria that need no
 browser:
 
   1. ``botui/ui`` contains ZERO first-party references to the retired prefix
      (the string is allowed only in botbook/docs and the tombstone Rust file).
-  2. Every retired path in ``routes_sales.rs`` has a canonical ``/api/crm/*``
+  2. Every retired path in ``routes_sales.rs`` has a canonical ``/api/xrm/*``
      successor that is actually mounted by a ``.route()`` registration.
   3. The tombstone surface is shrink-only: ``routes_sales.rs`` mounts at most
      SEVEN ``/api/sales/*`` routes (baseline from the prior slice; the surface
@@ -39,10 +39,10 @@ REPO_ROOT = Path(
 ).resolve()
 BOTSERVER = REPO_ROOT / "botserver"
 BOTUI_UI = REPO_ROOT / "botui" / "ui"
-TOMBSTONE_FILE = BOTSERVER / "crates" / "botcontacts" / "src" / "routes_sales.rs"
+TOMBSTONE_FILE = BOTSERVER / "crates" / "botxrm" / "src" / "routes_sales.rs"
 
 SALES_PREFIX = "/api/sales"
-CANONICAL_PREFIX = "/api/crm/"
+CANONICAL_PREFIX = "/api/xrm/"
 SALES_ROUTE_BASELINE = 7
 SKIP_DIRS = {".git", ".venv", "__pycache__", "node_modules", "target", "vendor", "work"}
 
@@ -156,7 +156,7 @@ def evaluate(
 
     ui_problems = [f"{path} references {SALES_PREFIX} ({count}x)" for path, count in ui_hits]
     map_problems = [
-        f"{canon} has no mounted /api/crm/* route" for canon in missing
+        f"{canon} has no mounted /api/xrm/* route" for canon in missing
     ] + [
         f"{next((r for r, c in mapping.items() if c == canon), '?')} maps outside "
         f"{CANONICAL_PREFIX}: {canon}"
@@ -180,7 +180,7 @@ def evaluate(
         observed_shrink = "0 routes (fully retired)"
     else:
         observed_map = (
-            f"{len(mapping)} retired paths, {len(selected)} canonical /api/crm/*, "
+            f"{len(mapping)} retired paths, {len(selected)} canonical /api/xrm/*, "
             f"{len(missing)} unmounted"
         )
         observed_shrink = (
@@ -195,7 +195,7 @@ def evaluate(
             tuple(ui_problems),
         ),
         Criterion(
-            "retired paths -> mounted /api/crm/* successors",
+            "retired paths -> mounted /api/xrm/* successors",
             observed_map,
             tuple(map_problems),
         ),
@@ -232,19 +232,19 @@ def self_test() -> int:
             failures.append(label)
 
     clean = """
-        gone_handler!(funnel, "/api/crm/pipeline");
-        gone_handler!(forecast_move, "/api/crm/deals/:id");
+        gone_handler!(funnel, "/api/xrm/pipeline");
+        gone_handler!(forecast_move, "/api/xrm/deals/:id");
         .route("/api/sales/funnel", any(funnel))
         .route("/api/sales/funnel/move", any(forecast_move))
     """
     mapping, orphans, count = parse_tombstones(clean)
     verify(mapping == {
-        "/api/sales/funnel": "/api/crm/pipeline",
-        "/api/sales/funnel/move": "/api/crm/deals/{id}",
+        "/api/sales/funnel": "/api/xrm/pipeline",
+        "/api/sales/funnel/move": "/api/xrm/deals/{id}",
     }, "tombstone mapping parse")
     verify(not orphans and count == 2, "clean tombstone parse")
 
-    mounted = {"/api/crm/pipeline", "/api/crm/deals/{id}"}
+    mounted = {"/api/xrm/pipeline", "/api/xrm/deals/{id}"}
     good = evaluate([], mapping, orphans, count, mounted, True)
     verify(all(not criterion.problems for criterion in good), "clean contract rejected")
 
@@ -252,10 +252,10 @@ def self_test() -> int:
     verify(any("references /api/sales" in p for p in ui_bad[0].problems), "UI reference not detected")
 
     unmounted = evaluate([], mapping, orphans, count, set(), True)
-    verify(any("no mounted /api/crm/*" in p for p in unmounted[1].problems), "unmounted canonical not detected")
+    verify(any("no mounted /api/xrm/*" in p for p in unmounted[1].problems), "unmounted canonical not detected")
 
     outside = evaluate([], {"/api/sales/x": "/api/nowhere"}, [], 1, mounted, True)
-    verify(any("maps outside" in p for p in outside[1].problems), "non-CRM canonical not detected")
+    verify(any("maps outside" in p for p in outside[1].problems), "non-XRM canonical not detected")
 
     orphan = evaluate([], mapping, ["stale_handler"], count, mounted, True)
     verify(any("gone_handler! stale_handler" in p for p in orphan[1].problems), "orphan not detected")
@@ -263,7 +263,7 @@ def self_test() -> int:
     grown = evaluate([], mapping, orphans, SALES_ROUTE_BASELINE + 1, mounted, True)
     verify(any("exceed baseline" in p for p in grown[2].problems), "tombstone growth not detected")
 
-    verify(_canonical("/api/crm/deals/:id") == "/api/crm/deals/{id}", "param canonicalisation")
+    verify(_canonical("/api/xrm/deals/:id") == "/api/xrm/deals/{id}", "param canonicalisation")
 
     retired = evaluate([], {}, [], 0, mounted, False)
     verify(all(not criterion.problems for criterion in retired), "fully retired surface rejected")
@@ -278,7 +278,7 @@ def self_test() -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Offline /api/sales/* -> /api/crm/* guard (#2540)")
+    parser = argparse.ArgumentParser(description="Offline /api/sales/* -> /api/xrm/* guard (#2540)")
     parser.add_argument("--check", action="store_true", help="run the guard (default)")
     parser.add_argument("--self-test", action="store_true", help="test rules with synthetic strings")
     args = parser.parse_args(argv)

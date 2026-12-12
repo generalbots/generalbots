@@ -30,7 +30,7 @@ pub(super) async fn execute_send_mail(
             subject,
             "sent",
         );
-        crm_activity::record_outbound(&pool, user.bot_id, user.user_id, &message_id, to, subject);
+        xrm_activity::record_outbound(&pool, user.bot_id, user.user_id, &message_id, to, subject);
         return Ok(format!("Email sent: {message_id}"));
     }
 
@@ -51,7 +51,7 @@ pub(super) async fn execute_send_mail(
             subject,
             "sent",
         );
-        crm_activity::record_outbound(
+        xrm_activity::record_outbound(
             &pool,
             user.bot_id,
             user.user_id,
@@ -95,7 +95,7 @@ pub(super) async fn send_via_connected_account(
 
     // The provider APIs do not return a message id we can persist for these
     // providers, so the send keeps the id the activity is recorded under. The
-    // returned string and the CRM row therefore name the same message.
+    // returned string and the XRM row therefore name the same message.
     info!("Email sent via {} account: {}", creds.provider, message_id);
     Ok(format!("Email sent via {}: {}", creds.provider, message_id))
 }

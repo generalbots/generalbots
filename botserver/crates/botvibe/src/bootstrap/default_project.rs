@@ -129,7 +129,7 @@ pub(crate) fn grant_default_project_owner(conn: &mut PgConnection, project_id: U
         id: Uuid,
     }
     let emails: Vec<OwnerEmail> = diesel::sql_query(
-        "SELECT email FROM crm_contacts \
+        "SELECT email FROM xrm_contacts \
          WHERE org_id = $1 AND email IS NOT NULL AND email <> '' \
          ORDER BY created_at ASC LIMIT 1",
     )

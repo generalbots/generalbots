@@ -38,8 +38,8 @@ app-templates-name = Nachrichtenvorlagen
 app-templates-desc = Kanal-Nachrichtenvorlagen für E-Mail, WhatsApp, Social, Bot und Benachrichtigungen.
 app-designer-name = Designer
 app-designer-desc = Low-Code-Designer für Apps und Seiten.
-app-crm-name = CRM
-app-crm-desc = Kundenbeziehungsmanagement mit Pipeline und Geschäftsvorfällen.
+app-xrm-name = XRM
+app-xrm-desc = Kundenbeziehungsmanagement mit Pipeline und Geschäftsvorfällen.
 app-people-name = Personen
 app-people-desc = Verwaltung von Kontakten und Interessenten.
 app-campaigns-name = Kampagnen
@@ -182,7 +182,7 @@ plan-status-all-saved = Alles gespeichert
 slides-rotate-label = Drehen
 
 # semantic i18n key (#2542)
-sales-moved-to-crm-quotes-orders = CRM → Angebote & Bestellungen
+sales-moved-to-xrm-quotes-orders = XRM → Angebote & Bestellungen
 
 # semantic i18n key (#2542)
 notes-new-note = + Neue Notiz
@@ -1189,7 +1189,7 @@ retail-placeholder-branch-name = Innenstadt
 retail-placeholder-discount = z. B. 10 % oder 20 €
 
 # semantic i18n key (#2542)
-concierge-placeholder-goal = z. B. einen CRM-Bericht erstellen, ein Meeting planen, das Wetter prüfen…
+concierge-placeholder-goal = z. B. einen XRM-Bericht erstellen, ein Meeting planen, das Wetter prüfen…
 
 # semantic i18n key (#2542)
 browser-url-placeholder = URL eingeben oder suchen...

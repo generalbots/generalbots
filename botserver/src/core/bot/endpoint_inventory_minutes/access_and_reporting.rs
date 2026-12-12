@@ -166,22 +166,22 @@ pub(crate) const ROUTES: &[ApiEndpoint] = &[
     },
     ApiEndpoint {
         method: "GET",
-        path: "/api/reports/crm/conversion",
+        path: "/api/reports/xrm/conversion",
         summary: "registered in crates/botanalytics/src/reports.rs",
     },
     ApiEndpoint {
         method: "GET",
-        path: "/api/reports/crm/forecast",
+        path: "/api/reports/xrm/forecast",
         summary: "registered in crates/botanalytics/src/reports.rs",
     },
     ApiEndpoint {
         method: "GET",
-        path: "/api/reports/crm/pipeline",
+        path: "/api/reports/xrm/pipeline",
         summary: "registered in crates/botanalytics/src/reports.rs",
     },
     ApiEndpoint {
         method: "GET",
-        path: "/api/reports/crm/won-lost",
+        path: "/api/reports/xrm/won-lost",
         summary: "registered in crates/botanalytics/src/reports.rs",
     },
     ApiEndpoint {
@@ -230,30 +230,30 @@ pub(crate) const ROUTES: &[ApiEndpoint] = &[
         summary: "registered in src/retail/mod.rs",
     },
     // #2540 — canonical successors of the retired /api/sales/quotes and
-    // /api/sales/orders. Quotes and orders had no CRM equivalent before the
+    // /api/sales/orders. Quotes and orders had no XRM equivalent before the
     // consolidation and keep their existing botsales handlers.
     ApiEndpoint {
         method: "GET",
-        path: "/api/crm/orders",
+        path: "/api/xrm/orders",
         summary: "registered in crates/botsales/src/routes.rs",
     },
     ApiEndpoint {
         method: "POST",
-        path: "/api/crm/orders",
+        path: "/api/xrm/orders",
         summary: "registered in crates/botsales/src/routes.rs",
     },
     ApiEndpoint {
         method: "GET",
-        path: "/api/crm/quotes",
+        path: "/api/xrm/quotes",
         summary: "registered in crates/botsales/src/routes.rs",
     },
     ApiEndpoint {
         method: "POST",
-        path: "/api/crm/quotes",
+        path: "/api/xrm/quotes",
         summary: "registered in crates/botsales/src/routes.rs",
     },
     // #2540/#2546 — the retired /api/sales/* 410 tombstones stay mounted for
     // migration hints but are deliberately not catalogued: every one of them
     // fails closed, so advertising them made the LLM plan calls that always
-    // fail. The canonical /api/crm/* routes above are the advertised surface.
+    // fail. The canonical /api/xrm/* routes above are the advertised surface.
 ];

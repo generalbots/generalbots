@@ -13,11 +13,11 @@
     var api = window.GBGoalPicker = window.GBGoalPicker || {};
 
     var KINDS = {
-        contact: "crm",
+        contact: "xrm",
         person: "people",
-        deal: "crm",
-        lead: "crm",
-        account: "crm",
+        deal: "xrm",
+        lead: "xrm",
+        account: "xrm",
         task: "tasks",
         ticket: "tickets",
         message: "mail",

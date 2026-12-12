@@ -195,18 +195,18 @@ pub(super) const KEYS: &[&str] = &[
     // #2324 — high-contrast theme
     "theme-high-contrast",
     // #2548 — revenue data-quality notes
-    "crm-revenue-note-unattributed",
-    "crm-revenue-note-unknown",
-    "crm-revenue-note-incomplete-money",
-    "crm-revenue-note-no-cohort",
-    "crm-revenue-note-roi",
-    // #2522/#2548 — import notices and CRM revenue
+    "xrm-revenue-note-unattributed",
+    "xrm-revenue-note-unknown",
+    "xrm-revenue-note-incomplete-money",
+    "xrm-revenue-note-no-cohort",
+    "xrm-revenue-note-roi",
+    // #2522/#2548 — import notices and XRM revenue
     "file-macros-removed",
     "error-file-password-protected",
-    "crm-revenue-detail",
-    "crm-revenue-influenced",
-    "crm-revenue-unattributed",
-    "crm-revenue-unavailable",
+    "xrm-revenue-detail",
+    "xrm-revenue-influenced",
+    "xrm-revenue-unattributed",
+    "xrm-revenue-unavailable",
     // #2470 — data protection status
     "os-data-protection-title",
     "os-data-protection-hint",

@@ -322,7 +322,7 @@ pub async fn delete_list(
     Ok(Json(json!({ "status": "deleted" })))
 }
 
-/// `POST /api/crm/lists/:id/refresh` — replaces membership with the current
+/// `POST /api/xrm/lists/:id/refresh` — replaces membership with the current
 /// eligible set and records the refresh snapshot in `criteria.meta`.
 pub async fn refresh_marketing_list(
     State(state): State<Arc<AppState>>,
@@ -357,7 +357,7 @@ pub async fn refresh_marketing_list(
     })))
 }
 
-/// `POST /api/crm/lists/:id/preview` — counts matches and suppressed matches
+/// `POST /api/xrm/lists/:id/preview` — counts matches and suppressed matches
 /// and returns at most ten samples without writing any membership row. An
 /// optional body can preview an unsaved segment from the editor.
 pub async fn preview_list(
@@ -391,13 +391,13 @@ pub async fn preview_list(
     })))
 }
 
-/// `GET /api/crm/lists/segment/fields` — the field catalog the editor uses to
+/// `GET /api/xrm/lists/segment/fields` — the field catalog the editor uses to
 /// build valid conditions (kept in sync with the evaluator by construction).
 pub async fn segment_fields() -> Json<Value> {
     Json(json!({ "fields": FIELD_CATALOG }))
 }
 
-/// `POST /api/crm/segments/preview` — validates a recursive UI segment and
+/// `POST /api/xrm/segments/preview` — validates a recursive UI segment and
 /// returns `{ matched, suppressed, matches }` (first ten) without writing any
 /// membership row. Falls back to no data when the database pool is exhausted.
 pub async fn segment_preview(

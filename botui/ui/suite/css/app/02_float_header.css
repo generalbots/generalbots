@@ -96,7 +96,7 @@
 }
 
 @media (max-width: 1350px) {
-    .app-tab[data-section="crm"] {
+    .app-tab[data-section="xrm"] {
         display: none;
     }
 }

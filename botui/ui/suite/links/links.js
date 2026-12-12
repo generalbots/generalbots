@@ -16,11 +16,11 @@
         return;
     }
     var KINDS = {
-        contact: { app: "crm", param: "person_id" },
+        contact: { app: "xrm", param: "person_id" },
         person: { app: "people", param: "person_id" },
-        deal: { app: "crm", param: "deal_id" },
-        lead: { app: "crm", param: "deal_id" },
-        account: { app: "crm", param: "deal_id" },
+        deal: { app: "xrm", param: "deal_id" },
+        lead: { app: "xrm", param: "deal_id" },
+        account: { app: "xrm", param: "deal_id" },
         goal: { app: "goals", param: "okr_id" },
         key_result: { app: "goals", param: "kr_id" },
         task: { app: "tasks", param: "task_id" },
@@ -197,7 +197,7 @@
         });
     }
 
-    function crmSubject(event) {
+    function xrmSubject(event) {
         var detail = event && event.detail ? event.detail : {};
         var entity = String(detail.entity || "").toLowerCase();
         var kind = ({ lead: "lead", deal: "deal", opportunity: "deal", contact: "contact", account: "account" })[entity];
@@ -207,7 +207,7 @@
     /* Panel mounts driven by each app's own "record opened" event. */
     function wireEvents() {
         document.addEventListener("crm:record-opened", function (event) {
-            var subject = crmSubject(event);
+            var subject = xrmSubject(event);
             if (subject) mount("#record-detail-panel", subject);
         });
         document.addEventListener("ticket:opened", function (event) {

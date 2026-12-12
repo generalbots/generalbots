@@ -167,12 +167,12 @@ fn a_catalogue_verb_fills_its_record_link() {
 /// row of its result and not a literal placeholder.
 #[test]
 fn a_list_verb_links_the_app_view() {
-    let verb = command_by_name("crm.people.list").expect("crm.people.list is declared");
+    let verb = command_by_name("xrm.people.list").expect("xrm.people.list is declared");
     let result = serde_json::json!({ "count": 2, "people": [{ "person_id": "p-1" }] });
     let link = build_deep_link(verb, &Map::new(), &result)
         .expect("optional placeholder never fails")
         .expect("template exists");
-    assert_eq!(link, "app://crm");
+    assert_eq!(link, "app://xrm");
 }
 
 /// Guard: a required placeholder must be reachable — either a param the

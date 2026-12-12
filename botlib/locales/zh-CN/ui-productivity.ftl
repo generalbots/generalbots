@@ -195,7 +195,7 @@ tasks-awaiting = 等待决定
 tasks-paused = 已暂停
 tasks-blocked = 被阻止/问题
 tasks-time-saved = 节省的活动时间：
-tasks-input-placeholder = 你想做什么？例如，“创建 CRM 应用程序”或“提醒我明天给 John 打电话”
+tasks-input-placeholder = 你想做什么？例如，“创建 XRM 应用程序”或“提醒我明天给 John 打电话”
 
 # Calendar additional translations
 calendar-my-calendars = 我的日历

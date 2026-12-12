@@ -15,19 +15,19 @@ const REPORT_RANGE: &[Parameter] = &[
     param("end", ParameterType::DateTime, false, "Range end"),
 ];
 
-pub(crate) const CRM_ACTIONS: &[ActionTemplate] = &[
+pub(crate) const XRM_ACTIONS: &[ActionTemplate] = &[
     read(
         "contacts.list",
         "list",
         "List contacts",
-        "List CRM contacts.",
+        "List XRM contacts.",
         LIST_PARAMS,
     ),
     read(
         "contacts.search",
         "search",
         "Search contacts",
-        "Search CRM contacts.",
+        "Search XRM contacts.",
         SEARCH_PARAMS,
     ),
     read(
@@ -41,21 +41,21 @@ pub(crate) const CRM_ACTIONS: &[ActionTemplate] = &[
         "contacts.create",
         "create",
         "Create contact",
-        "Create a CRM contact.",
+        "Create a XRM contact.",
         CREATE_PARAMS,
     ),
     write(
         "contacts.update",
         "update",
         "Update contact",
-        "Update a CRM contact.",
+        "Update a XRM contact.",
         UPDATE_PARAMS,
     ),
     destructive(
         "contacts.delete",
         "delete",
         "Delete contact",
-        "Delete a CRM contact.",
+        "Delete a XRM contact.",
         DELETE_PARAMS,
     ),
 ];

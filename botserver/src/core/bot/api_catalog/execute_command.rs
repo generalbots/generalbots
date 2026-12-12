@@ -291,35 +291,35 @@ pub async fn execute_command(
             )
             .await
         }
-        "crm.people.list" | "people.list" => list_people(state, &bot_uuid, None).await,
-        "crm.people.search" | "people.search" => {
+        "xrm.people.list" | "people.list" => list_people(state, &bot_uuid, None).await,
+        "xrm.people.search" | "people.search" => {
             let query = str_of("query").map_or_else(Default::default, |v| v);
             list_people(state, &bot_uuid, Some(&query)).await
         }
-        // #1441 P3 — CRM pipeline/forecast/report from chat, no suite needed.
-        "crm.pipeline.forecast" => {
+        // #1441 P3 — XRM pipeline/forecast/report from chat, no suite needed.
+        "xrm.pipeline.forecast" => {
             let periods = obj
                 .get("periods")
                 .and_then(|v| v.as_u64())
                 .unwrap_or(3)
                 .min(12) as i64;
-            crate::core::bot::crm_commands::crm_forecast_command(state, &bot_uuid, periods).await
+            crate::core::bot::xrm_commands::xrm_forecast_command(state, &bot_uuid, periods).await
         }
-        "crm.leads.create" => {
-            crate::core::bot::crm_commands::crm_create_lead_command(state, &bot_uuid, obj).await
+        "xrm.leads.create" => {
+            crate::core::bot::xrm_commands::xrm_create_lead_command(state, &bot_uuid, obj).await
         }
-        "crm.leads.report" => {
-            crate::core::bot::crm_commands::crm_pipeline_report_command(state, &bot_uuid).await
+        "xrm.leads.report" => {
+            crate::core::bot::xrm_commands::xrm_pipeline_report_command(state, &bot_uuid).await
         }
         // #1441 C8 — operate the pipeline from chat: deal, stage, contact.
-        "crm.deal.create" => {
-            crate::core::bot::crm_commands::crm_create_deal_command(state, &bot_uuid, obj).await
+        "xrm.deal.create" => {
+            crate::core::bot::xrm_commands::xrm_create_deal_command(state, &bot_uuid, obj).await
         }
-        "crm.deal.move-stage" => {
-            crate::core::bot::crm_commands::crm_move_deal_stage_command(state, &bot_uuid, obj).await
+        "xrm.deal.move-stage" => {
+            crate::core::bot::xrm_commands::xrm_move_deal_stage_command(state, &bot_uuid, obj).await
         }
-        "crm.contact.create" => {
-            crate::core::bot::crm_commands::crm_create_contact_command(state, &bot_uuid, obj).await
+        "xrm.contact.create" => {
+            crate::core::bot::xrm_commands::xrm_create_contact_command(state, &bot_uuid, obj).await
         }
         "billing.invoice.list" => list_invoices(state, &bot_uuid).await,
         "billing.invoice.create" => create_invoice(state, &bot_uuid, obj).await,

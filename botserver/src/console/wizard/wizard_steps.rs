@@ -258,7 +258,7 @@ impl StartupWizard {
         )?;
 
         let options = [("default", "Basic bot with weather, email, and tools"),
-            ("crm", "Customer relationship management"),
+            ("xrm", "Customer relationship management"),
             ("edu", "Educational/course management"),
             ("store", "E-commerce bot"),
             ("hr", "Human resources assistant"),

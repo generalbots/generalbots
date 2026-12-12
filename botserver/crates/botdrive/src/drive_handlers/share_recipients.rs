@@ -59,7 +59,7 @@ pub async fn list_share_recipients(
 
     // Resolve the caller's orgs with the same signup-derived binding used by
     // cached_quota::allowed_buckets_for: explicit user_organizations rows plus
-    // the crm_contacts -> branches -> organizations mapping created on signup.
+    // the xrm_contacts -> branches -> organizations mapping created on signup.
     // A DB error is fatal here — an empty/failed lookup must never widen the
     // search to the whole `users` table.
     let allowed_orgs: Vec<String> = match diesel::sql_query(
@@ -69,7 +69,7 @@ pub async fn list_share_recipients(
            JOIN users c ON c.id = uo.user_id \
            WHERE lower(c.email) = lower($2) \
          UNION \
-         SELECT br.org_id::text AS org_id FROM crm_contacts c \
+         SELECT br.org_id::text AS org_id FROM xrm_contacts c \
            JOIN branches br ON br.id = c.branch_id \
            WHERE lower(c.email) = lower($2)",
     )
@@ -104,7 +104,7 @@ pub async fn list_share_recipients(
                   FILTER (WHERE br.org_id IS NOT NULL), '{}'::text[]) AS contact_org_ids \
          FROM users u \
          LEFT JOIN user_organizations uo ON uo.user_id = u.id \
-         LEFT JOIN crm_contacts c ON lower(c.email) = lower(u.email) \
+         LEFT JOIN xrm_contacts c ON lower(c.email) = lower(u.email) \
          LEFT JOIN branches br ON br.id = c.branch_id \
          WHERE u.is_active IS NOT FALSE \
            AND (LOWER(u.email) LIKE $1 OR LOWER(u.username) LIKE $1) \
@@ -150,7 +150,7 @@ fn visible_recipients(
 
 /// #2670 — the tenant predicate. A candidate is visible only when it shares
 /// at least one org with the caller, through `user_organizations` or through
-/// the signup-derived `crm_contacts -> branches` binding. Pure so the tenant
+/// the signup-derived `xrm_contacts -> branches` binding. Pure so the tenant
 /// boundary is testable with two tenants without a database.
 fn shares_org(org_ids: &[String], contact_org_ids: &[String], allowed_orgs: &[String]) -> bool {
     org_ids
@@ -174,7 +174,7 @@ mod recipient_scope_tests {
     }
 
     /// #2670 — two tenants: the caller belongs to `org-a`, a second user is
-    /// only in `org-b`, and a third is only bound to `org-b` via a CRM contact.
+    /// only in `org-b`, and a third is only bound to `org-b` via a XRM contact.
     /// Only the same-org user may appear in the picker.
     #[test]
     fn foreign_tenant_users_are_not_returned() {
@@ -198,7 +198,7 @@ mod recipient_scope_tests {
         );
         assert!(
             !emails.contains(&"carol@tenant-b.example"),
-            "crm_contacts foreign tenant must be excluded"
+            "xrm_contacts foreign tenant must be excluded"
         );
     }
 
@@ -233,7 +233,7 @@ mod recipient_scope_tests {
         // literal it looks for, which would otherwise make this guard vacuous.
         let production = sql.split("#[cfg(test)]").next().unwrap_or(sql);
         assert!(production.contains("JOIN user_organizations uo ON uo.user_id = u.id"));
-        assert!(production.contains("JOIN crm_contacts c ON lower(c.email) = lower(u.email)"));
+        assert!(production.contains("JOIN xrm_contacts c ON lower(c.email) = lower(u.email)"));
         assert!(production.contains("JOIN branches br ON br.id = c.branch_id"));
         assert!(
             !production.contains("let _ = user"),

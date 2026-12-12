@@ -136,7 +136,7 @@ pub(crate) fn admin_routes() -> Vec<RoutePermission> {
         // `PUT /api/attendance/llm/config/:bot_id`, the same gate the read uses.
         RoutePermission::new("/api/attendance/**", "PUT", ""),
 
-        // Sales / CRM deals. #2540: /api/sales/* are now 410 tombstones, but
+        // Sales / XRM deals. #2540: /api/sales/* are now 410 tombstones, but
         // the permissions must stay — default_deny would turn the migration
         // hint into a 403 before the tombstone handler could run.
         RoutePermission::new("/api/sales/**", "GET", ""),

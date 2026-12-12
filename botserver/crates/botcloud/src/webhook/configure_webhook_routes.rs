@@ -122,7 +122,7 @@ pub(super) async fn handle_stripe_webhook(
 /// Processes `checkout.session.completed`.
 ///
 /// 1. Updates invoice to "paid"
-/// 2. Marks CRM deal as "won"
+/// 2. Marks XRM deal as "won"
 /// 3. Creates general ledger entry in GL
 /// 4. Creates recurring subscription in billing_recurring
 pub(super) async fn process_checkout_completed(
@@ -178,10 +178,10 @@ pub(super) async fn process_checkout_completed(
     let total = botbilling::api_models::bd_to_f64(&invoice.total);
     let plan_label = metadata.get("plan").cloned().unwrap_or_else(|| "unknown".to_string());
 
-    // 2. CRM: mark deal as won
+    // 2. XRM: mark deal as won
     let deal_name = format!("Subscription {} - {}", plan_label, invoice.customer_name.as_str());
-    if let Err(e) = integration::win_crm_deal(service.pool(), invoice.branch_id, &deal_name) {
-        tracing::warn!("CRM win deal failed: {e}");
+    if let Err(e) = integration::win_xrm_deal(service.pool(), invoice.branch_id, &deal_name) {
+        tracing::warn!("XRM win deal failed: {e}");
     }
 
     // 3. ERP (GL): posts accounting entry

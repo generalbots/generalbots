@@ -97,7 +97,7 @@ analytics-ai-resolution = AI Resolution Rate
 analytics-billing-reports = Billing Reports
 analytics-cases-category = Cases by Category
 analytics-cases-priority = Open Cases by Priority
-analytics-crm-reports = CRM Reports
+analytics-xrm-reports = XRM Reports
 analytics-lead-conversion = Lead Conversion Rate
 analytics-monthly-revenue = Monthly Revenue
 analytics-payment-history = Payment History
@@ -170,7 +170,7 @@ sheet-sheets-count = {count} sheet(s)
 sheet-untitled = Untitled Spreadsheet
 
 # ============================================================================
-# Docs & CRM runtime strings (#2091 #2092)
+# Docs & XRM runtime strings (#2091 #2092)
 # ============================================================================
 docs-export-replacements = Replacements applied: {count}
 docs-export-degraded = Exported without tables/charts: source data was unavailable ({count} dropped)
@@ -186,10 +186,10 @@ docs-comment = Comment
 docs-references = References
 docs-status-online = online
 docs-status-offline = offline
-crm-quotes-empty = No quotes yet
-crm-quotes-error = Could not load quotes.
-crm-orders-empty = No orders yet
-crm-orders-error = Could not load orders.
+xrm-quotes-empty = No quotes yet
+xrm-quotes-error = Could not load quotes.
+xrm-orders-empty = No orders yet
+xrm-orders-error = Could not load orders.
 
 # ============================================================================
 # Tasks, canvas, slides & paper runtime strings (#2091)
@@ -896,14 +896,14 @@ slides-deck-refining = Applying the refinement…
 slides-deck-refined = Refinement applied: {action}
 slides-deck-refine-error = The refinement was refused.
 
-# CRM quote/order approval (#3077)
-crm-approve = Approve
-crm-approved = Approved
-crm-approve-failed = Approve failed
-crm-recheck = Re-check
-crm-recheck-title = Approved without an invoice. Re-check the invoice.
-crm-quote-product = Product
-crm-quote-no-product = No catalog product
+# XRM quote/order approval (#3077)
+xrm-approve = Approve
+xrm-approved = Approved
+xrm-approve-failed = Approve failed
+xrm-recheck = Re-check
+xrm-recheck-title = Approved without an invoice. Re-check the invoice.
+xrm-quote-product = Product
+xrm-quote-no-product = No catalog product
 sheet-delete-workbook = Delete workbook
 sheet-delete-confirm = Delete this workbook for everyone it is shared with?
 sheet-delete-done = Workbook deleted

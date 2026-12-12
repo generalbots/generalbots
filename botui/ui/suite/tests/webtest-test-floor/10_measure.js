@@ -49,18 +49,18 @@ test("[BASELINE-OBSERVE] 0 zero-test crates have no exemption entry", function (
   equal(all().unexempted.join(","), UNEXEMPTED.join(","), "unexempted zero-test list");
 });
 
-test("[BASELINE-OBSERVE] integration surface: 36 .rs files, 7 CRM-mention, 3 Campaign-mention", function () {
+test("[BASELINE-OBSERVE] integration surface: 36 .rs files, 7 XRM-mention, 3 Campaign-mention", function () {
   var i = all().integration;
   equal(i.rsFiles, 36, "integration .rs files");
-  equal(i.crmMention.length, 7, "CRM-mention files carrying a test attribute");
+  equal(i.xrmMention.length, 7, "XRM-mention files carrying a test attribute");
   equal(i.campaignMention.length, 3, "Campaign-mention files carrying a test attribute");
 });
 
-test("[BASELINE-OBSERVE] CRM/Campaign integration files are named and present", function () {
+test("[BASELINE-OBSERVE] XRM/Campaign integration files are named and present", function () {
   var i = all().integration;
-  equal(i.crmNamed.length, 3, "CRM-named integration files");
+  equal(i.xrmNamed.length, 3, "XRM-named integration files");
   equal(i.campaignNamed.length, 1, "Campaign-named integration files");
-  assert(i.crmNamed.indexOf("bottest/tests/integration/crm_flow.rs") >= 0, "crm_flow.rs missing");
+  assert(i.xrmNamed.indexOf("bottest/tests/integration/xrm_flow.rs") >= 0, "xrm_flow.rs missing");
   assert(i.campaignNamed.indexOf("bottest/tests/integration/campaign_flow.rs") >= 0, "campaign_flow.rs missing");
 });
 
@@ -73,7 +73,7 @@ test("[BASELINE-OBSERVE] CI runs --bin, documents it, and ships coverage jobs + 
 });
 
 test("[BASELINE-OBSERVE] no #[ignore] attributes in the two flow tests", function () {
-  [ "bottest/tests/integration/crm_flow.rs", "bottest/tests/integration/campaign_flow.rs" ].forEach(function (rel) {
+  [ "bottest/tests/integration/xrm_flow.rs", "bottest/tests/integration/campaign_flow.rs" ].forEach(function (rel) {
     equal(h.countMatches(h.read(rel), /#\s*\[\s*ignore\b/g), 0, "ignore attributes in " + rel);
   });
 });

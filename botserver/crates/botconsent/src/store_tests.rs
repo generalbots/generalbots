@@ -29,7 +29,7 @@ fn row_at(
         user_id: Uuid::nil(),
         org_id: None,
         branch_id: None,
-        app_id: "crm".to_string(),
+        app_id: "xrm".to_string(),
         action_class: class.to_string(),
         scope: serde_json::json!({}),
         granted,

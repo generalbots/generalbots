@@ -79,7 +79,7 @@ NO_READ: dict[str, str] = {
 }
 
 #: Readers that still have to be migrated. Shrink only. Empty since the final
-#: pass of #3240 removed the CRM/transfer gates and the Vault audit.
+#: pass of #3240 removed the XRM/transfer gates and the Vault audit.
 PENDING_READERS: dict[str, str] = {}
 
 

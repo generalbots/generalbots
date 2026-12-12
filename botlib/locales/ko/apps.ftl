@@ -38,8 +38,8 @@ app-templates-name = 메시지 템플릿
 app-templates-desc = 이메일, WhatsApp, 소셜, 봇, 알림용 채널 메시지 템플릿입니다.
 app-designer-name = 디자이너
 app-designer-desc = 로우코드 앱 및 페이지 디자이너입니다.
-app-crm-name = CRM
-app-crm-desc = 파이프라인과 거래를 포함한 고객 관계 관리입니다.
+app-xrm-name = XRM
+app-xrm-desc = 파이프라인과 거래를 포함한 고객 관계 관리입니다.
 app-people-name = 인물
 app-people-desc = 연락처와 잠재 고객 관리입니다.
 app-campaigns-name = 캠페인
@@ -182,7 +182,7 @@ plan-status-all-saved = 모두 저장됨
 slides-rotate-label = 회전
 
 # semantic i18n key (#2542)
-sales-moved-to-crm-quotes-orders = CRM → 견적 및 주문
+sales-moved-to-xrm-quotes-orders = XRM → 견적 및 주문
 
 # semantic i18n key (#2542)
 notes-new-note = + 새 메모
@@ -1189,7 +1189,7 @@ retail-placeholder-branch-name = 도심점
 retail-placeholder-discount = 예: 10% 또는 ₩20,000
 
 # semantic i18n key (#2542)
-concierge-placeholder-goal = 예: CRM 보고서 준비, 회의 일정 잡기, 날씨 확인…
+concierge-placeholder-goal = 예: XRM 보고서 준비, 회의 일정 잡기, 날씨 확인…
 
 # semantic i18n key (#2542)
 browser-url-placeholder = URL 입력 또는 검색...

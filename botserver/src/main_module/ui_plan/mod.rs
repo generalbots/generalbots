@@ -83,16 +83,16 @@ mod tests {
     #[test]
     fn test_parse_and_validate() {
         let plan = serde_json::json!({
-            "app": "crm",
+            "app": "xrm",
             "steps": [
-                {"op": "open", "app": "crm"},
+                {"op": "open", "app": "xrm"},
                 {"op": "fill", "field": "First Name", "value": "Jeff"},
                 {"op": "submit"}
             ]
         });
         let parsed = parse_ui_plan(&plan).unwrap();
         assert_eq!(parsed.steps.len(), 3);
-        assert_eq!(parsed.app.as_deref(), Some("crm"));
+        assert_eq!(parsed.app.as_deref(), Some("xrm"));
     }
 
     #[test]
@@ -147,8 +147,8 @@ mod tests {
     #[test]
     fn test_extract_embedded_plan() {
         let raw = r#"Sure! Creating the customer now.
-{"__ui_plan__": {"app": "crm", "steps": [
-  {"op": "open", "app": "crm"},
+{"__ui_plan__": {"app": "xrm", "steps": [
+  {"op": "open", "app": "xrm"},
   {"op": "click", "label": "New Lead"},
   {"op": "fill", "field": "First Name", "value": "Jeff"}
 ]}}
@@ -167,7 +167,7 @@ Done."#;
 
     #[test]
     fn test_extract_invalid_json_returns_err() {
-        let raw = r#"{"__ui_plan__": {"app": "crm", "steps": [{ "op": "bogus_op" }]}}"#;
+        let raw = r#"{"__ui_plan__": {"app": "xrm", "steps": [{ "op": "bogus_op" }]}}"#;
         let result = extract_and_validate_plan(raw);
         assert!(result.is_some());
         assert!(result.unwrap().is_err());
@@ -175,7 +175,7 @@ Done."#;
 
     #[test]
     fn test_extract_unbalanced_json_returns_none() {
-        let raw = r#"{"__ui_plan__": {"app": "crm", "steps": [broken"#;
+        let raw = r#"{"__ui_plan__": {"app": "xrm", "steps": [broken"#;
         assert!(extract_and_validate_plan(raw).is_none());
     }
 

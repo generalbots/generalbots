@@ -91,7 +91,7 @@ pub async fn handle_disconnect_repository(
 pub async fn handle_list_apps(State(_state): State<Arc<AppState>>) -> impl IntoResponse {
     let apps: Vec<AppInfo> = vec![AppInfo {
         id: "1".to_string(),
-        name: "crm".to_string(),
+        name: "xrm".to_string(),
         app_type: "htmx".to_string(),
         description: "Customer relationship management".to_string(),
         url: "/crm".to_string(),

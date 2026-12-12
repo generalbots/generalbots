@@ -1,5 +1,5 @@
 // Canonical definition lives in `botschema` (#1497).
-pub use botschema::crm_contacts;
+pub use botschema::xrm_contacts;
 
 // `billing_subscriptions` used to be declared here; no migration ever created
 // it and no code referenced it (the live subscription table is

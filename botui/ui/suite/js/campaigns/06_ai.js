@@ -35,7 +35,7 @@ window.CampStudio.ai = {
     if (status) status.style.display = "block";
 
     try {
-      var resp = await fetch("/api/crm/ai/generate", {
+      var resp = await fetch("/api/xrm/ai/generate", {
         method: "POST",
         headers: window.CampStudio.authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({
@@ -95,8 +95,8 @@ window.CampStudio.ai = {
     var genBtn = document.getElementById("studio-ai-generate");
     if (genBtn) genBtn.addEventListener("click", function () { window.CampStudio.ai.generate(); });
     var overlay = document.getElementById("studio-ai-dialog");
-    if (overlay && overlay.querySelector(".crm-modal-overlay")) {
-      overlay.querySelector(".crm-modal-overlay").addEventListener("click", function () { window.CampStudio.ai.closeDialog(); });
+    if (overlay && overlay.querySelector(".xrm-modal-overlay")) {
+      overlay.querySelector(".xrm-modal-overlay").addEventListener("click", function () { window.CampStudio.ai.closeDialog(); });
     }
   },
 };

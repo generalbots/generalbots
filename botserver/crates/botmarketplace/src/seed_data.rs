@@ -73,8 +73,8 @@ pub fn starter_skills() -> Vec<StarterSkill> {
         StarterSkill {
             slug: "lead-qualifier",
             name: "Lead Qualifier",
-            description: "Scores inbound leads by revenue and saves them to CRM tables.",
-            tags: &["sales", "crm"],
+            description: "Scores inbound leads by revenue and saves them to XRM tables.",
+            tags: &["sales", "xrm"],
             icon_glyph: "\u{1F3AF}",
             permissions: &["table.read", "table.write"],
             prompts: &["lead-score"],

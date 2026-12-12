@@ -218,17 +218,17 @@ pub(crate) async fn handle_login(
         ));
     }
 
-    // Look up user in CRM contacts for JWT claims
+    // Look up user in XRM contacts for JWT claims
     let mut conn = service.pool().get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB: {e}")))?;
 
-    use crate::schema_ext::crm_contacts::dsl::{crm_contacts, email, id, first_name, last_name, branch_id};
+    use crate::schema_ext::xrm_contacts::dsl::{xrm_contacts, email, id, first_name, last_name, branch_id};
     // A bare-username login proves the account, not the address typed into the
-    // form. Consult the CRM row (and its branch) only when the directory
+    // form. Consult the XRM row (and its branch) only when the directory
     // verified the FULL address; otherwise an attacker could authenticate their
     // own bare login and borrow a victim's contact branch (#GHSA-6rm3).
     let contact_opt = if full_email_verified {
-        crm_contacts
+        xrm_contacts
             .filter(email.eq(&login_email))
             .select((id, first_name, last_name, email, branch_id))
             .first::<(Uuid, Option<String>, Option<String>, Option<String>, Uuid)>(&mut conn)
@@ -249,7 +249,7 @@ pub(crate) async fn handle_login(
     // Auth gate: a token is only issued after password verification.
     // 1) Zitadel v2 session check succeeded (sessionId), or
     // 2) dev-only bootstrap admin (admin-credentials.json, present only in dev).
-    // NEVER fall back to an unverified CRM contact row.
+    // NEVER fall back to an unverified XRM contact row.
     let sub = zitadel_user_id
         .map(|zid| {
             let subject_email = if full_email_verified {
@@ -325,15 +325,15 @@ pub(crate) async fn handle_login(
     }
 
     // Mint verified tenant scope claims (issue #736): the branch comes from
-    // the CRM contact owned by the authenticated identity — never from the
-    // client. When the user has no CRM contact row, fall back to their org
+    // the XRM contact owned by the authenticated identity — never from the
+    // client. When the user has no XRM contact row, fall back to their org
     // membership binding (users → user_organizations → branches) so suite
     // apps scope to the caller's own workspace (issue #808 fix: prod admin
-    // without a crm_contacts row got nil-branch scoping → empty grids).
+    // without a xrm_contacts row got nil-branch scoping → empty grids).
     // The org owning the branch is resolved from the branches table.
     // Tenant scope comes from the verified subject, never from the typed
     // address: a bare-username login must not borrow a victim contact's branch.
-    // The CRM contact row is already gated by `full_email_verified`, and the
+    // The XRM contact row is already gated by `full_email_verified`, and the
     // address-keyed binding is only consulted when the FULL address was proven.
     let branch_scope: Option<Uuid> = branch_for_subject(&mut conn, &sub)
         .or_else(|| contact_opt.as_ref().map(|(_, _, _, _, br)| *br))

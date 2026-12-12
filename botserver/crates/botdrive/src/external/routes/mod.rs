@@ -129,7 +129,7 @@ pub(super) fn validate_prefix(prefix: &str) -> Result<String, ApiError> {
 }
 
 /// Decide the tenant branch from a caller's identity and its optional
-/// `crm_contacts` binding.
+/// `xrm_contacts` binding.
 ///
 /// #2865 — the global (nil) branch is reserved for the single-user desktop
 /// principal. Every other authenticated principal must resolve to a real
@@ -155,7 +155,7 @@ pub(super) fn branch_from_binding(
 
 /// Resolve the caller's tenant branch.
 ///
-/// The connection is the signup-derived `crm_contacts` binding — the same source
+/// The connection is the signup-derived `xrm_contacts` binding — the same source
 /// that decides which buckets `drive_handlers` lets someone address, so a user
 /// cannot reach an external account through a different tenant's identity.
 /// Only the desktop-local principal may fall back to the global (nil) branch;
@@ -185,7 +185,7 @@ pub(super) fn caller_branch(state: &AppState, user: &AuthenticatedUser) -> Resul
         branch_id: Uuid,
     }
     let row = diesel::sql_query(
-        "SELECT branch_id FROM crm_contacts WHERE lower(email) = lower($1) LIMIT 1",
+        "SELECT branch_id FROM xrm_contacts WHERE lower(email) = lower($1) LIMIT 1",
     )
     .bind::<diesel::sql_types::Text, _>(email)
     .get_result::<Row>(&mut conn)
@@ -196,7 +196,7 @@ pub(super) fn caller_branch(state: &AppState, user: &AuthenticatedUser) -> Resul
             &format!("tenant lookup failed: {e}"),
         )
     })?;
-    // #3145 — an authenticated workspace admin may have no CRM contact row;
+    // #3145 — an authenticated workspace admin may have no XRM contact row;
     // the same users → user_organizations → branches binding the rest of the
     // server uses is the fallback. Without it every external-drive call
     // answered 403 "no workspace binding" for a perfectly bound account.

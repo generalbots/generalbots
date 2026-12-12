@@ -3,7 +3,7 @@
   function ensureContainer() {
     var ul = document.getElementById("lists-items");
     if (ul) return ul;
-    var host = document.querySelector(".crm-container") || document.body;
+    var host = document.querySelector(".xrm-container") || document.body;
     var section = document.createElement("section");
     section.className = "lists-checklist";
     section.id = "lists-checklist";

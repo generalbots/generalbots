@@ -207,7 +207,7 @@ mod tests {
         });
         let crm = serde_json::json!({
             "method": "GET",
-            "path": "/api/crm/contacts",
+            "path": "/api/xrm/contacts",
         });
         assert!(command_runs_in_workspace("api.exec", &workspace_run));
         assert!(command_runs_in_workspace("api.exec", &terminal));

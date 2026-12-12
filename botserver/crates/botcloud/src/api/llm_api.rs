@@ -152,8 +152,8 @@ pub(crate) async fn handle_topup(
     let new_invoice_id = Uuid::new_v4();
     
     // Get contact name corresponding to the email, or use email as fallback
-    use crate::schema_ext::crm_contacts::dsl::{crm_contacts, email, first_name, last_name};
-    let contact_name = crm_contacts
+    use crate::schema_ext::xrm_contacts::dsl::{xrm_contacts, email, first_name, last_name};
+    let contact_name = xrm_contacts
         .filter(email.eq(&body.email))
         .select((first_name, last_name))
         .first::<(Option<String>, Option<String>)>(&mut conn)

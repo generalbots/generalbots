@@ -6,18 +6,18 @@
 # =============================================================================
 
 # =============================================================================
-# ATTENDANT / CRM SCREENS
+# ATTENDANT / XRM SCREENS
 # =============================================================================
 # -----------------------------------------------------------------------------
-# CRM Disabled State
+# XRM Disabled State
 # -----------------------------------------------------------------------------
-attendant-crm-disabled = CRM Features Not Enabled
-attendant-crm-disabled-desc = The Attendant Console requires CRM features to be enabled for this bot. This allows human agents to receive and respond to conversations transferred from the bot.
-attendant-crm-enable-instruction = To enable CRM features, add this line to your bot's
-attendant-crm-config-file = config.csv
-attendant-crm-create-attendant = Then create an
-attendant-crm-attendant-file = attendant.csv
-attendant-crm-configure-team = file to configure your team
+attendant-xrm-disabled = XRM Features Not Enabled
+attendant-xrm-disabled-desc = The Attendant Console requires XRM features to be enabled for this bot. This allows human agents to receive and respond to conversations transferred from the bot.
+attendant-xrm-enable-instruction = To enable XRM features, add this line to your bot's
+attendant-xrm-config-file = config.csv
+attendant-xrm-create-attendant = Then create an
+attendant-xrm-attendant-file = attendant.csv
+attendant-xrm-configure-team = file to configure your team
 
 # -----------------------------------------------------------------------------
 # Queue Sidebar

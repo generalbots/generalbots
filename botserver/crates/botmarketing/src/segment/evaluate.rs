@@ -6,7 +6,7 @@ use uuid::Uuid;
 
 use super::validate::{SegmentField, SegmentOp, ValidCondition, ValidSegment};
 
-/// CRM statuses that always suppress a recipient, regardless of segment match.
+/// XRM statuses that always suppress a recipient, regardless of segment match.
 pub const SUPPRESSED_STATUSES: [&str; 5] = [
     "unsubscribed",
     "suppressed",
@@ -15,7 +15,7 @@ pub const SUPPRESSED_STATUSES: [&str; 5] = [
     "complained",
 ];
 
-/// Per-channel opt-in flags read from `crm_contacts.custom_fields`.
+/// Per-channel opt-in flags read from `xrm_contacts.custom_fields`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ConsentFlags {
     pub email: Option<bool>,
@@ -301,7 +301,7 @@ pub fn candidate_matches(candidate: &SegmentCandidate, segment: &ValidSegment) -
     }
 }
 
-/// Suppression is the union of a blocked CRM status, an explicit marketing
+/// Suppression is the union of a blocked XRM status, an explicit marketing
 /// `subscribed = false`, and an opt-out on any consent channel.
 pub fn is_suppressed(candidate: &SegmentCandidate) -> bool {
     let status = candidate.status.trim().to_lowercase();

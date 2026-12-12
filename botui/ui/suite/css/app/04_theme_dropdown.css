@@ -112,7 +112,7 @@
 
 /* At 1350px: crm tab hides */
 @media (max-width: 1350px) {
-    .app-item[data-section="crm"] {
+    .app-item[data-section="xrm"] {
         display: flex;
     }
 }

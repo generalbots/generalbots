@@ -1,6 +1,6 @@
 -- #3083 — the chat e-mail keyword records every outbound message in
 -- communication_logs, but no migration ever created the table: the insert was
--- silently dropped (a warning in the log) and the CRM/billing activity had no
+-- silently dropped (a warning in the log) and the XRM/billing activity had no
 -- row to point at. Idempotent so it can be applied to an existing database.
 CREATE TABLE IF NOT EXISTS communication_logs (
     id text PRIMARY KEY,

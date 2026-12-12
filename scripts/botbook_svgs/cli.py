@@ -36,7 +36,7 @@ TEXT_RE = re.compile(r'<text[^>]*class="([^"]+)"[^>]*>([^<]*)</text>')
 # stub pointing at the app that absorbed them. Both are verified below, so a
 # page that starts rendering a real screen again cannot keep a diagram.
 DESKTOP_SHELLS = {"desktop", "suite"}
-REDIRECTS = {"admin": "settings", "sales": "crm"}
+REDIRECTS = {"admin": "settings", "sales": "xrm"}
 
 
 def render_screen(asset: inventory.Asset) -> str:

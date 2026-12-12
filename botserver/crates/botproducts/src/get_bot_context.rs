@@ -27,7 +27,7 @@ pub(crate) fn resolve_branch_id(
 ///
 /// `services.org_id` and `services.bot_id` are NOT NULL since
 /// `6.0.10-01-products`, so every insert has to supply both; like
-/// `botpeople`/`botcontacts` this returns the nil UUID when the branch cannot
+/// `botpeople`/`botxrm` this returns the nil UUID when the branch cannot
 /// be resolved rather than failing the request.
 pub(crate) fn org_for_branch(pool: &DbPool, branch_id: Uuid) -> Uuid {
     #[derive(diesel::QueryableByName)]

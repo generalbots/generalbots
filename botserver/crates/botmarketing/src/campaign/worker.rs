@@ -11,7 +11,7 @@ use crate::campaign::send::{send_one, SendContext};
 use crate::compliance::suppression::hydrate_suppressions;
 use crate::compliance::MarketingChannel;
 use crate::schema::{
-    crm_contacts, marketing_campaign_events, marketing_campaigns, marketing_contacts,
+    xrm_contacts, marketing_campaign_events, marketing_campaigns, marketing_contacts,
     marketing_recipients,
 };
 use crate::segment::SUPPRESSED_STATUSES;
@@ -212,18 +212,18 @@ impl CampaignWorker {
                 .map_err(|e| format!("Consent query error: {e}"))?;
         // `marketing_recipients.contact_id` may point at either a
         // `marketing_contacts` row (new publish flow) or a legacy
-        // `crm_contacts` row, so both consent sources are merged.
-        let crm_rows: Vec<(Uuid, String, Option<serde_json::Value>)> = crm_contacts::table
-            .filter(crm_contacts::id.eq_any(&contact_ids))
+        // `xrm_contacts` row, so both consent sources are merged.
+        let xrm_rows: Vec<(Uuid, String, Option<serde_json::Value>)> = xrm_contacts::table
+            .filter(xrm_contacts::id.eq_any(&contact_ids))
             .select((
-                crm_contacts::id,
-                crm_contacts::status,
-                crm_contacts::custom_fields,
+                xrm_contacts::id,
+                xrm_contacts::status,
+                xrm_contacts::custom_fields,
             ))
             .load(&mut conn)
-            .map_err(|e| format!("CRM consent query error: {e}"))?;
+            .map_err(|e| format!("XRM consent query error: {e}"))?;
         let mut consent_by_contact: HashMap<Uuid, (Option<bool>, Option<serde_json::Value>)> =
-            crm_rows
+            xrm_rows
                 .into_iter()
                 .map(|(id, status, custom_fields)| {
                     let opted_out = SUPPRESSED_STATUSES.contains(&status.as_str());

@@ -324,38 +324,38 @@ people-empty-title = 아직 연락처가 없습니다.
 people-empty-desc = 시작하려면 첫 번째 연락처를 추가하세요.
 
 # semantic i18n key (#2542)
-crm-status-prospect = 잠재 고객
-crm-email-consent = 이메일 수신 동의
+xrm-status-prospect = 잠재 고객
+xrm-email-consent = 이메일 수신 동의
 
 # semantic i18n key (#2542)
-crm-lost-reason = 실패 사유
+xrm-lost-reason = 실패 사유
 
 # semantic i18n key (#2542)
-crm-deal-title = 제목 *
+xrm-deal-title = 제목 *
 
 # semantic i18n key (#2542)
-crm-create-deal = 거래 생성
+xrm-create-deal = 거래 생성
 
 # semantic i18n key (#2542)
-crm-field-channel = 채널
+xrm-field-channel = 채널
 
 # semantic i18n key (#2542)
-crm-field-budget = 예산
+xrm-field-budget = 예산
 
 # semantic i18n key (#2542)
-crm-field-scheduled-at = 예정 일시
+xrm-field-scheduled-at = 예정 일시
 
 # semantic i18n key (#2542)
-crm-account-name = 이름 *
+xrm-account-name = 이름 *
 
 # semantic i18n key (#2542)
-crm-account-employees = 직원 수
+xrm-account-employees = 직원 수
 
 # semantic i18n key (#2542)
-crm-account-country = 국가
+xrm-account-country = 국가
 
 # semantic i18n key (#2542)
-crm-create-account = 계정 만들기
+xrm-create-account = 계정 만들기
 
 # semantic i18n key (#2542)
 people-search-name-contains = 이름 포함
@@ -373,7 +373,7 @@ people-source-manual = 수동
 people-source-csv-import = CSV 가져오기
 
 # semantic i18n key (#2542)
-people-source-crm-sync = CRM 동기화
+people-source-xrm-sync = XRM 동기화
 
 # semantic i18n key (#2542)
 people-import-csv = CSV 가져오기

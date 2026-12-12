@@ -324,38 +324,38 @@ people-empty-title = まだ連絡先がありません
 people-empty-desc = 最初の連絡先を追加して始めましょう
 
 # semantic i18n key (#2542)
-crm-status-prospect = 見込み客
-crm-email-consent = メール配信同意
+xrm-status-prospect = 見込み客
+xrm-email-consent = メール配信同意
 
 # semantic i18n key (#2542)
-crm-lost-reason = 失注理由
+xrm-lost-reason = 失注理由
 
 # semantic i18n key (#2542)
-crm-deal-title = タイトル *
+xrm-deal-title = タイトル *
 
 # semantic i18n key (#2542)
-crm-create-deal = 取引を作成
+xrm-create-deal = 取引を作成
 
 # semantic i18n key (#2542)
-crm-field-channel = チャネル
+xrm-field-channel = チャネル
 
 # semantic i18n key (#2542)
-crm-field-budget = 予算
+xrm-field-budget = 予算
 
 # semantic i18n key (#2542)
-crm-field-scheduled-at = 予定日時
+xrm-field-scheduled-at = 予定日時
 
 # semantic i18n key (#2542)
-crm-account-name = 名前 *
+xrm-account-name = 名前 *
 
 # semantic i18n key (#2542)
-crm-account-employees = 従業員数
+xrm-account-employees = 従業員数
 
 # semantic i18n key (#2542)
-crm-account-country = 国
+xrm-account-country = 国
 
 # semantic i18n key (#2542)
-crm-create-account = アカウントを作成
+xrm-create-account = アカウントを作成
 
 # semantic i18n key (#2542)
 people-search-name-contains = 名前に含む
@@ -373,7 +373,7 @@ people-source-manual = 手動
 people-source-csv-import = CSVインポート
 
 # semantic i18n key (#2542)
-people-source-crm-sync = CRM同期
+people-source-xrm-sync = XRM同期
 
 # semantic i18n key (#2542)
 people-import-csv = CSVをインポート

@@ -12,7 +12,7 @@
 
   var APP_LABELS = {
     people: "People",
-    crm: "CRM",
+    xrm: "XRM",
     products: "Products",
     tickets: "Tickets",
     research: "Research",

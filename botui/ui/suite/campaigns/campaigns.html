@@ -20,18 +20,18 @@
 <script src="/suite/js/campaigns/07_media.js"></script>
 <script src="/suite/js/campaigns/99_init.js"></script>
 
-<div class="gb-app crm-container" data-gb-app="campaigns">
+<div class="gb-app xrm-container" data-gb-app="campaigns">
     <!-- Header -->
-    <header class="crm-header">
-        <div class="crm-header-left">
+    <header class="xrm-header">
+        <div class="xrm-header-left">
             <h1 data-i18n="campaigns-title">Campaign Studio</h1>
-            <nav class="crm-tabs">
-                <button class="crm-tab active" data-view="all" data-i18n="campaigns-all">Monitor</button>
-                <button class="crm-tab" data-view="lists" data-i18n="campaigns-lists">Lists</button>
-                <button class="crm-tab" data-view="templates" data-i18n="campaigns-templates">Templates</button>
+            <nav class="xrm-tabs">
+                <button class="xrm-tab active" data-view="all" data-i18n="campaigns-all">Monitor</button>
+                <button class="xrm-tab" data-view="lists" data-i18n="campaigns-lists">Lists</button>
+                <button class="xrm-tab" data-view="templates" data-i18n="campaigns-templates">Templates</button>
             </nav>
         </div>
-        <div class="crm-header-right">
+        <div class="xrm-header-right">
             <button class="btn-primary" id="campaign-new-btn" onclick="showCampaignModal()">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
@@ -42,7 +42,7 @@
     </header>
 
     <!-- Unified Monitor -->
-    <div id="campaigns-view" class="crm-view active">
+    <div id="campaigns-view" class="xrm-view active">
         <div class="studio-monitor-toolbar">
             <div class="studio-monitor-filters">
                 <button class="studio-chip active" data-monitor-filter="all" data-i18n="label-all">All</button>
@@ -79,8 +79,8 @@
     </div>
 
     <!-- Lists Grid -->
-    <div id="lists-view" class="crm-view">
-        <div class="crm-view-header" style="padding: 16px 24px; display: flex; justify-content: flex-end;">
+    <div id="lists-view" class="xrm-view">
+        <div class="xrm-view-header" style="padding: 16px 24px; display: flex; justify-content: flex-end;">
             <button class="btn-primary" onclick="showListModal()">
                 <span data-i18n="campaigns-new-list">New List</span>
             </button>
@@ -95,8 +95,8 @@
     </div>
 
     <!-- Templates Grid -->
-    <div id="templates-view" class="crm-view">
-        <div class="crm-view-header" style="padding: 16px 24px; display: flex; justify-content: flex-end;">
+    <div id="templates-view" class="xrm-view">
+        <div class="xrm-view-header" style="padding: 16px 24px; display: flex; justify-content: flex-end;">
             <button class="btn-primary" onclick="showTemplateModal()">
                 <span data-i18n="campaigns-new-template">New Template</span>
             </button>
@@ -112,25 +112,25 @@
 </div>
 
 <!-- Create/Edit Campaign Modal -->
-<div id="campaign-modal" class="crm-modal" style="display: none;">
-    <div class="crm-modal-overlay" onclick="hideCampaignModal()"></div>
+<div id="campaign-modal" class="xrm-modal" style="display: none;">
+    <div class="xrm-modal-overlay" onclick="hideCampaignModal()"></div>
 <div id="campaignsTplSlot1"></div>
 </div>
 
 <!-- Publish (multi-channel fan-out) Dialog -->
-<div id="studio-publish-dialog" class="crm-modal" style="display: none;">
-    <div class="crm-modal-overlay" onclick="window.CampStudio.actions.closePublish()"></div>
-    <div class="crm-modal-content" style="max-width:520px;">
-        <div class="crm-modal-header">
+<div id="studio-publish-dialog" class="xrm-modal" style="display: none;">
+    <div class="xrm-modal-overlay" onclick="window.CampStudio.actions.closePublish()"></div>
+    <div class="xrm-modal-content" style="max-width:520px;">
+        <div class="xrm-modal-header">
             <h2><span data-icon="rocket" aria-hidden="true"></span> <span data-i18n="campaigns-publish-campaign-title">Publish Campaign</span></h2>
-            <button class="crm-modal-close" onclick="window.CampStudio.actions.closePublish()" data-i18n-aria-label="action-close" aria-label="Close">×</button>
+            <button class="xrm-modal-close" onclick="window.CampStudio.actions.closePublish()" data-i18n-aria-label="action-close" aria-label="Close">×</button>
         </div>
         <div class="studio-ai-channel-hint" id="studio-publish-desc"></div>
-        <div class="crm-form-group">
+        <div class="xrm-form-group">
             <label data-i18n="campaigns-recipient-list">Recipient list</label>
             <select id="studio-publish-list"></select>
         </div>
-        <div class="crm-form-group">
+        <div class="xrm-form-group">
             <label data-i18n="campaign-wizard-channels">Channels</label>
             <div class="studio-publish-channels">
                 <label class="studio-check"><input type="checkbox" data-publish-channel="email"><span data-i18n="campaigns-email-filter"> 📧 Email</span></label>
@@ -139,7 +139,7 @@
             </div>
         </div>
         <div class="studio-ai-status" id="studio-publish-status" style="display:none;" data-i18n="campaigns-publishing">Publishing…</div>
-        <div class="crm-form-actions">
+        <div class="xrm-form-actions">
             <button type="button" class="btn-secondary" onclick="window.CampStudio.actions.closePublish()" data-i18n="action-cancel">Cancel</button>
             <button type="button" class="btn-primary" onclick="window.CampStudio.actions.doPublish()" ><span data-icon="rocket" aria-hidden="true"></span> <span data-i18n="campaigns-publish-btn">Publish</span></button>
         </div>
@@ -147,19 +147,19 @@
 </div>
 
 <!-- AI Image Generator Dialog -->
-<div id="studio-img-dialog" class="crm-modal" style="display: none;">
-    <div class="crm-modal-overlay"></div>
-    <div class="crm-modal-content" style="max-width:520px;">
-        <div class="crm-modal-header">
+<div id="studio-img-dialog" class="xrm-modal" style="display: none;">
+    <div class="xrm-modal-overlay"></div>
+    <div class="xrm-modal-content" style="max-width:520px;">
+        <div class="xrm-modal-header">
             <h2><span data-icon="image" aria-hidden="true"></span> <span data-i18n="campaigns-ai-image-generator">AI Image Generator</span></h2>
-            <button class="crm-modal-close" id="studio-img-close" data-i18n-aria-label="action-close" aria-label="Close">×</button>
+            <button class="xrm-modal-close" id="studio-img-close" data-i18n-aria-label="action-close" aria-label="Close">×</button>
         </div>
-        <div class="crm-form-group">
+        <div class="xrm-form-group">
             <label data-i18n="campaigns-prompt">Prompt</label>
             <textarea id="studio-img-prompt" rows="3" placeholder="e.g., Modern coffee shop interior, warm light, product on wooden table, 4:5 vertical composition for Instagram" data-i18n-placeholder="campaigns-img-prompt-placeholder"></textarea>
         </div>
-        <div class="crm-form-row">
-            <div class="crm-form-group">
+        <div class="xrm-form-row">
+            <div class="xrm-form-group">
                 <label data-i18n="chat-format">Format</label>
                 <select id="studio-img-size">
                     <option value="auto" data-i18n="chat-model-auto">Auto</option>
@@ -169,7 +169,7 @@
                     <option value="1080x1920 story">9:16 Story</option>
                 </select>
             </div>
-            <div class="crm-form-group">
+            <div class="xrm-form-group">
                 <label data-i18n="campaigns-style">Style</label>
                 <select id="studio-img-style">
                     <option value="none" data-i18n="campaigns-no-style">No style</option>
@@ -182,7 +182,7 @@
         </div>
         <div class="studio-ai-channel-hint" id="studio-img-hint"></div>
         <div class="studio-ai-status" id="studio-img-status" style="display:none;" role="status" aria-live="polite" data-i18n="campaigns-generating">Generating…</div>
-        <div class="crm-form-actions">
+        <div class="xrm-form-actions">
             <button type="button" class="btn-secondary" id="studio-img-close-2" onclick="window.CampStudio.media.closeDialog()" data-i18n="action-cancel">Cancel</button>
             <button type="button" class="btn-primary" id="studio-img-generate" ><span data-icon="image" aria-hidden="true"></span> <span data-i18n="campaigns-generate-image-btn">Generate</span></button>
         </div>
@@ -190,23 +190,23 @@
 </div>
 
 <!-- AI Content Generator Dialog -->
-<div id="studio-ai-dialog" class="crm-modal" style="display: none;">
-    <div class="crm-modal-overlay"></div>
-    <div class="crm-modal-content" style="max-width:520px;">
-        <div class="crm-modal-header">
+<div id="studio-ai-dialog" class="xrm-modal" style="display: none;">
+    <div class="xrm-modal-overlay"></div>
+    <div class="xrm-modal-content" style="max-width:520px;">
+        <div class="xrm-modal-header">
             <h2><span data-icon="sparkle" aria-hidden="true"></span> <span data-i18n="campaigns-ai-content-writer">AI Content Writer</span></h2>
-            <button class="crm-modal-close" id="studio-ai-close" data-i18n-aria-label="action-close" aria-label="Close">×</button>
+            <button class="xrm-modal-close" id="studio-ai-close" data-i18n-aria-label="action-close" aria-label="Close">×</button>
         </div>
-        <div class="crm-form-group">
+        <div class="xrm-form-group">
             <label data-i18n="campaigns-goal">Goal</label>
             <textarea id="studio-ai-goal" rows="3" placeholder="e.g., Announce a 20% discount for returning customers this weekend" data-i18n-placeholder="campaigns-ai-goal-placeholder"></textarea>
         </div>
-        <div class="crm-form-group">
+        <div class="xrm-form-group">
             <label data-i18n="campaign-wizard-audience">Audience</label>
             <input type="text" id="studio-ai-audience" placeholder="e.g., Existing customers aged 25-40 interested in tech" data-i18n-placeholder="campaigns-ai-audience-placeholder">
         </div>
-        <div class="crm-form-row">
-            <div class="crm-form-group">
+        <div class="xrm-form-row">
+            <div class="xrm-form-group">
                 <label data-i18n="paper-ai-tone">Tone</label>
                 <select id="studio-ai-tone">
                     <option value="professional" data-i18n="paper-ai-tone-professional">Professional</option>
@@ -216,7 +216,7 @@
                     <option value="urgent" data-i18n="attendant-priority-urgent">Urgent</option>
                 </select>
             </div>
-            <div class="crm-form-group">
+            <div class="xrm-form-group">
                 <label data-i18n="campaigns-length">Length</label>
                 <select id="studio-ai-length">
                     <option value="short" data-i18n="campaigns-short">Short</option>
@@ -224,14 +224,14 @@
                     <option value="long" data-i18n="campaigns-long">Long</option>
                 </select>
             </div>
-            <div class="crm-form-group">
+            <div class="xrm-form-group">
                 <label>&nbsp;</label>
                 <div class="studio-ai-channel-hint" id="studio-ai-channel-hint"></div>
             </div>
         </div>
         <div class="studio-ai-variations" id="studio-ai-variations" style="display:none;"></div>
         <div class="studio-ai-status" id="studio-ai-status" style="display:none;" data-i18n="campaigns-generating-with-ai">Generating with AI…</div>
-        <div class="crm-form-actions">
+        <div class="xrm-form-actions">
             <button type="button" class="btn-secondary" id="studio-ai-close-2" onclick="window.CampStudio.ai.closeDialog()" data-i18n="action-cancel">Cancel</button>
             <button type="button" class="btn-primary" id="studio-ai-generate" ><span data-icon="sparkle" aria-hidden="true"></span> <span data-i18n="campaigns-generate-btn">Generate</span></button>
         </div>
@@ -239,30 +239,30 @@
 </div>
 
 <!-- Create List Modal -->
-<div id="list-modal" class="crm-modal" style="display: none;">
-    <div class="crm-modal-overlay" onclick="closeListModal()"></div>
-    <div class="crm-modal-content" style="max-width:520px;">
-        <div class="crm-modal-header">
+<div id="list-modal" class="xrm-modal" style="display: none;">
+    <div class="xrm-modal-overlay" onclick="closeListModal()"></div>
+    <div class="xrm-modal-content" style="max-width:520px;">
+        <div class="xrm-modal-header">
             <h2 id="list-modal-title" data-i18n="campaigns-new-list">New List</h2>
-            <button class="crm-modal-close" onclick="closeListModal()" data-i18n-aria-label="action-close" aria-label="Close">×</button>
+            <button class="xrm-modal-close" onclick="closeListModal()" data-i18n-aria-label="action-close" aria-label="Close">×</button>
         </div>
         <form id="list-form">
-            <div class="crm-form-group">
+            <div class="xrm-form-group">
                 <label for="list-name" data-i18n="campaigns-list-name">List Name</label>
                 <input type="text" id="list-name" required placeholder="e.g., Newsletter subscribers" data-i18n-placeholder="campaigns-list-name-placeholder">
             </div>
-            <div class="crm-form-group">
+            <div class="xrm-form-group">
                 <label for="list-type" data-i18n="label-type">Type</label>
                 <select id="list-type">
                     <option value="static" data-i18n="campaigns-static">Static</option>
                     <option value="dynamic" data-i18n="campaigns-dynamic-query-based">Dynamic (query-based)</option>
                 </select>
             </div>
-            <div class="crm-form-group">
+            <div class="xrm-form-group">
                 <label for="list-query" data-i18n="campaigns-segment-query-optional">Segment query (optional)</label>
                 <textarea id="list-query" rows="3" placeholder="e.g., status = 'active' AND country = 'BR'" data-i18n-placeholder="campaigns-segment-query-placeholder"></textarea>
             </div>
-            <div class="crm-form-actions">
+            <div class="xrm-form-actions">
                 <button type="button" class="btn-secondary" onclick="closeListModal()" data-i18n="action-cancel">Cancel</button>
                 <button type="button" class="btn-primary" onclick="saveList()" data-i18n="campaigns-create-list">Create List</button>
             </div>
@@ -271,7 +271,7 @@
 </div>
 
 <!-- Create Template Modal -->
-<div id="template-modal" class="crm-modal" style="display: none;">
+<div id="template-modal" class="xrm-modal" style="display: none;">
 <div id="campaignsTplSlot9"></div>
 </div>
 
@@ -327,7 +327,7 @@ async function saveList() {
         query_text: document.getElementById('list-query').value || null,
     };
     try {
-        await campaignsApi('/api/crm/lists', { method: 'POST', body: JSON.stringify(payload) });
+        await campaignsApi('/api/xrm/lists', { method: 'POST', body: JSON.stringify(payload) });
         closeListModal();
         loadLists();
     } catch (err) {
@@ -339,7 +339,7 @@ async function saveList() {
 async function deleteList(id) {
     if (!confirm(t('campaigns-delete-list-confirm','Delete this list?'))) return;
     try {
-        await campaignsApi('/api/crm/lists/' + id, { method: 'DELETE' });
+        await campaignsApi('/api/xrm/lists/' + id, { method: 'DELETE' });
         loadLists();
     } catch (err) { console.error('Delete list failed:', err); alert(t('campaigns-failed-delete-list','Failed to delete list')); }
 }
@@ -348,7 +348,7 @@ async function loadLists() {
     var grid = document.getElementById('listsList');
     if (!grid) return;
     try {
-        var lists = await campaignsApi('/api/crm/lists');
+        var lists = await campaignsApi('/api/xrm/lists');
         if (!Array.isArray(lists) || !lists.length) {
             grid.innerHTML = '<div class="pipeline-column" style="grid-column: 1 / -1;"><div style="padding: 40px; text-align: center; color: var(--text-secondary);">' + escHtml(t('campaigns-no-lists-yet','No lists yet — create your first one.')) + '</div></div>';
             return;
@@ -382,7 +382,7 @@ async function saveTemplate() {
         body: document.getElementById('template-body').value || null,
     };
     try {
-        await campaignsApi('/api/crm/templates', { method: 'POST', body: JSON.stringify(payload) });
+        await campaignsApi('/api/xrm/templates', { method: 'POST', body: JSON.stringify(payload) });
         closeTemplateModal();
         loadTemplates();
     } catch (err) {
@@ -394,7 +394,7 @@ async function saveTemplate() {
 async function deleteTemplate(id) {
     if (!confirm(t('campaigns-delete-template-confirm','Delete this template?'))) return;
     try {
-        await campaignsApi('/api/crm/templates/' + id, { method: 'DELETE' });
+        await campaignsApi('/api/xrm/templates/' + id, { method: 'DELETE' });
         loadTemplates();
     } catch (err) { console.error('Delete template failed:', err); alert(t('campaigns-failed-delete-template','Failed to delete template')); }
 }
@@ -403,7 +403,7 @@ async function loadTemplates() {
     var grid = document.getElementById('templatesList');
     if (!grid) return;
     try {
-        var templates = await campaignsApi('/api/crm/templates');
+        var templates = await campaignsApi('/api/xrm/templates');
         if (!Array.isArray(templates) || !templates.length) {
             grid.innerHTML = '<div class="pipeline-column" style="grid-column: 1 / -1;"><div style="padding: 40px; text-align: center; color: var(--text-secondary);">' + escHtml(t('campaigns-no-templates-yet','No templates yet — create your first one.')) + '</div></div>';
             return;
@@ -425,10 +425,10 @@ if (document.readyState === 'loading') {
 }
 
 // Tab switching (lists/templates stay HTMX-driven; monitor renders via JS)
-document.querySelectorAll('.crm-tab[data-view]').forEach(tab => {
+document.querySelectorAll('.xrm-tab[data-view]').forEach(tab => {
     tab.addEventListener('click', function() {
-        document.querySelectorAll('.crm-tab[data-view]').forEach(t => t.classList.remove('active'));
-        document.querySelectorAll('.crm-view').forEach(v => v.classList.remove('active'));
+        document.querySelectorAll('.xrm-tab[data-view]').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.xrm-view').forEach(v => v.classList.remove('active'));
         this.classList.add('active');
 
         const view = this.dataset.view;

@@ -77,7 +77,7 @@ function hideImportModal() { document.getElementById('import-modal').style.displ
 
 function filterLists(view, btn) {
     currentFilter = view;
-    document.querySelectorAll('.crm-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.xrm-tab').forEach(t => t.classList.remove('active'));
     if (btn) btn.classList.add('active');
     renderLists();
 }
@@ -135,7 +135,7 @@ function renderLists(searchQuery) {
 async function loadLists() {
     const grid = document.getElementById('listsList');
     try {
-        const resp = await fetch('/api/crm/lists');
+        const resp = await fetch('/api/xrm/lists');
         if (resp.ok) {
             allLists = await resp.json();
             if (!Array.isArray(allLists)) allLists = [];
@@ -156,7 +156,7 @@ async function loadLists() {
 async function loadMembers(listId) {
     const content = document.getElementById('members-content');
     try {
-        const resp = await fetch('/api/crm/lists/' + listId + '/members');
+        const resp = await fetch('/api/xrm/lists/' + listId + '/members');
         if (resp.ok) {
             const members = await resp.json();
             if (!Array.isArray(members) || members.length === 0) {
@@ -179,7 +179,7 @@ async function loadMembers(listId) {
 
 async function deleteList(listId) {
     try {
-        const resp = await fetch('/api/crm/lists/' + listId, { method: 'DELETE' });
+        const resp = await fetch('/api/xrm/lists/' + listId, { method: 'DELETE' });
         if (resp.ok) {
             allLists = allLists.filter(l => l.id !== listId);
             renderLists();
@@ -193,7 +193,7 @@ async function deleteList(listId) {
 
 async function removeMember(listId, contactId) {
     try {
-        const resp = await fetch('/api/crm/lists/' + listId + '/members/' + contactId, { method: 'DELETE' });
+        const resp = await fetch('/api/xrm/lists/' + listId + '/members/' + contactId, { method: 'DELETE' });
         if (!resp.ok) {
             const msg = await resp.text().catch(function(){return '';});
             if (window.GBToasts && window.GBToasts.show) window.GBToasts.show('Lists', msg || ('Request failed (' + resp.status + ')'), 'error');
@@ -210,7 +210,7 @@ async function addMemberToList() {
     const listId = membersListId;
     if (!listId) { if (window.GBToasts && window.GBToasts.show) window.GBToasts.show('Lists', 'No list selected', 'error'); return; }
     try {
-        const resp = await fetch('/api/crm/lists/' + listId + '/members', {
+        const resp = await fetch('/api/xrm/lists/' + listId + '/members', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ email: email })
@@ -261,7 +261,7 @@ function processImport() {
             const cols = lines[i].split(',').map(c => c.replace(/"/g, '').trim());
             if (cols[0]) {
                 try {
-                    const resp = await fetch('/api/crm/lists/' + listId + '/members', {
+                    const resp = await fetch('/api/xrm/lists/' + listId + '/members', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ name: cols[0], email: cols[1] || '' })
@@ -282,7 +282,7 @@ document.getElementById('list-form').addEventListener('submit', async function(e
     const formData = new FormData(this);
     const data = Object.fromEntries(formData);
     const id = data.id;
-    const url = id ? '/api/crm/lists/' + id : '/api/crm/lists';
+    const url = id ? '/api/xrm/lists/' + id : '/api/xrm/lists';
     const method = id ? 'PUT' : 'POST';
     try {
         const resp = await fetch(url, {

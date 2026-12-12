@@ -6,18 +6,18 @@
 # =============================================================================
 
 # =============================================================================
-# ATTENDANT / CRM SCREENS
+# ATTENDANT / XRM SCREENS
 # =============================================================================
 # -----------------------------------------------------------------------------
-# CRM Disabled State
+# XRM Disabled State
 # -----------------------------------------------------------------------------
-attendant-crm-disabled = Недопущенные элементы CRM
-attendant-crm-disabled-desc = В рамках программы Centent Console требуется, чтобы для этого бота были созданы функции CRM. Это позволяет человеческим агентам получать и отвечать на разговоры, переданные с бота.
-attendant-crm-enable-instruction = Чтобы создать возможности для CRM, добавьте эту линию к вашей боту
-attendant-crm-config-file = config.csv
-attendant-crm-create-attendant = Тогда сотвори
-attendant-crm-attendant-file = Спутник.csv
-attendant-crm-configure-team = Файл для настройки команды
+attendant-xrm-disabled = Недопущенные элементы XRM
+attendant-xrm-disabled-desc = В рамках программы Centent Console требуется, чтобы для этого бота были созданы функции XRM. Это позволяет человеческим агентам получать и отвечать на разговоры, переданные с бота.
+attendant-xrm-enable-instruction = Чтобы создать возможности для XRM, добавьте эту линию к вашей боту
+attendant-xrm-config-file = config.csv
+attendant-xrm-create-attendant = Тогда сотвори
+attendant-xrm-attendant-file = Спутник.csv
+attendant-xrm-configure-team = Файл для настройки команды
 
 # -----------------------------------------------------------------------------
 # Queue Sidebar

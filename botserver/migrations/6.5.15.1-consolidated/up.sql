@@ -25,8 +25,8 @@ DECLARE
         'compliance_access_reviews', 'compliance_audit_log', 'compliance_checks',
         'compliance_evidence', 'compliance_issues', 'compliance_risk_assessments',
         'compliance_training_records', 'conversational_queries', 'cookie_consents',
-        'crm_accounts', 'crm_activities', 'crm_contacts', 'crm_deals', 'crm_deal_segments',
-        'crm_leads', 'crm_notes', 'crm_opportunities', 'crm_pipeline_stages',
+        'xrm_accounts', 'xrm_activities', 'xrm_contacts', 'xrm_deals', 'xrm_deal_segments',
+        'xrm_leads', 'xrm_notes', 'xrm_opportunities', 'xrm_pipeline_stages',
         'dashboard_data_sources', 'dashboards', 'data_deletion_requests',
         'data_export_requests', 'feature_flags', 'inventory_movements',
         'legal_acceptances', 'legal_documents', 'marketing_campaigns', 'marketing_lists',
@@ -923,7 +923,7 @@ CREATE TABLE IF NOT EXISTS cookie_consents (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE IF NOT EXISTS crm_accounts (
+CREATE TABLE IF NOT EXISTS xrm_accounts (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id UUID NOT NULL,
     branch_id UUID,
@@ -948,7 +948,7 @@ CREATE TABLE IF NOT EXISTS crm_accounts (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE IF NOT EXISTS crm_activities (
+CREATE TABLE IF NOT EXISTS xrm_activities (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id UUID NOT NULL,
     branch_id UUID,
@@ -966,7 +966,7 @@ CREATE TABLE IF NOT EXISTS crm_activities (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE IF NOT EXISTS crm_contacts (
+CREATE TABLE IF NOT EXISTS xrm_contacts (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id UUID NOT NULL,
     branch_id UUID,
@@ -993,7 +993,7 @@ CREATE TABLE IF NOT EXISTS crm_contacts (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE IF NOT EXISTS crm_deal_segments (
+CREATE TABLE IF NOT EXISTS xrm_deal_segments (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id UUID NOT NULL,
     branch_id UUID,
@@ -1002,7 +1002,7 @@ CREATE TABLE IF NOT EXISTS crm_deal_segments (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE IF NOT EXISTS crm_deals (
+CREATE TABLE IF NOT EXISTS xrm_deals (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id UUID NOT NULL,
     branch_id UUID,
@@ -1036,7 +1036,7 @@ CREATE TABLE IF NOT EXISTS crm_deals (
     custom_fields JSONB NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS crm_leads (
+CREATE TABLE IF NOT EXISTS xrm_leads (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id UUID NOT NULL,
     branch_id UUID,
@@ -1060,7 +1060,7 @@ CREATE TABLE IF NOT EXISTS crm_leads (
     closed_at TIMESTAMPTZ
 );
 
-CREATE TABLE IF NOT EXISTS crm_notes (
+CREATE TABLE IF NOT EXISTS xrm_notes (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id UUID NOT NULL,
     branch_id UUID,
@@ -1074,7 +1074,7 @@ CREATE TABLE IF NOT EXISTS crm_notes (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE IF NOT EXISTS crm_opportunities (
+CREATE TABLE IF NOT EXISTS xrm_opportunities (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id UUID NOT NULL,
     branch_id UUID,
@@ -1099,7 +1099,7 @@ CREATE TABLE IF NOT EXISTS crm_opportunities (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE IF NOT EXISTS crm_pipeline_stages (
+CREATE TABLE IF NOT EXISTS xrm_pipeline_stages (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id UUID NOT NULL,
     branch_id UUID,
@@ -1350,7 +1350,7 @@ CREATE TABLE IF NOT EXISTS email_campaign_links (
     sent_at TIMESTAMP NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS email_crm_links (
+CREATE TABLE IF NOT EXISTS email_xrm_links (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     email_id UUID NOT NULL,
     contact_id UUID,
@@ -3185,25 +3185,25 @@ ALTER TABLE ONLY conversational_queries ADD CONSTRAINT fk_conversational_queries
 ALTER TABLE ONLY conversational_queries ADD CONSTRAINT fk_conversational_queries_branch_id FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE SET NULL;
 ALTER TABLE ONLY cookie_consents ADD CONSTRAINT fk_cookie_consents_org_id FOREIGN KEY (org_id) REFERENCES organizations(org_id) ON DELETE CASCADE;
 ALTER TABLE ONLY cookie_consents ADD CONSTRAINT fk_cookie_consents_branch_id FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE SET NULL;
-ALTER TABLE ONLY crm_accounts ADD CONSTRAINT fk_crm_accounts_org_id FOREIGN KEY (org_id) REFERENCES organizations(org_id) ON DELETE CASCADE;
-ALTER TABLE ONLY crm_accounts ADD CONSTRAINT fk_crm_accounts_branch_id FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE SET NULL;
-ALTER TABLE ONLY crm_activities ADD CONSTRAINT fk_crm_activities_org_id FOREIGN KEY (org_id) REFERENCES organizations(org_id) ON DELETE CASCADE;
-ALTER TABLE ONLY crm_activities ADD CONSTRAINT fk_crm_activities_branch_id FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE SET NULL;
-ALTER TABLE ONLY crm_contacts ADD CONSTRAINT fk_crm_contacts_org_id FOREIGN KEY (org_id) REFERENCES organizations(org_id) ON DELETE CASCADE;
-ALTER TABLE ONLY crm_contacts ADD CONSTRAINT fk_crm_contacts_branch_id FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE SET NULL;
-ALTER TABLE ONLY crm_deal_segments ADD CONSTRAINT fk_crm_deal_segments_org_id FOREIGN KEY (org_id) REFERENCES organizations(org_id) ON DELETE CASCADE;
-ALTER TABLE ONLY crm_deal_segments ADD CONSTRAINT fk_crm_deal_segments_branch_id FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE SET NULL;
-ALTER TABLE ONLY crm_deals ADD CONSTRAINT fk_crm_deals_org_id FOREIGN KEY (org_id) REFERENCES organizations(org_id) ON DELETE CASCADE;
-ALTER TABLE ONLY crm_deals ADD CONSTRAINT fk_crm_deals_branch_id FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE SET NULL;
-ALTER TABLE ONLY crm_deals ADD CONSTRAINT fk_crm_deals_department_id FOREIGN KEY (department_id) REFERENCES people_departments(id) ON DELETE SET NULL;
-ALTER TABLE ONLY crm_leads ADD CONSTRAINT fk_crm_leads_org_id FOREIGN KEY (org_id) REFERENCES organizations(org_id) ON DELETE CASCADE;
-ALTER TABLE ONLY crm_leads ADD CONSTRAINT fk_crm_leads_branch_id FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE SET NULL;
-ALTER TABLE ONLY crm_notes ADD CONSTRAINT fk_crm_notes_org_id FOREIGN KEY (org_id) REFERENCES organizations(org_id) ON DELETE CASCADE;
-ALTER TABLE ONLY crm_notes ADD CONSTRAINT fk_crm_notes_branch_id FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE SET NULL;
-ALTER TABLE ONLY crm_opportunities ADD CONSTRAINT fk_crm_opportunities_org_id FOREIGN KEY (org_id) REFERENCES organizations(org_id) ON DELETE CASCADE;
-ALTER TABLE ONLY crm_opportunities ADD CONSTRAINT fk_crm_opportunities_branch_id FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE SET NULL;
-ALTER TABLE ONLY crm_pipeline_stages ADD CONSTRAINT fk_crm_pipeline_stages_org_id FOREIGN KEY (org_id) REFERENCES organizations(org_id) ON DELETE CASCADE;
-ALTER TABLE ONLY crm_pipeline_stages ADD CONSTRAINT fk_crm_pipeline_stages_branch_id FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE SET NULL;
+ALTER TABLE ONLY xrm_accounts ADD CONSTRAINT fk_xrm_accounts_org_id FOREIGN KEY (org_id) REFERENCES organizations(org_id) ON DELETE CASCADE;
+ALTER TABLE ONLY xrm_accounts ADD CONSTRAINT fk_xrm_accounts_branch_id FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE SET NULL;
+ALTER TABLE ONLY xrm_activities ADD CONSTRAINT fk_xrm_activities_org_id FOREIGN KEY (org_id) REFERENCES organizations(org_id) ON DELETE CASCADE;
+ALTER TABLE ONLY xrm_activities ADD CONSTRAINT fk_xrm_activities_branch_id FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE SET NULL;
+ALTER TABLE ONLY xrm_contacts ADD CONSTRAINT fk_xrm_contacts_org_id FOREIGN KEY (org_id) REFERENCES organizations(org_id) ON DELETE CASCADE;
+ALTER TABLE ONLY xrm_contacts ADD CONSTRAINT fk_xrm_contacts_branch_id FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE SET NULL;
+ALTER TABLE ONLY xrm_deal_segments ADD CONSTRAINT fk_xrm_deal_segments_org_id FOREIGN KEY (org_id) REFERENCES organizations(org_id) ON DELETE CASCADE;
+ALTER TABLE ONLY xrm_deal_segments ADD CONSTRAINT fk_xrm_deal_segments_branch_id FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE SET NULL;
+ALTER TABLE ONLY xrm_deals ADD CONSTRAINT fk_xrm_deals_org_id FOREIGN KEY (org_id) REFERENCES organizations(org_id) ON DELETE CASCADE;
+ALTER TABLE ONLY xrm_deals ADD CONSTRAINT fk_xrm_deals_branch_id FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE SET NULL;
+ALTER TABLE ONLY xrm_deals ADD CONSTRAINT fk_xrm_deals_department_id FOREIGN KEY (department_id) REFERENCES people_departments(id) ON DELETE SET NULL;
+ALTER TABLE ONLY xrm_leads ADD CONSTRAINT fk_xrm_leads_org_id FOREIGN KEY (org_id) REFERENCES organizations(org_id) ON DELETE CASCADE;
+ALTER TABLE ONLY xrm_leads ADD CONSTRAINT fk_xrm_leads_branch_id FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE SET NULL;
+ALTER TABLE ONLY xrm_notes ADD CONSTRAINT fk_xrm_notes_org_id FOREIGN KEY (org_id) REFERENCES organizations(org_id) ON DELETE CASCADE;
+ALTER TABLE ONLY xrm_notes ADD CONSTRAINT fk_xrm_notes_branch_id FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE SET NULL;
+ALTER TABLE ONLY xrm_opportunities ADD CONSTRAINT fk_xrm_opportunities_org_id FOREIGN KEY (org_id) REFERENCES organizations(org_id) ON DELETE CASCADE;
+ALTER TABLE ONLY xrm_opportunities ADD CONSTRAINT fk_xrm_opportunities_branch_id FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE SET NULL;
+ALTER TABLE ONLY xrm_pipeline_stages ADD CONSTRAINT fk_xrm_pipeline_stages_org_id FOREIGN KEY (org_id) REFERENCES organizations(org_id) ON DELETE CASCADE;
+ALTER TABLE ONLY xrm_pipeline_stages ADD CONSTRAINT fk_xrm_pipeline_stages_branch_id FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE SET NULL;
 ALTER TABLE ONLY dashboard_data_sources ADD CONSTRAINT fk_dashboard_data_sources_org_id FOREIGN KEY (org_id) REFERENCES organizations(org_id) ON DELETE CASCADE;
 ALTER TABLE ONLY dashboard_data_sources ADD CONSTRAINT fk_dashboard_data_sources_branch_id FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE SET NULL;
 ALTER TABLE ONLY dashboard_filters ADD CONSTRAINT fk_dashboard_filters_dashboard_id FOREIGN KEY (dashboard_id) REFERENCES dashboards(id) ON DELETE CASCADE;

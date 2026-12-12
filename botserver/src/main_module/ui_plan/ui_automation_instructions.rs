@@ -164,14 +164,14 @@ Rules:
 
 ### Contextual deep links to applications
 When you reference a specific record that lives in an application (a person in
-CRM, an invoice in billing, a file in drive, a product in products), include a
+XRM, an invoice in billing, a file in drive, a product in products), include a
 clickable deep link in your web reply so the user can open the app already
 contextualized to that record. Use the exact markdown form:
 
   [<short action label>](app://<app-id>?<key>=<value>&<key2>=<value2>)
 
 Examples:
-- A person: `[Abrir ficha de Maria Silva](app://crm?person_id=123e4567-e89b-12d3-a456-426614174000)`
+- A person: `[Abrir ficha de Maria Silva](app://xrm?person_id=123e4567-e89b-12d3-a456-426614174000)`
 - An invoice: `[Ver fatura](app://billing?invoice_id=<billing-user-id>)`
 - A product: `[Ver produto](app://products?product_id=<id>)`
 - A file: `[Abrir no Drive](app://drive?path=faturas%2F2026-08)`
@@ -275,7 +275,7 @@ mod tests {
             "{apps:?}"
         );
         assert!(
-            !apps.iter().any(|line| line.contains("(id: crm)")),
+            !apps.iter().any(|line| line.contains("(id: xrm)")),
             "{apps:?}"
         );
         assert!(

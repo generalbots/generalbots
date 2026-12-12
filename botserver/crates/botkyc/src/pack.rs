@@ -1,4 +1,4 @@
-//! Customer KYC pack for the CRM contact drawer.
+//! Customer KYC pack for the XRM contact drawer.
 //!
 //! The reviewer opens a contact, requests an identity/risk check, reads the
 //! extracted facts and the reasons behind the risk score, and only then decides.
@@ -183,7 +183,7 @@ pub async fn handle_request_check(
             branch,
             contact_id,
             "KYC check requested",
-            "Identity and risk check requested from the CRM contact record.",
+            "Identity and risk check requested from the XRM contact record.",
         );
     }
     Ok(Json(build_pack(&mut conn, branch, contact_id)?))

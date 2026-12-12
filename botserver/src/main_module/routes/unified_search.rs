@@ -1,7 +1,7 @@
 //! Universal search across all suite applications.
 //!
 //! `GET /api/ui/search?q=<query>` scans the primary entity tables (people,
-//! CRM contacts, products, services, tickets, KB documents, drive objects,
+//! XRM contacts, products, services, tickets, KB documents, drive objects,
 //! bots) using PostgreSQL full-text search (migration 6.5.37-unified-search-fts
 //! adds GIN indexes over the searchable column expressions). Results are
 //! ranked with `ts_rank`; an `ILIKE` fallback catches partial/substring
@@ -56,13 +56,13 @@ const SOURCES: &[EntitySource] = &[
         org_column: Some("org_id"),
     },
     EntitySource {
-        app: "crm",
+        app: "xrm",
         entity_type: "contact",
-        table: "crm_contacts",
+        table: "xrm_contacts",
         id_column: "id",
         searchable_columns: &["first_name", "last_name", "email"],
         subtitle_columns: &["email"],
-        url: "/suite/crm/crm.html",
+        url: "/suite/xrm/xrm.html",
         filter: None,
         org_column: Some("org_id"),
     },
@@ -238,7 +238,7 @@ pub async fn handle_unified_search(
         None => Some(uuid::Uuid::nil()),
     };
 
-    // A product that only ships Chat and Drive must not surface People, CRM,
+    // A product that only ships Chat and Drive must not surface People, XRM,
     // Tickets, Research or Admin results: the caller cannot open them and
     // they are not part of the edition.
     let enabled_apps = botcore::product::PRODUCT_CONFIG

@@ -5,10 +5,10 @@
 //! (`GET /api/people/export[.csv|.zip]`), so what the user filters on screen is
 //! exactly what the download contains.
 //!
-//! The suite People app renders the CRM contact table
+//! The suite People app renders the XRM contact table
 //! (`botui/ui/suite/people/modules/people-state/01_state_helpers.js` sets
-//! `API_BASE = "/api/crm/contacts"`), therefore the directory reads
-//! `crm_contacts`. Exporting the HR `people` table from this app would hand the
+//! `API_BASE = "/api/xrm/contacts"`), therefore the directory reads
+//! `xrm_contacts`. Exporting the HR `people` table from this app would hand the
 //! administrator a file that contradicts the rows the grid shows.
 
 use super::*;
@@ -108,7 +108,7 @@ fn letter_of(value: &str) -> Option<String> {
     Some(first.to_uppercase().to_string())
 }
 
-/// A directory row: every exportable column of `crm_contacts`, with the
+/// A directory row: every exportable column of `xrm_contacts`, with the
 /// authentication hash deliberately absent from the projection.
 #[derive(Debug, Clone, QueryableByName, Serialize)]
 pub(crate) struct DirectoryContact {
@@ -174,7 +174,7 @@ const WHERE_SQL: &str = "branch_id = $1 \
      AND ($6::text[] IS NULL OR NOT EXISTS ( \
            SELECT 1 FROM unnest($6::text[]) AS want \
            WHERE NOT EXISTS ( \
-               SELECT 1 FROM unnest(crm_contacts.tags) AS have \
+               SELECT 1 FROM unnest(xrm_contacts.tags) AS have \
                WHERE have IS NOT NULL AND lower(have) = lower(want)))) \
      AND ($7::text IS NULL OR source = $7) \
      AND ($8::text IS NULL OR status = $8) \
@@ -184,12 +184,12 @@ const WHERE_SQL: &str = "branch_id = $1 \
 const ORDER_SQL: &str = "ORDER BY last_name ASC NULLS LAST, first_name ASC NULLS LAST, id ASC";
 
 pub(crate) fn count_sql() -> String {
-    format!("SELECT count(*) AS total FROM crm_contacts WHERE {WHERE_SQL}")
+    format!("SELECT count(*) AS total FROM xrm_contacts WHERE {WHERE_SQL}")
 }
 
 pub(crate) fn page_sql() -> String {
     format!(
-        "SELECT {CONTACT_COLUMNS} FROM crm_contacts WHERE {WHERE_SQL} {ORDER_SQL} \
+        "SELECT {CONTACT_COLUMNS} FROM xrm_contacts WHERE {WHERE_SQL} {ORDER_SQL} \
          LIMIT $10 OFFSET $11"
     )
 }

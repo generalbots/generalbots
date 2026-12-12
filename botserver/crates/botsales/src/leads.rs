@@ -1,4 +1,4 @@
-//! Leads endpoints for the Sales CRM suite app.
+//! Leads endpoints for the Sales XRM suite app.
 
 use axum::extract::Json;
 use axum::http::{HeaderMap, StatusCode};

@@ -18,7 +18,7 @@ ALTER TABLE marketing_recipients ADD COLUMN IF NOT EXISTS clicked_at timestamptz
 UPDATE marketing_recipients mr
 SET email = COALESCE(mr.email, c.email),
     name  = COALESCE(mr.name, c.first_name)
-FROM crm_contacts c
+FROM xrm_contacts c
 WHERE mr.contact_id IS NOT NULL AND c.id = mr.contact_id;
 
 -- The concrete table uses jsonb for response, the model maps it to Text.

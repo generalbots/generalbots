@@ -3,7 +3,7 @@
 -- user -> org binding exists and tenant resolution falls back to ambiguous
 -- "first default bot" hacks. Idempotently backfill bindings from the
 -- verified identities we already hold:
---   * users bound to a CRM contact (crm_contacts.email = users.email) get the
+--   * users bound to a XRM contact (xrm_contacts.email = users.email) get the
 --     org owning their contact's branch.
 -- Row ids are deterministic (md5 uuid) so re-runs are no-ops.
 
@@ -16,7 +16,7 @@ SELECT
     false                                   AS is_default,
     now()                                   AS joined_at
 FROM public.users u
-JOIN public.crm_contacts c   ON c.email = u.email
+JOIN public.xrm_contacts c   ON c.email = u.email
 JOIN public.branches br      ON br.id = c.branch_id
 WHERE c.branch_id IS NOT NULL
   AND br.org_id IS NOT NULL

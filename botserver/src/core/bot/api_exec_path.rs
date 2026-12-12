@@ -304,7 +304,7 @@ mod tests {
     #[test]
     fn test_is_registered() {
         // These exist in ALL_ROUTES.
-        assert!(is_registered("GET", "/api/crm/contacts"));
+        assert!(is_registered("GET", "/api/xrm/contacts"));
         assert!(is_registered("GET", "/api/banking/diagnosis"));
         // Never allow an arbitrary path.
         assert!(!is_registered("GET", "/api/../../etc/passwd"));

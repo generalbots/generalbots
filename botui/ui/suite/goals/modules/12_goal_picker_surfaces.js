@@ -4,7 +4,7 @@
  * #3218 — goal picker, part 3 of 3: the surfaces.
  *
  * One set of listeners, owned here so every app mounts the same component:
- * CRM record detail, ticket detail, task detail, calendar event popup, mail
+ * XRM record detail, ticket detail, task detail, calendar event popup, mail
  * message view and (through `chat-goals.js`) a chat message. HTMX swaps
  * replace a detail body, so the subject is remembered on the container and
  * re-mounted after the swap.

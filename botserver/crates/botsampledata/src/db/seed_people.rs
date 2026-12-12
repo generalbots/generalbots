@@ -68,11 +68,11 @@ pub(super) fn seed_crm(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<()
     let user = s.user_id;
 
     
-    let n = count(conn, "SELECT count(*) AS n FROM crm_accounts WHERE org_id::text = $1 AND name = 'Acme Corp'", &[&s.branch_str])?;
+    let n = count(conn, "SELECT count(*) AS n FROM xrm_accounts WHERE org_id::text = $1 AND name = 'Acme Corp'", &[&s.branch_str])?;
     let account_id = if n == 0 {
         
         sql_query(
-            "INSERT INTO crm_accounts (id, org_id, bot_id, name, industry, website, phone, created_at, updated_at, branch_id)
+            "INSERT INTO xrm_accounts (id, org_id, bot_id, name, industry, website, phone, created_at, updated_at, branch_id)
              VALUES ($1, $2, $3, 'Acme Corp', 'Technology', 'https://acme.example.com', '+1 555 1000', NOW(), NOW(), $2)
              RETURNING id",
         )
@@ -83,16 +83,16 @@ pub(super) fn seed_crm(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<()
         .map(|r| r.id)
         .map_err(|e| e.to_string())?
     } else {
-        sql_query("SELECT id FROM crm_accounts WHERE org_id = $1 AND name = 'Acme Corp' LIMIT 1")
+        sql_query("SELECT id FROM xrm_accounts WHERE org_id = $1 AND name = 'Acme Corp' LIMIT 1")
             .bind::<SqlUuid, _>(branch)
             .get_result::<UuidRowNamed>(conn)
             .map(|r| r.id)
             .map_err(|e| e.to_string())?
     };
 
-    let n = count(conn, "SELECT count(*) AS n FROM crm_accounts WHERE org_id::text = $1 AND name = 'Globex Inc'", &[&s.branch_str])?;
+    let n = count(conn, "SELECT count(*) AS n FROM xrm_accounts WHERE org_id::text = $1 AND name = 'Globex Inc'", &[&s.branch_str])?;
     if n == 0 {
-        sql_query("INSERT INTO crm_accounts (id, org_id, bot_id, name, industry, website, phone, created_at, updated_at, branch_id)
+        sql_query("INSERT INTO xrm_accounts (id, org_id, bot_id, name, industry, website, phone, created_at, updated_at, branch_id)
                    VALUES ($1, $2, $3, 'Globex Inc', 'Retail', 'https://globex.example.com', '+1 555 2000', NOW(), NOW(), $2)")
             .bind::<SqlUuid, _>(Uuid::new_v4())
             .bind::<SqlUuid, _>(branch)
@@ -102,11 +102,11 @@ pub(super) fn seed_crm(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<()
     }
 
     
-    let n = count(conn, "SELECT count(*) AS n FROM crm_contacts WHERE org_id::text = $1 AND email = 'john.doe@acme.example.com'", &[&s.branch_str])?;
+    let n = count(conn, "SELECT count(*) AS n FROM xrm_contacts WHERE org_id::text = $1 AND email = 'john.doe@acme.example.com'", &[&s.branch_str])?;
     let contact_id = if n == 0 {
         
         sql_query(
-            "INSERT INTO crm_contacts (id, org_id, bot_id, first_name, last_name, email, phone, company, job_title, source, status, tags, custom_fields, city, state, country, notes, owner_id, created_at, updated_at, branch_id)
+            "INSERT INTO xrm_contacts (id, org_id, bot_id, first_name, last_name, email, phone, company, job_title, source, status, tags, custom_fields, city, state, country, notes, owner_id, created_at, updated_at, branch_id)
              VALUES ($1, $2, $3, 'John', 'Doe', 'john.doe@acme.example.com', '+1 555 1100', 'Acme Corp', 'CTO', 'web', 'active', ARRAY['enterprise','warm'], '{}', 'Austin', 'TX', 'US', 'Primary technical contact', $4, NOW(), NOW(), $2)
              RETURNING id",
         )
@@ -118,16 +118,16 @@ pub(super) fn seed_crm(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<()
         .map(|r| r.id)
         .map_err(|e| e.to_string())?
     } else {
-        sql_query("SELECT id FROM crm_contacts WHERE org_id = $1 AND email = 'john.doe@acme.example.com' LIMIT 1")
+        sql_query("SELECT id FROM xrm_contacts WHERE org_id = $1 AND email = 'john.doe@acme.example.com' LIMIT 1")
             .bind::<SqlUuid, _>(branch)
             .get_result::<UuidRowNamed>(conn)
             .map(|r| r.id)
             .map_err(|e| e.to_string())?
     };
 
-    let n = count(conn, "SELECT count(*) AS n FROM crm_contacts WHERE org_id::text = $1 AND email = 'jane.roe@globex.example.com'", &[&s.branch_str])?;
+    let n = count(conn, "SELECT count(*) AS n FROM xrm_contacts WHERE org_id::text = $1 AND email = 'jane.roe@globex.example.com'", &[&s.branch_str])?;
     if n == 0 {
-        sql_query("INSERT INTO crm_contacts (id, org_id, bot_id, first_name, last_name, email, phone, company, job_title, source, status, tags, custom_fields, city, state, country, owner_id, created_at, updated_at, branch_id)
+        sql_query("INSERT INTO xrm_contacts (id, org_id, bot_id, first_name, last_name, email, phone, company, job_title, source, status, tags, custom_fields, city, state, country, owner_id, created_at, updated_at, branch_id)
                    VALUES ($1, $2, $3, 'Jane', 'Roe', 'jane.roe@globex.example.com', '+1 555 2100', 'Globex Inc', 'Head of Ops', 'referral', 'active', ARRAY['retail','new'], '{}', 'Seattle', 'WA', 'US', $4, NOW(), NOW(), $2)")
             .bind::<SqlUuid, _>(Uuid::new_v4())
             .bind::<SqlUuid, _>(branch)
@@ -142,10 +142,10 @@ pub(super) fn seed_crm(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<()
         ("Globex pilot", "Globex pilot", 12000.0, "discovery", 20),
     ];
     for (title, name, value, stage, probability) in deals {
-        let n = count(conn, "SELECT count(*) AS n FROM crm_deals WHERE org_id::text = $1 AND title = $2", &[&s.branch_str, title])?;
+        let n = count(conn, "SELECT count(*) AS n FROM xrm_deals WHERE org_id::text = $1 AND title = $2", &[&s.branch_str, title])?;
         if n == 0 {
             sql_query(
-                "INSERT INTO crm_deals (id, org_id, bot_id, contact_id, account_id, owner_id, title, name, description, value, currency, stage, probability, won, source, created_at, updated_at, branch_id)
+                "INSERT INTO xrm_deals (id, org_id, bot_id, contact_id, account_id, owner_id, title, name, description, value, currency, stage, probability, won, source, created_at, updated_at, branch_id)
                  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'Demo deal', $9, 'USD', $10, $11, false, 'web', NOW(), NOW(), $2)",
             )
                 .bind::<SqlUuid, _>(Uuid::new_v4())

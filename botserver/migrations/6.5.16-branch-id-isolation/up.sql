@@ -15,7 +15,7 @@ BEGIN
         WHERE tc.constraint_type = 'FOREIGN KEY'
           AND tc.table_schema = 'public'
           AND kcu.column_name = 'org_id'
-          AND tc.table_name IN ('billing_invoices', 'billing_recurring', 'billing_payments', 'billing_quotes', 'crm_contacts', 'crm_deals', 'crm_accounts')
+          AND tc.table_name IN ('billing_invoices', 'billing_recurring', 'billing_payments', 'billing_quotes', 'xrm_contacts', 'xrm_deals', 'xrm_accounts')
     ) LOOP
         EXECUTE 'ALTER TABLE ' || quote_ident(r.table_name) || ' DROP CONSTRAINT ' || quote_ident(r.constraint_name);
     END LOOP;
@@ -62,24 +62,24 @@ BEGIN
         default_branch_id
     );
 
-    -- Update crm_contacts
-    UPDATE crm_contacts cc
+    -- Update xrm_contacts
+    UPDATE xrm_contacts cc
     SET org_id = COALESCE(
         (SELECT b.branch_id FROM bots b WHERE b.id = cc.bot_id),
         (SELECT br.id FROM branches br WHERE br.org_id = cc.org_id ORDER BY br.is_active DESC, br.created_at ASC LIMIT 1),
         default_branch_id
     );
 
-    -- Update crm_deals
-    UPDATE crm_deals cd
+    -- Update xrm_deals
+    UPDATE xrm_deals cd
     SET org_id = COALESCE(
         (SELECT b.branch_id FROM bots b WHERE b.id = cd.bot_id),
         (SELECT br.id FROM branches br WHERE br.org_id = cd.org_id ORDER BY br.is_active DESC, br.created_at ASC LIMIT 1),
         default_branch_id
     );
 
-    -- Update crm_accounts
-    UPDATE crm_accounts ca
+    -- Update xrm_accounts
+    UPDATE xrm_accounts ca
     SET org_id = COALESCE(
         (SELECT b.branch_id FROM bots b WHERE b.id = ca.bot_id),
         (SELECT br.id FROM branches br WHERE br.org_id = ca.org_id ORDER BY br.is_active DESC, br.created_at ASC LIMIT 1),
@@ -93,9 +93,9 @@ ALTER TABLE billing_invoices ADD CONSTRAINT billing_invoices_org_id_fkey FOREIGN
 ALTER TABLE billing_recurring ADD CONSTRAINT billing_recurring_org_id_fkey FOREIGN KEY (org_id) REFERENCES branches(id) ON DELETE CASCADE;
 ALTER TABLE billing_payments ADD CONSTRAINT billing_payments_org_id_fkey FOREIGN KEY (org_id) REFERENCES branches(id) ON DELETE CASCADE;
 ALTER TABLE billing_quotes ADD CONSTRAINT billing_quotes_org_id_fkey FOREIGN KEY (org_id) REFERENCES branches(id) ON DELETE CASCADE;
-ALTER TABLE crm_contacts ADD CONSTRAINT crm_contacts_org_id_fkey FOREIGN KEY (org_id) REFERENCES branches(id) ON DELETE CASCADE;
-ALTER TABLE crm_deals ADD CONSTRAINT crm_deals_org_id_fkey FOREIGN KEY (org_id) REFERENCES branches(id) ON DELETE CASCADE;
-ALTER TABLE crm_accounts ADD CONSTRAINT crm_accounts_org_id_fkey FOREIGN KEY (org_id) REFERENCES branches(id) ON DELETE CASCADE;
+ALTER TABLE xrm_contacts ADD CONSTRAINT xrm_contacts_org_id_fkey FOREIGN KEY (org_id) REFERENCES branches(id) ON DELETE CASCADE;
+ALTER TABLE xrm_deals ADD CONSTRAINT xrm_deals_org_id_fkey FOREIGN KEY (org_id) REFERENCES branches(id) ON DELETE CASCADE;
+ALTER TABLE xrm_accounts ADD CONSTRAINT xrm_accounts_org_id_fkey FOREIGN KEY (org_id) REFERENCES branches(id) ON DELETE CASCADE;
 
 -- 4. Create cloud_vouchers and cloud_voucher_redemptions tables
 CREATE TABLE IF NOT EXISTS cloud_vouchers (
@@ -105,7 +105,7 @@ CREATE TABLE IF NOT EXISTS cloud_vouchers (
     trial_days      INTEGER NOT NULL CHECK (trial_days >= 1 AND trial_days <= 180),
     max_uses        INTEGER NOT NULL DEFAULT 1,
     uses_count      INTEGER NOT NULL DEFAULT 0,
-    created_by      UUID REFERENCES crm_contacts(id) ON DELETE SET NULL,
+    created_by      UUID REFERENCES xrm_contacts(id) ON DELETE SET NULL,
     expires_at      TIMESTAMPTZ,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -116,7 +116,7 @@ CREATE INDEX IF NOT EXISTS idx_vouchers_expires ON cloud_vouchers(expires_at);
 CREATE TABLE IF NOT EXISTS cloud_voucher_redemptions (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     voucher_id      UUID NOT NULL REFERENCES cloud_vouchers(id) ON DELETE CASCADE,
-    contact_id      UUID NOT NULL REFERENCES crm_contacts(id) ON DELETE CASCADE,
+    contact_id      UUID NOT NULL REFERENCES xrm_contacts(id) ON DELETE CASCADE,
     org_id          UUID NOT NULL REFERENCES organizations(org_id) ON DELETE CASCADE,
     branch_id       UUID NOT NULL REFERENCES branches(id) ON DELETE CASCADE,
     subscription_id UUID,

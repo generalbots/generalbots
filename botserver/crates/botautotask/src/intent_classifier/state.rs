@@ -226,7 +226,7 @@ Respond with JSON only:
             else if has_phrase(&lower, &["criar", "fazer", "construir", "gerar", "desenvolver",
                 "crie um", "crie meu", "aquilo", "calcular", "calculadora", "sistema de", "portal de",
                 "aplicativo", "página", "landing", "site", "blog", "loja", "dashboard", "painel",
-                "create app", "build app", "crm", "inventory", "booking", "website", "form", "store"])
+                "create app", "build app", "xrm", "inventory", "booking", "website", "form", "store"])
             { (IntentType::AppCreate, 0.75) }
             else if has_phrase(&lower, &["me lembre", "lembrou", "lembrar", "to lembre", "remind", "call me",
                 "me avise quando", "amanhã", "amanha"])

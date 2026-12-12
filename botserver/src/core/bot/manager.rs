@@ -164,12 +164,12 @@ TALK response
                 preview_image: None,
             },
             BotTemplate {
-                name: "crm".to_string(),
-                display_name: "CRM Bot".to_string(),
+                name: "xrm".to_string(),
+                display_name: "XRM Bot".to_string(),
                 description: "Customer relationship management with lead scoring".to_string(),
                 category: "Business".to_string(),
                 files: vec![TemplateFile {
-                    path: "crm.gbdialog/lead.bas".to_string(),
+                    path: "xrm.gbdialog/lead.bas".to_string(),
                     content: r#"REM Lead capture script
 TALK "Welcome! Let me help you get started."
 TALK "What's your name?"

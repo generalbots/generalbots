@@ -195,7 +195,7 @@ tasks-awaiting = 決定待ち
 tasks-paused = 一時停止中
 tasks-blocked = ブロック/問題
 tasks-time-saved = 保存されたアクティブ時間:
-tasks-input-placeholder = 何をしたいですか?例: 「CRM アプリを作成する」または「明日ジョンに電話するようリマインドする」
+tasks-input-placeholder = 何をしたいですか?例: 「XRM アプリを作成する」または「明日ジョンに電話するようリマインドする」
 
 # Calendar additional translations
 calendar-my-calendars = 私のカレンダー

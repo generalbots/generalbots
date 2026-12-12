@@ -1,6 +1,6 @@
 //! Demo-data seeding for the remaining suite apps.
 //!
-//! The base `db.rs` seeds people, CRM, tickets, billing, tasks, calendar,
+//! The base `db.rs` seeds people, XRM, tickets, billing, tasks, calendar,
 //! research, compliance, goals, workspaces, social, marketing, o365 and drive.
 //! This module extends coverage to the rest of the harvested app surface so the
 //! chat command palette and `api.exec` return real data for every application:

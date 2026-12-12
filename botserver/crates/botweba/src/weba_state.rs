@@ -22,7 +22,7 @@ pub struct WebaState {
     pub(crate) publish_counter: std::sync::atomic::AtomicI64,
     pub(crate) rate_limiter: crate::forms::RateLimiter,
     /// One async lock per `(site id, e-mail)`, so two simultaneous posts of the
-    /// same form are serialized instead of both creating a CRM lead (#3078).
+    /// same form are serialized instead of both creating a XRM lead (#3078).
     pub(crate) submission_locks: std::sync::Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
     pub(crate) branch_id: Uuid,
     store: Arc<dyn WebaStore>,

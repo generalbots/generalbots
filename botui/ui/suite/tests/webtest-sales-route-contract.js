@@ -5,11 +5,11 @@ var path = require("path");
 
 var RETIRED = "/api/" + "sales";
 var RETIRED_GLOB = RETIRED + "/**";
-var CANONICAL_PREFIX = "/api/crm/";
+var CANONICAL_PREFIX = "/api/xrm/";
 
 var REPO_ROOT = path.resolve(__dirname, "..", "..", "..", "..");
 var TOMBSTONE = path.join(
-  REPO_ROOT, "botserver", "crates", "botcontacts", "src", "routes_sales.rs"
+  REPO_ROOT, "botserver", "crates", "botxrm", "src", "routes_sales.rs"
 );
 var RBAC_ADMIN = path.join(
   REPO_ROOT, "botserver", "crates", "botsecurity-auth", "src",

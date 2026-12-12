@@ -38,8 +38,8 @@ app-templates-name = Типовые модели сообщений
 app-templates-desc = Форматы сообщений канала для электронной почты, WhatsApp, социального, бота и уведомлений.
 app-designer-name = Проектировщик
 app-designer-desc = Приложение с низким кодом и дизайнер страниц.
-app-crm-name = МРС
-app-crm-desc = Управление отношениями с клиентами с трубопроводом и сделками.
+app-xrm-name = МРС
+app-xrm-desc = Управление отношениями с клиентами с трубопроводом и сделками.
 app-people-name = Люди
 app-people-desc = Контактные и руководящие сотрудники.
 app-campaigns-name = Кампании
@@ -182,7 +182,7 @@ plan-status-all-saved = Все сохранены
 slides-rotate-label = Повернуть
 
 # semantic i18n key (#2542)
-sales-moved-to-crm-quotes-orders = Криминальные и заказы
+sales-moved-to-xrm-quotes-orders = Криминальные и заказы
 
 # semantic i18n key (#2542)
 notes-new-note = + Новое примечание

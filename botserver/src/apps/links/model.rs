@@ -80,7 +80,7 @@ pub struct LinkRow {
     pub link: String,
     /// Suite app that renders the entity.
     pub app: &'static str,
-    /// i18n key for the app badge (`app-crm-name`).
+    /// i18n key for the app badge (`app-xrm-name`).
     pub app_title_key: &'static str,
     /// Why the row is related: `owner`, `deal`, `assignee`, `explicit`, …
     pub relation: &'static str,

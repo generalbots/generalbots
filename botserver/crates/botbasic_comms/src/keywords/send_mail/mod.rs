@@ -63,7 +63,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 mod addresses;
-mod crm_activity;
+mod xrm_activity;
 mod execute_send_mail;
 mod send_mail_error;
 mod send_mail_keyword;
@@ -81,7 +81,7 @@ pub use send_mail_keyword::*;
 
 /// One transactional send on behalf of the chat catalogue command (`mail.send`).
 ///
-/// It shares the `SEND MAIL` keyword's user-mailbox resolution, tracking, CRM
+/// It shares the `SEND MAIL` keyword's user-mailbox resolution, tracking, XRM
 /// activity and typed failure, so a chat e-mail request can never invent its own
 /// SMTP setup nor report a send that did not happen (#3083, #3206). The sender
 /// is the signed-in user's mailbox: there is no fallback to the shared relay.
@@ -99,7 +99,7 @@ pub async fn send_for_bot(
         .map_err(|detail| SendMailError::DeliveryFailed { detail })?;
     let message_id = Uuid::new_v4().to_string();
     track_email(pool, user_id, bot_id, &message_id, to, subject, "sent");
-    crm_activity::record_outbound(pool, bot_id, user_id, &message_id, to, subject);
+    xrm_activity::record_outbound(pool, bot_id, user_id, &message_id, to, subject);
     Ok(message_id)
 }
 
@@ -123,7 +123,7 @@ pub async fn send_using_for_bot(
     let message_id = Uuid::new_v4().to_string();
     send_via_connected_account(&creds, to, subject, body, &message_id).await?;
     track_email(pool, user_id, bot_id, &message_id, to, subject, "sent");
-    crm_activity::record_outbound(pool, bot_id, user_id, &message_id, to, subject);
+    xrm_activity::record_outbound(pool, bot_id, user_id, &message_id, to, subject);
     Ok(message_id)
 }
 

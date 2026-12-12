@@ -52,7 +52,7 @@ pub struct ToolDescriptor {
 pub enum ToolCategory {
     Autotask,
     Deployment,
-    Crm,
+    Xrm,
     Sources,
     File,
     Analysis,

@@ -6,7 +6,7 @@
 //! `iss`/`aud`/`token_type` claims, so the generic `LocalJwtAuthProvider`
 //! (which enforces them) rejects them — the suite middleware then degraded
 //! every cloud-authenticated request to an anonymous "session-user",
-//! leaving CRM/Drive apps scoped to a random default branch. This provider
+//! leaving XRM/Drive apps scoped to a random default branch. This provider
 //! validates the SaaS JWT signature + expiry, then consults the shared
 //! revocation blacklist by `jti` so a logged-out token is rejected on the
 //! very next request (issue #2631).

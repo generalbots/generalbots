@@ -97,7 +97,7 @@ analytics-ai-resolution = Показатель разрешения IA
 analytics-billing-reports = Отчеты о выставлении счетов
 analytics-cases-category = Дела в разбивке по категориям
 analytics-cases-priority = Открытые дела по степени приоритетности
-analytics-crm-reports = Доклады УИК
+analytics-xrm-reports = Доклады УИК
 analytics-lead-conversion = Коэффициент пересчета свинца
 analytics-monthly-revenue = Ежемесячные поступления
 analytics-payment-history = История платежей
@@ -170,7 +170,7 @@ sheet-sheets-count = {count}лист(ы)
 sheet-untitled = Незапрошенный дисплей
 
 # ============================================================================
-# Docs & CRM runtime strings (#2091 #2092)
+# Docs & XRM runtime strings (#2091 #2092)
 # ============================================================================
 docs-export-replacements = Замена:{count}
 docs-export-degraded = Экспортируется без таблиц/диаграммах: источники данных отсутствуют ({count} снято)
@@ -186,10 +186,10 @@ docs-comment = Комментарий
 docs-references = Справочные материалы
 docs-status-online = онлайн
 docs-status-offline = выключено
-crm-quotes-empty = Пока никаких цитат
-crm-quotes-error = Невозможно загрузить цитаты.
-crm-orders-empty = Пока никаких заказов
-crm-orders-error = Невозможно загрузить заказы.
+xrm-quotes-empty = Пока никаких цитат
+xrm-quotes-error = Невозможно загрузить цитаты.
+xrm-orders-empty = Пока никаких заказов
+xrm-orders-error = Невозможно загрузить заказы.
 
 # ============================================================================
 # Tasks, canvas, slides & paper runtime strings (#2091)
@@ -896,14 +896,14 @@ slides-deck-refining = Применение изменения…
 slides-deck-refined = Изменение применено: {action}
 slides-deck-refine-error = Изменение отклонено.
 
-# CRM quote/order approval (#3077)
-crm-approve = Утвердить
-crm-approved = Утверждено
-crm-approve-failed = Не удалось утвердить
-crm-recheck = Проверить снова
-crm-recheck-title = Утверждено без счёта. Проверьте счёт ещё раз.
-crm-quote-product = Товар
-crm-quote-no-product = Нет товара в каталоге
+# XRM quote/order approval (#3077)
+xrm-approve = Утвердить
+xrm-approved = Утверждено
+xrm-approve-failed = Не удалось утвердить
+xrm-recheck = Проверить снова
+xrm-recheck-title = Утверждено без счёта. Проверьте счёт ещё раз.
+xrm-quote-product = Товар
+xrm-quote-no-product = Нет товара в каталоге
 sheet-delete-workbook = Удалить книгу
 sheet-delete-confirm = Удалить эту книгу для всех, с кем она опубликована?
 sheet-delete-done = Книга удалена

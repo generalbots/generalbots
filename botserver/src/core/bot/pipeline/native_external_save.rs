@@ -143,7 +143,7 @@ pub async fn run(identity: &SessionIdentity<'_>, args: &str) -> DriveOutcome {
         let branch_id = match external_db::branch_for_user(&mut conn, user_id) {
             Ok(Some(branch)) => branch,
             Ok(None) => {
-                // #2865 — no crm_contacts binding: never fall back to the shared
+                // #2865 — no xrm_contacts binding: never fall back to the shared
                 // nil branch, which would upload through another user's grant.
                 let message = "Your account is not bound to a workspace. Connect an external \
                                drive from a bound workspace first."

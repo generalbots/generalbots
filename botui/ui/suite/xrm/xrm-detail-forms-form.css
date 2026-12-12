@@ -1,0 +1,230 @@
+
+.xrm-table tbody tr {
+    transition: background 0.15s ease;
+}
+
+.xrm-table tbody tr:hover {
+    background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
+}
+
+/* Status badges */
+.status-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 8px;
+    border-radius: var(--id-radius-sm);
+    font-size: var(--text-2xs);
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+.status-badge.new {
+    background: color-mix(in srgb, var(--id-accent) 15%, transparent);
+    color: var(--id-accent-text);
+}
+
+.status-badge.contacted {
+    background: color-mix(in srgb, var(--id-accent) 15%, transparent);
+    color: var(--id-accent-text);
+}
+
+.status-badge.qualified {
+    background: color-mix(in srgb, var(--id-success) 15%, transparent);
+    color: var(--id-success-text);
+}
+
+.status-badge.won {
+    background: color-mix(in srgb, var(--id-success) 15%, transparent);
+    color: var(--id-success-text);
+}
+
+.status-badge.lost {
+    background: color-mix(in srgb, var(--id-danger-icon) 15%, transparent);
+    color: var(--id-danger-text);
+}
+
+/* Action buttons in table */
+.action-btn {
+    padding: 6px 10px;
+    background: transparent;
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    color: var(--text-secondary, var(--id-muted));
+    font-size: var(--text-2xs);
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.action-btn:hover {
+    border-color: var(--id-accent);
+    color: var(--id-accent-text);
+}
+
+.action-btn.primary {
+    background: var(--id-accent);
+    border-color: var(--id-accent);
+    color: var(--bg);
+}
+
+.action-btn.primary:hover {
+    background: var(--accent-hover, var(--id-accent-hover));
+}
+
+/* Modal */
+.xrm-modal {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: var(--z-dropdown);
+    opacity: 0;
+    visibility: hidden;
+    transition: all 0.2s ease;
+}
+
+.xrm-modal.open {
+    opacity: 1;
+    visibility: visible;
+}
+
+.xrm-modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: var(--id-overlay-heavy);
+    backdrop-filter: blur(4px);
+}
+
+.xrm-modal-content {
+    position: relative;
+    width: 100%;
+    max-width: 560px;
+    max-height: 90vh;
+    background: var(--bg, var(--id-paper));
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-control);
+    box-shadow: var(--shadow-xl);
+    overflow-y: auto;
+    transform: translateY(20px);
+    transition: transform 0.2s ease;
+}
+
+.xrm-modal.open .xrm-modal-content {
+    transform: translateY(0);
+}
+
+/* Form styles */
+.xrm-form {
+    padding: 24px;
+}
+
+.xrm-form-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+}
+
+.xrm-form-title {
+    font-size: var(--id-text-lg);
+    font-weight: 600;
+    margin: 0;
+}
+
+.xrm-form-close {
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: none;
+    border-radius: var(--id-radius-sm);
+    color: var(--text-secondary, var(--id-muted));
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.xrm-form-close:hover {
+    background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 10%, transparent));
+    color: var(--text, var(--id-ink));
+}
+
+.xrm-form-group {
+    margin-bottom: 16px;
+}
+
+.xrm-form-label {
+    display: block;
+    font-size: var(--text-2xs);
+    font-weight: 500;
+    color: var(--text-secondary, var(--id-muted));
+    margin-bottom: 6px;
+}
+
+.xrm-form-input,
+.xrm-form-select,
+.xrm-form-textarea {
+    width: 100%;
+    padding: 10px 12px;
+    background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    color: var(--text, var(--id-ink));
+    font-size: var(--id-text-sm);
+    transition: border-color 0.15s ease;
+}
+
+.xrm-form-input:focus,
+.xrm-form-select:focus,
+.xrm-form-textarea:focus {
+    outline: none;
+    border-color: var(--id-accent);
+}
+
+.xrm-form-textarea {
+    min-height: 100px;
+    resize: vertical;
+}
+
+.xrm-form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+}
+
+.xrm-form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 24px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border, var(--id-line));
+}
+
+.xrm-form-btn {
+    padding: 10px 20px;
+    border-radius: var(--id-radius-sm);
+    font-size: var(--id-text-sm);
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.xrm-form-btn.secondary {
+    background: transparent;
+    border: 1px solid var(--border, var(--id-line));
+    color: var(--text, var(--id-ink));
+}
+
+.xrm-form-btn.secondary:hover {
+    background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
+}
+
+.xrm-form-btn.primary {
+    background: var(--id-accent);
+    border: 1px solid var(--id-accent);
+    color: var(--bg);
+}
+
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:0.01ms!important;animation-iteration-count:1!important;transition-duration:0.01ms!important;scroll-behavior:auto!important}}

@@ -324,38 +324,38 @@ people-empty-title = Aucun contact pour l'instant
 people-empty-desc = Ajoutez votre premier contact pour commencer
 
 # semantic i18n key (#2542)
-crm-status-prospect = Prospect
-crm-email-consent = Opt-in e-mail
+xrm-status-prospect = Prospect
+xrm-email-consent = Opt-in e-mail
 
 # semantic i18n key (#2542)
-crm-lost-reason = Raison de la perte
+xrm-lost-reason = Raison de la perte
 
 # semantic i18n key (#2542)
-crm-deal-title = Titre *
+xrm-deal-title = Titre *
 
 # semantic i18n key (#2542)
-crm-create-deal = Créer une affaire
+xrm-create-deal = Créer une affaire
 
 # semantic i18n key (#2542)
-crm-field-channel = Canal
+xrm-field-channel = Canal
 
 # semantic i18n key (#2542)
-crm-field-budget = Budget
+xrm-field-budget = Budget
 
 # semantic i18n key (#2542)
-crm-field-scheduled-at = Planifié pour
+xrm-field-scheduled-at = Planifié pour
 
 # semantic i18n key (#2542)
-crm-account-name = Nom *
+xrm-account-name = Nom *
 
 # semantic i18n key (#2542)
-crm-account-employees = Employés
+xrm-account-employees = Employés
 
 # semantic i18n key (#2542)
-crm-account-country = Pays
+xrm-account-country = Pays
 
 # semantic i18n key (#2542)
-crm-create-account = Créer un compte
+xrm-create-account = Créer un compte
 
 # semantic i18n key (#2542)
 people-search-name-contains = Le nom contient
@@ -373,7 +373,7 @@ people-source-manual = Manuel
 people-source-csv-import = Import CSV
 
 # semantic i18n key (#2542)
-people-source-crm-sync = Synchronisation CRM
+people-source-xrm-sync = Synchronisation XRM
 
 # semantic i18n key (#2542)
 people-import-csv = Importer CSV

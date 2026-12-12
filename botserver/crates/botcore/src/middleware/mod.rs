@@ -48,7 +48,7 @@ pub struct TokenClaims {
     /// match it or the request is rejected (issue #736).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub org_id: Option<String>,
-    /// Server-minted workspace branch claim, used to scope CRM and app data.
+    /// Server-minted workspace branch claim, used to scope XRM and app data.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub branch_id: Option<String>,
 }

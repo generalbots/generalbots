@@ -1,18 +1,18 @@
 //! Contact timeline entries for KYC events.
 //!
 //! The decision must be visible to the customer's owner, and the owner reads
-//! the CRM record drawer, which renders `crm_activities`. A KYC decision
+//! the XRM record drawer, which renders `xrm_activities`. A KYC decision
 //! therefore writes one activity on the linked contact: a plain row in the same
-//! table the CRM composer uses, so both users see it without a second UI.
+//! table the XRM composer uses, so both users see it without a second UI.
 
 use botbiometry::kyc::KycState;
 use diesel::prelude::*;
 use uuid::Uuid;
 
-/// Longest subject the `crm_activities.subject` column accepts.
+/// Longest subject the `xrm_activities.subject` column accepts.
 const SUBJECT_MAX: usize = 500;
 
-/// Tenant columns a `crm_activities` row cannot be written without.
+/// Tenant columns a `xrm_activities` row cannot be written without.
 #[derive(diesel::QueryableByName)]
 struct ActivityScope {
     #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Uuid>)]
@@ -51,7 +51,7 @@ fn truncate(text: &str) -> String {
     text.chars().take(SUBJECT_MAX).collect()
 }
 
-/// Writes one `crm_activities` row for the contact. `activity_type` is `kyc`.
+/// Writes one `xrm_activities` row for the contact. `activity_type` is `kyc`.
 ///
 /// Failures are logged, never propagated: the decision is already recorded and
 /// must not be rolled back because the timeline copy could not be written.
@@ -70,7 +70,7 @@ pub fn record(
         return;
     };
     let result = diesel::sql_query(
-        "INSERT INTO crm_activities \
+        "INSERT INTO xrm_activities \
          (id, org_id, bot_id, contact_id, activity_type, subject, description, created_at, branch_id) \
          VALUES ($1, $2, $3, $4, 'kyc', $5, $6, NOW(), $7)",
     )

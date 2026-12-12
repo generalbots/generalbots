@@ -199,7 +199,7 @@ pub(super) async fn merge_office_api_surfaces(
                  _by: uuid::Uuid| {},
             ),
         });
-        // #1452 — seed default pipeline stages for branches with CRM activity
+        // #1452 — seed default pipeline stages for branches with XRM activity
         // but no stage rows (idempotent; keeps the kanban data-driven).
         crate::contacts::stages::seed_default_stages(&contacts_state);
         *api_router = api_router

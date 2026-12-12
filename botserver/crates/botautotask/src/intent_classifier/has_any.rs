@@ -49,17 +49,17 @@ mod tests {
 
     #[test]
     fn single_words_need_a_word_boundary_and_phrases_do_not() {
-        assert!(has_phrase("crm system", &["crm"]));
-        assert!(!has_phrase("crmx system", &["crm"]));
+        assert!(has_phrase("crm system", &["xrm"]));
+        assert!(!has_phrase("crmx system", &["xrm"]));
         assert!(has_phrase("please create command now", &["create command"]));
         assert!(!has_phrase("createcommand", &["create command"]));
-        assert!(has_any("ab crmx", &["crm"]));
+        assert!(has_any("ab crmx", &["xrm"]));
         assert!(!has_any("ab crmx", &["xyz"]));
     }
 
     #[test]
     fn suggest_name_slugs_at_most_three_alphanumeric_words() {
-        assert_eq!(suggest_name("Build CRM System Now"), "build_crm_system");
+        assert_eq!(suggest_name("Build XRM System Now"), "build_xrm_system");
         assert_eq!(suggest_name("fala todo dia que o comercial vendeu"), "fala_todo_dia");
         assert_eq!(suggest_name("!!!"), "");
         assert_eq!(suggest_name(""), "");

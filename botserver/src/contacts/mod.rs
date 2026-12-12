@@ -1,2 +1,2 @@
 #[cfg(feature = "contacts")]
-pub use botcontacts::*;
+pub use botxrm::*;

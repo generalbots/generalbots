@@ -389,7 +389,7 @@ fn unknown_session_token_is_rejected() {
 fn an_x_user_id_header_alone_is_rejected() {
     let config = AuthConfig::default();
     let request = axum::http::Request::builder()
-        .uri("/api/crm/contacts")
+        .uri("/api/xrm/contacts")
         .header("X-User-ID", "6ba7b810-9dad-11d1-80b4-00c04fd430c8")
         .body(axum::body::Body::empty())
         .expect("request builds");
@@ -414,7 +414,7 @@ async fn the_provider_chain_rejects_an_x_user_id_header_alone() {
     let config = AuthConfig::default();
     let registry = crate::auth_provider::AuthProviderRegistry::new();
     let request = axum::http::Request::builder()
-        .uri("/api/crm/contacts")
+        .uri("/api/xrm/contacts")
         .header("X-User-ID", "6ba7b810-9dad-11d1-80b4-00c04fd430c8")
         .body(axum::body::Body::empty())
         .expect("request builds");

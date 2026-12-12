@@ -194,21 +194,21 @@ pub async fn search_entities(
     let term = query.q.unwrap_or_else(String::new);
     let mut entities = Vec::new();
 
-    // #1437 — CRM person mentions: `@contact:<name>` (and friends) resolve
-    // against crm_contacts so the selected person carries its record id for
+    // #1437 — XRM person mentions: `@contact:<name>` (and friends) resolve
+    // against xrm_contacts so the selected person carries its record id for
     // the app://crm?person_id deep link. Tenant-scoped by org like the rest
     // of the search index. An unusable contacts table degrades to the type
     // hints below instead of failing the chat.
     if matches!(
         entity_type.to_lowercase().as_str(),
-        "contact" | "person" | "people" | "crm" | "lead"
+        "contact" | "person" | "people" | "xrm" | "lead"
     ) {
         if let Ok(matches) = service.mention_people(org, &term, 10).await {
             for row in matches {
                 entities.push(EntityResult {
                     id: row.id.to_string(),
                     name: row.title,
-                    entity_type: "crm_contact".to_string(),
+                    entity_type: "xrm_contact".to_string(),
                 });
             }
         }

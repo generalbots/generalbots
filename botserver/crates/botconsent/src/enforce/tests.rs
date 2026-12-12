@@ -13,7 +13,7 @@ use super::{PendingMap, PendingRequest, ResolvedOutcome};
         PendingRequest {
             request_id: id.to_string(),
             user_id: Uuid::nil(),
-            app_id: "crm".to_string(),
+            app_id: "xrm".to_string(),
             action_class: "create".to_string(),
             detail: serde_json::json!({ "name": "cmd" }),
             thread_id: None,

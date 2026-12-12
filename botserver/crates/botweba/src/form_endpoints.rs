@@ -3,7 +3,7 @@
 //! A published document is sandboxed (`connect-src 'none'`), so the only way a
 //! visitor reaches the server is a native form POST or the JSON endpoint. Both
 //! paths land here: validate, rate-limit, persist the submission, then write the
-//! CRM contact/lead once and record the campaign attribution.
+//! XRM contact/lead once and record the campaign attribution.
 
 use super::*;
 use crate::forms::{self, FormSubmitRequest};
@@ -112,17 +112,17 @@ async fn submit_form_inner(
     };
 
     let campaign = forms::request_campaign(&request, &headers);
-    // #3078 — one visitor, one lead. The claim serializes the lookup, the CRM
+    // #3078 — one visitor, one lead. The claim serializes the lookup, the XRM
     // write and the "already synced" flag: two simultaneous posts (double
-    // click, browser retry) used to both read `crm_synced == false` and each
+    // click, browser retry) used to both read `xrm_synced == false` and each
     // insert a contact/lead. It is keyed by the site id and e-mail, so two
     // sites of different branches never share a claim. Released when this
     // request finishes.
     let claim = state.claim_submission(site_id, &request.email).await;
     let existing = state.submission(&slug, &request.email).await;
     // #3078 — one submission per e-mail: a reload/resubmit reuses the stored
-    // record instead of inserting a second CRM lead.
-    let already_synced = existing.as_ref().is_some_and(|item| item.crm_synced);
+    // record instead of inserting a second XRM lead.
+    let already_synced = existing.as_ref().is_some_and(|item| item.xrm_synced);
     let mut submission: FormSubmission = forms::upsert_submission(
         existing.as_ref(),
         site_id,
@@ -131,10 +131,10 @@ async fn submit_form_inner(
         campaign.as_deref(),
     );
     // The submission remembers the site owner, so a later read and a restart
-    // both keep the tenant the CRM write used. It is refreshed on every submit
+    // both keep the tenant the XRM write used. It is refreshed on every submit
     // in case a legacy site was claimed by its publisher (#3078).
     submission.branch_id = site_branch;
-    let crm_submission = submission.clone();
+    let xrm_submission = submission.clone();
     state.record_submission(submission).await;
 
     if already_synced {
@@ -142,7 +142,7 @@ async fn submit_form_inner(
         // still earns its attribution (#3078); the event insert is idempotent.
         let attribution = match campaign.as_deref() {
             Some(campaign_id) if should_attribute(existing.as_ref(), campaign_id) => {
-                attribute_and_mark(&state, &crm_submission, site_branch, campaign_id).await
+                attribute_and_mark(&state, &xrm_submission, site_branch, campaign_id).await
             }
             _ => (
                 existing.as_ref().is_some_and(|item| item.attributed),
@@ -153,7 +153,7 @@ async fn submit_form_inner(
         };
         log::info!(
             "WEBA resubmit for {} reused the existing lead",
-            crm_submission.email
+            xrm_submission.email
         );
         return Ok(Json(serde_json::json!({
             "status": "accepted",
@@ -165,18 +165,18 @@ async fn submit_form_inner(
         })));
     }
 
-    if let Err(error) = forms::sync_crm(site_branch, &slug, &crm_submission).await {
+    if let Err(error) = forms::sync_crm(site_branch, &slug, &xrm_submission).await {
         let sanitized = log_and_sanitize_json(&error, "weba::form_endpoints::submit_form", None);
-        log::error!("WEBA CRM sync: {sanitized}");
+        log::error!("WEBA XRM sync: {sanitized}");
         return Err((
             StatusCode::BAD_GATEWAY,
-            Json(serde_json::json!({ "error": "crm_sync_failed" })),
+            Json(serde_json::json!({ "error": "xrm_sync_failed" })),
         ));
     }
-    state.mark_submission_synced(crm_submission.id).await;
+    state.mark_submission_synced(xrm_submission.id).await;
     let attribution = match campaign.as_deref() {
         Some(campaign_id) => {
-            attribute_and_mark(&state, &crm_submission, site_branch, campaign_id).await
+            attribute_and_mark(&state, &xrm_submission, site_branch, campaign_id).await
         }
         None => (false, None),
     };

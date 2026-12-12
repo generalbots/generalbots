@@ -141,9 +141,9 @@ function scanIntegration() {
   }
   return {
     rsFiles: rel.length,
-    crmMention: mentions("CRM"),
+    xrmMention: mentions("XRM"),
     campaignMention: mentions("Campaign"),
-    crmNamed: named("crm"),
+    xrmNamed: named("xrm"),
     campaignNamed: named("campaign"),
   };
 }
@@ -214,9 +214,9 @@ function report() {
   log("botserver lib target: " + (m.libSection || m.serverLibFile ? "YES" : "NO") +
       " (src/main.rs=" + m.serverMainFile + ", src/lib.rs=" + m.serverLibFile + ")");
   log("Integration .rs files: " + m.integration.rsFiles +
-      " | CRM-mention+test: " + m.integration.crmMention.length +
+      " | XRM-mention+test: " + m.integration.xrmMention.length +
       " | Campaign-mention+test: " + m.integration.campaignMention.length);
-  log("Named integration files -> CRM: " + m.integration.crmNamed.length +
+  log("Named integration files -> XRM: " + m.integration.xrmNamed.length +
       " | Campaign: " + m.integration.campaignNamed.length);
   log("-".repeat(68));
   RESULTS.forEach(function (r) {

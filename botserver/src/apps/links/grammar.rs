@@ -81,7 +81,7 @@ impl LinkKind {
     /// grammar that let one kind open two apps would fork the resolver.
     pub fn app(self) -> &'static str {
         match self {
-            Self::Contact | Self::Deal | Self::Lead | Self::Account => "crm",
+            Self::Contact | Self::Deal | Self::Lead | Self::Account => "xrm",
             Self::Person => "people",
             Self::Goal | Self::KeyResult => "goals",
             Self::Task => "tasks",
@@ -96,7 +96,7 @@ impl LinkKind {
         }
     }
 
-    /// Deep-link query key the owning app reads (`app://crm?person_id=…`).
+    /// Deep-link query key the owning app reads (`app://xrm?person_id=…`).
     pub fn param(self) -> &'static str {
         match self {
             Self::Contact | Self::Person => "person_id",
@@ -121,7 +121,7 @@ impl LinkKind {
     /// Launcher label key (registered in every `apps.ftl` catalog).
     pub fn title_key(self) -> &'static str {
         match self.app() {
-            "crm" => "app-crm-name",
+            "xrm" => "app-xrm-name",
             "people" => "nav-people",
             "goals" => "app-goals-name",
             "tasks" => "nav-tasks",

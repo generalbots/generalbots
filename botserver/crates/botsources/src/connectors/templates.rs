@@ -22,7 +22,7 @@ fn salesforce_template() -> ConnectorTemplate {
     ConnectorTemplate {
         id: "salesforce".into(),
         name: "Salesforce".into(),
-        description: "CRM platform for sales, service, marketing, and analytics".into(),
+        description: "XRM platform for sales, service, marketing, and analytics".into(),
         connector_type: ConnectorType::Salesforce,
         icon: "cloud".into(),
         auth_type: AuthType::OAuth2,

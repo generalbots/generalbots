@@ -1850,7 +1850,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "botcontacts"
+name = "botxrm"
 version = "7.1.2"
 dependencies = [
  "anyhow",
@@ -3366,7 +3366,7 @@ dependencies = [
  "botcompliance",
  "botconnectors",
  "botconsent",
- "botcontacts",
+ "botxrm",
  "botcore",
  "botcorebot",
  "botcoredirectory",
@@ -3920,7 +3920,7 @@ dependencies = [
  "axum 0.7.9",
  "base64 0.23.1",
  "botautotask",
- "botcontacts",
+ "botxrm",
  "botcore",
  "botcoresecrets",
  "botdeployment",
@@ -3998,7 +3998,7 @@ name = "botweba"
 version = "7.1.2"
 dependencies = [
  "axum 0.7.9",
- "botcontacts",
+ "botxrm",
  "botcore",
  "botsecurity-auth",
  "botsecurity-core",

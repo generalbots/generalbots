@@ -1,5 +1,5 @@
 use super::super::actions::{
-    AUTOMATION_ACTIONS, BANKING_ACTIONS, CRM_ACTIONS, FINANCE_OPERATIONS_ACTIONS, HR_ACTIONS,
+    AUTOMATION_ACTIONS, BANKING_ACTIONS, XRM_ACTIONS, FINANCE_OPERATIONS_ACTIONS, HR_ACTIONS,
     MARKETING_ACTIONS, SEO_ACTIONS, SUPPORT_ACTIONS,
 };
 use super::super::auth::{API_KEY, BASIC, GOOGLE_OAUTH2, OAUTH2, TOKEN, UNKNOWN, ZENDESK_TOKEN};
@@ -18,7 +18,7 @@ pub(super) const PROVIDERS: &[ProviderSeed] = &[
             module: None,
             official_docs: Some("https://docs.apollo.io/reference/api-overview"),
             auth: &API_KEY,
-            actions: CRM_ACTIONS,
+            actions: XRM_ACTIONS,
         },
     ),
     provider(
@@ -62,7 +62,7 @@ pub(super) const PROVIDERS: &[ProviderSeed] = &[
                 "https://streak.readme.io/reference/getting-started-with-the-streak-api",
             ),
             auth: &API_KEY,
-            actions: CRM_ACTIONS,
+            actions: XRM_ACTIONS,
         },
     ),
     provider(
@@ -188,7 +188,7 @@ pub(super) const PROVIDERS: &[ProviderSeed] = &[
             module: Some("botintegrations"),
             official_docs: Some("https://developer.salesforce.com/docs/apis"),
             auth: &OAUTH2,
-            actions: CRM_ACTIONS,
+            actions: XRM_ACTIONS,
         },
     ),
     provider(
@@ -202,7 +202,7 @@ pub(super) const PROVIDERS: &[ProviderSeed] = &[
             module: Some("botintegrations"),
             official_docs: Some("https://developers.hubspot.com/docs/api/overview"),
             auth: &OAUTH2,
-            actions: CRM_ACTIONS,
+            actions: XRM_ACTIONS,
         },
     ),
     provider(
@@ -260,7 +260,7 @@ pub(super) const PROVIDERS: &[ProviderSeed] = &[
             module: None,
             official_docs: Some("https://docs.attio.com/rest-api/overview"),
             auth: &OAUTH2,
-            actions: CRM_ACTIONS,
+            actions: XRM_ACTIONS,
         },
     ),
     provider(
@@ -274,7 +274,7 @@ pub(super) const PROVIDERS: &[ProviderSeed] = &[
             module: None,
             official_docs: Some("https://data.crunchbase.com/docs/using-the-api"),
             auth: &API_KEY,
-            actions: CRM_ACTIONS,
+            actions: XRM_ACTIONS,
         },
     ),
     provider(

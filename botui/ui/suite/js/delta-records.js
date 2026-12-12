@@ -39,7 +39,7 @@
     });
   }
   window.GBDeltaRecords = { applyToContainer: applyToContainer, registerSimple: registerSimple };
-  var apps = ["goals","plan","project","tasks","crm","people","tickets","hr","billing","products","tax","calendar","campaigns","social","mail","templates","automations","workspace","vibe"];
+  var apps = ["goals","plan","project","tasks","xrm","people","tickets","hr","billing","products","tax","calendar","campaigns","social","mail","templates","automations","workspace","vibe"];
   function registerAll(){
     if(!window.GBDocDelta){
       if(document.readyState === "loading"){

@@ -1,1 +1,1 @@
-ALTER TABLE crm_contacts ADD COLUMN pass_hash VARCHAR(255);
+ALTER TABLE xrm_contacts ADD COLUMN pass_hash VARCHAR(255);

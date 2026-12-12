@@ -12,7 +12,7 @@ use uuid::Uuid;
 
 use crate::lists::MarketingList;
 use crate::schema::{
-    crm_contacts, crm_leads, crm_opportunities, marketing_contacts, marketing_list_contacts,
+    xrm_contacts, xrm_leads, xrm_opportunities, marketing_contacts, marketing_list_contacts,
     marketing_lists,
 };
 
@@ -22,7 +22,7 @@ use super::evaluate::{
 };
 
 /// #3079 — a contact whose stored email opt-in is explicitly `false` is a
-/// suppression, even when its CRM lifecycle status is still active.
+/// suppression, even when its XRM lifecycle status is still active.
 fn email_opted_out(custom_fields: Option<&Value>) -> bool {
     consent_flags(custom_fields).email == Some(false)
 }
@@ -67,7 +67,7 @@ impl From<serde_json::Error> for SegmentStoreError {
     }
 }
 
-type CrmRow = (
+type XrmRow = (
     Uuid,
     Option<String>,
     Option<String>,
@@ -84,40 +84,40 @@ type CrmRow = (
 
 type DealRow = (Option<Uuid>, Option<BigDecimal>, String);
 
-/// Loads every CRM contact in scope with the denormalized values the segment
+/// Loads every XRM contact in scope with the denormalized values the segment
 /// catalog needs. Pure read — no membership rows are written here.
 pub(crate) fn load_candidates(
     conn: &mut PgConnection,
     branch_id: Uuid,
 ) -> Result<Vec<SegmentCandidate>, SegmentStoreError> {
-    let rows: Vec<CrmRow> = crm_contacts::table
-        .filter(crm_contacts::branch_id.eq(branch_id))
+    let rows: Vec<XrmRow> = xrm_contacts::table
+        .filter(xrm_contacts::branch_id.eq(branch_id))
         .select((
-            crm_contacts::id,
-            crm_contacts::first_name,
-            crm_contacts::last_name,
-            crm_contacts::email,
-            crm_contacts::status,
-            crm_contacts::company,
-            crm_contacts::city,
-            crm_contacts::country,
-            crm_contacts::tags,
-            crm_contacts::owner_id,
-            crm_contacts::updated_at,
-            crm_contacts::custom_fields,
+            xrm_contacts::id,
+            xrm_contacts::first_name,
+            xrm_contacts::last_name,
+            xrm_contacts::email,
+            xrm_contacts::status,
+            xrm_contacts::company,
+            xrm_contacts::city,
+            xrm_contacts::country,
+            xrm_contacts::tags,
+            xrm_contacts::owner_id,
+            xrm_contacts::updated_at,
+            xrm_contacts::custom_fields,
         ))
-        .load::<CrmRow>(conn)?;
+        .load::<XrmRow>(conn)?;
 
-    let leads: Vec<DealRow> = crm_leads::table
-        .filter(crm_leads::branch_id.eq(branch_id))
-        .select((crm_leads::contact_id, crm_leads::value, crm_leads::stage))
+    let leads: Vec<DealRow> = xrm_leads::table
+        .filter(xrm_leads::branch_id.eq(branch_id))
+        .select((xrm_leads::contact_id, xrm_leads::value, xrm_leads::stage))
         .load::<DealRow>(conn)?;
-    let opportunities: Vec<DealRow> = crm_opportunities::table
-        .filter(crm_opportunities::branch_id.eq(branch_id))
+    let opportunities: Vec<DealRow> = xrm_opportunities::table
+        .filter(xrm_opportunities::branch_id.eq(branch_id))
         .select((
-            crm_opportunities::contact_id,
-            crm_opportunities::value,
-            crm_opportunities::stage,
+            xrm_opportunities::contact_id,
+            xrm_opportunities::value,
+            xrm_opportunities::stage,
         ))
         .load::<DealRow>(conn)?;
 
@@ -368,19 +368,19 @@ pub fn materialize_segment(
     })
 }
 
-/// CRM contacts whose status blocks delivery, keyed by normalized email. Send
+/// XRM contacts whose status blocks delivery, keyed by normalized email. Send
 /// paths use this to exclude opted-out recipients even when a list still holds
 /// stale membership rows.
-pub fn suppressed_crm_emails(
+pub fn suppressed_xrm_emails(
     conn: &mut PgConnection,
     branch_id: Uuid,
 ) -> Result<HashSet<String>, diesel::result::Error> {
-    let rows: Vec<(Option<String>, Option<Value>, String)> = crm_contacts::table
-        .filter(crm_contacts::branch_id.eq(branch_id))
+    let rows: Vec<(Option<String>, Option<Value>, String)> = xrm_contacts::table
+        .filter(xrm_contacts::branch_id.eq(branch_id))
         .select((
-            crm_contacts::email,
-            crm_contacts::custom_fields,
-            crm_contacts::status,
+            xrm_contacts::email,
+            xrm_contacts::custom_fields,
+            xrm_contacts::status,
         ))
         .load::<(Option<String>, Option<Value>, String)>(conn)?;
     Ok(rows
@@ -395,7 +395,7 @@ pub fn suppressed_crm_emails(
         .collect())
 }
 
-/// Applies both isolated-list consent flags and CRM status suppression to
+/// Applies both isolated-list consent flags and XRM status suppression to
 /// recipients loaded from `marketing_contacts`. Shared by every send path so a
 /// stale membership row can never resurrect an opted-out recipient.
 pub fn resolve_send_contacts(
@@ -415,7 +415,7 @@ pub fn resolve_send_contacts(
         .collect()
 }
 
-/// Drops CRM-suppressed emails from a recipient list that has no consent
+/// Drops XRM-suppressed emails from a recipient list that has no consent
 /// columns (rows already linked to a campaign).
 pub fn drop_suppressed(
     contacts: Vec<(Uuid, String, String)>,

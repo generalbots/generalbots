@@ -1,6 +1,6 @@
 use super::super::*;
 
-/// Lists CRM/people contacts (read-only), scoped to the bot's branch.
+/// Lists XRM/people contacts (read-only), scoped to the bot's branch.
 pub(in crate::core::bot::api_catalog) async fn list_people(
     state: &Arc<AppState>,
     bot_uuid: &Uuid,
@@ -15,7 +15,7 @@ pub(in crate::core::bot::api_catalog) async fn list_people(
         Some(t) => {
             let pattern = format!("%{t}%");
             diesel::sql_query(
-                "SELECT id AS person_id, first_name, last_name, email, status FROM crm_contacts \
+                "SELECT id AS person_id, first_name, last_name, email, status FROM xrm_contacts \
                  WHERE branch_id = $1 AND (first_name ILIKE $2 OR last_name ILIKE $2 OR email ILIKE $2) \
                  ORDER BY last_name ASC LIMIT 25",
             )
@@ -25,7 +25,7 @@ pub(in crate::core::bot::api_catalog) async fn list_people(
             .map_err(|e| format!("Query error: {e}"))?
         }
         None => diesel::sql_query(
-            "SELECT id AS person_id, first_name, last_name, email, status FROM crm_contacts \
+            "SELECT id AS person_id, first_name, last_name, email, status FROM xrm_contacts \
              WHERE branch_id = $1 ORDER BY last_name ASC LIMIT 25",
         )
         .bind::<diesel::sql_types::Uuid, _>(branch)

@@ -15,8 +15,8 @@ pub fn slugify(name: &str) -> String {
         .filter(|c| c.is_alphanumeric() || *c == '-')
         .collect()
 }
-/// Creates a contact in CRM (`crm_contacts`) and returns the generated ID.
-pub fn create_crm_contact(
+/// Creates a contact in XRM (`xrm_contacts`) and returns the generated ID.
+pub fn create_xrm_contact(
     pool: &DbPool,
     branch_id: Uuid,
     name: &str,
@@ -30,7 +30,7 @@ pub fn create_crm_contact(
     let last_name = parts.get(1);
 
     diesel::sql_query(
-        r#"INSERT INTO crm_contacts (id, branch_id, first_name, last_name, email, pass_hash, status, created_at, updated_at)
+        r#"INSERT INTO xrm_contacts (id, branch_id, first_name, last_name, email, pass_hash, status, created_at, updated_at)
            VALUES ($1, $2, $3, $4, $5, $6, 'active', NOW(), NOW())"#,
     )
     .bind::<DieselUuid, _>(id)
@@ -40,12 +40,12 @@ pub fn create_crm_contact(
     .bind::<Text, _>(email)
     .bind::<Nullable<Text>, _>(pass_hash.map(|s| s.to_string()))
     .execute(&mut conn)
-    .map_err(|e| format!("Insert crm_contact: {e}"))?;
+    .map_err(|e| format!("Insert xrm_contact: {e}"))?;
 
     Ok(id)
 }
-/// Creates a deal (opportunity) in CRM (`crm_deals`) linked to contact and invoice.
-pub fn create_crm_deal(
+/// Creates a deal (opportunity) in XRM (`xrm_deals`) linked to contact and invoice.
+pub fn create_xrm_deal(
     pool: &DbPool,
     branch_id: Uuid,
     contact_id: Uuid,
@@ -59,7 +59,7 @@ pub fn create_crm_deal(
     let now = Utc::now();
 
     diesel::sql_query(
-        r#"INSERT INTO crm_deals (id, branch_id, contact_id, name, title, value, currency, stage, probability, owner_id, created_at, updated_at, deal_date)
+        r#"INSERT INTO xrm_deals (id, branch_id, contact_id, name, title, value, currency, stage, probability, owner_id, created_at, updated_at, deal_date)
            VALUES ($1, $2, $3, $4, $5, $6, $7, 'qualification', 10, $8, $9, $9, $9::date)"#,
     )
     .bind::<DieselUuid, _>(id)
@@ -72,12 +72,12 @@ pub fn create_crm_deal(
     .bind::<DieselUuid, _>(Uuid::nil())
     .bind::<Timestamptz, _>(now)
     .execute(&mut conn)
-    .map_err(|e| format!("Insert crm_deal: {e}"))?;
+    .map_err(|e| format!("Insert xrm_deal: {e}"))?;
 
     Ok(id)
 }
 /// Marks a deal as won and records the closing date.
-pub fn win_crm_deal(
+pub fn win_xrm_deal(
     pool: &DbPool,
     branch_id: Uuid,
     deal_name: &str,
@@ -86,7 +86,7 @@ pub fn win_crm_deal(
     let now = Utc::now();
 
     diesel::sql_query(
-        r#"UPDATE crm_deals SET stage = 'won', won = true, probability = 100,
+        r#"UPDATE xrm_deals SET stage = 'won', won = true, probability = 100,
            actual_close_date = $1::date, closed_at = $1, updated_at = $1
            WHERE branch_id = $2 AND name = $3 AND (won IS NULL OR won = false) AND stage <> 'lost'"#,
     )
@@ -94,7 +94,7 @@ pub fn win_crm_deal(
     .bind::<DieselUuid, _>(branch_id)
     .bind::<Text, _>(deal_name)
     .execute(&mut conn)
-    .map_err(|e| format!("Win crm_deal: {e}"))?;
+    .map_err(|e| format!("Win xrm_deal: {e}"))?;
 
     Ok(())
 }

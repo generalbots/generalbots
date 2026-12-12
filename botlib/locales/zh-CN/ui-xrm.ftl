@@ -1,0 +1,270 @@
+# =============================================================================
+# General Bots — zh-CN — XRM
+#
+# Split from ui.ftl (#2087). English is the source of truth: author keys in
+# botlib/locales/en/ and never define the same key in two files.
+# =============================================================================
+
+# =============================================================================
+# XRM
+# =============================================================================
+# -----------------------------------------------------------------------------
+# XRM Navigation & General
+# -----------------------------------------------------------------------------
+xrm-title = 客户关系管理
+xrm-pipeline = 管道
+xrm-leads = 潜在客户
+xrm-opportunities = 机会
+xrm-accounts = 账户
+xrm-contacts = 联系方式
+xrm-activities = 活动
+
+# -----------------------------------------------------------------------------
+# XRM Entities
+# -----------------------------------------------------------------------------
+xrm-lead = 铅
+xrm-lead-desc = 不合格的潜在客户
+xrm-opportunity = 机会
+xrm-opportunity-desc = 合格的销售机会
+xrm-account = 账户
+xrm-account-desc = 公司或组织
+xrm-contact = 联系方式
+xrm-contact-desc = 帐户中的人
+xrm-activity = 活动
+xrm-activity-desc = 任务、电话或电子邮件
+
+# -----------------------------------------------------------------------------
+# XRM Actions
+# -----------------------------------------------------------------------------
+xrm-qualify = 取得资格
+xrm-convert = 转换
+xrm-won = 赢了
+xrm-lost = 迷失
+xrm-new-lead = 新线索
+xrm-new-opportunity = 新机遇
+xrm-new-account = 新账户
+xrm-new-contact = 新联系人
+
+# -----------------------------------------------------------------------------
+# XRM Fields
+# -----------------------------------------------------------------------------
+xrm-stage = 舞台
+xrm-value = 价值
+xrm-probability = 概率
+xrm-close-date = 截止日期
+xrm-company = 公司简介
+xrm-phone = 电话
+xrm-email = 电子邮件
+xrm-source = 来源
+xrm-owner = 业主
+
+# -----------------------------------------------------------------------------
+# XRM Pipeline Stages
+# -----------------------------------------------------------------------------
+xrm-pipeline-new = 新
+xrm-pipeline-contacted = 已联系
+xrm-pipeline-qualified = 合格
+xrm-pipeline-proposal = 提案
+xrm-pipeline-negotiation = 洽谈
+xrm-pipeline-closed-won = 已结束 获胜
+xrm-pipeline-closed-lost = 关闭 丢失
+
+# -----------------------------------------------------------------------------
+# XRM Stats & Metrics
+# -----------------------------------------------------------------------------
+xrm-subtitle = 管理销售线索、机会和客户
+xrm-stage-lead = 铅
+xrm-stage-qualified = 合格
+xrm-stage-proposal = 提案
+xrm-stage-negotiation = 洽谈
+xrm-stage-won = 赢了
+xrm-stage-lost = 迷失
+xrm-conversion-rate = 转化率
+xrm-pipeline-value = 管道价值
+xrm-avg-deal = 平均交易规模
+xrm-won-month = 本月获奖
+
+# -----------------------------------------------------------------------------
+# XRM Empty States
+# -----------------------------------------------------------------------------
+xrm-no-leads = 未找到线索
+xrm-no-opportunities = 没有找到机会
+xrm-no-accounts = 没有找到账户
+xrm-no-contacts = 未找到联系人
+xrm-drag-hint = 拖动卡牌改变舞台
+
+# XRM / Mail / Campaigns integration keys
+xrm-compose-email = 撰写电子邮件
+xrm-send-email = 发送电子邮件
+mail-snooze = 贪睡
+mail-snooze-later-today = 今天晚些时候（下午 6:00）
+mail-snooze-tomorrow = 明天（上午 8:00）
+mail-snooze-next-week = 下周（周一上午 8:00）
+mail-xrm-log = 登录 XRM
+mail-xrm-create-lead = 创建潜在客户
+mail-add-to-list = 添加到列表
+campaign-send-email = 发送电子邮件
+xrm-add-lead = Add Lead
+xrm-audit-title = Audit trail
+xrm-campaigns = Campaigns
+xrm-col-account = Account
+xrm-col-actions = Actions
+xrm-col-city = City
+xrm-col-close = Expected Close
+xrm-col-close-date = Expected Close
+xrm-col-contact = Contact
+xrm-col-contacts = Deals
+xrm-col-customer = Customer
+xrm-col-delivery = Delivery
+xrm-col-email = Email
+xrm-col-industry = Industry
+xrm-col-items = Items
+xrm-col-name = Name
+xrm-col-number = Number
+xrm-col-owner = Owner
+xrm-col-phone = Phone
+xrm-col-probability = Probability
+xrm-col-revenue = Annual Revenue
+xrm-col-source = Source
+xrm-col-stage = Stage
+xrm-col-status = Status
+xrm-col-title = Title
+xrm-col-total = Total
+xrm-col-valid-until = Valid until
+xrm-col-value = Value
+xrm-create-lead = Create Contact
+xrm-currency = Currency
+xrm-deals = Deals
+xrm-estimated-value = Estimated Value
+xrm-filter-all = All
+xrm-filter-lost = Lost
+xrm-filter-negotiation = Negotiation
+xrm-filter-new = New
+xrm-filter-proposal = Proposal
+xrm-filter-qualified = Qualified
+xrm-filter-won = Won
+xrm-first-name = First Name
+xrm-job-title = Job Title
+xrm-last-name = Last Name
+xrm-loading = Loading…
+xrm-new = New
+xrm-new-deal = New Deal
+xrm-notes = Notes
+xrm-orders = Orders
+xrm-quotes = Quotes & Orders
+xrm-search-placeholder-deals = Search deals, accounts...
+xrm-source-cold-call = Cold Call
+xrm-source-email = Email Campaign
+xrm-source-event = Event/Conference
+xrm-source-linkedin = LinkedIn
+xrm-source-other = Other
+xrm-source-partner = Partner
+xrm-source-referral = Referral
+xrm-source-website = Website
+xrm-this-month = Won This Month
+xrm-total-value = Total Pipeline Value
+
+# semantic i18n key (#2542)
+xrm-filter-opportunities-placeholder = 筛选商机…
+xrm-filter-deals-placeholder = 筛选交易…
+xrm-filter-accounts-placeholder = 筛选客户…
+xrm-filter-contacts-placeholder = 筛选联系人…
+xrm-filter-campaigns-placeholder = 筛选营销活动…
+
+# semantic i18n key (#2542)
+xrm-placeholder-email = zhangsan@company.com
+xrm-placeholder-deal-lost-reason = 交易丢失的原因/时间
+xrm-placeholder-first-name = 三
+xrm-placeholder-last-name = 张
+xrm-placeholder-phone = +86 138 0013 8000
+xrm-placeholder-company-name = 公司名称
+xrm-placeholder-job-title = CEO、经理等
+xrm-placeholder-amount = 0.00
+xrm-placeholder-lead-lost-reason = 该线索变冷的原因
+xrm-placeholder-lead-notes = 关于此线索的其他信息...
+xrm-placeholder-website = https://
+
+# semantic i18n key (#2542)
+xrm-placeholder-search-contacts = 搜索联系人...
+
+# Chat header / app chrome (#2542)
+xrm-lost-reason-title = 这笔交易为何流失？
+
+# -----------------------------------------------------------------------------
+# #2328 — loading / empty / error state copy
+# -----------------------------------------------------------------------------
+xrm-opps-empty-title = 还没有销售机会
+xrm-opps-empty-desc = 销售机会跟踪一笔可能的销售，从首次接触到成交。
+xrm-opps-empty-action = 创建销售机会
+xrm-deals-empty-title = 还没有交易
+xrm-deals-empty-desc = 各个阶段的交易都会连同金额和负责人显示在这里。
+xrm-deals-empty-action = 添加交易
+xrm-accounts-empty-title = 还没有客户公司
+xrm-accounts-empty-desc = 客户公司是您的销售对象，联系人和交易都归属于它。
+xrm-accounts-empty-action = 添加客户公司
+xrm-contacts-empty-title = 还没有联系人
+xrm-contacts-empty-desc = 您交流的人都在这里：姓名、电子邮件、电话及其所属客户公司。
+xrm-contacts-empty-action = 添加联系人
+xrm-campaigns-empty-title = 还没有营销活动
+xrm-campaigns-empty-desc = 营销活动汇总为销售漏斗带来潜在客户的外联动作。
+xrm-campaigns-empty-action = 创建营销活动
+
+# -----------------------------------------------------------------------------
+# #2328 — audit drawer + campaign metrics state copy
+# -----------------------------------------------------------------------------
+xrm-audit-empty = 暂无审计记录
+xrm-audit-unavailable = 审计不可用（{ $status }）
+xrm-campaign-metrics-sent = 已发送 { $sent } · 已送达 { $delivered } · 已打开 { $opened } · 已点击 { $clicked }
+xrm-revenue-detail = Replies: { $reply } · Unsubscribes: { $unsubscribe } · Bounces: { $bounce } · Complaints: { $complaint } · Skips: { $skip }
+xrm-revenue-influenced = Influenced deals: { $deals } · won: { $won }
+xrm-revenue-unattributed = Unattributed touches: { $count }
+xrm-revenue-unavailable = Revenue attribution is unavailable.
+xrm-revenue-note-unattributed = Some touches could not be attributed to a campaign.
+xrm-revenue-note-unknown = Some events use an unrecognised type.
+xrm-revenue-note-incomplete-money = Revenue is omitted because deal values are incomplete or mixed.
+xrm-revenue-note-no-cohort = Conversion rate is unavailable without a deal cohort.
+xrm-revenue-note-roi = ROI is not reported because campaign budget is not reconciled.
+
+# #3071 — deal attachments.
+xrm-attachments = 附件
+xrm-attachment-add = 添加文件
+xrm-attachment-empty = 暂无附件
+xrm-attachment-delete = 删除附件
+
+# #3077 — quote raised from a deal.
+xrm-quote-new = 新报价
+xrm-quote-from-deal = 交易
+xrm-quote-no-deal = 无交易
+xrm-order-new = 新订单
+xrm-order-create-failed = 无法创建文档。
+
+# -----------------------------------------------------------------------------
+# #3317 — typed XRM custom fields
+# -----------------------------------------------------------------------------
+xrm-custom-fields = 自定义字段
+xrm-custom-fields-hint = 与此记录一起保存的类型化附加字段；未知的旧版键将保留。
+xrm-cf-kind = 类型
+xrm-cf-stage-focus = 阶段重点
+xrm-cf-sector-focus = 行业重点
+xrm-cf-cheque-min = 支票下限
+xrm-cf-cheque-max = 支票上限
+xrm-cf-email-role = 电子邮件角色
+xrm-cf-deadline = 截止日期
+xrm-cf-do-not-contact = 请勿联系
+xrm-cf-legacy-source = 旧版来源
+xrm-cf-opt-client = 客户
+xrm-cf-opt-prospect = 潜在客户
+xrm-cf-opt-partner = 合作伙伴
+xrm-cf-opt-vendor = 供应商
+xrm-cf-opt-other = 其他
+xrm-cf-opt-work = 工作
+xrm-cf-opt-personal = 个人
+xrm-cf-opt-billing = 账单
+xrm-cf-choose = 选择…
+xrm-cf-error-number = 请输入有效数字。
+xrm-cf-error-date = 请输入有效日期（YYYY-MM-DD）。
+xrm-cf-error-select = 请选择列出的选项之一。
+xrm-cf-error-text = 请输入有效值。
+xrm-cf-error-boolean = 请输入 true 或 false。
+xrm-cf-error-too-long = 值太长。
+xrm-cf-error-invalid = 无效值。

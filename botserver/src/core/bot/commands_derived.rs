@@ -3,7 +3,7 @@
 //! In addition to the curated commands in `commands.rs`, every registered REST
 //! endpoint from `endpoint_inventory::all_routes()` is turned into an executable
 //! command on the fly — the VBA-style "drive any app" model. Derived commands
-//! follow the naming convention `<app>.<noun>.<verb>` (e.g. `crm.contacts.create`,
+//! follow the naming convention `<app>.<noun>.<verb>` (e.g. `xrm.contacts.create`,
 //! `tickets.resolve`, `products.items.list`) and are executed through the
 //! generic `api.exec` loopback executor (see `core/bot/api_exec.rs`), which mints
 //! a user-scoped JWT and calls the endpoint on the running server.
@@ -144,8 +144,8 @@ mod tests {
     #[test]
     fn test_app_for_endpoint() {
         assert_eq!(
-            app_for_endpoint("/api/crm/contacts"),
-            Some("crm".to_string())
+            app_for_endpoint("/api/xrm/contacts"),
+            Some("xrm".to_string())
         );
         assert_eq!(
             app_for_endpoint("/api/files/list"),
@@ -165,8 +165,8 @@ mod tests {
     #[test]
     fn test_command_name() {
         assert_eq!(
-            command_name_for("crm", "GET", "/api/crm/contacts/:id"),
-            "crm.contacts_item.list"
+            command_name_for("xrm", "GET", "/api/xrm/contacts/:id"),
+            "xrm.contacts_item.list"
         );
         assert_eq!(
             command_name_for("tickets", "PUT", "/api/tickets/:id/status"),

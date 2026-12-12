@@ -11,19 +11,19 @@ pub fn subject_sql(kind: LinkKind) -> Option<&'static str> {
         LinkKind::Contact => {
             "SELECT COALESCE(NULLIF(TRIM(COALESCE(first_name, '') || ' ' || COALESCE(last_name, '')), ''), email, 'contact') AS title, \
              org_id, owner_id, 'organization' AS visibility \
-             FROM crm_contacts WHERE id = $1 LIMIT 1"
+             FROM xrm_contacts WHERE id = $1 LIMIT 1"
         }
         LinkKind::Deal => {
             "SELECT name AS title, org_id, owner_id, 'organization' AS visibility \
-             FROM crm_opportunities WHERE id = $1 LIMIT 1"
+             FROM xrm_opportunities WHERE id = $1 LIMIT 1"
         }
         LinkKind::Lead => {
             "SELECT title, org_id, owner_id, 'organization' AS visibility \
-             FROM crm_leads WHERE id = $1 LIMIT 1"
+             FROM xrm_leads WHERE id = $1 LIMIT 1"
         }
         LinkKind::Account => {
             "SELECT name AS title, org_id, owner_id, 'organization' AS visibility \
-             FROM crm_accounts WHERE id = $1 LIMIT 1"
+             FROM xrm_accounts WHERE id = $1 LIMIT 1"
         }
         LinkKind::Person => {
             "SELECT COALESCE(NULLIF(TRIM(COALESCE(first_name, '') || ' ' || COALESCE(last_name, '')), ''), email, 'person') AS title, \
@@ -79,13 +79,13 @@ pub fn relation_queries(kind: LinkKind) -> &'static [(LinkKind, &'static str, &'
             (
                 LinkKind::Deal,
                 "deal",
-                "SELECT id, name AS title FROM crm_opportunities \
+                "SELECT id, name AS title FROM xrm_opportunities \
                  WHERE contact_id = $1 AND org_id = $2 ORDER BY updated_at DESC LIMIT 12",
             ),
             (
                 LinkKind::Lead,
                 "lead",
-                "SELECT id, title FROM crm_leads \
+                "SELECT id, title FROM xrm_leads \
                  WHERE contact_id = $1 AND org_id = $2 ORDER BY updated_at DESC LIMIT 12",
             ),
             (
@@ -100,14 +100,14 @@ pub fn relation_queries(kind: LinkKind) -> &'static [(LinkKind, &'static str, &'
                 LinkKind::Contact,
                 "contact",
                 "SELECT c.id, COALESCE(NULLIF(TRIM(COALESCE(c.first_name, '') || ' ' || COALESCE(c.last_name, '')), ''), c.email, 'contact') AS title \
-                 FROM crm_contacts c \
-                 WHERE c.id = (SELECT contact_id FROM crm_opportunities WHERE id = $1 AND org_id = $2) LIMIT 1",
+                 FROM xrm_contacts c \
+                 WHERE c.id = (SELECT contact_id FROM xrm_opportunities WHERE id = $1 AND org_id = $2) LIMIT 1",
             ),
             (
                 LinkKind::Account,
                 "account",
-                "SELECT a.id, a.name AS title FROM crm_accounts a \
-                 WHERE a.id = (SELECT account_id FROM crm_opportunities WHERE id = $1 AND org_id = $2) LIMIT 1",
+                "SELECT a.id, a.name AS title FROM xrm_accounts a \
+                 WHERE a.id = (SELECT account_id FROM xrm_opportunities WHERE id = $1 AND org_id = $2) LIMIT 1",
             ),
         ],
         LinkKind::Ticket => &[
@@ -115,7 +115,7 @@ pub fn relation_queries(kind: LinkKind) -> &'static [(LinkKind, &'static str, &'
                 LinkKind::Contact,
                 "requester",
                 "SELECT c.id, COALESCE(NULLIF(TRIM(COALESCE(c.first_name, '') || ' ' || COALESCE(c.last_name, '')), ''), c.email, 'contact') AS title \
-                 FROM crm_contacts c \
+                 FROM xrm_contacts c \
                  WHERE c.id = (SELECT requester_id FROM support_tickets WHERE id = $1 AND org_id = $2) LIMIT 1",
             ),
             (
@@ -143,7 +143,7 @@ pub fn relation_queries(kind: LinkKind) -> &'static [(LinkKind, &'static str, &'
             LinkKind::Contact,
             "attendee",
             "SELECT DISTINCT c.id, COALESCE(NULLIF(TRIM(COALESCE(c.first_name, '') || ' ' || COALESCE(c.last_name, '')), ''), c.email, 'contact') AS title \
-             FROM crm_contacts c JOIN calendar_event_attendees a ON LOWER(a.email) = LOWER(c.email) \
+             FROM xrm_contacts c JOIN calendar_event_attendees a ON LOWER(a.email) = LOWER(c.email) \
              WHERE a.event_id = $1 AND c.org_id = $2 LIMIT 12",
         )],
         LinkKind::Project => &[(

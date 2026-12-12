@@ -6,7 +6,7 @@ let currentFilter = 'all';
 
 function filterTemplates(view, btn) {
     currentFilter = view;
-    document.querySelectorAll('.crm-tab').forEach(function(t) { t.classList.remove('active'); });
+    document.querySelectorAll('.xrm-tab').forEach(function(t) { t.classList.remove('active'); });
     if (btn) btn.classList.add('active');
     renderTemplates();
 }
@@ -141,7 +141,7 @@ async function saveTemplate(e) {
         body: document.getElementById('tpl-form-body').value,
         ai_prompt: document.getElementById('tpl-form-ai').value
     };
-    var url = id ? '/api/crm/templates/' + id : '/api/crm/templates';
+    var url = id ? '/api/xrm/templates/' + id : '/api/xrm/templates';
     var method = id ? 'PUT' : 'POST';
     try {
         var resp = await fetch(url, {
@@ -162,7 +162,7 @@ function deleteTemplate(id) {
 
 async function deleteTemplateConfirmed(id) {
     try {
-        await fetch('/api/crm/templates/' + id, { method: 'DELETE' });
+        await fetch('/api/xrm/templates/' + id, { method: 'DELETE' });
         allTemplates = allTemplates.filter(function(t) { return t.id !== id; });
         renderTemplates();
     } catch (e) { console.error('deleteTemplate:', e); }
@@ -172,7 +172,7 @@ async function duplicateTemplate(id) {
     var tpl = allTemplates.find(function(t) { return t.id === id; });
     if (!tpl) return;
     try {
-        await fetch('/api/crm/templates', {
+        await fetch('/api/xrm/templates', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ name: tpl.name + ' (Copy)', channel: tpl.channel, subject: tpl.subject, body: tpl.body, ai_prompt: tpl.ai_prompt })
@@ -201,7 +201,7 @@ function importTemplates() {
             try {
                 var templates = JSON.parse(ev.target.result);
                 for (var i = 0; i < templates.length; i++) {
-                    await fetch('/api/crm/templates', {
+                    await fetch('/api/xrm/templates', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify(templates[i])
@@ -217,7 +217,7 @@ function importTemplates() {
 
 async function loadTemplates() {
     try {
-        var resp = await fetch('/api/crm/templates');
+        var resp = await fetch('/api/xrm/templates');
         if (resp.ok) {
             allTemplates = await resp.json();
             if (!Array.isArray(allTemplates)) allTemplates = [];

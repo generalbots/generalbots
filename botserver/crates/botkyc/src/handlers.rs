@@ -2,7 +2,7 @@
 //!
 //! A terminal status (approved / rejected / expired) is a compliance decision,
 //! so it needs an explicit confirmation and is appended to the decision trail
-//! (`identity_kyc_decisions`) and to the linked contact's CRM timeline (#3080).
+//! (`identity_kyc_decisions`) and to the linked contact's XRM timeline (#3080).
 
 use axum::extract::{Json, Path};
 use axum::http::{HeaderMap, StatusCode};

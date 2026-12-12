@@ -1,0 +1,262 @@
+
+.pipeline-title {
+    font-size: var(--id-text-sm);
+    font-weight: 600;
+    color: var(--text, var(--id-ink));
+}
+
+.pipeline-count {
+    padding: 2px 8px;
+    background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 10%, transparent));
+    border-radius: var(--id-radius-control);
+    font-size: var(--text-2xs);
+    font-weight: 500;
+    color: var(--text-secondary, var(--id-muted));
+}
+
+.pipeline-cards {
+    flex: 1;
+    padding: 12px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.pipeline-cards.drag-over {
+    background: color-mix(in srgb, var(--id-accent) 5%, transparent);
+}
+
+/* Drag feedback (#1298) */
+.pipeline-card.dragging,
+.deal-card.dragging {
+    opacity: 0.45;
+    border-style: dashed;
+}
+
+/* #3067 — `.deal-card` is the board contract added by xrm-pipeline.js on top
+   of the server `.pipeline-card` fragment; both names share the card skin. */
+.pipeline-card,
+.deal-card {
+    padding: 12px;
+    background: var(--bg, var(--id-paper));
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    cursor: grab;
+    transition: all 0.15s ease;
+}
+
+.pipeline-card:hover,
+.deal-card:hover {
+    border-color: var(--id-accent);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px var(--id-overlay);
+}
+
+.pipeline-card:active,
+.deal-card:active {
+    cursor: grabbing;
+}
+
+/* Server card body (/api/xrm/pipeline?stage=): title, amount and contact. */
+.lead-title,
+.deal-title {
+    font-size: var(--id-text-sm);
+    font-weight: 600;
+    color: var(--text, var(--id-ink));
+}
+
+.lead-value,
+.deal-amount {
+    font-size: var(--text-2xs);
+    font-weight: 600;
+    color: var(--id-accent-text);
+}
+
+.lead-probability {
+    font-size: var(--text-2xs);
+    color: var(--text-secondary, var(--id-muted));
+}
+
+.lead-contact,
+.deal-contact {
+    font-size: var(--text-2xs);
+    color: var(--text-secondary, var(--id-muted));
+}
+
+/* The contact is the card's link: the whole card opens the record panel. */
+.deal-card:hover .deal-contact {
+    color: var(--id-accent-text);
+    text-decoration: underline;
+}
+
+.pipeline-card-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 8px;
+}
+
+.pipeline-card-title {
+    font-size: var(--id-text-sm);
+    font-weight: 600;
+    color: var(--text, var(--id-ink));
+    margin: 0;
+}
+
+.pipeline-card-value {
+    font-size: var(--text-2xs);
+    font-weight: 600;
+    color: var(--id-accent-text);
+}
+
+.pipeline-card-company {
+    font-size: var(--text-2xs);
+    color: var(--text-secondary, var(--id-muted));
+    margin-bottom: 8px;
+}
+
+.pipeline-card-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: var(--text-2xs);
+    color: var(--text-secondary, var(--id-muted));
+}
+
+.pipeline-card-owner {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.pipeline-card-owner-avatar {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--id-accent);
+    color: var(--bg);
+    font-size: var(--text-2xs);
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.pipeline-card-date {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.pipeline-card-date.overdue {
+    color: var(--error, var(--id-danger-text));
+}
+
+/* Add button in pipeline */
+.pipeline-add {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 12px;
+    margin: 12px;
+    background: transparent;
+    border: 1px dashed var(--border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    color: var(--text-secondary, var(--id-muted));
+    font-size: var(--text-2xs);
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.pipeline-add:hover {
+    border-color: var(--id-accent);
+    color: var(--id-accent-text);
+    background: color-mix(in srgb, var(--id-accent) 5%, transparent);
+}
+
+/* Pipeline Summary */
+.pipeline-summary {
+    display: flex;
+    gap: 16px;
+    padding: 16px 24px;
+    border-top: 1px solid var(--border, var(--id-line));
+    background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 2%, transparent));
+}
+
+.summary-card {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px 16px;
+    background: var(--bg, var(--id-paper));
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    min-width: 150px;
+}
+
+.summary-label {
+    font-size: var(--text-2xs);
+    color: var(--text-secondary, var(--id-muted));
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.summary-value {
+    font-size: var(--id-text-xl);
+    font-weight: 700;
+    color: var(--text, var(--id-ink));
+}
+
+.summary-value.success {
+    color: var(--success, var(--id-success-text));
+}
+
+/* Table Styles (List Views) */
+.xrm-list-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border, var(--id-line));
+}
+
+.list-filters select {
+    padding: 8px 12px;
+    background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    color: var(--text, var(--id-ink));
+    font-size: var(--id-text-xs);
+    cursor: pointer;
+}
+
+.xrm-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.xrm-table th,
+.xrm-table td {
+    padding: 12px 16px;
+    text-align: left;
+    border-bottom: 1px solid var(--border, var(--id-line));
+}
+
+.xrm-table th {
+    font-size: var(--text-2xs);
+    font-weight: 600;
+    color: var(--text-secondary, var(--id-muted));
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 2%, transparent));
+    position: sticky;
+    top: 0;
+}
+
+.xrm-table td {
+    font-size: var(--id-text-xs);
+    color: var(--text, var(--id-ink));
+}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:0.01ms!important;animation-iteration-count:1!important;transition-duration:0.01ms!important;scroll-behavior:auto!important}}

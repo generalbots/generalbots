@@ -16,7 +16,7 @@ use crate::compliance::{
     unsubscribe_headers, MarketingChannel, UnsubscribeClaims,
 };
 use crate::schema::{
-    crm_contacts, email_tracking, marketing_campaigns, marketing_contacts, marketing_recipients,
+    xrm_contacts, email_tracking, marketing_campaigns, marketing_contacts, marketing_recipients,
 };
 use crate::segment::SUPPRESSED_STATUSES;
 use crate::state::AppState;
@@ -168,14 +168,14 @@ pub(crate) fn direct_gate_inputs(
         None => None,
     };
 
-    // A CRM opt-out suppresses delivery even when a stale contact row says
+    // A XRM opt-out suppresses delivery even when a stale contact row says
     // opted in (#2536, #2885).
-    let crm_opted_out = crm_contacts::table
-        .filter(crm_contacts::branch_id.eq(branch_id))
-        .filter(crm_contacts::status.eq_any(SUPPRESSED_STATUSES.to_vec()))
-        .select((crm_contacts::email, crm_contacts::phone))
+    let xrm_opted_out = xrm_contacts::table
+        .filter(xrm_contacts::branch_id.eq(branch_id))
+        .filter(xrm_contacts::status.eq_any(SUPPRESSED_STATUSES.to_vec()))
+        .select((xrm_contacts::email, xrm_contacts::phone))
         .load::<(Option<String>, Option<String>)>(conn)
-        .map_err(|e| format!("CRM suppression query: {e}"))?
+        .map_err(|e| format!("XRM suppression query: {e}"))?
         .iter()
         .any(|(email, phone)| {
             [email.as_deref(), phone.as_deref()]
@@ -185,7 +185,7 @@ pub(crate) fn direct_gate_inputs(
         });
 
     let (subscribed, metadata) = contact.map(|(_, s, m)| (s, m)).unwrap_or((None, None));
-    let subscribed = if crm_opted_out { Some(false) } else { subscribed };
+    let subscribed = if xrm_opted_out { Some(false) } else { subscribed };
     Ok((recipient_status, subscribed, metadata))
 }
 

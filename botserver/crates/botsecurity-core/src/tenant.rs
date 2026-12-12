@@ -138,7 +138,7 @@ pub fn email_from_claims(headers: &HeaderMap) -> Option<String> {
 
 /// Resolves the user's workspace branch from their org membership binding
 /// (users → user_organizations → branches) when no server-minted claim and no
-/// CRM contact row are available. Returns `None` when the user has no verified
+/// XRM contact row are available. Returns `None` when the user has no verified
 /// binding — callers then fall back to their crate-level default context.
 pub fn branch_from_user_binding(
     conn: &mut diesel::PgConnection,

@@ -2,11 +2,11 @@
     <div class="reports-tabs">
         <button
             class="report-tab active"
-            data-tab="crm"
-            onclick="switchReportTab('crm')"
+            data-tab="xrm"
+            onclick="switchReportTab('xrm')"
         >
             <span class="tab-icon" aria-hidden="true" data-icon="user" data-icon-size="18"></span>
-            <span data-i18n="crm-title">CRM</span>
+            <span data-i18n="xrm-title">XRM</span>
         </button>
         <button
             class="report-tab"
@@ -27,7 +27,7 @@
     </div>
 
     <div class="report-panels">
-        <div hx-get="/suite/analytics/partials/reports-crm.html" hx-trigger="load" hx-swap="outerHTML"></div>
+        <div hx-get="/suite/analytics/partials/reports-xrm.html" hx-trigger="load" hx-swap="outerHTML"></div>
         <div hx-get="/suite/analytics/partials/reports-billing.html" hx-trigger="load" hx-swap="outerHTML"></div>
         <div hx-get="/suite/analytics/partials/reports-support.html" hx-trigger="load" hx-swap="outerHTML"></div>
     </div>

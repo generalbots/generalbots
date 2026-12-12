@@ -29,7 +29,7 @@ pub fn seed(conn: &mut diesel::PgConnection) -> Result<(), String> {
 
     let domains: Vec<SeedDomain> = vec![
         ("people", seed_people),
-        ("crm", seed_crm),
+        ("xrm", seed_crm),
         ("tickets", seed_tickets),
         ("billing", seed_billing),
         ("tasks", seed_tasks),

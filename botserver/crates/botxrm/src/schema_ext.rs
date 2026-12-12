@@ -1,0 +1,11 @@
+//! #1441 — diesel definitions this crate needs but that do not belong in
+//! `schema.rs`: the `users` identity table, referenced by the XRM owner
+//! columns (`xrm_deals.owner_id`, `xrm_contacts.owner_id`) so grid fragments
+//! can render an owner label instead of a bare UUID.
+//!
+//! `schema.rs` is already at the 450-line budget ceiling, so this lives in its
+//! own module. Columns mirror `6.5.15.1-consolidated`
+//! (`CREATE TABLE users`); XRM only ever reads `id`/`email` here — writes stay
+//! with the auth crate.
+
+pub use botschema::users;

@@ -3,7 +3,7 @@
 //! A visitor submits a form to the suite endpoint (the published document
 //! itself stays sandboxed by [`crate::csp::WEBA_CSP`]). We validate the payload,
 //! rate-limit it, store it in the durable branch snapshot with one submission
-//! per e-mail, and hand it to the existing CRM lead-form service which creates
+//! per e-mail, and hand it to the existing XRM lead-form service which creates
 //! or updates the contact and the lead with source `site:{slug}`.
 
 use super::persistence::FormSubmission;
@@ -75,7 +75,7 @@ pub fn validate(request: &FormSubmitRequest) -> Option<&'static str> {
     None
 }
 
-/// Case-insensitive e-mail key used for dedupe and CRM lookup.
+/// Case-insensitive e-mail key used for dedupe and XRM lookup.
 #[must_use]
 pub fn normalize_email(email: &str) -> String {
     email.trim().to_lowercase()
@@ -180,8 +180,8 @@ fn site_lead_exists(
     }
     let source = format!("site:{slug}");
     diesel::sql_query(
-        "SELECT 1 AS present FROM crm_deals d \
-         JOIN crm_contacts c ON c.id = d.contact_id \
+        "SELECT 1 AS present FROM xrm_deals d \
+         JOIN xrm_contacts c ON c.id = d.contact_id \
          WHERE d.branch_id = $1 AND d.source = $2 AND c.email ILIKE $3 LIMIT 1",
     )
     .bind::<diesel::sql_types::Uuid, _>(branch)
@@ -206,12 +206,12 @@ fn field(fields: &HashMap<String, String>, name: &str) -> Option<String> {
         .map(|(_, value)| value.clone())
 }
 
-/// Creates or updates the CRM contact and lead through the existing CRM
+/// Creates or updates the XRM contact and lead through the existing XRM
 /// lead-form handler. `source` is always `site:{slug}`.
 ///
 /// `site_branch` is the server-resolved tenant that owns the site/form (#2888).
 /// It is validated again here so a caller can never smuggle a nil branch into
-/// the CRM write, and it is passed explicitly to the scoped lead handler — no
+/// the XRM write, and it is passed explicitly to the scoped lead handler — no
 /// client-supplied org and no "default bot" fallback is consulted.
 pub async fn sync_crm(
     site_branch: Uuid,
@@ -227,7 +227,7 @@ pub async fn sync_crm(
     {
         // #3078 — a second process (or a lost in-memory claim) must not create
         // a duplicate lead for the same site + e-mail. The stored snapshot's
-        // `crm_synced` flag covers the common case; this durable lookup keeps
+        // `xrm_synced` flag covers the common case; this durable lookup keeps
         // the double-submit claim true across restarts.
         let mut conn = pool
             .get()
@@ -240,18 +240,18 @@ pub async fn sync_crm(
             return Ok(());
         }
     }
-    let bot_lookup: botcontacts::GetDefaultBotFn =
+    let bot_lookup: botxrm::GetDefaultBotFn =
         std::sync::Arc::new(move |conn: &mut diesel::PgConnection| {
             default_bot_in_branch(conn, branch)
         });
-    let state = botcontacts::CrateState::new(
+    let state = botxrm::CrateState::new(
         (*pool).clone(),
         bot_lookup,
         std::sync::Arc::new(contact_change),
         std::sync::Arc::new(deal_stage_change),
     );
     let source = format!("site:{slug}");
-    let lead = botcontacts::requests::CreateLeadForm {
+    let lead = botxrm::requests::CreateLeadForm {
         title: Some(slug.to_string()),
         first_name: submission.name.clone(),
         last_name: field(&submission.fields, "last_name"),
@@ -266,7 +266,7 @@ pub async fn sync_crm(
         lost_reason: None,
         custom_fields: None,
     };
-    match botcontacts::handlers::deals::create_lead_form_for_site(
+    match botxrm::handlers::deals::create_lead_form_for_site(
         branch,
         std::sync::Arc::new(state),
         axum::http::HeaderMap::new(),
@@ -275,7 +275,7 @@ pub async fn sync_crm(
     .await
     {
         Ok(_) => Ok(()),
-        Err((status, detail)) => Err(format!("CRM status {} detail {detail}", status.as_u16())),
+        Err((status, detail)) => Err(format!("XRM status {} detail {detail}", status.as_u16())),
     }
 }
 
@@ -305,7 +305,7 @@ pub fn upsert_submission(
             campaign_id: campaign
                 .map(str::to_string)
                 .or_else(|| previous.campaign_id.clone()),
-            crm_synced: previous.crm_synced,
+            xrm_synced: previous.xrm_synced,
             branch_id: previous.branch_id,
             attributed: previous.attributed,
             attribution_error: previous.attribution_error.clone(),
@@ -322,7 +322,7 @@ pub fn upsert_submission(
             fields: request.fields.clone(),
             source,
             campaign_id: campaign.map(str::to_string),
-            crm_synced: false,
+            xrm_synced: false,
             branch_id: Uuid::nil(),
             attributed: false,
             attribution_error: None,
@@ -390,7 +390,7 @@ mod tests {
             None,
         );
         assert_eq!(resubmit.campaign_id.as_deref(), Some("spring-promo"));
-        assert!(!resubmit.crm_synced);
+        assert!(!resubmit.xrm_synced);
     }
 
     #[test]

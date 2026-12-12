@@ -155,7 +155,7 @@ mod tests {
         let req = PendingRequest {
             request_id: Uuid::new_v4().to_string(),
             user_id: Uuid::nil(),
-            app_id: "crm".to_string(),
+            app_id: "xrm".to_string(),
             action_class: "payment".to_string(),
             detail: serde_json::json!({ "amount": "R$ 10,00", "note": "<b>" }),
             thread_id: None,

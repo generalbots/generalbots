@@ -1,4 +1,4 @@
-//! Email/CRM integration endpoints.
+//! Email/XRM integration endpoints.
 //!
 //! #2856 — the feature-flags endpoint used to accept the tenant org id from
 //! the URL path and query `feature_flags` with it, so any authenticated user
@@ -55,11 +55,11 @@ pub async fn get_feature_flags(
     .load(&mut conn)
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
-    let crm_enabled = flags.iter().any(|f| f.feature == "crm" && f.enabled);
+    let xrm_enabled = flags.iter().any(|f| f.feature == "xrm" && f.enabled);
     let campaigns_enabled = flags.iter().any(|f| f.feature == "campaigns" && f.enabled);
 
     Ok(Json(FeatureFlags {
-        crm_enabled,
+        xrm_enabled,
         campaigns_enabled,
     }))
 }
@@ -96,7 +96,7 @@ pub async fn extract_lead_from_email(
     }))
 }
 
-pub async fn get_crm_context_by_email(
+pub async fn get_xrm_context_by_email(
     State(state): State<Arc<AppState>>,
     Path(email): Path<String>,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
@@ -109,7 +109,7 @@ pub async fn get_crm_context_by_email(
     }
 
     let contact: Option<ContactJsonRow> = diesel::sql_query(
-        "SELECT row_to_json(c.*) as row_to_json FROM crm_contacts c WHERE c.email = $1"
+        "SELECT row_to_json(c.*) as row_to_json FROM xrm_contacts c WHERE c.email = $1"
     )
     .bind::<diesel::sql_types::Text, _>(&email)
     .get_result(&mut conn)
@@ -126,12 +126,12 @@ pub async fn get_crm_context_by_email(
 
 pub async fn link_email_to_crm(
     State(state): State<Arc<AppState>>,
-    Json(link): Json<EmailCrmLink>,
+    Json(link): Json<EmailXrmLink>,
 ) -> Result<StatusCode, StatusCode> {
     let mut conn = state.pool.get().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
     diesel::sql_query(
-        "INSERT INTO email_crm_links (email_id, contact_id, opportunity_id) VALUES ($1, $2, $3)"
+        "INSERT INTO email_xrm_links (email_id, contact_id, opportunity_id) VALUES ($1, $2, $3)"
     )
     .bind::<diesel::sql_types::Uuid, _>(link.email_id)
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(link.contact_id)

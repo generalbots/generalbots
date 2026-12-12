@@ -101,7 +101,7 @@ pub async fn handle_products_pricelists(
     // (nil) branch scope, mirroring campaigns and the seeded global catalog.
     #[cfg(feature = "contacts")]
     let branch_id =
-        botcontacts::scope::branch_from_jwt_pool(&headers, &state.conn).unwrap_or(Uuid::nil());
+        botxrm::scope::branch_from_jwt_pool(&headers, &state.conn).unwrap_or(Uuid::nil());
     #[cfg(not(feature = "contacts"))]
     let branch_id = {
         std::hint::black_box(&headers);
@@ -168,7 +168,7 @@ pub async fn handle_contacts_search(
 
     #[cfg(feature = "contacts")]
     let branch_id =
-        botcontacts::scope::branch_from_jwt_pool(&headers, &state.conn).unwrap_or(Uuid::nil());
+        botxrm::scope::branch_from_jwt_pool(&headers, &state.conn).unwrap_or(Uuid::nil());
     #[cfg(not(feature = "contacts"))]
     let branch_id = {
         std::hint::black_box(&headers);
@@ -205,7 +205,7 @@ pub async fn handle_contacts_search(
     let pattern = format!("%{q}%");
     let rows: Vec<ContactRow> = if q.is_empty() {
         diesel::sql_query(
-            "SELECT id, first_name, last_name, email FROM crm_contacts \
+            "SELECT id, first_name, last_name, email FROM xrm_contacts \
              WHERE branch_id = $1 ORDER BY first_name ASC, last_name ASC LIMIT 20",
         )
         .bind::<diesel::sql_types::Uuid, _>(branch_id)
@@ -218,7 +218,7 @@ pub async fn handle_contacts_search(
         })?
     } else {
         diesel::sql_query(
-            "SELECT id, first_name, last_name, email FROM crm_contacts \
+            "SELECT id, first_name, last_name, email FROM xrm_contacts \
              WHERE branch_id = $1 \
                AND (LOWER(first_name) LIKE LOWER($2) \
                     OR LOWER(last_name) LIKE LOWER($2) \

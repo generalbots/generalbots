@@ -22,7 +22,7 @@ pub type DeliveryFn = Arc<dyn Fn(&str, &str, &str, &str) -> Result<(), String> +
 pub type ToolFn =
     Arc<dyn Fn(&str, &serde_json::Value) -> Result<serde_json::Value, String> + Send + Sync>;
 
-/// Resolves the notification e-mail of a schedule owner (CRM lookup wired by
+/// Resolves the notification e-mail of a schedule owner (XRM lookup wired by
 /// the integrator). `None` means the owner has no reachable address.
 pub type OwnerEmailResolver = Arc<dyn Fn(Uuid) -> Option<String> + Send + Sync>;
 

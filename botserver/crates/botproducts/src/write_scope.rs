@@ -22,7 +22,7 @@ use super::*;
 ///
 /// The server-minted `branch_id` claim is authoritative and needs no database
 /// round-trip, so it is read first; only tokens without that claim (opaque
-/// suite sessions) are resolved through the session cache / CRM lookup.
+/// suite sessions) are resolved through the session cache / XRM lookup.
 pub(crate) fn verified_branch(headers: &HeaderMap, pool: &DbPool) -> Option<Uuid> {
     crate::scope::branch_from_claim(headers)
         .or_else(|| crate::scope::branch_from_jwt_pool(headers, pool))

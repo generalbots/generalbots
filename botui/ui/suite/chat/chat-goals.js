@@ -6,7 +6,7 @@
  * A chat message is an activity of kind `message`; only a message the server
  * has persisted has an addressable id, so the action is added to bubbles whose
  * `data-message-id` is a UUID. The picker itself is `window.GBGoalPicker`
- * (shared with CRM, tickets, tasks, calendar and mail) and writes the same
+ * (shared with XRM, tickets, tasks, calendar and mail) and writes the same
  * `entity_links` row, so the chip survives a reload and the Related panel sees
  * it too.
  *

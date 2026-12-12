@@ -4,7 +4,7 @@
 //! snapshot and `/render/{slug}` answered "Page not found", so a campaign could
 //! never point at a hotsite and no form could ever capture a lead. Every site
 //! now starts with an index page that posts to the public form endpoint, which
-//! is what the campaign link and the CRM lead path expect.
+//! is what the campaign link and the XRM lead path expect.
 
 use super::*;
 use crate::escape::escape_html;

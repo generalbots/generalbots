@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::campaigns::CrmCampaign;
+use crate::campaigns::XrmCampaign;
 use crate::metrics::{AggregateMetrics, ChannelBreakdown, TimeSeriesMetric};
 use crate::schema::{email_tracking, marketing_campaigns, marketing_recipients};
 use crate::state::AppState;
@@ -174,7 +174,7 @@ pub async fn get_aggregate_metrics(
         .get_result(&mut conn)
         .unwrap_or(0);
 
-    let campaigns: Vec<CrmCampaign> = marketing_campaigns::table
+    let campaigns: Vec<XrmCampaign> = marketing_campaigns::table
         .filter(marketing_campaigns::branch_id.eq(branch_id))
         .select(marketing_campaigns::all_columns)
         .load(&mut conn)

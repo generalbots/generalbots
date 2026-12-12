@@ -1,0 +1,97 @@
+<!-- Lead Form - XRM Partial -->
+<form class="xrm-form" id="xrm-record-form" data-entity="lead" data-mode="create">
+    <div class="xrm-form-header">
+        <h2 class="xrm-form-title" data-form-title data-i18n="xrm-new-lead">New Lead</h2>
+        <button type="button" class="xrm-form-close" onclick="closeXrmModal()" data-i18n-aria-label="action-close" data-i18n-title="action-close">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+        </button>
+    </div>
+
+    <input type="hidden" name="title" id="leadTitle" value="New Lead">
+    
+    <div class="xrm-form-row">
+        <div class="xrm-form-group">
+            <label class="xrm-form-label" data-i18n="xrm-first-name">First Name</label>
+            <input type="text" name="first_name" id="leadFirstName" class="xrm-form-input" data-i18n-placeholder="xrm-placeholder-first-name">
+        </div>
+        <div class="xrm-form-group">
+            <label class="xrm-form-label" data-i18n="xrm-last-name">Last Name</label>
+            <input type="text" name="last_name" id="leadLastName" class="xrm-form-input" data-i18n-placeholder="xrm-placeholder-last-name">
+        </div>
+    </div>
+
+    <div class="xrm-form-row">
+        <div class="xrm-form-group">
+            <label class="xrm-form-label" data-i18n="xrm-email">Email</label>
+            <input type="email" name="email" id="leadEmail" class="xrm-form-input" data-i18n-placeholder="xrm-placeholder-email">
+        </div>
+        <div class="xrm-form-group">
+            <label class="xrm-form-label" data-i18n="xrm-phone">Phone</label>
+            <input type="tel" name="phone" id="leadPhone" class="xrm-form-input" data-i18n-placeholder="xrm-placeholder-phone">
+        </div>
+    </div>
+
+    <div class="xrm-form-row">
+        <div class="xrm-form-group">
+            <label class="xrm-form-label" data-i18n="xrm-company">Company</label>
+            <input type="text" name="company" id="leadCompany" class="xrm-form-input" data-i18n-placeholder="xrm-placeholder-company-name">
+        </div>
+        <div class="xrm-form-group">
+            <label class="xrm-form-label" data-i18n="xrm-job-title">Job Title</label>
+            <input type="text" name="job_title" id="leadJobTitle" class="xrm-form-input" data-i18n-placeholder="xrm-placeholder-job-title">
+        </div>
+    </div>
+
+    <div class="xrm-form-row">
+        <div class="xrm-form-group">
+            <label class="xrm-form-label" data-i18n="xrm-source">Lead Source</label>
+            <select name="source" id="leadSource" class="xrm-form-select">
+                <option value="website" data-i18n="xrm-source-website">Website</option>
+                <option value="referral" data-i18n="xrm-source-referral">Referral</option>
+                <option value="linkedin" data-i18n="xrm-source-linkedin">LinkedIn</option>
+                <option value="email" data-i18n="xrm-source-email">Email Campaign</option>
+                <option value="event" data-i18n="xrm-source-event">Event/Conference</option>
+                <option value="cold-call" data-i18n="xrm-source-cold-call">Cold Call</option>
+                <option value="partner" data-i18n="xrm-source-partner">Partner</option>
+                <option value="other" data-i18n="xrm-source-other">Other</option>
+            </select>
+        </div>
+        <div class="xrm-form-group">
+            <label class="xrm-form-label" data-i18n="xrm-estimated-value">Estimated Value</label>
+            <input type="number" name="value" id="leadValue" class="xrm-form-input" data-i18n-placeholder="xrm-placeholder-amount" min="0" step="0.01">
+        </div>
+        <div class="xrm-form-group">
+            <label class="xrm-form-label" data-i18n="xrm-currency">Currency</label>
+            <select name="currency" id="leadCurrency" class="xrm-form-select">
+                <option value="USD" selected>USD $</option>
+                <option value="EUR">EUR €</option>
+                <option value="BRL">BRL R$</option>
+                <option value="GBP">GBP £</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="xrm-form-group">
+        <label class="xrm-form-label" data-i18n="xrm-lost-reason">Lost reason</label>
+        <input type="text" name="lost_reason" id="xrm-lost-reason" class="xrm-form-input" data-i18n-placeholder="xrm-placeholder-lead-lost-reason">
+    </div>
+
+    <div class="xrm-form-group">
+        <label class="xrm-form-label" data-i18n="xrm-notes">Notes</label>
+        <textarea name="description" id="leadDescription" class="xrm-form-textarea" rows="3" data-i18n-placeholder="xrm-placeholder-lead-notes"></textarea>
+    </div>
+
+    <div class="xrm-custom-fields" data-custom-fields>
+        <h3 class="xrm-custom-fields-title" data-i18n="xrm-custom-fields">Custom fields</h3>
+        <p class="xrm-custom-fields-hint" data-i18n="xrm-custom-fields-hint">Typed extra fields stored with this record; unknown legacy keys are preserved.</p>
+        <div class="xrm-custom-fields-grid" data-custom-fields-grid></div>
+    </div>
+
+    <div class="xrm-form-actions">
+        <button type="button" class="xrm-form-btn secondary" onclick="closeXrmModal()" data-i18n="common-cancel">Cancel</button>
+        <button type="submit" class="xrm-form-btn primary" data-i18n="xrm-create-lead">Create Lead</button>
+    </div>
+</form>

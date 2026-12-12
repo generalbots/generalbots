@@ -93,8 +93,8 @@ pub async fn create_voucher(
                 .and_then(|verified| verified.email)
         })
         .and_then(|user_email| {
-            use crate::schema_ext::crm_contacts::dsl::{crm_contacts, email, id};
-            crm_contacts
+            use crate::schema_ext::xrm_contacts::dsl::{xrm_contacts, email, id};
+            xrm_contacts
                 .filter(email.eq(&user_email))
                 .select(id)
                 .first::<Uuid>(&mut conn)
@@ -196,7 +196,7 @@ pub async fn redeem_voucher(
     let (scope_org_id, scope_branch_id) = redemption_scope(actual_org_id, user_branch_id)
         .ok_or_else(|| (StatusCode::UNAUTHORIZED, "Invalid redemption scope".to_string()))?;
 
-    // Get contact and organization details from crm_contacts. The address comes
+    // Get contact and organization details from xrm_contacts. The address comes
     // from the token's signed `email` claim — the same token the branch check
     // above verified — never from a decoded payload (GHSA-w75j class).
     let Some(verified_email) = headers
@@ -212,8 +212,8 @@ pub async fn redeem_voucher(
         return Err((StatusCode::UNAUTHORIZED, "Invalid claims".to_string()));
     };
     let (ctct_id, _, ctct_name, ctct_email) = {
-        use crate::schema_ext::crm_contacts::dsl::{
-            branch_id as c_branch_id, crm_contacts as cc_tbl, email as ce, first_name as cfn,
+        use crate::schema_ext::xrm_contacts::dsl::{
+            branch_id as c_branch_id, xrm_contacts as cc_tbl, email as ce, first_name as cfn,
             id as cid, last_name as cln,
         };
         let c: (Uuid, Uuid, Option<String>, Option<String>, Option<String>) = cc_tbl

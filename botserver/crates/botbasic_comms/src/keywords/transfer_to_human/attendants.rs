@@ -2,7 +2,7 @@
 //!
 //! The roster is the only switch: a bot that lists attendants can transfer,
 //! one that lists none answers `no_attendants`. The retired `config.csv`
-//! used to hold a `crm-enabled` opt-in, which no owner table row reserved and
+//! used to hold a `xrm-enabled` opt-in, which no owner table row reserved and
 //! no Settings screen could write — after #3240 it could only ever be false,
 //! so the read is gone with the file.
 

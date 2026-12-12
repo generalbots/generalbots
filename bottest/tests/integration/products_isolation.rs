@@ -1,7 +1,7 @@
 //! Cross-tenant HTTP isolation for the products catalogue (#1387/#1389).
 //!
 //! Extends the tenant-isolation suite (`tenant_isolation.rs`) and mirrors the
-//! CRM coverage (`crm_tenant_isolation.rs`) for `/api/products/items`:
+//! XRM coverage (`xrm_tenant_isolation.rs`) for `/api/products/items`:
 //!
 //! 1. A product UUID owned by tenant B is invisible to tenant A: GET by id,
 //!    PUT and DELETE all answer 404 — never the row, never a confirmation.
@@ -12,7 +12,7 @@
 //! Seeding / endpoint failures skip with a printed reason instead of failing
 //! the suite, so runs without a live server or database stay green.
 
-use super::crm_tenant_fixtures::{scoped_to, two_tenants};
+use super::xrm_tenant_fixtures::{scoped_to, two_tenants};
 use super::tenant_isolation::{get_test_server, test_client};
 use reqwest::{Client, StatusCode};
 

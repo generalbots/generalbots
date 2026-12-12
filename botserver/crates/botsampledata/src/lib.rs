@@ -5,7 +5,7 @@
 //! `WHERE NOT EXISTS`-style check so repeated runs never duplicate rows.
 //!
 //! What it creates:
-//!   * DB rows for every suite app (people, CRM, tickets, billing, calendar,
+//!   * DB rows for every suite app (people, XRM, tickets, billing, calendar,
 //!     research, compliance, goals, workspaces, social, campaigns, lists,
 //!     o365, drive) — always scoped to the dedicated sample tenant.
 //!   * The clothing-retailer launch pack (#3229): three focus objectives

@@ -4,7 +4,7 @@
 //! `users` carries no branch column: tenancy lives in `user_organizations`
 //! (users → orgs) and `branches` (orgs → branch). A task may therefore only be
 //! assigned to an active user whose org binding covers the task's branch — or
-//! whose email is a CRM contact inside that branch, which is how the suite
+//! whose email is a XRM contact inside that branch, which is how the suite
 //! resolves a signed-in person to a workspace.
 //!
 //! The decision itself is pure ([`classify`]) so the acceptance rule is
@@ -47,7 +47,7 @@ impl AssigneeRejection {
 /// * `task_org` — the org that owns the task's branch (`None` when the branch
 ///   row is absent, e.g. the desktop edition's nil branch).
 /// * `user_orgs` — the user's `user_organizations.org_id` bindings.
-/// * `contact_in_branch` — the user's email is a CRM contact in the task's
+/// * `contact_in_branch` — the user's email is a XRM contact in the task's
 ///   branch (the suite's own person → workspace binding).
 pub(crate) fn classify(
     user: Option<&UserCandidate>,
@@ -154,7 +154,7 @@ fn contact_in_branch(conn: &mut PgConnection, user_id: Uuid, branch_id: Uuid) ->
 
     diesel::sql_query(
         "SELECT EXISTS ( \
-           SELECT 1 FROM crm_contacts c \
+           SELECT 1 FROM xrm_contacts c \
            JOIN users u ON u.email = c.email \
            WHERE u.id = $1 AND c.branch_id = $2 \
          ) AS found",
@@ -219,7 +219,7 @@ mod tests {
 
     #[test]
     fn a_branch_contact_is_assignable_inside_its_branch() {
-        // Suite users are bound to a workspace through their CRM contact row,
+        // Suite users are bound to a workspace through their XRM contact row,
         // even when they carry no `user_organizations` entry at all.
         let user = Uuid::new_v4();
         assert_eq!(

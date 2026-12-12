@@ -12,7 +12,7 @@ use lettre::message::Mailbox;
 pub(super) struct SentSummary<'a> {
     /// `user_email_accounts.id` the message was composed from.
     pub account_id: Uuid,
-    /// Tracking id of this send (the pixel URL and the CRM id carry it).
+    /// Tracking id of this send (the pixel URL and the XRM id carry it).
     pub tracking_id: Uuid,
     /// The mailbox the message was signed by.
     pub from_email: &'a str,
@@ -34,7 +34,7 @@ pub(super) struct SentSummary<'a> {
     pub cc: &'a [Mailbox],
 }
 
-/// Write the tracking record, the CRM timeline entry and the local Sent copy.
+/// Write the tracking record, the XRM timeline entry and the local Sent copy.
 pub(super) async fn record(
     state: &Arc<AppState>,
     headers: &axum::http::HeaderMap,
@@ -72,34 +72,34 @@ pub(super) async fn record(
         }
     }
 
-    // #3083 — record the outbound send on the CRM timeline (best-effort).
+    // #3083 — record the outbound send on the XRM timeline (best-effort).
     {
         let pool = state.pool.clone();
         let headers = headers.clone();
-        let recipients = crate::crm_activity::recipient_addresses(
+        let recipients = crate::xrm_activity::recipient_addresses(
             &request.to,
             request.cc.as_deref(),
             request.bcc.as_deref(),
         );
         let subject = sent.subject.to_string();
         let from_email = sent.from_email.to_string();
-        let crm_message_id = sent.tracking_id.to_string();
+        let xrm_message_id = sent.tracking_id.to_string();
         if let Err(error) = tokio::task::spawn_blocking(move || {
-            crate::crm_activity::record_outbound(
+            crate::xrm_activity::record_outbound(
                 &pool,
                 &headers,
-                &crate::crm_activity::OutboundEmail {
+                &crate::xrm_activity::OutboundEmail {
                     from_email: &from_email,
                     recipients: &recipients,
                     subject: &subject,
-                    message_id: &crm_message_id,
+                    message_id: &xrm_message_id,
                 },
             );
         })
         .await
         {
             log::warn!(
-                "CRM activity task failed for message {}: {error}",
+                "XRM activity task failed for message {}: {error}",
                 sent.tracking_id
             );
         }

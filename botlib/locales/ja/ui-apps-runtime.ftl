@@ -676,14 +676,14 @@ slides-deck-refining = 修正を適用しています…
 slides-deck-refined = 修正を適用しました: {action}
 slides-deck-refine-error = 修正は拒否されました。
 
-# CRM quote/order approval (#3077)
-crm-approve = 承認
-crm-approved = 承認済み
-crm-approve-failed = 承認に失敗しました
-crm-recheck = 再確認
-crm-recheck-title = 請求書なしで承認済み。請求書を再確認してください。
-crm-quote-product = 製品
-crm-quote-no-product = カタログ製品なし
+# XRM quote/order approval (#3077)
+xrm-approve = 承認
+xrm-approved = 承認済み
+xrm-approve-failed = 承認に失敗しました
+xrm-recheck = 再確認
+xrm-recheck-title = 請求書なしで承認済み。請求書を再確認してください。
+xrm-quote-product = 製品
+xrm-quote-no-product = カタログ製品なし
 sheet-delete-workbook = ブックを削除
 sheet-delete-confirm = 共有している全員からこのブックを削除しますか？
 sheet-delete-done = ブックを削除しました

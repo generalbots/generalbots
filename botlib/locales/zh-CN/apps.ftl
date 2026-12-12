@@ -38,8 +38,8 @@ app-templates-name = 消息模板
 app-templates-desc = 用于电子邮件、WhatsApp、社交、机器人和通知的渠道消息模板。
 app-designer-name = 设计器
 app-designer-desc = 低代码应用和页面设计器。
-app-crm-name = CRM
-app-crm-desc = 带销售管线和商机的客户关系管理。
+app-xrm-name = XRM
+app-xrm-desc = 带销售管线和商机的客户关系管理。
 app-people-name = 人员
 app-people-desc = 联系人和潜在客户管理。
 app-campaigns-name = 营销活动
@@ -182,7 +182,7 @@ plan-status-all-saved = 全部已保存
 slides-rotate-label = 旋转
 
 # semantic i18n key (#2542)
-sales-moved-to-crm-quotes-orders = CRM → 报价与订单
+sales-moved-to-xrm-quotes-orders = XRM → 报价与订单
 
 # semantic i18n key (#2542)
 notes-new-note = + 新建笔记
@@ -1189,7 +1189,7 @@ retail-placeholder-branch-name = 市中心
 retail-placeholder-discount = 例如：10% 或 ¥20
 
 # semantic i18n key (#2542)
-concierge-placeholder-goal = 例如：准备 CRM 报告、安排会议、查看天气…
+concierge-placeholder-goal = 例如：准备 XRM 报告、安排会议、查看天气…
 
 # semantic i18n key (#2542)
 browser-url-placeholder = 输入网址或搜索...

@@ -104,7 +104,7 @@ pub async fn track_email_open_pixel(
                 log::warn!("Failed to record email open pixel: {e}");
             } else {
                 // The open token is not the tracking row id; resolve it before
-                // mirroring onto the CRM timeline.
+                // mirroring onto the XRM timeline.
                 let tracking_id: Option<uuid::Uuid> = email_tracking::table
                     .filter(email_tracking::open_token.eq(Some(token_uuid)))
                     .select(email_tracking::id)
@@ -293,32 +293,32 @@ pub async fn track_email_click_legacy_path(
 
 pub fn configure_marketing_routes() -> Router<Arc<AppState>> {
     Router::new()
-        .route("/api/crm/campaigns", get(crate::campaigns::list_campaigns).post(crate::campaigns::create_campaign))
-        .route("/api/crm/campaigns/:id", get(crate::campaigns::get_campaign).put(crate::campaigns::update_campaign).delete(crate::campaigns::delete_campaign))
+        .route("/api/xrm/campaigns", get(crate::campaigns::list_campaigns).post(crate::campaigns::create_campaign))
+        .route("/api/xrm/campaigns/:id", get(crate::campaigns::get_campaign).put(crate::campaigns::update_campaign).delete(crate::campaigns::delete_campaign))
         // #3073 — approval gate + honest pre-send recipient counts.
-        .route("/api/crm/campaigns/:id/approval", post(crate::campaign_approval::set_campaign_approval))
-        .route("/api/crm/campaigns/:id/recipients", get(crate::campaign_approval::campaign_recipients))
-        .route("/api/crm/campaigns/:id/send", post(crate::campaigns::send_campaign))
-        .route("/api/crm/campaigns/:id/publish", post(crate::publish::publish_campaign))
-        .route("/api/crm/campaigns/:id/control/:action", post(crate::campaign::control::control_campaign))
-        .route("/api/crm/campaigns/worker/:action", post(crate::campaign::control::control_worker))
-        .route("/api/crm/campaigns/:id/events", get(crate::campaign::control::campaign_events))
+        .route("/api/xrm/campaigns/:id/approval", post(crate::campaign_approval::set_campaign_approval))
+        .route("/api/xrm/campaigns/:id/recipients", get(crate::campaign_approval::campaign_recipients))
+        .route("/api/xrm/campaigns/:id/send", post(crate::campaigns::send_campaign))
+        .route("/api/xrm/campaigns/:id/publish", post(crate::publish::publish_campaign))
+        .route("/api/xrm/campaigns/:id/control/:action", post(crate::campaign::control::control_campaign))
+        .route("/api/xrm/campaigns/worker/:action", post(crate::campaign::control::control_worker))
+        .route("/api/xrm/campaigns/:id/events", get(crate::campaign::control::campaign_events))
 
-        .route("/api/crm/lists", get(crate::lists::list_lists).post(crate::lists::create_list))
+        .route("/api/xrm/lists", get(crate::lists::list_lists).post(crate::lists::create_list))
         // #2537 — static field catalog and preview are registered before the
         // generic `:id` route so a literal path segment is never parsed as a UUID.
-        .route("/api/crm/lists/segment/fields", get(crate::lists::segment_fields))
+        .route("/api/xrm/lists/segment/fields", get(crate::lists::segment_fields))
         // #2537 — recursive preview used by the shipped segment editor. Static
         // path, registered before the generic `:id` routes above/below.
-        .route("/api/crm/segments/preview", post(crate::lists::segment_preview))
-        .route("/api/crm/lists/:id", get(crate::lists::get_list).put(crate::lists::update_list).delete(crate::lists::delete_list))
-        .route("/api/crm/lists/:id/preview", post(crate::lists::preview_list))
-        .route("/api/crm/lists/:id/refresh", post(crate::lists::refresh_marketing_list))
+        .route("/api/xrm/segments/preview", post(crate::lists::segment_preview))
+        .route("/api/xrm/lists/:id", get(crate::lists::get_list).put(crate::lists::update_list).delete(crate::lists::delete_list))
+        .route("/api/xrm/lists/:id/preview", post(crate::lists::preview_list))
+        .route("/api/xrm/lists/:id/refresh", post(crate::lists::refresh_marketing_list))
 
-        .route("/api/crm/templates", get(crate::templates::list_templates).post(crate::templates::create_template))
-        .route("/api/crm/templates/:id", get(crate::templates::get_template).put(crate::templates::update_template).delete(crate::templates::delete_template))
+        .route("/api/xrm/templates", get(crate::templates::list_templates).post(crate::templates::create_template))
+        .route("/api/xrm/templates/:id", get(crate::templates::get_template).put(crate::templates::update_template).delete(crate::templates::delete_template))
 
-        .route("/api/crm/email/track/open", post(crate::triggers::track_email_open))
+        .route("/api/xrm/email/track/open", post(crate::triggers::track_email_open))
         .route("/api/marketing/track/open/:token", get(track_email_open_pixel))
         // #2536 — anonymous but HMAC-signed; GET supports mail clients that
         // render the header as a link, POST is the RFC 8058 one-click shape.
@@ -337,18 +337,18 @@ pub fn configure_marketing_routes() -> Router<Arc<AppState>> {
             "/api/marketing/track/click/:id/*destination",
             get(track_email_click_legacy_path),
         )
-        .route("/api/crm/email/send", post(crate::email::send_email_api))
+        .route("/api/xrm/email/send", post(crate::email::send_email_api))
 
-        .route("/api/crm/whatsapp/send", post(crate::whatsapp::send_whatsapp_api))
+        .route("/api/xrm/whatsapp/send", post(crate::whatsapp::send_whatsapp_api))
 
-        .route("/api/crm/metrics/campaign/:id", get(crate::metrics_api::get_campaign_metrics_api))
-        .route("/api/crm/metrics/campaign/:id/channels", get(crate::metrics_api::get_campaign_channel_breakdown_api))
-        .route("/api/crm/metrics/campaign/:id/timeseries/:interval", get(crate::metrics_api::get_campaign_timeseries_api))
-        .route("/api/crm/metrics/aggregate", get(crate::metrics_api::get_aggregate_metrics_api))
+        .route("/api/xrm/metrics/campaign/:id", get(crate::metrics_api::get_campaign_metrics_api))
+        .route("/api/xrm/metrics/campaign/:id/channels", get(crate::metrics_api::get_campaign_channel_breakdown_api))
+        .route("/api/xrm/metrics/campaign/:id/timeseries/:interval", get(crate::metrics_api::get_campaign_timeseries_api))
+        .route("/api/xrm/metrics/aggregate", get(crate::metrics_api::get_aggregate_metrics_api))
 
-        .route("/api/crm/ai/generate", post(crate::ai::generate_content_api))
-        .route("/api/crm/ai/image", post(crate::ai::generate_studio_image))
-        .route("/api/crm/ai/personalize", post(crate::ai::personalize_api))
+        .route("/api/xrm/ai/generate", post(crate::ai::generate_content_api))
+        .route("/api/xrm/ai/image", post(crate::ai::generate_studio_image))
+        .route("/api/xrm/ai/personalize", post(crate::ai::personalize_api))
 }
 
 #[cfg(test)]

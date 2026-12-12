@@ -4,6 +4,6 @@
 use super::{bind, VerbEndpoint};
 
 pub const LINKS_ENDPOINTS: &[VerbEndpoint] = &[
-    bind("crm.links.related", "GET", "/api/links", &[], &[]),
+    bind("xrm.links.related", "GET", "/api/links", &[], &[]),
     bind("goals.links.related", "GET", "/api/links", &[], &[]),
 ];

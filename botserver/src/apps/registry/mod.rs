@@ -251,7 +251,7 @@ mod launcher_split_guard_tests {
         "sheet",
         "slides",
         "paper",
-        "crm",
+        "xrm",
         "billing",
         "products",
         "tasks",

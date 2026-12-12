@@ -73,7 +73,7 @@ pub async fn list_products(
     // catalog (branch nil, `is_public` rows); authenticated callers get their
     // own tenant branch. A token that resolves to no branch reads the same
     // global catalog: a suite session (opaque token, no SaaS `branch_id`
-    // claim, no CRM contact row) used to get `401` here while
+    // claim, no XRM contact row) used to get `401` here while
     // `/api/products/stats` answered `200` for the very same token, so the
     // Products app grid rendered "No products yet" against a seeded catalogue
     // (#2204). Reads stay scoped — never another tenant's branch — and writes

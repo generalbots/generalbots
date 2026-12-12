@@ -1,4 +1,4 @@
-// Integration tests for Email-CRM-Campaigns features
+// Integration tests for Email-XRM-Campaigns features
 use serde_json::json;
 
 #[tokio::test]

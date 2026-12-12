@@ -1,0 +1,40 @@
+/* #2548 — honest revenue attribution summary inside the XRM Campaigns view. */
+.xrm-revenue-report {
+    margin: 0.5rem 0;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--gb-border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+}
+.xrm-revenue-totals {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+.xrm-revenue-detail {
+    margin: 0.25rem 0 0;
+    font-size: 0.85rem;
+    opacity: 0.85;
+}
+/* #2548 — the unattributed bucket is not an attributed total: give it a
+   distinct accent so a reader cannot mistake it for influenced revenue. */
+.xrm-revenue-unattributed-bucket {
+    border-left: 3px solid var(--gb-warning, var(--id-warn));
+    padding-inline-start: 0.5rem;
+    font-weight: 600;
+}
+/* Counts next to a data-quality note are plain numbers in their own node. */
+.xrm-revenue-note-count {
+    display: inline-block;
+    margin-inline-start: 0.35rem;
+    padding: 0 0.4rem;
+    border-radius: var(--id-radius-pill);
+    background: var(--gb-surface-muted, var(--id-fill));
+    font-variant-numeric: tabular-nums;
+}
+/* N/A lines read as secondary, with a spaced em dash before the reason. */
+.xrm-revenue-na {
+    color: var(--gb-text-muted, var(--id-muted));
+}
+.xrm-revenue-na-sep {
+    margin: 0 0.3rem;
+}

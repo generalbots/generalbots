@@ -1,4 +1,4 @@
-//! Recipient normalisation shared by the SMTP delivery and the CRM activity
+//! Recipient normalisation shared by the SMTP delivery and the XRM activity
 //! (#3083): `Ana <ana@x.com>, bob@y.com` becomes `ana@x.com`, `bob@y.com`.
 //!
 //! Case-insensitive de-duplication keeps one activity per contact and one

@@ -53,7 +53,7 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/ui/plugins/**", "POST", ""),
         RoutePermission::new("/api/ui/plugins/**", "DELETE", ""),
         RoutePermission::new("/api/ui/dashboards/**", "GET", ""),
-        RoutePermission::new("/api/ui/crm/**", "GET", ""),
+        RoutePermission::new("/api/ui/xrm/**", "GET", ""),
         RoutePermission::new("/api/ui/billing/**", "GET", ""),
         RoutePermission::new("/api/ui/products/**", "GET", ""),
         RoutePermission::new("/api/ui/tickets/**", "GET", ""),

@@ -52,12 +52,12 @@ pub struct FormSubmission {
     /// snapshot so the attribution survives a restart (#3078).
     #[serde(default)]
     pub campaign_id: Option<String>,
-    /// True once the CRM contact/lead write succeeded. A repeated submit for
+    /// True once the XRM contact/lead write succeeded. A repeated submit for
     /// the same e-mail reuses this flag instead of creating a second lead.
     #[serde(default)]
-    pub crm_synced: bool,
+    pub xrm_synced: bool,
     /// Tenant that owns the site this submission came from (#3078). Resolved
-    /// from the site row, never from a process-wide default bot, so the CRM
+    /// from the site row, never from a process-wide default bot, so the XRM
     /// write and the campaign attribution land in the site owner's branch.
     #[serde(default)]
     pub branch_id: Uuid,

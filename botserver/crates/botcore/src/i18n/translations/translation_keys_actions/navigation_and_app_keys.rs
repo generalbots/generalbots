@@ -18,7 +18,7 @@ pub(super) const KEYS: &[&str] = &[
     "nav-tools",
     "nav-attendant",
     "nav-learn",
-    "nav-crm",
+    "nav-xrm",
     "nav-billing",
     "nav-products",
     "nav-tickets",

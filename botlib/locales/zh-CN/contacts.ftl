@@ -324,38 +324,38 @@ people-empty-title = 还没有联系方式
 people-empty-desc = 添加您的第一个联系人以开始使用
 
 # semantic i18n key (#2542)
-crm-status-prospect = 潜在客户
-crm-email-consent = 邮件订阅同意
+xrm-status-prospect = 潜在客户
+xrm-email-consent = 邮件订阅同意
 
 # semantic i18n key (#2542)
-crm-lost-reason = 丢失原因
+xrm-lost-reason = 丢失原因
 
 # semantic i18n key (#2542)
-crm-deal-title = 标题 *
+xrm-deal-title = 标题 *
 
 # semantic i18n key (#2542)
-crm-create-deal = 创建交易
+xrm-create-deal = 创建交易
 
 # semantic i18n key (#2542)
-crm-field-channel = 渠道
+xrm-field-channel = 渠道
 
 # semantic i18n key (#2542)
-crm-field-budget = 预算
+xrm-field-budget = 预算
 
 # semantic i18n key (#2542)
-crm-field-scheduled-at = 计划时间
+xrm-field-scheduled-at = 计划时间
 
 # semantic i18n key (#2542)
-crm-account-name = 名称 *
+xrm-account-name = 名称 *
 
 # semantic i18n key (#2542)
-crm-account-employees = 员工数
+xrm-account-employees = 员工数
 
 # semantic i18n key (#2542)
-crm-account-country = 国家
+xrm-account-country = 国家
 
 # semantic i18n key (#2542)
-crm-create-account = 创建账户
+xrm-create-account = 创建账户
 
 # semantic i18n key (#2542)
 people-search-name-contains = 姓名包含
@@ -373,7 +373,7 @@ people-source-manual = 手动
 people-source-csv-import = CSV 导入
 
 # semantic i18n key (#2542)
-people-source-crm-sync = CRM 同步
+people-source-xrm-sync = XRM 同步
 
 # semantic i18n key (#2542)
 people-import-csv = 导入 CSV

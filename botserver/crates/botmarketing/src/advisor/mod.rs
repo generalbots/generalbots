@@ -3,7 +3,7 @@ pub(crate) use chrono::{DateTime, Utc};
 pub(crate) use diesel::prelude::*;
 pub(crate) use serde::{Deserialize, Serialize};
 pub(crate) use uuid::Uuid;
-pub(crate) use crate::campaigns::CrmCampaign;
+pub(crate) use crate::campaigns::XrmCampaign;
 pub(crate) use crate::schema::advisor_recommendations;
 pub(crate) use crate::state::AppState;
 

@@ -35,7 +35,7 @@ pub async fn handle_get_report(
         }
 
         // #3080 — the KYC facts of every reviewed customer are controls too.
-        // They are computed from the same assessment the CRM panel shows, so
+        // They are computed from the same assessment the XRM panel shows, so
         // the report's score and the panel cannot disagree.
         if crate::kyc_controls::includes_kyc(check_type_filter.as_deref()) {
             let derived = crate::kyc_controls::list(

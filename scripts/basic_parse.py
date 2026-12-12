@@ -48,7 +48,7 @@ CATEGORY_RULES = [
     ("human_approval", "agent"), ("model_routing", "agent"),
     ("llm", "agent"), ("chatbot", "agent"),
     ("banking", "industry"), ("kyc", "industry"), ("inventory", "industry"),
-    ("m365", "industry"), ("products", "industry"), ("crm", "industry"),
+    ("m365", "industry"), ("products", "industry"), ("xrm", "industry"),
     ("lead_scoring", "industry"), ("attendant", "industry"),
     ("for_next", "control"), ("switch_case", "control"),
     ("procedures", "control"), ("errors", "control"), ("wait", "control"),

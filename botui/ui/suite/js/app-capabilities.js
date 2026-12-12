@@ -15,7 +15,7 @@ window.APP_CAPABILITIES = {
   plan:   { ops:["upsert_record","patch_field","delete_record","reorder","link","finalize","error","ack","clear"], steps:["open","click","fill","menu"], api:[], fidelity:"full" },
   project:{ ops:["upsert_record","patch_field","delete_record","link","finalize","error","ack","clear"], steps:["open","click","fill","menu"], api:[], fidelity:"full" },
   tasks:  { ops:["upsert_record","patch_field","delete_record","reorder","finalize","error","ack","clear"], steps:["open","click","fill","menu"], api:[], fidelity:"full" },
-  crm:    { ops:["upsert_record","patch_field","delete_record","link","finalize","error","ack","clear"], steps:["open","click","fill","menu"], api:[], fidelity:"full" },
+  xrm:    { ops:["upsert_record","patch_field","delete_record","link","finalize","error","ack","clear"], steps:["open","click","fill","menu"], api:[], fidelity:"full" },
   people: { ops:["upsert_record","patch_field","delete_record","finalize","error","ack","clear"], steps:["open","click","fill"], api:[], fidelity:"full" },
   tickets:{ ops:["upsert_record","patch_field","delete_record","link","finalize","error","ack","clear"], steps:["open","click","fill","menu"], api:[], fidelity:"full" },
   hr:     { ops:["upsert_record","patch_field","delete_record","finalize","error","ack","clear"], steps:["open","click","fill"], api:[], fidelity:"full" },

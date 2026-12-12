@@ -128,8 +128,8 @@ impl SearchService {
         })
     }
 
-    /// CRM contact lookup for the chat mention autocomplete (#1437): matches
-    /// `crm_contacts` rows owned by the caller's org so the selected person
+    /// XRM contact lookup for the chat mention autocomplete (#1437): matches
+    /// `xrm_contacts` rows owned by the caller's org so the selected person
     /// carries its record id for the `app://crm?person_id=` deep link.
     /// Returns empty on an unusable index (missing/miscreated table) so the
     /// mention picker degrades to type hints instead of failing the chat.
@@ -138,7 +138,7 @@ impl SearchService {
         org_id: Uuid,
         term: &str,
         limit: i64,
-    ) -> Result<Vec<CrmPersonMatch>, SearchError> {
+    ) -> Result<Vec<XrmPersonMatch>, SearchError> {
         let trimmed = term.trim();
         if trimmed.is_empty() {
             return Ok(Vec::new());
@@ -148,11 +148,11 @@ impl SearchService {
             log::error!("mention people: failed to get database connection: {e}");
             SearchError::DatabaseConnection
         })?;
-        let rows: Vec<CrmPersonMatch> = diesel::sql_query(
+        let rows: Vec<XrmPersonMatch> = diesel::sql_query(
             "SELECT c.id AS id, \
                     COALESCE(c.first_name, '') || ' ' || COALESCE(c.last_name, '') AS title, \
                     COALESCE(c.email, '') AS subtitle \
-             FROM crm_contacts c \
+             FROM xrm_contacts c \
              WHERE (c.org_id = $1 OR c.branch_id = $1) \
                AND (LOWER(c.first_name) LIKE $2 OR LOWER(c.last_name) LIKE $2 OR LOWER(c.email) LIKE $2) \
              ORDER BY c.created_at DESC \

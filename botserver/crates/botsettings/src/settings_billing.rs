@@ -28,11 +28,11 @@ pub async fn billing_plan(
             #[diesel(sql_type = diesel::sql_types::Uuid)]
             branch_id: uuid::Uuid,
         }
-        // `crm_contacts` has no `user_id` column — the owning user is
+        // `xrm_contacts` has no `user_id` column — the owning user is
         // `owner_id` (#1942). The old name failed with
         // `column "user_id" does not exist`, so every plan lookup fell back to
         // the global branch.
-        diesel::sql_query("SELECT branch_id FROM crm_contacts WHERE owner_id = $1 LIMIT 1")
+        diesel::sql_query("SELECT branch_id FROM xrm_contacts WHERE owner_id = $1 LIMIT 1")
             .bind::<diesel::sql_types::Uuid, _>(uid)
             .get_result::<BranchRow>(&mut conn)
             .ok()

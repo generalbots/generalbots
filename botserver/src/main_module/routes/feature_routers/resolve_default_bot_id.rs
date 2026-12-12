@@ -3,7 +3,7 @@ use super::*;
 /// #1441 B — resolves the **bot id** of the default bot. `botmarketing` feeds
 /// this value into `get_scope()` (`SELECT org_id, branch_id FROM bots WHERE id =
 /// $1`) and into email/trigger writers, so handing it a branch id made every
-/// lookup miss: campaigns were written with `branch_id = nil` and the CRM
+/// lookup miss: campaigns were written with `branch_id = nil` and the XRM
 /// Campaigns view (branch-scoped) showed nothing.
 pub(crate) fn resolve_default_bot_id(conn: &mut diesel::PgConnection) -> uuid::Uuid {
     use diesel::prelude::*;

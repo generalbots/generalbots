@@ -18,7 +18,7 @@ fn each_app_renders_a_typed_chip() {
         (LinkKind::Goal, "g-1", "goals", "gb://goal/g-1"),
         (LinkKind::Task, "t-1", "tasks", "gb://task/t-1"),
         (LinkKind::Ticket, "T-9", "tickets", "gb://ticket/T-9"),
-        (LinkKind::Deal, "d-1", "crm", "gb://deal/d-1"),
+        (LinkKind::Deal, "d-1", "xrm", "gb://deal/d-1"),
         (LinkKind::Document, "doc-1", "docs", "gb://document/doc-1"),
         (LinkKind::Event, "e-1", "calendar", "gb://event/e-1"),
         (LinkKind::Message, "m-1", "mail", "gb://message/m-1"),

@@ -2,7 +2,7 @@
 
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/lists/lists.css?v=3">
-<div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="crm-loading">Loading…</span></div>
+<div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/vendor/htmx.min.js"></script>
 <script src="/suite/js/vendor/htmx-json-enc.js"></script>
@@ -11,17 +11,17 @@
 <script src="/suite/js/security-bootstrap/99_init.js"></script>
 <script src="/suite/lists/lists.js"></script>
 
-<div class="crm-container">
-    <header class="crm-header">
-        <div class="crm-header-left">
+<div class="xrm-container">
+    <header class="xrm-header">
+        <div class="xrm-header-left">
             <h1 data-i18n="lists-title">Marketing Lists</h1>
-            <nav class="crm-tabs">
-                <button class="crm-tab active" data-view="all" onclick="filterLists('all', this)" data-i18n="lists-all">All Lists</button>
-                <button class="crm-tab" data-view="static" onclick="filterLists('static', this)" data-i18n="lists-static">Static</button>
-                <button class="crm-tab" data-view="dynamic" onclick="filterLists('dynamic', this)" data-i18n="lists-dynamic">Dynamic</button>
+            <nav class="xrm-tabs">
+                <button class="xrm-tab active" data-view="all" onclick="filterLists('all', this)" data-i18n="lists-all">All Lists</button>
+                <button class="xrm-tab" data-view="static" onclick="filterLists('static', this)" data-i18n="lists-static">Static</button>
+                <button class="xrm-tab" data-view="dynamic" onclick="filterLists('dynamic', this)" data-i18n="lists-dynamic">Dynamic</button>
             </nav>
         </div>
-        <div class="crm-header-right">
+        <div class="xrm-header-right">
             <div class="lists-search">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
@@ -56,7 +56,7 @@
     </header>
 
     <div class="lists-grid" id="listsList"
-         hx-get="/api/crm/lists"
+         hx-get="/api/xrm/lists"
          hx-trigger="load"
          hx-swap="innerHTML"
          data-gb-states="cards"
@@ -76,31 +76,31 @@
 </div>
 
 <!-- Create/Edit List Modal -->
-<div id="list-modal" class="crm-modal" style="display: none;">
-    <div class="crm-modal-overlay" onclick="hideListModal()"></div>
-    <div class="crm-modal-content">
-        <div class="crm-modal-header">
+<div id="list-modal" class="xrm-modal" style="display: none;">
+    <div class="xrm-modal-overlay" onclick="hideListModal()"></div>
+    <div class="xrm-modal-content">
+        <div class="xrm-modal-header">
             <h2 id="list-modal-title">Create List</h2>
-            <button class="crm-modal-close" onclick="hideListModal()" data-i18n-aria-label="action-close" data-i18n-title="action-close">
+            <button class="xrm-modal-close" onclick="hideListModal()" data-i18n-aria-label="action-close" data-i18n-title="action-close">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
                 </svg>
             </button>
         </div>
-        <form id="list-form" hx-post="/api/crm/lists" hx-swap="none">
+        <form id="list-form" hx-post="/api/xrm/lists" hx-swap="none">
             <input type="hidden" name="id" id="list-form-id" value="">
-            <div class="crm-form-group">
+            <div class="xrm-form-group">
                 <label>List Name</label>
                 <input type="text" name="name" id="list-form-name" required data-i18n-placeholder="lists-name-placeholder">
             </div>
-            <div class="crm-form-group">
+            <div class="xrm-form-group">
                 <label>List Type</label>
                 <select name="list_type" id="list-form-type" required>
                     <option value="static">Static</option>
                     <option value="dynamic">Dynamic</option>
                 </select>
             </div>
-            <div class="crm-form-group" id="query-group" style="display:none">
+            <div class="xrm-form-group" id="query-group" style="display:none">
                 <label>Query (for dynamic lists)</label>
                 <textarea name="query_text" id="list-form-query" rows="3" data-i18n-placeholder="lists-query-placeholder"></textarea>
                 <input type="hidden" name="segment_json" id="list-form-segment-json" value="">
@@ -109,7 +109,7 @@
                     <span id="lists-segment-summary" class="lists-segment-summary" data-i18n="segments-summary-empty">No structured segment yet.</span>
                 </div>
             </div>
-            <div class="crm-form-actions">
+            <div class="xrm-form-actions">
                 <button type="button" class="btn-secondary" onclick="hideListModal()">Cancel</button>
                 <button type="submit" class="btn-primary" id="list-form-submit">Create List</button>
             </div>
@@ -118,12 +118,12 @@
 </div>
 
 <!-- Members Modal -->
-<div id="members-modal" class="crm-modal" style="display: none;">
-    <div class="crm-modal-overlay" onclick="hideMembersModal()"></div>
-    <div class="crm-modal-content" style="max-width: 700px;">
-        <div class="crm-modal-header">
+<div id="members-modal" class="xrm-modal" style="display: none;">
+    <div class="xrm-modal-overlay" onclick="hideMembersModal()"></div>
+    <div class="xrm-modal-content" style="max-width: 700px;">
+        <div class="xrm-modal-header">
             <h2 id="members-modal-title">List Members</h2>
-            <button class="crm-modal-close" onclick="hideMembersModal()" data-i18n-aria-label="action-close" data-i18n-title="action-close">
+            <button class="xrm-modal-close" onclick="hideMembersModal()" data-i18n-aria-label="action-close" data-i18n-title="action-close">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
                 </svg>
@@ -140,16 +140,16 @@
 </div>
 
 <!-- Delete Confirmation Modal -->
-<div id="delete-modal" class="crm-modal" style="display: none;">
-    <div class="crm-modal-overlay" onclick="hideDeleteModal()"></div>
-    <div class="crm-modal-content" style="max-width: 400px;">
-        <div class="crm-modal-header">
+<div id="delete-modal" class="xrm-modal" style="display: none;">
+    <div class="xrm-modal-overlay" onclick="hideDeleteModal()"></div>
+    <div class="xrm-modal-content" style="max-width: 400px;">
+        <div class="xrm-modal-header">
             <h2>Confirm Delete</h2>
         </div>
         <div style="padding: 16px;">
             <p>Are you sure you want to delete <strong id="delete-list-name"></strong>? This action cannot be undone.</p>
         </div>
-        <div class="crm-form-actions" style="padding: 0 16px 16px;">
+        <div class="xrm-form-actions" style="padding: 0 16px 16px;">
             <button class="btn-secondary" onclick="hideDeleteModal()">Cancel</button>
             <button class="btn-danger" id="btn-confirm-delete">Delete List</button>
         </div>
@@ -157,27 +157,27 @@
 </div>
 
 <!-- Import Modal -->
-<div id="import-modal" class="crm-modal" style="display: none;">
-    <div class="crm-modal-overlay" onclick="hideImportModal()"></div>
-    <div class="crm-modal-content" style="max-width: 500px;">
-        <div class="crm-modal-header">
+<div id="import-modal" class="xrm-modal" style="display: none;">
+    <div class="xrm-modal-overlay" onclick="hideImportModal()"></div>
+    <div class="xrm-modal-content" style="max-width: 500px;">
+        <div class="xrm-modal-header">
             <h2>Import Contacts to List</h2>
-            <button class="crm-modal-close" onclick="hideImportModal()" data-i18n-aria-label="action-close" data-i18n-title="action-close">
+            <button class="xrm-modal-close" onclick="hideImportModal()" data-i18n-aria-label="action-close" data-i18n-title="action-close">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
                 </svg>
             </button>
         </div>
         <div style="padding: 16px;">
-            <div class="crm-form-group">
+            <div class="xrm-form-group">
                 <label>Select List</label>
-                <select id="import-target-list" class="crm-select"></select>
+                <select id="import-target-list" class="xrm-select"></select>
             </div>
-            <div class="crm-form-group">
+            <div class="xrm-form-group">
                 <label>Upload CSV</label>
                 <input type="file" id="import-csv-file" accept=".csv" style="width:100%; padding: 8px; border: 1px solid var(--border); border-radius: var(--id-radius-sm); background: var(--surface); color: var(--text);">
             </div>
-            <div class="crm-form-actions">
+            <div class="xrm-form-actions">
                 <button class="btn-secondary" onclick="hideImportModal()">Cancel</button>
                 <button class="btn-primary" onclick="processImport()">Import</button>
             </div>

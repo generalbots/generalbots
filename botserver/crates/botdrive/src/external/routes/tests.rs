@@ -28,7 +28,7 @@ fn reason_codes_are_url_encoded() {
 
 #[test]
 fn unbound_principals_cannot_share_the_nil_branch() {
-    // #2865 — two distinct authenticated principals with no crm_contacts
+    // #2865 — two distinct authenticated principals with no xrm_contacts
     // binding must both be denied instead of collapsing onto one nil-branch
     // connection (and therefore one OAuth grant / mirrored file set).
     let alice =

@@ -71,7 +71,7 @@ fn an_identity_key_in_the_store_is_not_a_switch() {
     // `bot-system-prompt` row cannot turn a feature on or off.
     let config = from(&[
         ("bot-system-prompt", "You are a clerk."),
-        ("bot-name", "Attendance CRM Bot"),
+        ("bot-name", "Attendance XRM Bot"),
         ("bot-description", "Hybrid support"),
     ]);
     assert!(!config.any_enabled());

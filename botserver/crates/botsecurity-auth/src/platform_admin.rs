@@ -4,7 +4,7 @@
 //! Platform admin = explicit `superadmin` role **or** membership in the
 //! reserved **root org** (`organizations.slug = 'default'` — the first /
 //! default bot's org, which owns the seeded cloud catalog and the default
-//! CRM account). Plain org admins (the global RBAC `admin` group also
+//! XRM account). Plain org admins (the global RBAC `admin` group also
 //! holds them) are NOT platform admins and stay confined to their tenant.
 //!
 //! Consumers:
@@ -68,7 +68,7 @@ pub fn is_platform_admin_for_email(
         count: i64,
     }
     // Same membership sources as the drive entitlement model: direct
-    // user_organizations rows ∪ crm_contacts→branches (signup-derived).
+    // user_organizations rows ∪ xrm_contacts→branches (signup-derived).
     diesel::sql_query(
         "SELECT COUNT(*) AS count FROM ( \
          SELECT uo.org_id FROM user_organizations uo \
@@ -76,7 +76,7 @@ pub fn is_platform_admin_for_email(
          JOIN users u ON u.id = uo.user_id \
          WHERE lower(u.email) = lower($1) AND o.slug = $2 \
          UNION \
-         SELECT br.org_id FROM crm_contacts c \
+         SELECT br.org_id FROM xrm_contacts c \
          JOIN branches br ON br.id = c.branch_id \
          JOIN organizations o ON o.org_id = br.org_id \
          WHERE lower(c.email) = lower($1) AND o.slug = $2 \

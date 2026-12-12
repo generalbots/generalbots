@@ -98,7 +98,7 @@ routes = 0
 js_modules = 1
 loc = 238
 
-[apps."crm"]
+[apps."xrm"]
 routes = 54
 js_modules = 10
 loc = 4680

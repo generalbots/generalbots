@@ -5,7 +5,7 @@
 //! 1. **Natural relations** that already exist in the schema — a contact's
 //!    deals/leads/tickets, a ticket's requester, a task's project and
 //!    assignee, an objective's key results, an event's contacts, and the
-//!    objective a contact owns (`crm_contacts.owner_id` → `okr_objectives`).
+//!    objective a contact owns (`xrm_contacts.owner_id` → `okr_objectives`).
 //! 2. **Explicit links** in `entity_links`, for pairs the schema does not
 //!    relate (a task and a drive document, two arbitrary records).
 //!
@@ -246,7 +246,7 @@ pub fn resolve(conn: &mut PgConnection, caller: &Caller, reference: &EntityRef) 
         // came from is listed here too.
         let owners_contacts = diesel::sql_query(
             "SELECT c.id, COALESCE(NULLIF(TRIM(COALESCE(c.first_name, '') || ' ' || COALESCE(c.last_name, '')), ''), c.email, 'contact') AS title \
-             FROM crm_contacts c \
+             FROM xrm_contacts c \
              WHERE c.owner_id = (SELECT owner_id FROM okr_objectives WHERE id = $1) \
                AND c.org_id = $2 ORDER BY c.updated_at DESC LIMIT 12",
         )

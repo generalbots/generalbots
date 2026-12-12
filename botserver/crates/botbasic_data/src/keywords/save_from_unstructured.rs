@@ -158,7 +158,7 @@ fn build_extraction_prompt(table_name: &str, schema: &Value, text: &str) -> Stri
     });
 
     let table_context = match table_name {
-        "leads" | "rob" => "This is a CRM lead/contact record. Extract contact information, company details, and any relevant notes.",
+        "leads" | "rob" => "This is a XRM lead/contact record. Extract contact information, company details, and any relevant notes.",
         "tasks" => "This is a task record. Extract the task title, description, who it should be assigned to, when it's due, and priority.",
         "meetings" => "This is a meeting record. Extract the meeting subject, attendees, date/time, duration, and any notes.",
         "opportunities" => "This is a sales opportunity. Extract the company, contact person, deal value, sales stage, and expected close date.",

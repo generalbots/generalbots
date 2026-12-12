@@ -21,7 +21,7 @@
     "tasks": "hybrid",
     "calendar": "hybrid",
     "paper": "htmx-first",
-    "crm": "htmx-first",
+    "xrm": "htmx-first",
     "billing": "htmx-first",
     "products": "htmx-first",
     "mail": "htmx-first"

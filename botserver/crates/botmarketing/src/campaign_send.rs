@@ -1,4 +1,4 @@
-//! Campaign send / fan-out for the CRM campaign routes (#3078 split).
+//! Campaign send / fan-out for the XRM campaign routes (#3078 split).
 //!
 //! Extracted from `campaigns.rs` so each file owns one responsibility: the
 //! campaign CRUD stays in `campaigns`, the delivery path (recipients, consent
@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::campaigns::{authorize_campaign, CrmCampaign};
+use crate::campaigns::{authorize_campaign, XrmCampaign};
 use crate::email_bulk::{plain_param, render_personalized, render_plain};
 use crate::schema::{marketing_campaigns, marketing_contacts, marketing_recipients, marketing_templates};
 use crate::state::AppState;
@@ -52,7 +52,7 @@ pub async fn send_campaign(
         (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
     })?;
 
-    let campaign: CrmCampaign = marketing_campaigns::table
+    let campaign: XrmCampaign = marketing_campaigns::table
         .filter(marketing_campaigns::id.eq(campaign_id))
         .first(&mut conn)
         .map_err(|_| (StatusCode::NOT_FOUND, "Campaign not found".to_string()))?;
@@ -91,11 +91,11 @@ pub async fn send_campaign(
 
     // Resolve recipients: explicit contact ids, then an explicit list id,
     // then whatever is already linked to this campaign. #2537: consent and
-    // CRM suppression are applied even if list membership is stale.
-    let suppressed = crate::segment::suppressed_crm_emails(&mut conn, campaign.branch_id)
+    // XRM suppression are applied even if list membership is stale.
+    let suppressed = crate::segment::suppressed_xrm_emails(&mut conn, campaign.branch_id)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Suppression query: {e}")))?;
     // #3074 — `email_tracking.recipient_id` is an FK to marketing_contacts,
-    // not to crm_contacts. Keep the recipient row id separate from the CRM
+    // not to xrm_contacts. Keep the recipient row id separate from the XRM
     // contact id so tracking inserts cannot violate that constraint.
     let contacts: Vec<(Uuid, String, String)> = if let Some(ids) = &req.contact_ids {
         let query = marketing_contacts::table

@@ -4,7 +4,7 @@
 //! HTTP surface: it reconciles the document against its deal, and only then
 //! persists `approved` — inside the same transaction, so a refused approval
 //! (`409`) cannot leave a document approved without the invoice that approval
-//! promises. The response names the invoice, so the CRM list can show it
+//! promises. The response names the invoice, so the XRM list can show it
 //! instead of making the sales lead go hunting in Billing.
 
 use axum::extract::{Json, Path};
@@ -58,7 +58,7 @@ fn set_status(
 /// Releases an approval that never produced an invoice (#3077).
 ///
 /// Older builds stored `approved` before reconciling, so a refused approval left
-/// the document approved with no invoice: the CRM then hid its Approve action
+/// the document approved with no invoice: the XRM then hid its Approve action
 /// and the row could never be retried or corrected. A document that is approved
 /// while no invoice covers it — neither its own link nor the deal's invoice at
 /// its total — is exactly that half-written state, so it is put back to its

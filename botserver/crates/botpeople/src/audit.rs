@@ -1,15 +1,15 @@
 //! #3118 — People export audit trail.
 //!
-//! A download leaves the tenant, so it is recorded like every other CRM
-//! mutation: one row in the shared `crm_audit_logs` table carrying the actor,
+//! A download leaves the tenant, so it is recorded like every other XRM
+//! mutation: one row in the shared `xrm_audit_logs` table carrying the actor,
 //! the entity and the row count. Writes are best-effort — an audit failure is
 //! logged and never replaces the response the user asked for.
 
 use super::*;
-use botschema::crm_audit_logs;
+use botschema::xrm_audit_logs;
 
 #[derive(Debug, Insertable)]
-#[diesel(table_name = crm_audit_logs)]
+#[diesel(table_name = xrm_audit_logs)]
 struct NewAuditRow {
     id: Uuid,
     branch_id: Uuid,
@@ -55,7 +55,7 @@ pub(crate) fn record(
         created_at: Utc::now(),
     };
 
-    if let Err(e) = diesel::insert_into(crm_audit_logs::table)
+    if let Err(e) = diesel::insert_into(xrm_audit_logs::table)
         .values(&row)
         .execute(&mut conn)
     {

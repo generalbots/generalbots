@@ -38,8 +38,8 @@ app-templates-name = メッセージテンプレート
 app-templates-desc = メール、WhatsApp、ソーシャル、ボット、通知向けのチャネル別メッセージテンプレート。
 app-designer-name = デザイナー
 app-designer-desc = ローコードのアプリ・ページデザイナー。
-app-crm-name = CRM
-app-crm-desc = パイプラインと商談を備えた顧客関係管理。
+app-xrm-name = XRM
+app-xrm-desc = パイプラインと商談を備えた顧客関係管理。
 app-people-name = 人材
 app-people-desc = 連絡先とリードの管理。
 app-campaigns-name = キャンペーン
@@ -182,7 +182,7 @@ plan-status-all-saved = すべて保存済み
 slides-rotate-label = 回転
 
 # semantic i18n key (#2542)
-sales-moved-to-crm-quotes-orders = CRM → 見積もりと注文
+sales-moved-to-xrm-quotes-orders = XRM → 見積もりと注文
 
 # semantic i18n key (#2542)
 notes-new-note = + 新しいメモ
@@ -1189,7 +1189,7 @@ retail-placeholder-branch-name = ダウンタウン
 retail-placeholder-discount = 例: 10% または ¥2000
 
 # semantic i18n key (#2542)
-concierge-placeholder-goal = 例: CRMレポートを作成、会議を予定、天気を確認…
+concierge-placeholder-goal = 例: XRMレポートを作成、会議を予定、天気を確認…
 
 # semantic i18n key (#2542)
 browser-url-placeholder = URLを入力または検索...

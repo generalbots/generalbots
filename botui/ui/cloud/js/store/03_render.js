@@ -17,7 +17,7 @@ function catalogPriceBadge(sku) {
   const p = getCatalogProduct(sku);
   if (!p) return '';
   const price = parseFloat(p.price).toFixed(2);
-  return `<span style="font-size:.55rem;color:var(--accent2);margin-left:.3rem;opacity:.7" title="CRM verified">✓ ${p.currency || '$'}${price}</span>`;
+  return `<span style="font-size:.55rem;color:var(--accent2);margin-left:.3rem;opacity:.7" title="XRM verified">✓ ${p.currency || '$'}${price}</span>`;
 }
 
 

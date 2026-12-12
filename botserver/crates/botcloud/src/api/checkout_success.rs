@@ -193,8 +193,8 @@ pub(crate) async fn checkout_success(
         .unwrap_or("unknown");
 
     let deal_name = format!("Assinatura - {}", invoice.customer_name.as_str());
-    if let Err(e) = integration::win_crm_deal(service.pool(), invoice.branch_id, &deal_name) {
-        tracing::warn!("CRM win deal failed: {e}");
+    if let Err(e) = integration::win_xrm_deal(service.pool(), invoice.branch_id, &deal_name) {
+        tracing::warn!("XRM win deal failed: {e}");
     }
 
     if let Err(e) = integration::create_gl_entry_for_invoice(

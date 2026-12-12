@@ -3,7 +3,7 @@
   var ns = global.GBSegments;
   if (!ns) return;
 
-  ns.PREVIEW_ENDPOINT = "/api/crm/segments/preview";
+  ns.PREVIEW_ENDPOINT = "/api/xrm/segments/preview";
   ns.previewState = { serverAvailable: null };
 
   var activeController = null;

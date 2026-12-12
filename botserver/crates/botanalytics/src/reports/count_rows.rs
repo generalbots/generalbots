@@ -15,8 +15,8 @@ pub(super) fn money(value: Option<&bigdecimal::BigDecimal>) -> String {
         .unwrap_or_else(|| "$0.00".to_string())
 }
 
-// ── CRM reports ────────────────────────────────────────────────────────────
-pub async fn crm_pipeline(
+// ── XRM reports ────────────────────────────────────────────────────────────
+pub async fn xrm_pipeline(
     State(state): State<Arc<ReportsState>>,
 ) -> Html<String> {
     let Ok(mut conn) = state.pool.get() else {
@@ -32,7 +32,7 @@ pub async fn crm_pipeline(
 
     for stage in stages.iter() {
         let count: i64 = diesel::sql_query(
-            "SELECT COUNT(*)::bigint AS count FROM crm_deals WHERE branch_id = $1 AND stage = $2",
+            "SELECT COUNT(*)::bigint AS count FROM xrm_deals WHERE branch_id = $1 AND stage = $2",
         )
         .bind::<diesel::sql_types::Uuid, _>(branch)
         .bind::<diesel::sql_types::Text, _>(stage)
@@ -62,7 +62,7 @@ pub async fn crm_pipeline(
 <div class="report-card-body"><div class="chart-placeholder"><div class="funnel-chart">{funnel}</div></div></div>"##
     ))
 }
-pub async fn crm_conversion(
+pub async fn xrm_conversion(
     State(state): State<Arc<ReportsState>>,
 ) -> Html<String> {
     let Ok(mut conn) = state.pool.get() else {
@@ -71,7 +71,7 @@ pub async fn crm_conversion(
     let branch = (state.default_bot)(&mut conn);
 
     let total: i64 = diesel::sql_query(
-        "SELECT COUNT(*)::bigint AS count FROM crm_deals WHERE branch_id = $1",
+        "SELECT COUNT(*)::bigint AS count FROM xrm_deals WHERE branch_id = $1",
     )
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .get_result(&mut conn)
@@ -79,7 +79,7 @@ pub async fn crm_conversion(
     .unwrap_or(0);
 
     let won: i64 = diesel::sql_query(
-        "SELECT COUNT(*)::bigint AS count FROM crm_deals WHERE branch_id = $1 AND won = true",
+        "SELECT COUNT(*)::bigint AS count FROM xrm_deals WHERE branch_id = $1 AND won = true",
     )
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .get_result(&mut conn)
@@ -87,7 +87,7 @@ pub async fn crm_conversion(
     .unwrap_or(0);
 
     let leads: i64 = diesel::sql_query(
-        "SELECT COUNT(*)::bigint AS count FROM crm_leads WHERE branch_id = $1",
+        "SELECT COUNT(*)::bigint AS count FROM xrm_leads WHERE branch_id = $1",
     )
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .get_result(&mut conn)
@@ -108,7 +108,7 @@ pub async fn crm_conversion(
 </div></div>"##
     ))
 }
-pub async fn crm_won_lost(
+pub async fn xrm_won_lost(
     State(state): State<Arc<ReportsState>>,
 ) -> Html<String> {
     let Ok(mut conn) = state.pool.get() else {
@@ -117,7 +117,7 @@ pub async fn crm_won_lost(
     let branch = (state.default_bot)(&mut conn);
 
     let won: i64 = diesel::sql_query(
-        "SELECT COUNT(*)::bigint AS count FROM crm_deals WHERE branch_id = $1 AND won = true",
+        "SELECT COUNT(*)::bigint AS count FROM xrm_deals WHERE branch_id = $1 AND won = true",
     )
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .get_result(&mut conn)
@@ -125,7 +125,7 @@ pub async fn crm_won_lost(
     .unwrap_or(0);
 
     let lost: i64 = diesel::sql_query(
-        "SELECT COUNT(*)::bigint AS count FROM crm_deals WHERE branch_id = $1 AND won = false",
+        "SELECT COUNT(*)::bigint AS count FROM xrm_deals WHERE branch_id = $1 AND won = false",
     )
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .get_result(&mut conn)
@@ -154,7 +154,7 @@ pub async fn crm_won_lost(
         won_pct_off = -won_pct - 25.0
     ))
 }
-pub async fn crm_forecast(
+pub async fn xrm_forecast(
     State(state): State<Arc<ReportsState>>,
 ) -> Html<String> {
     let Ok(mut conn) = state.pool.get() else {
@@ -163,7 +163,7 @@ pub async fn crm_forecast(
     let branch = (state.default_bot)(&mut conn);
 
     let this_month: Option<bigdecimal::BigDecimal> = diesel::sql_query(
-        "SELECT COALESCE(SUM(value), 0) AS value FROM crm_deals
+        "SELECT COALESCE(SUM(value), 0) AS value FROM xrm_deals
          WHERE branch_id = $1 AND won = false AND expected_close_date BETWEEN date_trunc('month', CURRENT_DATE) AND (date_trunc('month', CURRENT_DATE) + INTERVAL '1 month')",
     )
     .bind::<diesel::sql_types::Uuid, _>(branch)
@@ -173,7 +173,7 @@ pub async fn crm_forecast(
     .flatten();
 
     let next_month: Option<bigdecimal::BigDecimal> = diesel::sql_query(
-        "SELECT COALESCE(SUM(value), 0) AS value FROM crm_deals
+        "SELECT COALESCE(SUM(value), 0) AS value FROM xrm_deals
          WHERE branch_id = $1 AND won = false AND expected_close_date BETWEEN date_trunc('month', CURRENT_DATE) + INTERVAL '1 month' AND date_trunc('month', CURRENT_DATE) + INTERVAL '2 months'",
     )
     .bind::<diesel::sql_types::Uuid, _>(branch)

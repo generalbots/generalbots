@@ -19,7 +19,7 @@ pub(crate) use crate::providers::{ActionOutcome, LlmSafeAction, LlmSafeParam, Pr
 
 pub mod commerce;
 pub mod community;
-pub mod crm_ops;
+pub mod xrm_ops;
 pub mod developer;
 pub mod devops;
 pub mod devplatform;

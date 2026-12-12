@@ -39,18 +39,18 @@ struct BranchRow {
     id: Uuid,
 }
 
-fn branch_from_crm_contact(
+fn branch_from_xrm_contact(
     conn: &mut diesel::PgConnection,
     contact_email: &str,
 ) -> Result<Option<Uuid>, String> {
-    use crate::schema_ext::crm_contacts::dsl::{branch_id, crm_contacts, email};
+    use crate::schema_ext::xrm_contacts::dsl::{branch_id, xrm_contacts, email};
 
-    crm_contacts
+    xrm_contacts
         .filter(email.eq(contact_email))
         .select(branch_id)
         .first(conn)
         .optional()
-        .map_err(|e| format!("crm_contacts query: {e}"))
+        .map_err(|e| format!("xrm_contacts query: {e}"))
 }
 
 fn branch_from_membership(
@@ -89,7 +89,7 @@ pub fn resolve_branch_id(
     }
 
     if let Some(email) = claims.email.as_deref() {
-        if let Some(branch_id) = branch_from_crm_contact(conn, email)? {
+        if let Some(branch_id) = branch_from_xrm_contact(conn, email)? {
             return Ok(Some(branch_id));
         }
     }

@@ -1,4 +1,4 @@
-//! Offline tests for the social ranking helpers (issue #2075, CRM wave).
+//! Offline tests for the social ranking helpers (issue #2075, XRM wave).
 //!
 //! `rank_hashtags` and `summarise_content` are the pure cores of the trending
 //! and activity endpoints: they take already-loaded posts and never touch the

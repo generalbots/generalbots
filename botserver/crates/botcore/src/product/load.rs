@@ -21,7 +21,7 @@ impl Default for ProductConfig {
             "clock-widget",
             "compliance",
             "concierge",
-            "crm",
+            "xrm",
             "database",
             "designer",
             "desktop",

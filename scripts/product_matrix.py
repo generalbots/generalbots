@@ -75,7 +75,7 @@ APP_FEATURES: dict[str, str | None] = {
     "clock": None,
     "compliance": "compliance",
     "concierge": None,
-    "crm": "people",
+    "xrm": "people",
     "database": "database",
     "designer": "designer",
     "desktop": "desktop",

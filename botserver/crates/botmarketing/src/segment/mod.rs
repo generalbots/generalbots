@@ -21,7 +21,7 @@ pub use model::{
 };
 pub use store::{
     current_member_count, drop_suppressed, materialize_segment, preview_segment,
-    resolve_send_contacts, segment_from_list, suppressed_crm_emails, suppressed_marketing_contact,
+    resolve_send_contacts, segment_from_list, suppressed_xrm_emails, suppressed_marketing_contact,
     MaterializeResult, SegmentPreview, SegmentPreviewMatch, SegmentStoreError,
 };
 pub use ui_preview::{preview_wire_segment, WirePreview, WirePreviewMatch};

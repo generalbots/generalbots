@@ -30,7 +30,7 @@ use log::debug;
 use rhai::Engine;
 use std::sync::Arc;
 
-use crate::keywords::crm::register_crm_keywords;
+use crate::keywords::xrm::register_xrm_keywords;
 
 
 
@@ -83,7 +83,7 @@ pub fn register_lead_scoring_keywords(
     debug!("Registering lead scoring keywords...");
 
 
-    register_crm_keywords(state, user, engine);
+    register_xrm_keywords(state, user, engine);
 
     debug!("Lead scoring keywords registered successfully");
 }

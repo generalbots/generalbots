@@ -8,7 +8,7 @@
  * not there. A scope with no way in is listed as a gap instead of being given a
  * fictional route.
  *
- * Evidence was read from the tree on 2026-12-09 (botcalendar, botcontacts,
+ * Evidence was read from the tree on 2026-12-09 (botcalendar, botxrm,
  * botdrive, botdocs, botcore, bot_tree routes and the botschema tables); the
  * full table is in /tmp/opencode/code3138.md. The migration engine (#3124) does
  * not exist here: this module is the target map, not the engine. It reads the
@@ -103,40 +103,40 @@
     },
     {
       id: "contacts",
-      probe: { method: "GET", path: "/api/crm/contacts" },
+      probe: { method: "GET", path: "/api/xrm/contacts" },
       targets: [
         route(
           "migration-scope-contacts-target-import",
           "CSV import with email-keyed dedupe and a dry-run mode",
           "POST",
-          "/api/crm/contacts/import?dry_run=true",
-          "botcontacts/src/routes.rs:28 → handlers/contacts_csv.rs:92,240"
+          "/api/xrm/contacts/import?dry_run=true",
+          "botxrm/src/routes.rs:28 → handlers/contacts_csv.rs:92,240"
         ),
         route(
           "migration-scope-contacts-target-export",
           "CSV export, the rollback evidence for the import",
           "GET",
-          "/api/crm/contacts/export",
-          "botcontacts/src/routes.rs:27 → handlers/contacts_csv.rs:36"
+          "/api/xrm/contacts/export",
+          "botxrm/src/routes.rs:27 → handlers/contacts_csv.rs:36"
         ),
         route(
           "migration-scope-contacts-target-list",
           "Contacts list and one contact by id",
           "GET",
-          "/api/crm/contacts",
-          "botcontacts/src/routes.rs:11"
+          "/api/xrm/contacts",
+          "botxrm/src/routes.rs:11"
         ),
         route(
           "migration-scope-contacts-target-suggestions",
           "Address book used by mail compose and calendar attendees",
           "GET",
-          "/api/crm/contacts/suggestions",
-          "botcontacts/src/routes.rs:15 → ui/fragments/recipient_suggestions.rs:95"
+          "/api/xrm/contacts/suggestions",
+          "botxrm/src/routes.rs:15 → ui/fragments/recipient_suggestions.rs:95"
         ),
         table(
           "migration-scope-contacts-target-schema",
           "Name, phone, mobile, company, title, tags, address and notes; one email column",
-          "crm_contacts",
+          "xrm_contacts",
           "migrations/6.0.7-01-people/up.sql:1-26 (email :7)"
         )
       ],

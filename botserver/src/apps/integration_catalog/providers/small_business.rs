@@ -1,5 +1,5 @@
 use super::super::actions::{
-    ACCOUNTING_ACTIONS, COMMERCE_ACTIONS, CONTENT_ACTIONS, CRM_ACTIONS, MESSAGING_ACTIONS,
+    ACCOUNTING_ACTIONS, COMMERCE_ACTIONS, CONTENT_ACTIONS, XRM_ACTIONS, MESSAGING_ACTIONS,
     PAYMENT_ACTIONS, SHIPPING_ACTIONS,
 };
 use super::super::auth::{API_KEY, BASIC, OAUTH2, TOKEN, MESSAGEBIRD, TWILIO, VONAGE};
@@ -46,7 +46,7 @@ pub(super) const PROVIDERS: &[ProviderSeed] = &[
             module: None,
             official_docs: Some("https://marketplace.gohighlevel.com/docs/"),
             auth: &OAUTH2,
-            actions: CRM_ACTIONS,
+            actions: XRM_ACTIONS,
         },
     ),
     provider(

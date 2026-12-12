@@ -1,0 +1,3 @@
+/* xrm-pipeline: ordered partials (issue #1731). Do not reorder, keep @import order. */
+@import url("xrm-pipeline-partials/01_xrm-container.css");
+@import url("xrm-pipeline-partials/02_pipeline-title.css");

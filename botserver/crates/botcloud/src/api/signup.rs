@@ -12,7 +12,7 @@ pub(super) fn signup_email_verified(idp_verified_email: Option<&str>, signup_ema
     }
 }
 
-/// `POST /api/cloud/auth/signup` — creates the org + CRM contact and returns IDs.
+/// `POST /api/cloud/auth/signup` — creates the org + XRM contact and returns IDs.
 /// Plain http is allowed only for private/internal directory hosts; public-host
 /// http is refused so identities are never silently skipped.
 pub(crate) async fn handle_signup(
@@ -102,7 +102,7 @@ pub(crate) async fn handle_signup(
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("BEGIN: {e}")))?;
 
     /// Identifiers created by the signup transaction: organization, branch,
-    /// bot, the organization slug, the CRM contact and the subscription —
+    /// bot, the organization slug, the XRM contact and the subscription —
     /// `None` for custom plans, which are billed on request.
     type SignupIds = (Uuid, Uuid, Uuid, String, Uuid, Option<Uuid>);
 
@@ -121,8 +121,8 @@ pub(crate) async fn handle_signup(
         // 4. Create bot record
         let (new_bot_id, org_slug) = integration::create_bot_inner(&mut conn, org_id, branch_id, &bot_name)?;
 
-        // 5. Create CRM contact (password managed by Zitadel, not stored in DB)
-        let contact_id = integration::create_crm_contact_inner(
+        // 5. Create XRM contact (password managed by Zitadel, not stored in DB)
+        let contact_id = integration::create_xrm_contact_inner(
             &mut conn, branch_id, new_bot_id, &body.name, &body.email, None::<&str>,
         )?;
 
@@ -189,7 +189,7 @@ pub(crate) async fn handle_signup(
         }
     };
 
-    // 8. Seed default cloud CRM products (non-fatal — outside tx)
+    // 8. Seed default cloud XRM products (non-fatal — outside tx)
     #[cfg(feature = "saas")]
     {
         use botproducts::seed::seed_default_products;

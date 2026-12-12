@@ -246,7 +246,7 @@ pub fn branch_for_user(
         branch_id: Uuid,
     }
     let row = diesel::sql_query(
-        "SELECT c.branch_id FROM crm_contacts c
+        "SELECT c.branch_id FROM xrm_contacts c
          JOIN users u ON lower(u.email) = lower(c.email)
          WHERE u.id = $1 LIMIT 1",
     )

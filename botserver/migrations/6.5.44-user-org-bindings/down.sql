@@ -5,7 +5,7 @@ DELETE FROM public.user_organizations
 WHERE id IN (
     SELECT md5('uo:' || u.id::text || ':' || br.org_id::text)::uuid
     FROM public.users u
-    JOIN public.crm_contacts c ON c.email = u.email
+    JOIN public.xrm_contacts c ON c.email = u.email
     JOIN public.branches br ON br.id = c.branch_id
     WHERE c.branch_id IS NOT NULL AND br.org_id IS NOT NULL
 );

@@ -1,4 +1,4 @@
-//! Read-only lookups into the CRM pipeline and the product catalog (#3077).
+//! Read-only lookups into the XRM pipeline and the product catalog (#3077).
 //!
 //! The sales documents only store a `deal_id`/`product_id`; nothing used to
 //! check that the referenced row existed in the caller's own workspace, so a
@@ -57,7 +57,7 @@ fn deal_row(
 
 /// Resolves a deal inside the caller's branch.
 ///
-/// `crm_deals` is the canonical CRM pipeline; `crm_opportunities` is the older
+/// `xrm_deals` is the canonical XRM pipeline; `xrm_opportunities` is the older
 /// table the pipeline UI still reads, so a document raised from either link
 /// stays traceable. A deal that belongs to another branch resolves to `None`
 /// and the handler rejects the request instead of storing a cross-tenant id.
@@ -66,17 +66,17 @@ pub(crate) fn lookup_deal(
     branch_id: Uuid,
     id: Uuid,
 ) -> Option<DealSnapshot> {
-    let row = match deal_row(conn, "crm_deals", id, branch_id) {
+    let row = match deal_row(conn, "xrm_deals", id, branch_id) {
         Ok(Some(row)) => Some(row),
-        Ok(None) => match deal_row(conn, "crm_opportunities", id, branch_id) {
+        Ok(None) => match deal_row(conn, "xrm_opportunities", id, branch_id) {
             Ok(row) => row,
             Err(e) => {
-                log::warn!("crm_opportunities lookup failed for deal {id}: {e}");
+                log::warn!("xrm_opportunities lookup failed for deal {id}: {e}");
                 None
             }
         },
         Err(e) => {
-            log::warn!("crm_deals lookup failed for deal {id}: {e}");
+            log::warn!("xrm_deals lookup failed for deal {id}: {e}");
             None
         }
     }?;

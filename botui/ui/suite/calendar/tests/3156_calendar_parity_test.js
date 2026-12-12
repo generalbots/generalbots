@@ -4,7 +4,7 @@
 // #3156 — offline regression for the calendar parity work:
 //   1. editing an event keeps all_day / recurrence / reminder / calendar,
 //   2. iCal export and import talk to the per-calendar routes,
-//   3. the attendee field suggests org contacts from the CRM route.
+//   3. the attendee field suggests org contacts from the XRM route.
 // Each module is loaded in its own vm sandbox with a fake DOM and fetch, so
 // the assertions are about the requests the UI builds, not about a live server.
 const fs = require("fs");
@@ -278,8 +278,8 @@ const importForm = {
   contactsListeners.input.forEach((handler) => handler({ target: attendeeInput }));
   await new Promise((resolve) => setImmediate(resolve));
   const suggestionCall = suggestions[0];
-  assert(suggestionCall, "typing asks the CRM for suggestions");
-  assert.strictEqual(suggestionCall.url, "/api/crm/contacts/suggestions?q=ana%40");
+  assert(suggestionCall, "typing asks the XRM for suggestions");
+  assert.strictEqual(suggestionCall.url, "/api/xrm/contacts/suggestions?q=ana%40");
   assert.strictEqual(suggestionCall.options.headers.Authorization, "Bearer tok");
   assert.strictEqual(appended.length, 1, "one contact option is rendered");
   assert.strictEqual(appended[0].value, "ana@example.com");

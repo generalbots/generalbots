@@ -1,0 +1,91 @@
+<!-- Deal / opportunity form — one partial, two endpoints (#1441 B).
+     A converted opportunity is the same `xrm_deals` row, so the form posts to
+     /api/xrm/deals (deal) or /api/xrm/opportunities (opportunity). -->
+<form class="xrm-form" id="xrm-record-form" data-entity="deal">
+    <div class="xrm-form-header">
+        <h2 class="xrm-form-title" data-form-title data-i18n="xrm-new-deal">New Deal</h2>
+        <button type="button" class="xrm-form-close" onclick="closeXrmModal()" data-i18n-title="action-close" data-i18n-aria-label="action-close">×</button>
+    </div>
+    <input type="hidden" name="id" id="xrm-record-id" value="">
+
+    <div class="xrm-form-group">
+        <label class="xrm-form-label" data-i18n="xrm-deal-title">Title *</label>
+        <input type="text" name="title" id="xrm-name" class="xrm-form-input" required>
+    </div>
+
+    <div class="xrm-form-row">
+        <div class="xrm-form-group">
+            <label class="xrm-form-label" data-i18n="xrm-value">Value</label>
+            <input type="number" name="value" id="xrm-value" class="xrm-form-input" min="0" step="0.01">
+        </div>
+        <div class="xrm-form-group">
+            <label class="xrm-form-label" data-i18n="billing-currency">Currency</label>
+            <select name="currency" id="xrm-currency" class="xrm-form-select">
+                <option value="USD" selected>USD $</option>
+                <option value="EUR">EUR €</option>
+                <option value="BRL">BRL R$</option>
+                <option value="GBP">GBP £</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="xrm-form-row">
+        <div class="xrm-form-group">
+            <label class="xrm-form-label" data-i18n="xrm-stage">Stage</label>
+            <select name="stage" id="xrm-stage" class="xrm-form-select" data-stage-options></select>
+        </div>
+        <div class="xrm-form-group">
+            <label class="xrm-form-label" data-i18n="xrm-col-close">Expected Close</label>
+            <input type="date" name="expected_close_date" id="xrm-close-date" class="xrm-form-input">
+        </div>
+    </div>
+
+    <div class="xrm-form-row">
+        <div class="xrm-form-group">
+            <label class="xrm-form-label" data-i18n="billing-contact">Contact</label>
+            <select name="contact_id" id="xrm-contact-select" class="xrm-form-select"
+                    hx-get="/api/xrm/contacts/search" hx-trigger="load"></select>
+        </div>
+        <div class="xrm-form-group">
+            <label class="xrm-form-label" data-i18n="billing-col-account">Account</label>
+            <select name="account_id" id="xrm-account-select" class="xrm-form-select"
+                    hx-get="/api/xrm/accounts/search" hx-trigger="load"></select>
+        </div>
+    </div>
+
+    <div class="xrm-form-row">
+        <div class="xrm-form-group">
+            <label class="xrm-form-label" data-i18n="attendant-source">Source</label>
+            <select name="source" id="xrm-source" class="xrm-form-select">
+                <option value="website" data-i18n="xrm-source-website">Website</option>
+                <option value="referral" data-i18n="xrm-source-referral">Referral</option>
+                <option value="linkedin" data-i18n="xrm-source-linkedin">LinkedIn</option>
+                <option value="email" data-i18n="xrm-source-email">Email Campaign</option>
+                <option value="event" data-i18n="xrm-source-event">Event/Conference</option>
+                <option value="cold-call" data-i18n="xrm-source-cold-call">Cold Call</option>
+                <option value="partner" data-i18n="xrm-source-partner">Partner</option>
+                <option value="other" data-i18n="label-other">Other</option>
+            </select>
+        </div>
+        <div class="xrm-form-group">
+            <label class="xrm-form-label" data-i18n="xrm-lost-reason">Lost reason</label>
+            <input type="text" name="lost_reason" id="xrm-lost-reason" class="xrm-form-input" data-i18n-placeholder="xrm-placeholder-deal-lost-reason">
+        </div>
+    </div>
+
+    <div class="xrm-form-group">
+        <label class="xrm-form-label" data-i18n="billing-notes">Notes</label>
+        <textarea name="notes" id="xrm-notes" class="xrm-form-textarea" rows="3"></textarea>
+    </div>
+
+    <div class="xrm-custom-fields" data-custom-fields>
+        <h3 class="xrm-custom-fields-title" data-i18n="xrm-custom-fields">Custom fields</h3>
+        <p class="xrm-custom-fields-hint" data-i18n="xrm-custom-fields-hint">Typed extra fields stored with this record; unknown legacy keys are preserved.</p>
+        <div class="xrm-custom-fields-grid" data-custom-fields-grid></div>
+    </div>
+
+    <div class="xrm-form-actions">
+        <button type="button" class="xrm-form-btn secondary" onclick="closeXrmModal()" data-i18n="action-cancel">Cancel</button>
+        <button type="submit" class="xrm-form-btn primary" data-i18n="xrm-create-deal">Create Deal</button>
+    </div>
+</form>

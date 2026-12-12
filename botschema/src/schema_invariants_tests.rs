@@ -77,7 +77,7 @@ fn always_compiled_tables() -> Vec<(&'static str, String)> {
         database_query_history::table,
         database_saved_queries::table,
         feature_flags::table,
-        email_crm_links::table,
+        email_xrm_links::table,
         email_campaign_links::table,
         email_snooze::table,
         email_flags::table,

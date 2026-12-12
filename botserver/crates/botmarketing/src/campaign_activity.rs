@@ -1,7 +1,7 @@
-//! #3074 — mirror campaign e-mail engagement onto the CRM contact timeline.
+//! #3074 — mirror campaign e-mail engagement onto the XRM contact timeline.
 //!
 //! Open/click tracking rows are keyed by `marketing_recipients.id`, while the
-//! CRM timeline is keyed by `crm_contacts.id`. This module resolves the link
+//! XRM timeline is keyed by `xrm_contacts.id`. This module resolves the link
 //! without a cross-schema join and writes one idempotent activity per event.
 
 use chrono::Utc;
@@ -9,7 +9,7 @@ use diesel::prelude::*;
 use uuid::Uuid;
 
 use crate::schema::{
-    bots, crm_activities, email_tracking, marketing_campaigns, marketing_recipients,
+    bots, xrm_activities, email_tracking, marketing_campaigns, marketing_recipients,
 };
 
 pub(crate) fn mirror_email_event(
@@ -56,10 +56,10 @@ pub(crate) fn mirror_email_event(
     };
 
     let subject = format!("Email {event}: {name}");
-    let already = crm_activities::table
-        .filter(crm_activities::contact_id.eq(Some(contact_id)))
-        .filter(crm_activities::activity_type.eq("email"))
-        .filter(crm_activities::subject.eq(Some(subject.clone())))
+    let already = xrm_activities::table
+        .filter(xrm_activities::contact_id.eq(Some(contact_id)))
+        .filter(xrm_activities::activity_type.eq("email"))
+        .filter(xrm_activities::subject.eq(Some(subject.clone())))
         .count()
         .get_result::<i64>(conn)
         .unwrap_or(1);
@@ -73,16 +73,16 @@ pub(crate) fn mirror_email_event(
         .first(conn)
         .unwrap_or((Uuid::nil(), Uuid::nil()));
 
-    if let Err(e) = diesel::insert_into(crm_activities::table)
+    if let Err(e) = diesel::insert_into(xrm_activities::table)
         .values((
-            crm_activities::id.eq(Uuid::new_v4()),
-            crm_activities::org_id.eq(org_id),
-            crm_activities::bot_id.eq(bot_id),
-            crm_activities::branch_id.eq(branch_id),
-            crm_activities::contact_id.eq(Some(contact_id)),
-            crm_activities::activity_type.eq("email"),
-            crm_activities::subject.eq(Some(subject)),
-            crm_activities::created_at.eq(Utc::now()),
+            xrm_activities::id.eq(Uuid::new_v4()),
+            xrm_activities::org_id.eq(org_id),
+            xrm_activities::bot_id.eq(bot_id),
+            xrm_activities::branch_id.eq(branch_id),
+            xrm_activities::contact_id.eq(Some(contact_id)),
+            xrm_activities::activity_type.eq("email"),
+            xrm_activities::subject.eq(Some(subject)),
+            xrm_activities::created_at.eq(Utc::now()),
         ))
         .execute(conn)
     {

@@ -46,7 +46,7 @@ fn server_price_for_plan(plan: &str) -> Option<(f64, String)> {
 
 /// `POST /api/cloud/checkout`
 ///
-/// Creates invoice in billing + contact/deal in CRM + Stripe session.
+/// Creates invoice in billing + contact/deal in XRM + Stripe session.
 pub(crate) async fn handle_checkout(
     State(service): State<Arc<SaasService>>,
     Json(body): Json<CheckoutBody>,
@@ -135,8 +135,8 @@ pub(crate) async fn handle_checkout(
     vars.invoice_id = invoice_id.to_string();
     notifier::notify_invoice_created(&vars);
 
-    // --- CRM integration: creates contact and deal ---
-    let contact_id = integration::create_crm_contact(
+    // --- XRM integration: creates contact and deal ---
+    let contact_id = integration::create_xrm_contact(
         service.pool(),
         effective_branch_id,
         &customer_name,
@@ -144,11 +144,11 @@ pub(crate) async fn handle_checkout(
         None,  // checkout: no password set
     )
     .map_err(|e| {
-        tracing::warn!("CRM contact creation failed (non-fatal): {e}");
+        tracing::warn!("XRM contact creation failed (non-fatal): {e}");
         Uuid::nil()
     });
 
-    let _deal_id = integration::create_crm_deal(
+    let _deal_id = integration::create_xrm_deal(
         service.pool(),
         effective_branch_id,
         contact_id.unwrap_or(Uuid::nil()),
@@ -158,7 +158,7 @@ pub(crate) async fn handle_checkout(
         &server_currency,
     )
     .map_err(|e| {
-        tracing::warn!("CRM deal creation failed (non-fatal): {e}");
+        tracing::warn!("XRM deal creation failed (non-fatal): {e}");
         Uuid::nil()
     });
 

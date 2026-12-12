@@ -83,7 +83,7 @@ pub(crate) fn normalize_currency(raw: &str) -> String {
     }
 }
 
-/// Converts a `DOUBLE PRECISION` column (`crm_deals.value`) to `Decimal`.
+/// Converts a `DOUBLE PRECISION` column (`xrm_deals.value`) to `Decimal`.
 pub(crate) fn decimal_from_f64(value: f64) -> Decimal {
     if !value.is_finite() {
         return Decimal::ZERO;

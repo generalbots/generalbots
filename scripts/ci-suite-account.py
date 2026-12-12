@@ -127,7 +127,7 @@ def cleanup() -> int:
             f"DELETE FROM cloud_workspaces WHERE org_id='{org_id}'",
             f"DELETE FROM user_organizations WHERE org_id='{org_id}'",
             f"DELETE FROM billing_recurring WHERE org_id='{branch_id}'",
-            f"DELETE FROM crm_contacts WHERE org_id='{org_id}'",
+            f"DELETE FROM xrm_contacts WHERE org_id='{org_id}'",
             f"DELETE FROM bots WHERE org_id='{org_id}'",
             f"DELETE FROM branches WHERE id='{branch_id}'",
             f"DELETE FROM organizations WHERE id='{org_id}'",

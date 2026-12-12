@@ -1,7 +1,7 @@
-//! SaaS Integration → CRM, ERP (GL) and Subscriptions.
+//! SaaS Integration → XRM, ERP (GL) and Subscriptions.
 //!
 //! Connects the SaaS checkout flow with:
-//! - **CRM**: creates contact and deal (opportunity) in pipeline
+//! - **XRM**: creates contact and deal (opportunity) in pipeline
 //! - **ERP (GL)**: posts entry to general ledger when invoice is paid
 //! - **Subscription**: creates recurring record in `billing_recurring`
 //! - **Signup**: creates tenant, org, branch, bot, OtterIO bucket, trial subscription, workspace

@@ -564,87 +564,87 @@ UPDATE legal_documents SET branch_id = '00000000-0000-0000-0000-000000000000' WH
 ALTER TABLE legal_documents ALTER COLUMN branch_id SET NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_legal_documents_branch_id ON legal_documents(branch_id);
 
--- ── CRM ─────────────────────────────────────────────────────────────────
+-- ── XRM ─────────────────────────────────────────────────────────────────
     END IF;
 END $$;
 
 DO $$
 BEGIN
-    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'crm_accounts') THEN
-ALTER TABLE crm_accounts ADD COLUMN IF NOT EXISTS branch_id UUID REFERENCES branches(id) ON DELETE CASCADE;
-UPDATE crm_accounts SET branch_id = '00000000-0000-0000-0000-000000000000' WHERE branch_id IS NULL;
-ALTER TABLE crm_accounts ALTER COLUMN branch_id SET NOT NULL;
-CREATE INDEX IF NOT EXISTS idx_crm_accounts_branch_id ON crm_accounts(branch_id);
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'xrm_accounts') THEN
+ALTER TABLE xrm_accounts ADD COLUMN IF NOT EXISTS branch_id UUID REFERENCES branches(id) ON DELETE CASCADE;
+UPDATE xrm_accounts SET branch_id = '00000000-0000-0000-0000-000000000000' WHERE branch_id IS NULL;
+ALTER TABLE xrm_accounts ALTER COLUMN branch_id SET NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_xrm_accounts_branch_id ON xrm_accounts(branch_id);
     END IF;
 END $$;
 
 DO $$
 BEGIN
-    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'crm_activities') THEN
-ALTER TABLE crm_activities ADD COLUMN IF NOT EXISTS branch_id UUID REFERENCES branches(id) ON DELETE CASCADE;
-UPDATE crm_activities SET branch_id = '00000000-0000-0000-0000-000000000000' WHERE branch_id IS NULL;
-ALTER TABLE crm_activities ALTER COLUMN branch_id SET NOT NULL;
-CREATE INDEX IF NOT EXISTS idx_crm_activities_branch_id ON crm_activities(branch_id);
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'xrm_activities') THEN
+ALTER TABLE xrm_activities ADD COLUMN IF NOT EXISTS branch_id UUID REFERENCES branches(id) ON DELETE CASCADE;
+UPDATE xrm_activities SET branch_id = '00000000-0000-0000-0000-000000000000' WHERE branch_id IS NULL;
+ALTER TABLE xrm_activities ALTER COLUMN branch_id SET NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_xrm_activities_branch_id ON xrm_activities(branch_id);
     END IF;
 END $$;
 
 DO $$
 BEGIN
-    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'crm_contacts') THEN
-ALTER TABLE crm_contacts ADD COLUMN IF NOT EXISTS branch_id UUID REFERENCES branches(id) ON DELETE CASCADE;
-UPDATE crm_contacts SET branch_id = '00000000-0000-0000-0000-000000000000' WHERE branch_id IS NULL;
-ALTER TABLE crm_contacts ALTER COLUMN branch_id SET NOT NULL;
-CREATE INDEX IF NOT EXISTS idx_crm_contacts_branch_id ON crm_contacts(branch_id);
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'xrm_contacts') THEN
+ALTER TABLE xrm_contacts ADD COLUMN IF NOT EXISTS branch_id UUID REFERENCES branches(id) ON DELETE CASCADE;
+UPDATE xrm_contacts SET branch_id = '00000000-0000-0000-0000-000000000000' WHERE branch_id IS NULL;
+ALTER TABLE xrm_contacts ALTER COLUMN branch_id SET NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_xrm_contacts_branch_id ON xrm_contacts(branch_id);
     END IF;
 END $$;
 
 DO $$
 BEGIN
-    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'crm_deal_segments') THEN
-ALTER TABLE crm_deal_segments ADD COLUMN IF NOT EXISTS branch_id UUID REFERENCES branches(id) ON DELETE CASCADE;
-UPDATE crm_deal_segments SET branch_id = '00000000-0000-0000-0000-000000000000' WHERE branch_id IS NULL;
-ALTER TABLE crm_deal_segments ALTER COLUMN branch_id SET NOT NULL;
-CREATE INDEX IF NOT EXISTS idx_crm_deal_segments_branch_id ON crm_deal_segments(branch_id);
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'xrm_deal_segments') THEN
+ALTER TABLE xrm_deal_segments ADD COLUMN IF NOT EXISTS branch_id UUID REFERENCES branches(id) ON DELETE CASCADE;
+UPDATE xrm_deal_segments SET branch_id = '00000000-0000-0000-0000-000000000000' WHERE branch_id IS NULL;
+ALTER TABLE xrm_deal_segments ALTER COLUMN branch_id SET NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_xrm_deal_segments_branch_id ON xrm_deal_segments(branch_id);
     END IF;
 END $$;
 
 DO $$
 BEGIN
-    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'crm_deals') THEN
-ALTER TABLE crm_deals ADD COLUMN IF NOT EXISTS branch_id UUID REFERENCES branches(id) ON DELETE CASCADE;
-UPDATE crm_deals SET branch_id = '00000000-0000-0000-0000-000000000000' WHERE branch_id IS NULL;
-ALTER TABLE crm_deals ALTER COLUMN branch_id SET NOT NULL;
-CREATE INDEX IF NOT EXISTS idx_crm_deals_branch_id ON crm_deals(branch_id);
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'xrm_deals') THEN
+ALTER TABLE xrm_deals ADD COLUMN IF NOT EXISTS branch_id UUID REFERENCES branches(id) ON DELETE CASCADE;
+UPDATE xrm_deals SET branch_id = '00000000-0000-0000-0000-000000000000' WHERE branch_id IS NULL;
+ALTER TABLE xrm_deals ALTER COLUMN branch_id SET NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_xrm_deals_branch_id ON xrm_deals(branch_id);
     END IF;
 END $$;
 
 DO $$
 BEGIN
-    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'crm_leads') THEN
-ALTER TABLE crm_leads ADD COLUMN IF NOT EXISTS branch_id UUID REFERENCES branches(id) ON DELETE CASCADE;
-UPDATE crm_leads SET branch_id = '00000000-0000-0000-0000-000000000000' WHERE branch_id IS NULL;
-ALTER TABLE crm_leads ALTER COLUMN branch_id SET NOT NULL;
-CREATE INDEX IF NOT EXISTS idx_crm_leads_branch_id ON crm_leads(branch_id);
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'xrm_leads') THEN
+ALTER TABLE xrm_leads ADD COLUMN IF NOT EXISTS branch_id UUID REFERENCES branches(id) ON DELETE CASCADE;
+UPDATE xrm_leads SET branch_id = '00000000-0000-0000-0000-000000000000' WHERE branch_id IS NULL;
+ALTER TABLE xrm_leads ALTER COLUMN branch_id SET NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_xrm_leads_branch_id ON xrm_leads(branch_id);
     END IF;
 END $$;
 
 DO $$
 BEGIN
-    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'crm_opportunities') THEN
-ALTER TABLE crm_opportunities ADD COLUMN IF NOT EXISTS branch_id UUID REFERENCES branches(id) ON DELETE CASCADE;
-UPDATE crm_opportunities SET branch_id = '00000000-0000-0000-0000-000000000000' WHERE branch_id IS NULL;
-ALTER TABLE crm_opportunities ALTER COLUMN branch_id SET NOT NULL;
-CREATE INDEX IF NOT EXISTS idx_crm_opportunities_branch_id ON crm_opportunities(branch_id);
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'xrm_opportunities') THEN
+ALTER TABLE xrm_opportunities ADD COLUMN IF NOT EXISTS branch_id UUID REFERENCES branches(id) ON DELETE CASCADE;
+UPDATE xrm_opportunities SET branch_id = '00000000-0000-0000-0000-000000000000' WHERE branch_id IS NULL;
+ALTER TABLE xrm_opportunities ALTER COLUMN branch_id SET NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_xrm_opportunities_branch_id ON xrm_opportunities(branch_id);
     END IF;
 END $$;
 
 DO $$
 BEGIN
-    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'crm_pipeline_stages') THEN
-ALTER TABLE crm_pipeline_stages ADD COLUMN IF NOT EXISTS branch_id UUID REFERENCES branches(id) ON DELETE CASCADE;
-UPDATE crm_pipeline_stages SET branch_id = '00000000-0000-0000-0000-000000000000' WHERE branch_id IS NULL;
-ALTER TABLE crm_pipeline_stages ALTER COLUMN branch_id SET NOT NULL;
-CREATE INDEX IF NOT EXISTS idx_crm_pipeline_stages_branch_id ON crm_pipeline_stages(branch_id);
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'xrm_pipeline_stages') THEN
+ALTER TABLE xrm_pipeline_stages ADD COLUMN IF NOT EXISTS branch_id UUID REFERENCES branches(id) ON DELETE CASCADE;
+UPDATE xrm_pipeline_stages SET branch_id = '00000000-0000-0000-0000-000000000000' WHERE branch_id IS NULL;
+ALTER TABLE xrm_pipeline_stages ALTER COLUMN branch_id SET NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_xrm_pipeline_stages_branch_id ON xrm_pipeline_stages(branch_id);
 
 -- ── Dashboards / Data Sources ───────────────────────────────────────────
     END IF;

@@ -92,7 +92,7 @@ pub(super) async fn create_app(
 
     // A site without a page publishes an empty snapshot and `/render/{slug}`
     // answers "Page not found" (#3078). Seed the lead form that the campaign
-    // link and the CRM capture path expect.
+    // link and the XRM capture path expect.
     let page = index_page(app.id, &slug, app.name.as_str());
     let name = app.name.clone();
     state.apps.write().await.insert(id, app.clone());
@@ -191,7 +191,7 @@ pub(super) async fn delete_app(
 }
 
 /// Captured form submissions for a site, newest first. This is how the site
-/// owner (u2 in the CRM-D16 UAT) verifies that a public submit became a lead.
+/// owner (u2 in the XRM-D16 UAT) verifies that a public submit became a lead.
 pub(super) async fn list_submissions(
     State(state): State<Arc<WebaState>>,
     Path(id): Path<Uuid>,

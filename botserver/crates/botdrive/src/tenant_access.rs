@@ -16,13 +16,13 @@
 //! * the caller's personal `user-{id}` bucket;
 //! * the instance default bucket (`state.bucket_name`);
 //! * every `{slug}.gborg` bucket the caller belongs to through
-//!   `user_organizations` or the signup-derived `crm_contacts` binding, plus
+//!   `user_organizations` or the signup-derived `xrm_contacts` binding, plus
 //!   the bot buckets those orgs resolve to;
 //! * any bucket when the caller is a platform admin.
 //!
 //! The membership lookups need an identity: callers that only carry the
 //! verified user id (Docs/Sheets) still get the `user_organizations` and
-//! `crm_contacts` paths because the email is read from `users` when it was not
+//! `xrm_contacts` paths because the email is read from `users` when it was not
 //! supplied.
 
 use botlib::db_pool::DbPool;
@@ -330,7 +330,7 @@ fn org_memberships(
          JOIN organizations o ON o.org_id = uo.org_id \
          WHERE uo.user_id = $1 \
          UNION \
-         SELECT o.slug AS slug, o.org_id::text AS org_id FROM crm_contacts c \
+         SELECT o.slug AS slug, o.org_id::text AS org_id FROM xrm_contacts c \
          JOIN branches br ON br.id = c.branch_id \
          JOIN organizations o ON o.org_id = br.org_id \
          WHERE lower(c.email) = lower($2)",

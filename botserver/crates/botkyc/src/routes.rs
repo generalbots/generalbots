@@ -12,7 +12,7 @@ pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
         .route("/api/kyc/verifications/:id/verify", post(handlers::verify_user))
         .route("/api/kyc/verifications/:id/reject", post(handlers::reject_user))
         .route("/api/kyc/verifications/:id/decisions", get(pack::handle_decisions))
-        // #3080 — the customer's KYC pack, opened from the CRM contact.
+        // #3080 — the customer's KYC pack, opened from the XRM contact.
         .route("/api/kyc/contacts/:contact_id", get(pack::handle_contact_pack))
         .route("/api/kyc/contacts/:contact_id/request", post(pack::handle_request_check))
         .route("/api/kyc/signatures", get(documents::list_signatures))

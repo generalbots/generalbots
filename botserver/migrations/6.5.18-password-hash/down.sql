@@ -1,1 +1,1 @@
-ALTER TABLE crm_contacts DROP COLUMN pass_hash;
+ALTER TABLE xrm_contacts DROP COLUMN pass_hash;

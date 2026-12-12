@@ -113,8 +113,8 @@
                 color: var(--text, var(--id-ink));
             }
 
-            /* CRM Disabled State */
-            .crm-disabled {
+            /* XRM Disabled State */
+            .xrm-disabled {
                 display: none;
                 flex-direction: column;
                 align-items: center;
@@ -126,29 +126,29 @@
                 color: var(--text, var(--id-ink));
             }
 
-            .crm-disabled.active {
+            .xrm-disabled.active {
                 display: flex;
             }
 
-            .crm-disabled-icon {
+            .xrm-disabled-icon {
                 font-size: var(--text-6xl);
                 margin-bottom: 24px;
                 opacity: 0.5;
             }
 
-            .crm-disabled h2 {
+            .xrm-disabled h2 {
                 font-size: var(--id-text-2xl);
                 margin-bottom: 12px;
             }
 
-            .crm-disabled p {
+            .xrm-disabled p {
                 color: var(--text-secondary, var(--id-muted));
                 max-width: 500px;
                 line-height: 1.6;
                 margin-bottom: 24px;
             }
 
-            .crm-disabled code {
+            .xrm-disabled code {
                 display: block;
                 background: var(--surface-hover, var(--id-fill));
                 padding: 16px 24px;

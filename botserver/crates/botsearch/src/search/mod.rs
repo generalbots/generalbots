@@ -125,7 +125,7 @@ struct IndexStatsRow {
 }
 
 #[derive(QueryableByName, Debug)]
-pub struct CrmPersonMatch {
+pub struct XrmPersonMatch {
     #[diesel(sql_type = diesel::sql_types::Uuid)]
     pub id: Uuid,
     #[diesel(sql_type = Text)]

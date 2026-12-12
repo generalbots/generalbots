@@ -255,7 +255,7 @@ fn normalize_ws_bot_name(name: &str) -> String {
         "monitoring",
         "governance",
         "people",
-        "crm",
+        "xrm",
         "tickets",
         "billing",
         "products",

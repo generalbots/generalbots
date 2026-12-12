@@ -10,7 +10,7 @@ var all = h.all;
 var read = h.read;
 var findLine = h.findLine;
 
-var CRM = "bottest/tests/integration/crm_flow.rs";
+var XRM = "bottest/tests/integration/xrm_flow.rs";
 var CAMPAIGN = "bottest/tests/integration/campaign_flow.rs";
 
 function has(text, needle, label) {
@@ -34,10 +34,10 @@ test("[STATIC] CI ships per-crate coverage jobs and an informational baseline", 
   assert(all().coverageBaseline, "issues/coverage/baseline.json missing");
 });
 
-test("[STATIC] CRM flow test encodes contact -> lead -> convert -> close-won steps", function () {
-  var src = read(CRM);
-  has(src, "test_crm_flow_contact_lead_convert_close_won", "CRM test name");
-  has(src, "diesel::sql_query", "CRM DB read-back");
+test("[STATIC] XRM flow test encodes contact -> lead -> convert -> close-won steps", function () {
+  var src = read(XRM);
+  has(src, "test_xrm_flow_contact_lead_convert_close_won", "XRM test name");
+  has(src, "diesel::sql_query", "XRM DB read-back");
   has(src, 'contact.status, "active"', "contact state assertion");
   has(src, 'lead.stage, "new"', "lead state assertion");
   has(src, 'opportunity.stage, "qualification"', "opportunity state assertion");
@@ -80,7 +80,7 @@ test("[STATIC] every zero-test crate has a test-exemption entry", function () {
   });
 });
 
-test("[STATIC][GAP] CRM and Campaign flow tests can silently skip their steps", function () {
+test("[STATIC][GAP] XRM and Campaign flow tests can silently skip their steps", function () {
   function skips(rel) {
     var lines = read(rel).split(/\r?\n/);
     var out = [];
@@ -89,26 +89,26 @@ test("[STATIC][GAP] CRM and Campaign flow tests can silently skip their steps", 
     });
     return out;
   }
-  var crmSkips = skips(CRM);
+  var xrmSkips = skips(XRM);
   var campSkips = skips(CAMPAIGN);
-  assert(crmSkips.length > 0 && campSkips.length > 0, "expected soft-skip paths to exist");
+  assert(xrmSkips.length > 0 && campSkips.length > 0, "expected soft-skip paths to exist");
   bug("B3", "Both integration flow tests return early on unavailable endpoints/DB, so an " +
-      "environment gap can report PASS without exercising the CRM/Campaign steps " +
-      "(crm=" + crmSkips.length + " skip sites, campaign=" + campSkips.length + " skip sites).",
-    crmSkips.slice(0, 3).concat(campSkips.slice(0, 3)));
+      "environment gap can report PASS without exercising the XRM/Campaign steps " +
+      "(crm=" + xrmSkips.length + " skip sites, campaign=" + campSkips.length + " skip sites).",
+    xrmSkips.slice(0, 3).concat(campSkips.slice(0, 3)));
 });
 
 test("[STATIC][GAP] test-floor acceptance criteria overstate the shipped floor", function () {
   var m = all();
   assert(m.zero.length > 0, "issue-era '38 zero-test crates' claim no longer reflects the tree");
-  assert(m.integration.crmNamed.length > 0 && m.integration.campaignNamed.length > 0,
-    "CRM/Campaign integration files unexpectedly absent");
+  assert(m.integration.xrmNamed.length > 0 && m.integration.campaignNamed.length > 0,
+    "XRM/Campaign integration files unexpectedly absent");
   bug("B4", "Issue #2544's 2025 snapshot is stale: the current tree has 119 crates, " +
       "10 zero-test (down from 38, all now exempted in botserver/test-exemptions.toml), " +
-      "CRM/Campaign integration files, --bin CI and coverage jobs. " +
+      "XRM/Campaign integration files, --bin CI and coverage jobs. " +
       "Only the residual gaps above remain.", [
     "10 zero-test crates observed; 0 unexempted",
-    "bottest/tests/integration/crm_flow.rs and campaign_flow.rs present",
+    "bottest/tests/integration/xrm_flow.rs and campaign_flow.rs present",
   ]);
 });
 
@@ -119,7 +119,7 @@ defer("cargo test -p bottest --features integration tenant_isolation actual resu
   "needs botserver + migrated DB; documented in AGENTS.md:936");
 defer("per-crate coverage report and floor gate result",
   "needs the CI unit-coverage matrix; baseline at issues/coverage/baseline.json");
-defer("CRM flow DB state verified end to end at runtime",
+defer("XRM flow DB state verified end to end at runtime",
   "needs live botserver + migrated PostgreSQL; static test markers only");
 defer("Campaign flow DB state verified end to end at runtime",
   "needs live botserver + migrated PostgreSQL; static test markers only");

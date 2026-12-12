@@ -1,7 +1,7 @@
 //! Stripe Webhook — processes asynchronous payment events.
 //!
 //! Handled events:
-//! - `checkout.session.completed` → paid invoice, CRM deal won, GL entry, subscription
+//! - `checkout.session.completed` → paid invoice, XRM deal won, GL entry, subscription
 //! - `invoice.paid` → recurring charge paid
 //! - `invoice.payment_failed` → payment failure
 //! - `customer.subscription.*` → subscription lifecycle

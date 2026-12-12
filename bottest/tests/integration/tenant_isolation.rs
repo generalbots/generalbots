@@ -1,6 +1,6 @@
 //! Tenant isolation regression tests (#1387/#1388/#1389, #1401, #1644/#1645).
 //! Cross-tenant access is denied even for org admins; seeding failures skip.
-//! #2138 covers CRM in `crm_tenant_isolation.rs`; #2547 pins cache keys.
+//! #2138 covers XRM in `xrm_tenant_isolation.rs`; #2547 pins cache keys.
 
 use crate::tenant_tokens::{mint_admin_jwt, mint_forged_jwt};
 use bottest::prelude::*;
@@ -51,7 +51,7 @@ struct OrgIdRow {
 }
 
 /// One tenant: org (slug = bucket prefix) + branch + admin user bound to the
-/// org via `user_organizations` and to the branch via `crm_contacts`, so the
+/// org via `user_organizations` and to the branch via `xrm_contacts`, so the
 /// entitlement lookup finds it through either path.
 #[derive(Debug)]
 pub(super) struct SeededTenant {
@@ -72,7 +72,7 @@ pub(super) fn seed_tenant(name: &str) -> Option<SeededTenant> {
     let email = format!("admin-{slug}@tenant.test");
 
     // Schema drift guard: `users.name` was dropped (username is the column
-    // now) and user_organizations/crm_contacts gained NOT NULL columns, so the
+    // now) and user_organizations/xrm_contacts gained NOT NULL columns, so the
     // old fixture failed silently and every assertion below was skipped.
     diesel::sql_query(
         "INSERT INTO organizations (org_id, name, slug, created_at) VALUES ($1, $2, $3, NOW())",
@@ -97,9 +97,9 @@ pub(super) fn seed_tenant(name: &str) -> Option<SeededTenant> {
         .bind::<diesel::sql_types::Uuid, _>(user_id)
         .bind::<diesel::sql_types::Uuid, _>(org_id)
         .execute(&mut conn).ok()?;
-    // `crm_contacts.org_id` is a legacy FK to `branches`, not to
+    // `xrm_contacts.org_id` is a legacy FK to `branches`, not to
     // `organizations`; the entitlement lookup reads branch_id.
-    diesel::sql_query("INSERT INTO crm_contacts (id, org_id, branch_id, bot_id, status, first_name, last_name, email, created_at, updated_at) VALUES ($1, $2, $2, (SELECT id FROM bots ORDER BY created_at LIMIT 1), 'active', $3, 'Admin', $4, NOW(), NOW())")
+    diesel::sql_query("INSERT INTO xrm_contacts (id, org_id, branch_id, bot_id, status, first_name, last_name, email, created_at, updated_at) VALUES ($1, $2, $2, (SELECT id FROM bots ORDER BY created_at LIMIT 1), 'active', $3, 'Admin', $4, NOW(), NOW())")
         .bind::<diesel::sql_types::Uuid, _>(Uuid::new_v4())
         .bind::<diesel::sql_types::Uuid, _>(branch_id)
         .bind::<diesel::sql_types::Text, _>(&slug)

@@ -1,0 +1,270 @@
+# =============================================================================
+# General Bots — de — XRM
+#
+# Split from ui.ftl (#2087). English is the source of truth: author keys in
+# botlib/locales/en/ and never define the same key in two files.
+# =============================================================================
+
+# =============================================================================
+# XRM
+# =============================================================================
+# -----------------------------------------------------------------------------
+# XRM Navigation & General
+# -----------------------------------------------------------------------------
+xrm-title = XRM
+xrm-pipeline = Pipeline
+xrm-leads = Führt
+xrm-opportunities = Chancen
+xrm-accounts = Konten
+xrm-contacts = Kontakte
+xrm-activities = Aktivitäten
+
+# -----------------------------------------------------------------------------
+# XRM Entities
+# -----------------------------------------------------------------------------
+xrm-lead = Führen
+xrm-lead-desc = Unqualifizierter Interessent
+xrm-opportunity = Gelegenheit
+xrm-opportunity-desc = Qualifizierte Verkaufsmöglichkeit
+xrm-account = Konto
+xrm-account-desc = Unternehmen oder Organisation
+xrm-contact = Kontakt
+xrm-contact-desc = Person auf einem Konto
+xrm-activity = Aktivität
+xrm-activity-desc = Aufgabe, Anruf oder E-Mail
+
+# -----------------------------------------------------------------------------
+# XRM Actions
+# -----------------------------------------------------------------------------
+xrm-qualify = Qualifizieren
+xrm-convert = Konvertieren
+xrm-won = Gewonnen
+xrm-lost = Verloren
+xrm-new-lead = Neuer Lead
+xrm-new-opportunity = Neue Chance
+xrm-new-account = Neues Konto
+xrm-new-contact = Neuer Kontakt
+
+# -----------------------------------------------------------------------------
+# XRM Fields
+# -----------------------------------------------------------------------------
+xrm-stage = Bühne
+xrm-value = Wert
+xrm-probability = Wahrscheinlichkeit
+xrm-close-date = Schlusstermin
+xrm-company = Unternehmen
+xrm-phone = Telefon
+xrm-email = E-Mail
+xrm-source = Quelle
+xrm-owner = Besitzer
+
+# -----------------------------------------------------------------------------
+# XRM Pipeline Stages
+# -----------------------------------------------------------------------------
+xrm-pipeline-new = Neu
+xrm-pipeline-contacted = Kontaktiert
+xrm-pipeline-qualified = Qualifiziert
+xrm-pipeline-proposal = Vorschlag
+xrm-pipeline-negotiation = Verhandlung
+xrm-pipeline-closed-won = Geschlossen und gewonnen
+xrm-pipeline-closed-lost = Geschlossen, verloren
+
+# -----------------------------------------------------------------------------
+# XRM Stats & Metrics
+# -----------------------------------------------------------------------------
+xrm-subtitle = Verwalten Sie Leads, Chancen und Kunden
+xrm-stage-lead = Führen
+xrm-stage-qualified = Qualifiziert
+xrm-stage-proposal = Vorschlag
+xrm-stage-negotiation = Verhandlung
+xrm-stage-won = Gewonnen
+xrm-stage-lost = Verloren
+xrm-conversion-rate = Conversion-Rate
+xrm-pipeline-value = Pipeline-Wert
+xrm-avg-deal = Durchschnittliche Dealgröße
+xrm-won-month = Diesen Monat gewonnen
+
+# -----------------------------------------------------------------------------
+# XRM Empty States
+# -----------------------------------------------------------------------------
+xrm-no-leads = Keine Leads gefunden
+xrm-no-opportunities = Keine Möglichkeiten gefunden
+xrm-no-accounts = Keine Konten gefunden
+xrm-no-contacts = Keine Kontakte gefunden
+xrm-drag-hint = Ziehen Sie Karten, um die Stufe zu ändern
+
+# XRM / Mail / Campaigns integration keys
+xrm-compose-email = E-Mail verfassen
+xrm-send-email = E-Mail senden
+mail-snooze = Schlummern
+mail-snooze-later-today = Später heute (18:00 Uhr)
+mail-snooze-tomorrow = Morgen (8:00 Uhr)
+mail-snooze-next-week = Nächste Woche (Mo 8:00 Uhr)
+mail-xrm-log = Melden Sie sich bei XRM an
+mail-xrm-create-lead = Lead erstellen
+mail-add-to-list = Zur Liste hinzufügen
+campaign-send-email = E-Mail senden
+xrm-add-lead = Add Lead
+xrm-audit-title = Audit trail
+xrm-campaigns = Campaigns
+xrm-col-account = Account
+xrm-col-actions = Actions
+xrm-col-city = City
+xrm-col-close = Expected Close
+xrm-col-close-date = Expected Close
+xrm-col-contact = Contact
+xrm-col-contacts = Deals
+xrm-col-customer = Customer
+xrm-col-delivery = Delivery
+xrm-col-email = Email
+xrm-col-industry = Industry
+xrm-col-items = Items
+xrm-col-name = Name
+xrm-col-number = Number
+xrm-col-owner = Owner
+xrm-col-phone = Phone
+xrm-col-probability = Probability
+xrm-col-revenue = Annual Revenue
+xrm-col-source = Source
+xrm-col-stage = Stage
+xrm-col-status = Status
+xrm-col-title = Title
+xrm-col-total = Total
+xrm-col-valid-until = Valid until
+xrm-col-value = Value
+xrm-create-lead = Create Contact
+xrm-currency = Currency
+xrm-deals = Deals
+xrm-estimated-value = Estimated Value
+xrm-filter-all = All
+xrm-filter-lost = Lost
+xrm-filter-negotiation = Negotiation
+xrm-filter-new = New
+xrm-filter-proposal = Proposal
+xrm-filter-qualified = Qualified
+xrm-filter-won = Won
+xrm-first-name = First Name
+xrm-job-title = Job Title
+xrm-last-name = Last Name
+xrm-loading = Loading…
+xrm-new = New
+xrm-new-deal = New Deal
+xrm-notes = Notes
+xrm-orders = Orders
+xrm-quotes = Quotes & Orders
+xrm-search-placeholder-deals = Search deals, accounts...
+xrm-source-cold-call = Cold Call
+xrm-source-email = Email Campaign
+xrm-source-event = Event/Conference
+xrm-source-linkedin = LinkedIn
+xrm-source-other = Other
+xrm-source-partner = Partner
+xrm-source-referral = Referral
+xrm-source-website = Website
+xrm-this-month = Won This Month
+xrm-total-value = Total Pipeline Value
+
+# semantic i18n key (#2542)
+xrm-filter-opportunities-placeholder = Chancen filtern…
+xrm-filter-deals-placeholder = Deals filtern…
+xrm-filter-accounts-placeholder = Konten filtern…
+xrm-filter-contacts-placeholder = Kontakte filtern…
+xrm-filter-campaigns-placeholder = Kampagnen filtern…
+
+# semantic i18n key (#2542)
+xrm-placeholder-email = max@unternehmen.de
+xrm-placeholder-deal-lost-reason = Wann der Deal verloren wurde
+xrm-placeholder-first-name = Max
+xrm-placeholder-last-name = Mustermann
+xrm-placeholder-phone = +49 151 12345678
+xrm-placeholder-company-name = Firmenname
+xrm-placeholder-job-title = CEO, Manager usw.
+xrm-placeholder-amount = 0,00
+xrm-placeholder-lead-lost-reason = Warum dieser Lead kalt wurde
+xrm-placeholder-lead-notes = Zusätzliche Informationen zu diesem Lead...
+xrm-placeholder-website = https://
+
+# semantic i18n key (#2542)
+xrm-placeholder-search-contacts = Kontakte suchen...
+
+# Chat header / app chrome (#2542)
+xrm-lost-reason-title = Warum wurde der Deal verloren?
+
+# -----------------------------------------------------------------------------
+# #2328 — loading / empty / error state copy
+# -----------------------------------------------------------------------------
+xrm-opps-empty-title = Noch keine Verkaufschancen
+xrm-opps-empty-desc = Eine Verkaufschance verfolgt einen möglichen Verkauf vom Erstkontakt bis zum Abschluss.
+xrm-opps-empty-action = Verkaufschance erstellen
+xrm-deals-empty-title = Noch keine Abschlüsse
+xrm-deals-empty-desc = Abschlüsse aller Phasen erscheinen hier mit Betrag und Verantwortlichem.
+xrm-deals-empty-action = Abschluss hinzufügen
+xrm-accounts-empty-title = Noch keine Unternehmen
+xrm-accounts-empty-desc = Ein Unternehmen ist eine Firma, an die Sie verkaufen. Kontakte und Abschlüsse sind dort gruppiert.
+xrm-accounts-empty-action = Unternehmen hinzufügen
+xrm-contacts-empty-title = Noch keine Kontakte
+xrm-contacts-empty-desc = Personen, mit denen Sie sprechen, stehen hier: Name, E-Mail, Telefon und zugehöriges Unternehmen.
+xrm-contacts-empty-action = Kontakt hinzufügen
+xrm-campaigns-empty-title = Noch keine Kampagnen
+xrm-campaigns-empty-desc = Eine Kampagne bündelt die Ansprache, die Interessenten in die Pipeline bringt.
+xrm-campaigns-empty-action = Kampagne erstellen
+
+# -----------------------------------------------------------------------------
+# #2328 — audit drawer + campaign metrics state copy
+# -----------------------------------------------------------------------------
+xrm-audit-empty = Noch keine Audit-Einträge
+xrm-audit-unavailable = Audit nicht verfügbar ({ $status })
+xrm-campaign-metrics-sent = Gesendet { $sent } · zugestellt { $delivered } · geöffnet { $opened } · angeklickt { $clicked }
+xrm-revenue-detail = Replies: { $reply } · Unsubscribes: { $unsubscribe } · Bounces: { $bounce } · Complaints: { $complaint } · Skips: { $skip }
+xrm-revenue-influenced = Influenced deals: { $deals } · won: { $won }
+xrm-revenue-unattributed = Unattributed touches: { $count }
+xrm-revenue-unavailable = Revenue attribution is unavailable.
+xrm-revenue-note-unattributed = Some touches could not be attributed to a campaign.
+xrm-revenue-note-unknown = Some events use an unrecognised type.
+xrm-revenue-note-incomplete-money = Revenue is omitted because deal values are incomplete or mixed.
+xrm-revenue-note-no-cohort = Conversion rate is unavailable without a deal cohort.
+xrm-revenue-note-roi = ROI is not reported because campaign budget is not reconciled.
+
+# #3071 — deal attachments.
+xrm-attachments = Anhänge
+xrm-attachment-add = Datei hinzufügen
+xrm-attachment-empty = Noch keine Anhänge
+xrm-attachment-delete = Anhang löschen
+
+# #3077 — quote raised from a deal.
+xrm-quote-new = Neues Angebot
+xrm-quote-from-deal = Deal
+xrm-quote-no-deal = Kein Deal
+xrm-order-new = Neue Bestellung
+xrm-order-create-failed = Das Dokument konnte nicht erstellt werden.
+
+# -----------------------------------------------------------------------------
+# #3317 — typed XRM custom fields
+# -----------------------------------------------------------------------------
+xrm-custom-fields = Benutzerdefinierte Felder
+xrm-custom-fields-hint = Typisierte Zusatzfelder zu diesem Datensatz; unbekannte Altlast-Schlüssel bleiben erhalten.
+xrm-cf-kind = Art
+xrm-cf-stage-focus = Phasenfokus
+xrm-cf-sector-focus = Branchenfokus
+xrm-cf-cheque-min = Scheck-Minimum
+xrm-cf-cheque-max = Scheck-Maximum
+xrm-cf-email-role = E-Mail-Rolle
+xrm-cf-deadline = Frist
+xrm-cf-do-not-contact = Nicht kontaktieren
+xrm-cf-legacy-source = Alte Quelle
+xrm-cf-opt-client = Kunde
+xrm-cf-opt-prospect = Interessent
+xrm-cf-opt-partner = Partner
+xrm-cf-opt-vendor = Lieferant
+xrm-cf-opt-other = Sonstiges
+xrm-cf-opt-work = Arbeit
+xrm-cf-opt-personal = Privat
+xrm-cf-opt-billing = Abrechnung
+xrm-cf-choose = Auswählen…
+xrm-cf-error-number = Geben Sie eine gültige Zahl ein.
+xrm-cf-error-date = Geben Sie ein gültiges Datum ein (JJJJ-MM-TT).
+xrm-cf-error-select = Wählen Sie eine der aufgeführten Optionen.
+xrm-cf-error-text = Geben Sie einen gültigen Wert ein.
+xrm-cf-error-boolean = Geben Sie wahr oder falsch ein.
+xrm-cf-error-too-long = Der Wert ist zu lang.
+xrm-cf-error-invalid = Ungültiger Wert.

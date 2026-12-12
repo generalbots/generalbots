@@ -2,8 +2,8 @@
 
 // #3156 — the attendee field was a bare comma-separated text input, so the
 // org address book never reached the invitation form (the Contacts parity
-// requirement). `GET /api/crm/contacts/suggestions?q=` already returns the
-// branch-scoped contacts the caller may see (#3083, botcontacts
+// requirement). `GET /api/xrm/contacts/suggestions?q=` already returns the
+// branch-scoped contacts the caller may see (#3083, botxrm
 // `ui/fragments/recipient_suggestions.rs`), so the field suggests those
 // addresses without a second address-book endpoint.
 (function () {
@@ -61,7 +61,7 @@
         var headers = {};
         var value = token();
         if (value) headers.Authorization = "Bearer " + value;
-        fetch("/api/crm/contacts/suggestions?q=" + encodeURIComponent(term), { headers: headers })
+        fetch("/api/xrm/contacts/suggestions?q=" + encodeURIComponent(term), { headers: headers })
             .then(function (r) { return r.ok ? r.json() : []; })
             .then(function (contacts) { render(list, Array.isArray(contacts) ? contacts : []); })
             .catch(function (err) {

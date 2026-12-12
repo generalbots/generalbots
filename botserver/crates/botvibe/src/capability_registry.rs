@@ -100,7 +100,7 @@ fn category_order() -> [ToolCategory; 7] {
     [
         ToolCategory::Autotask,
         ToolCategory::Deployment,
-        ToolCategory::Crm,
+        ToolCategory::Xrm,
         ToolCategory::Sources,
         ToolCategory::File,
         ToolCategory::Analysis,
@@ -112,7 +112,7 @@ fn category_title(category: ToolCategory) -> &'static str {
     match category {
         ToolCategory::Autotask => "Task automation",
         ToolCategory::Deployment => "Deployment",
-        ToolCategory::Crm => "Customer relationship",
+        ToolCategory::Xrm => "Customer relationship",
         ToolCategory::Sources => "Data sources",
         ToolCategory::File => "File operations",
         ToolCategory::Analysis => "Analysis",
@@ -124,7 +124,7 @@ fn category_description(category: ToolCategory) -> &'static str {
     match category {
         ToolCategory::Autotask => "Classifies intent, compiles and executes multi-step plans",
         ToolCategory::Deployment => "Deploys applications, binds domains and provisions TLS",
-        ToolCategory::Crm => "Manages contacts, deals and customer records",
+        ToolCategory::Xrm => "Manages contacts, deals and customer records",
         ToolCategory::Sources => "Connects to external data sources",
         ToolCategory::File => "Reads, writes and organizes files",
         ToolCategory::Analysis => "Runs analysis and insight generation over data",
@@ -138,7 +138,7 @@ impl ToolCategory {
         match self {
             Self::Autotask => "autotask",
             Self::Deployment => "deployment",
-            Self::Crm => "crm",
+            Self::Xrm => "xrm",
             Self::Sources => "sources",
             Self::File => "file",
             Self::Analysis => "analysis",

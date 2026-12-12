@@ -1,6 +1,6 @@
     (function () {
         if (window.GBAppLifecycle) GBAppLifecycle.begin("people");
-        const API_BASE = "/api/crm/contacts";
+        const API_BASE = "/api/xrm/contacts";
 
         const state = {
             currentContact: null,

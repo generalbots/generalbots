@@ -163,7 +163,7 @@ pub fn create_bot_inner(conn: &mut PgConnection, org_id: Uuid, branch_id: Uuid, 
 
     Ok((bot_id, org_slug))
 }
-pub fn create_crm_contact_inner(
+pub fn create_xrm_contact_inner(
     conn: &mut PgConnection,
     branch_id: Uuid,
     bot_id: Uuid,
@@ -177,7 +177,7 @@ pub fn create_crm_contact_inner(
     let last_name = parts.get(1);
 
     diesel::sql_query(
-        r#"INSERT INTO crm_contacts (id, org_id, bot_id, branch_id, first_name, last_name, email, pass_hash, status, created_at, updated_at)
+        r#"INSERT INTO xrm_contacts (id, org_id, bot_id, branch_id, first_name, last_name, email, pass_hash, status, created_at, updated_at)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'active', NOW(), NOW())"#,
     )
     .bind::<DieselUuid, _>(id)
@@ -189,7 +189,7 @@ pub fn create_crm_contact_inner(
     .bind::<Text, _>(email)
     .bind::<Nullable<Text>, _>(pass_hash.map(|s| s.to_string()))
     .execute(conn)
-    .map_err(|e| format!("Insert crm_contact: {e}"))?;
+    .map_err(|e| format!("Insert xrm_contact: {e}"))?;
 
     Ok(id)
 }

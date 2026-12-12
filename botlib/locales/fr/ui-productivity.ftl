@@ -195,7 +195,7 @@ tasks-awaiting = En attente de décision
 tasks-paused = En pause
 tasks-blocked = Bloqué/Problèmes
 tasks-time-saved = Temps actif économisé :
-tasks-input-placeholder = Qu'aimeriez-vous faire ? par exemple, « créez une application CRM » ou « rappelez-moi d'appeler John demain »
+tasks-input-placeholder = Qu'aimeriez-vous faire ? par exemple, « créez une application XRM » ou « rappelez-moi d'appeler John demain »
 
 # Calendar additional translations
 calendar-my-calendars = Mes calendriers

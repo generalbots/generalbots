@@ -1,10 +1,10 @@
 
             (function(){ var __cb = async () => {
-                await checkCRMEnabled();
+                await checkXRMEnabled();
                 setupEventListeners();
             }; if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", __cb); } else { __cb(); } })();
 
-            async function checkCRMEnabled() {
+            async function checkXRMEnabled() {
                 try {
                     const response = await fetch(
                         `${API_BASE}/api/attendance/attendants`,
@@ -39,9 +39,9 @@
                 }
             }
 
-            function showCRMDisabled() {
-                document.getElementById("crmDisabled").classList.add("active");
-                document.getElementById("crmDisabled").style.display = "flex";
+            function showXRMDisabled() {
+                document.getElementById("xrmDisabled").classList.add("active");
+                document.getElementById("xrmDisabled").style.display = "flex";
                 document.getElementById("mainLayout").style.display = "none";
             }
 

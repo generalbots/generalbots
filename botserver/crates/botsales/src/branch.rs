@@ -10,8 +10,8 @@ pub(crate) type Pool =
 ///
 /// The server-minted `branch_id` claim wins; a verified token without that
 /// claim (older logins, tokens minted before the claim existed) is resolved
-/// through the shared CRM scope: JWT email (or suite session email) →
-/// `crm_contacts.branch_id` → user→org→branch binding. Only the nil global
+/// through the shared XRM scope: JWT email (or suite session email) →
+/// `xrm_contacts.branch_id` → user→org→branch binding. Only the nil global
 /// branch is the last resort, and every query stays constrained to whatever
 /// was resolved, so a tenant can never see another tenant's rows.
 pub(crate) fn resolve_branch(headers: &HeaderMap, pool: &Pool) -> Uuid {

@@ -19,7 +19,7 @@ tar = { workspace = true }
 botlib = { workspace = true, features = ["database"] }
 botresearch = { workspace = true }
 botautotask = { workspace = true }
-botcontacts = { workspace = true }
+botxrm = { workspace = true }
 botdeployment = { workspace = true }
 botsecurity-auth = { workspace = true }
 diesel = { workspace = true, features = ["postgres", "r2d2", "chrono", "serde_json", "uuid"] }

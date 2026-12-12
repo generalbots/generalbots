@@ -159,7 +159,7 @@ fn identity_rows_are_reported_while_the_attendant_switches_import() {
     // screen.
     let content = "\
 name,value
-bot-name,Attendance CRM Bot
+bot-name,Attendance XRM Bot
 bot-description,Hybrid AI + Human support
 bot-system-prompt,You are the CSV identity.
 attendant-llm-tips,true

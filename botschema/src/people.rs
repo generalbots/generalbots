@@ -3,7 +3,7 @@ use crate::core::{branches};
 diesel::table! {
     // Physical order: `org_id`/`bot_id` first (tenant scope), address columns
     // before `notes`, `branch_id` and `pass_hash` last. `status` is NOT NULL.
-    crm_contacts (id) {
+    xrm_contacts (id) {
         id -> Uuid,
         org_id -> Uuid,
         bot_id -> Uuid,
@@ -34,7 +34,7 @@ diesel::table! {
 }
 
 diesel::table! {
-    crm_accounts (id) {
+    xrm_accounts (id) {
 
     id -> Uuid,
     org_id -> Uuid,
@@ -75,7 +75,7 @@ diesel::table! {
 
 
 diesel::table! {
-    crm_pipeline_stages (id) {
+    xrm_pipeline_stages (id) {
 
     id -> Uuid,
     org_id -> Uuid,
@@ -95,7 +95,7 @@ diesel::table! {
 
 
 diesel::table! {
-    crm_leads (id) {
+    xrm_leads (id) {
 
     id -> Uuid,
     org_id -> Uuid,
@@ -129,7 +129,7 @@ diesel::table! {
 
 
 diesel::table! {
-    crm_opportunities (id) {
+    xrm_opportunities (id) {
 
     id -> Uuid,
     org_id -> Uuid,
@@ -163,7 +163,7 @@ diesel::table! {
 
 
 diesel::table! {
-    crm_activities (id) {
+    xrm_activities (id) {
 
     id -> Uuid,
     org_id -> Uuid,
@@ -189,7 +189,7 @@ diesel::table! {
 
 
 diesel::table! {
-    crm_notes (id) {
+    xrm_notes (id) {
 
     id -> Uuid,
     org_id -> Uuid,
@@ -206,11 +206,11 @@ diesel::table! {
 }
 
 
-// Moved verbatim from `botcontacts/src/schema.rs` (#1497) — column order
+// Moved verbatim from `botxrm/src/schema.rs` (#1497) — column order
 // preserved, so the consuming crate's `Queryable` structs are unaffected.
-// Audit trail for CRM entity changes (migration `6.7.3-crm-audit-trail`).
+// Audit trail for XRM entity changes (migration `6.7.3-xrm-audit-trail`).
 diesel::table! {
-    crm_audit_logs (id) {
+    xrm_audit_logs (id) {
         id -> Uuid,
         branch_id -> Uuid,
         entity -> Varchar,
@@ -224,8 +224,8 @@ diesel::table! {
     }
 }
 
-diesel::joinable!(crm_notes -> branches (branch_id));
-diesel::joinable!(crm_audit_logs -> branches (branch_id));
+diesel::joinable!(xrm_notes -> branches (branch_id));
+diesel::joinable!(xrm_audit_logs -> branches (branch_id));
 
 diesel::table! {
     // Physical order: `org_id`/`bot_id` first (tenant scope), `skills` is
@@ -343,5 +343,5 @@ mod people_skills_tables;
 pub use people_skills_tables::*;
 mod marketing_campaign_events_tables;
 pub use marketing_campaign_events_tables::*;
-mod crm_attachments_tables;
-pub use crm_attachments_tables::*;
+mod xrm_attachments_tables;
+pub use xrm_attachments_tables::*;

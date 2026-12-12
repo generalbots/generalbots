@@ -1,7 +1,7 @@
 # =============================================================================
 # General Bots — ja — KYC & compliance review (#3080)
 #
-# One catalogue for the CRM contact KYC panel and the KYC app decision gate:
+# One catalogue for the XRM contact KYC panel and the KYC app decision gate:
 # risk score and its reasons, the reviewable documents, the explicit
 # confirmation a decision needs, and the score column of Compliance Checks.
 # =============================================================================
@@ -10,57 +10,57 @@
 # Risk score and reasons
 # -----------------------------------------------------------------------------
 
-crm-kyc-heading = KYC とコンプライアンス
-crm-kyc-risk-score = リスクスコア
-crm-kyc-risk-low = 低
-crm-kyc-risk-medium = 中
-crm-kyc-risk-high = 高
-crm-kyc-reasons = 理由
-crm-kyc-no-reasons = リスクの兆候はありません
-crm-kyc-reason-missing-legal-name = 正式名称がありません
-crm-kyc-reason-missing-tax-id = 納税者番号がありません
-crm-kyc-reason-no-documents = 本人確認書類が登録されていません
-crm-kyc-reason-pending-documents = 書類の確認待ちです
-crm-kyc-reason-under-review = ケースは審査中です
-crm-kyc-reason-previous-rejection = 以前のケースが却下されました
-crm-kyc-reason-stored-score = 保存された評価によりスコアが上がりました
-crm-kyc-reason-unknown = リスクの兆候
+xrm-kyc-heading = KYC とコンプライアンス
+xrm-kyc-risk-score = リスクスコア
+xrm-kyc-risk-low = 低
+xrm-kyc-risk-medium = 中
+xrm-kyc-risk-high = 高
+xrm-kyc-reasons = 理由
+xrm-kyc-no-reasons = リスクの兆候はありません
+xrm-kyc-reason-missing-legal-name = 正式名称がありません
+xrm-kyc-reason-missing-tax-id = 納税者番号がありません
+xrm-kyc-reason-no-documents = 本人確認書類が登録されていません
+xrm-kyc-reason-pending-documents = 書類の確認待ちです
+xrm-kyc-reason-under-review = ケースは審査中です
+xrm-kyc-reason-previous-rejection = 以前のケースが却下されました
+xrm-kyc-reason-stored-score = 保存された評価によりスコアが上がりました
+xrm-kyc-reason-unknown = リスクの兆候
 
 # -----------------------------------------------------------------------------
 # Customer facts and documents
 # -----------------------------------------------------------------------------
-crm-kyc-legal-name = 正式名称
-crm-kyc-tax-id = 納税者番号
-crm-kyc-documents = 書類
-crm-kyc-no-documents = 本人確認書類が登録されていません
-crm-kyc-cases = 確認
-crm-kyc-empty = この連絡先の KYC ケースはまだありません
-crm-kyc-request = 本人確認を依頼
-crm-kyc-request-document = 書類の参照（任意）
-crm-kyc-attach-image = 本人確認書類の画像を添付
-crm-kyc-upload-hint = 画像はボットのDriveに保存され、この連絡先にリンクされます。
-crm-kyc-open-document = ファイルを開く
-crm-kyc-open-failed = ファイルを開けませんでした。
-crm-kyc-upload-failed = 画像をアップロードできませんでした。
-crm-kyc-reviewer-unknown = 確認者
+xrm-kyc-legal-name = 正式名称
+xrm-kyc-tax-id = 納税者番号
+xrm-kyc-documents = 書類
+xrm-kyc-no-documents = 本人確認書類が登録されていません
+xrm-kyc-cases = 確認
+xrm-kyc-empty = この連絡先の KYC ケースはまだありません
+xrm-kyc-request = 本人確認を依頼
+xrm-kyc-request-document = 書類の参照（任意）
+xrm-kyc-attach-image = 本人確認書類の画像を添付
+xrm-kyc-upload-hint = 画像はボットのDriveに保存され、この連絡先にリンクされます。
+xrm-kyc-open-document = ファイルを開く
+xrm-kyc-open-failed = ファイルを開けませんでした。
+xrm-kyc-upload-failed = 画像をアップロードできませんでした。
+xrm-kyc-reviewer-unknown = 確認者
 
 # -----------------------------------------------------------------------------
 # Decision and confirmation gate
 # -----------------------------------------------------------------------------
-crm-kyc-approve = 承認
-crm-kyc-reject = 却下
-crm-kyc-decided-by = 決定者
-crm-kyc-decision-history = 決定履歴
-crm-kyc-confirmation-note = 決定には明示的な確認が必要で、監査ログに記録されます。
-crm-kyc-confirm-approve = この KYC ケースを承認しますか？決定は顧客のタイムラインに記録されます。
-crm-kyc-reason-prompt = この KYC ケースを却下する理由:
-crm-kyc-reason-required = 却下には理由が必要です。
-crm-kyc-approved = ユーザーを承認しました
-crm-kyc-rejected = ユーザーを却下しました
-crm-kyc-request-failed = 確認を依頼できませんでした。
-crm-kyc-decision-failed = 決定を記録できませんでした。
-crm-kyc-loading = KYC データを読み込み中…
-crm-kyc-unavailable = KYC データを利用できません
+xrm-kyc-approve = 承認
+xrm-kyc-reject = 却下
+xrm-kyc-decided-by = 決定者
+xrm-kyc-decision-history = 決定履歴
+xrm-kyc-confirmation-note = 決定には明示的な確認が必要で、監査ログに記録されます。
+xrm-kyc-confirm-approve = この KYC ケースを承認しますか？決定は顧客のタイムラインに記録されます。
+xrm-kyc-reason-prompt = この KYC ケースを却下する理由:
+xrm-kyc-reason-required = 却下には理由が必要です。
+xrm-kyc-approved = ユーザーを承認しました
+xrm-kyc-rejected = ユーザーを却下しました
+xrm-kyc-request-failed = 確認を依頼できませんでした。
+xrm-kyc-decision-failed = 決定を記録できませんでした。
+xrm-kyc-loading = KYC データを読み込み中…
+xrm-kyc-unavailable = KYC データを利用できません
 
 # -----------------------------------------------------------------------------
 # Compliance Checks score column

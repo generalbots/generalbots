@@ -166,7 +166,7 @@ progress-bars = ["automation", "drive", "cache", "botcore/progress-bars"]
 grpc = ["automation", "drive", "cache", "botcore/grpc"]
 jemalloc = ["automation", "drive", "cache", "dep:mimalloc", "botcore/jemalloc"]
 console = ["automation", "drive", "cache", "dep:crossterm", "dep:ratatui"]
-contacts = ["automation", "drive", "cache", "dep:botcontacts", "botcontacts/tasks"]
+contacts = ["automation", "drive", "cache", "dep:botxrm", "botxrm/tasks"]
 products = ["automation", "drive", "cache", "dep:botproducts", "botcloud/saas", "botcore/products"]
 legal = ["automation", "drive", "cache", "dep:botlegal"]
 attendance = ["automation", "drive", "cache", "llm", "dep:botattendance", "botattendance/llm"]
@@ -493,7 +493,7 @@ botanalytics = { workspace = true, optional = true }
 botdocs = { workspace = true, optional = true }
 botmarketing = { workspace = true, optional = true }
 botdesigner = { workspace = true, optional = true }
-botcontacts = { workspace = true, optional = true }
+botxrm = { workspace = true, optional = true }
 botemail = { workspace = true, optional = true }
 botsheet = { workspace = true, optional = true }
 botvideo = { workspace = true, optional = true }

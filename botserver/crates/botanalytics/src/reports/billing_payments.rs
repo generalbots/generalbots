@@ -251,10 +251,10 @@ pub(super) fn capitalize(s: &str) -> String {
 pub fn configure_reports_routes() -> axum::Router<Arc<ReportsState>> {
     use axum::routing::get;
     axum::Router::new()
-        .route("/api/reports/crm/pipeline", get(crm_pipeline))
-        .route("/api/reports/crm/conversion", get(crm_conversion))
-        .route("/api/reports/crm/won-lost", get(crm_won_lost))
-        .route("/api/reports/crm/forecast", get(crm_forecast))
+        .route("/api/reports/xrm/pipeline", get(xrm_pipeline))
+        .route("/api/reports/xrm/conversion", get(xrm_conversion))
+        .route("/api/reports/xrm/won-lost", get(xrm_won_lost))
+        .route("/api/reports/xrm/forecast", get(xrm_forecast))
         .route("/api/reports/billing/aging", get(billing_aging))
         .route("/api/reports/billing/monthly", get(billing_monthly))
         .route("/api/reports/billing/payments", get(billing_payments))

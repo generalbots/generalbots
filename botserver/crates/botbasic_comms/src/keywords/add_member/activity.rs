@@ -46,7 +46,7 @@ pub(super) fn create_workspace_structure(
             "Deliverables",
             "Archive",
         ],
-        "sales" => vec!["Proposals", "Contracts", "Presentations", "CRM", "Reports"],
+        "sales" => vec!["Proposals", "Contracts", "Presentations", "XRM", "Reports"],
         "support" => vec![
             "Tickets",
             "Knowledge Base",

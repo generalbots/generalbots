@@ -10,7 +10,7 @@
 //!
 //! Data is owned by the branch (workspace) which is owned by the org (the
 //! `.gborg` tenant). When an authenticated request carries a JWT whose email
-//! maps to a CRM contact, the branch is derived from that contact so writes
+//! maps to a XRM contact, the branch is derived from that contact so writes
 //! land in the caller's own workspace — never in an arbitrary "default" bot
 //! branch (issue #730). When no JWT/email is present, callers fall back to
 //! their crate-level default context.
@@ -28,7 +28,7 @@ const ACCESS_TOKEN_COOKIE: &str = "gb-access-token";
 /// Extracts the `email` claim from a **verified** Bearer JWT.
 ///
 /// #2112 — the payload used to be decoded on its own, so a forged token could
-/// present any email and have it resolved to another tenant's CRM contact. The
+/// present any email and have it resolved to another tenant's XRM contact. The
 /// signature is now checked against the configured SaaS secret first.
 pub fn email_from_jwt(headers: &HeaderMap) -> Option<String> {
     let token = credential_token(headers)?;
@@ -38,7 +38,7 @@ pub fn email_from_jwt(headers: &HeaderMap) -> Option<String> {
 /// Extracts the user email from an opaque suite session token (`gb_*`).
 /// The suite UI authenticates with a random opaque token that the auth
 /// middleware resolves via the session cache (populated at login); the
-/// cached entry carries the real user email used to scope CRM data.
+/// cached entry carries the real user email used to scope XRM data.
 pub fn email_from_session(headers: &HeaderMap) -> Option<String> {
     let token = credential_token(headers)?;
     if token.contains('.') {
@@ -74,7 +74,7 @@ fn bearer_token(headers: &HeaderMap) -> Option<&str> {
 
 /// The bearer-equivalent credential, canonical header first and the HttpOnly
 /// `gb-access-token` cookie second. The cookie is the only credential a
-/// cookie-only browser session carries; without this fallback CRM/XRM handlers
+/// cookie-only browser session carries; without this fallback XRM/XRM handlers
 /// fell back to the default bot branch and showed another tenant's data (#3315).
 fn credential_token(headers: &HeaderMap) -> Option<String> {
     if let Some(token) = bearer_token(headers) {
@@ -94,7 +94,7 @@ fn credential_token(headers: &HeaderMap) -> Option<String> {
 /// Resolves the branch id for the authenticated user. The server-minted
 /// `branch_id` claim wins when present (issue #736); otherwise the JWT email
 /// (or the session-cache email for opaque suite tokens) is looked up in
-/// `crm_contacts` to derive the contact's `branch_id`. Only verified
+/// `xrm_contacts` to derive the contact's `branch_id`. Only verified
 /// credentials are consulted — never the caller-supplied `X-User-ID` (#2122).
 pub fn branch_from_jwt(headers: &HeaderMap, conn: &mut diesel::PgConnection) -> Option<Uuid> {
     if let Some(claim) = branch_from_claim(headers) {
@@ -107,7 +107,7 @@ pub fn branch_from_jwt(headers: &HeaderMap, conn: &mut diesel::PgConnection) -> 
             #[diesel(sql_type = diesel::sql_types::Uuid)]
             branch_id: Uuid,
         }
-        diesel::sql_query("SELECT branch_id FROM crm_contacts WHERE email = $1 LIMIT 1")
+        diesel::sql_query("SELECT branch_id FROM xrm_contacts WHERE email = $1 LIMIT 1")
             .bind::<diesel::sql_types::Text, _>(&email)
             .get_result::<Row>(conn)
             .optional()
@@ -115,8 +115,8 @@ pub fn branch_from_jwt(headers: &HeaderMap, conn: &mut diesel::PgConnection) -> 
             .flatten()
             .map(|r| r.branch_id)
     };
-    // Fall back to the user→org→branch binding when no CRM contact owns the
-    // email (issue #808: prod admins without a crm_contacts row were scoped
+    // Fall back to the user→org→branch binding when no XRM contact owns the
+    // email (issue #808: prod admins without a xrm_contacts row were scoped
     // to the nil branch → empty grids).
     contact_branch.or_else(|| crate::tenant::branch_from_user_binding(conn, &email))
 }

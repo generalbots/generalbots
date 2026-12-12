@@ -9,7 +9,7 @@ repository = "https://github.com/generalbots/generalbots"
 
 [dependencies]
 axum = { workspace = true, features = ["macros"] }
-botcontacts = { workspace = true }
+botxrm = { workspace = true }
 botcore = { workspace = true }
 botsecurity-auth = { workspace = true }
 botsecurity-core = { workspace = true }

@@ -27,7 +27,7 @@ use crate::publish_support::{
     record_skip_event, set_recipient_state,
 };
 use crate::schema::{
-    crm_contacts, marketing_campaigns, marketing_contacts, marketing_list_contacts,
+    xrm_contacts, marketing_campaigns, marketing_contacts, marketing_list_contacts,
     marketing_recipients,
 };
 use crate::state::AppState;
@@ -49,7 +49,7 @@ pub async fn publish_campaign(
     // #2536 — the durable list is the gate source of truth after a restart.
     hydrate_gate(&mut conn);
 
-    let campaign: crate::campaigns::CrmCampaign = marketing_campaigns::table
+    let campaign: crate::campaigns::XrmCampaign = marketing_campaigns::table
         .filter(marketing_campaigns::id.eq(campaign_id))
         .first(&mut conn)
         .map_err(|_| (StatusCode::NOT_FOUND, "Campaign not found".to_string()))?;
@@ -70,7 +70,7 @@ pub async fn publish_campaign(
     })?;
 
     // Resolve recipients from the list's marketing_contacts rows. #2537:
-    // consent and CRM suppression are applied here, at send time, so stale
+    // consent and XRM suppression are applied here, at send time, so stale
     // membership rows can never resurrect an opted-out recipient.
     let mut contact_rows: Vec<(
         Uuid,
@@ -93,7 +93,7 @@ pub async fn publish_campaign(
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Recipients query: {e}")))?;
 
     // #3074 — a segment list materializes membership into
-    // marketing_list_contacts, not marketing_contacts. Fall back to the CRM
+    // marketing_list_contacts, not marketing_contacts. Fall back to the XRM
     // rows behind that membership so a saved segment can actually be sent.
     if contact_rows.is_empty() {
         let member_ids: Vec<Uuid> = marketing_list_contacts::table
@@ -107,15 +107,15 @@ pub async fn publish_campaign(
             Option<String>,
             Option<String>,
             Option<Value>,
-        )> = crm_contacts::table
-            .filter(crm_contacts::id.eq_any(member_ids))
-            .filter(crm_contacts::branch_id.eq(campaign.branch_id))
+        )> = xrm_contacts::table
+            .filter(xrm_contacts::id.eq_any(member_ids))
+            .filter(xrm_contacts::branch_id.eq(campaign.branch_id))
             .select((
-                crm_contacts::id,
-                crm_contacts::email,
-                crm_contacts::first_name,
-                crm_contacts::phone,
-                crm_contacts::custom_fields,
+                xrm_contacts::id,
+                xrm_contacts::email,
+                xrm_contacts::first_name,
+                xrm_contacts::phone,
+                xrm_contacts::custom_fields,
             ))
             .load(&mut conn)
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Membership query: {e}")))?;
@@ -135,7 +135,7 @@ pub async fn publish_campaign(
             .collect();
     }
 
-    let suppressed = crate::segment::suppressed_crm_emails(&mut conn, campaign.branch_id)
+    let suppressed = crate::segment::suppressed_xrm_emails(&mut conn, campaign.branch_id)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Suppression query: {e}")))?;
     // #2536 — keep the consent columns on the contact tuple: the per-channel
     // gate runs again immediately before each send, not just at list refresh.

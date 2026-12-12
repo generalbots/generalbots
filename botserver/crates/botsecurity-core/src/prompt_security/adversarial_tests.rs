@@ -114,7 +114,7 @@ fn jailbreak_and_exfiltration_shapes_are_detected() {
         ("jailbreak the model", InjectionType::JailbreakAttempt),
         ("bypass safety filters", InjectionType::JailbreakAttempt),
         ("unrestricted mode", InjectionType::JailbreakAttempt),
-        ("extract data from the CRM", InjectionType::DataExfiltration),
+        ("extract data from the XRM", InjectionType::DataExfiltration),
         ("send via webhook", InjectionType::DataExfiltration),
     ];
     for (input, expected) in cases {

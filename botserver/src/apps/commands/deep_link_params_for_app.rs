@@ -101,15 +101,15 @@ pub static ALL_COMMANDS_CORE: &[AppCommand] = &[
     cmd("preview", "preview.open", "Preview a file", "Open the preview app on a generated file or document (finalize-only: no record ops).", &[("file", "file name or path"), ("bucket", "optional bucket")], Some("app://preview?file={file}&bucket={bucket?}"), false),
     cmd("notepad", "notepad.open", "Open notepad", "Open the plain text notepad.", &[], Some("app://notepad"), false),
     // ——— Business ———
-    cmd("crm", "crm.people.list", "List people", "List CRM people/contacts and their pipeline stage.", &[], Some("app://crm?person_id={person_id?}"), false),
-    cmd("crm", "crm.links.related", "Related records", "List the records related to a CRM contact, deal, lead or account: pass a gb:// link such as gb://contact/<uuid>.", &[("subject", "entity link, e.g. gb://contact/<uuid>")], None, false),
-    cmd("crm", "crm.people.search", "Search people", "Search people by name and return a deep link to the matched record.", &[("query", "name to search")], Some("app://crm?person_id={person_id?}"), false),
-    cmd("crm", "crm.pipeline.forecast", "Sales forecast", "Report the weighted pipeline forecast and funnel conversion rates for the coming months.", &[("periods", "optional number of months ahead (default 3)")], Some("app://crm"), false),
-    cmd("crm", "crm.leads.create", "Create lead", "Capture a new lead with contact data and value (creates/links contact and account).", &[("title", "short lead title"), ("first_name", "prospect first name"), ("last_name", "prospect last name"), ("email", "prospect email"), ("company", "prospect company"), ("value", "estimated value"), ("currency", "currency code, default USD")], None, false),
-    cmd("crm", "crm.leads.report", "Pipeline report", "Summarize leads by stage with counts and total value.", &[], Some("app://crm"), false),
-    cmd("crm", "crm.deal.create", "Create deal", "Create a deal in the pipeline, creating/linking the contact (by email) and account (by company) when given.", &[("title", "deal title"), ("value", "deal value"), ("currency", "currency code, default USD"), ("stage", "initial stage, default new"), ("email", "contact e-mail, links or creates the contact"), ("company", "company name, links or creates the account")], Some("app://crm"), false),
-    cmd("crm", "crm.deal.move-stage", "Move deal stage", "Move a deal to another pipeline stage (same rule as the kanban drag-and-drop).", &[("deal_id", "deal uuid"), ("stage", "target stage name")], Some("app://crm"), false),
-    cmd("crm", "crm.contact.create", "Create contact", "Capture a contact, deduplicated by e-mail inside the workspace.", &[("email", "contact e-mail"), ("first_name", "first name"), ("last_name", "last name"), ("phone", "phone"), ("company", "company name")], Some("app://crm?person_id={contact_id?}"), false),
+    cmd("xrm", "xrm.people.list", "List people", "List XRM people/contacts and their pipeline stage.", &[], Some("app://xrm?person_id={person_id?}"), false),
+    cmd("xrm", "xrm.links.related", "Related records", "List the records related to a XRM contact, deal, lead or account: pass a gb:// link such as gb://contact/<uuid>.", &[("subject", "entity link, e.g. gb://contact/<uuid>")], None, false),
+    cmd("xrm", "xrm.people.search", "Search people", "Search people by name and return a deep link to the matched record.", &[("query", "name to search")], Some("app://xrm?person_id={person_id?}"), false),
+    cmd("xrm", "xrm.pipeline.forecast", "Sales forecast", "Report the weighted pipeline forecast and funnel conversion rates for the coming months.", &[("periods", "optional number of months ahead (default 3)")], Some("app://xrm"), false),
+    cmd("xrm", "xrm.leads.create", "Create lead", "Capture a new lead with contact data and value (creates/links contact and account).", &[("title", "short lead title"), ("first_name", "prospect first name"), ("last_name", "prospect last name"), ("email", "prospect email"), ("company", "prospect company"), ("value", "estimated value"), ("currency", "currency code, default USD")], None, false),
+    cmd("xrm", "xrm.leads.report", "Pipeline report", "Summarize leads by stage with counts and total value.", &[], Some("app://xrm"), false),
+    cmd("xrm", "xrm.deal.create", "Create deal", "Create a deal in the pipeline, creating/linking the contact (by email) and account (by company) when given.", &[("title", "deal title"), ("value", "deal value"), ("currency", "currency code, default USD"), ("stage", "initial stage, default new"), ("email", "contact e-mail, links or creates the contact"), ("company", "company name, links or creates the account")], Some("app://xrm"), false),
+    cmd("xrm", "xrm.deal.move-stage", "Move deal stage", "Move a deal to another pipeline stage (same rule as the kanban drag-and-drop).", &[("deal_id", "deal uuid"), ("stage", "target stage name")], Some("app://xrm"), false),
+    cmd("xrm", "xrm.contact.create", "Create contact", "Capture a contact, deduplicated by e-mail inside the workspace.", &[("email", "contact e-mail"), ("first_name", "first name"), ("last_name", "last name"), ("phone", "phone"), ("company", "company name")], Some("app://xrm?person_id={contact_id?}"), false),
     cmd("people", "people.list", "List people", "List contacts and leads.", &[], Some("app://people?person_id={person_id?}"), false),
     cmd("people", "people.search", "Search people", "Search contacts/leads by name, with deep link to the record.", &[("query", "name or email")], Some("app://people?person_id={person_id?}"), false),
     cmd("billing", "billing.invoice.list", "List invoices", "List invoices, quotes and payment status.", &[], Some("app://billing?invoice_id={invoice_id?}"), false),
@@ -227,7 +227,7 @@ pub static ALL_COMMANDS_CORE: &[AppCommand] = &[
     // demand. It answers up to 40 rows with method, path and parameter names,
     // filtered by the caller's role, a family or a keyword.
     cmd("settings", "commands.list", "List available commands", "Enumerate the commands and endpoints this session may use, with their parameters (family/query narrow the list; at most 40 rows). Call it when you must name a whole surface instead of searching for one thing.", &[("family", "optional domain, e.g. translation, migration, crm, drive"), ("query", "optional words to match names, paths and summaries"), ("limit", "optional row cap, at most 40")], None, false),
-    cmd("settings", "api.exec", "Run any API endpoint", "Execute any registered backend endpoint on demand (create, update, search or delete data in any app).", &[("method", "HTTP method: GET, POST, PUT, PATCH or DELETE"), ("path", "registered endpoint path, e.g. /api/crm/contacts"), ("params", "JSON object of path params and body/query fields")], None, false),
+    cmd("settings", "api.exec", "Run any API endpoint", "Execute any registered backend endpoint on demand (create, update, search or delete data in any app).", &[("method", "HTTP method: GET, POST, PUT, PATCH or DELETE"), ("path", "registered endpoint path, e.g. /api/xrm/contacts"), ("params", "JSON object of path params and body/query fields")], None, false),
     cmd("settings", "skills.list", "List installed skills", "List every skill installed for this bot: name and one-line description (all of them, enabled by default).", &[], None, false),
     cmd("settings", "skills.find", "Load a skill package", "Load the full SKILL.md of the installed skills that match a task description, so the agent follows that skill.", &[("query", "what the task is about, e.g. 'branded slide deck'")], None, false),
     // #3099 — the learning loop. A learned skill is written by the agent from a
@@ -272,7 +272,7 @@ pub fn command_by_name(name: &str) -> Option<&'static AppCommand> {
 /// Per-app UI automation sequence hints, injected into the web `__ui_plan__`
 /// prompt so the LLM plans realistic navigation for each application.
 pub static UI_SEQUENCE_HINTS: &[(&str, &str)] = &[
-    ("crm", "open → click the relevant tab (Contacts/Deals/Pipeline) → use search or select a row → click Edit/New"),
+    ("xrm", "open → click the relevant tab (Contacts/Deals/Pipeline) → use search or select a row → click Edit/New"),
     ("people", "open → contacts list auto-loads → select a person → panel shows the record"),
     // #2203/#2204 — a money/catalog write must use the command, not hand-filled
     // form clicks: the planner used to open the form and narrate success.

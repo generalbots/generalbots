@@ -9,13 +9,13 @@ impl Permission {
     if s_lower == "automationcanmanagetriggers" { return Some(Self::AutomationCanManageTriggers); }
     if s_lower == "automationcanmanageschedules" { return Some(Self::AutomationCanManageSchedules); }
     if s_lower == "automationcanmanageeventhandlers" { return Some(Self::AutomationCanManageEventHandlers); }
-    if s_lower == "crmcanviewpipeline" { return Some(Self::CrmCanViewPipeline); }
-    if s_lower == "crmcanmanageleads" { return Some(Self::CrmCanManageLeads); }
-    if s_lower == "crmcanmanagecontacts" { return Some(Self::CrmCanManageContacts); }
-    if s_lower == "crmcanmanagedeals" { return Some(Self::CrmCanManageDeals); }
-    if s_lower == "crmcanviewreports" { return Some(Self::CrmCanViewReports); }
-    if s_lower == "crmcanexportreports" { return Some(Self::CrmCanExportReports); }
-    if s_lower == "crmcanmanageforecast" { return Some(Self::CrmCanManageForecast); }
+    if s_lower == "crmcanviewpipeline" { return Some(Self::XrmCanViewPipeline); }
+    if s_lower == "crmcanmanageleads" { return Some(Self::XrmCanManageLeads); }
+    if s_lower == "crmcanmanagecontacts" { return Some(Self::XrmCanManageContacts); }
+    if s_lower == "crmcanmanagedeals" { return Some(Self::XrmCanManageDeals); }
+    if s_lower == "crmcanviewreports" { return Some(Self::XrmCanViewReports); }
+    if s_lower == "crmcanexportreports" { return Some(Self::XrmCanExportReports); }
+    if s_lower == "crmcanmanageforecast" { return Some(Self::XrmCanManageForecast); }
     if s_lower == "campaignscancreate" { return Some(Self::CampaignsCanCreate); }
     if s_lower == "campaignscanedit" { return Some(Self::CampaignsCanEdit); }
     if s_lower == "campaignscandelete" { return Some(Self::CampaignsCanDelete); }

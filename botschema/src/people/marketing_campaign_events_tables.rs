@@ -135,7 +135,7 @@ diesel::table! {
 }
 
 diesel::allow_tables_to_appear_in_same_query!(
-    crm_contacts,
+    xrm_contacts,
     marketing_campaigns,
     marketing_campaign_events,
     marketing_lists,

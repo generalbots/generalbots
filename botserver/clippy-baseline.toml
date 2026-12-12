@@ -82,7 +82,7 @@ discarded_result = 3
 [files."botserver/crates/botbasic_data/src/keywords/table_definition/generate_create_table_sql.rs"]
 discarded_result = 3
 
-[files."botserver/crates/botcontacts/src/handlers/deals.rs"]
+[files."botserver/crates/botxrm/src/handlers/deals.rs"]
 discarded_result = 3
 
 [files."botserver/crates/botcore/src/bootstrap/instance.rs"]
@@ -121,7 +121,7 @@ discarded_result = 3
 [files."botserver/src/basic/keywords/post_to.rs"]
 discarded_result = 3
 
-[files."botserver/src/core/bot/crm_commands/contacts.rs"]
+[files."botserver/src/core/bot/xrm_commands/contacts.rs"]
 discarded_result = 3
 
 [files."botserver/src/core/bot/pipeline/event_sink/lifecycle.rs"]

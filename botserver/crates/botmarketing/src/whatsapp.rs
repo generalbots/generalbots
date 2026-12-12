@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::campaigns::CrmCampaign;
+use crate::campaigns::XrmCampaign;
 use crate::compliance::{evaluate_send_gate, hydrate_suppressions, MarketingChannel};
 use crate::email::direct_gate_inputs;
 use crate::schema::{marketing_campaigns, marketing_recipients};
@@ -160,7 +160,7 @@ pub async fn send_bulk_whatsapp_messages(
 
     let (_, _, bot_id) = state.get_scope();
 
-    let campaign: CrmCampaign = marketing_campaigns::table
+    let campaign: XrmCampaign = marketing_campaigns::table
         .filter(marketing_campaigns::id.eq(campaign_id))
         .first(&mut *state.conn.get().map_err(|e| format!("DB error: {}", e))?)
         .map_err(|_| "Campaign not found")?;

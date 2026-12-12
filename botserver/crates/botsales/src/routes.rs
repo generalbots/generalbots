@@ -1,15 +1,15 @@
 //! Sales routes after the #2540 consolidation.
 //!
-//! The `/api/sales/*` CRUD surface duplicated `botcontacts`' `/api/crm/*`
+//! The `/api/sales/*` CRUD surface duplicated `botxrm`' `/api/xrm/*`
 //! entities with a second data model. It is now tombstoned with `410 Gone`
 //! and a canonical-path hint so clients can migrate in one release.
 //!
 //! Quotes and orders were the only entities with a live first-party caller
-//! (the CRM Quotes & Orders tab) and no CRM equivalent, so their existing,
-//! unchanged handlers are re-mounted under the canonical `/api/crm/quotes`
-//! and `/api/crm/orders` paths before the old aliases are retired.
+//! (the XRM Quotes & Orders tab) and no XRM equivalent, so their existing,
+//! unchanged handlers are re-mounted under the canonical `/api/xrm/quotes`
+//! and `/api/xrm/orders` paths before the old aliases are retired.
 //!
-//! `POST /api/crm/{quotes,orders}/:id/approve` moves a document to `approved`
+//! `POST /api/xrm/{quotes,orders}/:id/approve` moves a document to `approved`
 //! and raises exactly one billing invoice for its deal (#3077).
 
 use axum::{
@@ -45,31 +45,31 @@ macro_rules! gone_handler {
     };
 }
 
-gone_handler!(deals, "/api/crm/deals");
-gone_handler!(deal, "/api/crm/deals/:id");
-gone_handler!(contacts, "/api/crm/contacts");
-gone_handler!(activities, "/api/crm/activities");
-gone_handler!(leads, "/api/crm/leads");
-gone_handler!(quotes, "/api/crm/quotes");
-gone_handler!(orders, "/api/crm/orders");
+gone_handler!(deals, "/api/xrm/deals");
+gone_handler!(deal, "/api/xrm/deals/:id");
+gone_handler!(contacts, "/api/xrm/contacts");
+gone_handler!(activities, "/api/xrm/activities");
+gone_handler!(leads, "/api/xrm/leads");
+gone_handler!(quotes, "/api/xrm/quotes");
+gone_handler!(orders, "/api/xrm/orders");
 
 pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
     Router::new()
         .route(
-            "/api/crm/quotes",
+            "/api/xrm/quotes",
             get(leads_quotes::list_quotes).post(leads_quotes::create_quote),
         )
         .route(
-            "/api/crm/orders",
+            "/api/xrm/orders",
             get(leads_quotes::list_orders).post(leads_quotes::create_order),
         )
         // #3077 — approval is what raises the billing invoice for a won deal.
         .route(
-            "/api/crm/quotes/:id/approve",
+            "/api/xrm/quotes/:id/approve",
             post(leads_quotes::approve_quote),
         )
         .route(
-            "/api/crm/orders/:id/approve",
+            "/api/xrm/orders/:id/approve",
             post(leads_quotes::approve_order),
         )
         .route("/api/sales/deals", any(deals))
@@ -87,17 +87,17 @@ mod tests {
 
     #[test]
     fn test_retired_endpoint_answers_410_with_a_canonical_hint() {
-        let response = gone_response("/api/crm/quotes");
+        let response = gone_response("/api/xrm/quotes");
         assert_eq!(response.status(), StatusCode::GONE);
-        let body = gone_body("/api/crm/quotes");
+        let body = gone_body("/api/xrm/quotes");
         assert_eq!(body["error"], "gone");
         assert_eq!(body["status"], 410);
-        assert_eq!(body["canonical"], "/api/crm/quotes");
+        assert_eq!(body["canonical"], "/api/xrm/quotes");
     }
 
     #[test]
     fn test_gone_message_always_points_at_the_canonical_path() {
-        for canonical in ["/api/crm/deals", "/api/crm/contacts", "/api/crm/orders"] {
+        for canonical in ["/api/xrm/deals", "/api/xrm/contacts", "/api/xrm/orders"] {
             let body = gone_body(canonical);
             let message = body["message"].as_str();
             assert!(message.is_some(), "gone body must carry a message");

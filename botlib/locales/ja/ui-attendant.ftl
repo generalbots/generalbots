@@ -6,18 +6,18 @@
 # =============================================================================
 
 # =============================================================================
-# ATTENDANT / CRM SCREENS
+# ATTENDANT / XRM SCREENS
 # =============================================================================
 # -----------------------------------------------------------------------------
-# CRM Disabled State
+# XRM Disabled State
 # -----------------------------------------------------------------------------
-attendant-crm-disabled = CRM機能が有効になっていません
-attendant-crm-disabled-desc = アテンダント コンソールでは、このボットに対して CRM 機能を有効にする必要があります。これにより、人間のエージェントがボットから転送された会話を受信して​​応答できるようになります。
-attendant-crm-enable-instruction = CRM 機能を有効にするには、ボットの
-attendant-crm-config-file = config.csv
-attendant-crm-create-attendant = 次に、
-attendant-crm-attendant-file = アテンダント.csv
-attendant-crm-configure-team = チームを構成するファイル
+attendant-xrm-disabled = XRM機能が有効になっていません
+attendant-xrm-disabled-desc = アテンダント コンソールでは、このボットに対して XRM 機能を有効にする必要があります。これにより、人間のエージェントがボットから転送された会話を受信して​​応答できるようになります。
+attendant-xrm-enable-instruction = XRM 機能を有効にするには、ボットの
+attendant-xrm-config-file = config.csv
+attendant-xrm-create-attendant = 次に、
+attendant-xrm-attendant-file = アテンダント.csv
+attendant-xrm-configure-team = チームを構成するファイル
 
 # -----------------------------------------------------------------------------
 # Queue Sidebar

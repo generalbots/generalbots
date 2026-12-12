@@ -396,7 +396,7 @@ pub async fn send_email(
         }
     }
 
-    // #3298 — the records that follow the hand-off (tracking pixel, CRM
+    // #3298 — the records that follow the hand-off (tracking pixel, XRM
     // timeline, local Sent copy) live in `after_send`, which also keeps this
     // handler inside the 450-line limit.
     after_send::record(

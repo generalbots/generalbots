@@ -1,9 +1,9 @@
 <!-- Content Templates - Categories, Preview, Variables, Versioning -->
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/crm/crm-pipeline.css?v=1">
-<link rel="stylesheet" href="/suite/crm/crm-detail-forms.css?v=1">
-<link rel="stylesheet" href="/suite/crm/crm-bulk-drawers.css?v=1">
-<div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="crm-loading">Loading…</span></div>
+<link rel="stylesheet" href="/suite/xrm/xrm-pipeline.css?v=1">
+<link rel="stylesheet" href="/suite/xrm/xrm-detail-forms.css?v=1">
+<link rel="stylesheet" href="/suite/xrm/xrm-bulk-drawers.css?v=1">
+<div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/vendor/htmx.min.js"></script>
 <script src="/suite/js/vendor/htmx-json-enc.js"></script>
@@ -11,20 +11,20 @@
 <script src="/suite/js/security-bootstrap/02_interceptors.js"></script>
 <script src="/suite/js/security-bootstrap/99_init.js"></script>
 
-<div class="gb-app crm-container" data-gb-app="templates">
-    <header class="crm-header">
-        <div class="crm-header-left">
+<div class="gb-app xrm-container" data-gb-app="templates">
+    <header class="xrm-header">
+        <div class="xrm-header-left">
             <h1 data-i18n="templates-title">Message Templates</h1>
-            <nav class="crm-tabs">
-                <button class="crm-tab active" data-view="all" onclick="filterTemplates('all', this)">All</button>
-                <button class="crm-tab" data-view="email" onclick="filterTemplates('email', this)" data-i18n="attendant-channel-email">Email</button>
-                <button class="crm-tab" data-view="whatsapp" onclick="filterTemplates('whatsapp', this)">WhatsApp</button>
-                <button class="crm-tab" data-view="social" onclick="filterTemplates('social', this)" data-i18n="nav-social">Social</button>
-                <button class="crm-tab" data-view="bot" onclick="filterTemplates('bot', this)">Bot</button>
-                <button class="crm-tab" data-view="notification" onclick="filterTemplates('notification', this)" data-i18n="templates-channel-notification">Notification</button>
+            <nav class="xrm-tabs">
+                <button class="xrm-tab active" data-view="all" onclick="filterTemplates('all', this)">All</button>
+                <button class="xrm-tab" data-view="email" onclick="filterTemplates('email', this)" data-i18n="attendant-channel-email">Email</button>
+                <button class="xrm-tab" data-view="whatsapp" onclick="filterTemplates('whatsapp', this)">WhatsApp</button>
+                <button class="xrm-tab" data-view="social" onclick="filterTemplates('social', this)" data-i18n="nav-social">Social</button>
+                <button class="xrm-tab" data-view="bot" onclick="filterTemplates('bot', this)">Bot</button>
+                <button class="xrm-tab" data-view="notification" onclick="filterTemplates('notification', this)" data-i18n="templates-channel-notification">Notification</button>
             </nav>
         </div>
-        <div class="crm-header-right">
+        <div class="xrm-header-right">
             <div class="lists-search">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
@@ -50,12 +50,12 @@
 </div>
 
 <!-- Create/Edit Template Modal -->
-<div id="template-modal" class="crm-modal" style="display: none;">
-    <div class="crm-modal-overlay" onclick="hideTemplateModal()"></div>
-    <div class="crm-modal-content" style="max-width: 700px;">
-        <div class="crm-modal-header">
+<div id="template-modal" class="xrm-modal" style="display: none;">
+    <div class="xrm-modal-overlay" onclick="hideTemplateModal()"></div>
+    <div class="xrm-modal-content" style="max-width: 700px;">
+        <div class="xrm-modal-header">
             <h2 id="template-modal-title" data-i18n="templates-create">Create Template</h2>
-            <button class="crm-modal-close" onclick="hideTemplateModal()" data-i18n-aria-label="action-close" data-i18n-title="action-close">
+            <button class="xrm-modal-close" onclick="hideTemplateModal()" data-i18n-aria-label="action-close" data-i18n-title="action-close">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
                 </svg>
@@ -63,12 +63,12 @@
         </div>
         <form id="template-form" onsubmit="saveTemplate(event)">
             <input type="hidden" name="id" id="tpl-form-id" value="">
-            <div class="crm-form-row" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-                <div class="crm-form-group">
+            <div class="xrm-form-row" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                <div class="xrm-form-group">
                     <label data-i18n="templates-name-label">Template Name</label>
                     <input type="text" name="name" id="tpl-form-name" required data-i18n-placeholder="templates-name-placeholder">
                 </div>
-                <div class="crm-form-group">
+                <div class="xrm-form-group">
                     <label data-i18n="templates-channel-label">Channel</label>
                     <select name="channel" id="tpl-form-channel" required>
                         <option value="email" data-i18n="attendant-channel-email">Email</option>
@@ -79,15 +79,15 @@
                     </select>
                 </div>
             </div>
-            <div class="crm-form-group" id="tpl-subject-group">
+            <div class="xrm-form-group" id="tpl-subject-group">
                 <label data-i18n="templates-subject-label">Subject (for email)</label>
                 <input type="text" name="subject" id="tpl-form-subject" data-i18n-placeholder="templates-subject-placeholder">
             </div>
-            <div class="crm-form-group">
+            <div class="xrm-form-group">
                 <label>Body <span style="font-weight:normal;color:var(--text-secondary);font-size: var(--id-text-xs)">Use {{variable}} for personalization</span></label>
                 <textarea name="body" id="tpl-form-body" rows="8" data-i18n-placeholder="templates-body-placeholder" oninput="previewTemplate()"></textarea>
             </div>
-            <div class="crm-form-group">
+            <div class="xrm-form-group">
                 <label data-i18n="templates-ai-prompt-label">AI Prompt (optional)</label>
                 <textarea name="ai_prompt" id="tpl-form-ai" rows="2" data-i18n-placeholder="templates-ai-prompt-placeholder"></textarea>
             </div>
@@ -105,7 +105,7 @@
                 <div id="tpl-preview-content" style="padding:12px;background:var(--surface-active,var(--id-ink));border-radius: var(--id-radius-sm);font-size: var(--id-text-xs);white-space:pre-wrap;max-height:200px;overflow-y:auto"></div>
             </div>
 
-            <div class="crm-form-group">
+            <div class="xrm-form-group">
                 <label data-i18n="templates-available-variables">Available Variables</label>
                 <div style="display:flex;flex-wrap:wrap;gap:6px" id="tpl-variables">
                     <span class="tpl-var-tag" onclick="insertVariable('contact.name')">{{contact.name}}</span>
@@ -117,7 +117,7 @@
                 </div>
             </div>
 
-            <div class="crm-form-actions">
+            <div class="xrm-form-actions">
                 <button type="button" class="btn-secondary" onclick="hideTemplateModal()" data-i18n="action-cancel">Cancel</button>
                 <button type="button" class="btn-secondary" onclick="previewTemplate()" data-i18n="sources-template-preview">Preview</button>
                 <button type="submit" class="btn-primary" id="tpl-form-submit" data-i18n="templates-create">Create Template</button>
@@ -127,12 +127,12 @@
 </div>
 
 <!-- Preview Modal -->
-<div id="preview-modal" class="crm-modal" style="display:none;">
-    <div class="crm-modal-overlay" onclick="hidePreviewModal()"></div>
-    <div class="crm-modal-content" style="max-width:600px">
-        <div class="crm-modal-header">
+<div id="preview-modal" class="xrm-modal" style="display:none;">
+    <div class="xrm-modal-overlay" onclick="hidePreviewModal()"></div>
+    <div class="xrm-modal-content" style="max-width:600px">
+        <div class="xrm-modal-header">
             <h2 data-i18n="templates-preview-title">Template Preview</h2>
-            <button class="crm-modal-close" onclick="hidePreviewModal()" data-i18n-aria-label="action-close" data-i18n-title="action-close">&times;</button>
+            <button class="xrm-modal-close" onclick="hidePreviewModal()" data-i18n-aria-label="action-close" data-i18n-title="action-close">&times;</button>
         </div>
         <div style="padding:16px">
             <div id="preview-modal-body" style="padding:16px;background:var(--surface-active,var(--id-ink));border-radius: var(--id-radius-sm);white-space:pre-wrap;min-height:100px"></div>

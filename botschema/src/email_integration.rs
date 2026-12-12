@@ -12,7 +12,7 @@ diesel::table! {
 }
 
 diesel::table! {
-    email_crm_links (id) {
+    email_xrm_links (id) {
         id -> Uuid,
         email_id -> Uuid,
         contact_id -> Nullable<Uuid>,

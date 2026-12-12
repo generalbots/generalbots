@@ -19,9 +19,9 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::campaigns::CrmCampaign;
+use crate::campaigns::XrmCampaign;
 use crate::schema::marketing_campaigns;
-use crate::segment::{preview_wire_segment, suppressed_crm_emails, WireSegment};
+use crate::segment::{preview_wire_segment, suppressed_xrm_emails, WireSegment};
 use crate::state::AppState;
 
 #[derive(Debug, Deserialize)]
@@ -36,8 +36,8 @@ fn load_campaign(
     conn: &mut diesel::PgConnection,
     headers: &HeaderMap,
     id: Uuid,
-) -> ApiResult<CrmCampaign> {
-    let campaign: CrmCampaign = marketing_campaigns::table
+) -> ApiResult<XrmCampaign> {
+    let campaign: XrmCampaign = marketing_campaigns::table
         .filter(marketing_campaigns::id.eq(id))
         .first(conn)
         .map_err(|_| (StatusCode::NOT_FOUND, "Campaign not found".to_string()))?;
@@ -55,7 +55,7 @@ fn metrics_object(value: Option<Value>) -> serde_json::Map<String, Value> {
         .unwrap_or_else(Default::default)
 }
 
-/// `POST /api/crm/campaigns/:id/approval` — request, approve or reject a draft.
+/// `POST /api/xrm/campaigns/:id/approval` — request, approve or reject a draft.
 pub async fn set_campaign_approval(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
@@ -125,7 +125,7 @@ pub async fn set_campaign_approval(
     Ok(Json(json!({ "approval": approval, "previous": previous })))
 }
 
-/// `GET /api/crm/campaigns/:id/recipients` — exact, pre-send recipient count.
+/// `GET /api/xrm/campaigns/:id/recipients` — exact, pre-send recipient count.
 pub async fn campaign_recipients(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
@@ -157,14 +157,14 @@ pub async fn campaign_recipients(
         None => {
             // No structured segment saved: every contact in the branch is a
             // candidate, minus the consent-suppressed addresses.
-            let suppressed = suppressed_crm_emails(&mut conn, campaign.branch_id)
+            let suppressed = suppressed_xrm_emails(&mut conn, campaign.branch_id)
                 .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Suppression query: {e}")))?;
-            let rows: Vec<(Uuid, Option<String>, Option<String>)> = crate::schema::crm_contacts::table
-                .filter(crate::schema::crm_contacts::branch_id.eq(campaign.branch_id))
+            let rows: Vec<(Uuid, Option<String>, Option<String>)> = crate::schema::xrm_contacts::table
+                .filter(crate::schema::xrm_contacts::branch_id.eq(campaign.branch_id))
                 .select((
-                    crate::schema::crm_contacts::id,
-                    crate::schema::crm_contacts::email,
-                    crate::schema::crm_contacts::first_name,
+                    crate::schema::xrm_contacts::id,
+                    crate::schema::xrm_contacts::email,
+                    crate::schema::xrm_contacts::first_name,
                 ))
                 .load(&mut conn)
                 .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query error: {e}")))?;

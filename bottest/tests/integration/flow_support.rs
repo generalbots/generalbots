@@ -1,4 +1,4 @@
-//! Shared bootstrap for the CRM and Campaign end-to-end flow tests (#2544).
+//! Shared bootstrap for the XRM and Campaign end-to-end flow tests (#2544).
 //!
 //! Both flows follow the `tenant_isolation.rs` pattern: drive real HTTP
 //! handlers, then assert persisted state through a direct PostgreSQL
@@ -102,9 +102,9 @@ pub(super) fn json_id(body: &Option<Value>) -> Option<String> {
     body.as_ref()?.get("id")?.as_str().map(str::to_string)
 }
 
-/// Creates one CRM contact through the public handler and returns its id.
-/// Used by the campaign flow to build recipients without touching CRM tables.
-pub(super) async fn create_crm_contact(
+/// Creates one XRM contact through the public handler and returns its id.
+/// Used by the campaign flow to build recipients without touching XRM tables.
+pub(super) async fn create_xrm_contact(
     client: &Client,
     base_url: &str,
     token: &str,
@@ -120,7 +120,7 @@ pub(super) async fn create_crm_contact(
     let (status, body) = request_json(
         client,
         Method::POST,
-        format!("{base_url}/api/crm/contacts"),
+        format!("{base_url}/api/xrm/contacts"),
         token,
         Some(&payload),
     )
@@ -136,7 +136,7 @@ pub(super) fn flow_token(slug: &str, org_id: &str, branch_id: &Uuid) -> String {
     mint_admin_jwt(slug, org_id, &branch_id.to_string())
 }
 
-/// Segment limited to the flow's own CRM contacts (`company = Flow Test Co`),
+/// Segment limited to the flow's own XRM contacts (`company = Flow Test Co`),
 /// so preview counts are exact even when a fixture database has other contacts
 /// in the default branch. `company` is a documented segment field.
 pub(super) fn flow_segment() -> Value {
@@ -149,7 +149,7 @@ pub(super) fn flow_segment() -> Value {
 }
 
 /// A tenant (org + branch + admin) whose JWT branch claim is honoured by the
-/// CRM handlers. Mirrors `tenant_isolation::seed_tenant`, but takes the
+/// XRM handlers. Mirrors `tenant_isolation::seed_tenant`, but takes the
 /// connection string explicitly so harness-started servers are covered too.
 pub(super) struct FlowTenant {
     pub(super) slug: String,
@@ -204,9 +204,9 @@ pub(super) fn seed_tenant(db_url: &str, prefix: &str) -> Option<FlowTenant> {
     .execute(&mut conn)
     .ok()?;
 
-    // `crm_contacts.org_id` is a legacy FK to branches, not organizations.
+    // `xrm_contacts.org_id` is a legacy FK to branches, not organizations.
     diesel::sql_query(
-        "INSERT INTO crm_contacts (id, org_id, branch_id, bot_id, status, first_name, last_name, email, created_at, updated_at) \
+        "INSERT INTO xrm_contacts (id, org_id, branch_id, bot_id, status, first_name, last_name, email, created_at, updated_at) \
          VALUES ($1, $2, $2, (SELECT id FROM bots ORDER BY created_at LIMIT 1), 'active', $3, 'Admin', $4, NOW(), NOW())",
     )
     .bind::<diesel::sql_types::Uuid, _>(Uuid::new_v4())
@@ -316,14 +316,14 @@ pub(super) fn add_marketing_contact(
     .map(|_| ())
 }
 
-pub(super) fn crm_contact_status(conn: &mut PgConnection, id: Uuid) -> Option<String> {
+pub(super) fn xrm_contact_status(conn: &mut PgConnection, id: Uuid) -> Option<String> {
     #[derive(diesel::QueryableByName)]
     #[diesel(check_for_backend(diesel::pg::Pg))]
     struct StatusRow {
         #[diesel(sql_type = diesel::sql_types::Text)]
         status: String,
     }
-    diesel::sql_query("SELECT CAST(status AS TEXT) AS status FROM crm_contacts WHERE id = $1")
+    diesel::sql_query("SELECT CAST(status AS TEXT) AS status FROM xrm_contacts WHERE id = $1")
         .bind::<diesel::sql_types::Uuid, _>(id)
         .get_result::<StatusRow>(conn)
         .ok()

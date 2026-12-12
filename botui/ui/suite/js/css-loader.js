@@ -128,7 +128,7 @@ const CSSLoader = (function () {
             billing: ["billing/billing.css"],
             calendar: ["calendar/calendar.css"],
             chat: ["chat/chat.css"],
-            crm: ["crm/crm.css"],
+            xrm: ["crm/xrm.css"],
             dashboards: ["dashboards/dashboards.css"],
             docs: ["docs/docs.css"],
             drive: ["drive/drive.css"],

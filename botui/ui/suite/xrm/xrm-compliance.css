@@ -1,0 +1,108 @@
+/* #3080 — KYC panel inside the XRM contact drawer.
+   Identity tokens only: the panel inherits the suite theme and only the accent
+   can vary between themes. */
+
+.xrm-kyc {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-gutter);
+    margin-top: var(--id-gutter);
+    padding-top: var(--id-gutter);
+    border-top: var(--id-stroke) solid var(--id-line);
+}
+
+.xrm-kyc-score {
+    display: flex;
+    align-items: baseline;
+    gap: var(--id-gutter);
+    padding: var(--id-gutter);
+    border-radius: var(--id-radius-panel);
+    background: var(--id-fill);
+    border: var(--id-stroke) solid var(--id-line);
+}
+
+.xrm-kyc-score-value {
+    font-family: var(--id-font);
+    font-size: var(--id-text-3xl);
+    font-weight: 600;
+    line-height: 1;
+}
+
+.xrm-kyc-score-label {
+    font-size: var(--id-text-sm);
+    color: var(--id-muted);
+}
+
+.xrm-kyc-high .xrm-kyc-score-value {
+    color: var(--id-danger-icon);
+}
+
+.xrm-kyc-medium .xrm-kyc-score-value {
+    color: var(--id-warning-icon, var(--id-ink));
+}
+
+.xrm-kyc-low .xrm-kyc-score-value {
+    color: var(--id-success);
+}
+
+.xrm-kyc-reasons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: calc(var(--id-gutter) / 2);
+}
+
+.xrm-kyc-chip,
+.xrm-kyc-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: var(--id-radius-pill);
+    font-size: var(--id-text-xs);
+    background: var(--id-accent-soft);
+    color: var(--id-accent-text);
+    border: var(--id-stroke) solid var(--id-line);
+}
+
+.xrm-kyc-case {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--id-gutter) / 2);
+    padding: var(--id-gutter);
+    border: var(--id-stroke) solid var(--id-line);
+    border-radius: var(--id-radius-panel);
+    background: var(--id-surface-solid);
+}
+
+.xrm-kyc-case-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--id-gutter);
+}
+
+.xrm-kyc-meta {
+    font-size: var(--id-text-sm);
+    color: var(--id-muted);
+}
+
+.xrm-kyc-actions,
+.xrm-kyc-request {
+    display: flex;
+    gap: calc(var(--id-gutter) / 2);
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.xrm-kyc-request .xrm-form-input {
+    flex: 1 1 160px;
+    min-width: 120px;
+}
+
+.xrm-kyc-status:empty {
+    display: none;
+}
+
+.xrm-kyc-status {
+    font-size: var(--id-text-sm);
+    color: var(--id-text);
+}

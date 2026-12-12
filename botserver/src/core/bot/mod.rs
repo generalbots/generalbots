@@ -4,7 +4,7 @@ pub mod api_catalog;
 pub mod api_exec;
 pub mod api_exec_assertion;
 pub mod commands_derived;
-pub mod crm_commands;
+pub mod xrm_commands;
 pub mod endpoint_inventory;
 mod endpoint_inventory_directory;
 // #2036 — test-only guard: the prefix map has no runtime consumer.

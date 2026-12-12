@@ -99,7 +99,7 @@ pub const ZENDESK_SPEC: ProviderSpec = ProviderSpec {
 // Trello REST API - key/token query authentication.
 // ---------------------------------------------------------------------------
 
-// HubSpot CRM API v3 - Bearer token (private app or OAuth).
+// HubSpot XRM API v3 - Bearer token (private app or OAuth).
 
 const HUBSPOT_ACTIONS: &[ActionSpec] = &[
     ActionSpec {

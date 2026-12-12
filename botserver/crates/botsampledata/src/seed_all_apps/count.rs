@@ -286,7 +286,7 @@ pub(super) fn seed_database(conn: &mut diesel::PgConnection, s: &Scopes) -> Resu
     if n == 0 {
         sql_query(
             "INSERT INTO database_saved_queries (id, bot_id, branch_id, user_id, name, query_text, description, is_shared, created_at, updated_at)
-             VALUES ($1, $2, $3, $4, 'Recent customers', 'SELECT * FROM crm_contacts ORDER BY created_at DESC LIMIT 10;', 'Most recently added contacts', true, NOW(), NOW())",
+             VALUES ($1, $2, $3, $4, 'Recent customers', 'SELECT * FROM xrm_contacts ORDER BY created_at DESC LIMIT 10;', 'Most recently added contacts', true, NOW(), NOW())",
         )
         .bind::<SqlUuid, _>(Uuid::new_v4())
         .bind::<SqlUuid, _>(s.bot_id)

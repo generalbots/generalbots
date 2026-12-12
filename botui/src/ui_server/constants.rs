@@ -60,7 +60,7 @@ pub const SUITE_DIRS: &[&str] = &[
     // Social
     "social",
     "people",
-    "crm",
+    "xrm",
     "tickets",
     // Business
     "billing",

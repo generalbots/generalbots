@@ -46,7 +46,7 @@ pub mod channels;
 #[cfg(feature = "people")]
 pub mod contacts;
 #[cfg(feature = "people")]
-pub mod crm;
+pub mod xrm;
 pub mod core;
 #[cfg(feature = "designer")]
 pub mod designer;

@@ -195,7 +195,7 @@
     var button = ns.byId("gb-segment-save");
     if (button) button.disabled = true;
     try {
-      var response = await fetch("/api/crm/lists", {
+      var response = await fetch("/api/xrm/lists", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: name, list_type: "dynamic", segment: model, query_text: ns.toJson(model) })

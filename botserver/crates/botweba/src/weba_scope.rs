@@ -7,7 +7,7 @@
 
 use super::*;
 
-/// Tenant that owns one site. `branch_id` scopes every CRM write and campaign
+/// Tenant that owns one site. `branch_id` scopes every XRM write and campaign
 /// attribution made on behalf of the site; `org_id` is the owning
 /// organization, resolved from the branch when the site was created.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -94,7 +94,7 @@ pub(crate) fn owner_org_from_db(branch_id: Uuid) -> Option<Uuid> {
 }
 
 /// Branch of the caller of a handler (#3078): the verified JWT claim first,
-/// then the authenticated identity's user/CRM binding. `None` for an anonymous
+/// then the authenticated identity's user/XRM binding. `None` for an anonymous
 /// request, which is expected for the public form path.
 pub(crate) fn requester_branch(headers: &axum::http::HeaderMap) -> Option<Uuid> {
     botsecurity_core::scope::branch_from_claim(headers).or_else(|| {
@@ -194,7 +194,7 @@ mod tests {
     }
 
     /// #3078 — two branches with sites must never share an owner: each site
-    /// row resolves to its own branch, so its CRM records land there.
+    /// row resolves to its own branch, so its XRM records land there.
     #[test]
     fn two_sites_resolve_their_own_tenant() {
         let process = Uuid::new_v4();

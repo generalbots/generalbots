@@ -63,24 +63,24 @@ var MessageType = {
 };
 
 var EntityTypes = {
-  lead: { icon: "\u{1F464}", color: "var(--id-success)", label: "Lead", route: "crm" },
+  lead: { icon: "\u{1F464}", color: "var(--id-success)", label: "Lead", route: "xrm" },
   opportunity: {
     icon: "\u{1F4B0}",
     color: "var(--id-warn)",
     label: "Opportunity",
-    route: "crm",
+    route: "xrm",
   },
   account: {
     icon: "\u{1F3E2}",
     color: "var(--id-accent)",
     label: "Account",
-    route: "crm",
+    route: "xrm",
   },
   contact: {
     icon: "\u{1F4C7}",
     color: "var(--id-accent)",
     label: "Contact",
-    route: "crm",
+    route: "xrm",
   },
   invoice: {
     icon: "\u{1F4C4}",

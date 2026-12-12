@@ -28,7 +28,7 @@ pub struct Verification {
     pub reviewed_by: Option<Uuid>,
     pub created_at: DateTime<Utc>,
     pub completed_at: Option<DateTime<Utc>>,
-    /// CRM contact this case was opened for, when it came from the CRM.
+    /// XRM contact this case was opened for, when it came from the XRM.
     #[serde(default)]
     pub contact_id: Option<Uuid>,
     /// Risk score computed from the stored facts.
@@ -209,7 +209,7 @@ pub fn load_one(
     Ok(resolved)
 }
 
-/// Cases opened for one CRM contact, newest first.
+/// Cases opened for one XRM contact, newest first.
 pub fn load_for_contact(
     conn: &mut PgConnection,
     branch: Uuid,

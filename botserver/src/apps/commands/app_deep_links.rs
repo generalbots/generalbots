@@ -199,14 +199,14 @@ pub static APP_DEEP_LINKS_CORE: &[(&str, &[DeepLinkParam])] = &[
         }],
     ),
     (
-        "crm",
+        "xrm",
         &[
             DeepLinkParam {
                 key: "person_id",
                 description: "person/contact id",
                 example: "123e4567-e89b-12d3-a456-426614174000",
             },
-            // #3219 — entity links open the record itself, so the CRM app
+            // #3219 — entity links open the record itself, so the XRM app
             // accepts the other record keys its detail drawer already serves.
             DeepLinkParam {
                 key: "deal_id",

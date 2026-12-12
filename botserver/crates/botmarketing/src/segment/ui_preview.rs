@@ -1,7 +1,7 @@
 //! #2537 — recursive, side-effect-free segment evaluation for the shipped UI.
 //!
 //! Validates are performed by `ui_wire`; this module evaluates the validated
-//! tree against CRM-derived candidates and returns a count plus the first ten
+//! tree against XRM-derived candidates and returns a count plus the first ten
 //! non-suppressed matches — without materializing anything.
 
 use chrono::{DateTime, Duration, Utc};
@@ -178,7 +178,7 @@ pub struct WirePreview {
     pub matches: Vec<WirePreviewMatch>,
 }
 
-/// Validates and evaluates a UI segment against CRM contacts in scope.
+/// Validates and evaluates a UI segment against XRM contacts in scope.
 /// Read-only: no membership rows are written.
 pub fn preview_wire_segment(
     conn: &mut PgConnection,

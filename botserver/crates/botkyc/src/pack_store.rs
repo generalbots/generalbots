@@ -81,7 +81,7 @@ pub(crate) fn load_contact(
     contact_id: Uuid,
 ) -> Result<ContactRow, (StatusCode, String)> {
     diesel::sql_query(
-        "SELECT first_name, last_name, company, email FROM crm_contacts \
+        "SELECT first_name, last_name, company, email FROM xrm_contacts \
          WHERE id = $1 AND branch_id = $2",
     )
     .bind::<diesel::sql_types::Uuid, _>(contact_id)

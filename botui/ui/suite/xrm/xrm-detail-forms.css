@@ -1,0 +1,273 @@
+@import url("/suite/xrm/xrm-detail-forms-form.css");
+
+
+.xrm-form-btn.primary:hover {
+    background: var(--accent-hover, var(--id-accent-hover));
+}
+
+/* #3077 — an inline refusal/creation note next to the action it belongs to.
+   No `display` here: the note is toggled with the `hidden` attribute. */
+.xrm-form-error {
+    color: var(--error, var(--id-danger-text));
+    font-size: 0.875rem;
+    margin: 4px 0 0;
+}
+
+/* Responsive */
+@media (max-width: 1200px) {
+    .pipeline-column {
+        flex: 0 0 240px;
+    }
+}
+
+@media (max-width: 768px) {
+    .xrm-header {
+        flex-direction: column;
+        gap: 16px;
+        align-items: stretch;
+    }
+
+    .xrm-header-left {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .xrm-tabs {
+        overflow-x: auto;
+    }
+
+    .xrm-search {
+        min-width: 100%;
+    }
+
+    .pipeline-summary {
+        flex-wrap: wrap;
+    }
+
+    .xrm-form-row {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Detail Panel */
+.xrm-detail-panel {
+    position: fixed;
+    right: -400px;
+    top: 0;
+    width: 400px;
+    height: 100vh;
+    background: var(--surface, var(--id-surface-solid));
+    border-left: 1px solid var(--border, var(--id-line));
+    padding: 24px;
+    overflow-y: auto;
+    transition: right 0.3s ease;
+    z-index: var(--z-dropdown);
+}
+
+.xrm-detail-panel.open {
+    right: 0;
+}
+
+/* Detail Panel Content */
+.detail-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border, var(--id-line));
+}
+
+.detail-header h3 {
+    margin: 0;
+    font-size: var(--id-text-lg);
+    font-weight: 600;
+    color: var(--text, var(--id-ink));
+}
+
+.detail-close {
+    background: none;
+    border: none;
+    color: var(--text-secondary, var(--id-muted));
+    font-size: var(--id-text-2xl);
+    cursor: pointer;
+    padding: 0;
+    line-height: 1;
+}
+
+.detail-close:hover {
+    color: var(--text, var(--id-ink));
+}
+
+.detail-body {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.detail-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.detail-field label {
+    font-size: var(--text-2xs);
+    color: var(--text-secondary, var(--id-muted));
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.detail-field span {
+    font-size: var(--id-text-sm);
+    color: var(--text, var(--id-ink));
+}
+
+.detail-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 24px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border, var(--id-line));
+}
+
+.detail-error {
+    color: var(--error, var(--id-danger-text));
+    padding: 20px;
+    text-align: center;
+}
+
+/* Campaigns Grid */
+.campaigns-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 16px;
+    padding: 24px;
+}
+
+.campaign-card {
+    background: var(--surface, var(--id-surface-solid));
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    padding: 16px;
+    transition: all 0.15s ease;
+}
+
+.campaign-card:hover {
+    border-color: var(--id-accent);
+    transform: translateY(-2px);
+}
+
+.campaign-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 12px;
+}
+
+.campaign-card-title {
+    font-size: var(--id-text-md);
+    font-weight: 600;
+    color: var(--text, var(--id-ink));
+    margin: 0;
+}
+
+.campaign-status {
+    display: inline-flex;
+    padding: 4px 8px;
+    border-radius: var(--id-radius-sm);
+    font-size: var(--text-2xs);
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+.campaign-status.draft { background: color-mix(in srgb, var(--id-warn) 15%, transparent); color: var(--id-warn-text); }
+.campaign-status.scheduled { background: color-mix(in srgb, var(--id-accent) 15%, transparent); color: var(--id-accent-text); }
+.campaign-status.running { background: color-mix(in srgb, var(--id-success) 15%, transparent); color: var(--id-success-text); }
+.campaign-status.completed { background: color-mix(in srgb, var(--id-gray-400) 15%, transparent); color: var(--id-muted); }
+
+.campaign-channels {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.campaign-channel-tag {
+    display: inline-flex;
+    padding: 3px 8px;
+    background: color-mix(in srgb, var(--id-surface-solid) 5%, transparent);
+    border-radius: var(--id-radius-sm);
+    font-size: var(--text-2xs);
+    color: var(--text-secondary, var(--id-muted));
+}
+
+.campaign-metrics {
+    display: flex;
+    gap: 16px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border, var(--id-line));
+}
+
+.campaign-metric {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex: 1;
+}
+
+.campaign-metric-value {
+    font-size: var(--id-text-lg);
+    font-weight: 700;
+    color: var(--id-accent-text);
+}
+
+.campaign-metric-label {
+    font-size: var(--text-2xs);
+    color: var(--text-secondary, var(--id-muted));
+    text-transform: uppercase;
+    margin-top: 2px;
+}
+
+/* Issue #741: Folder view inside lead detail */
+.lead-detail { padding: 16px; }
+
+/* #2313 — the lost-reason dialog is one field, so it explains why it is asked. */
+.xrm-form-hint {
+    margin: 0 0 12px;
+    font-size: var(--id-text-xs);
+    opacity: 0.75;
+}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:0.01ms!important;animation-iteration-count:1!important;transition-duration:0.01ms!important;scroll-behavior:auto!important}}
+
+/* #3071 — deal attachments inside the record drawer. */
+.xrm-attachments {
+    border-top: 1px solid var(--id-line);
+    margin-top: var(--id-space-3);
+    padding-top: var(--id-space-3);
+}
+.xrm-attachment-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-2);
+    margin-top: var(--id-space-2);
+}
+.xrm-attachment-row {
+    display: flex;
+    align-items: center;
+    gap: var(--id-space-2);
+    flex-wrap: wrap;
+}
+.xrm-attachment-open {
+    background: none;
+    border: 0;
+    padding: 0;
+    font: inherit;
+    color: var(--id-accent);
+    text-decoration: underline;
+    cursor: pointer;
+    text-align: left;
+}
+.xrm-attachment-open:focus-visible {
+    box-shadow: var(--id-focus);
+    border-radius: var(--id-radius-control);
+}

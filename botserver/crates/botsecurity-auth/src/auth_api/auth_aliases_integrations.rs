@@ -39,20 +39,20 @@ impl Permission {
     if s_lower == "automation.manage.schedules" { return Some(Self::AutomationCanManageSchedules); }
     if s_lower == "automation:manage:eventhandlers" { return Some(Self::AutomationCanManageEventHandlers); }
     if s_lower == "automation.manage.eventhandlers" { return Some(Self::AutomationCanManageEventHandlers); }
-    if s_lower == "crm:view:pipeline" { return Some(Self::CrmCanViewPipeline); }
-    if s_lower == "crm.view.pipeline" { return Some(Self::CrmCanViewPipeline); }
-    if s_lower == "crm:manage:leads" { return Some(Self::CrmCanManageLeads); }
-    if s_lower == "crm.manage.leads" { return Some(Self::CrmCanManageLeads); }
-    if s_lower == "crm:manage:contacts" { return Some(Self::CrmCanManageContacts); }
-    if s_lower == "crm.manage.contacts" { return Some(Self::CrmCanManageContacts); }
-    if s_lower == "crm:manage:deals" { return Some(Self::CrmCanManageDeals); }
-    if s_lower == "crm.manage.deals" { return Some(Self::CrmCanManageDeals); }
-    if s_lower == "crm:view:reports" { return Some(Self::CrmCanViewReports); }
-    if s_lower == "crm.view.reports" { return Some(Self::CrmCanViewReports); }
-    if s_lower == "crm:export:reports" { return Some(Self::CrmCanExportReports); }
-    if s_lower == "crm.export.reports" { return Some(Self::CrmCanExportReports); }
-    if s_lower == "crm:manage:forecast" { return Some(Self::CrmCanManageForecast); }
-    if s_lower == "crm.manage.forecast" { return Some(Self::CrmCanManageForecast); }
+    if s_lower == "crm:view:pipeline" { return Some(Self::XrmCanViewPipeline); }
+    if s_lower == "crm.view.pipeline" { return Some(Self::XrmCanViewPipeline); }
+    if s_lower == "crm:manage:leads" { return Some(Self::XrmCanManageLeads); }
+    if s_lower == "crm.manage.leads" { return Some(Self::XrmCanManageLeads); }
+    if s_lower == "crm:manage:contacts" { return Some(Self::XrmCanManageContacts); }
+    if s_lower == "crm.manage.contacts" { return Some(Self::XrmCanManageContacts); }
+    if s_lower == "crm:manage:deals" { return Some(Self::XrmCanManageDeals); }
+    if s_lower == "crm.manage.deals" { return Some(Self::XrmCanManageDeals); }
+    if s_lower == "crm:view:reports" { return Some(Self::XrmCanViewReports); }
+    if s_lower == "crm.view.reports" { return Some(Self::XrmCanViewReports); }
+    if s_lower == "crm:export:reports" { return Some(Self::XrmCanExportReports); }
+    if s_lower == "crm.export.reports" { return Some(Self::XrmCanExportReports); }
+    if s_lower == "crm:manage:forecast" { return Some(Self::XrmCanManageForecast); }
+    if s_lower == "crm.manage.forecast" { return Some(Self::XrmCanManageForecast); }
     if s_lower == "campaigns:create:*" { return Some(Self::CampaignsCanCreate); }
     if s_lower == "campaigns.create.*" { return Some(Self::CampaignsCanCreate); }
     if s_lower == "campaigns:edit:*" { return Some(Self::CampaignsCanEdit); }

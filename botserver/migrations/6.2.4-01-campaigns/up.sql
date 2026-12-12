@@ -37,7 +37,7 @@ CREATE TABLE marketing_lists (
 -- 3. Marketing List Contacts (junction for static lists)
 CREATE TABLE marketing_list_contacts (
   list_id         uuid REFERENCES marketing_lists(id) ON DELETE CASCADE,
-  contact_id      uuid REFERENCES crm_contacts(id) ON DELETE CASCADE,
+  contact_id      uuid REFERENCES xrm_contacts(id) ON DELETE CASCADE,
   added_at        timestamptz DEFAULT now(),
   PRIMARY KEY (list_id, contact_id)
 );
@@ -46,8 +46,8 @@ CREATE TABLE marketing_list_contacts (
 CREATE TABLE marketing_recipients (
   id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   campaign_id     uuid REFERENCES marketing_campaigns(id) ON DELETE CASCADE,
-  contact_id      uuid REFERENCES crm_contacts(id) ON DELETE CASCADE,
-  deal_id         uuid REFERENCES crm_deals(id) ON DELETE SET NULL,
+  contact_id      uuid REFERENCES xrm_contacts(id) ON DELETE CASCADE,
+  deal_id         uuid REFERENCES xrm_deals(id) ON DELETE SET NULL,
   channel         varchar(20) NOT NULL,
   status          varchar(20) DEFAULT 'pending',  -- pending, sent, delivered, failed
   sent_at         timestamptz,
@@ -106,7 +106,7 @@ CREATE TABLE whatsapp_business (
 );
 
 -- 8. Add deal_id column to marketing_campaigns (link campaigns to deals)
-ALTER TABLE marketing_campaigns ADD COLUMN deal_id uuid REFERENCES crm_deals(id) ON DELETE SET NULL;
+ALTER TABLE marketing_campaigns ADD COLUMN deal_id uuid REFERENCES xrm_deals(id) ON DELETE SET NULL;
 
 -- Indexes
 CREATE INDEX idx_marketing_campaigns_org_bot ON marketing_campaigns(org_id, bot_id);

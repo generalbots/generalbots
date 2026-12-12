@@ -10,9 +10,9 @@ use tokio::sync::OwnedMutexGuard;
 impl WebaState {
     /// Serializes the whole capture sequence for one visitor (`site_id` + e-mail).
     ///
-    /// Reading "is this submission already synced?" and writing the CRM lead
+    /// Reading "is this submission already synced?" and writing the XRM lead
     /// used to be two separate steps: a double click (or a browser retry) ran
-    /// both requests with `crm_synced == false` and created two contacts/leads
+    /// both requests with `xrm_synced == false` and created two contacts/leads
     /// (#3078). Holding this claim from the lookup until the synced flag is
     /// stored makes the second request see the first one's result. The claim is
     /// per site and visitor, so unrelated visitors (or sites of other branches)
@@ -38,7 +38,7 @@ impl WebaState {
     }
 
     /// Latest stored submission for `slug` + `email`, used to make a resubmit
-    /// idempotent instead of creating a second CRM lead (#3078).
+    /// idempotent instead of creating a second XRM lead (#3078).
     pub async fn submission(&self, slug: &str, email: &str) -> Option<FormSubmission> {
         let email = normalize_email(email);
         self.submissions
@@ -49,13 +49,13 @@ impl WebaState {
             .cloned()
     }
 
-    /// Marks the stored submission as written to the CRM and persists it.
+    /// Marks the stored submission as written to the XRM and persists it.
     pub async fn mark_submission_synced(&self, id: Uuid) {
         let mut found = false;
         {
             let mut submissions = self.submissions.write().await;
             if let Some(item) = submissions.iter_mut().find(|item| item.id == id) {
-                item.crm_synced = true;
+                item.xrm_synced = true;
                 found = true;
             }
         }
@@ -149,16 +149,16 @@ mod tests {
 
         let reloaded = WebaState::with_file_store(&directory, branch);
         let stored = reloaded.submission("site", "person@example.com").await;
-        assert!(stored.is_some_and(|item| item.crm_synced));
+        assert!(stored.is_some_and(|item| item.xrm_synced));
         let _ = std::fs::remove_dir_all(directory);
     }
 
-    /// Two simultaneous posts of the same form must produce exactly one CRM
+    /// Two simultaneous posts of the same form must produce exactly one XRM
     /// write. Before the per-visitor claim, both tasks read
-    /// `crm_synced == false`, both ran `sync_crm` and both inserted a lead
+    /// `xrm_synced == false`, both ran `sync_crm` and both inserted a lead
     /// (#3078). The `yield_now` widens exactly the window a duplicate used.
     #[tokio::test]
-    async fn concurrent_posts_write_the_crm_once() {
+    async fn concurrent_posts_write_the_xrm_once() {
         let state = Arc::new(WebaState::with_memory(Uuid::new_v4()));
         let site_id = Uuid::new_v4();
         let writes = Arc::new(std::sync::atomic::AtomicUsize::new(0));
@@ -171,7 +171,7 @@ mod tests {
                 // Same critical section as `form_endpoints::submit_form_inner`.
                 let claim = state.claim_submission(site_id, &request.email).await;
                 let existing = state.submission("site", &request.email).await;
-                let already_synced = existing.as_ref().is_some_and(|item| item.crm_synced);
+                let already_synced = existing.as_ref().is_some_and(|item| item.xrm_synced);
                 let submission =
                     upsert_submission(existing.as_ref(), site_id, &request, "site", None);
                 let id = submission.id;
@@ -193,7 +193,7 @@ mod tests {
         assert!(state
             .submission("site", "person@example.com")
             .await
-            .is_some_and(|item| item.crm_synced));
+            .is_some_and(|item| item.xrm_synced));
     }
 
     #[tokio::test]

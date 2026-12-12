@@ -1,0 +1,84 @@
+<!-- Contact form — create and edit share one partial (#1441 B).
+     `xrm-records.js` fills the fields when `?id=` is present and posts to
+     POST /api/xrm/contacts or PUT /api/xrm/contacts/{id}. -->
+<form class="xrm-form" id="xrm-record-form" data-entity="contact">
+    <div class="xrm-form-header">
+        <h2 class="xrm-form-title" data-form-title data-i18n="xrm-new-contact">New Contact</h2>
+        <button type="button" class="xrm-form-close" onclick="closeXrmModal()" data-i18n-title="action-close" data-i18n-aria-label="action-close">×</button>
+    </div>
+    <input type="hidden" name="id" id="xrm-record-id" value="">
+
+    <div class="xrm-form-row">
+        <div class="xrm-form-group">
+            <label class="xrm-form-label" data-i18n="auth-first-name">First Name</label>
+            <input type="text" name="first_name" id="xrm-first-name" class="xrm-form-input">
+        </div>
+        <div class="xrm-form-group">
+            <label class="xrm-form-label" data-i18n="auth-last-name">Last Name</label>
+            <input type="text" name="last_name" id="xrm-last-name" class="xrm-form-input">
+        </div>
+    </div>
+
+    <div class="xrm-form-row">
+        <div class="xrm-form-group">
+            <label class="xrm-form-label" data-i18n="attendant-channel-email">Email</label>
+            <input type="email" name="email" id="xrm-email" class="xrm-form-input" data-i18n-placeholder="xrm-placeholder-email">
+        </div>
+        <div class="xrm-form-group">
+            <label class="xrm-form-label" data-i18n="attendant-customer-phone">Phone</label>
+            <input type="tel" name="phone" id="xrm-phone" class="xrm-form-input">
+        </div>
+    </div>
+
+    <div class="xrm-form-row">
+        <div class="xrm-form-group">
+            <label class="xrm-form-label" data-i18n="xrm-company">Company</label>
+            <input type="text" name="company" id="xrm-company" class="xrm-form-input">
+        </div>
+        <div class="xrm-form-group">
+            <label class="xrm-form-label" data-i18n="xrm-job-title">Job Title</label>
+            <input type="text" name="job_title" id="xrm-job-title" class="xrm-form-input">
+        </div>
+    </div>
+
+    <div class="xrm-form-row">
+        <div class="xrm-form-group">
+            <label class="xrm-form-label" data-i18n="label-status">Status</label>
+            <select name="status" id="xrm-status" class="xrm-form-select">
+                <option value="active" data-i18n="label-active">Active</option>
+                <option value="lead" data-i18n="xrm-lead">Lead</option>
+                <option value="prospect" data-i18n="xrm-status-prospect">Prospect</option>
+                <option value="customer" data-i18n="billing-customer">Customer</option>
+                <option value="inactive" data-i18n="label-inactive">Inactive</option>
+            </select>
+        </div>
+        <div class="xrm-form-group">
+            <label class="xrm-form-label" data-i18n="xrm-col-city">City</label>
+            <input type="text" name="city" id="xrm-city" class="xrm-form-input">
+        </div>
+    </div>
+
+    <div class="xrm-form-row">
+        <div class="xrm-form-group">
+            <label class="xrm-form-label" for="xrm-consent-email" data-i18n="xrm-email-consent">Email opt-in</label>
+            <input type="hidden" name="consent_email" value="false">
+            <input type="checkbox" name="consent_email" id="xrm-consent-email" value="true" checked>
+        </div>
+    </div>
+
+    <div class="xrm-form-group">
+        <label class="xrm-form-label" data-i18n="billing-notes">Notes</label>
+        <textarea name="notes" id="xrm-notes" class="xrm-form-textarea" rows="3"></textarea>
+    </div>
+
+    <div class="xrm-custom-fields" data-custom-fields>
+        <h3 class="xrm-custom-fields-title" data-i18n="xrm-custom-fields">Custom fields</h3>
+        <p class="xrm-custom-fields-hint" data-i18n="xrm-custom-fields-hint">Typed extra fields stored with this record; unknown legacy keys are preserved.</p>
+        <div class="xrm-custom-fields-grid" data-custom-fields-grid></div>
+    </div>
+
+    <div class="xrm-form-actions">
+        <button type="button" class="xrm-form-btn secondary" onclick="closeXrmModal()" data-i18n="action-cancel">Cancel</button>
+        <button type="submit" class="xrm-form-btn primary" data-i18n="xrm-create-lead">Create Contact</button>
+    </div>
+</form>

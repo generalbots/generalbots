@@ -40,7 +40,7 @@ window.CampStudio.state = {
 };
 
 window.CampStudio.api = {
-  baseUrl: "/api/crm/campaigns",
+  baseUrl: "/api/xrm/campaigns",
   instagramUrl: "/api/instagram/campaigns",
 
   async list() {

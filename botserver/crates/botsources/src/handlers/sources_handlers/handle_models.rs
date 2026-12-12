@@ -161,7 +161,7 @@ pub async fn handle_mentions_autocomplete(
     }
 
     let apps = vec![
-        ("crm", "Customer management app", "app"),
+        ("xrm", "Customer management app", "app"),
         ("dashboard", "Analytics dashboard", "app"),
     ];
 

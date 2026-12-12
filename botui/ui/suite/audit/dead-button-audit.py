@@ -57,7 +57,7 @@ APPS = {
     "clock": "/clock",
     "compliance": "/compliance",
     "concierge": "/concierge",
-    "crm": "/crm",
+    "xrm": "/crm",
     "dashboards": "/dashboards",
     "database": "/database",
     "docs": "/docs",

@@ -257,6 +257,12 @@ pub async fn run_axum_server(
     let ui_path_exists = std::path::Path::new(&ui_path).exists();
     let use_embedded_ui = !ui_path_exists && crate::embedded_ui::has_embedded_ui();
 
+    // #3329 — old `/suite/crm` deep links keep working after the XRM rename.
+    let base_router = base_router
+        .route("/suite/crm", axum::routing::get(legacy_crm_redirect))
+        .route("/suite/crm/", axum::routing::get(legacy_crm_redirect))
+        .route("/suite/crm/*rest", axum::routing::get(legacy_crm_redirect));
+
     if ui_path_exists {
         info!("Serving UI from external folder: {}", ui_path);
     } else if use_embedded_ui {
@@ -407,9 +413,15 @@ pub(super) fn build_base_router(
         // the static service actually produced; JSON, XML, CSS, JS and image
         // responses pass through untouched.
         base_router
-            .nest("/auth", utf8_router(ServeDir::new(format!("{}/auth", ui_path))))
+            .nest(
+                "/auth",
+                utf8_router(ServeDir::new(format!("{}/auth", ui_path))),
+            )
             .nest("/suite", utf8_router(ServeDir::new(&ui_path)))
-            .nest("/themes", utf8_router(ServeDir::new(format!("{}/../themes", ui_path))))
+            .nest(
+                "/themes",
+                utf8_router(ServeDir::new(format!("{}/../themes", ui_path))),
+            )
             .fallback(
                 move |uri: axum::http::Uri, headers: axum::http::HeaderMap| {
                     let shell_path = shell_path.clone();
@@ -422,15 +434,19 @@ pub(super) fn build_base_router(
     } else if use_embedded_ui {
         // #3312 — the embedded suite tree answers the same pages, so it carries
         // the same global.
-        base_router.merge(
-            crate::embedded_ui::embedded_ui_router().layer(axum::middleware::from_fn(
-                login_url_injection::inject_login_url_middleware,
-            )),
-        )
+        base_router.merge(crate::embedded_ui::embedded_ui_router().layer(
+            axum::middleware::from_fn(login_url_injection::inject_login_url_middleware),
+        ))
     } else {
         base_router
     }
 }
+/// Permanent redirect for the pre-#3329 CRM deep links.
+async fn legacy_crm_redirect() -> axum::response::Response {
+    use axum::response::IntoResponse;
+    axum::response::Redirect::permanent("/suite/xrm/xrm.html").into_response()
+}
+
 /// A path that belongs to a machine-facing surface — the API, the DAV router,
 /// an inbound webhook or well-known discovery — rather than an application
 /// route. Such a caller expects JSON, DAV XML or an acknowledgement, never the

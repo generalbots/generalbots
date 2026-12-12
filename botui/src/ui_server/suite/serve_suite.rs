@@ -186,7 +186,7 @@ pub async fn serve_suite_impl(
             #[cfg(not(feature = "people"))]
             {
                 html = remove_section(&html, "people");
-                html = remove_section(&html, "crm");
+                html = remove_section(&html, "xrm");
             }
             #[cfg(not(feature = "billing"))]
             {

@@ -44,7 +44,7 @@ pub fn ensure_schema_sync() -> Result<(), (StatusCode, String)> {
     )
     .execute(&mut conn)
     .map_err(db::map_diesel_err)?;
-    // #3080 — a case is reachable from the CRM contact it belongs to.
+    // #3080 — a case is reachable from the XRM contact it belongs to.
     diesel::sql_query(
         "CREATE INDEX IF NOT EXISTS idx_identity_kyc_workflows_contact
              ON identity_kyc_workflows (contact_id)",

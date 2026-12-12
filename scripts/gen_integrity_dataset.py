@@ -25,7 +25,7 @@ Scope kinds recorded in the manifest (the test owns the matching SQL):
     session_branch  rows hang off `user_sessions.branch_id`
     ticket_branch   rows hang off `support_tickets.branch_id`
 
-Deliberately excluded: `crm_contacts`. Two migrations put contradictory foreign
+Deliberately excluded: `xrm_contacts`. Two migrations put contradictory foreign
 keys on its `org_id` (`6.5.15.1-consolidated/up.sql` -> organizations,
 `6.5.16-branch-id-isolation/up.sql` -> branches), so a row cannot satisfy both;
 seeding it would make the restore drill fail for a reason unrelated to this

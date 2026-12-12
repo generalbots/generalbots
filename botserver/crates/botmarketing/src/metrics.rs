@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::campaigns::CrmCampaign;
+use crate::campaigns::XrmCampaign;
 use crate::schema::{email_tracking, marketing_campaigns, marketing_recipients};
 use crate::state::AppState;
 
@@ -83,7 +83,7 @@ pub async fn get_campaign_metrics(
 ) -> Result<CampaignMetrics, String> {
     let mut conn = state.conn.get().map_err(|e| format!("DB error: {}", e))?;
 
-    let campaign: CrmCampaign = marketing_campaigns::table
+    let campaign: XrmCampaign = marketing_campaigns::table
         .filter(marketing_campaigns::id.eq(campaign_id))
         .first(&mut conn)
         .map_err(|_| "Campaign not found")?;

@@ -30,7 +30,7 @@ pub(crate) static ENDPOINT_PREFIX_APPS: &[(&str, &str)] = &[
     ("/api/cloud", "store"),
     ("/api/compliance", "compliance"),
     ("/api/contacts", "people"),
-    ("/api/crm", "crm"),
+    ("/api/xrm", "xrm"),
     ("/api/dashboards", "analytics"),
     ("/api/database", "database"),
     ("/api/deployment", "vibe"),
@@ -57,9 +57,9 @@ pub(crate) static ENDPOINT_PREFIX_APPS: &[(&str, &str)] = &[
     ("/api/kyc", "kyc"),
     ("/api/learn", "learn"),
     ("/api/legal", "compliance"),
-    // #3219 — entity links are read and written through the CRM verbs
-    // (`crm.links.related`, `goals.links.related`).
-    ("/api/links", "crm"),
+    // #3219 — entity links are read and written through the XRM verbs
+    // (`xrm.links.related`, `goals.links.related`).
+    ("/api/links", "xrm"),
     ("/api/m365", "o365"),
     ("/api/marketing", "campaigns"),
     ("/api/mcp", "integrations"),
@@ -83,7 +83,7 @@ pub(crate) static ENDPOINT_PREFIX_APPS: &[(&str, &str)] = &[
     ("/api/runs", "vibe"),
     // #2540 — /api/sales/* are 410 tombstones but still mounted; the mapping
     // stays so the prefix guard keeps the hint-bearing routes in the surface.
-    ("/api/sales", "crm"),
+    ("/api/sales", "xrm"),
     ("/api/search", "research"),
     ("/api/security", "settings"),
     ("/api/settings", "settings"),

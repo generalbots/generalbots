@@ -676,14 +676,14 @@ slides-deck-refining = 正在应用修改…
 slides-deck-refined = 已应用修改：{action}
 slides-deck-refine-error = 修改被拒绝。
 
-# CRM quote/order approval (#3077)
-crm-approve = 批准
-crm-approved = 已批准
-crm-approve-failed = 批准失败
-crm-recheck = 重新检查
-crm-recheck-title = 已批准但没有发票。请重新检查发票。
-crm-quote-product = 产品
-crm-quote-no-product = 无目录产品
+# XRM quote/order approval (#3077)
+xrm-approve = 批准
+xrm-approved = 已批准
+xrm-approve-failed = 批准失败
+xrm-recheck = 重新检查
+xrm-recheck-title = 已批准但没有发票。请重新检查发票。
+xrm-quote-product = 产品
+xrm-quote-no-product = 无目录产品
 sheet-delete-workbook = 删除工作簿
 sheet-delete-confirm = 为所有共享对象删除此工作簿？
 sheet-delete-done = 工作簿已删除

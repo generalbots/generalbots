@@ -1,7 +1,7 @@
 use super::*;
 
 /// #3076 — a linked contact lives in `custom_fields.contact_id`; mirror each
-/// ticket event onto that contact's CRM timeline so both users see it there.
+/// ticket event onto that contact's XRM timeline so both users see it there.
 fn linked_contact_id(ticket: &SupportTicket) -> Option<Uuid> {
     ticket
         .custom_fields
@@ -20,17 +20,17 @@ pub(super) fn record_contact_activity(
     let Some(contact_id) = linked_contact_id(ticket) else {
         return;
     };
-    if let Err(e) = diesel::insert_into(crm_activities::table)
+    if let Err(e) = diesel::insert_into(xrm_activities::table)
         .values((
-            crm_activities::id.eq(Uuid::new_v4()),
-            crm_activities::org_id.eq(ticket.org_id),
-            crm_activities::bot_id.eq(ticket.bot_id),
-            crm_activities::branch_id.eq(branch_id),
-            crm_activities::contact_id.eq(Some(contact_id)),
-            crm_activities::activity_type.eq(activity_type),
-            crm_activities::subject.eq(Some(subject)),
-            crm_activities::description.eq(ticket.description.clone()),
-            crm_activities::created_at.eq(Utc::now()),
+            xrm_activities::id.eq(Uuid::new_v4()),
+            xrm_activities::org_id.eq(ticket.org_id),
+            xrm_activities::bot_id.eq(ticket.bot_id),
+            xrm_activities::branch_id.eq(branch_id),
+            xrm_activities::contact_id.eq(Some(contact_id)),
+            xrm_activities::activity_type.eq(activity_type),
+            xrm_activities::subject.eq(Some(subject)),
+            xrm_activities::description.eq(ticket.description.clone()),
+            xrm_activities::created_at.eq(Utc::now()),
         ))
         .execute(conn)
     {

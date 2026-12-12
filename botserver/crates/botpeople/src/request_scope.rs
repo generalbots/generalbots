@@ -1,4 +1,4 @@
-//! Branch scope for every CRM by-id query (#2138).
+//! Branch scope for every XRM by-id query (#2138).
 //!
 //! People, team and time-off endpoints used to filter on the primary key
 //! alone, so any authenticated caller holding a UUID from another tenant could

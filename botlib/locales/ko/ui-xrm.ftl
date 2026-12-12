@@ -1,0 +1,270 @@
+# =============================================================================
+# General Bots — ko — XRM
+#
+# Split from ui.ftl (#2087). English is the source of truth: author keys in
+# botlib/locales/en/ and never define the same key in two files.
+# =============================================================================
+
+# =============================================================================
+# XRM
+# =============================================================================
+# -----------------------------------------------------------------------------
+# XRM Navigation & General
+# -----------------------------------------------------------------------------
+xrm-title = XRM
+xrm-pipeline = 파이프라인
+xrm-leads = 리드
+xrm-opportunities = 기회
+xrm-accounts = 계정
+xrm-contacts = 연락처
+xrm-activities = 활동
+
+# -----------------------------------------------------------------------------
+# XRM Entities
+# -----------------------------------------------------------------------------
+xrm-lead = 리드
+xrm-lead-desc = 자격이 없는 잠재고객
+xrm-opportunity = 기회
+xrm-opportunity-desc = 적격 판매 기회
+xrm-account = 계정
+xrm-account-desc = 회사 또는 조직
+xrm-contact = 연락처
+xrm-contact-desc = 계좌에 있는 사람
+xrm-activity = 활동
+xrm-activity-desc = 작업, 전화 또는 이메일
+
+# -----------------------------------------------------------------------------
+# XRM Actions
+# -----------------------------------------------------------------------------
+xrm-qualify = 자격
+xrm-convert = 변환
+xrm-won = 원
+xrm-lost = 분실
+xrm-new-lead = 새로운 리드
+xrm-new-opportunity = 새로운 기회
+xrm-new-account = 새 계정
+xrm-new-contact = 새 연락처
+
+# -----------------------------------------------------------------------------
+# XRM Fields
+# -----------------------------------------------------------------------------
+xrm-stage = 무대
+xrm-value = 가치
+xrm-probability = 확률
+xrm-close-date = 마감일
+xrm-company = 회사
+xrm-phone = 전화
+xrm-email = 이메일
+xrm-source = 소스
+xrm-owner = 소유자
+
+# -----------------------------------------------------------------------------
+# XRM Pipeline Stages
+# -----------------------------------------------------------------------------
+xrm-pipeline-new = 새로운
+xrm-pipeline-contacted = 연락함
+xrm-pipeline-qualified = 자격을 갖춘
+xrm-pipeline-proposal = 제안
+xrm-pipeline-negotiation = 협상
+xrm-pipeline-closed-won = 마감 수주
+xrm-pipeline-closed-lost = 마감 분실
+
+# -----------------------------------------------------------------------------
+# XRM Stats & Metrics
+# -----------------------------------------------------------------------------
+xrm-subtitle = 리드, 기회, 고객 관리
+xrm-stage-lead = 리드
+xrm-stage-qualified = 자격을 갖춘
+xrm-stage-proposal = 제안
+xrm-stage-negotiation = 협상
+xrm-stage-won = 원
+xrm-stage-lost = 분실
+xrm-conversion-rate = 전환율
+xrm-pipeline-value = 파이프라인 가치
+xrm-avg-deal = 평균 거래 규모
+xrm-won-month = 이번 달 승리
+
+# -----------------------------------------------------------------------------
+# XRM Empty States
+# -----------------------------------------------------------------------------
+xrm-no-leads = 리드를 찾을 수 없습니다
+xrm-no-opportunities = 추천이 없습니다.
+xrm-no-accounts = 계정을 찾을 수 없습니다
+xrm-no-contacts = 연락처를 찾을 수 없습니다.
+xrm-drag-hint = 카드를 드래그하여 스테이지 변경
+
+# XRM / Mail / Campaigns integration keys
+xrm-compose-email = 이메일 작성
+xrm-send-email = 이메일 보내기
+mail-snooze = 스누즈
+mail-snooze-later-today = 오늘 늦게(오후 6시)
+mail-snooze-tomorrow = 내일 (오전 8시)
+mail-snooze-next-week = 다음 주 (월 오전 8시)
+mail-xrm-log = XRM에 로그인
+mail-xrm-create-lead = 리드 생성
+mail-add-to-list = 목록에 추가
+campaign-send-email = 이메일 보내기
+xrm-add-lead = Add Lead
+xrm-audit-title = Audit trail
+xrm-campaigns = Campaigns
+xrm-col-account = Account
+xrm-col-actions = Actions
+xrm-col-city = City
+xrm-col-close = Expected Close
+xrm-col-close-date = Expected Close
+xrm-col-contact = Contact
+xrm-col-contacts = Deals
+xrm-col-customer = Customer
+xrm-col-delivery = Delivery
+xrm-col-email = Email
+xrm-col-industry = Industry
+xrm-col-items = Items
+xrm-col-name = Name
+xrm-col-number = Number
+xrm-col-owner = Owner
+xrm-col-phone = Phone
+xrm-col-probability = Probability
+xrm-col-revenue = Annual Revenue
+xrm-col-source = Source
+xrm-col-stage = Stage
+xrm-col-status = Status
+xrm-col-title = Title
+xrm-col-total = Total
+xrm-col-valid-until = Valid until
+xrm-col-value = Value
+xrm-create-lead = Create Contact
+xrm-currency = Currency
+xrm-deals = Deals
+xrm-estimated-value = Estimated Value
+xrm-filter-all = All
+xrm-filter-lost = Lost
+xrm-filter-negotiation = Negotiation
+xrm-filter-new = New
+xrm-filter-proposal = Proposal
+xrm-filter-qualified = Qualified
+xrm-filter-won = Won
+xrm-first-name = First Name
+xrm-job-title = Job Title
+xrm-last-name = Last Name
+xrm-loading = Loading…
+xrm-new = New
+xrm-new-deal = New Deal
+xrm-notes = Notes
+xrm-orders = Orders
+xrm-quotes = Quotes & Orders
+xrm-search-placeholder-deals = Search deals, accounts...
+xrm-source-cold-call = Cold Call
+xrm-source-email = Email Campaign
+xrm-source-event = Event/Conference
+xrm-source-linkedin = LinkedIn
+xrm-source-other = Other
+xrm-source-partner = Partner
+xrm-source-referral = Referral
+xrm-source-website = Website
+xrm-this-month = Won This Month
+xrm-total-value = Total Pipeline Value
+
+# semantic i18n key (#2542)
+xrm-filter-opportunities-placeholder = 기회 필터…
+xrm-filter-deals-placeholder = 거래 필터…
+xrm-filter-accounts-placeholder = 계정 필터…
+xrm-filter-contacts-placeholder = 연락처 필터…
+xrm-filter-campaigns-placeholder = 캠페인 필터…
+
+# semantic i18n key (#2542)
+xrm-placeholder-email = hong@example.co.kr
+xrm-placeholder-deal-lost-reason = 거래가 실패한 시점/사유
+xrm-placeholder-first-name = 길동
+xrm-placeholder-last-name = 홍
+xrm-placeholder-phone = +82 10-1234-5678
+xrm-placeholder-company-name = 회사명
+xrm-placeholder-job-title = CEO, 관리자 등
+xrm-placeholder-amount = 0.00
+xrm-placeholder-lead-lost-reason = 이 리드가 중단된 이유
+xrm-placeholder-lead-notes = 이 리드에 대한 추가 정보...
+xrm-placeholder-website = https://
+
+# semantic i18n key (#2542)
+xrm-placeholder-search-contacts = 연락처 검색...
+
+# Chat header / app chrome (#2542)
+xrm-lost-reason-title = 거래가 왜 무산되었나요?
+
+# -----------------------------------------------------------------------------
+# #2328 — loading / empty / error state copy
+# -----------------------------------------------------------------------------
+xrm-opps-empty-title = 아직 영업 기회가 없습니다
+xrm-opps-empty-desc = 영업 기회는 가능성 있는 판매를 첫 접촉부터 성사까지 추적합니다.
+xrm-opps-empty-action = 영업 기회 만들기
+xrm-deals-empty-title = 아직 거래가 없습니다
+xrm-deals-empty-desc = 모든 단계의 거래가 금액 및 담당자와 함께 여기에 표시됩니다.
+xrm-deals-empty-action = 거래 추가
+xrm-accounts-empty-title = 아직 계정이 없습니다
+xrm-accounts-empty-desc = 계정은 판매 대상 기업입니다. 연락처와 거래가 그 아래에 묶입니다.
+xrm-accounts-empty-action = 계정 추가
+xrm-contacts-empty-title = 아직 연락처가 없습니다
+xrm-contacts-empty-desc = 대화하는 사람이 여기에 있습니다. 이름, 이메일, 전화번호, 소속 계정입니다.
+xrm-contacts-empty-action = 연락처 추가
+xrm-campaigns-empty-title = 아직 캠페인이 없습니다
+xrm-campaigns-empty-desc = 캠페인은 잠재 고객을 파이프라인으로 가져오는 활동을 묶습니다.
+xrm-campaigns-empty-action = 캠페인 만들기
+
+# -----------------------------------------------------------------------------
+# #2328 — audit drawer + campaign metrics state copy
+# -----------------------------------------------------------------------------
+xrm-audit-empty = 아직 감사 기록이 없습니다
+xrm-audit-unavailable = 감사를 사용할 수 없습니다 ({ $status })
+xrm-campaign-metrics-sent = 발송 { $sent } · 전달 { $delivered } · 열람 { $opened } · 클릭 { $clicked }
+xrm-revenue-detail = Replies: { $reply } · Unsubscribes: { $unsubscribe } · Bounces: { $bounce } · Complaints: { $complaint } · Skips: { $skip }
+xrm-revenue-influenced = Influenced deals: { $deals } · won: { $won }
+xrm-revenue-unattributed = Unattributed touches: { $count }
+xrm-revenue-unavailable = Revenue attribution is unavailable.
+xrm-revenue-note-unattributed = Some touches could not be attributed to a campaign.
+xrm-revenue-note-unknown = Some events use an unrecognised type.
+xrm-revenue-note-incomplete-money = Revenue is omitted because deal values are incomplete or mixed.
+xrm-revenue-note-no-cohort = Conversion rate is unavailable without a deal cohort.
+xrm-revenue-note-roi = ROI is not reported because campaign budget is not reconciled.
+
+# #3071 — deal attachments.
+xrm-attachments = 첨부 파일
+xrm-attachment-add = 파일 추가
+xrm-attachment-empty = 아직 첨부 파일이 없습니다
+xrm-attachment-delete = 첨부 파일 삭제
+
+# #3077 — quote raised from a deal.
+xrm-quote-new = 새 견적
+xrm-quote-from-deal = 거래
+xrm-quote-no-deal = 거래 없음
+xrm-order-new = 새 주문
+xrm-order-create-failed = 문서를 만들 수 없습니다.
+
+# -----------------------------------------------------------------------------
+# #3317 — typed XRM custom fields
+# -----------------------------------------------------------------------------
+xrm-custom-fields = 사용자 지정 필드
+xrm-custom-fields-hint = 이 레코드에 저장되는 형식화된 추가 필드입니다. 알 수 없는 레거시 키는 보존됩니다.
+xrm-cf-kind = 종류
+xrm-cf-stage-focus = 단계 초점
+xrm-cf-sector-focus = 부문 초점
+xrm-cf-cheque-min = 수표 최소
+xrm-cf-cheque-max = 수표 최대
+xrm-cf-email-role = 이메일 역할
+xrm-cf-deadline = 기한
+xrm-cf-do-not-contact = 연락하지 않음
+xrm-cf-legacy-source = 레거시 출처
+xrm-cf-opt-client = 고객
+xrm-cf-opt-prospect = 잠재 고객
+xrm-cf-opt-partner = 파트너
+xrm-cf-opt-vendor = 공급업체
+xrm-cf-opt-other = 기타
+xrm-cf-opt-work = 업무
+xrm-cf-opt-personal = 개인
+xrm-cf-opt-billing = 청구
+xrm-cf-choose = 선택…
+xrm-cf-error-number = 유효한 숫자를 입력하세요.
+xrm-cf-error-date = 유효한 날짜를 입력하세요(YYYY-MM-DD).
+xrm-cf-error-select = 나열된 옵션 중 하나를 선택하세요.
+xrm-cf-error-text = 유효한 값을 입력하세요.
+xrm-cf-error-boolean = true 또는 false를 입력하세요.
+xrm-cf-error-too-long = 값이 너무 깁니다.
+xrm-cf-error-invalid = 유효하지 않은 값입니다.

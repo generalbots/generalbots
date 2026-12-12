@@ -1,0 +1,406 @@
+"use strict";
+(function() {
+    var FORM_PARTIALS = {
+        lead: '/suite/xrm/partials/lead-form.html',
+        contact: '/suite/xrm/partials/contact-form.html',
+        account: '/suite/xrm/partials/account-form.html',
+        deal: '/suite/xrm/partials/deal-form.html',
+        opportunity: '/suite/xrm/partials/deal-form.html'
+    };
+
+    var ENDPOINTS = {
+        lead: '/api/xrm/leads',
+        deal: '/api/xrm/deals',
+        opportunity: '/api/xrm/opportunities',
+        contact: '/api/xrm/contacts',
+        account: '/api/xrm/accounts',
+        campaign: '/api/xrm/campaigns'
+    };
+
+    var REFRESH = {
+        lead: 'deals',
+        deal: 'deals',
+        opportunity: 'opportunities',
+        contact: 'contacts',
+        account: 'accounts',
+        campaign: 'campaigns'
+    };
+
+    function headers(json) {
+        return window.authHeaders(json ? { 'Content-Type': 'application/json' } : {});
+    }
+
+    function esc(value) {
+        return String(value == null ? '' : value).replace(/[&<>"']/g, function(c) {
+            return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+        });
+    }
+
+    function notice(text) {
+        var box = document.getElementById('xrm-bulk-result');
+        if (!box) box = document.getElementById('campaign-result');
+        if (!box) return;
+        var lower = String(text || '').toLowerCase();
+        var isAlert = /fail|error|unavailable/.test(lower);
+        box.setAttribute('role', isAlert ? 'alert' : 'status');
+        box.setAttribute('aria-live', isAlert ? 'assertive' : 'polite');
+        box.setAttribute('aria-atomic', 'true');
+        box.textContent = text;
+        setTimeout(function() { box.textContent = ''; }, 8000);
+    }
+
+    var gridState = {};
+
+    function gridBody(grid) {
+        var map = {
+            deals: 'deals-table-body',
+            opportunities: 'opportunities-table-body',
+            contacts: 'contacts-table-body',
+            accounts: 'accounts-table-body'
+        };
+        return document.getElementById(map[grid]);
+    }
+
+    window.reloadXrmGrid = function(grid) {
+        var body = gridBody(grid);
+        if (!body || !window.htmx) return;
+        var state = gridState[grid] || {};
+        var qs = new URLSearchParams();
+        if (state.stage) qs.set('stage', state.stage);
+        if (state.search) qs.set('search', state.search);
+        if (state.sort) qs.set('sort', state.sort);
+        if (state.dir) qs.set('dir', state.dir);
+        var url = '/api/ui/xrm/' + grid + (qs.toString() ? '?' + qs.toString() : '');
+        htmx.ajax('GET', url, { target: '#' + body.id, swap: 'innerHTML' });
+    };
+
+    function refreshEntity(entity) {
+        var grid = REFRESH[entity];
+        if (grid === 'campaigns') {
+            var list = document.getElementById('xrmCampaignsList');
+            if (list && window.htmx) htmx.trigger(list, 'load');
+        } else if (grid) {
+            window.reloadXrmGrid(grid);
+        }
+        document.body.dispatchEvent(new CustomEvent('xrm:stage-changed'));
+    }
+
+    var searchTimer = null;
+    document.addEventListener('input', function(e) {
+        if (!e.target.classList || !e.target.classList.contains('grid-search')) return;
+        var grid = e.target.dataset.grid;
+        var value = e.target.value.trim();
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(function() {
+            gridState[grid] = gridState[grid] || {};
+            gridState[grid].search = value;
+            window.reloadXrmGrid(grid);
+        }, 300);
+    });
+
+    document.addEventListener('change', function(e) {
+        if (e.target.classList && e.target.classList.contains('grid-filter')) {
+            var grid = e.target.dataset.grid;
+            gridState[grid] = gridState[grid] || {};
+            gridState[grid].stage = e.target.value;
+            window.reloadXrmGrid(grid);
+        }
+    });
+
+    document.addEventListener('click', function(e) {
+        var header = e.target.closest('th.sortable');
+        if (!header) return;
+        var grid = header.dataset.grid;
+        var sort = header.dataset.sort;
+        gridState[grid] = gridState[grid] || {};
+        gridState[grid].dir = (gridState[grid].sort === sort && gridState[grid].dir === 'asc') ? 'desc' : 'asc';
+        gridState[grid].sort = sort;
+        window.reloadXrmGrid(grid);
+    });
+
+    function fillStageOptions(current) {
+        var select = document.getElementById('xrm-stage');
+        if (!select || select.dataset.filled === '1') return;
+        fetch('/api/xrm/pipeline/stages', { headers: headers() })
+            .then(function(r) { return r.ok ? r.json() : []; })
+            .then(function(stages) {
+                var names = (stages.length ? stages : [{ name: 'new' }, { name: 'qualified' }])
+                    .map(function(s) { return s.name; });
+                select.innerHTML = names.map(function(n) {
+                    return '<option value="' + esc(n) + '">' + esc(n) + '</option>';
+                }).join('');
+                select.dataset.filled = '1';
+                if (current) select.value = current;
+            })
+            .catch(function() {   });
+    }
+
+    function setField(id, value) {
+        var el = document.getElementById(id);
+        if (el && value !== null && value !== undefined) el.value = value;
+    }
+
+    function loadIntoForm(entity, record) {
+        setField('xrm-record-id', record.id);
+        setField('xrm-first-name', record.first_name);
+        setField('xrm-last-name', record.last_name);
+        setField('xrm-email', record.email);
+        setField('xrm-phone', record.phone);
+        setField('xrm-company', record.company);
+        setField('xrm-job-title', record.job_title);
+        setField('xrm-city', record.city);
+        setField('xrm-country', record.country);
+        setField('xrm-notes', record.notes);
+        setField('xrm-description', record.description);
+        setField('xrm-industry', record.industry);
+        setField('xrm-website', record.website);
+        setField('xrm-employees', record.employees_count);
+        setField('xrm-revenue', record.annual_revenue);
+        setField('xrm-name', record.title || record.name);
+        setField('xrm-value', record.value);
+        setField('xrm-currency', record.currency);
+        setField('xrm-source', record.source);
+        setField('xrm-lost-reason', record.lost_reason);
+        setField('xrm-close-date', record.expected_close_date);
+        setField('xrm-status', record.status);
+        var consent = record.custom_fields || {};
+        var consentCheckbox = document.getElementById('xrm-consent-email');
+        if (consentCheckbox && entity === 'contact') {
+            consentCheckbox.checked = consent.consent_email !== false;
+        }
+        if (window.xrmCustomFields) window.xrmCustomFields.render(entity, consent);
+        fillStageOptions(record.stage);
+        if (record.contact_id) setField('xrm-contact-select', record.contact_id);
+        if (record.account_id) setField('xrm-account-select', record.account_id);
+        var title = document.querySelector('#xrm-modal-content [data-form-title]');
+        if (title) title.textContent = 'Edit ' + entity.charAt(0).toUpperCase() + entity.slice(1);
+    }
+
+    function openForm(entity, record) {
+        var partial = FORM_PARTIALS[entity];
+        if (!partial) return;
+        fetch(partial, { headers: headers() })
+            .then(function(r) { return r.text(); })
+            .then(function(html) {
+                var content = document.getElementById('xrm-modal-content');
+                content.innerHTML = html;
+                var form = document.getElementById('xrm-record-form');
+                form.dataset.entity = entity;
+                form.dataset.mode = record ? 'edit' : 'create';
+                if (record) loadIntoForm(entity, record);
+                else {
+                    if (window.xrmCustomFields) window.xrmCustomFields.render(entity, {});
+                    fillStageOptions(null);
+                }
+                if (window.htmx) htmx.process(content);
+                window.openXrmModal();
+            })
+          .catch(function (fetchError) {
+            window.gbLogError ? gbLogError(fetchError, "openForm")
+                                : console.error("openForm", fetchError);
+          });
+    }
+
+    window.openXrmRecordForm = function(entity, record) {
+        openForm(entity, record);
+    };
+
+    document.addEventListener('click', function(e) {
+        var trigger = e.target.closest('[data-create]');
+        if (!trigger) return;
+        e.preventDefault();
+        openForm(trigger.dataset.create, null);
+    });
+
+    function formPayload(form) {
+        var data = {};
+        var numeric = ['value', 'employees_count', 'annual_revenue'];
+        var booleans = ['consent_email', 'consent_sms', 'consent_whatsapp'];
+        form.querySelectorAll('input[name], select[name], textarea[name]').forEach(function(el) {
+            if (!el.name || el.name === 'id') return;
+            if (el.hasAttribute('data-custom-field')) return;
+            if (el.type === 'checkbox' && !el.checked) return;
+            var raw = (el.value || '').trim();
+            if (raw === '') return;
+            data[el.name] = numeric.indexOf(el.name) >= 0 ? parseFloat(raw)
+                : booleans.indexOf(el.name) >= 0 ? (raw === 'true' || raw === '1')
+                : raw;
+        });
+        return data;
+    }
+
+    document.addEventListener('submit', function(e) {
+        var form = e.target;
+        if (!form || form.getAttribute('id') !== 'xrm-record-form') return;
+        e.preventDefault();
+        var entity = form.dataset.entity;
+        var id = (document.getElementById('xrm-record-id') || {}).value;
+        var base = ENDPOINTS[entity] || ENDPOINTS.lead;
+        var url = id ? base + '/' + id : base;
+        var method = id ? 'PUT' : 'POST';
+        var payload = formPayload(form);
+        var custom = window.xrmCustomFields
+            ? window.xrmCustomFields.collect(form)
+            : { values: {}, invalid: [] };
+        if (window.xrmCustomFields) window.xrmCustomFields.clearErrors(form);
+        if (custom.invalid.length) {
+            custom.invalid.forEach(function(problem) {
+                window.xrmCustomFields.showError(form, problem.key, problem.code);
+            });
+            notice(window.xrmCustomFields.errorText('invalid_value'));
+            return;
+        }
+        payload.custom_fields = custom.values;
+
+        if (entity === 'opportunity') {
+            payload.name = payload.title;
+            delete payload.title;
+        }
+        if (entity === 'lead') {
+            var title = (document.getElementById('leadTitle') || {}).value || '';
+            var first = (document.getElementById('leadFirstName') || {}).value || '';
+            var last = (document.getElementById('leadLastName') || {}).value || '';
+            if (!title || title === 'New Lead') {
+                title = (first + ' ' + last).trim() || 'New Lead';
+            }
+            payload.title = title;
+        }
+
+        fetch(url, {
+            method: method,
+            headers: headers(true),
+            body: JSON.stringify(payload)
+        }).then(function(resp) {
+            if (!resp.ok) {
+                return resp.text().then(function(text) {
+                    var body = null;
+                    try { body = JSON.parse(text); } catch { body = null; }
+                    if (body && body.field_errors && window.xrmCustomFields) {
+                        window.xrmCustomFields.clearErrors(form);
+                        Object.keys(body.field_errors).forEach(function(key) {
+                            window.xrmCustomFields.showError(form, key, body.field_errors[key]);
+                        });
+                        notice(window.xrmCustomFields.errorText('invalid_value'));
+                        return;
+                    }
+                    notice('Save failed (' + resp.status + '): ' + text.substring(0, 120));
+                });
+            }
+            window.closeXrmModal();
+            notice((id ? 'Updated ' : 'Created ') + entity);
+            refreshEntity(entity);
+        })
+          .catch(function (fetchError) {
+            window.gbLogError ? gbLogError(fetchError, "formPayload")
+                                : console.error("if", fetchError);
+          });
+    });
+
+    function openRecordDetail(entity, id) {
+        var panel = document.getElementById('record-detail-panel');
+        if (!panel) return;
+        panel.classList.add('open');
+        panel.setAttribute('role', 'region');
+        panel.setAttribute('aria-live', 'polite');
+        panel.innerHTML = '<div class="xrm-detail-empty">Loading…</div>';
+        fetch('/api/ui/xrm/records/' + entity + '/' + id, { headers: headers() })
+            .then(function(r) { return r.ok ? r.text() : Promise.reject(r.status); })
+            .then(function(html) {
+                panel.setAttribute('aria-live', 'polite');
+                panel.innerHTML = html;
+                if (window.i18n && window.i18n.translatePage) window.i18n.translatePage();
+                document.dispatchEvent(new CustomEvent('xrm:record-opened', {
+                    detail: { entity: entity, id: id }
+                }));
+            })
+            .catch(function(status) {
+                panel.setAttribute('role', 'alert');
+                panel.setAttribute('aria-live', 'assertive');
+                panel.innerHTML = '<div class="xrm-detail-empty">Record unavailable (' + status + ')</div>';
+            });
+    }
+    window.openXrmRecordDetail = openRecordDetail;
+
+    document.addEventListener('click', function(e) {
+        var close = e.target.closest('.record-detail-close');
+        if (close) {
+            document.getElementById('record-detail-panel').classList.remove('open');
+            return;
+        }
+    });
+
+    document.addEventListener('submit', function(e) {
+        var form = e.target;
+        if (!form.classList || !form.classList.contains('activity-form')) return;
+        e.preventDefault();
+        var entity = form.dataset.entity;
+        var id = form.dataset.id;
+        var payload = {
+            activity_type: form.activity_type.value,
+            subject: form.subject.value
+        };
+        if (entity === 'contact') payload.contact_id = id;
+        else if (entity === 'account') payload.account_id = id;
+        else if (entity === 'opportunity') payload.opportunity_id = id;
+        else payload.lead_id = id;
+
+        fetch('/api/xrm/activities', {
+            method: 'POST', headers: headers(true), body: JSON.stringify(payload)
+        }).then(function(resp) {
+            if (!resp.ok) { notice('Activity failed (' + resp.status + ')'); return; }
+            form.reset();
+            openRecordDetail(entity, id);
+        })
+          .catch(function (fetchError) {
+            window.gbLogError ? gbLogError(fetchError, "openRecordDetail")
+                                : console.error("if", fetchError);
+          });
+    });
+
+
+    function fetchRecord(entity, id) {
+        var base = ENDPOINTS[entity];
+        if (!base) return Promise.resolve(null);
+        return fetch(base + '/' + id, { headers: headers() })
+            .then(function(r) { return r.ok ? r.json() : null; })
+            .catch(function() { return null; });
+    }
+
+    document.addEventListener('click', function(e) {
+        var btn = e.target.closest('[data-action]');
+        if (!btn) return;
+        var action = btn.dataset.action;
+        var entity = btn.dataset.entity;
+        var id = btn.dataset.id;
+        if (!action || !entity || !id) return;
+
+        if (action === 'view') {
+            e.preventDefault();
+            openRecordDetail(entity, id);
+        } else if (action === 'edit') {
+            e.preventDefault();
+            if (!FORM_PARTIALS[entity]) return;
+            fetchRecord(entity, id).then(function(record) {
+                if (record) openForm(entity === 'lead' ? 'deal' : entity, record);
+                else notice('Record unavailable');
+            });
+        } else if (action === 'delete') {
+            e.preventDefault();
+            if (window.GBModal && typeof window.GBModal.confirm === 'function') {
+                window.GBModal.confirm('Delete this ' + entity + '? The action is recorded in the audit trail.', 'Confirm', function() {
+                    var base = ENDPOINTS[entity];
+                    if (!base) return;
+                    fetch(base + '/' + id, { method: 'DELETE', headers: headers() })
+                        .then(function(resp) {
+                            notice(resp.ok ? entity + ' deleted' : 'Delete failed (' + resp.status + ')');
+                            if (resp.ok) refreshEntity(entity);
+                        })
+                      .catch(function (fetchError) {
+                        window.gbLogError ? gbLogError(fetchError, "fetchRecord")
+                                            : console.error("if", fetchError);
+                      });
+                });
+            }
+        }
+    });
+})();

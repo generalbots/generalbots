@@ -1,7 +1,7 @@
 //! Adversarial matrix for the verified JWT claim → tenant resolver (#2112).
 //!
 //! `branch_from_claims` / `org_from_claims` decide which tenant every
-//! CRM/Drive/KYC/compliance handler reads and writes. A claim is only returned
+//! XRM/Drive/KYC/compliance handler reads and writes. A claim is only returned
 //! when the HS256 signature verifies (in constant time) against the configured
 //! SaaS secret and the token has not expired, so every forgery strategy below
 //! must yield `None` — never a fallback to the decoded payload.

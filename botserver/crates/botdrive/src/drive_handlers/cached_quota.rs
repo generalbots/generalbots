@@ -85,7 +85,7 @@ pub(super) fn resolve_bucket<'a>(
 }
 /// Buckets the caller is entitled to address: their personal user- bucket,
 /// the instance default bucket, and one {slug}.gborg per org they belong to
-/// (via user_organizations or the signup-derived crm_contacts binding).
+/// (via user_organizations or the signup-derived xrm_contacts binding).
 ///
 /// Delegates to [`crate::tenant_access`], the single tenant gate shared with
 /// the feature crates that read Drive objects directly (#3172/#3173/#3174).

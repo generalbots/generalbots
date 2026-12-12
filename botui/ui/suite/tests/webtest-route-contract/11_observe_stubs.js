@@ -128,10 +128,10 @@ test("[BASELINE-OBSERVE] 14 gone_handler! tombstones, 7 per retired sales router
     bySource[t.source.split(":")[0]] = (bySource[t.source.split(":")[0]] || 0) + 1;
   });
   equal(Object.keys(bySource).length, 2, "tombstone files");
-  equal(bySource["botserver/crates/botcontacts/src/routes_sales.rs"], 7, "botcontacts tombstones");
+  equal(bySource["botserver/crates/botxrm/src/routes_sales.rs"], 7, "botxrm tombstones");
   equal(bySource["botserver/crates/botsales/src/routes.rs"], 7, "botsales tombstones");
   observe("gone_handler! tombstones",
-    FACTS.tombstones.length + " across botcontacts/routes_sales.rs + botsales/routes.rs");
+    FACTS.tombstones.length + " across botxrm/routes_sales.rs + botsales/routes.rs");
 });
 
 test("[STATIC][GAP] 11 declared 501 handlers: 9 direct, 2 nested, 7 undocumented", function () {

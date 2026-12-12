@@ -46,8 +46,8 @@ fn every_kind_round_trips_through_the_grammar() {
 #[test]
 fn app_mapping_is_single_and_stable() {
     let cases = [
-        (LinkKind::Contact, "crm", "person_id"),
-        (LinkKind::Deal, "crm", "deal_id"),
+        (LinkKind::Contact, "xrm", "person_id"),
+        (LinkKind::Deal, "xrm", "deal_id"),
         (LinkKind::Goal, "goals", "okr_id"),
         (LinkKind::KeyResult, "goals", "kr_id"),
         (LinkKind::Task, "tasks", "task_id"),
@@ -85,7 +85,7 @@ fn unknown_scheme_is_refused() {
         "http://example.com/contact/1",
         "https://example.com/contact/1",
         "file:///etc/passwd",
-        "app://crm?person_id=1",
+        "app://xrm?person_id=1",
     ] {
         assert_eq!(parse_link(input), Err(LinkError::UnknownScheme), "{input}");
         // Subject form: a foreign scheme names the real problem, not "unknown
@@ -98,7 +98,7 @@ fn unknown_scheme_is_refused() {
     }
     // Not a URL at all: no scheme to blame, so the compact form fails parsing.
     assert_eq!(
-        parse_subject("/suite/crm/crm.html?person_id=1"),
+        parse_subject("/suite/xrm/xrm.html?person_id=1"),
         Err(LinkError::Malformed)
     );
     assert_eq!(parse_subject("gb:/contact/1"), Err(LinkError::UnknownKind));

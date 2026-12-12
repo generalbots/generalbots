@@ -18,7 +18,7 @@
     }
     if (appId === "sales") {
       params = Object.assign({ view: "quotes" }, params || {});
-      appId = "crm";
+      appId = "xrm";
     }
     if (!window.GBPreviewMode.isOn() && isPreviewId(appId)) {
       this.offerPreviewApp(appId, params, opts);

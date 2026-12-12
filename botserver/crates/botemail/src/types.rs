@@ -239,12 +239,12 @@ pub struct NudgesResponse {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FeatureFlags {
-    pub crm_enabled: bool,
+    pub xrm_enabled: bool,
     pub campaigns_enabled: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct EmailCrmLink {
+pub struct EmailXrmLink {
     pub email_id: Uuid,
     pub contact_id: Option<Uuid>,
     pub opportunity_id: Option<Uuid>,

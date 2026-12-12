@@ -44,7 +44,7 @@ pub use botschema::email_tracking;
 // and a nullable `branch_id`, which the local copy was missing.
 pub use botschema::feature_flags;
 
-pub use botschema::email_crm_links;
+pub use botschema::email_xrm_links;
 
 pub use botschema::email_campaign_links;
 
@@ -55,11 +55,11 @@ pub use botschema::email_flags;
 pub use botschema::email_nudges;
 
 // Canonical definition lives in `botschema` (#1497).
-pub use botschema::crm_contacts;
+pub use botschema::xrm_contacts;
 
 // Canonical definition lives in `botschema` (#1497).
 pub use botschema::email_messages;
 
 
 // Canonical definition lives in `botschema` (#1497).
-pub use botschema::crm_accounts;
+pub use botschema::xrm_accounts;

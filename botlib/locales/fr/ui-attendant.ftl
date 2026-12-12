@@ -6,18 +6,18 @@
 # =============================================================================
 
 # =============================================================================
-# ATTENDANT / CRM SCREENS
+# ATTENDANT / XRM SCREENS
 # =============================================================================
 # -----------------------------------------------------------------------------
-# CRM Disabled State
+# XRM Disabled State
 # -----------------------------------------------------------------------------
-attendant-crm-disabled = Fonctionnalités CRM non activées
-attendant-crm-disabled-desc = La console Attendant nécessite que les fonctionnalités CRM soient activées pour ce bot. Cela permet aux agents humains de recevoir et de répondre aux conversations transférées depuis le bot.
-attendant-crm-enable-instruction = Pour activer les fonctionnalités CRM, ajoutez cette ligne au nom de votre bot
-attendant-crm-config-file = config.csv
-attendant-crm-create-attendant = Créez ensuite un
-attendant-crm-attendant-file = accompagnant.csv
-attendant-crm-configure-team = fichier pour configurer votre équipe
+attendant-xrm-disabled = Fonctionnalités XRM non activées
+attendant-xrm-disabled-desc = La console Attendant nécessite que les fonctionnalités XRM soient activées pour ce bot. Cela permet aux agents humains de recevoir et de répondre aux conversations transférées depuis le bot.
+attendant-xrm-enable-instruction = Pour activer les fonctionnalités XRM, ajoutez cette ligne au nom de votre bot
+attendant-xrm-config-file = config.csv
+attendant-xrm-create-attendant = Créez ensuite un
+attendant-xrm-attendant-file = accompagnant.csv
+attendant-xrm-configure-team = fichier pour configurer votre équipe
 
 # -----------------------------------------------------------------------------
 # Queue Sidebar

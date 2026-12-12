@@ -1,4 +1,4 @@
-//! Remaining authenticated routes: goals, bots, CRM, billing and profile.
+//! Remaining authenticated routes: goals, bots, XRM, billing and profile.
 
 use super::super::RoutePermission;
 
@@ -103,11 +103,11 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/db/**", "PUT", ""),
         RoutePermission::new("/api/db/**", "DELETE", ""),
 
-        // CRM / Contacts
-        RoutePermission::new("/api/crm/**", "GET", ""),
-        RoutePermission::new("/api/crm/**", "POST", ""),
-        RoutePermission::new("/api/crm/**", "PUT", ""),
-        RoutePermission::new("/api/crm/**", "DELETE", ""),
+        // XRM / Contacts
+        RoutePermission::new("/api/xrm/**", "GET", ""),
+        RoutePermission::new("/api/xrm/**", "POST", ""),
+        RoutePermission::new("/api/xrm/**", "PUT", ""),
+        RoutePermission::new("/api/xrm/**", "DELETE", ""),
         RoutePermission::new("/api/contacts/**", "GET", ""),
         RoutePermission::new("/api/contacts/**", "POST", ""),
         RoutePermission::new("/api/contacts/**", "PUT", ""),
@@ -119,19 +119,19 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/marketing/**", "PUT", ""),
         RoutePermission::new("/api/marketing/**", "DELETE", ""),
 
-        // CRM Campaigns
-        RoutePermission::new("/api/crm/campaigns/**", "GET", ""),
-        RoutePermission::new("/api/crm/campaigns/**", "POST", ""),
-        RoutePermission::new("/api/crm/campaigns/**", "PUT", ""),
-        RoutePermission::new("/api/crm/campaigns/**", "DELETE", ""),
-        RoutePermission::new("/api/crm/lists/**", "GET", ""),
-        RoutePermission::new("/api/crm/lists/**", "POST", ""),
-        RoutePermission::new("/api/crm/lists/**", "PUT", ""),
-        RoutePermission::new("/api/crm/lists/**", "DELETE", ""),
-        RoutePermission::new("/api/crm/templates/**", "GET", ""),
-        RoutePermission::new("/api/crm/templates/**", "POST", ""),
-        RoutePermission::new("/api/crm/templates/**", "PUT", ""),
-        RoutePermission::new("/api/crm/templates/**", "DELETE", ""),
+        // XRM Campaigns
+        RoutePermission::new("/api/xrm/campaigns/**", "GET", ""),
+        RoutePermission::new("/api/xrm/campaigns/**", "POST", ""),
+        RoutePermission::new("/api/xrm/campaigns/**", "PUT", ""),
+        RoutePermission::new("/api/xrm/campaigns/**", "DELETE", ""),
+        RoutePermission::new("/api/xrm/lists/**", "GET", ""),
+        RoutePermission::new("/api/xrm/lists/**", "POST", ""),
+        RoutePermission::new("/api/xrm/lists/**", "PUT", ""),
+        RoutePermission::new("/api/xrm/lists/**", "DELETE", ""),
+        RoutePermission::new("/api/xrm/templates/**", "GET", ""),
+        RoutePermission::new("/api/xrm/templates/**", "POST", ""),
+        RoutePermission::new("/api/xrm/templates/**", "PUT", ""),
+        RoutePermission::new("/api/xrm/templates/**", "DELETE", ""),
 
         // Billing / Products
         // #2671 — reads stay available to every authenticated tenant user;

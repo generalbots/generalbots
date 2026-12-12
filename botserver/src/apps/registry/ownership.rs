@@ -70,7 +70,7 @@ pub const OWNERSHIP: &[(&str, &str, AppStatus)] = &[
     ("clock-widget", "desktop", AppStatus::Supported),
     ("compliance", "business", AppStatus::Preview),
     ("concierge", "chat-ai", AppStatus::Preview),
-    ("crm", "business", AppStatus::Supported),
+    ("xrm", "business", AppStatus::Supported),
     ("database", "platform", AppStatus::Preview),
     ("designer", "office", AppStatus::Preview),
     ("desktop", "platform", AppStatus::Preview),

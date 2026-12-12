@@ -100,7 +100,7 @@ pub fn resolve_user_id(
         // #1457 — cloud-login tokens are stateless SaaS JWTs (HS256, signed
         // with the persisted `saas_jwt_secret`) and never have a
         // `login_sessions` row, so every settings endpoint rejected them with
-        // 401 while the same token authenticated fine against /api/crm/*.
+        // 401 while the same token authenticated fine against /api/xrm/*.
         // Validate the JWT signature directly before rejecting.
         if let Some(user_id) = user_id_from_saas_jwt(&token) {
             return Ok(user_id);

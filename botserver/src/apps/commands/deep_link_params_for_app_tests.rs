@@ -244,7 +244,7 @@ mod learned_skill_tests {
         );
         // Another app is untouched.
         assert!(
-            !deep_link_params_for_app("crm")
+            !deep_link_params_for_app("xrm")
                 .iter()
                 .any(|p| p.key == "skill_id"),
             "the skill key must not leak into other apps"

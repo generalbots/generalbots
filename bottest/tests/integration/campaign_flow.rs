@@ -1,7 +1,7 @@
 //! #2544 — Campaign lifecycle end-to-end flow: list → segment preview →
 //! publish → recipient rows → suppression → unsubscribe.
 //!
-//! Drives the real `/api/crm/lists` and `/api/crm/campaigns` handlers and checks
+//! Drives the real `/api/xrm/lists` and `/api/xrm/campaigns` handlers and checks
 //! `marketing_campaigns` / `marketing_recipients` after each mutation. Two
 //! deliberate choices keep this test safe and honest offline:
 //!
@@ -11,7 +11,7 @@
 //! * `marketing_contacts` has no public write endpoint yet, so recipient rows
 //!   are seeded through the test database. The public unsubscribe endpoint
 //!   `/api/marketing/unsubscribe/:token` is likewise not wired into the
-//!   router, so opt-out is exercised through the CRM contact status that the
+//!   router, so opt-out is exercised through the XRM contact status that the
 //!   send paths actually consult (`suppressed` / `unsubscribed`).
 //!
 //! Skips (with a printed reason) when no server/database is available.
@@ -21,7 +21,7 @@ use serde_json::{json, Value};
 use uuid::Uuid;
 
 use super::flow_support::{
-    add_marketing_contact, campaign_state, connect_db, create_crm_contact, crm_contact_status,
+    add_marketing_contact, campaign_state, connect_db, create_xrm_contact, xrm_contact_status,
     default_bot_scope, flow_env, flow_segment, flow_token, http_client, json_id, preview_counts,
     recipient_count, recipient_count_for_email, request_json,
 };
@@ -46,18 +46,18 @@ async fn test_campaign_flow_list_preview_publish_suppression_unsubscribe() {
         None => return,
     };
 
-    // Two CRM contacts in the default branch: one stays subscribed, one is
+    // Two XRM contacts in the default branch: one stays subscribed, one is
     // later suppressed, then unsubscribed.
     let tag = Uuid::new_v4().simple();
     let keep_email = format!("keep-{tag}@campflow.test");
     let drop_email = format!("drop-{tag}@campflow.test");
     let keep_id =
-        match create_crm_contact(&client, &env.base_url, &token, "Keep", &keep_email).await {
+        match create_xrm_contact(&client, &env.base_url, &token, "Keep", &keep_email).await {
             Some(id) => id,
             None => return,
         };
     let drop_id =
-        match create_crm_contact(&client, &env.base_url, &token, "Drop", &drop_email).await {
+        match create_xrm_contact(&client, &env.base_url, &token, "Drop", &drop_email).await {
             Some(id) => id,
             None => return,
         };
@@ -72,7 +72,7 @@ async fn test_campaign_flow_list_preview_publish_suppression_unsubscribe() {
     let (status, body) = match request_json(
         &client,
         Method::POST,
-        format!("{}/api/crm/lists", env.base_url),
+        format!("{}/api/xrm/lists", env.base_url),
         &token,
         Some(&payload),
     )
@@ -92,7 +92,7 @@ async fn test_campaign_flow_list_preview_publish_suppression_unsubscribe() {
     let (status, body) = match request_json(
         &client,
         Method::GET,
-        format!("{}/api/crm/lists", env.base_url),
+        format!("{}/api/xrm/lists", env.base_url),
         &token,
         None,
     )
@@ -124,7 +124,7 @@ async fn test_campaign_flow_list_preview_publish_suppression_unsubscribe() {
 
     // 2. Segment preview — no membership rows are written and both contacts
     // are eligible before any opt-out.
-    let preview_url = format!("{}/api/crm/lists/{list_id}/preview", env.base_url);
+    let preview_url = format!("{}/api/xrm/lists/{list_id}/preview", env.base_url);
     let (status, body) = match request_json(
         &client,
         Method::POST,
@@ -160,7 +160,7 @@ async fn test_campaign_flow_list_preview_publish_suppression_unsubscribe() {
     let (status, body) = match request_json(
         &client,
         Method::POST,
-        format!("{}/api/crm/campaigns", env.base_url),
+        format!("{}/api/xrm/campaigns", env.base_url),
         &token,
         Some(&payload),
     )
@@ -188,7 +188,7 @@ async fn test_campaign_flow_list_preview_publish_suppression_unsubscribe() {
     let (status, body) = match request_json(
         &client,
         Method::POST,
-        format!("{}/api/crm/campaigns/{campaign_id}/publish", env.base_url),
+        format!("{}/api/xrm/campaigns/{campaign_id}/publish", env.base_url),
         &token,
         Some(&payload),
     )
@@ -220,13 +220,13 @@ async fn test_campaign_flow_list_preview_publish_suppression_unsubscribe() {
         "metrics merge finalizes the campaign"
     );
 
-    // 4. Suppression — a CRM status opt-out is applied at send time, not
+    // 4. Suppression — a XRM status opt-out is applied at send time, not
     // filtered only from stale list membership.
     let payload = json!({ "status": "suppressed" });
     let (status, _) = match request_json(
         &client,
         Method::PUT,
-        format!("{}/api/crm/contacts/{drop_id}", env.base_url),
+        format!("{}/api/xrm/contacts/{drop_id}", env.base_url),
         &token,
         Some(&payload),
     )
@@ -240,9 +240,9 @@ async fn test_campaign_flow_list_preview_publish_suppression_unsubscribe() {
         return;
     }
     assert_eq!(
-        crm_contact_status(&mut conn, drop_id).as_deref(),
+        xrm_contact_status(&mut conn, drop_id).as_deref(),
         Some("suppressed"),
-        "the CRM status must be persisted"
+        "the XRM status must be persisted"
     );
     let (status, body) = match request_json(
         &client,
@@ -274,7 +274,7 @@ async fn test_campaign_flow_list_preview_publish_suppression_unsubscribe() {
     let (status, _) = match request_json(
         &client,
         Method::POST,
-        format!("{}/api/crm/campaigns/{campaign_id}/publish", env.base_url),
+        format!("{}/api/xrm/campaigns/{campaign_id}/publish", env.base_url),
         &token,
         Some(&payload),
     )
@@ -307,7 +307,7 @@ async fn test_campaign_flow_list_preview_publish_suppression_unsubscribe() {
     let (status, _) = match request_json(
         &client,
         Method::PUT,
-        format!("{}/api/crm/contacts/{keep_id}", env.base_url),
+        format!("{}/api/xrm/contacts/{keep_id}", env.base_url),
         &token,
         Some(&payload),
     )
@@ -321,7 +321,7 @@ async fn test_campaign_flow_list_preview_publish_suppression_unsubscribe() {
         return;
     }
     assert_eq!(
-        crm_contact_status(&mut conn, keep_id).as_deref(),
+        xrm_contact_status(&mut conn, keep_id).as_deref(),
         Some("unsubscribed")
     );
     let (status, body) =
@@ -340,7 +340,7 @@ async fn test_campaign_flow_list_preview_publish_suppression_unsubscribe() {
     let (status, _) = match request_json(
         &client,
         Method::POST,
-        format!("{}/api/crm/campaigns/{campaign_id}/publish", env.base_url),
+        format!("{}/api/xrm/campaigns/{campaign_id}/publish", env.base_url),
         &token,
         Some(&payload),
     )

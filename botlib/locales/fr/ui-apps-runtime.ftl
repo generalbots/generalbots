@@ -676,14 +676,14 @@ slides-deck-refining = Application de la modification…
 slides-deck-refined = Modification appliquée : {action}
 slides-deck-refine-error = La modification a été refusée.
 
-# CRM quote/order approval (#3077)
-crm-approve = Approuver
-crm-approved = Approuvé
-crm-approve-failed = Échec de l'approbation
-crm-recheck = Vérifier à nouveau
-crm-recheck-title = Approuvé sans facture. Vérifiez la facture.
-crm-quote-product = Produit
-crm-quote-no-product = Aucun produit du catalogue
+# XRM quote/order approval (#3077)
+xrm-approve = Approuver
+xrm-approved = Approuvé
+xrm-approve-failed = Échec de l'approbation
+xrm-recheck = Vérifier à nouveau
+xrm-recheck-title = Approuvé sans facture. Vérifiez la facture.
+xrm-quote-product = Produit
+xrm-quote-no-product = Aucun produit du catalogue
 sheet-delete-workbook = Supprimer le classeur
 sheet-delete-confirm = Supprimer ce classeur pour tous ceux avec qui il est partagé ?
 sheet-delete-done = Classeur supprimé

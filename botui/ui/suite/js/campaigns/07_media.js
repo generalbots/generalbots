@@ -56,7 +56,7 @@ window.CampStudio.media = {
     var fullPrompt = prompt + (size !== "auto" ? " (" + size + ")" : "") + (style !== "none" ? ", " + style + " style" : "");
 
     try {
-      var resp = await fetch("/api/crm/ai/image", {
+      var resp = await fetch("/api/xrm/ai/image", {
         method: "POST",
         headers: window.CampStudio.authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ prompt: fullPrompt }),
@@ -103,7 +103,7 @@ window.CampStudio.media = {
     var dialog = document.getElementById("studio-img-dialog");
     if (status) status.style.display = "block";
 
-    fetch("/api/crm/ai/image", {
+    fetch("/api/xrm/ai/image", {
       method: "POST",
       headers: window.CampStudio.authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ prompt: prompt }),
@@ -162,7 +162,7 @@ window.CampStudio.media = {
     var genBtn = document.getElementById("studio-img-generate");
     if (genBtn) genBtn.addEventListener("click", function () { window.CampStudio.media.generate(); });
     var overlay = document.getElementById("studio-img-dialog");
-    var ov = overlay && overlay.querySelector(".crm-modal-overlay");
+    var ov = overlay && overlay.querySelector(".xrm-modal-overlay");
     if (ov) ov.addEventListener("click", function () { window.CampStudio.media.closeDialog(); });
 
     window.CampStudio.events.on("channel-changed", function () { window.CampStudio.media.renderStrip(); });

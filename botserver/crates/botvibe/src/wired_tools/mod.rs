@@ -4,8 +4,8 @@
 //! - Autotask tools (`classify_intent`, `compile_plan`, `execute_plan`,
 //!   `create_and_execute`) delegate to `botautotask` (heuristic classifier +
 //!   BASIC script generation).
-//! - CRM tools (`search_contacts`, `get_deals`, `create_ticket`,
-//!   `update_ticket`, `send_email`) operate on the CRM tables through the
+//! - XRM tools (`search_contacts`, `get_deals`, `create_ticket`,
+//!   `update_ticket`, `send_email`) operate on the XRM tables through the
 //!   run's database pool.
 //! - Analysis tools (`fetch_market_data`, `analyze_sentiment`,
 //!   `generate_report`, `detect_anomalies`) are pure algorithms plus an
@@ -17,7 +17,7 @@
 pub mod analysis;
 pub mod autotask;
 pub mod code;
-pub mod crm;
+pub mod xrm;
 
 use crate::tool_executor::{ToolHandler, ToolSchema};
 use crate::types::VibeToolResult;
@@ -74,7 +74,7 @@ pub fn short_token(prefix: &str, uuid: &uuid::Uuid) -> String {
     format!("{prefix}-{}", hex[..8].to_uppercase())
 }
 
-/// Common `bot_id` argument used to scope CRM queries. Handlers must fail
+/// Common `bot_id` argument used to scope XRM queries. Handlers must fail
 /// closed on `nil` (no global fallback) — see `crm::require_bot_scope`.
 pub fn bot_id_arg(args: &Value) -> uuid::Uuid {
     args.get("bot_id")
@@ -103,7 +103,7 @@ pub fn number_array(args: &Value, key: &str) -> Result<Vec<f64>, String> {
 pub fn all_wired_tools() -> Vec<(String, ToolSchema, ToolHandler)> {
     let mut out: Vec<(String, ToolSchema, ToolHandler)> = Vec::new();
     out.extend(autotask::autotask_tools());
-    out.extend(crm::crm_tools());
+    out.extend(crm::xrm_tools());
     out.extend(analysis::analysis_tools());
     out.extend(code::code_tools());
     out

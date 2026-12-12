@@ -41,7 +41,7 @@ pub fn get_branch_id_from_jwt(
 /// Delegates to the canonical platform-admin helper (#1387): explicit
 /// membership in the reserved root org (slug = 'default', the first/
 /// default bot's org owning the seeded catalog) via user_organizations ∪
-/// crm_contacts→branches, or the dev bootstrap admin (admin@localhost).
+/// xrm_contacts→branches, or the dev bootstrap admin (admin@localhost).
 pub fn is_super_admin(
     headers: &HeaderMap,
     conn: &mut diesel::PgConnection,

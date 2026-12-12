@@ -1,6 +1,6 @@
-//! Sales CRM crate (#2540 consolidation).
+//! Sales XRM crate (#2540 consolidation).
 //!
-//! `/api/crm/quotes` and `/api/crm/orders` are the live surface; the older
+//! `/api/xrm/quotes` and `/api/xrm/orders` are the live surface; the older
 //! `/api/sales/*` paths answer `410 Gone` with a canonical hint. Approving a
 //! document raises exactly one billing invoice for its deal (#3077).
 

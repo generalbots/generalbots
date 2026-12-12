@@ -53,7 +53,7 @@ const productApps = ((product.match(/^apps=(.*)$/m) || [])[1] || "")
 const expectedAlways = [
   "chat", "drive", "browser", "clock-widget", "jukebox", "player", "calculator",
   "notes", "notepad", "photos", "timer", "weather", "integrations", "docs",
-  "sheet", "slides", "paper", "crm", "billing", "products", "tasks", "calendar",
+  "sheet", "slides", "paper", "xrm", "billing", "products", "tasks", "calendar",
   "mail", "preview",
 ];
 check(expectedAlways.every((app) => productApps.indexOf(app) !== -1) &&

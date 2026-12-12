@@ -18,7 +18,7 @@ Export Report </button>
 <path d="M16 3.13a4 4 0 0 1 0 7.75"></path> </svg>
 </div> <div class="stat-content">
 <span class="stat-value" id="totalMembers">--</span> <span class="stat-label" data-i18n="admin-dashboard-team-members">Team Members</span>
-<span class="stat-change neutral" data-i18n="crm-loading">Loading…</span> </div>
+<span class="stat-change neutral" data-i18n="xrm-loading">Loading…</span> </div>
 </div> <div class="stat-card bots">
 <div class="stat-icon"> <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none">
 <rect x="3" y="11" width="18" height="10" rx="2"></rect> <circle cx="12" cy="5" r="2"></circle>
@@ -26,19 +26,19 @@ Export Report </button>
 <line x1="16" y1="16" x2="16" y2="16"></line> </svg>
 </div> <div class="stat-content">
 <span class="stat-value" id="activeBots">--</span> <span class="stat-label" data-i18n="monitoring-active-bots">Active Bots</span>
-<span class="stat-change neutral" data-i18n="crm-loading">Loading…</span> </div>
+<span class="stat-change neutral" data-i18n="xrm-loading">Loading…</span> </div>
 </div> <div class="stat-card conversations">
 <div class="stat-icon"> <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none">
 <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path> </svg>
 </div> <div class="stat-content">
 <span class="stat-value" id="totalConversations">--</span> <span class="stat-label" data-i18n="tab-strip">Conversations</span>
-<span class="stat-change neutral" data-i18n="crm-loading">Loading…</span> </div>
+<span class="stat-change neutral" data-i18n="xrm-loading">Loading…</span> </div>
 </div> <div class="stat-card uptime">
 <div class="stat-icon"> <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none">
 <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline> </svg>
 </div> <div class="stat-content">
 <span class="stat-value" id="systemUptime">--</span> <span class="stat-label" data-i18n="admin-dashboard-system-uptime">System Uptime</span>
-<span class="stat-change neutral" data-i18n="crm-loading">Loading…</span> </div>
+<span class="stat-change neutral" data-i18n="xrm-loading">Loading…</span> </div>
 </div> </div>
 <div class="dashboard-grid"> <div class="card system-health">
 <div class="card-header"> <h2 data-i18n="monitoring-health-title">System Health</h2>
@@ -137,7 +137,7 @@ Load More Activity </button>
 <div class="member-avatar"> <img src="/suite/assets/avatars/default.svg" alt="User avatar">
 <span class="status-indicator online"></span> </div>
 <div class="member-info"> <span class="member-name" data-i18n="admin-dashboard-john-smith">John Smith</span>
-<span class="member-role" data-i18n="crm-owner">Owner</span> </div>
+<span class="member-role" data-i18n="xrm-owner">Owner</span> </div>
 <span class="member-status online" data-i18n="status-online">Online</span> </div>
 <div class="member-item"> <div class="member-avatar">
 <img src="/suite/assets/avatars/default.svg" alt="User avatar"> <span class="status-indicator online"></span>
@@ -161,7 +161,7 @@ Load More Activity </button>
 <a href="/admin/roles" class="view-all-link" data-i18n="admin-dashboard-manage-roles">Manage Roles</a> </div>
 <div class="role-chart" role="status" aria-live="polite" hx-get="/api/admin/dashboard/roles" hx-trigger="load" hx-swap="innerHTML"> <div class="role-bars">
 <div class="role-bar-item"> <div class="role-bar-label">
-<span class="role-name" data-i18n="crm-owner">Owner</span> <span class="role-count">1</span>
+<span class="role-name" data-i18n="xrm-owner">Owner</span> <span class="role-count">1</span>
 </div> <div class="role-bar">
 <div class="role-bar-fill" style="width: 4%; background: var(--chart-1)"></div> </div>
 </div> <div class="role-bar-item">
@@ -246,7 +246,7 @@ Bulk Invite </button>
 </div> <div class="modal-footer">
 <button type="button" class="btn-secondary" onclick="closeBulkInviteModal()" data-i18n="action-cancel">Cancel</button> <button type="button" class="btn-primary" onclick="sendBulkInvitations()" data-i18n="admin-groups-send-invites">Send Invites</button>
 </div> </div>
-</dialog> <div class="gb-state gb-state-loading" role="status" aria-live="polite"><span class="gb-state-msg" data-i18n="crm-loading">Loading…</span></div>
+</dialog> <div class="gb-state gb-state-loading" role="status" aria-live="polite"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error" role="alert"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div> <script src="/suite/admin/admin-handlers.js"></script>
 <script src="/suite/admin/modals/01_helpers_accounts.js"></script> <script src="/suite/admin/modals/02_dashboards_billing.js"></script>
 <script src="/suite/admin/modals/03_compliance_groups.js"></script> <script src="/suite/admin/modals/04_roles.js"></script>

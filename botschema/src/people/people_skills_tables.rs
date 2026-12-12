@@ -68,11 +68,11 @@ diesel::joinable!(people_skills -> branches (branch_id));
 diesel::joinable!(people_person_skills -> people (person_id));
 diesel::joinable!(people_person_skills -> people_skills (skill_id));
 diesel::joinable!(people_time_off -> branches (branch_id));
-diesel::joinable!(crm_deals -> people_departments (department_id));
+diesel::joinable!(xrm_deals -> people_departments (department_id));
 diesel::joinable!(attendance_sla_events -> attendance_sla_policies (sla_policy_id));
 
 diesel::table! {
-    crm_deals (id) {
+    xrm_deals (id) {
 
     id -> Uuid,
     org_id -> Uuid,
@@ -117,7 +117,7 @@ diesel::table! {
 
 
 diesel::table! {
-    crm_deal_segments (id) {
+    xrm_deal_segments (id) {
 
     id -> Uuid,
     org_id -> Uuid,

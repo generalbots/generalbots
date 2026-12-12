@@ -3,7 +3,7 @@ pub(crate) use diesel::prelude::*;
 pub(crate) use serde::{Deserialize, Serialize};
 pub(crate) use std::sync::Arc;
 pub(crate) use uuid::Uuid;
-pub(crate) use crate::schema::crm_contacts;
+pub(crate) use crate::schema::xrm_contacts;
 pub(crate) use crate::state::AppState;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

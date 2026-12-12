@@ -28,7 +28,7 @@ pub use botbasic_core::keywords::wait;
 pub use botbasic_data::keywords::bot_memory;
 pub use botbasic_data::keywords::clear_kb;
 #[cfg(feature = "people")]
-pub use botbasic_data::keywords::crm;
+pub use botbasic_data::keywords::xrm;
 pub use botbasic_data::keywords::data_operations;
 #[cfg(feature = "people")]
 pub use botbasic_data::keywords::db_api;

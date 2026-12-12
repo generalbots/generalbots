@@ -6,18 +6,18 @@
 # =============================================================================
 
 # =============================================================================
-# ATTENDANT / CRM SCREENS
+# ATTENDANT / XRM SCREENS
 # =============================================================================
 # -----------------------------------------------------------------------------
-# CRM Disabled State
+# XRM Disabled State
 # -----------------------------------------------------------------------------
-attendant-crm-disabled = CRM 기능이 활성화되지 않음
-attendant-crm-disabled-desc = Attendant Console에서는 이 봇에 대해 CRM 기능을 활성화해야 합니다. 이를 통해 인간 에이전트는 봇에서 전송된 대화를 수신하고 응답할 수 있습니다.
-attendant-crm-enable-instruction = CRM 기능을 활성화하려면 봇의
-attendant-crm-config-file = 구성.csv
-attendant-crm-create-attendant = 그런 다음
-attendant-crm-attendant-file = 수행자.csv
-attendant-crm-configure-team = 팀 구성을 위한 파일
+attendant-xrm-disabled = XRM 기능이 활성화되지 않음
+attendant-xrm-disabled-desc = Attendant Console에서는 이 봇에 대해 XRM 기능을 활성화해야 합니다. 이를 통해 인간 에이전트는 봇에서 전송된 대화를 수신하고 응답할 수 있습니다.
+attendant-xrm-enable-instruction = XRM 기능을 활성화하려면 봇의
+attendant-xrm-config-file = 구성.csv
+attendant-xrm-create-attendant = 그런 다음
+attendant-xrm-attendant-file = 수행자.csv
+attendant-xrm-configure-team = 팀 구성을 위한 파일
 
 # -----------------------------------------------------------------------------
 # Queue Sidebar

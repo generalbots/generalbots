@@ -11,7 +11,7 @@ pub(crate) struct RegisteredTool {
 
 impl ToolRegistry {
     pub(crate) fn register_builtin_tools(tools: &mut HashMap<String, RegisteredTool>) {
-        // #796 — wired tools: real implementations (autotask, CRM, analysis).
+        // #796 — wired tools: real implementations (autotask, XRM, analysis).
         for (name, schema, handler) in crate::wired_tools::autotask::autotask_tools() {
             tools.insert(
                 name.clone(),
@@ -115,14 +115,14 @@ impl ToolRegistry {
             );
         }
 
-        // #796 — CRM tools: contacts, deals, tickets, queued email.
-        for (name, schema, handler) in crate::wired_tools::crm::crm_tools() {
+        // #796 — XRM tools: contacts, deals, tickets, queued email.
+        for (name, schema, handler) in crate::wired_tools::xrm::xrm_tools() {
             tools.insert(
                 name.clone(),
                 RegisteredTool {
                     descriptor: ToolDescriptor {
                         schema,
-                        category: ToolCategory::Crm,
+                        category: ToolCategory::Xrm,
                     },
                     handler,
                 },

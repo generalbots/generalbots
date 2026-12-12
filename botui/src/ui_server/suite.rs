@@ -152,7 +152,7 @@ pub async fn index(
         "monitoring",
         "governance",
         "people",
-        "crm",
+        "xrm",
         "tickets",
         "billing",
         "products",
@@ -292,7 +292,7 @@ pub async fn index(
         "monitoring",
         "governance",
         "people",
-        "crm",
+        "xrm",
         "tickets",
         "billing",
         "products",
@@ -390,7 +390,7 @@ pub async fn index(
         "monitoring",
         "governance",
         "people",
-        "crm",
+        "xrm",
         "tickets",
         "billing",
         "products",
@@ -686,6 +686,7 @@ pub async fn index(
         || path_lower.contains("/assets/")
         || path_lower.contains("/public/")
         || path_lower.contains("/partials/")
+        || path_lower.contains("/xrm/")
         || path_lower.contains("/crm/")
         || path_lower.contains("/tasks/")
         || path_lower.contains("/drive/")

@@ -676,14 +676,14 @@ slides-deck-refining = Bearbeitung wird angewendet…
 slides-deck-refined = Bearbeitung angewendet: {action}
 slides-deck-refine-error = Die Bearbeitung wurde abgelehnt.
 
-# CRM quote/order approval (#3077)
-crm-approve = Genehmigen
-crm-approved = Genehmigt
-crm-approve-failed = Genehmigung fehlgeschlagen
-crm-recheck = Erneut prüfen
-crm-recheck-title = Genehmigt ohne Rechnung. Rechnung erneut prüfen.
-crm-quote-product = Produkt
-crm-quote-no-product = Kein Katalogprodukt
+# XRM quote/order approval (#3077)
+xrm-approve = Genehmigen
+xrm-approved = Genehmigt
+xrm-approve-failed = Genehmigung fehlgeschlagen
+xrm-recheck = Erneut prüfen
+xrm-recheck-title = Genehmigt ohne Rechnung. Rechnung erneut prüfen.
+xrm-quote-product = Produkt
+xrm-quote-no-product = Kein Katalogprodukt
 sheet-delete-workbook = Arbeitsmappe löschen
 sheet-delete-confirm = Diese Arbeitsmappe für alle löschen, mit denen sie geteilt wird?
 sheet-delete-done = Arbeitsmappe gelöscht

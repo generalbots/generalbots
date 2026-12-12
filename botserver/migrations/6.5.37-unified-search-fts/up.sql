@@ -11,8 +11,8 @@ CREATE INDEX IF NOT EXISTS idx_unified_search_people
         COALESCE(last_name::text, '') || ' ' ||
         COALESCE(email::text, '')));
 
-CREATE INDEX IF NOT EXISTS idx_unified_search_crm_contacts
-    ON crm_contacts USING GIN (to_tsvector('english',
+CREATE INDEX IF NOT EXISTS idx_unified_search_xrm_contacts
+    ON xrm_contacts USING GIN (to_tsvector('english',
         COALESCE(first_name::text, '') || ' ' ||
         COALESCE(last_name::text, '') || ' ' ||
         COALESCE(email::text, '')));

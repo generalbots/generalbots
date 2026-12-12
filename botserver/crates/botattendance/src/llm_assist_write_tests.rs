@@ -80,7 +80,7 @@ fn a_value_the_runtime_would_not_read_is_a_422_with_its_field() {
 
 #[test]
 fn an_identity_key_is_not_a_switch() {
-    let error = updates(serde_json::json!({ "bot-name": "Attendance CRM Bot" })).expect_err("refused");
+    let error = updates(serde_json::json!({ "bot-name": "Attendance XRM Bot" })).expect_err("refused");
     let (status, body) = refused(&error);
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
     assert_eq!(body.0["error"], serde_json::json!("unknown_field"));

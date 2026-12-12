@@ -1,4 +1,4 @@
--- #3080 — a KYC case must be reachable from the CRM contact it belongs to, and
+-- #3080 — a KYC case must be reachable from the XRM contact it belongs to, and
 -- every approval/rejection must leave an append-only decision row (who decided,
 -- what changed, why, and the risk score the reviewer saw). Before this
 -- migration the case had no contact link and the decision was only written to

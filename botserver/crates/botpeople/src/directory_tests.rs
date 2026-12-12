@@ -104,7 +104,7 @@ fn filters_reach_every_supported_column() {
         "email ILIKE",
         "company ILIKE",
         "job_title ILIKE",
-        "unnest(crm_contacts.tags)",
+        "unnest(xrm_contacts.tags)",
         "source = $7",
         "status = $8",
         "upper(left(coalesce(nullif(last_name",

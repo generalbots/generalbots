@@ -259,7 +259,7 @@ pub(super) async fn handle_dashboard_quotas(
     .unwrap_or(0);
 
     let contact_count = diesel::sql_query(
-        "SELECT COUNT(*)::bigint AS count FROM crm_contacts WHERE org_id = $1"
+        "SELECT COUNT(*)::bigint AS count FROM xrm_contacts WHERE org_id = $1"
     )
     .bind::<diesel::sql_types::Uuid, _>(branch_id)
     .get_result::<CountRow>(&mut conn)

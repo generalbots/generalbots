@@ -6,18 +6,18 @@
 # =============================================================================
 
 # =============================================================================
-# ATTENDANT / CRM SCREENS
+# ATTENDANT / XRM SCREENS
 # =============================================================================
 # -----------------------------------------------------------------------------
-# CRM Disabled State
+# XRM Disabled State
 # -----------------------------------------------------------------------------
-attendant-crm-disabled = CRM 功能未启用
-attendant-crm-disabled-desc = 话务员控制台需要为此机器人启用 CRM 功能。这允许人工代理接收并响应从机器人传输的对话。
-attendant-crm-enable-instruction = 要启用 CRM 功能，请将此行添加到您的机器人的
-attendant-crm-config-file = 配置.csv
-attendant-crm-create-attendant = 然后创建一个
-attendant-crm-attendant-file = 服务员.csv
-attendant-crm-configure-team = 文件来配置您的团队
+attendant-xrm-disabled = XRM 功能未启用
+attendant-xrm-disabled-desc = 话务员控制台需要为此机器人启用 XRM 功能。这允许人工代理接收并响应从机器人传输的对话。
+attendant-xrm-enable-instruction = 要启用 XRM 功能，请将此行添加到您的机器人的
+attendant-xrm-config-file = 配置.csv
+attendant-xrm-create-attendant = 然后创建一个
+attendant-xrm-attendant-file = 服务员.csv
+attendant-xrm-configure-team = 文件来配置您的团队
 
 # -----------------------------------------------------------------------------
 # Queue Sidebar

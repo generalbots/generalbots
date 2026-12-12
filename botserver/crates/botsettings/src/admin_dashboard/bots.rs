@@ -16,7 +16,7 @@ pub async fn admin_bots(State(state): State<Arc<AppState>>, headers: HeaderMap) 
 
     // #1339 — the admin bot list is scoped to the caller's current branch, so an
     // administrator only sees the bots of the workspace they are working in.
-    // The branch comes from the server-minted JWT claim / session cache / CRM
+    // The branch comes from the server-minted JWT claim / session cache / XRM
     // contact binding, never from client input; callers without a resolved
     // binding fall back to the global (nil) scope, mirroring the product and
     // campaign handlers.

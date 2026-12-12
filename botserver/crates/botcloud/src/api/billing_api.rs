@@ -74,8 +74,8 @@ pub(crate) async fn handle_store_purchase(
     let invoice_id = Uuid::new_v4();
     let invoice_num = botbilling::api_models::generate_invoice_number(&mut conn, branch_id);
 
-    use crate::schema_ext::crm_contacts::dsl::{crm_contacts, email, first_name, last_name};
-    let contact_name = crm_contacts
+    use crate::schema_ext::xrm_contacts::dsl::{xrm_contacts, email, first_name, last_name};
+    let contact_name = xrm_contacts
         .filter(email.eq(&body.email))
         .select((first_name, last_name))
         .first::<(Option<String>, Option<String>)>(&mut conn)
@@ -166,8 +166,8 @@ pub(crate) async fn handle_appstore_purchase(
 
     let desc = body.description.clone().unwrap_or_else(|| format!("App Store Publishing: {}", body.store));
 
-    use crate::schema_ext::crm_contacts::dsl::{crm_contacts, email, first_name, last_name};
-    let contact_name = crm_contacts
+    use crate::schema_ext::xrm_contacts::dsl::{xrm_contacts, email, first_name, last_name};
+    let contact_name = xrm_contacts
         .filter(email.eq(&body.email))
         .select((first_name, last_name))
         .first::<(Option<String>, Option<String>)>(&mut conn)

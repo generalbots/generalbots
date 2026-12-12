@@ -168,16 +168,16 @@ pub async fn personalize_content(
         .get()
         .map_err(|e| format!("DB error: {}", e))?;
 
-    let contact = crm_contacts::table
-        .filter(crm_contacts::id.eq(req.contact_id))
-        .filter(crm_contacts::branch_id.eq(branch_id))
-        .filter(crm_contacts::org_id.eq(org_id))
+    let contact = xrm_contacts::table
+        .filter(xrm_contacts::id.eq(req.contact_id))
+        .filter(xrm_contacts::branch_id.eq(branch_id))
+        .filter(xrm_contacts::org_id.eq(org_id))
         .select((
-            crm_contacts::first_name,
-            crm_contacts::last_name,
-            crm_contacts::email,
-            crm_contacts::phone,
-            crm_contacts::company,
+            xrm_contacts::first_name,
+            xrm_contacts::last_name,
+            xrm_contacts::email,
+            xrm_contacts::phone,
+            xrm_contacts::company,
         ))
         .first::<(
             Option<String>,

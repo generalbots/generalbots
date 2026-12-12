@@ -219,7 +219,7 @@ pub(crate) fn make_marketing_router(app_state: &Arc<AppState>) -> Router<()> {
         conn: Arc::new(app_state.conn.clone()),
         // #1441 B — a bot id, not a branch id: `botmarketing::state::get_scope`
         // resolves org/branch through `bots.id`, so the previous value made
-        // every campaign land in the nil branch and the CRM Campaigns tab stayed
+        // every campaign land in the nil branch and the XRM Campaigns tab stayed
         // empty.
         get_default_bot: Arc::new(|conn: &mut diesel::PgConnection| {
             let bot = resolve_default_bot_id(conn);

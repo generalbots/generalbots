@@ -82,8 +82,8 @@
         var headers = accessToken ? { Authorization: "Bearer " + accessToken } : {};
         var options = { headers: headers, credentials: "same-origin" };
         var request = (window.GBSession && typeof window.GBSession.fetch === "function")
-            ? window.GBSession.fetch("/api/crm/contacts/suggestions?q=" + encodeURIComponent(query), options)
-            : fetch("/api/crm/contacts/suggestions?q=" + encodeURIComponent(query), options);
+            ? window.GBSession.fetch("/api/xrm/contacts/suggestions?q=" + encodeURIComponent(query), options)
+            : fetch("/api/xrm/contacts/suggestions?q=" + encodeURIComponent(query), options);
         request
             .then(function (r) { return r.ok ? r.json() : []; })
             .then(function (data) {

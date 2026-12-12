@@ -130,7 +130,7 @@ window.CampStudio.actions = {
     if (!dialog || !listSel) return;
 
     try {
-      var resp = await fetch("/api/crm/lists", { headers: window.CampStudio.authHeaders() });
+      var resp = await fetch("/api/xrm/lists", { headers: window.CampStudio.authHeaders() });
       if (!resp.ok) throw new Error("Failed to load lists: " + resp.status);
       var lists = await resp.json();
       listSel.innerHTML = lists.map(function (l) {
@@ -173,7 +173,7 @@ window.CampStudio.actions = {
     var status = document.getElementById("studio-publish-status");
     if (status) { status.style.display = "block"; status.textContent = "Publishing…"; }
     try {
-      var resp = await fetch("/api/crm/campaigns/" + encodeURIComponent(st.publishingId) + "/publish", {
+      var resp = await fetch("/api/xrm/campaigns/" + encodeURIComponent(st.publishingId) + "/publish", {
         method: "POST",
         headers: window.CampStudio.authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ list_id: listId, channels: channels }),

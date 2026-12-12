@@ -14,7 +14,7 @@ use crate::state::AppState;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Queryable, Insertable, AsChangeset)]
 #[diesel(table_name = marketing_campaigns)]
-pub struct CrmCampaign {
+pub struct XrmCampaign {
     pub id: Uuid,
     pub org_id: Option<Uuid>,
     pub bot_id: Option<Uuid>,
@@ -41,7 +41,7 @@ pub struct CrmCampaign {
 #[derive(Debug, Deserialize)]
 pub struct CreateCampaignRequest {
     pub name: String,
-    /// `channel` is accepted as an alias: the CRM modal used to post the select
+    /// `channel` is accepted as an alias: the XRM modal used to post the select
     /// under that name, so a cached/older client must still persist the channel
     /// it chose instead of silently creating an e-mail campaign (#3078).
     #[serde(default, alias = "channel")]
@@ -79,7 +79,7 @@ fn normalize_campaign_type(raw: &str) -> Option<String> {
 
 /// Parses the two schedule shapes the suite sends: full RFC3339 from Campaign
 /// Studio and the bare `datetime-local` value (`YYYY-MM-DDTHH:MM[:SS]`) from
-/// the CRM modal. The latter used to be dropped by `parse_from_rfc3339` and,
+/// the XRM modal. The latter used to be dropped by `parse_from_rfc3339` and,
 /// on update, silently cleared an existing `starts_at` (#3078).
 fn parse_scheduled_at(raw: &str) -> Option<DateTime<Utc>> {
     let value = raw.trim();
@@ -103,7 +103,7 @@ fn parse_scheduled_at(raw: &str) -> Option<DateTime<Utc>> {
 pub async fn list_campaigns(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
-) -> Result<Json<Vec<CrmCampaign>>, (StatusCode, String)> {
+) -> Result<Json<Vec<XrmCampaign>>, (StatusCode, String)> {
     let mut conn = state.conn.get().map_err(|e| {
         (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
     })?;
@@ -112,7 +112,7 @@ pub async fn list_campaigns(
     let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
         .unwrap_or(default_branch_id);
 
-    let campaigns: Vec<CrmCampaign> = marketing_campaigns::table
+    let campaigns: Vec<XrmCampaign> = marketing_campaigns::table
         .filter(marketing_campaigns::branch_id.eq(branch_id))
         .order(marketing_campaigns::created_at.desc())
         .load(&mut conn)
@@ -125,12 +125,12 @@ pub async fn get_campaign(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
-) -> Result<Json<CrmCampaign>, (StatusCode, String)> {
+) -> Result<Json<XrmCampaign>, (StatusCode, String)> {
     let mut conn = state.conn.get().map_err(|e| {
         (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
     })?;
 
-    let campaign: CrmCampaign = marketing_campaigns::table
+    let campaign: XrmCampaign = marketing_campaigns::table
         .filter(marketing_campaigns::id.eq(id))
         .first(&mut conn)
         .map_err(|_| (StatusCode::NOT_FOUND, "Campaign not found".to_string()))?;
@@ -145,7 +145,7 @@ pub async fn get_campaign(
 /// one org must not read, mutate, publish or send another org's campaign by
 /// guessing its UUID. Mirrors `campaign_approval::load_campaign` (#3078).
 pub(crate) fn authorize_campaign(
-    campaign: &CrmCampaign,
+    campaign: &XrmCampaign,
     conn: &mut diesel::PgConnection,
     headers: &HeaderMap,
 ) -> Result<(), (StatusCode, String)> {
@@ -161,7 +161,7 @@ pub async fn create_campaign(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
     Json(req): Json<CreateCampaignRequest>,
-) -> Result<Json<CrmCampaign>, (StatusCode, String)> {
+) -> Result<Json<XrmCampaign>, (StatusCode, String)> {
     let mut conn = state.conn.get().map_err(|e| {
         (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
     })?;
@@ -197,7 +197,7 @@ pub async fn create_campaign(
         }
     }
 
-    let campaign = CrmCampaign {
+    let campaign = XrmCampaign {
         id,
         branch_id,
         deal_id: None,
@@ -234,13 +234,13 @@ pub async fn update_campaign(
     headers: HeaderMap,
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateCampaignRequest>,
-) -> Result<Json<CrmCampaign>, (StatusCode, String)> {
+) -> Result<Json<XrmCampaign>, (StatusCode, String)> {
     let mut conn = state.conn.get().map_err(|e| {
         (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
     })?;
 
     let now = Utc::now();
-    let existing: CrmCampaign = marketing_campaigns::table
+    let existing: XrmCampaign = marketing_campaigns::table
         .filter(marketing_campaigns::id.eq(id))
         .first(&mut conn)
         .map_err(|_| (StatusCode::NOT_FOUND, "Campaign not found".to_string()))?;
@@ -322,7 +322,7 @@ pub async fn delete_campaign(
         (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
     })?;
 
-    let existing: CrmCampaign = marketing_campaigns::table
+    let existing: XrmCampaign = marketing_campaigns::table
         .filter(marketing_campaigns::id.eq(id))
         .first(&mut conn)
         .map_err(|_| (StatusCode::NOT_FOUND, "Campaign not found".to_string()))?;

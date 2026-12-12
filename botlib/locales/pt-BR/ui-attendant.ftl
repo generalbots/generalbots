@@ -6,18 +6,18 @@
 # =============================================================================
 
 # =============================================================================
-# TELAS DE ATENDENTE / CRM
+# TELAS DE ATENDENTE / XRM
 # =============================================================================
 # -----------------------------------------------------------------------------
-# Estado CRM Desabilitado
+# Estado XRM Desabilitado
 # -----------------------------------------------------------------------------
-attendant-crm-disabled = Recursos de CRM Não Habilitados
-attendant-crm-disabled-desc = O Console do Atendente requer que os recursos de CRM estejam habilitados para este bot. Isso permite que agentes humanos recebam e respondam conversas transferidas do bot.
-attendant-crm-enable-instruction = Para habilitar os recursos de CRM, adicione esta linha ao
-attendant-crm-config-file = config.csv do seu bot
-attendant-crm-create-attendant = Depois crie um arquivo
-attendant-crm-attendant-file = attendant.csv
-attendant-crm-configure-team = para configurar sua equipe
+attendant-xrm-disabled = Recursos de XRM Não Habilitados
+attendant-xrm-disabled-desc = O Console do Atendente requer que os recursos de XRM estejam habilitados para este bot. Isso permite que agentes humanos recebam e respondam conversas transferidas do bot.
+attendant-xrm-enable-instruction = Para habilitar os recursos de XRM, adicione esta linha ao
+attendant-xrm-config-file = config.csv do seu bot
+attendant-xrm-create-attendant = Depois crie um arquivo
+attendant-xrm-attendant-file = attendant.csv
+attendant-xrm-configure-team = para configurar sua equipe
 
 # -----------------------------------------------------------------------------
 # Barra Lateral da Fila

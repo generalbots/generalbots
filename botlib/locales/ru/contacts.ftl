@@ -324,38 +324,38 @@ people-empty-title = Никаких контактов пока не устан�
 people-empty-desc = Добавить первый контакт, чтобы начать
 
 # semantic i18n key (#2542)
-crm-status-prospect = Перспективы
-crm-email-consent = Согласие на e-mail
+xrm-status-prospect = Перспективы
+xrm-email-consent = Согласие на e-mail
 
 # semantic i18n key (#2542)
-crm-lost-reason = Потерянная причина
+xrm-lost-reason = Потерянная причина
 
 # semantic i18n key (#2542)
-crm-deal-title = Название*
+xrm-deal-title = Название*
 
 # semantic i18n key (#2542)
-crm-create-deal = Создать сделку
+xrm-create-deal = Создать сделку
 
 # semantic i18n key (#2542)
-crm-field-channel = Канал
+xrm-field-channel = Канал
 
 # semantic i18n key (#2542)
-crm-field-budget = Бюджет
+xrm-field-budget = Бюджет
 
 # semantic i18n key (#2542)
-crm-field-scheduled-at = Запланировано на
+xrm-field-scheduled-at = Запланировано на
 
 # semantic i18n key (#2542)
-crm-account-name = Имя*
+xrm-account-name = Имя*
 
 # semantic i18n key (#2542)
-crm-account-employees = Работники
+xrm-account-employees = Работники
 
 # semantic i18n key (#2542)
-crm-account-country = Страна
+xrm-account-country = Страна
 
 # semantic i18n key (#2542)
-crm-create-account = Создать счет
+xrm-create-account = Создать счет
 
 # semantic i18n key (#2542)
 people-search-name-contains = Имя содержит
@@ -373,7 +373,7 @@ people-source-manual = Ручное
 people-source-csv-import = Импорт CSV
 
 # semantic i18n key (#2542)
-people-source-crm-sync = Синхронизация УИК
+people-source-xrm-sync = Синхронизация УИК
 
 # semantic i18n key (#2542)
 people-import-csv = Импорт CSV

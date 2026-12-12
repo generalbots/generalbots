@@ -1,0 +1,274 @@
+# =============================================================================
+# General Bots — en — XRM
+#
+# Split from ui.ftl (#2087). English is the source of truth: author keys in
+# botlib/locales/en/ and never define the same key in two files.
+# =============================================================================
+
+# =============================================================================
+# XRM
+# =============================================================================
+# -----------------------------------------------------------------------------
+# XRM Navigation & General
+# -----------------------------------------------------------------------------
+xrm-title = МРС
+xrm-pipeline = Трубопровод
+xrm-leads = Ведущие
+xrm-opportunities = Возможности
+xrm-accounts = Счета
+xrm-contacts = Контакты
+xrm-activities = Деятельность
+
+# -----------------------------------------------------------------------------
+# XRM Entities
+# -----------------------------------------------------------------------------
+xrm-lead = Свинец
+xrm-lead-desc = Неквалифицированный прогноз
+xrm-opportunity = Возможности
+xrm-opportunity-desc = Квалифицированные возможности продажи
+xrm-account = Счет
+xrm-account-desc = Компания или организация
+xrm-contact = Контактные данные
+xrm-contact-desc = Лицо, находящееся на счету
+xrm-activity = Вид деятельности
+xrm-activity-desc = Задача, звонок или электронная почта
+
+# -----------------------------------------------------------------------------
+# XRM Actions
+# -----------------------------------------------------------------------------
+xrm-qualify = Качественные
+xrm-convert = Преобразование
+xrm-won = Вон
+xrm-lost = Потеряно
+xrm-new-lead = Новый свинец
+xrm-new-opportunity = Новые возможности
+xrm-new-account = Новый счет
+xrm-new-contact = Новый контакт
+
+# -----------------------------------------------------------------------------
+# XRM Fields
+# -----------------------------------------------------------------------------
+xrm-stage = Этап
+xrm-value = Стоимость
+xrm-probability = Вероятность
+xrm-close-date = Дата закрытия
+xrm-company = Компания
+xrm-phone = Телефон
+xrm-email = Электронная почта
+xrm-source = Источник
+xrm-owner = Владелец
+
+# -----------------------------------------------------------------------------
+# XRM Pipeline Stages
+# -----------------------------------------------------------------------------
+xrm-pipeline-new = Новые должности
+xrm-pipeline-contacted = Связалась
+xrm-pipeline-qualified = Квалифицированные
+xrm-pipeline-proposal = Предложение
+xrm-pipeline-negotiation = Переговоры
+xrm-pipeline-closed-won = Закрытое слово
+xrm-pipeline-closed-lost = Закрытое затерянное
+
+# -----------------------------------------------------------------------------
+# XRM Stats & Metrics
+# -----------------------------------------------------------------------------
+xrm-subtitle = Управление зацепками, возможностями и клиентами
+xrm-stage-lead = Свинец
+xrm-stage-qualified = Квалифицированные
+xrm-stage-proposal = Предложение
+xrm-stage-negotiation = Переговоры
+xrm-stage-won = Вон
+xrm-stage-lost = Потеряно
+xrm-conversion-rate = Коэффициент пересчета
+xrm-pipeline-value = Стоимость трубопровода
+xrm-avg-deal = Размер сделки
+xrm-won-month = Победил этот месяц
+
+# -----------------------------------------------------------------------------
+# XRM Empty States
+# -----------------------------------------------------------------------------
+xrm-no-leads = Никаких зацепок не найдено
+xrm-no-opportunities = Возможности отсутствуют
+xrm-no-accounts = Не найдено счетов
+xrm-no-contacts = Контакты не найдены
+xrm-drag-hint = Перетаскивать карты на сцену
+
+# XRM / Mail / Campaigns integration keys
+xrm-compose-email = Сделать электронную почту
+xrm-send-email = Отправить почту
+mail-snooze = Снежок
+mail-snooze-later-today = Сегодня вечером (6:00)
+mail-snooze-tomorrow = Завтра (8:00 утра)
+mail-snooze-next-week = На следующей неделе (в 8:00 утра)
+mail-xrm-log = Журнал в XRM
+mail-xrm-create-lead = Создать свинец
+mail-add-to-list = Добавить в список
+campaign-send-email = Отправить почту
+
+# -----------------------------------------------------------------------------
+# XRM
+# -----------------------------------------------------------------------------
+xrm-add-lead = Добавить свинец
+xrm-audit-title = Следы ревизии
+xrm-campaigns = Кампании
+xrm-col-account = Счет
+xrm-col-actions = Меры
+xrm-col-city = Город
+xrm-col-close = Ожидаемый
+xrm-col-close-date = Ожидаемый
+xrm-col-contact = Контактные данные
+xrm-col-contacts = Договоренности
+xrm-col-customer = Клиент
+xrm-col-delivery = Осуществление
+xrm-col-email = Электронная почта
+xrm-col-industry = Промышленность
+xrm-col-items = Пункты
+xrm-col-name = Имя
+xrm-col-number = Число
+xrm-col-owner = Владелец
+xrm-col-phone = Телефон
+xrm-col-probability = Вероятность
+xrm-col-revenue = Годовые поступления
+xrm-col-source = Источник
+xrm-col-stage = Этап
+xrm-col-status = Статус
+xrm-col-title = Название
+xrm-col-total = Всего
+xrm-col-valid-until = Действительно до
+xrm-col-value = Стоимость
+xrm-create-lead = Создать контакт
+xrm-currency = Валюта
+xrm-deals = Договоренности
+xrm-estimated-value = Расчетная стоимость
+xrm-filter-all = Все
+xrm-filter-lost = Потеряно
+xrm-filter-negotiation = Переговоры
+xrm-filter-new = Новые должности
+xrm-filter-proposal = Предложение
+xrm-filter-qualified = Квалифицированные
+xrm-filter-won = Вон
+xrm-first-name = Имя
+xrm-job-title = Название должности
+xrm-last-name = Фамилия
+xrm-loading = Загрузка...
+xrm-new = Новые должности
+xrm-new-deal = Новый курс
+xrm-notes = Примечания
+xrm-orders = Приказы
+xrm-quotes = Квоты и заказы
+xrm-search-placeholder-deals = Поиски, счета...
+xrm-source-cold-call = Холодный звонок
+xrm-source-email = Кампания за электронную почту
+xrm-source-event = Мероприятие/Конференция
+xrm-source-linkedin = Связано
+xrm-source-other = Прочие
+xrm-source-partner = Партнер
+xrm-source-referral = Передача
+xrm-source-website = Вебсайт
+xrm-this-month = Победил этот месяц
+xrm-total-value = Общая стоимость трубопровода
+
+# semantic i18n key (#2542)
+xrm-filter-opportunities-placeholder = Возможности фильтра...
+xrm-filter-deals-placeholder = Фильтрация...
+xrm-filter-accounts-placeholder = Фильтровальные счета...
+xrm-filter-contacts-placeholder = Фильтровальные контакты...
+xrm-filter-campaigns-placeholder = Профильтровочные кампании...
+
+# semantic i18n key (#2542)
+xrm-placeholder-email = Джон@компания.com
+xrm-placeholder-deal-lost-reason = Когда сделка проиграет
+xrm-placeholder-first-name = Джон
+xrm-placeholder-last-name = Доу
+xrm-placeholder-phone = +1 (555) 123-4567
+xrm-placeholder-company-name = Название компании
+xrm-placeholder-job-title = Исполнительный директор, управляющий и т.д.
+xrm-placeholder-amount = 0,00
+xrm-placeholder-lead-lost-reason = Почему эта зацепка остыла?
+xrm-placeholder-lead-notes = Дополнительная информация об этой свинцовой свинцовой...
+xrm-placeholder-website = https/
+
+# semantic i18n key (#2542)
+xrm-placeholder-search-contacts = Поиск контактов...
+
+# Chat header / app chrome (#2542)
+xrm-lost-reason-title = Почему сделка была потеряна?
+
+# -----------------------------------------------------------------------------
+# #2328 — loading / empty / error state copy
+# -----------------------------------------------------------------------------
+xrm-opps-empty-title = Пока нет возможностей
+xrm-opps-empty-desc = Возможность отслеживает продажу с первого контакта до закрытия.
+xrm-opps-empty-action = Создать возможность
+xrm-deals-empty-title = Никаких сделок пока не заключено
+xrm-deals-empty-desc = Сделки на каждом этапе появляются здесь, с суммой и владельцем.
+xrm-deals-empty-action = Добавить сделку
+xrm-accounts-empty-title = Пока никаких счетов
+xrm-accounts-empty-desc = Счёт - это компания, которую вы продаете. Контакты и сделки сгруппированы под ним.
+xrm-accounts-empty-action = Добавить счет
+xrm-contacts-empty-title = Никаких контактов пока не установлено
+xrm-contacts-empty-desc = Люди, с которыми вы говорите, живут здесь: имя, электронная почта, телефон и их аккаунт.
+xrm-contacts-empty-action = Добавить контакт
+xrm-campaigns-empty-title = Пока никаких кампаний
+xrm-campaigns-empty-desc = Кампания объединяет информационно-пропагандистскую деятельность, которая ведет к созданию трубопровода.
+xrm-campaigns-empty-action = Создать кампанию
+
+# -----------------------------------------------------------------------------
+# #2328 — audit drawer + campaign metrics state copy
+# -----------------------------------------------------------------------------
+xrm-audit-empty = Пока нет записей о ревизии
+xrm-audit-unavailable = Не проводится ревизия ({ $status })
+xrm-campaign-metrics-sent = Отправлено{ $sent }· доставлено{ $delivered }- открытая{ $opened }· щелкнул{ $clicked }
+xrm-revenue-detail = Ответы:{ $reply }· Подписчики:{ $unsubscribe }- Обрывки:{ $bounce }- жалобы:{ $complaint }- пропуски:{ $skip }
+xrm-revenue-influenced = Затрагиваемые сделки:{ $deals }* выиграл:{ $won }
+xrm-revenue-unattributed = Неприкосновенные прикосновения:{ $count }
+xrm-revenue-unavailable = Отнесение доходов к категории недоступно.
+xrm-revenue-note-unattributed = Некоторые прикосновения нельзя отнести на счет кампании.
+xrm-revenue-note-unknown = В некоторых случаях используется непризнанный тип.
+xrm-revenue-note-incomplete-money = Поступления опущены, поскольку стоимость сделок является неполной или смешанной.
+xrm-revenue-note-no-cohort = Коэффициент пересчета невозможен без когорты сделок.
+xrm-revenue-note-roi = ОИП не сообщается, поскольку бюджет кампании не согласован.
+
+# #3071 — deal attachments.
+xrm-attachments = Вложения
+xrm-attachment-add = Добавить файл
+xrm-attachment-empty = Вложений пока нет
+xrm-attachment-delete = Удалить вложение
+
+# #3077 — quote raised from a deal.
+xrm-quote-new = Новое предложение
+xrm-quote-from-deal = Сделка
+xrm-quote-no-deal = Без сделки
+xrm-order-new = Новый заказ
+xrm-order-create-failed = Не удалось создать документ.
+
+# -----------------------------------------------------------------------------
+# #3317 — typed XRM custom fields
+# -----------------------------------------------------------------------------
+xrm-custom-fields = Пользовательские поля
+xrm-custom-fields-hint = Типизированные дополнительные поля записи; неизвестные устаревшие ключи сохраняются.
+xrm-cf-kind = Тип
+xrm-cf-stage-focus = Фокус этапа
+xrm-cf-sector-focus = Фокус отрасли
+xrm-cf-cheque-min = Минимальный чек
+xrm-cf-cheque-max = Максимальный чек
+xrm-cf-email-role = Роль e-mail
+xrm-cf-deadline = Срок
+xrm-cf-do-not-contact = Не связываться
+xrm-cf-legacy-source = Устаревший источник
+xrm-cf-opt-client = Клиент
+xrm-cf-opt-prospect = Потенциальный клиент
+xrm-cf-opt-partner = Партнёр
+xrm-cf-opt-vendor = Поставщик
+xrm-cf-opt-other = Другое
+xrm-cf-opt-work = Работа
+xrm-cf-opt-personal = Личный
+xrm-cf-opt-billing = Выставление счетов
+xrm-cf-choose = Выберите…
+xrm-cf-error-number = Введите корректное число.
+xrm-cf-error-date = Введите корректную дату (ГГГГ-ММ-ДД).
+xrm-cf-error-select = Выберите один из перечисленных вариантов.
+xrm-cf-error-text = Введите корректное значение.
+xrm-cf-error-boolean = Введите true или false.
+xrm-cf-error-too-long = Значение слишком длинное.
+xrm-cf-error-invalid = Недействительное значение.

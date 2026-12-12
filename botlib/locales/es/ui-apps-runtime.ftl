@@ -97,7 +97,7 @@ analytics-ai-resolution = Tasa de Resolución por IA
 analytics-billing-reports = Informes de Facturación
 analytics-cases-category = Casos por Categoría
 analytics-cases-priority = Casos Abiertos por Prioridad
-analytics-crm-reports = Informes de CRM
+analytics-xrm-reports = Informes de XRM
 analytics-lead-conversion = Tasa de Conversión de Leads
 analytics-monthly-revenue = Ingresos Mensuales
 analytics-payment-history = Historial de Pagos
@@ -170,7 +170,7 @@ sheet-sheets-count = {count} hoja(s)
 sheet-untitled = Hoja sin título
 
 # ============================================================================
-# Docs & CRM runtime strings (#2091 #2092)
+# Docs & XRM runtime strings (#2091 #2092)
 # ============================================================================
 docs-export-replacements = Sustituciones aplicadas: {count}
 docs-export-degraded = Exportado sin tablas/gráficos: datos de origen no disponibles ({count} omitidos)
@@ -186,10 +186,10 @@ docs-comment = Comentar
 docs-references = Referencias
 docs-status-online = en línea
 docs-status-offline = desconectado
-crm-quotes-empty = Aún no hay presupuestos
-crm-quotes-error = No se pudieron cargar los presupuestos.
-crm-orders-empty = Aún no hay pedidos
-crm-orders-error = No se pudieron cargar los pedidos.
+xrm-quotes-empty = Aún no hay presupuestos
+xrm-quotes-error = No se pudieron cargar los presupuestos.
+xrm-orders-empty = Aún no hay pedidos
+xrm-orders-error = No se pudieron cargar los pedidos.
 
 # ============================================================================
 # Tasks, canvas, slides & paper runtime strings (#2091)
@@ -889,14 +889,14 @@ slides-deck-refining = Aplicando el refinado…
 slides-deck-refined = Refinado aplicado: {action}
 slides-deck-refine-error = El refinado fue rechazado.
 
-# CRM quote/order approval (#3077)
-crm-approve = Aprobar
-crm-approved = Aprobado
-crm-approve-failed = No se pudo aprobar
-crm-recheck = Verificar de nuevo
-crm-recheck-title = Aprobado sin factura. Verifique la factura de nuevo.
-crm-quote-product = Producto
-crm-quote-no-product = Sin producto del catálogo
+# XRM quote/order approval (#3077)
+xrm-approve = Aprobar
+xrm-approved = Aprobado
+xrm-approve-failed = No se pudo aprobar
+xrm-recheck = Verificar de nuevo
+xrm-recheck-title = Aprobado sin factura. Verifique la factura de nuevo.
+xrm-quote-product = Producto
+xrm-quote-no-product = Sin producto del catálogo
 sheet-delete-workbook = Eliminar hoja de cálculo
 sheet-delete-confirm = ¿Eliminar esta hoja para todos con quienes se compartió?
 sheet-delete-done = Hoja eliminada

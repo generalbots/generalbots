@@ -88,7 +88,7 @@ mod tests {
 
     #[test]
     fn test_case_insensitive() {
-        let cfg = MentionConfig::from_string("CRMS, KBS");
+        let cfg = MentionConfig::from_string("XRMS, KBS");
         assert!(cfg.crms);
         assert!(cfg.kbs);
         assert!(!cfg.websites);

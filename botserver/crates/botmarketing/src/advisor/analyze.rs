@@ -26,7 +26,7 @@ impl AdvisorEngine {
     async fn get_campaign(
         state: &AppState,
         campaign_id: Uuid,
-    ) -> Result<CrmCampaign, String> {
+    ) -> Result<XrmCampaign, String> {
         use crate::schema::marketing_campaigns::dsl::*;
         let mut conn = state.conn.get().map_err(|e| format!("DB error: {e}"))?;
         marketing_campaigns

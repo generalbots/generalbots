@@ -43,7 +43,7 @@ pub async fn change_status(
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
     }
 
-    // #3076 — mirror the transition onto the linked CRM contact's timeline.
+    // #3076 — mirror the transition onto the linked XRM contact's timeline.
     if let Ok(mut ticket) = scoped_ticket(id, branch_id).first::<SupportTicket>(&mut conn) {
         ticket.status = req.status.clone();
         crate::get_bot_context::record_contact_activity(

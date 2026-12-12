@@ -8,7 +8,7 @@ use serde_json::Value;
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::campaigns::CrmCampaign;
+use crate::campaigns::XrmCampaign;
 use crate::compliance::suppression::hydrate_suppressions;
 use crate::compliance::{evaluate_send_gate, MarketingChannel};
 use crate::email::{send_campaign_email, EmailCampaignPayload};
@@ -196,7 +196,7 @@ pub async fn send_bulk_campaign_emails(
         log::error!("bulk email could not hydrate suppressions: {error}");
     }
 
-    let campaign: CrmCampaign = marketing_campaigns::table
+    let campaign: XrmCampaign = marketing_campaigns::table
         .filter(marketing_campaigns::id.eq(campaign_id))
         .first(&mut conn)
         .map_err(|_| "Campaign not found")?;

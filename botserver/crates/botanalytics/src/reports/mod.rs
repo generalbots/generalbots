@@ -1,4 +1,4 @@
-//! Business reports: CRM, billing and support report cards rendered as HTML
+//! Business reports: XRM, billing and support report cards rendered as HTML
 //! fragments for the analytics app. All queries are branch-scoped via the
 //! configured bot context (global SaaS admin uses `Uuid::nil()`).
 

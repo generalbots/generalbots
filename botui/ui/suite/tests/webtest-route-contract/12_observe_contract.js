@@ -113,15 +113,15 @@ test("[BASELINE-OBSERVE] 16 duplicate method+path groups, 5 of them documented",
   );
 });
 
-test("[BASELINE-OBSERVE] /api/\u0073ales is undocumented with 70 registrations; /api/crm has 60/100", function () {
+test("[BASELINE-OBSERVE] /api/\u0073ales is undocumented with 70 registrations; /api/xrm has 60/100", function () {
   var sales = familyCount(FACTS, "/api/" + "sales");
-  var crm = familyCount(FACTS, "/api/crm");
+  var crm = familyCount(FACTS, "/api/xrm");
   var attendance = familyCount(FACTS, "/api/attendance");
   var attendant = familyCount(FACTS, "/api/attendant");
   equal(sales.documented, 0, "documented /api/\u0073ales routes");
   equal(sales.registered, 70, "registered /api/\u0073ales routes");
-  equal(crm.documented, 60, "documented /api/crm routes");
-  equal(crm.registered, 100, "registered /api/crm routes");
+  equal(crm.documented, 60, "documented /api/xrm routes");
+  equal(crm.registered, 100, "registered /api/xrm routes");
   equal(attendance.documented, 19, "documented /api/attendance routes");
   equal(attendant.documented, 17, "documented /api/attendant routes");
   observe("sales documented/registered", sales.documented + "/" + sales.registered);
@@ -129,7 +129,7 @@ test("[BASELINE-OBSERVE] /api/\u0073ales is undocumented with 70 registrations; 
   observe("attendance/attendant documented", attendance.documented + "/" + attendant.documented);
 });
 
-test("[BASELINE-OBSERVE] all 14 retired sales tombstones point at mounted /api/crm successors", function () {
+test("[BASELINE-OBSERVE] all 14 retired sales tombstones point at mounted /api/xrm successors", function () {
   var tombstones = stubs.stubFacts().tombstones;
   equal(tombstones.length, 14, "tombstone count");
   var mounted = tombstones.filter(function (t) {
@@ -152,7 +152,7 @@ test("[STATIC][GAP] /api/\u0073ales still mounts 14 paths in two different route
   equal(Object.keys(sources).length, 2, "routers mounting /api/\u0073ales");
   finding(
     "retired sales family is still advertised by the router, not by the catalog",
-    "botserver/crates/botcontacts/src/routes_sales.rs:66-72 and botserver/crates/botsales/src/routes.rs:63-69 " +
+    "botserver/crates/botxrm/src/routes_sales.rs:66-72 and botserver/crates/botsales/src/routes.rs:63-69 " +
     "mount 7 paths each with any(); all 14 use gone_handler! 410 responses. The inventory has 0 /api/\u0073ales " +
     "entries, so api.find will not propose them, but direct HTTP clients still reach them."
   );

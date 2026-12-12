@@ -40,7 +40,7 @@ pub const COMPILED_FEATURES: &[&str] = &[
     #[cfg(feature = "consent")]
     "consent",
     #[cfg(any(feature = "people", feature = "contacts"))]
-    "crm",
+    "xrm",
     #[cfg(feature = "database")]
     "database",
     #[cfg(feature = "designer")]
