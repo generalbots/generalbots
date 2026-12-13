@@ -1733,6 +1733,25 @@ o365-setup-title = 이 서비스 설정을 도와주세요
 o365-setup-question = 이 서비스 설정과 권한을 이해하도록 도와주세요.
 o365-setup-context = {service} · {status}
 o365-chat-unavailable = 여기서는 채팅을 사용할 수 없습니다. 데스크톱에서 채팅을 열어 설정 도움말을 받으세요.
+o365-status-not-connected = 연결되지 않음
+o365-status-not-configured = 이 배포에서는 구성되지 않음
+o365-status-reconnect = 다시 연결 필요
+o365-status-not-synced = 이 배포에서는 동기화되지 않음
+o365-status-unavailable = 사용할 수 없음
+o365-status-unknown = 상태를 사용할 수 없음
+o365-items-count = { $count }개 항목
+o365-services-title = 서비스
+o365-connect-hint = 설정에서 Microsoft 계정을 연결하여 이 서비스를 동기화하세요.
+o365-reconnect-hint = Microsoft 권한이 만료되었거나 취소되었습니다. 계정을 다시 연결하세요.
+o365-not-configured-hint = 이 배포에는 Microsoft OAuth 클라이언트가 등록되어 있지 않습니다. 관리자에게 문의하세요.
+o365-sync-error-hint = 마지막 동기화가 완료되지 않았습니다. 다시 시도하거나 계정을 다시 연결하세요.
+o365-sync-not-supported = 이 배포는 이 서비스를 동기화하지 않습니다. 여기에서 가져오거나 만든 항목만 표시됩니다.
+o365-syncing = 동기화 중…
+o365-sync-failed = 동기화가 완료되지 않았습니다. 연결을 확인하고 다시 시도하세요.
+o365-sync-complete = 동기화가 완료되었습니다.
+o365-sync-frequency-updated = 동기화 주기가 업데이트되었습니다.
+o365-sync-setting-not-applied = 이 설정은 이 서비스에서 사용할 수 없습니다.
+
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements

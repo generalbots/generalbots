@@ -269,6 +269,7 @@
     bucketTime: bucketTime,
     toLocal: toLocal,
     recordsUrl: recordsUrl,
+    describe: describe,
     drawPlot: drawPlot,
     renderTable: renderTable,
     exportCsv: exportCsv,

@@ -55,6 +55,27 @@ The toolbox exposes exactly these node types, in five groups
 Nodes are dragged from the toolbox onto the canvas and connected by dragging from
 an output port to an input port.
 
+### Guides, alignment and precise geometry
+
+Dragging one node or a multi-selection shows smart guides against the canvas
+edges/centre and the other nodes' edges/centres, plus a live width × height
+readout (`botui/ui/suite/designer-inline-guides.js`, geometry in
+`botui/ui/suite/designer-inline-geometry.js`). Holding Alt moves without
+snapping; Escape restores the drag origin. A dragged group is clamped to the
+canvas.
+
+The align toolbar (`#designer-align-toolbar`, left/centre/right/top/middle/bottom)
+is enabled when at least two nodes are selected; locked nodes keep their
+position. Selection also works from the hierarchy list (`#designer-hierarchy`),
+where Ctrl/Cmd/Shift adds or removes a node
+(`botui/ui/suite/designer-inline-hierarchy.js`).
+
+The properties panel renders an editable `#designer-geometry-group` with exact
+X/Y/W/H values and a lock checkbox; changing X or Y moves the whole unlocked
+selection by the same delta, and widths/heights survive re-render and undo
+(`botui/ui/suite/designer-inline-properties.js`, `designer-inline-nodes.js`).
+Arrow keys nudge by 1 px and Shift+Arrow by 10 px.
+
 ### Files
 
 Open, Save, Validate and Export map to `GET /api/ui/designer/files`,

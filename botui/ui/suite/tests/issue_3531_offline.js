@@ -106,6 +106,15 @@ check("queue groups cases by state and age", () => {
     assert.strictEqual(review.groupCase(row()), "pending:new");
 });
 
+check("a liveness-required case keeps the challenge in the checklist", () => {
+    const { review } = boot("reviewer");
+    const items = review.checksFor(row({ status: "liveness_required" }), true);
+    const live = items.filter((item) => item.key === "liveness")[0];
+    assert(live, "the liveness step is present");
+    assert.strictEqual(live.state, "attention", "an outstanding challenge needs attention");
+    assert(/liveness challenge/i.test(live.hint), "the required action is explained");
+});
+
 check("the checklist carries identity, evidence, risk and decision guidance", () => {
     const { review } = boot("reviewer");
     const items = review.checksFor(row(), true);

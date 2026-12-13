@@ -279,7 +279,7 @@
             <div class="xrm-form-actions">
                 <p id="list-modal-status" class="field-error" role="alert" aria-live="polite" hidden></p>
                 <button type="button" class="btn-secondary" onclick="closeListModal()" data-i18n="action-cancel">Cancel</button>
-                <button type="button" class="btn-primary" onclick="saveList()" data-i18n="campaigns-create-list">Create List</button>
+                <button type="button" class="btn-primary" id="list-save-btn" onclick="saveList()" data-i18n="campaigns-create-list">Create List</button>
             </div>
         </form>
     </div>
@@ -346,9 +346,26 @@ function showListStatus(message, isError) {
     }
 }
 
+function showListsStatus(message, isError) {
+    var status = document.getElementById('lists-status');
+    if (!status) return;
+    status.textContent = message || '';
+    status.hidden = !message;
+    status.classList.toggle('is-error', Boolean(isError));
+}
+
 var deletingList = false;
+var savingList = false;
+
+function setListSaveBusy(pending) {
+    var button = document.getElementById('list-save-btn');
+    if (!button) return;
+    button.disabled = pending;
+    button.setAttribute('aria-busy', pending ? 'true' : 'false');
+}
 
 async function saveList() {
+    if (savingList) return;
     var nameInput = document.getElementById('list-name');
     var name = nameInput ? nameInput.value.trim() : '';
     if (!name) {
@@ -362,36 +379,59 @@ async function saveList() {
         list_type: document.getElementById('list-type').value || 'static',
         query_text: document.getElementById('list-query').value || null,
     };
+    savingList = true;
+    setListSaveBusy(true);
     try {
         await campaignsApi('/api/xrm/lists', { method: 'POST', body: JSON.stringify(payload) });
         closeListModal();
-        loadLists();
+        showListsStatus(t('campaigns-list-created','List created.'));
+        await loadLists();
     } catch (err) {
         console.error('Save list failed:', err);
         showListStatus(t('campaigns-failed-save-list','Failed to save list') + (err && err.message ? ': ' + err.message : ''), true);
+    } finally {
+        savingList = false;
+        setListSaveBusy(false);
     }
 }
 
-async function deleteList(id) {
+async function deleteList(id, trigger) {
     if (deletingList) return;
+    if (!window.GBModal || typeof window.GBModal.confirm !== 'function') {
+        showListsStatus(t('campaigns-failed-delete-list','Failed to delete list'), true);
+        return;
+    }
+    var card = trigger && typeof trigger.closest === 'function' ? trigger.closest('.campaign-card') : null;
+    var title = card ? card.querySelector('.campaign-card-title') : null;
+    var meta = card ? card.querySelector('.campaign-card-meta') : null;
     var message = t('campaigns-delete-list-confirm','Delete this list?');
-    var confirmed = window.GBModal && typeof window.GBModal.confirm === 'function'
-        ? await window.GBModal.confirm(message, {
+    if (title) message += '\n' + title.textContent + (meta ? ' — ' + meta.textContent : '');
+    deletingList = true;
+    var confirmed = false;
+    try {
+        confirmed = await window.GBModal.confirm(message, {
             title: t('campaigns-delete-list-title', 'Delete list?'),
             confirmLabel: t('action-delete', 'Delete'),
             destructive: true,
-        })
-        : false;
-    if (!confirmed) return;
-    deletingList = true;
+        });
+    } catch (err) {
+        deletingList = false;
+        showListsStatus(t('campaigns-failed-delete-list','Failed to delete list'), true);
+        return;
+    }
+    if (!confirmed) {
+        deletingList = false;
+        return;
+    }
     try {
         await campaignsApi('/api/xrm/lists/' + encodeURIComponent(id), { method: 'DELETE' });
-        loadLists();
+        showListsStatus(t('campaigns-list-deleted','List deleted.'));
+        await loadLists();
+        var newList = document.querySelector('#lists-view .btn-primary');
+        if (newList && typeof newList.focus === 'function') newList.focus();
     } catch (err) {
         console.error('Delete list failed:', err);
-        if (window.GBToasts && typeof window.GBToasts.show === 'function') {
-            window.GBToasts.show(t('action-delete', 'Delete'), t('campaigns-failed-delete-list','Failed to delete list'), 'error');
-        }
+        showListsStatus(t('campaigns-failed-delete-list','Failed to delete list') + (err && err.message ? ': ' + err.message : ''), true);
     } finally {
         deletingList = false;
     }

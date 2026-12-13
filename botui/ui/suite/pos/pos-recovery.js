@@ -116,6 +116,7 @@
     app.handleShortcut = function (event) {
         var target = event.target || {};
         var tag = String(target.tagName || '').toLowerCase();
+        var role = target.getAttribute ? String(target.getAttribute('role') || '').toLowerCase() : '';
         var editing = tag === 'input' || tag === 'textarea' || tag === 'select' || target.isContentEditable;
         if (editing) return;
         var input = document.getElementById('posSearch');
@@ -133,11 +134,11 @@
             input.focus();
             return;
         }
+        // Leave buttons, links and role=button cards to their own Enter/Space
+        // handling; only a scan fired at the page level is redirected here.
+        if (tag === 'button' || tag === 'a' || role === 'button' || role === 'link') return;
         if (event.ctrlKey || event.metaKey || event.altKey) return;
         if (String(event.key || '').length !== 1) return;
-        // A scanner can fire while focus sits on the page (after a dialog or
-        // click). Rebuild the partial code in the search field and keep focus
-        // there so the remaining characters and the final Enter are not lost.
         event.preventDefault();
         input.focus();
         input.value = String(input.value || '') + event.key;

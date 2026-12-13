@@ -58,12 +58,15 @@ The tab is addressable directly as `/campaigns?tab=templates`. A saved
 tab with the template open, and the `app://templates?template_id=<id>` deep link
 resolves there through the retired-app alias.
 
-The editor (`botui/ui/suite/templates/templates-editor.js` and
-`templates-editor-preview.js`) keeps channel tabs, inserts a variable chip at the
-current caret by click, Enter or drag, and renders a live preview beside the
-form. Variables resolve through the shared sample values in
-`templates-editor-preview.js`; a token that is not in that list is marked in the
-preview and counted as unresolved. The header shows the record's revision
+The editor (`botui/ui/suite/templates/templates-editor.js`,
+`templates-editor-preview.js` and `templates-editor-fullpreview.js`) keeps
+channel tabs, inserts a variable chip at the current caret of the body or
+subject by click, Enter or drag, and renders a live preview beside the form.
+Variables resolve through the shared sample values in
+`templates-editor-preview.js`, scoped to the available-variable catalog; a token
+outside it is marked in the preview and counted as unresolved. The full preview
+opened from a template card resolves the subject and body the same way and
+repeats the unresolved list. The header shows the record's revision
 (`updated_at`) and an "Unsaved changes" marker; a saved campaign keeps the
 template id it was built from. A preview never sends a message.
 

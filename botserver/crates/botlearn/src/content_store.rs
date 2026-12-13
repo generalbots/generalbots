@@ -345,7 +345,7 @@ pub fn record_lesson(
                 .iter()
                 .filter(|lesson| state.completed.contains(&lesson.id))
                 .count();
-            (state.clone(), percent_for(done, lessons.len()))
+            ((*state).clone(), percent_for(done, lessons.len()))
         };
         let Some(stored) = store.enrollments.get_mut(&enrollment_id) else {
             return None;

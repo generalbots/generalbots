@@ -153,12 +153,40 @@
         };
     }
 
+    function livenessCheck(caseRow) {
+        var status = String(caseRow && caseRow.status || '').toLowerCase();
+        if (status === 'liveness_required') {
+            return {
+                key: 'liveness',
+                label: t('kyc-check-liveness', 'Liveness challenge'),
+                hint: t('kyc-check-liveness-hint',
+                    'The applicant must complete the liveness challenge before approval.'),
+                state: 'attention',
+                required: true
+            };
+        }
+        if (status === 'approved') {
+            return {
+                key: 'liveness',
+                label: t('kyc-check-liveness', 'Liveness challenge'),
+                hint: t('kyc-check-liveness-done',
+                    'Liveness was accepted for this case or was not required.'),
+                state: 'verified',
+                required: true
+            };
+        }
+        return null;
+    }
+
     function checksFor(caseRow, showEvidence) {
         if (!caseRow) return [];
-        return [identityCheck(caseRow)]
+        var items = [identityCheck(caseRow)]
             .concat(documentChecks(caseRow, showEvidence === true))
-            .concat(riskChecks(caseRow))
-            .concat([decisionCheck(caseRow)]);
+            .concat(riskChecks(caseRow));
+        var liveness = livenessCheck(caseRow);
+        if (liveness) items.push(liveness);
+        items.push(decisionCheck(caseRow));
+        return items;
     }
 
     function evidenceFor(caseRow, visible) {

@@ -108,7 +108,6 @@
       return parsed && parsed.path ? parsed : null;
     } catch (e) { return null; }
   }
-
   function rememberPrevious(previous) {
     if (!previous) return;
     previous.owner = userScope();
@@ -259,6 +258,7 @@
   }
 
   function undoLast() {
+    if (!authorized()) return false;
     var previous = readPrevious();
     if (!previous) return false;
     clearPrevious();

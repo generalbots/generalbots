@@ -165,7 +165,7 @@ function key(app, data) {
     return prevented;
 }
 
-const { app, nodes, counts } = boot();
+const { app, nodes, document: doc, counts } = boot();
 assert(app, "terminal.js exposes GBTerminalTabs");
 assert.strictEqual(app.tabs.length, 1, "boot opens the first session tab");
 assert.strictEqual(counts.connections(), 1, "the first session connects");
@@ -244,12 +244,12 @@ key(app, { key: "ArrowLeft", altKey: true });
 assert.strictEqual(app.active, 0, "Alt+Left switches sessions");
 key(app, { key: "f", ctrlKey: true, shiftKey: false });
 assert.strictEqual(app.findBar.hidden, false, "Ctrl+F opens Find");
-assert.strictEqual(document.activeElement, app.findInput, "Find takes keyboard focus");
+assert.strictEqual(doc.activeElement, app.findInput, "Find takes keyboard focus");
 const findKey = (app.findInput.listeners.keydown || [])[0];
 assert(findKey, "Find input binds its own keys");
 findKey({ key: "Escape", preventDefault() {} });
 assert.strictEqual(app.findBar.hidden, true, "Esc closes Find");
-assert.strictEqual(document.activeElement, first.term, "Esc restores focus to the terminal");
+assert.strictEqual(doc.activeElement, first.term, "Esc restores focus to the terminal");
 key(app, { key: "e", ctrlKey: true, shiftKey: true });
 assert.strictEqual(first.pending, 0, "Ctrl+Shift+E returns to live output");
 

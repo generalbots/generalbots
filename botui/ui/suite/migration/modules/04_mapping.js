@@ -211,6 +211,8 @@
     var node = M.el("div", "gb-mig-row gb-mig-map-row");
     node.setAttribute("role", "row");
     node.setAttribute("data-selected", String(Boolean(state.mapping.selected[row.id])));
+    node.setAttribute("data-state", row.match === "duplicate" ? "blocked" : isUnmatched(row) ? "stale" : "ready");
+    if (isUnmatched(row) || row.match === "duplicate") node.classList.add("is-unresolved");
     node.setAttribute("data-unresolved", String(unresolved));
 
     var check = document.createElement("input");

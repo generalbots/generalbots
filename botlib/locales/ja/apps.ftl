@@ -1730,6 +1730,25 @@ o365-setup-title = このサービスの設定を手伝ってください
 o365-setup-question = このサービスの設定と権限について説明してください。
 o365-setup-context = {service} · {status}
 o365-chat-unavailable = ここではチャットを利用できません。デスクトップからチャットを開いて設定のヘルプを利用してください。
+o365-status-not-connected = 未接続
+o365-status-not-configured = このデプロイでは未設定
+o365-status-reconnect = 再接続が必要
+o365-status-not-synced = このデプロイでは同期されません
+o365-status-unavailable = 利用不可
+o365-status-unknown = ステータスを取得できません
+o365-items-count = { $count } 件
+o365-services-title = サービス
+o365-connect-hint = 設定で Microsoft アカウントを接続してこのサービスを同期してください。
+o365-reconnect-hint = Microsoft の許可が期限切れまたは取り消されました。アカウントを再接続してください。
+o365-not-configured-hint = このデプロイには Microsoft OAuth クライアントが登録されていません。管理者に確認してください。
+o365-sync-error-hint = 前回の同期は完了しませんでした。再試行するか、アカウントを再接続してください。
+o365-sync-not-supported = このデプロイはこのサービスを同期しません。ここでインポートまたは作成された項目のみ表示されます。
+o365-syncing = 同期中…
+o365-sync-failed = 同期は完了しませんでした。接続を確認して再試行してください。
+o365-sync-complete = 同期が完了しました。
+o365-sync-frequency-updated = 同期頻度を更新しました。
+o365-sync-setting-not-applied = この設定はこのサービスでは利用できません。
+
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements

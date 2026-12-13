@@ -228,6 +228,11 @@
       ? A.format("approvals-status-denied", { error: err.message })
       : A.format("approvals-status-decision-error", { error: err.message });
     A.setStatus(template, true);
+    // #3612 — a stale review acknowledgement means a peer acted after this
+    // panel was loaded. Reload the comparison and keep the private note.
+    if (err && err.status === 409 && A.review && A.state.record) {
+      A.review.load(A.state.record, { restored: true });
+    }
     return null;
   }
 

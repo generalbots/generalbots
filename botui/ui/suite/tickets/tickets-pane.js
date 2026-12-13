@@ -161,6 +161,7 @@
         if (!response.ok) throw new Error("HTTP " + response.status);
         textarea.value = "";
         htmx.ajax("GET", "/api/ui/tickets/" + ticketId, "#ticket-detail");
+        if (window.refreshSlaQueue) window.refreshSlaQueue();
       }).catch(function (fetchError) {
         if (submit) submit.disabled = false;
         banner.dataset.mode = internal ? "internal" : "reply";

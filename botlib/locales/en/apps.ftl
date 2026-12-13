@@ -1733,6 +1733,25 @@ o365-setup-title = Help me set up this service
 o365-setup-question = Help me set up this service and understand its permissions.
 o365-setup-context = {service} · {status}
 o365-chat-unavailable = Chat is not available here. Open Chat from the desktop for setup help.
+o365-status-not-connected = Not connected
+o365-status-not-configured = Not configured on this deployment
+o365-status-reconnect = Reconnect required
+o365-status-not-synced = Not synced by this deployment
+o365-status-unavailable = Unavailable
+o365-status-unknown = Status unavailable
+o365-items-count = { $count } items
+o365-services-title = Services
+o365-connect-hint = Connect the Microsoft account in Settings to sync this service.
+o365-reconnect-hint = The Microsoft grant expired or was revoked. Reconnect the account to resume syncing.
+o365-not-configured-hint = No Microsoft OAuth client is registered for this deployment. Ask an administrator.
+o365-sync-error-hint = The last sync did not finish. Try again, or reconnect the account.
+o365-sync-not-supported = This deployment does not sync this service. Only rows imported or created here are shown.
+o365-syncing = Syncing…
+o365-sync-failed = Sync did not complete. Check the connection and try again.
+o365-sync-complete = Sync complete.
+o365-sync-frequency-updated = Sync frequency updated.
+o365-sync-setting-not-applied = This setting is not available for this service.
+
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements

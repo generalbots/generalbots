@@ -118,7 +118,7 @@ test("all locale catalogs keep the guide and geometry keys", function () {
 });
 
 test("new modules stay inside the 450-line and no-CDN budgets", function () {
-  [GEOMETRY, GUIDES, PROPERTIES, NODES].forEach(function (file) {
+  [GEOMETRY, HIERARCHY, GUIDES, PROPERTIES, NODES].forEach(function (file) {
     var source = read(file);
     check(lines(source) <= 450, path.basename(file) + " exceeds 450 lines");
     check(!/^[ \t]*(?:const|let)\s/m.test(source) || path.basename(file) === "designer-inline-nodes.js",

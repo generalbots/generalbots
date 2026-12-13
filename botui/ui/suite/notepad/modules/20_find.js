@@ -87,16 +87,6 @@
       return found;
     }
 
-    function lineAt(value, index) {
-      var line = 1;
-      var at = 0;
-      while (at < index) {
-        if (value.charAt(at) === "\n") line += 1;
-        at += 1;
-      }
-      return line;
-    }
-
     function excerpt(value, start, end) {
       var text = value.slice(start, end).replace(/\r?\n/g, " \u21b5 ");
       if (text.length > 120) text = text.slice(0, 119) + "\u2026";
@@ -239,12 +229,19 @@
     function renderReview(hits, replacement) {
       if (!reviewList) return;
       reviewList.textContent = "";
+      var value = state.review.value;
+      var lineNumber = 1;
+      var cursor = 0;
       hits.slice(0, 50).forEach(function (hit) {
+        while (cursor < hit.start) {
+          if (value.charAt(cursor) === "\n") lineNumber += 1;
+          cursor += 1;
+        }
         var row = document.createElement("li");
         row.className = "gb-notepad-review-row";
         var line = document.createElement("span");
         line.className = "gb-notepad-review-line";
-        line.textContent = "#" + lineAt(state.review.value, hit.start);
+        line.textContent = "#" + lineNumber;
         var diff = document.createElement("span");
         diff.className = "gb-notepad-review-diff";
         diff.textContent = excerpt(state.review.value, hit.start, hit.end) +

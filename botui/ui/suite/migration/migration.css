@@ -305,3 +305,20 @@
 
 .gb-mig-card-head span { font-size: var(--id-text-xs); color: var(--id-muted); }
 
+
+/* #3545 — change summary and unresolved mapping rows. */
+[data-map-summary][data-state="blocked"] {
+  border-color: var(--id-danger-line);
+  background: var(--id-danger-soft);
+  color: var(--id-danger-text);
+}
+
+[data-map-summary][data-state="stale"] {
+  border-color: var(--id-warn);
+  background: var(--id-warn-soft);
+  color: var(--id-warn-text);
+}
+
+.gb-mig-map-row.is-unresolved {
+  box-shadow: inset 3px 0 0 var(--id-warn);
+}

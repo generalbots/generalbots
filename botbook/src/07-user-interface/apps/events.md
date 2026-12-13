@@ -9,7 +9,9 @@ stream: the 22 document, slide and sheet events the suite publishes, a
 dead-letter ledger for deliveries that failed and a native automation that
 reacts to `sheets.exported` without polling. It is not a calendar: it has no
 appointments or reminders. Only administrator accounts see it in the launcher
-(#3436); the API stays at `/api/events/*`.
+(#3436); the API stays at `/api/events/*`. The unfiltered stream is the
+administrative inspector and requires an administrator identity; filtered
+subscriptions keep the live contract used by the automation.
 
 ## The event contract
 
@@ -44,6 +46,11 @@ keeps the selected event in view. Selecting an event never replays it — the
 inspector shows the replay scope and requires an explicit **Replay this
 delivery** action.
 
+Opening the inspector does not start with a blank timeline: the unfiltered
+socket begins with the most recent 300 native envelopes and then continues
+live. A filtered subscription starts at the tail, so the automation keeps its
+current event for the next publish.
+
 The native path uses the process-local dispatcher, so an automation does not
 need an HTTP callback or a polling loop. Replaying a dead letter is keyed by
 the same idempotency value the original delivery carried, which is what keeps a
@@ -58,8 +65,11 @@ The app calls `GET /api/events/dead-letters`, `POST /api/events/replay` and
 
 ## Opening it
 
-Events is a **preview** application. Turn on the **Preview** switch in the left
-sidebar, then open **Events** from the app menu.
+Events is an **administrator** application. Sign in with an administrator
+account; the launcher lists **Event stream (Admin)** and opens it without a
+Preview-mode step. A consumer account does not receive a launcher tile, and the
+unfiltered stream answers `403 admin_required` instead of exposing the
+administrative timeline.
 
 ## Limits
 

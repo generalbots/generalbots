@@ -194,9 +194,7 @@ fn first_sync_for(provider: &str, job: Option<&JobFacts>) -> FirstSync {
         "not_started"
     };
     let unresolved = job.failed.max(0);
-    let can_retry = !job.dry_run
-        && matches!(state, "partial" | "failed")
-        && job.id != Uuid::nil();
+    let can_retry = !job.dry_run && matches!(state, "partial" | "failed") && !job.id.is_nil();
     FirstSync {
         state: state.to_string(),
         supported,

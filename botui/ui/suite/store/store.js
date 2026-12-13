@@ -191,7 +191,8 @@
         catalog = (data.apps || [])
           // #3555 — internal/admin stay deep-link only, never installable.
           .filter(function (a, index, all) {
-            if (!a || !a.id || all.indexOf(a) !== index || a.discoverable === false) return false;
+            if (!a || !a.id || all.findIndex(function (b) { return b && b.id === a.id; }) !== index ||
+                a.discoverable === false) return false;
             if (a.internal === true || a.launcher_visibility === "internal" ||
                 a.admin === true || a.launcher_visibility === "admin") return false;
             return a.enabled !== false || a.preview === true || a.installed === true;

@@ -49,7 +49,7 @@
       button.type = "button";
       button.className = "events-btn";
       button.style.marginLeft = "8px";
-      button.textContent = contract.tr("action-retry", "Try again");
+      setButton(button, "refresh", contract.tr("action-retry", "Try again"));
       button.addEventListener("click", retryHandler);
       td.appendChild(button);
     }
@@ -62,7 +62,10 @@
     if (!tbody) return;
     tbody.textContent = "";
     var button = document.getElementById("events-replay-btn");
-    if (button) button.disabled = state !== "ready";
+    if (button) {
+      button.disabled = state !== "ready";
+      setButton(button, "repeat", contract.tr("events-replay-button", "Replay dead letter"));
+    }
 
     if (state === "loading") {
       stateRow(contract.tr("events-state-loading", "Loading dead letters…"));

@@ -1730,6 +1730,25 @@ o365-setup-title = Helfen Sie mir, diesen Dienst einzurichten
 o365-setup-question = Helfen Sie mir, diesen Dienst einzurichten und seine Berechtigungen zu verstehen.
 o365-setup-context = {service} · {status}
 o365-chat-unavailable = Chat ist hier nicht verfügbar. Öffnen Sie Chat vom Desktop aus für Einrichtungshilfe.
+o365-status-not-connected = Nicht verbunden
+o365-status-not-configured = Auf dieser Bereitstellung nicht konfiguriert
+o365-status-reconnect = Erneute Verbindung erforderlich
+o365-status-not-synced = Von dieser Bereitstellung nicht synchronisiert
+o365-status-unavailable = Nicht verfügbar
+o365-status-unknown = Status nicht verfügbar
+o365-items-count = { $count } Elemente
+o365-services-title = Dienste
+o365-connect-hint = Verbinden Sie das Microsoft-Konto in den Einstellungen, um diesen Dienst zu synchronisieren.
+o365-reconnect-hint = Die Microsoft-Berechtigung ist abgelaufen oder wurde widerrufen. Verbinden Sie das Konto erneut.
+o365-not-configured-hint = Für diese Bereitstellung ist kein Microsoft-OAuth-Client registriert. Wenden Sie sich an einen Administrator.
+o365-sync-error-hint = Die letzte Synchronisierung wurde nicht abgeschlossen. Versuchen Sie es erneut oder verbinden Sie das Konto neu.
+o365-sync-not-supported = Diese Bereitstellung synchronisiert diesen Dienst nicht. Es werden nur hier importierte oder erstellte Einträge angezeigt.
+o365-syncing = Wird synchronisiert…
+o365-sync-failed = Die Synchronisierung wurde nicht abgeschlossen. Prüfen Sie die Verbindung und versuchen Sie es erneut.
+o365-sync-complete = Synchronisierung abgeschlossen.
+o365-sync-frequency-updated = Synchronisierungshäufigkeit aktualisiert.
+o365-sync-setting-not-applied = Diese Einstellung ist für diesen Dienst nicht verfügbar.
+
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements

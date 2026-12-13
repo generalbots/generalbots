@@ -1731,6 +1731,25 @@ o365-setup-title = Ajude-me a configurar este serviço
 o365-setup-question = Ajude-me a configurar este serviço e entender suas permissões.
 o365-setup-context = {service} · {status}
 o365-chat-unavailable = O Chat não está disponível aqui. Abra o Chat na área de trabalho para ajuda na configuração.
+o365-status-not-connected = Não conectado
+o365-status-not-configured = Não configurado nesta instalação
+o365-status-reconnect = Reconexão necessária
+o365-status-not-synced = Não sincronizado por esta instalação
+o365-status-unavailable = Indisponível
+o365-status-unknown = Status indisponível
+o365-items-count = { $count } itens
+o365-services-title = Serviços
+o365-connect-hint = Conecte a conta Microsoft em Configurações para sincronizar este serviço.
+o365-reconnect-hint = A autorização da Microsoft expirou ou foi revogada. Reconecte a conta para retomar a sincronização.
+o365-not-configured-hint = Nenhum cliente OAuth da Microsoft está registrado nesta instalação. Peça a um administrador.
+o365-sync-error-hint = A última sincronização não terminou. Tente novamente ou reconecte a conta.
+o365-sync-not-supported = Esta instalação não sincroniza este serviço. Apenas os itens importados ou criados aqui são exibidos.
+o365-syncing = Sincronizando…
+o365-sync-failed = A sincronização não foi concluída. Verifique a conexão e tente novamente.
+o365-sync-complete = Sincronização concluída.
+o365-sync-frequency-updated = Frequência de sincronização atualizada.
+o365-sync-setting-not-applied = Esta configuração não está disponível para este serviço.
+
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements

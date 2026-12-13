@@ -1730,6 +1730,25 @@ o365-setup-title = 帮我设置此服务
 o365-setup-question = 帮我设置此服务并了解其权限。
 o365-setup-context = {service} · {status}
 o365-chat-unavailable = 此处无法使用聊天。请从桌面打开聊天获取设置帮助。
+o365-status-not-connected = 未连接
+o365-status-not-configured = 此部署未配置
+o365-status-reconnect = 需要重新连接
+o365-status-not-synced = 此部署未同步
+o365-status-unavailable = 不可用
+o365-status-unknown = 状态不可用
+o365-items-count = { $count } 个项目
+o365-services-title = 服务
+o365-connect-hint = 在设置中连接 Microsoft 账户以同步此服务。
+o365-reconnect-hint = Microsoft 授权已过期或被撤销。请重新连接账户。
+o365-not-configured-hint = 此部署未注册 Microsoft OAuth 客户端。请联系管理员。
+o365-sync-error-hint = 上次同步未完成。请重试或重新连接账户。
+o365-sync-not-supported = 此部署不同步此服务。仅显示在此导入或创建的记录。
+o365-syncing = 正在同步…
+o365-sync-failed = 同步未完成。请检查连接并重试。
+o365-sync-complete = 同步完成。
+o365-sync-frequency-updated = 同步频率已更新。
+o365-sync-setting-not-applied = 此服务不支持此设置。
+
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements

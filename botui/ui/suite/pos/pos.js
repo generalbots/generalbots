@@ -169,9 +169,11 @@ const PosApp = {
         grid.setAttribute('role', 'status');
         grid.setAttribute('aria-live', 'polite');
         if (!products.length) {
-            const empty = this.state.products.length
-                ? this.t('pos-empty-filter', 'No products match this search or category.')
-                : this.t('pos-empty-setup', 'No products are configured for this branch. Add products before selling.');
+            const empty = this.state.catalogState === 'error'
+                ? this.t('pos-empty-error', 'The catalog could not be loaded.')
+                : this.state.products.length
+                    ? this.t('pos-empty-filter', 'No products match this search or category.')
+                    : this.t('pos-empty-setup', 'No products are configured for this branch. Add products before selling.');
             grid.innerHTML = '<div class="loading-row">' + this.esc(empty) + '</div>';
             return;
         }

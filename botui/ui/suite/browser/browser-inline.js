@@ -5,6 +5,8 @@
         document.currentScript.closest('[id^="window-body-"]')) || document;
     var winId = root.id ? root.id.replace("window-body-", "") : ("browser-" + Date.now());
     var API_BASE = "/api/browser";
+    var MAX_TABS = 10;
+    var LOAD_TIMEOUT_MS = 20000;
     var registry = window.__GBBrowserRegistry || (window.__GBBrowserRegistry = {
         instances: {},
         active: null
@@ -12,18 +14,27 @@
     var state = {
         pages: [],
         activePage: 0,
-        loading: false,
-        abort: null,
         contextLabel: null,
-        contextDetail: ""
+        contextDetail: "",
+        contextKind: "view",
+        contextControl: null,
+        contextEmbedKind: null,
+        assistHandle: null,
+        disposers: []
     };
+    var tabs = null;
 
     function q(id) {
         return root === document ? document.getElementById(id) : root.querySelector("#" + id);
     }
 
-    function t(key, fallback) {
-        return window.gbT ? window.gbT(key, fallback) : fallback;
+    function t(key, fallback, params) {
+        var text = window.gbT ? window.gbT(key, fallback, params) : fallback;
+        text = text == null ? "" : String(text);
+        Object.keys(params || {}).forEach(function (name) {
+            text = text.split("{" + name + "}").replaceAll("{" + name + "}", String(params[name]));
+        });
+        return text;
     }
 
     function activePage() {
@@ -63,26 +74,15 @@
     }
 
     function setBrowserStatus(text, status, extra) {
+        var page = activePage();
+        if (page) {
+            page.statusText = text;
+            page.statusState = status || "ready";
+        }
         if (!statusText) return;
         statusText.textContent = text;
         statusText.dataset.state = status || "ready";
         publishStatus(status || "ready", text, extra);
-    }
-
-    function setLoading(loading) {
-        state.loading = !!loading;
-        if (loadingIndicator) loadingIndicator.style.display = loading ? "inline" : "none";
-        var button = q("btn-refresh");
-        if (button) {
-            button.classList.toggle("is-stop", loading);
-            button.textContent = loading ? "\u25a0" : "\u21bb";
-            button.setAttribute("aria-label", loading ? t("browser-stop", "Stop loading") : t("action-refresh", "Refresh"));
-            button.setAttribute("title", loading ? t("browser-stop", "Stop loading") : t("action-refresh", "Refresh"));
-        }
-        var viewport = q("browser-viewport");
-        if (viewport) viewport.setAttribute("aria-busy", loading ? "true" : "false");
-        if (loading) setBrowserStatus(t("browser-loading", "Loading…"), "loading");
-        else if (statusText && statusText.dataset.state === "loading") setBrowserStatus(t("status-ready", "Ready"), "ready");
     }
 
     function setSecurityInfo(url) {
@@ -114,67 +114,157 @@
         return div.innerHTML;
     }
 
+    function titleFromUrl(url) {
+        try {
+            var a = document.createElement("a");
+            a.href = url;
+            var tail = (a.pathname || "").split("/").filter(Boolean).pop();
+            return tail || a.hostname || t("browser-project-preview", "Project preview");
+        } catch (error) {
+            return t("browser-project-preview", "Project preview");
+        }
+    }
+
     function createPageContent(index) {
         var host = q("browser-viewport");
         var page = document.createElement("div");
         page.className = "browser-page" + (index === state.activePage ? " active" : "");
         page.dataset.page = index;
         page.innerHTML = '<iframe class="browser-canvas" sandbox="allow-same-origin allow-scripts allow-forms allow-popups" src="about:blank" title="' +
-            t("browser-page-frame", "Embedded page") + '"></iframe>';
+            sanitizeHtml(t("browser-page-frame", "Embedded page")) + '"></iframe>';
         if (host) host.appendChild(page);
         return page;
     }
 
-    /* #3597 — selection and closing are separate buttons: the close control
-     * names its tab and never activates a background tab first. */
-    function tabCloseLabel(index) {
-        return t("browser-close-tab", "Close tab") + " " + (index + 1);
+    function updateTabs() {
+        if (tabs) tabs.updateTabs();
     }
 
     function focusTab(index) {
-        var tab = root.querySelector('.browser-tab-select[data-select="' + index + '"]');
-        if (tab) tab.focus();
+        if (tabs) tabs.focusTab(index);
     }
 
-    function updateTabs() {
-        var tabsBar = q("browser-tabs-bar");
-        if (!tabsBar) return;
-        var html = "";
-        for (var i = 0; i < state.pages.length; i++) {
-            var selected = i === state.activePage;
-            var cls = selected ? " active" : "";
-            var title = state.pages[i].title || t("browser-new-tab", "New Tab");
-            var closeLabel = sanitizeHtml(tabCloseLabel(i));
-            html += '<div class="browser-tab' + cls + '" role="presentation" data-idx="' + i + '">' +
-                '<button type="button" class="browser-tab-select" role="tab" data-select="' + i +
-                '" aria-selected="' + selected + '" tabindex="' + (selected ? 0 : -1) +
-                '" title="' + sanitizeHtml(title) + '">' +
-                '<span class="browser-tab-title">' + sanitizeHtml(title) + "</span></button>" +
-                '<button type="button" class="browser-tab-close" data-close="' + i +
-                '" aria-label="' + closeLabel + '" title="' + closeLabel + '">&times;</button></div>';
+    function syncLoading() {
+        var page = activePage();
+        var loading = !!(page && page.loading);
+        if (loadingIndicator) loadingIndicator.style.display = loading ? "inline" : "none";
+        var button = q("btn-refresh");
+        if (button) {
+            var icon = button.querySelector(".browser-nav-icon");
+            var label = button.querySelector(".browser-nav-text");
+            if (icon) icon.textContent = loading ? "\u25a0" : "\u21bb";
+            if (label) label.textContent = loading ? t("browser-stop", "Stop loading") : t("action-refresh", "Refresh");
+            button.classList.toggle("is-stop", loading);
+            button.setAttribute("aria-label", loading ? t("browser-stop", "Stop loading") : t("action-refresh", "Refresh"));
+            button.setAttribute("title", loading ? t("browser-stop", "Stop loading") : t("action-refresh", "Refresh"));
         }
-        if (state.pages.length < 10) {
-            html += '<button type="button" class="browser-tab-add" data-add="1" aria-label="' +
-                sanitizeHtml(t("browser-new-tab", "New Tab")) + '">+</button>';
+        var viewport = q("browser-viewport");
+        if (viewport) viewport.setAttribute("aria-busy", loading ? "true" : "false");
+        if (!statusText) return;
+        if (loading) {
+            statusText.textContent = t("browser-loading", "Loading…");
+            statusText.dataset.state = "loading";
+            publishStatus("loading", statusText.textContent);
+        } else {
+            var text = (page && page.statusText) || t("status-ready", "Ready");
+            var status = (page && page.statusState) || "ready";
+            statusText.textContent = text;
+            statusText.dataset.state = status;
+            publishStatus(status, text);
         }
-        tabsBar.innerHTML = html;
     }
 
-    function ensureIframe(host) {
-        var iframe = host ? host.querySelector("iframe.browser-canvas") : null;
-        if (!iframe && host) {
-            iframe = document.createElement("iframe");
-            iframe.className = "browser-canvas";
-            iframe.setAttribute("sandbox", "allow-same-origin allow-scripts allow-forms allow-popups");
-            iframe.src = "about:blank";
-            iframe.title = t("browser-page-frame", "Embedded page");
-            host.innerHTML = "";
-            host.appendChild(iframe);
-        }
-        return iframe;
+    function setPageLoading(page, loading) {
+        if (!page) return;
+        page.loading = !!loading;
+        if (page === activePage()) syncLoading();
     }
 
-    function notice(host, kind, message, targetUrl) {
+    function setPageStatus(page, text, status) {
+        if (!page) return;
+        page.statusText = text;
+        page.statusState = status || "ready";
+        if (page === activePage() && statusText) {
+            statusText.textContent = text;
+            statusText.dataset.state = status || "ready";
+            publishStatus(status || "ready", text);
+        }
+    }
+
+    function setPageInfo(page, text) {
+        if (!page) return;
+        page.info = text || "";
+        if (page === activePage() && pageInfo) pageInfo.textContent = page.info;
+    }
+
+    function renderActivePage(page) {
+        if (!page) return;
+        if (urlInput) urlInput.value = page.url || "";
+        setSecurityInfo(page.url);
+        if (pageInfo) pageInfo.textContent = page.info || page.title || "";
+        if (statusText) {
+            statusText.textContent = page.statusText || t("status-ready", "Ready");
+            statusText.dataset.state = page.statusState || "ready";
+        }
+        publishStatus(page.statusState || "ready", page.statusText || t("status-ready", "Ready"));
+        syncLoading();
+        defaultContext();
+    }
+
+    function errorCategory(kind) {
+        var key = "browser-error-" + (kind || "unavailable");
+        return t(key, kind || "unavailable");
+    }
+
+    function errorStatus(kind) {
+        if (kind === "blocked") return t("browser-load-blocked", "Page blocked");
+        if (kind === "restricted") return t("browser-load-restricted", "Sign-in required");
+        if (kind === "empty") return t("browser-load-empty", "Nothing to display");
+        if (kind === "unsupported") return t("browser-load-unsupported", "Cannot show this file");
+        return t("browser-load-failed", "Page unavailable");
+    }
+
+    function errorTitle(kind) {
+        if (kind === "empty") return t("browser-embed-empty-title", "Nothing to display");
+        if (kind === "restricted") return t("browser-embed-restricted-title", "Sign in to show this page");
+        if (kind === "unavailable") return t("browser-embed-unavailable-title", "This page is unavailable");
+        if (kind === "unsupported") return t("browser-embed-unsupported-title", "This file cannot be shown here");
+        return t("browser-embed-blocked-title", "This page cannot be shown inside the Browser");
+    }
+
+    function errorBody(kind) {
+        if (kind === "empty") return t("browser-embed-empty-body", "The page returned no content.");
+        if (kind === "restricted") return t("browser-embed-restricted-body", "This page needs a signed-in session. Nothing opened automatically.");
+        if (kind === "unavailable") return t("browser-embed-unavailable-body", "The page could not be loaded. Nothing opened automatically.");
+        if (kind === "unsupported") return t("browser-embed-unsupported-body", "The Browser shows web pages. Open this file in a new tab to use its own viewer.");
+        return t("browser-embed-blocked-body", "The site refused to be embedded. Loading has stopped; nothing opened automatically.");
+    }
+
+    function setContext(label, detail, kind, controlId, embedKind) {
+        state.contextLabel = label || t("browser-navigation", "Browser navigation");
+        state.contextDetail = detail || "";
+        state.contextKind = kind || "view";
+        state.contextControl = controlId || null;
+        state.contextEmbedKind = embedKind || null;
+        if (state.assistHandle && typeof state.assistHandle.setContext === "function") {
+            state.assistHandle.setContext(state.contextLabel);
+        }
+    }
+
+    function defaultContext() {
+        setContext(t("browser-navigation", "Browser navigation"), "view: browser", "view");
+    }
+
+    function setErrorContext(kind) {
+        setContext(t("browser-error-context", "Error: {category}", { category: errorCategory(kind) }),
+            "category: " + (kind || "unavailable"), "error", null, kind || "unavailable");
+    }
+
+    function externalOpenAllowed(url) {
+        return !!url && /^https?:\/\//i.test(url) && typeof window.open === "function";
+    }
+
+    function notice(host, kind, message, targetUrl, page) {
         if (!host) return;
         var box = host.querySelector(".browser-embed-notice");
         if (!box) {
@@ -185,25 +275,62 @@
             host.appendChild(box);
         }
         box.dataset.kind = kind || "blocked";
-        box.innerHTML = "";
+        box.textContent = "";
         var title = document.createElement("strong");
         title.className = "browser-embed-notice-title";
-        title.textContent = kind === "empty" ? t("browser-embed-empty-title", "Nothing to display") :
-            t("browser-embed-blocked-title", "This page cannot be shown inside the Browser");
+        title.textContent = errorTitle(kind);
         var body = document.createElement("p");
         body.className = "browser-embed-notice-body";
-        body.textContent = message || t("browser-embed-blocked-body", "The site refused to be embedded. Loading has stopped; nothing opened automatically.");
+        body.textContent = errorBody(kind);
         box.appendChild(title);
         box.appendChild(body);
-        if (targetUrl) {
-            var open = document.createElement("button");
-            open.type = "button";
-            open.className = "browser-embed-open";
-            open.textContent = t("browser-open-external", "Open in a new tab");
-            open.addEventListener("click", function () {
+        if (message) {
+            var detail = document.createElement("p");
+            detail.className = "browser-embed-notice-detail";
+            detail.textContent = message;
+            box.appendChild(detail);
+        }
+        var guidance = document.createElement("p");
+        guidance.className = "browser-embed-guidance";
+        guidance.textContent = t("browser-embed-guidance", "Choose an action below. Nothing opens unless you choose it.");
+        box.appendChild(guidance);
+        var actions = document.createElement("div");
+        actions.className = "browser-embed-actions";
+        function addAction(label, className, handler) {
+            var button = document.createElement("button");
+            button.type = "button";
+            button.className = className;
+            button.textContent = label;
+            button.addEventListener("click", handler);
+            actions.appendChild(button);
+        }
+        if (kind !== "empty" && page && page.url) {
+            addAction(t("browser-retry", "Try again"), "browser-embed-secondary", function () {
+                navigateTo(page.url, true, page);
+            });
+        }
+        if (externalOpenAllowed(targetUrl)) {
+            addAction(t("browser-open-external", "Open in a new tab"), "browser-embed-open", function () {
                 window.open(targetUrl, "_blank", "noopener,noreferrer");
             });
-            box.appendChild(open);
+        }
+        if (typeof api.openAssist === "function") {
+            addAction(t("browser-embed-ask", "Explain this"), "browser-embed-secondary", function () {
+                setErrorContext(kind);
+                api.openAssist();
+            });
+        }
+        addAction(t("browser-embed-dismiss", "Dismiss"), "browser-embed-secondary", function () {
+            clearNotice(host);
+            var active = activePage();
+            if (active) {
+                setPageStatus(active, active.statusText || t("status-ready", "Ready"), active.statusState || "ready");
+            }
+        });
+        box.appendChild(actions);
+        if (page === activePage()) {
+            box.setAttribute("tabindex", "-1");
+            try { box.focus({ preventScroll: true }); } catch (error) { void error; }
         }
     }
 
@@ -212,14 +339,29 @@
         if (box) box.remove();
     }
 
+    function showEmbedFailure(host, kind, message, url, page) {
+        if (!host) return;
+        page = page || activePage();
+        var index = state.pages.indexOf(page);
+        var iframe = ensureIframe(host);
+        if (iframe) { iframe.removeAttribute("srcdoc"); iframe.removeAttribute("src"); }
+        page.embedKind = kind || "unavailable";
+        page.info = t("browser-embed-stopped", "Loading stopped");
+        setPageLoading(page, false);
+        setPageStatus(page, errorStatus(kind), kind === "empty" ? "warn" : "error");
+        setPageInfo(page, page.info);
+        setErrorContext(page.embedKind);
+        notice(host, page.embedKind, message, url, page);
+        state.contextDetail = "category: " + page.embedKind + (index >= 0 ? "" : "");
+    }
+
     function syncHistory() {
         var page = activePage();
         if (!page) return;
-        page.historyIndex = page.historyIndex;
         var back = q("btn-back");
         var forward = q("btn-forward");
-        if (back) back.disabled = page.historyIndex <= 0;
-        if (forward) forward.disabled = page.historyIndex >= page.history.length - 1;
+        if (back) back.disabled = (page.historyIndex || -1) <= 0;
+        if (forward) forward.disabled = (page.historyIndex || -1) >= page.history.length - 1;
     }
 
     function resolveAccessToken() {
@@ -235,45 +377,91 @@
         return token ? { Authorization: "Bearer " + token } : {};
     }
 
-    function navigateSameOrigin(url) {
-        var host = pageEl(state.activePage);
+    function ensureIframe(host) {
+        var iframe = host ? host.querySelector("iframe.browser-canvas") : null;
+        if (!iframe && host) {
+            iframe = document.createElement("iframe");
+            iframe.className = "browser-canvas";
+            iframe.setAttribute("sandbox", "allow-same-origin allow-scripts allow-forms allow-popups");
+            iframe.src = "about:blank";
+            iframe.title = t("browser-page-frame", "Embedded page");
+            host.textContent = "";
+            host.appendChild(iframe);
+        }
+        return iframe;
+    }
+
+    function cancelPage(page) {
+        if (!page) return;
+        page.loadToken = (page.loadToken || 0) + 1;
+        if (page.timer) { clearTimeout(page.timer); page.timer = null; }
+        if (page.abort) {
+            try { page.abort.abort(); } catch (error) { window.gbLogError && window.gbLogError(error, "browser.cancel"); }
+            page.abort = null;
+        }
+    }
+
+    function navigateSameOrigin(url, page) {
+        var index = state.pages.indexOf(page);
+        var host = pageEl(index);
         var iframe = ensureIframe(host);
-        if (!iframe) return false;
+        if (!host || !iframe) return false;
         clearNotice(host);
-        setLoading(true);
+        cancelPage(page);
+        var token = page.loadToken;
+        page.url = url;
+        page.title = titleFromUrl(url);
+        page.info = t("browser-loading", "Loading…");
+        setPageLoading(page, true);
+        setPageInfo(page, page.info);
+        updateTabs();
+        if (page === activePage()) {
+            if (urlInput) urlInput.value = url;
+            setSecurityInfo(url);
+        }
         iframe.onload = function () {
+            if (page.loadToken !== token) return;
             iframe.onload = null;
-            setLoading(false);
-            setBrowserStatus(t("browser-done", "Done"), "ready");
+            iframe.onerror = null;
+            if (page.timer) { clearTimeout(page.timer); page.timer = null; }
+            page.embedKind = null;
+            setPageLoading(page, false);
+            setPageStatus(page, t("browser-done", "Done"), "ready");
+            setPageInfo(page, page.title);
+            updateTabs();
         };
         iframe.onerror = function () {
-            iframe.onerror = null;
-            showEmbedFailure(host, "blocked", t("browser-embed-failed", "The page did not load."), url);
+            if (page.loadToken !== token) return;
+            showEmbedFailure(host, "unavailable", t("browser-embed-failed", "The page did not load."), url, page);
         };
+        page.timer = setTimeout(function () {
+            if (page.loadToken !== token) return;
+            showEmbedFailure(host, "unavailable", t("browser-load-timeout", "The page did not respond. Loading has stopped."), url, page);
+        }, LOAD_TIMEOUT_MS);
         iframe.removeAttribute("srcdoc");
         iframe.src = url;
-        var page = activePage();
-        if (page) {
-            page.title = url.split("/").pop() || t("browser-project-preview", "Project preview");
-            page.url = url;
-        }
-        updateTabs();
-        if (pageInfo) pageInfo.textContent = activePage().title;
         return true;
     }
 
-    async function navigateTo(url, skipHistory) {
-        if (!url) return;
-        if (!isUrl(url)) url = "https://www.google.com/search?q=" + encodeURIComponent(url);
-        var page = activePage();
+    async function navigateTo(url, skipHistory, targetPage) {
+        url = String(url || "").trim();
+        var page = targetPage || activePage();
         if (!page) return;
+        if (!url) {
+            if (page === activePage()) setBrowserStatus(t("browser-nothing-to-load", "Enter an address to open."), "warn");
+            return;
+        }
+        if (!isUrl(url)) url = "https://www.google.com/search?q=" + encodeURIComponent(url);
         if (!skipHistory) {
-            page.history = page.history.slice(0, (page.historyIndex || 0) + 1);
+            page.history = page.history.slice(0, (page.historyIndex || -1) + 1);
             page.history.push(url);
             page.historyIndex = page.history.length - 1;
         }
         page.url = url;
-        syncHistory();
+        if (page === activePage()) {
+            syncHistory();
+            if (urlInput) urlInput.value = url;
+        }
         try {
             var target = new URL(url, window.location.href);
             var sameOrigin = target.origin === window.location.origin;
@@ -281,90 +469,133 @@
             var isWorkspace = sameOrigin && /^\/api\/vibe\/projects\/[^\/]+\/serve\//.test(target.pathname);
             var isPreview = sameOrigin && /^\/api\/vibe\/projects\/[^\/]+\/vm-preview/.test(target.pathname);
             if (isSuite || isWorkspace || isPreview) {
-                navigateSameOrigin(target.href);
+                navigateSameOrigin(target.href, page);
                 return;
             }
-            await fetchViaProxy(url);
+            await fetchViaProxy(url, page);
         } catch (error) {
-            failNavigation(error);
+            failNavigation(error, page);
         }
     }
 
-    function failNavigation(error) {
-        var host = pageEl(state.activePage);
+    function failNavigation(error, page) {
+        page = page || activePage();
+        var host = pageEl(state.pages.indexOf(page));
         var message = error && error.message ? error.message : t("browser-embed-failed", "The page did not load.");
-        showEmbedFailure(host, "blocked", message, activePage() ? activePage().url : "");
-        state.contextLabel = t("browser-error-embedding", "Embedding restriction");
-        state.contextDetail = "category: blocked";
+        showEmbedFailure(host, "blocked", message, page ? page.url : "", page);
     }
 
-    function showEmbedFailure(host, kind, message, url) {
-        if (!host) return;
-        var iframe = ensureIframe(host);
-        if (iframe) iframe.removeAttribute("src");
-        notice(host, kind, message, url);
-        setLoading(false);
-        setBrowserStatus(kind === "blocked" ? t("browser-load-blocked", "Page blocked") : t("browser-load-failed", "Page unavailable"), "error");
-        if (pageInfo) pageInfo.textContent = t("browser-embed-stopped", "Loading stopped");
+    function proxyErrorKind(status) {
+        if (status === 401 || status === 403) return "restricted";
+        if (status === 400) return "blocked";
+        return "unavailable";
     }
 
-    async function fetchViaProxy(url) {
-        var host = pageEl(state.activePage);
-        var requestPage = state.activePage;
-        if (state.abort) state.abort.abort();
-        state.abort = typeof AbortController === "function" ? new AbortController() : null;
+    function embedKindFor(contentType) {
+        var ct = String(contentType || "").toLowerCase();
+        if (ct.indexOf("html") !== -1) return "html";
+        if (/^text\//.test(ct) || ct.indexOf("json") !== -1 || ct.indexOf("xml") !== -1) return "text";
+        return "unsupported";
+    }
+
+    function plainTextDocument(content) {
+        return '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
+            '<style>html,body{margin:0}body{padding:16px;color:#1f2328;background:#fff;font:14px/1.5 system-ui,sans-serif}' +
+            'pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}</style><pre>' +
+            sanitizeHtml(content) + "</pre>";
+    }
+
+    async function readErrorDetail(response) {
         try {
-            setLoading(true);
+            var data = await response.json();
+            if (data && typeof data.message === "string") return data.message;
+        } catch (error) {
+            void error;
+        }
+        return "";
+    }
+
+    async function fetchViaProxy(url, page) {
+        var host = pageEl(state.pages.indexOf(page));
+        if (!host) return;
+        cancelPage(page);
+        var token = page.loadToken;
+        var controller = typeof AbortController === "function" ? new AbortController() : null;
+        page.abort = controller;
+        clearNotice(host);
+        setPageLoading(page, true);
+        setPageInfo(page, t("browser-loading", "Loading…"));
+        if (page === activePage()) {
             setSecurityInfo(url);
             if (urlInput) urlInput.value = url;
-            clearNotice(host);
-            var resp = await fetch(API_BASE + "/proxy?url=" + encodeURIComponent(url), {
+        }
+        try {
+            var response = await fetch(API_BASE + "/proxy?url=" + encodeURIComponent(url), {
                 headers: authHeaders(),
-                signal: state.abort ? state.abort.signal : undefined
+                signal: controller ? controller.signal : undefined
             });
-            if (!resp.ok) {
-                throw new Error(resp.status === 401 ? t("browser-auth-required", "Sign in to load this page") : t("browser-http-error", "The page returned an error") + " (" + resp.status + ")");
-            }
-            var data = await resp.json();
-            if (state.activePage !== requestPage) return;
-            var page = activePage();
-            var targetHost = pageEl(requestPage);
-            var iframe = ensureIframe(targetHost);
-            var content = data.content || data.html || "";
-            if (!content.trim()) {
-                showEmbedFailure(targetHost, "empty", t("browser-embed-empty-body", "The page returned no content."), url);
+            if (page.loadToken !== token) return;
+            if (!response.ok) {
+                var detail = await readErrorDetail(response);
+                var kind = proxyErrorKind(response.status);
+                var message = kind === "restricted" ? t("browser-auth-required", "Sign in to load this page") :
+                    t("browser-http-error", "The page returned an error") + " (" + response.status + ")" +
+                    (detail ? " · " + detail : "");
+                showEmbedFailure(host, kind, message, url, page);
                 return;
             }
-            if (iframe) iframe.srcdoc = content;
-            if (page) {
-                page.title = data.title || url;
-                page.url = url;
+            var data = await response.json();
+            if (page.loadToken !== token) return;
+            if (state.pages.indexOf(page) === -1) return;
+            var targetStatus = Number(data.status || 0);
+            if (targetStatus >= 400) {
+                showEmbedFailure(host, "unavailable",
+                    t("browser-http-status", "The page returned HTTP {status}.", { status: targetStatus }), url, page);
+                return;
+            }
+            var content = String(data.content == null ? "" : data.content);
+            var embedKind = data.embed_kind || embedKindFor(data.content_type);
+            if (embedKind === "unsupported") {
+                showEmbedFailure(host, "unsupported", "", url, page);
+                return;
+            }
+            if (!content.trim()) {
+                showEmbedFailure(host, "empty", t("browser-embed-empty-body", "The page returned no content."), url, page);
+                return;
+            }
+            var iframe = ensureIframe(host);
+            if (iframe) iframe.srcdoc = embedKind === "text" ? plainTextDocument(content) : content;
+            page.embedKind = null;
+            page.title = String(data.title || titleFromUrl(url));
+            page.url = String(data.url || url);
+            page.info = page.title;
+            setPageLoading(page, false);
+            setPageStatus(page, t("browser-done", "Done"), "ready");
+            setPageInfo(page, page.title);
+            if (page === activePage()) {
+                if (urlInput) urlInput.value = page.url;
+                setSecurityInfo(page.url);
             }
             updateTabs();
-            if (pageInfo) pageInfo.textContent = data.title || url;
-            setBrowserStatus(t("browser-done", "Done"), "ready");
-            state.contextLabel = t("browser-loaded-page", "Loaded page");
-            state.contextDetail = "";
+            defaultContext();
         } catch (error) {
+            if (page.loadToken !== token) return;
             if (error && error.name === "AbortError") {
-                setLoading(false);
-                setBrowserStatus(t("browser-stopped", "Loading stopped"), "ready");
+                setPageLoading(page, false);
+                setPageStatus(page, t("browser-stopped", "Loading stopped"), "ready");
                 return;
             }
-            showEmbedFailure(host, "blocked", error && error.message, url);
-            state.contextLabel = t("browser-error-embedding", "Embedding restriction");
-            state.contextDetail = "category: blocked";
+            showEmbedFailure(host, "unavailable", error && error.message, url, page);
         } finally {
-            state.abort = null;
-            setLoading(false);
+            if (page.abort === controller) page.abort = null;
         }
     }
 
     function goBack() {
         var page = activePage();
-        if (!page || page.historyIndex <= 0) return;
+        if (!page || (page.historyIndex || -1) <= 0) return;
         page.historyIndex -= 1;
-        navigateTo(page.history[page.historyIndex], true);
+        navigateTo(page.history[page.historyIndex], true, page);
         syncHistory();
     }
 
@@ -372,97 +603,89 @@
         var page = activePage();
         if (!page || page.historyIndex >= page.history.length - 1) return;
         page.historyIndex += 1;
-        navigateTo(page.history[page.historyIndex], true);
+        navigateTo(page.history[page.historyIndex], true, page);
         syncHistory();
     }
 
     function reload() {
-        if (state.loading) {
+        var page = activePage();
+        if (!page) return;
+        if (page.loading) {
             stop();
             return;
         }
-        var page = activePage();
-        if (!page || !page.url) return;
-        navigateTo(page.url);
+        if (!page.url) {
+            setBrowserStatus(t("browser-nothing-to-reload", "Nothing to reload yet."), "warn");
+            return;
+        }
+        navigateTo(page.url, true, page);
     }
 
     function stop() {
-        if (state.abort) {
-            try { state.abort.abort(); } catch (error) { window.gbLogError && window.gbLogError(error, "browser.stop"); }
-        }
-        setLoading(false);
-        setBrowserStatus(t("browser-stopped", "Loading stopped"), "ready");
+        var page = activePage();
+        if (!page) return;
+        cancelPage(page);
+        setPageLoading(page, false);
+        setPageStatus(page, t("browser-stopped", "Loading stopped"), "ready");
+        setPageInfo(page, page.info || page.title || "");
     }
 
     function goHome() {
         var page = activePage();
         var host = pageEl(state.activePage);
+        if (!page || !host) return;
+        cancelPage(page);
         var iframe = ensureIframe(host);
         if (iframe) { iframe.removeAttribute("srcdoc"); iframe.src = "about:blank"; }
         clearNotice(host);
-        if (page) { page.url = ""; page.title = t("browser-new-tab", "New Tab"); page.historyIndex = -1; }
+        page.url = "";
+        page.title = t("browser-new-tab", "New Tab");
+        page.info = "";
+        page.historyIndex = -1;
+        page.embedKind = null;
         if (urlInput) urlInput.value = "";
         setSecurityInfo("");
+        setPageLoading(page, false);
+        setPageStatus(page, t("status-ready", "Ready"), "ready");
+        setPageInfo(page, "");
         updateTabs();
-        setLoading(false);
-        setBrowserStatus(t("status-ready", "Ready"), "ready");
+        defaultContext();
+    }
+
+    function isOwned() {
+        if (registry.active === api) return true;
+        return !!(document.activeElement && root.contains && root.contains(document.activeElement));
+    }
+
+    function disposePage(page) {
+        if (!page) return;
+        cancelPage(page);
+        if (page.pageEl && page.pageEl.remove) page.pageEl.remove();
     }
 
     var api = {
+        root: root,
         go: navigateTo,
-        stop: stop,
         back: goBack,
         forward: goForward,
         reload: reload,
+        stop: stop,
         navigateSearch: function () {
             var input = q("browser-search");
             var value = input ? input.value.trim() : "";
             if (value) navigateTo(value);
         },
-        addTab: function () {
-            if (state.pages.length >= 10) return;
-            var index = state.pages.length;
-            var host = createPageContent(index);
-            state.pages.push({ title: t("browser-new-tab", "New Tab"), url: "", pageEl: host, history: [], historyIndex: -1 });
-            api.switchTab(index, { focus: true });
+        focusAddress: function () {
+            if (!urlInput) return;
+            urlInput.focus();
+            try { urlInput.select(); } catch (error) { void error; }
         },
-        closeTab: function (index) {
-            if (state.pages.length <= 1) return;
-            if (index < 0 || index >= state.pages.length) return;
-            var page = state.pages[index];
-            if (page && page.pageEl) page.pageEl.remove();
-            state.pages.splice(index, 1);
-            // Closing a background tab must not select the next tab in its
-            // place; only the active index shifts when the tab was before it.
-            if (index < state.activePage) state.activePage -= 1;
-            if (state.activePage >= state.pages.length) state.activePage = state.pages.length - 1;
-            if (state.activePage < 0) state.activePage = 0;
-            state.pages.forEach(function (item, i) {
-                if (item.pageEl) item.pageEl.dataset.page = i;
-            });
-            api.switchTab(state.activePage);
-            // Focus follows the tab nearest the closed position, never the
-            // removed close control and never the new-tab action while a tab
-            // survives.
-            focusTab(Math.min(index, state.pages.length - 1));
-        },
-        switchTab: function (index, options) {
-            if (index < 0 || index >= state.pages.length) return;
-            var current = pageEl(state.activePage);
-            if (current) current.classList.remove("active");
-            state.activePage = index;
-            var host = pageEl(index);
-            if (host) host.classList.add("active");
-            var page = activePage();
-            if (page) {
-                if (urlInput) urlInput.value = page.url || "";
-                setSecurityInfo(page.url);
-                state.contextLabel = t("browser-navigation", "Browser navigation");
-            }
-            syncHistory();
-            updateTabs();
-            if (options && options.focus) focusTab(index);
-        },
+        addTab: function () { if (tabs) tabs.addTab(); },
+        closeTab: function (index) { if (tabs) tabs.closeTab(index); },
+        switchTab: function (index, options) { if (tabs) tabs.switchTab(index, options); },
+        tabCount: function () { return state.pages.length; },
+        activeTab: function () { return state.activePage; },
+        isLoading: function () { var page = activePage(); return !!(page && page.loading); },
         screenshot: function () {
             if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
                 setBrowserStatus(t("browser-screenshot-unsupported", "Screenshots are not supported here"), "warn");
@@ -477,7 +700,9 @@
                     var canvas = document.createElement("canvas");
                     canvas.width = video.videoWidth;
                     canvas.height = video.videoHeight;
-                    canvas.getContext("2d").drawImage(video, 0, 0);
+                    var context = canvas.getContext("2d");
+                    if (!context) { track.stop(); setBrowserStatus(t("browser-screenshot-unsupported", "Screenshots are not supported here"), "warn"); return; }
+                    context.drawImage(video, 0, 0);
                     track.stop();
                     var link = document.createElement("a");
                     link.href = canvas.toDataURL("image/png");
@@ -502,157 +727,88 @@
             try { window.localStorage.setItem(key, JSON.stringify(list)); } catch (error) { window.gbLogError && window.gbLogError(error, "browser.bookmark"); }
             setBrowserStatus(t("browser-bookmarked", "Bookmarked") + " " + url, "success");
         },
-        root: root,
-        setActive: function () { registry.active = api; }
+        setActive: function () { registry.active = api; },
+        isOwned: isOwned,
+        setControlContext: function (id, label) {
+            setContext(t("browser-control-context", "Control: {control}", { control: label }), "control: " + id, "control", id);
+        },
+        setViewContext: defaultContext,
+        assistContext: function () { return state.contextLabel || t("browser-navigation", "Browser navigation"); },
+        openAssist: function () {},
+        clearNotice: function () { var page = activePage(); if (page) clearNotice(pageEl(state.activePage)); },
+        recheckAssist: function () {
+            if (!root.isConnected) return { allowed: false, message: t("browser-context-unavailable", "That control or error is no longer on screen. Choose it again.") };
+            if (state.contextKind === "control") {
+                var control = state.contextControl ? q(state.contextControl) : null;
+                if (!control || !control.isConnected) {
+                    return { allowed: false, message: t("browser-context-unavailable", "That control or error is no longer on screen. Choose it again.") };
+                }
+            }
+            if (state.contextKind === "error") {
+                var page = activePage();
+                if (!page || page.embedKind !== state.contextEmbedKind) {
+                    return { allowed: false, message: t("browser-context-unavailable", "That control or error is no longer on screen. Choose it again.") };
+                }
+            }
+            return { allowed: true };
+        },
+        onDispose: function (callback) { if (typeof callback === "function") state.disposers.push(callback); }
     };
+
+    state.pages.push({
+        title: t("browser-new-tab", "New Tab"), url: "", pageEl: pageEl(0), history: [], historyIndex: -1,
+        loading: false, statusText: t("status-ready", "Ready"), statusState: "ready", info: "", embedKind: null,
+        abort: null, timer: null, loadToken: 0
+    });
+
+    tabs = window.GBBrowserTabs ? window.GBBrowserTabs.create({
+        root: root,
+        state: state,
+        q: q,
+        t: t,
+        activePage: activePage,
+        pageEl: pageEl,
+        createPageContent: createPageContent,
+        cancelPage: cancelPage,
+        onActivated: renderActivePage,
+        tabLimit: function () {
+            setBrowserStatus(t("browser-tab-limit", "You can keep up to {count} tabs open.", { count: MAX_TABS }), "warn");
+        },
+        lastTab: function () {
+            setBrowserStatus(t("browser-last-tab", "The last tab stays open. Open another tab first."), "warn");
+        }
+    }) : null;
+
+    updateTabs();
+    defaultContext();
+    syncLoading();
+    setBrowserStatus(t("status-ready", "Ready"), "ready");
+
+    function onRootActivate() { registry.active = api; }
+    root.addEventListener("pointerdown", onRootActivate, true);
+    root.addEventListener("focusin", onRootActivate, true);
+    root.__gbBrowserApi = api;
 
     if (registry.instances[winId] && registry.instances[winId] !== api) {
         registry.instances[winId].dispose();
     }
     registry.instances[winId] = api;
     registry.active = api;
+
     if (!window.GBBrowser || !window.GBBrowser.__dispatcher) {
         window.GBBrowser = {
             __dispatcher: true,
             resolve: function () { return registry.active || api; }
         };
-        ["go", "stop", "back", "forward", "reload", "navigateSearch", "addTab", "closeTab", "switchTab", "screenshot", "bookmark", "setActive"].forEach(function (name) {
+        ["go", "stop", "back", "forward", "reload", "navigateSearch", "addTab", "closeTab", "switchTab",
+            "screenshot", "bookmark", "setActive", "focusAddress", "openAssist", "setControlContext",
+            "tabCount", "activeTab", "isLoading", "isOwned", "recheckAssist"].forEach(function (name) {
             window.GBBrowser[name] = function () {
                 var target = window.GBBrowser.resolve();
+                if (!target || typeof target[name] !== "function") return undefined;
                 return target[name].apply(target, arguments);
             };
         });
-    }
-
-    function onRootActivate() { registry.active = api; }
-    root.addEventListener("pointerdown", onRootActivate, true);
-    root.addEventListener("focusin", onRootActivate, true);
-
-    var tabsBar = q("browser-tabs-bar");
-    if (tabsBar) {
-        tabsBar.addEventListener("click", function (event) {
-            var close = event.target.closest("[data-close]");
-            if (close) {
-                event.preventDefault();
-                event.stopPropagation();
-                api.closeTab(parseInt(close.getAttribute("data-close"), 10));
-                return;
-            }
-            var add = event.target.closest("[data-add]");
-            if (add) { api.addTab(); return; }
-            var select = event.target.closest(".browser-tab-select");
-            if (select) api.switchTab(parseInt(select.getAttribute("data-select"), 10), { focus: true });
-        });
-        tabsBar.addEventListener("keydown", function (event) {
-            var select = event.target.closest(".browser-tab-select");
-            if (!select) return;
-            var index = parseInt(select.getAttribute("data-select"), 10);
-            var next = null;
-            if (event.key === "ArrowRight") next = Math.min(state.pages.length - 1, index + 1);
-            else if (event.key === "ArrowLeft") next = Math.max(0, index - 1);
-            else if (event.key === "Home") next = 0;
-            else if (event.key === "End") next = state.pages.length - 1;
-            if (next === null) return;
-            event.preventDefault();
-            api.switchTab(next, { focus: true });
-        });
-    }
-
-    if (urlInput) {
-        urlInput.addEventListener("keydown", function (event) {
-            if (event.key === "Enter") {
-                event.preventDefault();
-                navigateTo(urlInput.value.trim());
-            }
-        });
-    }
-    var go = q("btn-go");
-    if (go) go.addEventListener("click", function () { navigateTo(urlInput ? urlInput.value.trim() : ""); });
-    var back = q("btn-back");
-    if (back) back.addEventListener("click", goBack);
-    var forward = q("btn-forward");
-    if (forward) forward.addEventListener("click", goForward);
-    var refresh = q("btn-refresh");
-    if (refresh) refresh.addEventListener("click", reload);
-    var home = q("btn-home");
-    if (home) home.addEventListener("click", goHome);
-    var screenshot = q("btn-screenshot");
-    if (screenshot) screenshot.addEventListener("click", function () { api.screenshot(); });
-    var bookmark = q("btn-bookmark");
-    if (bookmark) bookmark.addEventListener("click", function () { api.bookmark(); });
-
-    ["btn-back", "btn-forward", "btn-refresh", "btn-home", "btn-go"].forEach(function (id) {
-        var button = q(id);
-        if (!button) return;
-        button.addEventListener("focus", function () {
-            state.contextLabel = t("browser-navigation", "Browser navigation");
-            state.contextDetail = "control: " + (button.getAttribute("aria-label") || id);
-        });
-    });
-
-    state.pages.push({ title: t("browser-new-tab", "New Tab"), url: "", pageEl: pageEl(0), history: [], historyIndex: -1 });
-    updateTabs();
-    setBrowserStatus(t("status-ready", "Ready"), "ready");
-
-    if (window.GBStatus && typeof window.GBStatus.registerHelp === "function") {
-        [
-            ["btn-back", t("browser-help-back", "Go back in this window")],
-            ["btn-forward", t("browser-help-forward", "Go forward in this window")],
-            ["btn-refresh", t("browser-help-reload", "Reload or stop the current page")],
-            ["btn-home", t("browser-help-home", "Return to the start page")],
-            ["browser-url", t("browser-help-url", "Enter a URL or search the web")],
-            ["btn-go", t("browser-help-go", "Open the address in this window")]
-        ].forEach(function (item) {
-            var element = q(item[0]);
-            if (element) window.GBStatus.registerHelp(element, item[1]);
-        });
-    }
-
-    function chatConfig(question) {
-        var config = {
-            id: "browser-" + winId,
-            entity: { type: "app", id: "browser-ui", name: "Browser navigation" },
-            question: question || t("browser-chat-controls-q", "Explain the Back, Forward and Reload controls and their keyboard shortcuts."),
-            recheck: function () { return { allowed: true }; }
-        };
-        Object.defineProperty(config, "context", {
-            get: function () {
-                var label = state.contextLabel || t("browser-navigation", "Browser navigation");
-                return label + (state.contextDetail ? " · " + state.contextDetail : "");
-            }
-        });
-        return config;
-    }
-
-    function openChat(question) {
-        if (!window.GBEntityChat || !window.GBEntityChat.mount) return;
-        state.chatHandle = window.GBEntityChat.mount(chatConfig(question));
-    }
-
-    function mountChat() {
-        if (!window.GBEntityChat || !window.GBEntityChat.mount) return;
-        var host = q("browser-chat-mount");
-        if (!host || host.__gbChatBound) return;
-        host.__gbChatBound = true;
-        host.innerHTML = "";
-        var button = document.createElement("button");
-        button.type = "button";
-        button.className = "browser-nav-btn browser-chat-btn";
-        button.innerHTML = '<span aria-hidden="true">\u2728</span>';
-        button.setAttribute("aria-label", t("entity-chat-open", "Open in Chat"));
-        button.title = t("entity-chat-open", "Open in Chat");
-        button.addEventListener("click", function () {
-            var isError = state.contextDetail.indexOf("blocked") !== -1;
-            openChat(isError ? t("browser-chat-error-q", "Explain this embedding error and what I can do next, without sending the address or page text.") : undefined);
-        });
-        host.appendChild(button);
-        state.openChat = openChat;
-    }
-
-    function deepLinkUrl() {
-        var params = window.__gbAppParams__ || {};
-        if (params.url) return String(params.url);
-        try { return new URLSearchParams(window.location.search).get("url") || ""; } catch (error) { return ""; }
     }
 
     document.addEventListener("gb:deep-link", function (event) {
@@ -665,10 +821,20 @@
     api.dispose = function () {
         root.removeEventListener("pointerdown", onRootActivate, true);
         root.removeEventListener("focusin", onRootActivate, true);
+        state.pages.forEach(disposePage);
+        state.disposers.forEach(function (callback) {
+            try { callback(); } catch (error) { window.gbLogError && window.gbLogError(error, "browser.dispose"); }
+        });
+        state.disposers = [];
         if (registry.instances[winId] === api) delete registry.instances[winId];
     };
 
     var startUrl = deepLinkUrl();
     if (startUrl) navigateTo(startUrl);
-    mountChat();
+
+    function deepLinkUrl() {
+        var params = window.__gbAppParams__ || {};
+        if (params.url) return String(params.url);
+        try { return new URLSearchParams(window.location.search).get("url") || ""; } catch (error) { return ""; }
+    }
 })();

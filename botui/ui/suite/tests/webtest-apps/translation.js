@@ -345,7 +345,7 @@ h.test("[TRANSLATION] a strategy choice explains itself in words, never a model 
 h.test("[TRANSLATION] the stream and export actions are wired", function () {
   var sandbox = loadAll();
   var actions = sandbox.GBTranslation.actions;
-  ["translate", "exportCsv", "exportText", "approve", "restore", "saveSegment"].forEach(function (name) {
+  ["translate", "exportCsv", "exportText", "approve", "restore", "saveSegment", "resolveGlossary"].forEach(function (name) {
     h.assert(typeof actions[name] === "function", name + " is not wired");
   });
 });
