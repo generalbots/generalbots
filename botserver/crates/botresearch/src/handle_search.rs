@@ -372,3 +372,48 @@ pub async fn handle_trending_tags<S: ResearchState>(
 
     Html(html)
 }
+
+#[cfg(test)]
+mod sources_oob_tests {
+    use super::*;
+
+    fn doc(id: &str, file_path: &str, collection: &str) -> KbDocumentRow {
+        KbDocumentRow {
+            id: id.to_string(),
+            file_path: file_path.to_string(),
+            collection_name: collection.to_string(),
+            metadata: None,
+        }
+    }
+
+    #[test]
+    fn search_response_populates_the_sources_list_out_of_band() {
+        let html = sources_oob(&[doc("doc-1", "/kb/report.md", "Product Docs")]);
+        assert!(html.contains(r#"id="sources-list""#));
+        assert!(html.contains(r#"hx-swap-oob="innerHTML""#));
+        assert!(html.contains(r#"class="source-detail-card""#));
+        assert!(html.contains(r#"data-source="1""#));
+        assert!(html.contains(r#"data-id="doc-1""#));
+        assert!(html.contains("report.md"));
+    }
+
+    #[test]
+    fn empty_search_renders_the_sources_empty_state() {
+        let html = sources_oob(&[]);
+        assert!(html.contains(r#"class="sources-empty""#));
+        assert!(html.contains("No sources"));
+        assert!(!html.contains("source-detail-card"));
+    }
+
+    #[test]
+    fn source_fields_are_html_escaped() {
+        let html = sources_oob(&[doc(
+            "id\" data-id=\"x",
+            "/kb/<script>alert(1)</script>.md",
+            "col&<>\"'",
+        )]);
+        assert!(!html.contains("<script>"));
+        assert!(html.contains("&lt;script&gt;"));
+        assert!(html.contains("&amp;"));
+    }
+}

@@ -399,6 +399,14 @@
 
 /* #3474 — Audience beside the message: eligibility is recalculated from the
    server segment evaluator whenever the list changes. */
+.campaigns-status {
+    min-height: 1.2em;
+    margin: 0 24px 6px;
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+.campaigns-status.is-error { color: var(--id-danger-text); }
+
 #campaign-form {
     display: grid;
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);

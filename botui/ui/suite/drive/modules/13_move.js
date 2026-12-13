@@ -295,9 +295,24 @@ function openMovePicker(paths) {
 
     card.querySelector(".drive-move-close").addEventListener("click", close);
     card.querySelector("[data-move-cancel]").addEventListener("click", close);
+    card.addEventListener("click", function (event) {
+        if (event.target === card) close();
+    });
+    card.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") {
+            event.preventDefault();
+            close();
+        }
+    });
     input.addEventListener("input", function () {
         clearTimeout(timer);
         timer = setTimeout(refreshPreview, 300);
+    });
+    input.addEventListener("keydown", function (event) {
+        if (event.key === "Enter" && !confirm.disabled) {
+            event.preventDefault();
+            confirm.click();
+        }
     });
     confirm.addEventListener("click", async function () {
         if (!stage || stage.error || DriveMove.busy) return;

@@ -192,6 +192,25 @@
             <div class="sources-actions">
                 <button
                     class="btn-icon-sm"
+                    id="view-all-sources"
+                    type="button"
+                    title="View All Sources"
+                    data-i18n-title="research-view-all-sources"
+                    aria-label="View All Sources"
+                    data-i18n-aria-label="research-view-all-sources"
+                    aria-controls="sources-list"
+                    aria-expanded="false">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <line x1="8" y1="6" x2="21" y2="6"></line>
+                        <line x1="8" y1="12" x2="21" y2="12"></line>
+                        <line x1="8" y1="18" x2="21" y2="18"></line>
+                        <line x1="3" y1="6" x2="3.01" y2="6"></line>
+                        <line x1="3" y1="12" x2="3.01" y2="12"></line>
+                        <line x1="3" y1="18" x2="3.01" y2="18"></line>
+                    </svg>
+                </button>
+                <button
+                    class="btn-icon-sm"
                     id="research-return"
                     type="button"
                     title="Return to reading"
@@ -252,7 +271,7 @@
             <div id="research-pinned-chat" hidden></div>
         </div>
         <div class="sources-list" id="sources-list">
-            <div class="sources-empty">Run a search to see its sources</div>
+            <div class="sources-empty" data-i18n="research-sources-empty-initial">Run a search to see its sources</div>
         </div>
     </aside>
 </div>
@@ -346,16 +365,6 @@
             </div>
         </div>
 
-        <!-- Sources Preview -->
-        <div class="sources-preview">
-            <div class="sources-preview-header">
-                <h4 data-i18n="research-sources">Sources</h4>
-                <button class="btn-text" id="view-all-sources" data-i18n="research-view-all-sources">View all</button>
-            </div>
-            <div class="sources-preview-list" id="sources-preview">
-                <!-- Top sources shown here -->
-            </div>
-        </div>
     </div>
 </template>
 

@@ -68,6 +68,7 @@ fn submit_selector(run: &XrmFormFillRun) -> Option<String> {
 
 fn plan_json(run: &XrmFormFillRun, fields: Vec<Value>) -> Value {
     let decision = policy::submit_decision(&run.status, &missing_facts(run), requires_human(run));
+    let requires_confirmation = decision.requires_confirmation;
     let steps: Vec<Value> = fields
         .iter()
         .map(|field| {
@@ -85,7 +86,7 @@ fn plan_json(run: &XrmFormFillRun, fields: Vec<Value>) -> Value {
         "fields": fields,
         "steps": steps,
         "auto_submit": policy::auto_submit_enabled(),
-        "requires_confirmation": decision.requires_confirmation,
+        "requires_confirmation": requires_confirmation,
         "submit": decision,
         "submit_selector": submit_selector(run),
     })

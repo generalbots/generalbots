@@ -33,11 +33,11 @@ request/response fields are invented here.
 
 ## Counts
 
-- method/path pairs parsed from route literals: **3010**
+- method/path pairs parsed from route literals: **3016**
 - catalog entries: **864**
-- merged routes: **3066**
+- merged routes: **3072**
 - catalog-only (no route literal found): **56**
-- route-only (no catalog summary): **2202**
+- route-only (no catalog summary): **2208**
 - families: **205**
 - `.nest(` calls (mount prefixes, unresolved): **14**
 
@@ -76,7 +76,7 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `directory` | 40 | [api-directory](./api-directory.md) |
 | `docs` | 73 | [api-docs](./api-docs.md) |
 | `editor` | 9 | [api-editor](./api-editor.md) |
-| `email` | 61 | [api-email](./api-email.md) |
+| `email` | 63 | [api-email](./api-email.md) |
 | `erp` | 20 | [api-erp](./api-erp.md) |
 | `events` | 11 | [api-events](./api-events.md) |
 | `external-drives` | 37 | [api-external-drives](./api-external-drives.md) |
@@ -134,5 +134,5 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `video` | 48 | [api-video](./api-video.md) |
 | `workspaces` | 11 | [api-workspaces](./api-workspaces.md) |
 | `ws` | 11 | [api-ws](./api-ws.md) |
-| `xrm` | 190 | [api-xrm](./api-xrm.md) |
+| `xrm` | 194 | [api-xrm](./api-xrm.md) |
 | `misc (7 routes or fewer, grouped)` | 305 | [api-misc](./api-misc.md), [api-misc-2](./api-misc-2.md), [api-misc-3](./api-misc-3.md) |

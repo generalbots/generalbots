@@ -1015,6 +1015,65 @@ struct InviteRow {
     token_hash: String,
 }
 
+/// Give a live meeting room (`meeting_rooms`) the persistent conversation
+/// space the invite store and the room-admin panel are built on (#3351).
+///
+/// Idempotent: rooms created from the Meet shell have no conversation row, so
+/// the first invite creates one with the owner membership; an existing row is
+/// left untouched. The room is private and invite-only because meeting links
+/// are shared deliberately, not listed for discovery.
+pub async fn ensure_room_conversation(
+    pool: &DbPool,
+    conversation_id: Uuid,
+    name: &str,
+    owner_id: Uuid,
+) -> Result<(), ConversationError> {
+    let bot_id = crate::conversation_store::resolve_effective_bot_id(pool, Uuid::nil());
+    if bot_id.is_nil() {
+        // `meet_conversations.bot_id` is a foreign key; without a default bot
+        // there is no tenant to attach the room to.
+        return Err(ConversationError::Internal);
+    }
+    let display_name = match name.trim() {
+        "" => "Meeting".to_string(),
+        trimmed => trimmed.chars().take(255).collect(),
+    };
+    let slug = format!(
+        "{}-{}",
+        slugify(&display_name),
+        conversation_id.simple().to_string().chars().take(8).collect::<String>()
+    );
+    let owner = (!owner_id.is_nil()).then_some(owner_id);
+    let mut conn = pool.get().map_err(db_error)?;
+    sql_query(
+        "INSERT INTO meet_conversations
+            (id, bot_id, name, slug, conversation_type, is_private, visibility,
+             join_policy, default_channel, owner_id, created_by, org_id, branch_id)
+         VALUES ($1, $2, $3, $4, 'group', TRUE, 'private', 'invite', 'general',
+             $5, $5, (SELECT org_id FROM bots WHERE id = $2),
+             (SELECT branch_id FROM bots WHERE id = $2))
+         ON CONFLICT (id) DO NOTHING",
+    )
+    .bind::<DieselUuid, _>(conversation_id)
+    .bind::<DieselUuid, _>(bot_id)
+    .bind::<Text, _>(&display_name)
+    .bind::<Text, _>(&slug)
+    .bind::<Nullable<DieselUuid>, _>(owner)
+    .execute(&mut conn)
+    .map_err(db_error)?;
+    if let Some(owner_id) = owner {
+        sql_query(
+            "INSERT INTO meet_conversation_members (conversation_id, user_id, role)
+             VALUES ($1, $2, 'owner') ON CONFLICT (conversation_id, user_id) DO NOTHING",
+        )
+        .bind::<DieselUuid, _>(conversation_id)
+        .bind::<DieselUuid, _>(owner_id)
+        .execute(&mut conn)
+        .map_err(db_error)?;
+    }
+    Ok(())
+}
+
 pub async fn create_invite(
     pool: &DbPool,
     conversation_id: Uuid,

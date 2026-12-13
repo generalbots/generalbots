@@ -434,6 +434,9 @@
   function bindDropTargets(root) {
     Array.prototype.slice.call(root.querySelectorAll(".nav-item[data-folder], .nav-row[data-folder]")).forEach(function (target) {
       if (target.dataset.mailDropBound) return;
+      // A custom folder renders a row wrapper plus its button; only the
+      // wrapper owns the drop so one drop cannot run two moves.
+      if (target.classList.contains("nav-item") && target.closest(".nav-row")) return;
       target.dataset.mailDropBound = "1";
       var folder = target.getAttribute("data-folder");
       target.addEventListener("dragover", function (event) {

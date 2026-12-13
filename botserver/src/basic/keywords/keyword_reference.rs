@@ -56,7 +56,6 @@ const SIGNATURES: &[(&str, &str)] = &[
     ("PUT", r#"response = PUT "url", data"#),
     ("PATCH", r#"response = PATCH "url", data"#),
     ("DELETE HTTP", r#"DELETE HTTP "url""#),
-    ("WEBHOOK", r#"WEBHOOK "url""#),
     ("SEND MAIL", r#"SEND MAIL "to@x.com", "subject", "body", "attachments""#),
     ("SEND SMS", r#"SEND SMS "+5511999999999", "text""#),
     ("SEND TO", r#"SEND TO "target", "text""#),
@@ -73,7 +72,6 @@ const SIGNATURES: &[(&str, &str)] = &[
     ("CLEAR TOOLS", "CLEAR TOOLS"),
     ("USE KB", r#"USE KB "knowledge_base""#),
     ("CLEAR KB", "CLEAR KB"),
-    ("USE WEBSITE", r#"USE WEBSITE "url""#),
     ("ADD SUGGESTION", r#"ADD SUGGESTION "reply the user can tap""#),
     ("CLEAR SUGGESTIONS", "CLEAR SUGGESTIONS"),
     ("DESCRIBE IMAGE", r#"text = DESCRIBE IMAGE "inbox/x.jpg""#),
@@ -105,8 +103,9 @@ pub fn signature_of(keyword: &str) -> Option<&'static str> {
 }
 
 /// The generator reference: the closed catalog with the calling convention of
-/// every keyword that has one. Names without a signature are still listed — the
-/// model may use them only in the form documented by the runtime help.
+/// every keyword that has one. A name without a signature has no proven form,
+/// so the model must not emit it; compiler directives are listed separately as
+/// file-level declarations, never as executable statements.
 pub fn basic_keyword_reference() -> String {
     let mut out = String::from("## BASIC reference\n\n### Keywords with signatures (use exactly this form)\n");
     for (_, signature) in SIGNATURES {

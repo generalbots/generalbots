@@ -2,7 +2,7 @@
 
 # API / xrm
 
-190 routes in the `xrm` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+194 routes in the `xrm` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -130,8 +130,12 @@ Base URL: `http://localhost:8080` — see
 | DELETE | `/api/xrm/lists/:param` | schema not modeled | no | `botserver/crates/botmarketing/src/routes.rs` |
 | GET | `/api/xrm/lists/:param` | registered in crates/botmarketing/src/routes.rs | yes | `botserver/crates/botmarketing/src/routes.rs` |
 | PUT | `/api/xrm/lists/:param` | schema not modeled | no | `botserver/crates/botmarketing/src/routes.rs` |
+| GET | `/api/xrm/lists/:param/members` | schema not modeled | no | `botserver/crates/botmarketing/src/routes.rs` |
+| POST | `/api/xrm/lists/:param/members` | schema not modeled | no | `botserver/crates/botmarketing/src/routes.rs` |
+| DELETE | `/api/xrm/lists/:param/members/:param` | schema not modeled | no | `botserver/crates/botmarketing/src/routes.rs` |
 | POST | `/api/xrm/lists/:param/preview` | schema not modeled | no | `botserver/crates/botmarketing/src/routes.rs` |
 | POST | `/api/xrm/lists/:param/refresh` | registered in crates/botmarketing/src/routes.rs | yes | `botserver/crates/botmarketing/src/routes.rs` |
+| GET | `/api/xrm/lists/contacts/search` | schema not modeled | no | `botserver/crates/botmarketing/src/routes.rs` |
 | GET | `/api/xrm/lists/segment/fields` | schema not modeled | no | `botserver/crates/botmarketing/src/routes.rs` |
 | GET | `/api/xrm/metrics/aggregate` | registered in crates/botmarketing/src/routes.rs | yes | `botserver/crates/botmarketing/src/routes.rs` |
 | GET | `/api/xrm/metrics/campaign/:param` | registered in crates/botmarketing/src/routes.rs | yes | `botserver/crates/botmarketing/src/routes.rs` |

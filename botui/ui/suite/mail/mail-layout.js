@@ -86,6 +86,7 @@
     '        <button type="button" id="mail-density-toggle" class="icon-btn" data-i18n-title="mail-density-comfortable" data-i18n-aria-label="mail-density-comfortable" title="Comfortable" aria-expanded="false">&#9776;</button>',
     '        <button type="button" id="mail-reader-toggle" class="icon-btn" data-i18n-title="mail-reading-pane-hide" data-i18n-aria-label="mail-reading-pane-hide" title="Hide reading pane" aria-expanded="true">&#9681;</button>',
     '        <button type="button" class="icon-btn" onclick="refreshMailList()" data-i18n-title="mail-refresh" data-i18n-aria-label="mail-refresh" title="Refresh">&#8635;</button>',
+    '        <button type="button" class="icon-btn" onclick="document.getElementById(\'mail-shortcuts-modal\').showModal()" data-i18n-title="mail-shortcuts-title" data-i18n-aria-label="mail-shortcuts-title" title="Keyboard shortcuts">?</button>',
     '      </div>',
     '    </div>',
     '    <div id="search-filters" class="search-filters" hidden>',

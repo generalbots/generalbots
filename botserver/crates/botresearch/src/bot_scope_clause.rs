@@ -100,7 +100,17 @@ pub async fn handle_source_counts<S: ResearchState>(
         .map(|r| r.n)
         .unwrap_or(0);
 
-        (total, 0i64)
+        // Web sources are the documents that carry a URL in their metadata;
+        // the pane's "Documents" count is everything else.
+        let web: i64 = diesel::sql_query(format!(
+            "SELECT COUNT(*) AS n FROM kb_documents WHERE ((metadata ? 'url') OR (metadata ? 'source_url') OR (metadata ? 'href')){}",
+            scope
+        ))
+        .get_result::<SourceCountRow>(&mut db_conn)
+        .map(|r| r.n)
+        .unwrap_or(0);
+
+        (total, web)
     })
     .await
     .unwrap_or((0, 0));

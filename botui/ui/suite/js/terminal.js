@@ -171,9 +171,13 @@
         this.addTab();
         return;
       }
+      if (index < this.active) this.active -= 1;
       if (this.active >= this.tabs.length) this.active = this.tabs.length - 1;
+      if (this.active < 0) this.active = 0;
       this.tabs.forEach(function (item, i) { item.pane.dataset.pane = String(i); });
       this.switchTab(this.active);
+      var next = this.tabsEl && (this.tabsEl.querySelector('.botcoder-term-tab[data-tab="' + this.active + '"]') || this.tabsEl.querySelector(".botcoder-term-tab-add"));
+      if (next && typeof next.focus === "function") next.focus();
     },
 
     connect: function (tab) {
@@ -216,8 +220,8 @@
         close.type = "button";
         close.className = "botcoder-term-tab-close";
         close.textContent = "\u00d7";
-        close.setAttribute("aria-label", t("terminal-close-tab", "Close tab"));
-        close.setAttribute("data-i18n-aria-label", "terminal-close-tab");
+        close.setAttribute("aria-label", t("terminal-end-session", "End session and close tab"));
+        close.setAttribute("data-i18n-aria-label", "terminal-end-session");
         close.addEventListener("click", function (event) {
           event.stopPropagation();
           self.closeTab(index);

@@ -158,7 +158,7 @@ pub(super) async fn handle_ticket_detail(
         String::new()
     } else {
         format!(
-            "<button type=\"button\" class=\"btn btn-secondary\" data-gb-send-email data-to=\"{email}\" data-app=\"tickets\" data-entity=\"ticket\" data-record-id=\"{id}\" data-record-label=\"{label}\" data-i18n-title=\"contacts-action-send-email\" data-i18n-aria-label=\"contacts-action-send-email\"><span data-i18n=\"contacts-action-send-email\">Send email</span></button>",
+            "<button type=\"button\" class=\"btn btn-secondary\" data-gb-send-email data-to=\"{email}\" data-app=\"tickets\" data-entity=\"ticket\" data-record-id=\"{id}\" data-record-label=\"{label}\" data-i18n-title=\"contacts-action-send-email\" data-i18n-aria-label=\"contacts-action-send-email\"><span data-i18n=\"contacts-action-send-email\"></span></button>",
             email = html_escape(requester_email),
             id = ticket.id,
             label = html_escape(&format!("{}: {}", ticket.ticket_number, ticket.subject)),

@@ -22,14 +22,16 @@ links the product to a goal.
 |---|---|
 | Quantity +/− | increments or decrements while stock allows |
 | Remove | drops the line |
-| Totals | subtotal, a fixed **10% tax** and the total, all computed in the browser |
+| Totals | subtotal, the configured **tax rate** and the total, all computed in the browser |
+| Tax rate | editable percentage (default 0), remembered in the browser for the next session |
 | Payment method | **Cash**, **Card** or **Pix** |
 | Confirm Order | `POST /api/pos/orders` with `items[]`, `subtotal`, `tax`, `total`, `payment_method` |
 | Clear Cart | empties the cart without posting |
 
 After a successful post the cart is cleared, the product list is reloaded and a
-toast confirms the order. A failed post leaves the cart intact and shows the
-error.
+toast confirms the order. A post with no response keeps the cart and asks the
+server whether the sale exists before allowing another charge, so a lost reply
+cannot create a second order.
 
 ## What it does not do
 

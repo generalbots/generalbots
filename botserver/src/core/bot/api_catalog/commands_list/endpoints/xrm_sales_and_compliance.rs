@@ -310,6 +310,52 @@ pub(super) static XRM_SALES_AND_COMPLIANCE: &[ApiEndpoint] = &[
             path: "/api/compliance/risks/register",
             summary: "Normalized ISO 27001 risk register with validation defects",
         },
+        // ISO audit, management review, competence and handover (#3590 #3591)
+        ApiEndpoint {
+            method: "GET",
+            path: "/api/compliance/iso/audits",
+            summary: "List internal audits (admin)",
+        },
+        ApiEndpoint {
+            method: "POST",
+            path: "/api/compliance/iso/audits",
+            summary: "Plan an internal audit with an independent auditor (admin)",
+        },
+        ApiEndpoint {
+            method: "POST",
+            path: "/api/compliance/iso/audits/:audit_id/complete",
+            summary: "Complete an internal audit with a conclusion (admin or named auditor)",
+        },
+        ApiEndpoint {
+            method: "GET",
+            path: "/api/compliance/iso/reviews",
+            summary: "List management reviews (admin)",
+        },
+        ApiEndpoint {
+            method: "POST",
+            path: "/api/compliance/iso/reviews",
+            summary: "Schedule a management review with a chair (admin)",
+        },
+        ApiEndpoint {
+            method: "POST",
+            path: "/api/compliance/iso/reviews/:review_id/complete",
+            summary: "Complete a management review with all ISO 9.3 inputs and decisions",
+        },
+        ApiEndpoint {
+            method: "GET",
+            path: "/api/compliance/iso/readiness",
+            summary: "ISO readiness: overdue audits/reviews, open findings and unverified corrective actions (admin)",
+        },
+        ApiEndpoint {
+            method: "GET",
+            path: "/api/compliance/iso/competence/:user_id",
+            summary: "Role-specific security competence from real RBAC roles and training records",
+        },
+        ApiEndpoint {
+            method: "POST",
+            path: "/api/compliance/iso/handover/check",
+            summary: "Check a role handover: both people hold the role, are competent and completed every item",
+        },
         ApiEndpoint {
             method: "POST",
             path: "/api/compliance/controls",

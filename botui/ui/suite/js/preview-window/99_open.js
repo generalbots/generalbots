@@ -18,6 +18,7 @@
   var discoverSiblings = N.discoverSiblings;
   var applyView = N.applyView;
   var setZoom = N.setZoom;
+  var assistRef = null;
 
   function t(key, fallback, params) {
     var text = window.gbT ? window.gbT(key, fallback, params) : fallback;
@@ -229,6 +230,13 @@
     status(t("preview-open-app-unavailable", "No app can open this file; download it instead."), "warn");
   }
 
+  function refreshAssist() {
+    if (!assistRef) return;
+    assistRef.setContext(state.path
+      ? t("preview-context-file", "File: {name}", { name: currentName() })
+      : "");
+  }
+
   function open(conversation, path, files) {
     var list = siblingPaths(files && files.length ? files : discoverSiblings(path));
     if (path && list.indexOf(path) === -1) list.unshift(path);
@@ -248,6 +256,7 @@
     stop();
     setName();
     setZoom(1, true);
+    refreshAssist();
     var body = byId("gbPreviewBody");
     if (!state.conversation || !state.path) {
       status("", "");
@@ -284,8 +293,10 @@
 
   function focusCurrentFile() {
     if (!state.path) return;
-    var selector = '.gb-attachment[data-path="' + String(state.path).replace(/"/g, '\\"') + '"]';
-    var card = document.querySelector(selector);
+    var escaped = window.CSS && typeof window.CSS.escape === "function"
+      ? window.CSS.escape(state.path)
+      : String(state.path).replace(/["\\]/g, "\\$&");
+    var card = document.querySelector('.gb-attachment[data-path="' + escaped + '"]');
     var target = card && (card.querySelector(".gb-attachment-name") || card);
     if (target && typeof target.focus === "function") {
       if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
@@ -348,6 +359,7 @@
     var zoomOut = byId("gbPreviewZoomOut");
     var openApp = byId("gbPreviewOpenApp");
     var assist = mountAssistant();
+    assistRef = assist;
     if (prev) prev.addEventListener("click", function () { navigate(-1); });
     if (next) next.addEventListener("click", function () { navigate(1); });
     if (fit) fit.addEventListener("click", function () { setZoom(1, true); });
@@ -355,13 +367,19 @@
     if (zoomOut) zoomOut.addEventListener("click", function () { setZoom(state.fit ? 0.75 : state.zoom - 0.25, false); });
     if (openApp) openApp.addEventListener("click", openInApp);
     document.addEventListener("keydown", function (event) {
+      var root = byId("gbPreview");
+      var active = document.activeElement;
+      var ownsFocus = root && (root === active || root.contains(active));
       if (event.key === "Escape") {
+        if (!ownsFocus) return;
         event.preventDefault();
         closePreview();
       } else if (event.altKey && event.key === "ArrowLeft") {
+        if (!ownsFocus) return;
         event.preventDefault();
         navigate(-1);
       } else if (event.altKey && event.key === "ArrowRight") {
+        if (!ownsFocus) return;
         event.preventDefault();
         navigate(1);
       }

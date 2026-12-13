@@ -102,26 +102,34 @@ fn render_citations_html(docs: &[KbDocumentRow]) -> String {
 }
 /// SQL and optional bind value for the Sources pane category filter.
 ///
-/// `all` (or an empty category) lists every document in the caller's scope;
-/// any other value filters on the collection name. Kept separate from the
-/// handler so the branch selection is testable without a database (#3350).
+/// `all`, `kb` and `knowledge` list the whole knowledge base in the caller's
+/// scope; `web` lists documents that carry a URL in their metadata; any other
+/// value filters on the collection name. Kept separate from the handler so the
+/// branch selection is testable without a database (#3350).
 pub(super) fn sources_query(category: &str, scope: &str) -> (String, Option<String>) {
-    if category.is_empty() || category.eq_ignore_ascii_case("all") {
-        (
+    let category = category.trim().to_ascii_lowercase();
+    match category.as_str() {
+        "" | "all" | "kb" | "knowledge" => (
             format!(
                 "SELECT id, file_path, collection_name, metadata FROM kb_documents WHERE 1 = 1{} ORDER BY file_path ASC LIMIT 50",
                 scope
             ),
             None,
-        )
-    } else {
-        (
+        ),
+        "web" => (
+            format!(
+                "SELECT id, file_path, collection_name, metadata FROM kb_documents WHERE ((metadata ? 'url') OR (metadata ? 'source_url') OR (metadata ? 'href')){} ORDER BY file_path ASC LIMIT 50",
+                scope
+            ),
+            None,
+        ),
+        _ => (
             format!(
                 "SELECT id, file_path, collection_name, metadata FROM kb_documents WHERE collection_name ILIKE $1{} ORDER BY file_path ASC LIMIT 50",
                 scope
             ),
             Some(format!("%{category}%")),
-        )
+        ),
     }
 }
 
@@ -164,7 +172,9 @@ pub async fn handle_sources<S: ResearchState>(
 
     let mut html = String::from(r#"<div class="sources-list-inner">"#);
     if sources.is_empty() {
-        html.push_str(r#"<div class="sources-empty">No sources</div>"#);
+        html.push_str(
+            r#"<div class="sources-empty" data-i18n="research-sources-empty">No sources</div>"#,
+        );
     } else {
         for (index, doc) in sources.iter().enumerate() {
             html.push_str(&format_source_item(doc, index + 1));
@@ -347,6 +357,26 @@ mod sources_tests {
         let (empty_sql, empty_bind) = sources_query("", "");
         assert!(!empty_sql.contains("collection_name ILIKE"));
         assert!(empty_bind.is_none());
+    }
+
+    #[test]
+    fn knowledge_aliases_list_the_whole_knowledge_base() {
+        for category in ["kb", "Knowledge"] {
+            let (sql, bind) = sources_query(category, " AND bot_id = 'x'");
+            assert!(!sql.contains("collection_name ILIKE"), "{category}");
+            assert!(sql.contains("bot_id = 'x'"), "{category}");
+            assert!(bind.is_none(), "{category}");
+        }
+    }
+
+    #[test]
+    fn the_web_category_lists_documents_that_carry_a_url() {
+        let (sql, bind) = sources_query("Web", " AND bot_id = 'x'");
+        assert!(sql.contains("metadata ? 'url'"));
+        assert!(sql.contains("metadata ? 'source_url'"));
+        assert!(sql.contains("metadata ? 'href'"));
+        assert!(sql.contains("bot_id = 'x'"));
+        assert!(bind.is_none());
     }
 
     #[test]

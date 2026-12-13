@@ -465,8 +465,8 @@
   }
 
   function installGeometry() {
-    var base = updatePropertiesPanel;
-    updatePropertiesPanel = function () {
+    var base = window.updatePropertiesPanel;
+    window.updatePropertiesPanel = function () {
       base();
       var node = S.nodes.get(primary());
       var content = document.getElementById("properties-content");
@@ -596,7 +596,76 @@
     init: init
   };
 
+  function layoutKey() {
+    var input = document.getElementById("current-filename");
+    return "gb.designer.layout." + ((input && input.value) || "untitled");
+  }
+
+  function saveLayout() {
+    var nodes = Array.from(S.nodes.values()).map(function (node) {
+      var box = measure(node);
+      return { type: node.type, x: node.x, y: node.y, w: box.w, h: box.h, locked: !!node.locked };
+    });
+    try {
+      window.localStorage.setItem(layoutKey(), JSON.stringify(nodes));
+    } catch (e) {
+      window.gbLogError && window.gbLogError(e, "designer.saveLayout");
+    }
+  }
+
+  function restoreLayout() {
+    var raw = null;
+    try {
+      raw = window.localStorage.getItem(layoutKey());
+    } catch (e) {
+      raw = null;
+    }
+    if (!raw) return;
+    var saved = null;
+    try {
+      saved = JSON.parse(raw);
+    } catch (e) {
+      return;
+    }
+    if (!Array.isArray(saved)) return;
+    Array.from(S.nodes.values()).forEach(function (node, index) {
+      var item = saved[index];
+      if (!item || item.type !== node.type) return;
+      node.x = Number(item.x) || 0;
+      node.y = Number(item.y) || 0;
+      if (item.w) node.w = Number(item.w);
+      if (item.h) node.h = Number(item.h);
+      node.locked = !!item.locked;
+      var el = nodeEl(node.id);
+      if (el) {
+        el.style.left = node.x + "px";
+        el.style.top = node.y + "px";
+        if (node.w) el.style.width = node.w + "px";
+        if (node.h) el.style.height = node.h + "px";
+      }
+    });
+    updateConnections();
+    renderHierarchy();
+  }
+
   installGeometry();
+  var baseSave = window.saveDesign;
+  if (typeof baseSave === "function") {
+    window.saveDesign = function () {
+      saveLayout();
+      return baseSave.apply(this, arguments);
+    };
+  }
+  var baseParse = window.parseBasicCodeToNodes;
+  if (typeof baseParse === "function") {
+    window.parseBasicCodeToNodes = function () {
+      var result = baseParse.apply(this, arguments);
+      restoreLayout();
+      return result;
+    };
+  }
+  window.selectNode = selectNode;
+  window.startNodeDrag = startNodeDrag;
   var baseInit = window.initDesigner;
   if (typeof baseInit === "function") {
     window.initDesigner = function () {

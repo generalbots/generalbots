@@ -76,12 +76,14 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
             });
 
         document.addEventListener("click", function (e) {
-            if (
-                e.target.id === "view-all-sources" ||
-                e.target.closest("#view-all-sources")
-            ) {
-                sourcesPanel.classList.remove("hidden");
-            }
+            const viewAll = e.target.closest("#view-all-sources");
+            if (!viewAll) return;
+            sourcesPanel.classList.remove("hidden");
+            sourcesPanel.classList.add("is-expanded");
+            viewAll.setAttribute("aria-expanded", "true");
+            htmx.ajax("GET", "/api/ui/research/sources?category=all", {
+                target: "#sources-list",
+            });
         });
 
         document

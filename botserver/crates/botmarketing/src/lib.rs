@@ -13,6 +13,7 @@ pub mod email;
 pub mod email_bulk;
 pub mod ip_router;
 pub mod lists;
+pub mod list_members;
 pub mod metrics;
 pub mod metrics_api;
 pub mod publish;

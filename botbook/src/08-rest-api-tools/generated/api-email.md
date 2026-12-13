@@ -2,7 +2,7 @@
 
 # API / email
 
-61 routes in the `email` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+63 routes in the `email` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -63,6 +63,8 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/email/thread/:param/link` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
 | POST | `/api/email/thread/:param/unlink` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
 | GET | `/api/email/tracking/list` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
+| GET | `/api/email/tracking/notifications` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
+| POST | `/api/email/tracking/notifications` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
 | GET | `/api/email/tracking/pixel/:param` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
 | GET | `/api/email/tracking/preview` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
 | DELETE | `/api/email/tracking/record/:param` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |

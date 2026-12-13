@@ -211,7 +211,7 @@ pub(super) async fn handle_invoices(
                     String::new()
                 } else {
                     format!(
-                        r##"<button type="button" class="btn-sm invoice-email" data-gb-send-email data-to="{email}" data-app="billing" data-entity="invoice" data-record-id="{id}" data-record-label="{label}" data-i18n-title="contacts-action-send-email" data-i18n-aria-label="contacts-action-send-email"><span data-i18n="contacts-action-send-email">Send email</span></button>"##,
+                        r##"<button type="button" class="btn-sm invoice-email" data-gb-send-email data-to="{email}" data-app="billing" data-entity="invoice" data-record-id="{id}" data-record-label="{label}" data-i18n-title="contacts-action-send-email" data-i18n-aria-label="contacts-action-send-email"><span data-i18n="contacts-action-send-email"></span></button>"##,
                         email = html_escape(email_attr),
                         id = id,
                         label = html_escape(&format!("{}: {}", number, customer_name)),

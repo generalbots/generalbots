@@ -58,6 +58,18 @@ fn two_argument_keywords_become_calls() {
         ("SET CONTEXT \"k\", v", "set_context(\"k\", v);"),
         ("SEND TO \"u\", \"m\"", "send_to(\"u\", \"m\");"),
         ("SEND TEAMS MESSAGE \"chat\", \"m\"", "send_teams_message(\"chat\", \"m\");"),
+        (
+            "SEND SMS \"+15551234567\", \"hi\"",
+            "send_sms(\"+15551234567\", \"hi\");",
+        ),
+        (
+            "SEND_SMS \"+15551234567\", \"hi\"",
+            "send_sms(\"+15551234567\", \"hi\");",
+        ),
+        (
+            "SAVE FROM UNSTRUCTURED \"leads\", text",
+            "save_from_unstructured(\"leads\", text);",
+        ),
     ] {
         assert_eq!(convert(&format!("{line}\n")), format!("{call}\n"));
     }

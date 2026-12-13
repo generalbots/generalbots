@@ -72,13 +72,16 @@
 
   function renderPreview(blocked) {
     if (!STATE.preview || STATE.preview.stepId !== blocked.id) return "";
+    var confirmLabel = (blocked.status === "failed" || blocked.status === "error")
+      ? t("action-retry", "Retry")
+      : t("action-approve", "Approve");
     return '<div class="gb-step-preview" role="status" aria-live="polite">' +
       '<p class="gb-step-preview-title">' + esc(t("tasks-step-preview-change", "Preview change")) + "</p>" +
-      '<p class="gb-step-preview-effect">' + esc(t("tasks-step-preview-effect", "This re-runs the task from its current step. Completed steps are kept; the blocked step runs again.")) + "</p>" +
+      '<p class="gb-step-preview-effect">' + esc(t("tasks-step-preview-effect", "This re-runs the task. Completed steps keep their status; the blocked step runs again.")) + "</p>" +
       '<p class="gb-step-preview-hint">' + esc(t("tasks-step-targeted-unsupported", "A single-step retry is not available for this task.")) + "</p>" +
       '<div class="gb-step-preview-actions">' +
       '<button type="button" class="gb-step-btn primary" data-gb-step-confirm="1">' +
-      esc(t("tasks-step-confirm", "Confirm")) + "</button>" +
+      esc(confirmLabel) + "</button>" +
       '<button type="button" class="gb-step-btn" data-gb-step-cancel="1">' +
       esc(t("action-cancel", "Cancel")) + "</button>" +
       "</div><p class=\"gb-step-preview-error\" role=\"alert\"></p></div>";

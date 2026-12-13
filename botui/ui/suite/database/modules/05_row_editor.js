@@ -44,6 +44,7 @@
         var pk = DB.isPK(col.name);
         var readOnly = pk || generated;
         var before = snapshot ? snapshot[col.name] : undefined;
+        var currentValue = snapshot ? snapshot[col.name] : (DB.rows[index] ? DB.rows[index][col.name] : value);
         var row = document.createElement('div');
         row.className = 'db-diff-row';
         row.setAttribute('data-col', col.name);

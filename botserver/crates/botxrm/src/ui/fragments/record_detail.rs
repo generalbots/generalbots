@@ -80,7 +80,7 @@ fn shell(
 ) -> Html<String> {
     let email_action = match email.map(str::trim).filter(|address| !address.is_empty()) {
         Some(address) => format!(
-            r#"<button type="button" class="btn-secondary record-detail-email" data-gb-send-email data-to="{address}" data-app="xrm" data-entity="{entity}" data-record-id="{id}" data-record-label="{title}" data-i18n-title="contacts-action-send-email" data-i18n-aria-label="contacts-action-send-email"><span data-i18n="contacts-action-send-email">Send email</span></button>"#,
+            r#"<button type="button" class="btn-secondary record-detail-email" data-gb-send-email data-to="{address}" data-app="xrm" data-entity="{entity}" data-record-id="{id}" data-record-label="{title}" data-i18n-title="contacts-action-send-email" data-i18n-aria-label="contacts-action-send-email"><span data-i18n="contacts-action-send-email"></span></button>"#,
             address = html_escape(address),
             entity = html_escape(entity),
             id = id,

@@ -15,11 +15,6 @@
     return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
   }
 
-  function root() {
-    var app = document.getElementById("slides-app");
-    return app && document.body.contains(app) ? app : document;
-  }
-
   function host() {
     return document.getElementById("sidebar-thumbs");
   }
@@ -210,7 +205,9 @@
     }
     if (!previousOrder) previousOrder = identityOrder();
     var reference = after ? target.nextSibling : target;
-    blockItems.forEach(function (item) { list.insertBefore(item, reference); });
+    var fragment = document.createDocumentFragment();
+    blockItems.forEach(function (item) { fragment.appendChild(item); });
+    list.insertBefore(fragment, reference);
     renumber();
     placeMarker(target, after);
     status(t("slides-filmstrip-unsaved", "Order changed — save to apply it to the deck."), "warn");
@@ -329,7 +326,9 @@
     var markNext = mark && mark.nextSibling;
     var blockItems = block();
     if (mark && mark.parentNode) {
-      blockItems.forEach(function (item) { list.insertBefore(item, markNext); });
+      var fragment = document.createDocumentFragment();
+      blockItems.forEach(function (item) { fragment.appendChild(item); });
+      list.insertBefore(fragment, markNext);
       hideMarker();
       renumber();
       status(t("slides-filmstrip-unsaved", "Order changed — save to apply it to the deck."), "warn");
