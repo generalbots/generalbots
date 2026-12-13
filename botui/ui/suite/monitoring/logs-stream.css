@@ -427,3 +427,9 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Focus parity with the assistant controls (DESIGN-SYSTEM.md §4.1). */
+[data-gb-app="monitoring"] :is(.log-expand, .scroll-btn, .stat-item):focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}

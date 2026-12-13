@@ -24,12 +24,12 @@
 }
 
 .alert-item.critical .alert-severity {
-    background: color-mix(in srgb, var(--id-danger-icon) 10%, transparent);
+    background: var(--id-danger-soft);
     color: var(--error);
 }
 
 .alert-item.warning .alert-severity {
-    background: color-mix(in srgb, var(--id-warn) 10%, transparent);
+    background: var(--id-warn-soft);
     color: var(--warning);
 }
 
@@ -141,7 +141,7 @@
 
 .rule-card:hover {
     border-color: var(--id-accent);
-    box-shadow: 0 4px 12px color-mix(in srgb, var(--id-overlay) 10%, transparent);
+    box-shadow: var(--id-shadow-card-hover);
 }
 
 .rule-card.disabled {
@@ -225,3 +225,9 @@
     margin-bottom: 0.375rem;
 }
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* Focus parity with the assistant controls (DESIGN-SYSTEM.md §4.1). */
+[data-gb-app="monitoring"] :is(.alert-action-btn, .rule-toggle input, .close-btn):focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}

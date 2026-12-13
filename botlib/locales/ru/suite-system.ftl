@@ -386,3 +386,8 @@ about-dependency-tree-missing = Не имеется дерева зависим�
 # Editor toolbar
 # -----------------------------------------------------------------------------
 editor-save = Сохранить
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+about-version-unavailable = Версия недоступна — служба её не сообщила.
+about-built-date = Сборка { $date }
+about-commit = коммит { $hash }

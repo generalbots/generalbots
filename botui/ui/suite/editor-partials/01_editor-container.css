@@ -82,13 +82,28 @@ body:has(.editor-container) {
     font-size: var(--id-text-xs);
     font-weight: 500;
     cursor: pointer;
-    transition: all 0.2s;
-    background: var(--bg-tertiary);
+    transition:
+        background var(--id-dur-fast) var(--id-ease),
+        border-color var(--id-dur-fast) var(--id-ease),
+        color var(--id-dur-fast) var(--id-ease);
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
     color: var(--text-primary);
 }
 
 .btn:hover {
-    background: var(--border-color);
+    background: var(--bg-tertiary);
+    border-color: var(--id-line);
+}
+
+.btn:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
+.btn:disabled {
+    opacity: .4;
+    cursor: not-allowed;
 }
 
 /* #2568: app-specific palette override of the shared .btn-primary — the

@@ -17,9 +17,9 @@
 
 .modal-content {
     background: var(--surface, var(--id-surface-solid));
-    border-radius: var(--id-radius-control);
+    border-radius: var(--id-radius-card);
     border: 1px solid var(--border, var(--id-line));
-    box-shadow: 0 20px 60px color-mix(in srgb, var(--id-overlay) 50%, transparent);
+    box-shadow: var(--id-shadow-float);
     max-width: 100%;
     max-height: 100%;
     display: flex;
@@ -39,7 +39,7 @@
     padding: 12px 16px;
     border-bottom: 1px solid var(--border, var(--id-line));
     background: var(--bg-secondary, var(--id-surface-solid));
-    border-radius: var(--id-radius-control) var(--id-radius-control) 0 0;
+    border-radius: var(--id-radius-card) var(--id-radius-card) 0 0;
 }
 
 .editor-title {

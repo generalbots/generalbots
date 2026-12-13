@@ -215,7 +215,7 @@
 }
 
 .detail-btn.danger:hover {
-    background: color-mix(in srgb, var(--id-danger-icon) 10%, transparent);
+    background: var(--id-danger-soft);
 }
 
 /* Responsive */
@@ -226,4 +226,10 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Focus parity with the assistant controls (DESIGN-SYSTEM.md §4.1). */
+[data-gb-app="monitoring"] :is(.card-btn, .close-btn, .detail-btn):focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
 }

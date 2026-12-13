@@ -129,3 +129,25 @@
     .xrm-container .xrm-header-right button { padding: 8px; }
     .xrm-container :is(.xrm-list-header, .pipeline-toolbar) { padding: 10px; }
 }
+/* #3357 — 360–390px: the header folds, controls keep a 44px touch target,
+   and wide grids scroll inside the list pane instead of the page. */
+@container xrm (max-width: 480px) {
+    .xrm-container .xrm-header { padding: 8px 10px; }
+    .xrm-container .xrm-header h1 { font-size: var(--id-text-lg); }
+    .xrm-container .xrm-header-right { gap: 4px; }
+    .xrm-container .xrm-header-right button,
+    .xrm-container .xrm-mobile-nav { min-height: 44px; min-width: 44px; }
+    .xrm-container .xrm-mobile-nav { max-width: 100%; flex: 1 1 100%; }
+    .xrm-container .xrm-search { flex: 1 1 100%; width: 100%; }
+    .xrm-container :is(.xrm-list-header, .pipeline-toolbar, .list-filters) { padding: 8px; gap: 6px; }
+    .xrm-container > .xrm-view { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .xrm-container .data-table,
+    .xrm-container .xrm-table { min-width: 620px; }
+    .xrm-container .xrm-tab,
+    .xrm-container .btn,
+    .xrm-container .btn-secondary,
+    .xrm-container .btn-primary,
+    .xrm-container .xrm-form-btn,
+    .xrm-container .stage-action { min-height: 44px; }
+    .xrm-container .stage-action { min-width: 44px; }
+}

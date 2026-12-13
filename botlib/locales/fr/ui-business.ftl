@@ -377,3 +377,8 @@ billing-procurement-empty-desc = Les bons de commande passés auprès des fourni
 billing-invoice-required = Sélectionnez un compte et ajoutez au moins une ligne.
 billing-invoice-saving = Enregistrement de la facture...
 billing-invoice-save-failed = Impossible d'enregistrer la facture
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+analytics-tab-product = Produit
+analytics-tab-operations = Opérations
+analytics-views-aria = Vues d’analyse

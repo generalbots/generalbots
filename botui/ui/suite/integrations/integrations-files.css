@@ -436,6 +436,25 @@
 .integrations-app .integrations-files-job.is-error .integrations-files-job-status,
 .integrations-app .integrations-files-job.is-partial .integrations-files-job-status { color: var(--integrations-error); }
 
+.integrations-app .integrations-files-job-retry { margin-left: 8px; }
+
+.integrations-app .integrations-files-transfer-actions a.integrations-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+}
+
+.integrations-app .integrations-files-sharepoint { margin-bottom: 8px; }
+
+.integrations-app .integrations-files-sharepoint-note {
+    margin: 0 0 8px;
+    color: var(--integrations-muted);
+    font-size: var(--text-2xs);
+}
+
+.integrations-app .integrations-files-sharepoint-note.is-error { color: var(--integrations-error); }
+
 @media (max-width: 900px) {
     .integrations-app .integrations-files-layout { grid-template-columns: 1fr; }
     .integrations-app .integrations-files-tree { max-height: 220px; }

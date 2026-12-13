@@ -1,7 +1,7 @@
 .product-card .product-category {
     display: inline-flex;
     padding: 4px 8px;
-    background: rgba(212, 245, 5, 0.1);
+    background: var(--id-accent-soft);
     color: var(--id-accent-text);
     font-size: var(--text-2xs);
     font-weight: 600;
@@ -58,7 +58,7 @@
     color: var(--id-accent-text);
 }
 .product-card .btn-sm.btn-secondary {
-    background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
+    background: var(--id-surface-solid);
 }
 
 /* List View Card Styles */
@@ -125,7 +125,7 @@
     color: var(--text-secondary, var(--id-muted));
     text-transform: uppercase;
     letter-spacing: 0.5px;
-    background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 2%, transparent));
+    background: var(--id-fill);
     position: sticky;
     top: 0;
 }
@@ -181,8 +181,8 @@
 }
 
 .type-badge.fixed {
-    background: rgba(168, 85, 247, 0.15);
-    color: var(--id-accent-text);
+    background: var(--id-warn-soft);
+    color: var(--id-warn-text);
 }
 
 .type-badge.recurring {
@@ -196,7 +196,7 @@
     align-items: center;
     gap: 4px;
     padding: 4px 8px;
-    background: rgba(212, 245, 5, 0.15);
+    background: var(--id-accent-soft);
     color: var(--id-accent-text);
     border-radius: var(--id-radius-sm);
     font-size: var(--text-2xs);
@@ -340,7 +340,7 @@
 .form-select,
 .form-textarea {
     padding: 10px 12px;
-    background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
+    background: var(--gb-field);
     border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
     color: var(--text, var(--id-ink));
@@ -371,7 +371,7 @@
     justify-content: center;
     gap: 12px;
     padding: 32px;
-    background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 2%, transparent));
+    background: var(--id-fill);
     border: 2px dashed var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
     cursor: pointer;
@@ -380,7 +380,7 @@
 
 .image-upload:hover {
     border-color: var(--id-accent);
-    background: rgba(212, 245, 5, 0.02);
+    background: var(--id-accent-soft);
 }
 
 .image-upload svg {
@@ -418,13 +418,13 @@
 }
 
 .form-btn.secondary:hover {
-    background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
+    background: var(--id-fill);
 }
 
 .form-btn.primary {
     background: var(--id-accent);
     border: 1px solid var(--id-accent);
-    color: var(--id-ink);
+    color: var(--id-on-accent);
 }
 
 .form-btn.primary:hover {

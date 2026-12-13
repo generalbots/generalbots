@@ -377,3 +377,8 @@ billing-procurement-empty-desc = Bestellungen bei Lieferanten werden hier bis zu
 billing-invoice-required = Wählen Sie ein Konto und fügen Sie mindestens eine Position hinzu.
 billing-invoice-saving = Rechnung wird gespeichert...
 billing-invoice-save-failed = Rechnung konnte nicht gespeichert werden
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+analytics-tab-product = Produkt
+analytics-tab-operations = Betrieb
+analytics-views-aria = Analyseansichten

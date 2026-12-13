@@ -23,9 +23,20 @@
         document.getElementById('xrm-modal').classList.remove('open');
         var content = document.getElementById('xrm-modal-content');
         if (content) content.innerHTML = '';
+        // A form partial still in flight must not reopen the dialog.
+        if (typeof window.__xrmInvalidateForm === 'function') window.__xrmInvalidateForm();
     };
 
     function authHeaders(extra) {
+        // Cookie-only sessions carry no readable token. GBSecurity adds the
+        // CSRF double-submit header the state-changing XRM routes require.
+        if (window.GBSecurity && typeof window.GBSecurity.buildAuthHeaders === 'function') {
+            try {
+                return window.GBSecurity.buildAuthHeaders(Object.assign({}, extra || {}));
+            } catch (error) {
+                if (window.gbLogError) gbLogError(error, 'xrm authHeaders');
+            }
+        }
         var token = localStorage.getItem('gb-access-token')
             || (typeof window.getGBAccessToken === 'function' ? window.getGBAccessToken() : '')
             || '';

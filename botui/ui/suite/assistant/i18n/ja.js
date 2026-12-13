@@ -267,6 +267,7 @@ window.GBAssistantLocales["ja"] = {
     "drive.copy-failed": "リンクをクリップボードにコピーできませんでした。",
     "attach.pdf-no-preview": "このブラウザーでは PDF のプレビューを利用できません。",
     "assistant.reconnecting": "再接続中…",
+    "assistant.auth-retry": "ワークスペースに再接続しています。自動的に再試行します。接続を確認してください。",
     "assistant.reconnected": "接続が復元されました",
     "shortcut.new-chat": "新しいチャット",
     "shortcut.search": "検索",

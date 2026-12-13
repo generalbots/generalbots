@@ -167,3 +167,14 @@ xrm-auto-refresh = Aktualisieren
 xrm-auto-waiting = Warten
 xrm-auto-reset = Ergebnisse löschen
 xrm-rel-consent = Einwilligung in E-Mail-Marketing
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+xrm-record-unavailable = Datensatz nicht verfügbar
+xrm-record-denied = Sie dürfen diesen Datensatz nicht anzeigen.
+xrm-record-unavailable-detail = Datensatz nicht verfügbar ({ $status })
+xrm-save-denied = Sie dürfen diesen Datensatz nicht ändern. Bitten Sie einen Administrator.
+xrm-record-updated = { $entity } aktualisiert
+xrm-record-created = { $entity } erstellt
+xrm-stage-move-failed = Die Phasenänderung wurde nicht gespeichert. Prüfen Sie Ihren Zugriff und versuchen Sie es erneut.
+xrm-stage-request-failed = Die Anfrage hat den Server nicht erreicht. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.
+xrm-delete-confirm = Diesen { $entity } löschen? Die Aktion wird im Prüfprotokoll festgehalten.

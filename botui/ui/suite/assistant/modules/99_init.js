@@ -14,6 +14,13 @@
     });
 
     function backgroundAuthRetry() {
+        // #3363 — show the visible recovery banner while the retry loop runs so
+        // the empty workspace is explained (and disappears when it succeeds).
+        if (A.showReconnectBanner) A.showReconnectBanner(true);
+        if (A.announce) {
+            A.announce(A.t("assistant.auth-retry",
+                "Reconnecting to your workspace. Retrying automatically — check your connection."));
+        }
         var timer = setInterval(async function () {
             try {
                 var d = await A.authenticate();
@@ -21,6 +28,7 @@
                 A._authReady = Boolean(A.sessionId && A.userId);
                 if (!A._authReady) { return; }
                 clearInterval(timer);
+                if (A.showReconnectBanner) A.showReconnectBanner(false);
                 A.connectWs();
                 if (A.loadUserProfile) { await A.loadUserProfile(); }
                 if (A.loadModels) { await A.loadModels().then(function () { if (A.renderModelPickers) { A.renderModelPickers(); } }); }

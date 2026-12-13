@@ -114,3 +114,7 @@ vault-llm-provider = Provider
 vault-llm-base-url = Base URL
 vault-llm-models = Models (comma separated)
 vault-llm-default-model = Default model
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+vault-restricted-fields = このロールでは認証情報のメタデータのみ表示できます。所有者にメモとリンクへのアクセスを依頼してください。
+vault-error-denied = Vault へのアクセス権がありません。管理者に Vault ロールを依頼してください。

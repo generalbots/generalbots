@@ -237,20 +237,29 @@ impl VaultItem {
             category: self.category.clone(),
             environment: self.environment.clone(),
             username: self.username.clone(),
-            url: self.url.clone(),
-            notes: self.notes.clone(),
+            // Private fields are only returned to roles that can manage or
+            // reveal the item; the list endpoint used to leak them to viewers.
+            url: if can_reveal || can_manage { self.url.clone() } else { None },
+            notes: if can_reveal || can_manage { self.notes.clone() } else { None },
             status: self.status.clone(),
             expires_at: self.expires_at,
             last_rotated_at: self.last_rotated_at,
             credential_version: self.credential_version,
-            tags: self
-                .tags
-                .clone()
-                .unwrap_or_default()
-                .into_iter()
-                .flatten()
-                .collect(),
-            metadata: self.metadata.clone(),
+            tags: if can_reveal || can_manage {
+                self.tags
+                    .clone()
+                    .unwrap_or_default()
+                    .into_iter()
+                    .flatten()
+                    .collect()
+            } else {
+                Vec::new()
+            },
+            metadata: if can_reveal || can_manage {
+                self.metadata.clone()
+            } else {
+                serde_json::json!({})
+            },
             secret_present: self.secret_present,
             owner_user_id: self.owner_user_id,
             owner_username: self.owner_username.clone(),

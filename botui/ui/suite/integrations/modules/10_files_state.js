@@ -69,6 +69,12 @@
             format: "",
             jobs: [],
             jobsStatus: "idle",
+            sharepointSiteId: "",
+            sharepointListId: "",
+            sharepointLists: [],
+            sharepointStatus: "idle",
+            sharepointError: "",
+            openDriveUrl: "",
             request: 0,
             treeRequest: 0,
             destRequest: 0,
@@ -92,7 +98,9 @@
         onedriveShared: "/api/external-drives/onedrive/shared",
         sharepointSites: "/api/external-drives/sharepoint/sites",
         sharepointLibraries: "/api/external-drives/sharepoint/libraries",
+        sharepointLists: "/api/external-drives/sharepoint/lists",
         sharepointBrowse: "/api/external-drives/sharepoint/browse",
+        sharepointImport: "/api/external-drives/sharepoint/import",
         download: "/api/external-drives/download/",
         gdriveImport: "/api/external-drives/gdrive/import",
         onedriveImport: "/api/external-drives/onedrive/import",
@@ -156,7 +164,10 @@
             }
         }
         if (!response.ok) {
-            var failure = new Error(namespace.text(body.error, "HTTP " + response.status));
+            var detail = namespace.text(body.error, "") ||
+                namespace.text(body.message, "") ||
+                ("HTTP " + response.status);
+            var failure = new Error(detail);
             failure.status = response.status;
             failure.code = namespace.text(body.code, "");
             failure.body = body;

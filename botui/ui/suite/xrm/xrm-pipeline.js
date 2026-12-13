@@ -235,14 +235,28 @@ window.__XRM_PIPELINE_BUILD = "20261201-production";
             var target = column.closest('.pipeline-column');
             var newStage = target ? target.getAttribute('data-stage') : '';
             if (!cardId || !newStage) return;
+            var sourceCards = card ? card.closest('.pipeline-cards') : null;
             if (card && card.closest('.pipeline-column') === target) return;
+            function report(message, alert) {
+                var box = document.getElementById('stage-admin-result');
+                if (!box) return;
+                box.setAttribute('role', alert ? 'alert' : 'status');
+                box.setAttribute('aria-live', alert ? 'assertive' : 'polite');
+                box.textContent = message;
+            }
 
             if (card) column.appendChild(card);
             fetch('/api/xrm/leads/' + encodeURIComponent(cardId) + '/stage?stage=' + encodeURIComponent(newStage), {
                 method: 'PUT', headers: window.authHeaders()
-            }).then(function() {
+            }).then(function(resp) {
+                // A rejected move (denied, stale stage) must not look saved.
+                if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                report('');
                 document.body.dispatchEvent(new CustomEvent('xrm:stage-changed'));
             }).catch(function(fetchError) {
+                if (card && sourceCards) sourceCards.appendChild(card);
+                report(t('xrm-stage-move-failed',
+                    'The stage change was not saved. Check your access and try again.'), true);
                 if (window.gbLogError) gbLogError(fetchError, 'xrm-pipeline drop');
                 else console.error('xrm-pipeline drop', fetchError);
             });

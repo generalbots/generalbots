@@ -24,3 +24,11 @@ events-automation-status = Reazioni: {count}
 events-poll-label = Sondaggi: {count} (a guida di eventi)
 events-catalog-example = Esempio: {example}
 events-schema-version = Versione schema {version}
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+events-state-loading = Caricamento dei messaggi non recapitati…
+events-state-denied = La riproduzione richiede un account amministratore. Da qui non si può consegnare nulla.
+events-state-unavailable = Il servizio eventi non è disponibile. La riproduzione resta disattivata finché non torna.
+events-replay-empty = Nessun messaggio non recapitato da riprodurre.
+events-replay-denied = Non autorizzato a riprodurre eventi. Chiedi a un amministratore.
+events-replay-unavailable = Il servizio di riproduzione non ha risposto. Non è stato consegnato nulla — riprova.

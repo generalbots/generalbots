@@ -19,7 +19,7 @@ use botlib::traits::LLMProvider;
 
 pub const ROUTE_RESEARCH_COLLECTIONS: &str = "/api/ui/research/collections";
 pub const ROUTE_RESEARCH_COLLECTIONS_NEW: &str = "/api/ui/research/collections/new";
-pub const ROUTE_RESEARCH_COLLECTION_BY_ID: &str = "/api/ui/research/collections/{id}";
+pub const ROUTE_RESEARCH_COLLECTION_BY_ID: &str = "/api/ui/research/collections/:id";
 pub const ROUTE_RESEARCH_SEARCH: &str = "/api/ui/research/search";
 pub const ROUTE_RESEARCH_RECENT: &str = "/api/ui/research/recent";
 pub const ROUTE_RESEARCH_TRENDING: &str = "/api/ui/research/trending";
@@ -29,7 +29,7 @@ pub const ROUTE_RESEARCH_SOURCE_COUNTS: &str = "/api/ui/research/source-counts";
 pub const ROUTE_RESEARCH_SOURCES: &str = "/api/ui/research/sources";
 pub const ROUTE_RESEARCH_COLLECTIONS_SAVE: &str = "/api/ui/research/collections/save";
 pub const ROUTE_RESEARCH_SHARE: &str = "/api/ui/research/share";
-pub const ROUTE_RESEARCH_SHARE_BY_ID: &str = "/api/ui/research/share/{id}";
+pub const ROUTE_RESEARCH_SHARE_BY_ID: &str = "/api/ui/research/share/:id";
 
 pub trait ResearchState: Send + Sync + std::fmt::Debug + 'static {
     fn db_pool(&self) -> &DbPool;

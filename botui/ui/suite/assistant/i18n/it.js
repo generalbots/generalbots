@@ -348,6 +348,7 @@ window.GBAssistantLocales["it"] = {
     "drive.copy-link": "Copia link",
     "attach.pdf-no-preview": "L'anteprima PDF non è disponibile in questo browser.",
     "assistant.reconnecting": "Riconnessione in corso…",
+    "assistant.auth-retry": "Riconnessione al tuo spazio di lavoro. Nuovo tentativo automatico — controlla la connessione.",
     "assistant.reconnected": "Connessione ripristinata",
     "settings-text-small": "Piccolo",
     "settings-text-default": "Predefinito",

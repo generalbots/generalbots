@@ -53,7 +53,7 @@ body:has(.tasks-app) {
     align-items: center;
     gap: 12px;
     padding: 16px 24px;
-    background: var(--surface, var(--id-ink));
+    background: var(--id-paper);
     border-bottom: 1px solid var(--border, var(--id-line));
     flex-wrap: wrap;
 }
@@ -75,11 +75,11 @@ body:has(.tasks-app) {
 }
 
 .filter-pill:hover {
-    color: var(--text, var(--id-surface-solid));
+    color: var(--id-ink);
 }
 
 .filter-pill.active {
-    background: var(--primary-light, rgba(197, 248, 42, 0.15));
+    background: var(--id-accent-soft);
     color: var(--id-accent-text);
 }
 
@@ -96,7 +96,7 @@ body:has(.tasks-app) {
 }
 
 .filter-pill.active .pill-count {
-    background: var(--primary-light, rgba(197, 248, 42, 0.2));
+    background: var(--id-accent-soft);
     color: var(--id-accent-text);
 }
 
@@ -137,10 +137,10 @@ body:has(.tasks-app) {
 .quick-intent-input {
     flex: 1;
     padding: 14px 20px;
-    background: var(--surface, var(--id-ink));
+    background: var(--id-paper);
     border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
-    color: var(--text, var(--id-surface-solid));
+    color: var(--id-ink);
     font-family: inherit;
     font-size: var(--id-text-md);
     transition: all 0.2s ease;
@@ -153,7 +153,7 @@ body:has(.tasks-app) {
 .quick-intent-input:focus {
     outline: none;
     border-color: var(--id-accent);
-    box-shadow: 0 0 0 3px var(--primary-light, rgba(197, 248, 42, 0.15));
+    box-shadow: var(--id-focus);
 }
 
 .btn-create-run {
@@ -165,7 +165,7 @@ body:has(.tasks-app) {
     background: var(--success, var(--id-success)) !important;
     border: none;
     border-radius: var(--id-radius-sm);
-    color: var(--text, var(--id-surface-solid)) !important;
+    color: var(--id-ink) !important;
     font-family: inherit;
     font-size: var(--id-text-md);
     font-weight: 700;

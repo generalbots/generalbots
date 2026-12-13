@@ -715,3 +715,23 @@ slides-deck-prompt-refused = 细化被拒绝，请换一条指令。
 # #3362 — audit fixes
 project-load-failed = 无法加载所选项目。
 project-not-loaded = 请等待项目加载完成后再试。
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+hr-candidates = 候选人
+hr-position = 职位
+hr-queue-applications = 申请记录
+hr-queue-review = 待审核的导入
+hr-queue-description = 此处仅显示明确的申请。请单独审核未分类的导入。
+hr-queue-restricted = 需要 HR 管理员访问权限
+hr-open-profile = 打开个人资料
+hr-none = 没有匹配的记录
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+campaigns-service-unavailable = 营销活动当前不可用，未发送任何内容。
+campaigns-publish-failed = 发布失败：{ $error }
+dashboards-state-denied = 您无权访问仪表板。
+dashboards-state-unavailable = 仪表板当前不可用。
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+templates-channel-bot = 机器人
+templates-new = 新建模板

@@ -161,3 +161,14 @@ xrm-new-contact-label = Contact
 xrm-new-account-label = Account
 xrm-search-error = Could not search records. Try again.
 xrm-rel-consent = Email marketing consent
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+xrm-record-unavailable = Record unavailable
+xrm-record-denied = You do not have permission to view this record.
+xrm-record-unavailable-detail = Record unavailable ({ $status })
+xrm-save-denied = You do not have permission to change this record. Ask an administrator.
+xrm-record-updated = Updated { $entity }
+xrm-record-created = Created { $entity }
+xrm-stage-move-failed = The stage change was not saved. Check your access and try again.
+xrm-stage-request-failed = The request did not reach the server. Check your connection and try again.
+xrm-delete-confirm = Delete this { $entity }? The action is recorded in the audit trail.

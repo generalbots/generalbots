@@ -3,7 +3,7 @@
 
 .intent-result .result-message {
     font-size: var(--id-text-sm);
-    color: var(--text, var(--id-surface-solid));
+    color: var(--id-ink);
     margin-bottom: 12px;
 }
 
@@ -194,13 +194,17 @@
    ============================================================================= */
 
 .task-card {
-    background: var(--surface-hover, var(--id-fill));
-    border: 1px solid var(--border, var(--id-line));
-    border-radius: var(--id-radius-sm);
-    padding: 16px 14px;
+    background: var(--id-surface-solid);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-control);
+    padding: var(--id-space-4) 14px;
     padding-left: 18px;
+    box-shadow: var(--id-shadow-card);
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition:
+        background var(--id-dur-fast) var(--id-ease),
+        border-color var(--id-dur-fast) var(--id-ease),
+        box-shadow var(--id-dur-fast) var(--id-ease);
     position: relative;
     overflow: hidden;
     min-height: 60px;

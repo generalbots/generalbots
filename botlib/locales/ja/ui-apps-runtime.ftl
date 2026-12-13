@@ -715,3 +715,23 @@ slides-deck-prompt-refused = 調整は拒否されました。別の指示を試
 # #3362 — audit fixes
 project-load-failed = 選択したプロジェクトを読み込めませんでした。
 project-not-loaded = プロジェクトの読み込みが完了してから再試行してください。
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+hr-candidates = 候補者
+hr-position = 職種
+hr-queue-applications = 応募レコード
+hr-queue-review = 確認が必要なインポート
+hr-queue-description = ここには明示的な応募のみが表示されます。未分類のインポートは別に確認してください。
+hr-queue-restricted = HR 管理者のアクセスが必要です
+hr-open-profile = プロフィールを開く
+hr-none = 一致するレコードはありません
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+campaigns-service-unavailable = 現在キャンペーンを利用できません。何も送信されていません。
+campaigns-publish-failed = 公開に失敗しました: { $error }
+dashboards-state-denied = ダッシュボードへのアクセス権がありません。
+dashboards-state-unavailable = 現在ダッシュボードを利用できません。
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+templates-channel-bot = ボット
+templates-new = 新しいテンプレート

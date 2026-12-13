@@ -3,21 +3,23 @@
     display: inline-flex;
     align-items: center;
     gap: 0.375rem;
-    padding: 0.375rem 0.75rem;
-    background: var(--id-paper);
+    padding: var(--id-space-2) var(--id-space-4);
+    background: var(--id-surface-solid);
     color: var(--text-primary);
     border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm, 6px);
-    font-size: 0.875rem;
+    border-radius: var(--id-radius-control);
+    font-size: var(--id-text-sm);
     cursor: pointer;
+    transition: background var(--id-dur-fast) var(--id-ease),
+                border-color var(--id-dur-fast) var(--id-ease);
 }
 
 .btn-secondary:hover {
-    background: var(--bg-hover);
+    background: var(--id-fill);
 }
 
 .btn-secondary:disabled {
-    opacity: 0.5;
+    opacity: var(--id-disabled-opacity);
     cursor: not-allowed;
 }
 
@@ -26,8 +28,8 @@
     background: transparent;
     color: var(--text-secondary);
     border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm, 6px);
-    font-size: 0.875rem;
+    border-radius: var(--id-radius-sm);
+    font-size: var(--id-text-sm);
     cursor: pointer;
 }
 
@@ -40,7 +42,7 @@
     background: transparent;
     border: none;
     cursor: pointer;
-    font-size: 0.9rem;
+    font-size: var(--id-text-sm);
     padding: 2px 4px;
     opacity: 0.6;
     transition: opacity 0.2s;
@@ -77,7 +79,7 @@
     background: var(--id-surface-solid);
     color: var(--text-primary);
     border: 1px solid var(--border-color);
-    border-radius: var(--radius-md, 8px);
+    border-radius: var(--id-radius-panel);
     padding: 1.5rem;
     width: 100%;
     box-shadow: var(--id-shadow-float);
@@ -89,7 +91,7 @@
 
 .form-group label {
     display: block;
-    font-size: 0.8125rem;
+    font-size: var(--id-text-sm);
     font-weight: 500;
     color: var(--text-secondary);
     margin-bottom: 0.25rem;
@@ -109,11 +111,11 @@
 .status-select {
     width: 100%;
     padding: 0.5rem 0.7rem;
-    background: var(--id-paper);
+    background: var(--gb-field);
     color: var(--text-primary);
     border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm, 6px);
-    font-size: 0.875rem;
+    border-radius: var(--id-radius-sm);
+    font-size: var(--id-text-sm);
     outline: none;
 }
 
@@ -138,7 +140,7 @@
 
 .loading-placeholder {
     color: var(--text-muted);
-    font-size: 0.875rem;
+    font-size: var(--id-text-sm);
     padding: 1rem;
     text-align: center;
 }

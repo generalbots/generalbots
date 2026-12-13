@@ -78,3 +78,20 @@ admin-run-quality = 実行品質
 
 # semantic i18n key (#2542)
 admin-run-quality-desc = 最近の実行ログのフレーム有効性、同意拒否、サンドボックスエラー、トークン使用量。
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+admin-rbac-signin = セッションが切れました。ロールを管理するには再度サインインしてください。
+admin-rbac-denied = この操作の権限がありません。管理者にロール管理の権限を付与してもらってください。
+admin-notify-failed-to-load-permissions-reason = 権限を読み込めませんでした: { $reason }
+admin-roles-reset-confirm = 権限を既定に戻しますか？未保存の変更は失われます。
+admin-roles-duplicate-prompt = 新しいロールの名前を入力してください:
+admin-roles-duplicate-title = ロールを複製
+admin-confirm-unavailable = 確認ダイアログを利用できません
+admin-prompt-unavailable = 入力ダイアログを利用できません
+admin-notify-users-assigned = { $count } 人のユーザーをロールに割り当てました
+admin-notify-groups-assigned = { $count } 個のグループをロールに割り当てました
+admin-org-title = 組織
+admin-org-denied = これらの組織を一覧表示する権限がありません。管理者にアクセスを依頼してください。
+admin-org-load-failed = 組織を読み込めません
+admin-org-create-denied = 組織を作成する権限がありません。管理者に依頼してください。
+admin-org-create-failed = 組織を作成できませんでした。名前とスラッグを確認してください。

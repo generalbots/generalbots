@@ -407,3 +407,18 @@ people-no-directory = No directory entries
 people-loading-directory = Loading directory…
 people-chat = Chat
 people-chat-draft-prefix = About {name}:
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+people-email-action = Email
+people-edit-contact = Modifica contatto
+people-chat-entity-missing = Questo contatto non è più nella directory. Aggiorna e riprova.
+people-chat-signin = Accedi per avviare una bozza di Chat per questo contatto.
+people-save-failed = Impossibile salvare il contatto: { $reason }
+people-delete-confirm = Eliminare questo contatto?
+people-delete-failed = Impossibile eliminare il contatto: { $reason }
+people-import-review-title = Importazioni da verificare
+people-import-review-desc = Queste righe non hanno email o telefono, quindi non possono essere abbinate o deduplicate. Aggiungile manualmente.
+people-import-review-row = Riga { $line }: { $values }
+people-import-review-dismiss = Ignora
+people-import-summary = Importati { $imported }, saltati { $duplicates } duplicati, { $review } da verificare.
+people-import-review-error = Impossibile salvare ({ $reason })

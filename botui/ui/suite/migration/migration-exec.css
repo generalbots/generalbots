@@ -148,6 +148,11 @@
   font-size: var(--id-text-sm);
 }
 
+.gb-mig-exec-error-head:focus-visible {
+  box-shadow: var(--id-focus);
+  border-radius: var(--id-radius-sm);
+}
+
 .gb-mig-exec-error-code { font-family: var(--id-font-mono); color: var(--id-danger-text); }
 .gb-mig-exec-error-surface { color: var(--id-ink); font-weight: 600; }
 .gb-mig-exec-error-count { color: var(--id-muted); font-size: var(--id-text-xs); }

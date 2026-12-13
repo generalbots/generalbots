@@ -1,3 +1,29 @@
+        function switcherT(key, fallback) {
+            try {
+                return window.gbT ? (window.gbT(key, fallback) || fallback) : fallback;
+            } catch (error) {
+                return fallback;
+            }
+        }
+
+        function switcherNotify(message, kind) {
+            try {
+                if (window.GBAlerts && typeof window.GBAlerts[kind] === "function") {
+                    window.GBAlerts[kind](switcherT('admin-org-title', 'Organizations'), message);
+                    return;
+                }
+            } catch (error) { /* fall through to the inline region */ }
+            var host = document.getElementById('org-status');
+            if (host) {
+                host.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+                host.setAttribute('aria-live', kind === 'error' ? 'assertive' : 'polite');
+                host.setAttribute('aria-atomic', 'true');
+                host.textContent = message;
+                return;
+            }
+            console.error(message);
+        }
+
         const OrganizationSwitcher = {
             currentOrg: null,
             organizations: [],
@@ -64,6 +90,13 @@
                     const response = await fetch('/api/organizations');
                     if (response.ok) {
                         this.organizations = await response.json();
+                    } else if (response.status === 403 || response.status === 401) {
+                        this.organizations = [];
+                        if (loading) loading.style.display = 'none';
+                        if (list) {
+                            list.innerHTML = `<div class="org-empty"><p>${switcherT('admin-org-denied', 'You do not have permission to list these organizations. Ask an administrator for access.')}</p></div>`;
+                        }
+                        return;
                     } else {
                         this.organizations = [];
                     }
@@ -71,13 +104,13 @@
                     this.organizations = [];
                 }
 
-                loading.style.display = 'none';
+                if (loading) loading.style.display = 'none';
 
                 if (this.organizations.length === 0) {
                     list.innerHTML = `
                         <div class="org-empty">
                             <div class="org-empty-icon" aria-hidden="true">${(window.GBIcons ? window.GBIcons.html("alert", 28) : "")}</div>
-                            <p>Unable to load organizations</p>
+                            <p>${switcherT('admin-org-load-failed', 'Unable to load organizations')}</p>
                         </div>
                     `;
                     return;
@@ -224,17 +257,6 @@
                 const slug = document.getElementById('new-org-slug').value;
                 const plan = document.getElementById('new-org-plan').value;
 
-                const newOrg = {
-                    id: 'org-' + Date.now(),
-                    name,
-                    slug,
-                    plan: plan.charAt(0).toUpperCase() + plan.slice(1),
-                    role: 'owner',
-                    avatar: name.charAt(0).toUpperCase(),
-                    isPersonal: false,
-                    memberCount: 1
-                };
-
                 try {
                     const response = await fetch('/api/organizations', {
                         method: 'POST',
@@ -246,13 +268,17 @@
                         const created = await response.json();
                         this.organizations.push(created);
                         this.selectOrganization(created);
+                    } else if (response.status === 403 || response.status === 401) {
+                        // A denied create must never appear as a local-only org.
+                        switcherNotify(switcherT('admin-org-create-denied',
+                            'You do not have permission to create an organization. Ask an administrator.'), 'error');
                     } else {
-                        this.organizations.push(newOrg);
-                        this.selectOrganization(newOrg);
+                        switcherNotify(switcherT('admin-org-create-failed',
+                            'The organization could not be created. Check the name and slug.'), 'error');
                     }
-                } catch {
-                    this.organizations.push(newOrg);
-                    this.selectOrganization(newOrg);
+                } catch (error) {
+                    switcherNotify(switcherT('admin-org-create-failed',
+                        'The organization could not be created. Check the name and slug.'), 'error');
                 }
 
                 this.closeCreateModal();

@@ -81,7 +81,7 @@
 .stat-value {
     font-size: var(--id-text-xl);
     font-weight: 700;
-    color: var(--primary-color);
+    color: var(--id-accent-text);
 }
 
 .stat-label {
@@ -119,7 +119,7 @@
 .btn-link {
     background: none;
     border: none;
-    color: var(--primary-color);
+    color: var(--id-accent-text);
     font-size: var(--text-2xs);
     cursor: pointer;
     padding: 0;
@@ -156,8 +156,8 @@
 }
 
 .category-item.active {
-    background: var(--primary-color-light);
-    color: var(--primary-color);
+    background: var(--id-accent-soft);
+    color: var(--id-accent-text);
 }
 
 .category-icon {
@@ -192,7 +192,7 @@
 .checkbox-label input[type="checkbox"] {
     width: 16px;
     height: 16px;
-    accent-color: var(--primary-color);
+    accent-color: var(--id-accent-text);
 }
 
 .difficulty-badge {
@@ -328,7 +328,7 @@
 }
 
 .tab.active {
-    background: var(--primary-color);
+    background: var(--id-accent);
     color: var(--id-on-accent);
 }
 
@@ -426,17 +426,17 @@
 .btn-primary-sm {
     padding: 8px 16px;
     background: var(--id-warn);
-    color: white;
+    color: var(--id-on-accent);
     border: none;
     border-radius: var(--id-radius-sm);
     font-size: var(--id-text-sm);
     font-weight: 500;
     cursor: pointer;
-    transition: background 0.2s ease;
+    transition: background var(--id-dur-fast) var(--id-ease);
 }
 
 .btn-primary-sm:hover {
-    background: var(--id-warn);
+    background: var(--id-warn-text);
 }
 /* Tab Content */
 .tab-content {

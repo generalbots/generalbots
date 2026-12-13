@@ -54,8 +54,8 @@
 }
 
 .billing-tab.active {
-    background: var(--id-accent);
-    color: var(--id-on-accent);
+    background: var(--id-selected-bg);
+    color: var(--id-selected-text);
 }
 
 .billing-header-right {
@@ -70,7 +70,7 @@
     align-items: center;
     gap: 8px;
     padding: 8px 12px;
-    background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
+    background: var(--gb-field);
     border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
     min-width: 280px;
@@ -102,7 +102,7 @@
     max-height: 400px;
     background: var(--surface, var(--id-surface-solid));
     border: 1px solid var(--border, var(--id-line));
-    border-radius: var(--id-radius-sm);
+    border-radius: var(--id-radius-panel);
     box-shadow: var(--shadow-lg);
     overflow-y: auto;
     z-index: var(--z-sticky);
@@ -126,10 +126,11 @@
     display: flex;
     align-items: center;
     gap: 16px;
-    padding: 16px 20px;
-    background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 2%, transparent));
+    padding: var(--id-space-4) var(--id-space-5);
+    background: var(--id-surface-solid);
     border: 1px solid var(--border, var(--id-line));
-    border-radius: var(--id-radius-control);
+    border-radius: var(--id-radius-card);
+    box-shadow: var(--id-shadow-card);
 }
 
 .summary-icon {
@@ -215,7 +216,7 @@
 
 .list-filters select {
     padding: 8px 12px;
-    background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
+    background: var(--gb-field);
     border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
     color: var(--text, var(--id-ink));
@@ -251,7 +252,7 @@
     color: var(--text-secondary, var(--id-muted));
     text-transform: uppercase;
     letter-spacing: 0.5px;
-    background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 2%, transparent));
+    background: var(--id-fill);
     position: sticky;
     top: 0;
 }
@@ -266,7 +267,7 @@
 }
 
 .billing-table tbody tr:hover {
-    background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
+    background: var(--id-hover-bg);
 }
 
 /* Invoice Number Link */
@@ -302,7 +303,7 @@
 }
 
 .status-badge.draft {
-    background: color-mix(in srgb, var(--id-fill) 15%, transparent);
+    background: var(--id-fill);
     color: var(--id-muted);
 }
 
@@ -418,10 +419,10 @@
     width: 100%;
     max-width: 700px;
     max-height: 90vh;
-    background: var(--bg-primary, var(--id-paper));
+    background: var(--id-surface-solid);
     border: 1px solid var(--border, var(--id-line));
-    border-radius: var(--id-radius-control);
-    box-shadow: var(--shadow-xl);
+    border-radius: var(--id-radius-panel);
+    box-shadow: var(--id-shadow-float);
     overflow-y: auto;
     transform: translateY(20px);
     transition: transform 0.2s ease;

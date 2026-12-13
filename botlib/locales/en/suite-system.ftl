@@ -386,3 +386,8 @@ about-dependency-tree-missing = Dependency tree not available
 # Editor toolbar
 # -----------------------------------------------------------------------------
 editor-save = Save
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+about-version-unavailable = Version unavailable — the service did not report one.
+about-built-date = Built { $date }
+about-commit = commit { $hash }

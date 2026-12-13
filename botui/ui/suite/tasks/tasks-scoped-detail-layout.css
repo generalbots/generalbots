@@ -394,7 +394,7 @@
 .status-section-box .status-title {
     font-size: var(--id-text-md);
     font-weight: 500;
-    color: var(--text, var(--id-surface-solid));
+    color: var(--id-ink);
     margin-bottom: 12px;
 }
 

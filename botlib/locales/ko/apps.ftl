@@ -1552,3 +1552,19 @@ timeclock-request-failed = 요청을 보내지 못했습니다: {error}
 
 # #3362 — audit fixes
 plan-status-sync-failed = 동기화 실패 — 이 기기에만 저장됨
+o365-connect = 연결
+o365-disconnect = 연결 해제
+pos-tax-rate = 세율 (%)
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+biometry-service-unavailable = 생체 인증 서비스를 사용할 수 없습니다. 아무것도 변경되지 않았습니다.
+brazil-title = 브라질 세무 준수
+brazil-tabs-aria = 브라질 세무 섹션
+brazil-tab-overview = 개요
+brazil-tab-history = 기록
+brazil-tab-settings = 설정
+brazil-validators-title = 빠른 검증
+brazil-validator-kind = 유형
+brazil-validator-value = 값
+brazil-validator-nfe-key = NFe 키
+brazil-service-unavailable = 세무 서비스가 응답하지 않았습니다. 아무것도 제출되지 않았습니다.

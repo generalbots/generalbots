@@ -68,3 +68,6 @@ approvals-label-signed-hash = Подписано хэш
 approvals-label-records = Запись записей
 approvals-label-step = Текущий этап
 approvals-label-due = Срок
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+approvals-status-denied = Нет прав: { $error }. Согласование по-прежнему ожидает решения — ничего не изменено.

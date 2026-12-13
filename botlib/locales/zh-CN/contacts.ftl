@@ -407,3 +407,18 @@ people-no-directory = No directory entries
 people-loading-directory = Loading directory…
 people-chat = Chat
 people-chat-draft-prefix = About {name}:
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+people-email-action = 电子邮件
+people-edit-contact = 编辑联系人
+people-chat-entity-missing = 此联系人已不在目录中。请刷新后重试。
+people-chat-signin = 请登录以为此联系人创建聊天草稿。
+people-save-failed = 无法保存此联系人：{ $reason }
+people-delete-confirm = 删除此联系人？
+people-delete-failed = 无法删除此联系人：{ $reason }
+people-import-review-title = 待审核的导入
+people-import-review-desc = 这些行没有电子邮件或电话，无法匹配或去重。请手动添加。
+people-import-review-row = 第 { $line } 行：{ $values }
+people-import-review-dismiss = 关闭
+people-import-summary = 已导入 { $imported } 条，跳过 { $duplicates } 条重复项，{ $review } 条需要审核。
+people-import-review-error = 无法保存（{ $reason }）

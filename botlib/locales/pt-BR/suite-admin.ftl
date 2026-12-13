@@ -78,3 +78,20 @@ admin-run-quality = Qualidade da execução
 
 # semantic i18n key (#2542)
 admin-run-quality-desc = Validade de quadros, recusas de consentimento, erros de sandbox e uso de tokens do log de execuções recentes.
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+admin-rbac-signin = Sua sessão expirou. Entre novamente para gerenciar papéis.
+admin-rbac-denied = Você não tem permissão para esta ação. Peça a um administrador para conceder o gerenciamento de papéis.
+admin-notify-failed-to-load-permissions-reason = Falha ao carregar permissões: { $reason }
+admin-roles-reset-confirm = Redefinir as permissões para o padrão? As alterações não salvas serão perdidas.
+admin-roles-duplicate-prompt = Digite o nome do novo papel:
+admin-roles-duplicate-title = Duplicar papel
+admin-confirm-unavailable = Diálogo de confirmação indisponível
+admin-prompt-unavailable = Diálogo de entrada indisponível
+admin-notify-users-assigned = { $count } usuário(s) atribuído(s) ao papel
+admin-notify-groups-assigned = { $count } grupo(s) atribuído(s) ao papel
+admin-org-title = Organizações
+admin-org-denied = Você não tem permissão para listar estas organizações. Peça acesso a um administrador.
+admin-org-load-failed = Não foi possível carregar as organizações
+admin-org-create-denied = Você não tem permissão para criar uma organização. Peça a um administrador.
+admin-org-create-failed = Não foi possível criar a organização. Verifique o nome e o slug.

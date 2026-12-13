@@ -79,12 +79,12 @@
 }
 
 .incident-item.resolved .incident-icon {
-    background: color-mix(in srgb, var(--id-success) 10%, transparent);
+    background: var(--id-success-soft);
     color: var(--success);
 }
 
 .incident-item.ongoing .incident-icon {
-    background: color-mix(in srgb, var(--id-danger-icon) 10%, transparent);
+    background: var(--id-danger-soft);
     color: var(--error);
 }
 

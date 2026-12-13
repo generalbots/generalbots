@@ -128,7 +128,7 @@
 .db-modal-overlay {
   position: absolute;
   inset: 0;
-  background: color-mix(in srgb, var(--id-paper) 60%, transparent);
+  background: var(--id-overlay);
   backdrop-filter: blur(2px);
 }
 
@@ -141,7 +141,7 @@
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--id-radius-control);
-  box-shadow: 0 24px 60px color-mix(in srgb, var(--id-overlay) 50%, transparent);
+  box-shadow: var(--id-shadow-float);
   z-index: 1;
 }
 
@@ -187,7 +187,7 @@
 
 .db-input:focus {
   border-color: var(--id-accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--id-accent) 15%, transparent);
+  box-shadow: 0 0 0 3px var(--id-accent-soft);
 }
 
 .db-bool-input {

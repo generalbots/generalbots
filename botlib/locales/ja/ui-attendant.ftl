@@ -196,3 +196,6 @@ attendant-placeholder-transfer-reason = 例：技術的な問題、専門家が�
 # AI insights placeholder while the model answers
 # -----------------------------------------------------------------------------
 attendant-insights-analyzing = 分析中...
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+attendant-open-queue = 会話キューを開く

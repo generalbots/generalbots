@@ -386,3 +386,8 @@ recycle-restore-failed = 복원 실패.
 # Editor toolbar
 # -----------------------------------------------------------------------------
 editor-save = 저장
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+about-version-unavailable = 버전을 사용할 수 없습니다 — 서비스가 보고하지 않았습니다.
+about-built-date = 빌드 일자 { $date }
+about-commit = 커밋 { $hash }

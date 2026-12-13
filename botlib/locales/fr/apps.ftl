@@ -1549,3 +1549,19 @@ timeclock-request-failed = Impossible d'envoyer la demande : {error}
 
 # #3362 — audit fixes
 plan-status-sync-failed = Échec de la synchronisation — conservé sur cet appareil uniquement
+o365-connect = Connecter
+o365-disconnect = Déconnecter
+pos-tax-rate = Taux de taxe (%)
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+biometry-service-unavailable = Service de biométrie indisponible. Rien n’a changé.
+brazil-title = Conformité fiscale brésilienne
+brazil-tabs-aria = Sections fiscales brésiliennes
+brazil-tab-overview = Vue d’ensemble
+brazil-tab-history = Historique
+brazil-tab-settings = Paramètres
+brazil-validators-title = Validateur rapide
+brazil-validator-kind = Type
+brazil-validator-value = Valeur
+brazil-validator-nfe-key = Clé NFe
+brazil-service-unavailable = Le service fiscal n’a pas répondu. Rien n’a été soumis.

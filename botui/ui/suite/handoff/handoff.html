@@ -1,5 +1,5 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/handoff/handoff.css">
+<link rel="stylesheet" href="/suite/handoff/handoff.css?v=2">
 <div class="handoff-container gb-app" data-gb-app="handoff">
     <header class="handoff-header">
         <div class="handoff-header-left">
@@ -68,7 +68,7 @@
             <button class="btn-secondary" onclick="HandoffApp.inviteAgent()">+ Invite agent</button>
             <button class="btn-secondary" onclick="HandoffApp.exportAgents()">Export CSV</button>
         </div>
-        <div class="banking-table-wrap" style="padding:24px">
+        <div class="handoff-table-wrap" style="padding:24px">
             <table class="sales-table">
                 <thead><tr><th>Agent</th><th>Status</th><th>Active chats</th><th>Handled today</th><th>Avg handling time</th><th>CSAT</th><th>Skills</th><th>Actions</th></tr></thead>
                 <tbody id="agents-body"><tr><td colspan="8" class="loading-row"><div class="spinner"></div> Loading agents...</td></tr></tbody>
@@ -81,7 +81,7 @@
             <div class="loading-row"><div class="spinner"></div> Loading analytics...</div>
         </div>
         <div class="analytics-charts" id="analytics-charts"></div>
-        <div class="banking-table-wrap" style="padding:24px">
+        <div class="handoff-table-wrap" style="padding:24px">
             <h3 style="margin:0 0 12px 0;font-size: var(--id-text-sm);font-weight:600">Top deflection reasons</h3>
             <table class="sales-table">
                 <thead><tr><th>Reason</th><th>Count</th><th>Trend</th></tr></thead>
@@ -100,7 +100,7 @@
         <div class="csat-grid" id="csat-grid">
             <div class="loading-row"><div class="spinner"></div> Loading CSAT...</div>
         </div>
-        <div class="banking-table-wrap" style="padding:24px">
+        <div class="handoff-table-wrap" style="padding:24px">
             <h3 style="margin:0 0 12px 0;font-size: var(--id-text-sm);font-weight:600">Recent CSAT responses</h3>
             <table class="sales-table">
                 <thead><tr><th>Date</th><th>Customer</th><th>Agent</th><th>Channel</th><th>Rating</th><th>Comment</th></tr></thead>
@@ -113,7 +113,7 @@
         <div class="handoff-search" style="margin:16px 24px;max-width:400px">
             <input type="text" id="transcriptSearch" data-i18n-placeholder="handoff-placeholder-search-transcripts">
         </div>
-        <div class="banking-table-wrap" style="padding:24px">
+        <div class="handoff-table-wrap" style="padding:24px">
             <table class="sales-table">
                 <thead><tr><th>Date</th><th>Customer</th><th>Agent</th><th>Channel</th><th>Duration</th><th>Messages</th><th>Outcome</th><th>Actions</th></tr></thead>
                 <tbody id="transcripts-body"><tr><td colspan="8" class="loading-row"><div class="spinner"></div> Loading transcripts...</td></tr></tbody>
@@ -139,7 +139,7 @@
                 <small>Target 85%</small>
             </article>
         </section>
-        <div class="banking-table-wrap" style="padding:24px;margin-top:16px">
+        <div class="handoff-table-wrap" style="padding:24px;margin-top:16px">
             <h3 style="margin:0 0 12px 0;font-size: var(--id-text-sm);font-weight:600">Active SLA breaches</h3>
             <table class="sales-table">
                 <thead><tr><th>Conversation</th><th>Customer</th><th>Agent</th><th>Stage</th><th>Elapsed</th><th>SLA</th><th>Status</th></tr></thead>

@@ -1,5 +1,5 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/pos/pos.css?v=2">
+<link rel="stylesheet" href="/suite/pos/pos.css?v=3">
 <link rel="stylesheet" href="/suite/goals/goal-picker.css?v=1" />
 <script src="/suite/goals/modules/10_goal_picker_model.js?v=1"></script>
 <script src="/suite/goals/modules/11_goal_picker_dom.js?v=1"></script>
@@ -32,7 +32,11 @@
         <div class="pos-cart-footer">
             <div class="pos-cart-totals" id="cart-totals">
                 <div class="pos-cart-total-row"><span>Subtotal</span><span id="cart-subtotal" role="status" aria-live="polite" aria-atomic="true">$0.00</span></div>
-                <div class="pos-cart-total-row"><span>Tax</span><span id="cart-tax" role="status" aria-live="polite" aria-atomic="true">$0.00</span></div>
+                <div class="pos-cart-total-row"><span data-i18n="pos-tax">Tax</span><span id="cart-tax" role="status" aria-live="polite" aria-atomic="true">$0.00</span></div>
+                <div class="pos-tax-config">
+                    <label for="posTaxRate" data-i18n="pos-tax-rate">Tax rate (%)</label>
+                    <input id="posTaxRate" type="number" min="0" max="100" step="0.1" value="0" inputmode="decimal" />
+                </div>
                 <div class="pos-cart-total-row grand"><span>Total</span><span id="cart-total" role="status" aria-live="polite" aria-atomic="true">$0.00</span></div>
             </div>
             <div class="pos-payment-methods">

@@ -375,3 +375,9 @@ blocks-unit-chars = Zeichen
 blocks-unit-items = Elemente
 blocks-unit-results = Ergebnisse
 blocks-unit-sources = Quellen
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+assistant-auth-retry = Verbindung zum Arbeitsbereich wird wiederhergestellt. Automatischer neuer Versuch — prüfen Sie die Verbindung.
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+assistant-title = Assistent

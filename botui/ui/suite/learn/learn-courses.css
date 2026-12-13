@@ -76,7 +76,7 @@
 
 .course-thumbnail {
     height: 140px;
-    background: linear-gradient(135deg, var(--primary-color), var(--primary-color-dark));
+    background: var(--id-accent-soft);
     position: relative;
     display: flex;
     align-items: center;
@@ -99,11 +99,12 @@
     top: 12px;
     left: 12px;
     padding: 4px 10px;
-    background: var(--id-danger);
-    color: white;
+    background: var(--id-danger-soft);
+    border: 1px solid var(--id-danger-line);
+    color: var(--id-danger-text);
     font-size: var(--text-2xs);
     font-weight: 600;
-    border-radius: var(--id-radius-sm);
+    border-radius: var(--id-radius-pill);
 }
 
 .course-progress-badge {
@@ -111,11 +112,12 @@
     top: 12px;
     right: 12px;
     padding: 4px 10px;
-    background: color-mix(in srgb, var(--id-paper) 60%, transparent);
-    color: white;
+    background: var(--id-surface-solid);
+    border: 1px solid var(--id-line);
+    color: var(--id-ink);
     font-size: var(--text-2xs);
     font-weight: 600;
-    border-radius: var(--id-radius-sm);
+    border-radius: var(--id-radius-pill);
 }
 
 .course-content {
@@ -161,9 +163,9 @@
 
 .progress-fill {
     height: 100%;
-    background: linear-gradient(90deg, var(--primary-color), var(--id-accent));
+    background: var(--id-accent);
     border-radius: var(--id-radius-sm);
-    transition: width 0.3s ease;
+    transition: width var(--id-dur-medium) var(--id-ease);
 }
 
 .progress-text {
@@ -199,7 +201,7 @@
 .course-list-thumbnail {
     width: 80px;
     height: 60px;
-    background: linear-gradient(135deg, var(--primary-color), var(--primary-color-dark));
+    background: var(--id-accent-soft);
     border-radius: var(--id-radius-sm);
     display: flex;
     align-items: center;
@@ -322,7 +324,7 @@
 
 .certificate-card:hover {
     transform: translateY(-2px);
-    box-shadow: 0 4px 12px color-mix(in srgb, var(--id-overlay) 10%, transparent);
+    box-shadow: var(--id-shadow-card-hover);
 }
 
 .certificate-card-header {
@@ -353,7 +355,7 @@
 .certificate-card-body .cert-score {
     font-size: var(--id-text-2xl);
     font-weight: 700;
-    color: var(--primary-color);
+    color: var(--id-accent-text);
 }
 
 .certificate-card-body .cert-date {

@@ -715,3 +715,23 @@ slides-deck-prompt-refused = Die Verfeinerung wurde abgelehnt. Versuche eine and
 # #3362 — audit fixes
 project-load-failed = Das ausgewählte Projekt konnte nicht geladen werden.
 project-not-loaded = Warten Sie, bis das Projekt geladen ist, und versuchen Sie es erneut.
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+hr-candidates = Kandidaten
+hr-position = Position
+hr-queue-applications = Bewerbungsdatensätze
+hr-queue-review = Zu prüfende Importe
+hr-queue-description = Hier erscheinen nur ausdrückliche Bewerbungen. Prüfen Sie unklassifizierte Importe separat.
+hr-queue-restricted = HR-Administratorzugriff erforderlich
+hr-open-profile = Profil öffnen
+hr-none = Keine passenden Datensätze
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+campaigns-service-unavailable = Kampagnen sind derzeit nicht verfügbar. Es wurde nichts gesendet.
+campaigns-publish-failed = Veröffentlichung fehlgeschlagen: { $error }
+dashboards-state-denied = Sie haben keinen Zugriff auf Dashboards.
+dashboards-state-unavailable = Dashboards sind derzeit nicht verfügbar.
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+templates-channel-bot = Bot
+templates-new = Neue Vorlage

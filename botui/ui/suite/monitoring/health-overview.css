@@ -30,17 +30,17 @@
 }
 
 .health-status.healthy .status-icon {
-    background: color-mix(in srgb, var(--id-success) 10%, transparent);
+    background: var(--id-success-soft);
     color: var(--success);
 }
 
 .health-status.degraded .status-icon {
-    background: color-mix(in srgb, var(--id-warn) 10%, transparent);
+    background: var(--id-warn-soft);
     color: var(--warning);
 }
 
 .health-status.unhealthy .status-icon {
-    background: color-mix(in srgb, var(--id-danger-icon) 10%, transparent);
+    background: var(--id-danger-soft);
     color: var(--error);
 }
 
@@ -68,17 +68,17 @@
 }
 
 .status-badge.healthy {
-    background: color-mix(in srgb, var(--id-success) 10%, transparent);
+    background: var(--id-success-soft);
     color: var(--success);
 }
 
 .status-badge.degraded {
-    background: color-mix(in srgb, var(--id-warn) 10%, transparent);
+    background: var(--id-warn-soft);
     color: var(--warning);
 }
 
 .status-badge.unhealthy {
-    background: color-mix(in srgb, var(--id-danger-icon) 10%, transparent);
+    background: var(--id-danger-soft);
     color: var(--error);
 }
 
@@ -112,12 +112,12 @@
 }
 
 .stat-icon.success {
-    background: color-mix(in srgb, var(--id-success) 10%, transparent);
+    background: var(--id-success-soft);
     color: var(--success);
 }
 
 .stat-icon.warning {
-    background: color-mix(in srgb, var(--id-warn) 10%, transparent);
+    background: var(--id-warn-soft);
     color: var(--warning);
 }
 
@@ -251,17 +251,17 @@
 }
 
 .check-badge.healthy {
-    background: color-mix(in srgb, var(--id-success) 10%, transparent);
+    background: var(--id-success-soft);
     color: var(--success);
 }
 
 .check-badge.degraded {
-    background: color-mix(in srgb, var(--id-warn) 10%, transparent);
+    background: var(--id-warn-soft);
     color: var(--warning);
 }
 
 .check-badge.unhealthy {
-    background: color-mix(in srgb, var(--id-danger-icon) 10%, transparent);
+    background: var(--id-danger-soft);
     color: var(--error);
 }
 
@@ -324,17 +324,17 @@
 }
 
 .health-status-badge.healthy {
-    background: color-mix(in srgb, var(--id-success) 10%, transparent);
+    background: var(--id-success-soft);
     color: var(--success);
 }
 
 .health-status-badge.unhealthy {
-    background: color-mix(in srgb, var(--id-danger-icon) 10%, transparent);
+    background: var(--id-danger-soft);
     color: var(--error);
 }
 
 .health-status-badge.degraded {
-    background: color-mix(in srgb, var(--id-warn) 10%, transparent);
+    background: var(--id-warn-soft);
     color: var(--warning);
 }
 
@@ -417,12 +417,12 @@
 }
 
 .dependency-badge.healthy {
-    background: color-mix(in srgb, var(--id-success) 10%, transparent);
+    background: var(--id-success-soft);
     color: var(--success);
 }
 
 .dependency-badge.unhealthy {
-    background: color-mix(in srgb, var(--id-danger-icon) 10%, transparent);
+    background: var(--id-danger-soft);
     color: var(--error);
 }
 

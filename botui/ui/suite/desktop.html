@@ -12,17 +12,67 @@
 <link rel="stylesheet" href="/suite/css/app.css" /> <link rel="stylesheet" href="/suite/css/base.css" />
 <link rel="stylesheet" href="/suite/css/theme-sentient.css" /> <link rel="stylesheet" href="/suite/css/config-colors.css" />
 <link rel="stylesheet" href="/suite/css/app-identity.css?v=1" /> <!-- #1952 per-app identity hues -->
-<link rel="stylesheet" href="/suite/css/assistant-skin.css?v=1" /> <!-- assistant look carried to every app, theme-derived -->
 <link rel="stylesheet" href="/suite/identity/fonts.css" /> <!-- #2567 identity typography (Fira Sans / Inter) -->
 <link rel="stylesheet" href="/suite/css/identity-tokens.css" /> <!-- #2567 identity tokens (served from css/ so every build has them) -->
+<!-- #3366 — text size is applied before paint, exactly like /assistant, so
+     the desktop and the reference shell share one type scale on first paint. -->
+<script src="/suite/identity/textsize.js"></script>
+<!-- #3364/#3366 — first paint resolves the saved theme before body markup is
+     parsed, the same way assistant.html does. The identity tokens above are
+     already the reference palette, so the boot splash paints Default rather
+     than a legacy palette; ThemeManager then attaches the theme stylesheet
+     (end of head, unchanged cascade) before the shell is revealed. First
+     launch (no stored choice) is the Default identity, the same surface
+     /assistant renders; Reset to Default re-runs this path with id "default"
+     and repaints from the same tokens. -->
+<script>
+(function () {
+    "use strict";
+    var get = function (key) {
+        try { return localStorage.getItem(key); } catch (e) { return null; }
+    };
+    var id = get("gb-theme");
+    if (!id) {
+        /* First launch: Default. ThemeManager migrates a legacy per-bot key
+           when it exists, so first paint reads the same key here instead of
+           showing Default for one frame. */
+        var bot = (location.pathname.match(/(?:\/bot\/)?([a-z0-9-]+)/i) || [])[1] || "default";
+        bot = bot.toLowerCase();
+        var legacy = get("gb-theme-" + bot) || get("gb-theme-data-" + bot);
+        if (legacy && legacy.charAt(0) === "{") {
+            try { legacy = JSON.parse(legacy).theme_base || null; } catch (e) { legacy = null; }
+        }
+        if (legacy) {
+            id = legacy;
+        } else {
+            /* No choice has ever been stored: persist Default so the theme
+               owner resolves the same id after paint (Reset to Default is the
+               same path) instead of falling back to a different accent. */
+            id = "default";
+            try { localStorage.setItem("gb-theme", id); } catch (e) { }
+        }
+    }
+    if (id === "dark") { id = "carbon"; }
+    /* "system" is the one preference that depends on the OS at paint time;
+       ThemeManager resolves it right after boot. Shipped HTML must not read
+       the OS media query itself (webtest-ui-bootbudget), so leave that
+       resolution there and keep the identity fallback painted for this
+       first frame. */
+    if (id === "system") { return; }
+    if (!/^[a-z0-9-]+$/.test(id)) { id = "default"; }
+    document.documentElement.setAttribute("data-theme", id);
+})();
+</script>
 <link rel="stylesheet" href="/suite/css/save-menu.css?v=1" /> <!-- #2047 save target menu -->
 <!-- GB Fluent CSS modules --> <link rel="stylesheet" href="/suite/css/desktop/motion.css?v=1" />
-<link rel="stylesheet" href="/suite/css/desktop/windows.css?v=15" /> <link rel="stylesheet" href="/suite/css/desktop/wallpaper.css?v=2" />
-<link rel="stylesheet" href="/suite/css/desktop/taskbar.css?v=4" /> <link rel="stylesheet" href="/suite/css/desktop/taskbar-os-tray.css?v=1" /> <link rel="stylesheet" href="/suite/css/desktop/sidebar.css?v=5" />
-<link rel="stylesheet" href="/suite/css/desktop/start-menu.css?v=1" /> <link rel="stylesheet" href="/suite/css/desktop/widgets.css?v=1" />
+<link rel="stylesheet" href="/suite/css/desktop/windows.css?v=15" /> <link rel="stylesheet" href="/suite/css/desktop/wallpaper.css?v=3" />
+<link rel="stylesheet" href="/suite/css/desktop/taskbar.css?v=5" /> <link rel="stylesheet" href="/suite/css/desktop/taskbar-os-tray.css?v=2" /> <link rel="stylesheet" href="/suite/css/desktop/sidebar.css?v=6" />
+<link rel="stylesheet" href="/suite/css/desktop/start-menu.css?v=2" /> <link rel="stylesheet" href="/suite/css/desktop/widgets.css?v=1" />
 <link rel="stylesheet" href="/suite/css/desktop/widgets-content.css?v=1" /> <link rel="stylesheet" href="/suite/css/desktop/context-menu.css?v=1" />
 <link rel="stylesheet" href="/suite/css/desktop/desktop-icons.css?v=1" /> <link rel="stylesheet" href="/suite/css/screensaver.css?v=2" media="(min-width: 768px)" />
-<link rel="stylesheet" href="/suite/css/desktop/sidebar-enhance.css?v=7" /> <link rel="stylesheet" href="/suite/js/multitasking.css?v=2" />
+<link rel="stylesheet" href="/suite/css/desktop/sidebar-enhance.css?v=8" /> <link rel="stylesheet" href="/suite/js/multitasking.css?v=2" />
+<link rel="stylesheet" href="/suite/css/assistant-skin.css?v=3" /> <!-- #3364 load the assistant skin after the shell so app defaults cannot win on a tie -->
+<link rel="stylesheet" href="/suite/css/desktop/shell-skin.css" /> <!-- #3366 the desktop chrome (canvas, window frame, title row) inherits /assistant -->
 <link rel="stylesheet" href="/suite/js/chrome.css?v=2" /> <!-- Local JS requirements per AGENTS.md / UI.md -->
 <script src="/suite/js/boot-budget.js?v=2"></script> <script>window.GBBootBudget && window.GBBootBudget.init("desktop");</script>
 <script src="/suite/js/office-perf-marks.js?v=1"></script> <!-- #2459 first-party office perf marks (no PII) -->

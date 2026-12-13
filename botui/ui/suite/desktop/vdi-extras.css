@@ -12,7 +12,7 @@
     font-size: var(--id-text-xs);
     font-weight: 500;
     cursor: pointer;
-    transition: background 0.15s, border-color 0.15s;
+    transition: background var(--id-dur-fast) var(--id-ease), border-color var(--id-dur-fast) var(--id-ease);
 }
 
 .btn-sm {
@@ -26,7 +26,7 @@
    Hover is kept because it is VDI-specific too. */
 .btn-primary {
     background: var(--vdi-primary);
-    color: white;
+    color: var(--id-on-accent);
 }
 
 .btn-primary:hover {
@@ -35,20 +35,20 @@
 
 .btn-accent {
     background: var(--vdi-accent);
-    color: white;
+    color: var(--id-on-accent);
 }
 
 .btn-accent:hover {
-    background: var(--id-accent);
+    background: var(--id-accent-hover);
 }
 
 .btn-danger {
     background: var(--vdi-danger);
-    color: white;
+    color: var(--id-on-accent);
 }
 
 .btn-danger:hover {
-    background: var(--id-danger);
+    background: var(--id-danger-text);
 }
 
 .btn-ghost {
@@ -70,7 +70,7 @@
     color: var(--vdi-text);
     font-size: var(--id-text-xs);
     outline: none;
-    transition: border-color 0.15s;
+    transition: border-color var(--id-dur-fast) var(--id-ease);
 }
 
 .input:focus {
@@ -89,6 +89,8 @@ select.input {
     background-position: right 8px center;
     padding-right: 28px;
 }
+.btn:focus-visible, .btn-sm:focus-visible, .btn-ghost:focus-visible, .input:focus-visible { outline: none; box-shadow: var(--id-focus); }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

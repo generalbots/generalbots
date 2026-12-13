@@ -70,6 +70,25 @@ Fonte canônica: `identity-tokens.css` (carregada em `desktop.html:17`). `:root`
 | `--id-accent-bg` | `var(--id-accent-soft)` | idem | `:146`, `:196` |
 | `--id-focus` | `0 0 0 2px var(--id-accent-text)` (é um **box-shadow**) | idem | `:156`; use `box-shadow: var(--id-focus)`, nunca `outline` |
 
+#### 2.1a Aliases e estados compartilhados (#3364 / #3366)
+
+Estes tokens existem para que o shell e os aplicativos consumam o mesmo contrato do `/assistant` sem repetir valores. Todos derivam de tokens acima, portanto acompanham tema e acento.
+
+| Token | Valor | Uso |
+|---|---|---|
+| `--id-font` | `var(--id-font-sans)` | corpo e controles |
+| `--id-font-mark` | `var(--id-font-heading)` | wordmark, títulos de marca |
+| `--id-text-muted` | `var(--id-muted)` | alias de compatibilidade |
+| `--id-frame` | `var(--id-paper)` | moldura do desktop antes do wallpaper |
+| `--id-paper-band` | `var(--id-paper)` a 88 % | faixas e cabeçalhos suaves |
+| `--id-stroke` | `1px` | espessura de traço compartilhada |
+| `--id-gutter` | `var(--id-space-3)` | recuo padrão de painéis |
+| `--id-hover-bg` | `var(--id-fill)` | hover de linhas, menus, trilhas |
+| `--id-selected-bg` | `var(--id-accent-soft)` | item selecionado |
+| `--id-selected-text` | `var(--id-accent-text)` | texto do item selecionado |
+| `--id-selected-line` | `color-mix(in srgb, var(--id-accent) 30%, transparent)` | indicador/contorno selecionado |
+| `--id-disabled-opacity` | `.45` | controles desabilitados |
+
 ### 2.2 Cores — tinta, neutros, superfícies, bordas
 
 | Token | Claro | Escuro | Fonte (claro / escuro) |

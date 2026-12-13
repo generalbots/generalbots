@@ -86,7 +86,7 @@
 }
 
 .gb-tr-seg:hover {
-  border-color: var(--id-gray-300);
+  border-color: var(--id-accent);
 }
 
 .gb-tr-seg-head {

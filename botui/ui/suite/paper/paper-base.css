@@ -118,8 +118,9 @@
     }
 
     .template-btn:hover {
-        background: var(--id-accent);
+        background: var(--id-accent-soft);
         border-color: var(--id-accent);
+        color: var(--id-accent-text);
     }
 
     .template-icon {

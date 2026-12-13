@@ -130,13 +130,13 @@
     border: 1px solid var(--vdi-border);
     border-radius: var(--vdi-radius);
     padding: 16px;
-    transition: border-color 0.2s, box-shadow 0.2s;
+    transition: border-color var(--id-dur-normal) var(--id-ease), box-shadow var(--id-dur-normal) var(--id-ease);
     cursor: pointer;
 }
 
 .connection-card:hover {
     border-color: var(--vdi-primary);
-    box-shadow: 0 0 0 1px var(--vdi-primary);
+    box-shadow: var(--id-shadow-card-hover);
 }
 
 .connection-card-header {
@@ -156,7 +156,7 @@
     padding: 2px 6px;
     border-radius: var(--id-radius-sm);
     background: var(--vdi-primary);
-    color: white;
+    color: var(--id-on-accent);
     text-transform: uppercase;
 }
 
@@ -232,18 +232,18 @@
 }
 
 .status-connecting {
-    background: color-mix(in srgb, var(--id-warn) 20%, transparent);
-    color: var(--vdi-warning);
+    background: var(--id-warn-soft);
+    color: var(--id-warn-text);
 }
 
 .status-connected {
-    background: color-mix(in srgb, var(--id-accent) 20%, transparent);
-    color: var(--vdi-accent);
+    background: var(--id-success-soft);
+    color: var(--id-success-text);
 }
 
 .status-disconnected {
-    background: color-mix(in srgb, var(--id-danger-icon) 20%, transparent);
-    color: var(--vdi-danger);
+    background: var(--id-danger-soft);
+    color: var(--id-danger-text);
 }
 
 .connection-info {
@@ -294,7 +294,7 @@
 .modal-overlay {
     position: fixed;
     inset: 0;
-    background: color-mix(in srgb, var(--id-paper) 60%, transparent);
+    background: var(--id-overlay);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -308,7 +308,8 @@
 .modal-container {
     background: var(--vdi-bg-card);
     border: 1px solid var(--vdi-border);
-    border-radius: var(--vdi-radius);
+    border-radius: var(--id-radius-control);
+    box-shadow: var(--id-shadow-float);
     width: 100%;
     max-width: 480px;
     max-height: 90vh;
@@ -380,31 +381,37 @@
 
 .toast {
     padding: 10px 16px;
-    border-radius: var(--vdi-radius);
+    border: 1px solid var(--vdi-border);
+    border-radius: var(--id-radius-panel);
+    background: var(--id-surface-solid);
+    box-shadow: var(--id-shadow-float);
+    color: var(--id-ink);
     font-size: var(--id-text-xs);
-    animation: slideIn 0.3s ease;
+    animation: slideIn var(--id-dur-medium) var(--id-ease);
     max-width: 360px;
 }
 
 .toast-success {
-    background: color-mix(in srgb, var(--id-accent) 90%, transparent);
-    color: white;
+    border-color: var(--id-success-line);
+    color: var(--id-success-text);
 }
 
 .toast-error {
-    background: color-mix(in srgb, var(--id-danger-icon) 90%, transparent);
-    color: white;
+    border-color: var(--id-danger-line);
+    color: var(--id-danger-text);
 }
 
 .toast-info {
-    background: color-mix(in srgb, var(--id-accent) 90%, transparent);
-    color: white;
+    border-color: var(--id-accent);
+    color: var(--id-accent-text);
 }
 
 @keyframes slideIn {
     from { transform: translateX(100%); opacity: 0; }
     to { transform: translateX(0); opacity: 1; }
 }
+.btn-close:focus-visible, .connection-card:focus-visible, .input:focus-visible, .vdi-session-badge:focus-visible { outline: none; box-shadow: var(--id-focus); }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

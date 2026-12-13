@@ -293,3 +293,9 @@ assistant-drive-folders = 폴더
 assistant-engine = 엔진
 assistant-enter-sends = Enter 전송 · Shift+Enter 줄바꿈
 assistant-use-drive-file = Drive 파일 사용
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+assistant-auth-retry = 워크스페이스에 다시 연결하는 중입니다. 자동으로 재시도합니다. 연결을 확인하세요.
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+assistant-title = 어시스턴트

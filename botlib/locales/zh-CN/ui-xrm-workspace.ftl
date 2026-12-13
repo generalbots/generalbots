@@ -161,3 +161,14 @@ xrm-new-contact-label = 联系人
 xrm-new-account-label = 账户
 xrm-search-error = 无法搜索记录。请重试。
 xrm-rel-consent = 同意接收营销邮件
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+xrm-record-unavailable = 记录不可用
+xrm-record-denied = 您没有查看此记录的权限。
+xrm-record-unavailable-detail = 记录不可用（{ $status }）
+xrm-save-denied = 您没有更改此记录的权限。请向管理员申请。
+xrm-record-updated = 已更新 { $entity }
+xrm-record-created = 已创建 { $entity }
+xrm-stage-move-failed = 阶段更改未保存。请检查您的访问权限后重试。
+xrm-stage-request-failed = 请求未到达服务器。请检查您的连接后重试。
+xrm-delete-confirm = 删除此 { $entity }？该操作将记录在审计日志中。

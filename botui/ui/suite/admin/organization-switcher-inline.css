@@ -358,3 +358,11 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* #3357 — a denied organization action is visible, not a console line. */
+.org-status {
+    padding: 8px 12px;
+    color: var(--id-danger-text, var(--id-ink));
+    font-size: 0.8125rem;
+}
+.org-status:empty { display: none; }

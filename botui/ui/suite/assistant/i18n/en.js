@@ -267,6 +267,7 @@ window.GBAssistantLocales["en"] = {
     "drive.copy-failed":       "Could not copy the link to the clipboard.",
     "attach.pdf-no-preview":   "PDF preview is not available in this browser.",
     "assistant.reconnecting":  "Reconnecting…",
+    "assistant.auth-retry": "Reconnecting to your workspace. Retrying automatically — check your connection.",
     "assistant.reconnected":   "Connection restored",
     "shortcut.new-chat":       "New chat",
     "shortcut.search":         "Search",

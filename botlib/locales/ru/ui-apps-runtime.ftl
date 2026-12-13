@@ -935,3 +935,23 @@ slides-deck-prompt-refused = Уточнение отклонено. Попроб
 # #3362 — audit fixes
 project-load-failed = Не удалось загрузить выбранный проект.
 project-not-loaded = Дождитесь загрузки проекта и повторите попытку.
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+hr-candidates = Кандидаты
+hr-position = Должность
+hr-queue-applications = Заявки кандидатов
+hr-queue-review = Импорты на проверку
+hr-queue-description = Здесь показаны только явные заявки. Проверяйте неклассифицированные импорты отдельно.
+hr-queue-restricted = Требуется доступ администратора HR
+hr-open-profile = Открыть профиль
+hr-none = Нет подходящих записей
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+campaigns-service-unavailable = Кампании сейчас недоступны. Ничего не отправлено.
+campaigns-publish-failed = Не удалось опубликовать: { $error }
+dashboards-state-denied = У вас нет доступа к дашбордам.
+dashboards-state-unavailable = Дашборды сейчас недоступны.
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+templates-channel-bot = Бот
+templates-new = Новый шаблон

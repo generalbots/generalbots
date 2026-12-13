@@ -15,7 +15,8 @@
 }
 
 .btn-icon:hover {
-    background: var(--id-accent);
+    background: var(--id-fill);
+    color: var(--id-ink);
 }
 
 .btn-icon-sm {
@@ -34,7 +35,7 @@
 }
 
 .btn-icon-sm:hover {
-    background: var(--id-accent);
+    background: var(--id-fill);
     color: var(--id-ink);
 }
 

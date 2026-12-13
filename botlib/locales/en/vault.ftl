@@ -114,3 +114,7 @@ vault-llm-provider = Provider
 vault-llm-base-url = Base URL
 vault-llm-models = Models (comma separated)
 vault-llm-default-model = Default model
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+vault-restricted-fields = Your role can see this credential's metadata only. Ask an owner for access to its notes and links.
+vault-error-denied = You do not have access to Vault. Ask an administrator for the Vault role.

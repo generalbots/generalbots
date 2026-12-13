@@ -112,6 +112,12 @@
   font-size: var(--id-text-xs);
 }
 
+.gb-mig-row select:focus-visible,
+.gb-mig-accept input:focus-visible {
+  border-color: var(--id-accent);
+  box-shadow: var(--id-focus);
+}
+
 .gb-mig-row select[data-state="unmatched"] { border-color: var(--id-warn); }
 .gb-mig-row select[data-state="duplicate"] { border-color: var(--id-danger); }
 

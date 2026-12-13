@@ -26,7 +26,7 @@
 
 .resource-card:hover {
     border-color: var(--id-accent);
-    box-shadow: 0 4px 12px color-mix(in srgb, var(--id-overlay) 10%, transparent);
+    box-shadow: var(--id-shadow-card-hover);
 }
 
 .card-icon {
@@ -47,11 +47,11 @@
 }
 .memory-card .card-icon {
     color: var(--success);
-    background: color-mix(in srgb, var(--id-success) 10%, transparent);
+    background: var(--id-success-soft);
 }
 .disk-card .card-icon {
     color: var(--warning);
-    background: color-mix(in srgb, var(--id-warn) 10%, transparent);
+    background: var(--id-warn-soft);
 }
 .network-card .card-icon {
     color: var(--id-accent-text);

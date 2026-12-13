@@ -935,3 +935,23 @@ slides-deck-prompt-refused = The refinement was refused. Try a different instruc
 # #3362 — audit fixes
 project-load-failed = Could not load the selected project.
 project-not-loaded = Wait for the project to finish loading, then try again.
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+hr-candidates = Candidates
+hr-position = Position
+hr-queue-applications = Application records
+hr-queue-review = Imports to review
+hr-queue-description = Only explicit applications appear here. Review unclassified imports separately.
+hr-queue-restricted = HR administrator access required
+hr-open-profile = Open profile
+hr-none = No matching records
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+campaigns-service-unavailable = Campaigns are unavailable right now. Nothing was sent.
+campaigns-publish-failed = Publish failed: { $error }
+dashboards-state-denied = You do not have access to dashboards.
+dashboards-state-unavailable = Dashboards are unavailable right now.
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+templates-channel-bot = Bot
+templates-new = New Template

@@ -239,7 +239,7 @@
       '<div class="docs-modal" style="position:fixed;inset:0;background:var(--id-overlay);display:flex;align-items:center;justify-content:center;z-index:var(--z-system);">',
       '<div style="background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius: var(--id-radius-control);width:480px;max-width:90vw;padding:20px;color:var(--id-ink);display:flex;flex-direction:column;gap:14px;">',
       '<h3 style="margin:0;font-size: var(--id-text-base);">Insert equation</h3>',
-      '<label style="font-size: var(--id-text-xs);color:var(--id-muted);">LaTeX (subset: \\frac, \\sqrt, ^ _, Greek &amp; symbols)<input id="eq-tex" type="text" placeholder="\\frac{a}{b} + x^2" style="width:100%;padding:8px;background:var(--id-paper);border:1px solid var(--id-line);color:var(--id-ink);border-radius: var(--id-radius-sm);margin-top:4px;font-family:monospace;"/></label>',
+      '<label style="font-size: var(--id-text-xs);color:var(--id-muted);">LaTeX (subset: \\frac, \\sqrt, ^ _, Greek &amp; symbols)<input id="eq-tex" type="text" placeholder="\\frac{a}{b} + x^2" style="width:100%;padding:8px;background:var(--id-paper);border:1px solid var(--id-line);color:var(--id-ink);border-radius: var(--id-radius-sm);margin-top:4px;font-family:var(--id-font-mono);"/></label>',
       '<div style="font-size: var(--id-text-xs);color:var(--id-muted);">Preview: <span id="eq-preview" style="color:var(--id-ink);font-size: var(--id-text-base);margin-left:6px;"></span></div>',
       '<div style="display:flex;gap:8px;justify-content:flex-end;">',
       '<button type="button" id="eq-cancel" style="background:var(--id-fill);color:var(--id-ink);border:none;padding:8px 14px;border-radius: var(--id-radius-sm);cursor:pointer;">Cancel</button>',

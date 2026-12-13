@@ -382,3 +382,8 @@ about-dependency-tree-missing = 依赖关系树不可用
 # Editor toolbar
 # -----------------------------------------------------------------------------
 editor-save = 保存
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+about-version-unavailable = 版本不可用 — 服务未提供版本信息。
+about-built-date = 构建于 { $date }
+about-commit = 提交 { $hash }

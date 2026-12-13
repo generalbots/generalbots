@@ -293,3 +293,9 @@ assistant-drive-folders = Carpetas
 assistant-engine = Engine
 assistant-enter-sends = Enter envía · Shift+Enter añade una línea
 assistant-use-drive-file = Usar un archivo de Drive
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+assistant-auth-retry = Reconectando con tu espacio de trabajo. Reintento automático: revisa la conexión.
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+assistant-title = Asistente

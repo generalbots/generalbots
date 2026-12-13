@@ -935,3 +935,23 @@ slides-deck-prompt-refused = La rifinitura è stata rifiutata. Prova un'istruzio
 # #3362 — audit fixes
 project-load-failed = Impossibile caricare il progetto selezionato.
 project-not-loaded = Attendi il caricamento del progetto, poi riprova.
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+hr-candidates = Candidati
+hr-position = Posizione
+hr-queue-applications = Record di candidatura
+hr-queue-review = Importazioni da verificare
+hr-queue-description = Qui appaiono solo le candidature esplicite. Verifica separatamente le importazioni non classificate.
+hr-queue-restricted = Richiesto accesso da amministratore HR
+hr-open-profile = Apri profilo
+hr-none = Nessun record corrispondente
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+campaigns-service-unavailable = Le campagne non sono disponibili ora. Non è stato inviato nulla.
+campaigns-publish-failed = Pubblicazione non riuscita: { $error }
+dashboards-state-denied = Non hai accesso alle dashboard.
+dashboards-state-unavailable = Le dashboard non sono disponibili ora.
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+templates-channel-bot = Bot
+templates-new = Nuovo modello

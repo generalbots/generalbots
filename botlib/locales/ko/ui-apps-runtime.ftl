@@ -910,3 +910,23 @@ slides-deck-prompt-refused = 다듬기가 거부되었습니다. 다른 지시�
 # #3362 — audit fixes
 project-load-failed = 선택한 프로젝트를 불러오지 못했습니다.
 project-not-loaded = 프로젝트 로드가 끝난 후 다시 시도하세요.
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+hr-candidates = 지원자
+hr-position = 직위
+hr-queue-applications = 지원 기록
+hr-queue-review = 검토할 가져오기
+hr-queue-description = 명시적인 지원만 여기에 표시됩니다. 분류되지 않은 가져오기는 별도로 검토하세요.
+hr-queue-restricted = HR 관리자 권한이 필요합니다
+hr-open-profile = 프로필 열기
+hr-none = 일치하는 기록이 없습니다
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+campaigns-service-unavailable = 현재 캠페인을 사용할 수 없습니다. 아무것도 전송되지 않았습니다.
+campaigns-publish-failed = 게시 실패: { $error }
+dashboards-state-denied = 대시보드에 접근할 수 없습니다.
+dashboards-state-unavailable = 현재 대시보드를 사용할 수 없습니다.
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+templates-channel-bot = 봇
+templates-new = 새 템플릿

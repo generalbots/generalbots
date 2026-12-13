@@ -24,3 +24,11 @@ events-automation-status = Reactions: {count}
 events-poll-label = Polls: {count} (event-driven)
 events-catalog-example = Example: {example}
 events-schema-version = Schema version {version}
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+events-state-loading = Loading dead letters…
+events-state-denied = Replay requires an administrator account. Nothing can be delivered from here.
+events-state-unavailable = The events service is unavailable. Replay stays disabled until it returns.
+events-replay-empty = No dead letters to replay.
+events-replay-denied = Not authorized to replay events. Ask an administrator.
+events-replay-unavailable = The replay service did not answer. Nothing was delivered — try again.

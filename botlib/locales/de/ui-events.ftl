@@ -24,3 +24,11 @@ events-automation-status = Reaktionen: {count}
 events-poll-label = Abfragen: {count} (ereignisgesteuert)
 events-catalog-example = Beispiel: {example}
 events-schema-version = Schemaversion {version}
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+events-state-loading = Unzustellbare Ereignisse werden geladen…
+events-state-denied = Erneut zustellen erfordert ein Administratorkonto. Von hier kann nichts zugestellt werden.
+events-state-unavailable = Der Ereignisdienst ist nicht verfügbar. Erneut zustellen bleibt deaktiviert, bis er zurück ist.
+events-replay-empty = Keine unzustellbaren Ereignisse zum erneuten Zustellen.
+events-replay-denied = Keine Berechtigung, Ereignisse erneut zuzustellen. Wenden Sie sich an einen Administrator.
+events-replay-unavailable = Der Dienst zum erneuten Zustellen antwortete nicht. Es wurde nichts zugestellt — versuchen Sie es erneut.

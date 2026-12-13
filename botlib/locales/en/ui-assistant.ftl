@@ -301,3 +301,9 @@ assistant-drive-folders = Folders
 assistant-engine = Engine
 assistant-enter-sends = Enter sends · Shift+Enter adds a line
 assistant-use-drive-file = Use a Drive file
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+assistant-auth-retry = Reconnecting to your workspace. Retrying automatically — check your connection.
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+assistant-title = Assistant

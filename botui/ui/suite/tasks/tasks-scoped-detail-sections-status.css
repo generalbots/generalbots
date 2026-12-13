@@ -144,7 +144,7 @@
     font-size: 1.4rem;
     font-weight: 700;
     margin: 0;
-    color: var(--text, var(--id-surface-solid));
+    color: var(--id-ink);
     letter-spacing: -0.02em;
 }
 
@@ -165,13 +165,13 @@
 
 .status-badge-rich.status-completed {
     background: var(--success, var(--success, var(--id-success)));
-    color: var(--text, var(--id-surface-solid));
+    color: var(--id-ink);
 }
 
 .status-badge-rich.status-error,
 .status-badge-rich.status-failed {
     background: var(--error, var(--error, var(--id-danger)));
-    color: var(--text, var(--id-surface-solid));
+    color: var(--id-ink);
 }
 
 .status-badge-rich.status-paused {

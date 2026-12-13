@@ -68,3 +68,6 @@ approvals-label-signed-hash = Hashish firmato
 approvals-label-records = Registrazione
 approvals-label-step = Passaggio corrente
 approvals-label-due = In scadenza
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+approvals-status-denied = Non autorizzato: { $error }. L’approvazione è ancora in sospeso — nulla è cambiato.

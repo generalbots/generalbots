@@ -377,3 +377,8 @@ billing-procurement-empty-desc = 공급업체에 발주한 주문은 입고될 �
 billing-invoice-required = 계정을 선택하고 항목을 하나 이상 추가하세요.
 billing-invoice-saving = 청구서 저장 중...
 billing-invoice-save-failed = 청구서를 저장하지 못했습니다
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+analytics-tab-product = 제품
+analytics-tab-operations = 운영
+analytics-views-aria = 분석 보기

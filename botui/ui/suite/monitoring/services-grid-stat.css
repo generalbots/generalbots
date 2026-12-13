@@ -133,7 +133,7 @@
 
 .service-card:hover {
     border-color: var(--id-accent);
-    box-shadow: 0 4px 12px color-mix(in srgb, var(--id-overlay) 15%, transparent);
+    box-shadow: var(--id-shadow-card-hover);
 }
 
 .service-card.hidden {
@@ -171,17 +171,17 @@
 }
 
 .status-badge.running {
-    background: color-mix(in srgb, var(--id-success) 10%, transparent);
+    background: var(--id-success-soft);
     color: var(--success);
 }
 
 .status-badge.warning {
-    background: color-mix(in srgb, var(--id-warn) 10%, transparent);
+    background: var(--id-warn-soft);
     color: var(--warning);
 }
 
 .status-badge.stopped {
-    background: color-mix(in srgb, var(--id-danger-icon) 10%, transparent);
+    background: var(--id-danger-soft);
     color: var(--error);
 }
 

@@ -267,6 +267,7 @@ window.GBAssistantLocales["de"] = {
     "drive.copy-failed": "Der Link konnte nicht in die Zwischenablage kopiert werden.",
     "attach.pdf-no-preview": "Die PDF-Vorschau ist in diesem Browser nicht verfügbar.",
     "assistant.reconnecting": "Verbindung wird wiederhergestellt…",
+    "assistant.auth-retry": "Verbindung zum Arbeitsbereich wird wiederhergestellt. Automatischer neuer Versuch — prüfen Sie die Verbindung.",
     "assistant.reconnected": "Verbindung wiederhergestellt",
     "shortcut.new-chat": "Neuer Chat",
     "shortcut.search": "Suchen",

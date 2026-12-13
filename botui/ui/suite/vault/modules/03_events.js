@@ -45,7 +45,11 @@
         Vault.state.revealed = null;
       }
     } catch (error) {
-      Vault.notify(Vault.t("vault-error-load", "Could not load Vault items."), "error");
+      Vault.state.items = [];
+      Vault.notify(error && (error.status === 403 || error.status === 401)
+        ? Vault.t("vault-error-denied",
+          "You do not have access to Vault. Ask an administrator for the Vault role.")
+        : Vault.t("vault-error-load", "Could not load Vault items."), "error");
     } finally {
       Vault.state.loading = false;
       Vault.renderList();
@@ -123,6 +127,11 @@
   };
 
   Vault.revealItem = async function (item) {
+    if (!item || !item.can_reveal || !item.secret_present) {
+      Vault.notify(Vault.t("vault-error-denied",
+        "You do not have access to Vault. Ask an administrator for the Vault role."), "error");
+      return;
+    }
     try {
       var generation = Vault.state.revealGeneration || 0;
       var token = await Vault.ensureStepUp();
@@ -144,6 +153,12 @@
       Vault.notify(Vault.t("vault-toast-revealed", "Secret revealed. It hides in 30 seconds."), "info");
     } catch (error) {
       if (error.code === "step_up_cancelled") return;
+      if (error.status === 403 || error.status === 401) {
+        Vault.state.stepUp = null;
+        Vault.notify(Vault.t("vault-error-denied",
+          "You do not have access to Vault. Ask an administrator for the Vault role."), "error");
+        return;
+      }
       Vault.notify(Vault.t("vault-error-reveal", "Could not reveal this credential."), "error");
     }
   };
@@ -288,6 +303,11 @@
           : Vault.submitItemForm;
     Promise.resolve(handler()).catch(function (error) {
       if (error && error.code === "step_up_cancelled") return;
+      if (error && (error.status === 403 || error.status === 401)) {
+        Vault.setDialogError(Vault.t("vault-error-denied",
+          "You do not have access to Vault. Ask an administrator for the Vault role."));
+        return;
+      }
       Vault.setDialogError((error && error.message) || Vault.t("vault-error-save", "Could not save this change."));
     });
   }

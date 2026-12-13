@@ -85,3 +85,32 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* #3357 — 360–390px: the sidebar is a drawer, cards fold to one column,
+   dialogs use the viewport and actions keep a 44px touch target. */
+@media (max-width: 480px) {
+    .admin-layout { grid-template-columns: 1fr; }
+    .admin-sidebar {
+        width: min(280px, 86vw);
+        box-shadow: var(--id-shadow-float);
+    }
+    .admin-content,
+    .page-content,
+    .admin-main { min-width: 0; }
+    .page-header { flex-wrap: wrap; gap: 10px; }
+    .header-actions { flex-wrap: wrap; gap: 8px; }
+    .btn-primary,
+    .btn-secondary,
+    .btn-danger,
+    .btn-outline { min-height: 44px; }
+    .quick-actions-grid { grid-template-columns: 1fr; }
+    .stats-grid,
+    .stat-grid,
+    .cards-grid { grid-template-columns: 1fr; }
+    .table-wrap,
+    .table-responsive,
+    .data-table-wrap { display: block; width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .data-table { min-width: 620px; }
+    dialog.modal,
+    dialog.modal .modal-content { width: 94vw; max-width: 94vw; max-height: 90vh; overflow-y: auto; }
+}

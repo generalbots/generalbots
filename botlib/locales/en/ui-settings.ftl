@@ -1357,3 +1357,6 @@ settings-password-error-directory-unavailable = The password service is not avai
 settings-password-error-not-saved = The new password could not be saved.
 settings-password-error-mismatch = The new password and its confirmation are not the same.
 settings-password-error-generic = Could not change the password. Try again.
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+settings-profile-saved = Profile updated

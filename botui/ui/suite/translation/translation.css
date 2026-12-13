@@ -211,6 +211,11 @@
   color: var(--id-danger-text);
 }
 
+.gb-tr-btn-danger:hover:not(:disabled) {
+  background: var(--id-danger-soft);
+  border-color: var(--id-danger-line);
+}
+
 .gb-tr-start {
   margin-top: var(--id-space-2);
 }
@@ -234,6 +239,17 @@
 
 .gb-tr-check:hover {
   background: var(--id-fill);
+}
+
+.gb-tr-check input {
+  accent-color: var(--id-accent);
+}
+
+.gb-tr-check input:focus-visible,
+.gb-tr-draft:focus-visible,
+.gb-tr-details summary:focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
 }
 
 .gb-tr-details {

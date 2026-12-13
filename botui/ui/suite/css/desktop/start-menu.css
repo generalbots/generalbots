@@ -20,6 +20,8 @@
   to   { opacity: 1; }
 }
 
+/* #3366 — launcher surfaces follow the assistant's menu contract: solid
+   card, hairline border, card radius and the floating shadow. */
 .start-menu {
   width: 660px;
   max-width: 94vw;
@@ -31,7 +33,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  animation: startMenuSlideUp 250ms var(--ease-spring, cubic-bezier(0.2,0,0,1));
+  animation: startMenuSlideUp 250ms var(--id-ease);
 }
 
 @keyframes startMenuSlideUp {
@@ -50,10 +52,10 @@
   align-items: center;
   gap: var(--id-space-2);
   padding: var(--id-space-2) var(--id-space-3);
-  background: var(--id-surface-solid);
+  background: var(--gb-field, var(--id-surface-solid));
   border: 1px solid var(--id-line);
   border-radius: var(--id-radius-control);
-  transition: all 180ms var(--ease-spring, cubic-bezier(0.2,0,0,1));
+  transition: border-color var(--id-dur-fast) var(--id-ease);
 }
 
 .start-menu-search:focus-within {
@@ -148,19 +150,36 @@
   padding: 10px 6px;
   border-radius: var(--id-radius-sm);
   cursor: pointer;
-  transition: all 150ms var(--ease-spring, cubic-bezier(0.2,0,0,1));
+  transition: background var(--id-dur-fast) var(--id-ease),
+              border-color var(--id-dur-fast) var(--id-ease),
+              transform var(--id-dur-fast) var(--id-ease);
   border: 1px solid transparent;
+  color: var(--id-text);
 }
 
 .start-menu-app:hover {
-  background: var(--id-fill);
+  background: var(--id-hover-bg);
   border-color: var(--id-line);
   transform: scale(1.04);
 }
 
 .start-menu-app:active {
   transform: scale(0.95);
-  background: var(--id-fill);
+  background: var(--id-hover-bg);
+}
+
+/* #3366 — keyboard focus and the running-app state use the shared ring and
+   selected wash, the same pair the assistant sidebar uses. */
+.start-menu-app:focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
+}
+
+.start-menu-app[aria-selected="true"],
+.start-menu-app.is-active {
+  background: var(--id-selected-bg);
+  border-color: var(--id-selected-line);
+  color: var(--id-selected-text);
 }
 
 .start-menu-app-icon {
@@ -220,13 +239,12 @@
   height: 32px;
   border-radius: 50%;
   background: var(--id-accent-soft);
-  color: var(--id-accent-text);
+  color: var(--id-selected-text);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: var(--id-text-sm);
   font-weight: 600;
-  color: var(--id-accent-text);
 }
 
 .start-menu-user-name {
@@ -325,7 +343,7 @@
 }
 .gb-power-item:hover,
 .gb-power-item:focus-visible {
-  background: var(--id-fill);
+  background: var(--id-hover-bg);
   outline: none;
 }
 .gb-power-item:focus-visible {

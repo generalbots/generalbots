@@ -3,44 +3,54 @@
     display: flex;
     flex-direction: column;
     height: 100%;
-    background: var(--bg, var(--id-paper));
-    color: var(--text, var(--id-ink));
+    background: var(--id-paper);
+    color: var(--id-ink);
 }
 .gb-notes .notes-toolbar {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 12px 16px;
-    border-bottom: 1px solid var(--border);
+    gap: var(--id-space-3);
+    padding: var(--id-space-3) var(--id-space-4);
+    border-bottom: 1px solid var(--id-line);
 }
 .gb-notes .notes-add {
-    background: var(--warning);
-    color: var(--id-surface-solid);
+    background: var(--id-accent);
+    color: var(--id-on-accent);
     border: none;
     border-radius: var(--id-radius-sm);
-    padding: 8px 16px;
+    padding: var(--id-space-2) var(--id-space-4);
     font-size: var(--id-text-xs);
     font-weight: 600;
     cursor: pointer;
+    transition: background var(--id-dur-fast) var(--id-ease);
 }
-.gb-notes .notes-count { font-size: var(--text-2xs); color: var(--text-secondary); }
+.gb-notes .notes-add:hover { background: var(--id-accent-hover); }
+.gb-notes .notes-add:focus-visible { box-shadow: var(--id-focus); }
+.gb-notes .notes-add:disabled { opacity: .5; cursor: not-allowed; }
+.gb-notes .notes-count { font-size: var(--text-2xs); color: var(--id-muted); }
 .gb-notes .notes-board {
     flex: 1;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: 14px;
-    padding: 16px;
+    gap: var(--id-space-3);
+    padding: var(--id-space-4);
     overflow-y: auto;
     align-content: start;
 }
 .gb-notes .note-card {
+    border: 1px solid var(--id-line);
     border-radius: var(--id-radius-sm);
-    padding: 12px;
-    box-shadow: 0 3px 10px color-mix(in srgb, var(--id-ink) 12%, transparent);
+    padding: var(--id-space-3);
+    box-shadow: var(--id-shadow-card);
     display: flex;
     flex-direction: column;
     min-height: 120px;
+    /* Note surfaces keep their pastel data colour, so the text stays ink in
+       both schemes — --id-ink would turn light in the dark theme. */
+    color: var(--id-on-accent);
+    transition: box-shadow var(--id-dur-fast) var(--id-ease);
 }
+.gb-notes .note-card:hover { box-shadow: var(--id-shadow-card-hover); }
 .gb-notes .note-card textarea {
     flex: 1;
     border: none;
@@ -49,39 +59,59 @@
     resize: none;
     font-size: var(--id-text-xs);
     line-height: 1.5;
-    color: var(--id-ink);
+    color: var(--id-on-accent);
     min-height: 80px;
 }
+.gb-notes .note-card textarea:focus-visible { box-shadow: var(--id-focus); }
 .gb-notes .note-card-footer {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-top: 6px;
+    margin-top: var(--id-space-1);
 }
-.gb-notes .note-time { font-size: var(--text-2xs); color: color-mix(in srgb, var(--id-ink) 55%, transparent); }
+.gb-notes .note-time {
+    font-size: var(--text-2xs);
+    color: color-mix(in srgb, var(--id-on-accent) 65%, transparent);
+}
+.gb-notes .note-share,
 .gb-notes .note-del {
     background: transparent;
     border: none;
-    color: color-mix(in srgb, var(--id-ink) 55%, transparent);
+    border-radius: var(--id-radius-sm);
+    color: color-mix(in srgb, var(--id-on-accent) 65%, transparent);
     cursor: pointer;
     font-size: var(--id-text-xs);
+    padding: 2px;
+    transition: background var(--id-dur-fast) var(--id-ease),
+                color var(--id-dur-fast) var(--id-ease);
 }
-.gb-notes .note-del:hover { color: var(--error); }
+.gb-notes .note-share:hover {
+    background: color-mix(in srgb, var(--id-on-accent) 10%, transparent);
+    color: var(--id-on-accent);
+}
+.gb-notes .note-del:hover {
+    background: var(--id-danger-soft);
+    color: var(--id-danger);
+}
+.gb-notes .note-share:focus-visible,
+.gb-notes .note-del:focus-visible { box-shadow: var(--id-focus); }
+.gb-notes .note-share:disabled,
+.gb-notes .note-del:disabled { opacity: .45; cursor: not-allowed; }
 .gb-notes .notes-empty {
     grid-column: 1 / -1;
     text-align: center;
-    color: var(--text-tertiary);
+    color: var(--id-muted);
     padding: 60px 0;
 }
 .gb-notes .notes-save-status {
     display: flex;
     align-items: center;
-    gap: 8px;
-    margin-bottom: 8px;
-    padding: 8px 12px;
+    gap: var(--id-space-2);
+    margin-bottom: var(--id-space-2);
+    padding: var(--id-space-2) var(--id-space-3);
     border-radius: var(--id-radius-sm);
-    background: color-mix(in srgb, var(--error) 10%, transparent);
-    color: var(--error);
+    background: var(--id-danger-soft);
+    color: var(--id-danger-text);
     font-size: var(--text-2xs);
 }
 .gb-notes .notes-save-status[hidden] { display: none; }
@@ -91,7 +121,9 @@
     background: transparent;
     color: inherit;
     font-size: var(--text-2xs);
-    padding: 2px 10px;
+    padding: 2px var(--id-space-2);
     cursor: pointer;
 }
+.gb-notes .note-retry:hover { background: var(--id-danger-soft); }
+.gb-notes .note-retry:focus-visible { box-shadow: var(--id-focus); }
 

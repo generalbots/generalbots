@@ -165,7 +165,7 @@ function renderSuppliers(){
             +'<td>'+escapeHtml(s.contact||'')+'</td>'
             +'<td>'+escapeHtml(s.email||'')+'</td>'
             +'<td>'+escapeHtml(String(s.lead_time_days==null?'':s.lead_time_days))+' days</td>'
-            +'<td><span style="color:#fbbf24">'+escapeHtml(stars)+'</span></td>'
+            +'<td><span style="color:var(--id-warn-text)">'+escapeHtml(stars)+'</span></td>'
             +'</tr>';
     }).join('');
 }
@@ -185,7 +185,7 @@ function renderPricing(){
 
 async function loadBranches(){
     var data=await apiCall('/api/retail/branches');
-    if(data){state.branches=Array.isArray(data)?data:[];renderBranches();renderDashboard()}
+    if(data){state.branches=Array.isArray(data)?data:[];renderBranches();renderDashboard();renderPricing()}
 }
 
 async function loadStock(){

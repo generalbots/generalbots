@@ -4,7 +4,7 @@
 
 .btn-action-rich:hover {
     background: var(--surface-hover, var(--id-fill));
-    color: var(--text, var(--id-surface-solid));
+    color: var(--id-ink);
 }
 
 .btn-action-rich.btn-pause {
@@ -42,7 +42,7 @@
 .btn-action-rich.btn-open-app:hover {
     background: var(--success-light, color-mix(in srgb, var(--id-success) 25%, transparent));
     box-shadow: 0 0 12px var(--success-light, color-mix(in srgb, var(--id-success) 40%, transparent));
-    color: var(--text, var(--id-surface-solid));
+    color: var(--id-ink);
 }
 
 /* =============================================================================
@@ -78,7 +78,7 @@
 }
 
 .log-item-current {
-    background: rgba(197, 248, 42, 0.1);
+    background: var(--id-accent-soft);
     border-left: 3px solid var(--id-accent);
 }
 
@@ -103,7 +103,7 @@
 
 .log-name {
     flex: 1;
-    color: var(--text, var(--id-surface-solid));
+    color: var(--id-ink);
 }
 
 .log-time {

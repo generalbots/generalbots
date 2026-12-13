@@ -1,0 +1,98 @@
+/* Checkboxes, radios and the assistant toggle (36x20 switch).
+ *
+ * Split from 01_button.css to keep both files comfortably under the 450-line
+ * limit. Values and states follow the /assistant Settings toggle: an 8px grey
+ * rail, a flat 16px thumb, accent when checked, a focus ring on the track. */
+
+.checkbox,
+.radio {
+    display: flex;
+    align-items: center;
+    gap: var(--id-space-2);
+    cursor: pointer;
+}
+
+.checkbox input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    accent-color: var(--id-accent);
+    cursor: pointer;
+}
+
+.radio input[type="radio"] {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--id-accent);
+    cursor: pointer;
+}
+
+.checkbox span,
+.radio span {
+    font-size: var(--id-text-sm);
+    color: var(--id-text);
+}
+
+/* Toggle — the assistant's 36x20 switch: an 8px track on the grey rail, a flat
+   16px thumb, accent when on. */
+.toggle {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--id-space-2);
+    cursor: pointer;
+}
+
+.toggle input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.toggle-track {
+    width: 36px;
+    height: 20px;
+    border-radius: var(--id-radius-sm);
+    background: var(--id-gray-300);
+    border: none;
+    transition: background var(--id-dur-fast) var(--id-ease), border-color var(--id-dur-fast) var(--id-ease);
+}
+
+.toggle input:checked + .toggle-track {
+    background: var(--id-accent);
+    border-color: var(--id-accent);
+}
+
+.toggle-thumb {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: var(--id-radius-pill);
+    background: var(--id-surface-solid);
+    box-shadow: none;
+    transition: transform var(--id-dur-fast) var(--id-ease);
+}
+
+.toggle input:checked ~ .toggle-thumb {
+    transform: translateX(16px);
+}
+
+.toggle input:focus-visible + .toggle-track {
+    box-shadow: var(--id-focus);
+}
+
+.toggle input:disabled ~ .toggle-track {
+    opacity: .4;
+    cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .toggle-track, .toggle-thumb {
+        animation: none !important;
+        transition: none !important;
+    }
+}

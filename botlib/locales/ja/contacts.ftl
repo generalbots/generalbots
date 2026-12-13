@@ -407,3 +407,18 @@ people-no-directory = No directory entries
 people-loading-directory = Loading directory…
 people-chat = Chat
 people-chat-draft-prefix = About {name}:
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+people-email-action = メール
+people-edit-contact = 連絡先を編集
+people-chat-entity-missing = この連絡先はディレクトリにありません。再読み込みしてもう一度お試しください。
+people-chat-signin = この連絡先のチャット下書きを開始するにはサインインしてください。
+people-save-failed = 連絡先を保存できませんでした: { $reason }
+people-delete-confirm = この連絡先を削除しますか？
+people-delete-failed = 連絡先を削除できませんでした: { $reason }
+people-import-review-title = 確認が必要なインポート
+people-import-review-desc = これらの行にはメールも電話もないため、照合や重複排除ができません。手動で追加してください。
+people-import-review-row = { $line } 行目: { $values }
+people-import-review-dismiss = 閉じる
+people-import-summary = { $imported } 件をインポート、重複 { $duplicates } 件をスキップ、{ $review } 件の確認が必要です。
+people-import-review-error = 保存できませんでした（{ $reason }）

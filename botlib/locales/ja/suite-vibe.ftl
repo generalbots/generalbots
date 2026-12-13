@@ -138,3 +138,7 @@ vibe-run-telemetry = 実行テレメトリ
 # -----------------------------------------------------------------------------
 vibe-db-env-production = 本番
 vibe-db-env-dev = 開発（_dev の双子）
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+vibe-mobile-actions = プロジェクトの操作
+vibe-mobile-tools-loading = ツールバーを待機しています…

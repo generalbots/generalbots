@@ -384,3 +384,8 @@ billing-procurement-empty-desc = Las órdenes de compra enviadas a proveedores s
 billing-invoice-required = Selecciona una cuenta y añade al menos una línea.
 billing-invoice-saving = Guardando factura...
 billing-invoice-save-failed = No se pudo guardar la factura
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+analytics-tab-product = Producto
+analytics-tab-operations = Operaciones
+analytics-views-aria = Vistas de analítica

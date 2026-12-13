@@ -715,3 +715,23 @@ slides-deck-prompt-refused = L’affinage a été refusé. Essayez une autre ins
 # #3362 — audit fixes
 project-load-failed = Impossible de charger le projet sélectionné.
 project-not-loaded = Attendez la fin du chargement du projet, puis réessayez.
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+hr-candidates = Candidats
+hr-position = Poste
+hr-queue-applications = Dossiers de candidature
+hr-queue-review = Imports à vérifier
+hr-queue-description = Seules les candidatures explicites apparaissent ici. Vérifiez séparément les imports non classés.
+hr-queue-restricted = Accès administrateur RH requis
+hr-open-profile = Ouvrir le profil
+hr-none = Aucun dossier correspondant
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+campaigns-service-unavailable = Les campagnes sont indisponibles pour le moment. Rien n’a été envoyé.
+campaigns-publish-failed = Échec de la publication : { $error }
+dashboards-state-denied = Vous n’avez pas accès aux tableaux de bord.
+dashboards-state-unavailable = Les tableaux de bord sont indisponibles pour le moment.
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+templates-channel-bot = Bot
+templates-new = Nouveau modèle

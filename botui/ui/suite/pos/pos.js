@@ -6,9 +6,24 @@ const PosApp = {
 
     init() {
         const root = document.getElementById('pos-app') || document.body;
-        const configured = Number(root.getAttribute('data-tax-rate'));
-        this.state.taxRate = Number.isFinite(configured) && configured >= 0 ? configured : 0;
+        const attrRate = Number(root.getAttribute('data-tax-rate'));
+        let storedRate = 0;
+        try {
+            const stored = Number(localStorage.getItem('gb-pos-tax-rate'));
+            if (Number.isFinite(stored) && stored >= 0) storedRate = stored;
+        } catch (e) { storedRate = 0; }
+        this.state.taxRate = Number.isFinite(attrRate) && attrRate >= 0 ? attrRate : storedRate;
         document.getElementById('posSearch').addEventListener('input', e => this.filterProducts(e.target.value));
+        const taxInput = document.getElementById('posTaxRate');
+        if (taxInput) {
+            taxInput.value = String(this.state.taxRate);
+            taxInput.addEventListener('input', () => {
+                const rate = Number(taxInput.value);
+                this.state.taxRate = Number.isFinite(rate) && rate >= 0 ? Math.min(rate, 100) : 0;
+                try { localStorage.setItem('gb-pos-tax-rate', String(this.state.taxRate)); } catch (e) { /* storage unavailable */ }
+                this.renderCart();
+            });
+        }
         this.updateTaxLabel();
         this.loadProducts();
     },
@@ -20,10 +35,7 @@ const PosApp = {
     updateTaxLabel() {
         const label = document.querySelector('.pos-cart-total-row span');
         if (!label) return;
-        const key = this.state.taxRate
-            ? (window.gbT ? window.gbT('pos-tax-with-rate', 'Tax ({rate}%)', { rate: this.state.taxRate }) : 'Tax (' + this.state.taxRate + '%)')
-            : (window.gbT ? window.gbT('pos-tax', 'Tax') : 'Tax');
-        label.textContent = key;
+        label.textContent = window.gbT ? window.gbT('pos-tax', 'Tax') : 'Tax';
     },
 
     authToken() {

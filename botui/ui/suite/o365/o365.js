@@ -245,6 +245,8 @@ function bindDelegated(){
         if (action === 'load-all') loadAll();
         else if (action === 'show-create-meeting') showCreateMeeting();
         else if (action === 'sync-now') syncNow();
+        else if (action === 'connect') connectAccount();
+        else if (action === 'disconnect') disconnectAccount();
         else if (action === 'hide-modal') hideModal(btn.getAttribute('data-o365-modal') || 'meeting-modal');
         else if (action === 'create-meeting') createMeeting();
     });

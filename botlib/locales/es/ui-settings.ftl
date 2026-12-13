@@ -1357,3 +1357,6 @@ settings-password-error-directory-unavailable = El servicio de contraseñas no e
 settings-password-error-not-saved = No se pudo guardar la nueva contraseña.
 settings-password-error-mismatch = La nueva contraseña y su confirmación no coinciden.
 settings-password-error-generic = No se pudo cambiar la contraseña. Inténtalo de nuevo.
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+settings-profile-saved = Perfil actualizado

@@ -196,3 +196,6 @@ attendant-placeholder-transfer-reason = p. ex., Problème technique, besoin d'un
 # AI insights placeholder while the model answers
 # -----------------------------------------------------------------------------
 attendant-insights-analyzing = Analyse en cours...
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+attendant-open-queue = Ouvrir la file des conversations

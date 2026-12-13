@@ -46,6 +46,9 @@
     border-radius: var(--id-radius-panel);
     box-shadow: var(--id-shadow-float);
     color: var(--id-text);
+    font-family: var(--id-font-sans);
+    font-size: var(--id-text-base);
+    line-height: 1.5;
     overflow: hidden;
     display: flex;
     flex-direction: column;
@@ -126,38 +129,14 @@
     border-top: 1px solid var(--id-line-soft);
 }
 
-.form-group { margin-bottom: var(--id-space-4); }
-.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--id-space-4); }
-
-.form-label {
-    display: block;
-    font-size: var(--id-text-sm);
-    font-weight: 500;
-    color: var(--id-text);
-    margin-bottom: var(--id-space-2);
+/* Form layout and the base .form-input live in 01_button.css; only the
+   textarea variant differs (paper fill, like the assistant's instructions
+   field). */
+textarea.form-input {
+    resize: vertical;
+    min-height: 80px;
+    background: var(--id-paper);
 }
-
-.form-input {
-    width: 100%;
-    padding: var(--id-space-2) var(--id-space-3);
-    background: var(--gb-field, var(--id-surface-solid));
-    border: 1px solid var(--id-line);
-    border-radius: var(--id-radius-sm);
-    color: var(--id-ink);
-    font-family: var(--id-font-sans);
-    font-size: var(--id-text-sm);
-    transition: border-color var(--id-dur-fast) var(--id-ease);
-}
-
-.form-input:focus {
-    outline: none;
-    border-color: var(--id-accent);
-    box-shadow: none;
-}
-
-.form-input::placeholder { color: var(--id-gray-400); }
-textarea.form-input { resize: vertical; min-height: 80px; }
-select.form-input { cursor: pointer; }
 
 /* ============================================ */
 /* CARDS                                        */
@@ -166,7 +145,7 @@ select.form-input { cursor: pointer; }
 .card {
     background: var(--id-surface-solid);
     border: 1px solid var(--id-line);
-    border-radius: var(--id-radius-card);
+    border-radius: var(--id-radius-panel);
     box-shadow: var(--id-shadow-card);
     color: var(--id-text);
     overflow: hidden;
@@ -211,14 +190,14 @@ select.form-input { cursor: pointer; }
 .badge {
     display: inline-flex;
     align-items: center;
-    padding: 2px var(--id-space-2);
+    padding: 1px 6px;
     border: 1px solid var(--id-line);
-    border-radius: var(--id-radius-pill);
+    border-radius: var(--id-radius-sm);
     font-family: var(--id-font-sans);
     font-size: var(--id-text-xs);
     font-weight: 500;
     background: var(--id-fill);
-    color: var(--id-text);
+    color: var(--id-muted);
 }
 
 .badge-primary {
@@ -300,6 +279,7 @@ select.form-input { cursor: pointer; }
     border-radius: var(--id-radius-sm);
     background: var(--id-surface-solid);
     color: var(--id-ink);
+    font-family: var(--id-font-sans);
     font-size: var(--id-text-xs);
     box-shadow: var(--id-shadow-float);
     white-space: nowrap;
@@ -334,6 +314,7 @@ select.form-input { cursor: pointer; }
     border-radius: var(--id-radius-panel);
     box-shadow: var(--id-shadow-float);
     padding: var(--id-space-1);
+    font-family: var(--id-font-sans);
     opacity: 0;
     visibility: hidden;
     transform: translateY(-8px);

@@ -15,7 +15,7 @@
     border: none;
     background: transparent;
     cursor: pointer;
-    font-size: 1.25rem;
+    font-size: var(--id-text-xl);
     color: var(--text-secondary);
 }
 
@@ -27,14 +27,14 @@
 
 .empty-message {
     color: var(--text-muted);
-    font-size: 0.8125rem;
+    font-size: var(--id-text-sm);
 }
 
 /* ---- Task detail panel -------------------------------------------------------- */
 
 .td-title {
     margin: 0 0 0.75rem 0;
-    font-size: 1rem;
+    font-size: var(--id-text-base);
     font-weight: 600;
     color: var(--text-primary);
 }
@@ -47,9 +47,9 @@
 }
 
 .td-grid > div {
-    background: var(--id-paper);
+    background: var(--id-fill);
     border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm, 6px);
+    border-radius: var(--id-radius-sm);
     padding: 0.4rem 0.5rem;
 }
 
@@ -62,13 +62,13 @@
 }
 
 .td-grid span {
-    font-size: 0.8125rem;
+    font-size: var(--id-text-sm);
     color: var(--text-primary);
     word-break: break-word;
 }
 
 .td-progress-val {
-    font-size: 0.8125rem;
+    font-size: var(--id-text-sm);
     color: var(--text-secondary);
     margin-left: 0.5rem;
 }
@@ -81,7 +81,7 @@
 
 .td-section h5 {
     margin: 0 0 0.5rem 0;
-    font-size: 0.8125rem;
+    font-size: var(--id-text-sm);
     font-weight: 600;
     color: var(--text-secondary);
 }
@@ -98,9 +98,9 @@
     gap: 0.375rem;
     padding: 0.375rem 0.5rem;
     border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm, 6px);
+    border-radius: var(--id-radius-sm);
     margin-bottom: 0.25rem;
-    font-size: 0.8125rem;
+    font-size: var(--id-text-sm);
     color: var(--text-primary);
 }
 
@@ -129,14 +129,14 @@
    These stay because they size the dependency form inside its two-column grid. */
 .dep-add .form-input {
     padding: 0.375rem 0.5rem;
-    font-size: 0.8125rem;
+    font-size: var(--id-text-sm);
 }
 
 .dep-add .btn-primary {
     grid-column: 1 / -1;
     justify-content: center;
     padding: 0.375rem;
-    font-size: 0.8125rem;
+    font-size: var(--id-text-sm);
 }
 
 /* ---- Empty states ----------------------------------------------------------- */
@@ -160,7 +160,7 @@
 }
 
 .empty-state-icon {
-    font-size: 4rem;
+    font-size: var(--id-text-5xl);
     margin-bottom: 1rem;
 }
 
@@ -168,7 +168,7 @@
     padding: 2rem;
     text-align: center;
     color: var(--text-muted);
-    font-size: 0.875rem;
+    font-size: var(--id-text-sm);
 }
 
 /* ---- Buttons ----------------------------------------------------------------- */
@@ -186,7 +186,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.125rem;
+    font-size: var(--id-text-lg);
 }
 
 .btn-icon:hover {

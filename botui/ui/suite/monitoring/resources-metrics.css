@@ -200,7 +200,7 @@
 }
 
 .process-status.running {
-    background: color-mix(in srgb, var(--id-success) 10%, transparent);
+    background: var(--id-success-soft);
     color: var(--success);
 }
 
@@ -210,7 +210,7 @@
 }
 
 .process-status.stopped {
-    background: color-mix(in srgb, var(--id-danger-icon) 10%, transparent);
+    background: var(--id-danger-soft);
     color: var(--error);
 }
 

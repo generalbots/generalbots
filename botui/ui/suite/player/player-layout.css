@@ -21,7 +21,7 @@
     }
 
     .sidebar-header h2 {
-        font-size: 1rem;
+        font-size: var(--id-text-lg);
         font-weight: 600;
         margin: 0;
     }
@@ -37,7 +37,7 @@
         border-radius: var(--id-radius-sm);
         background: var(--bg-primary);
         color: var(--text-primary);
-        font-size: 0.875rem;
+        font-size: var(--id-text-base);
     }
 
     .sidebar-nav {
@@ -51,7 +51,7 @@
     }
 
     .nav-section h3 {
-        font-size: 0.75rem;
+        font-size: var(--id-text-xs);
         font-weight: 600;
         color: var(--text-muted);
         text-transform: uppercase;
@@ -70,7 +70,7 @@
         border: 1px solid var(--border-color);
         background: var(--bg-primary);
         color: var(--text-secondary);
-        font-size: 0.75rem;
+        font-size: var(--id-text-xs);
         cursor: pointer;
         border-radius: var(--id-radius-sm);
     }
@@ -98,7 +98,7 @@
     }
 
     .file-info h1 {
-        font-size: 1.125rem;
+        font-size: var(--id-text-xl);
         font-weight: 600;
         margin: 0 0 0.25rem 0;
     }
@@ -106,7 +106,7 @@
     .file-meta {
         display: flex;
         gap: 1rem;
-        font-size: 0.875rem;
+        font-size: var(--id-text-base);
         color: var(--text-muted);
     }
 
@@ -265,9 +265,9 @@
     }
 
     .format-icon {
-        font-size: 1.25rem;
+        font-size: var(--id-text-2xl);
     }
 
     .format-label {
-        font-size: 0.875rem;
+        font-size: var(--id-text-base);
     }

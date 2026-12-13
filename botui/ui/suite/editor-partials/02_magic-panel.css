@@ -11,7 +11,7 @@
     flex-direction: column;
     background: var(--bg-secondary);
     border: 1px solid var(--border-color);
-    border-radius: var(--id-radius-sm);
+    border-radius: var(--id-radius-card);
     box-shadow: var(--id-shadow-float);
     overflow: hidden;
 }
@@ -36,7 +36,11 @@
     color: var(--text-secondary);
     font-size: var(--id-text-md);
     cursor: pointer;
+    border-radius: var(--id-radius-sm);
+    padding: 2px 6px;
 }
+.magic-close:hover { background: var(--bg-tertiary); color: var(--text-primary); }
+.magic-close:focus-visible { outline: none; box-shadow: var(--id-focus); }
 
 .magic-content {
     padding: 12px 14px;
@@ -76,11 +80,13 @@
     border-radius: var(--id-radius-sm);
     padding: 7px 14px;
     background: var(--accent-color);
-    color: var(--id-surface-solid);
+    color: var(--id-on-accent);
     font-size: var(--text-2xs);
     font-weight: 600;
     cursor: pointer;
 }
+.magic-apply-btn:focus-visible { outline: none; box-shadow: var(--id-focus); }
+.magic-apply-btn:disabled { opacity: .4; cursor: not-allowed; }
 
 .magic-apply-btn:hover {
     background: var(--accent-hover);
@@ -228,9 +234,9 @@
     bottom: 60px;
     right: 20px;
     padding: 12px 20px;
-    background: var(--bg-tertiary);
-    border-radius: var(--id-radius-sm);
-    box-shadow: 0 4px 12px var(--id-overlay);
+    background: var(--id-surface-solid);
+    border-radius: var(--id-radius-control);
+    box-shadow: var(--id-shadow-float);
     border-left: 4px solid var(--accent-color);
     opacity: 0;
     transform: translateX(100%);

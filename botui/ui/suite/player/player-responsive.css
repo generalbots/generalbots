@@ -10,7 +10,7 @@
             left: -280px;
             height: 100%;
             z-index: 50;
-            transition: left 0.2s;
+            transition: left var(--id-dur-normal) var(--id-ease);
         }
 
         .player-sidebar.open {

@@ -377,3 +377,8 @@ billing-procurement-empty-desc = 向供应商下的采购订单会在这里跟�
 billing-invoice-required = 请选择一个账户并至少添加一个明细项。
 billing-invoice-saving = 正在保存发票...
 billing-invoice-save-failed = 无法保存发票
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+analytics-tab-product = 产品
+analytics-tab-operations = 运营
+analytics-views-aria = 分析视图

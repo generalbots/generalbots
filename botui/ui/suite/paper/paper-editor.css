@@ -18,9 +18,8 @@
         align-items: center;
         justify-content: space-between;
         padding: 8px 16px;
-        border-bottom: 2px solid var(--border);
+        border-bottom: 1px solid var(--id-line-soft);
         background: var(--id-surface-solid);
-        box-shadow: var(--id-shadow-float);
         gap: 16px;
     }
 
@@ -70,7 +69,8 @@
     }
 
     .btn-icon:hover {
-        background: var(--id-accent);
+        background: var(--id-fill);
+        color: var(--id-ink);
     }
 
     .btn-icon.active {
@@ -83,19 +83,19 @@
         align-items: center;
         gap: 6px;
         padding: 6px 12px;
-        border: none;
+        border: 1px solid var(--id-accent);
         border-radius: var(--id-radius-sm);
-        background: linear-gradient(135deg, var(--id-accent), var(--chart-2));
+        background: var(--id-accent);
         color: var(--id-on-accent);
         font-size: var(--id-text-xs);
         font-weight: 500;
         cursor: pointer;
-        transition: all 0.2s;
+        transition: background var(--id-dur-fast) var(--id-ease);
     }
 
     .btn-ai:hover {
-        transform: translateY(-1px);
-        box-shadow: 0 4px 12px color-mix(in srgb, var(--id-ink) 15%, transparent);
+        background: var(--id-accent-hover);
+        border-color: var(--id-accent-hover);
     }
 
     .color-picker {
@@ -200,7 +200,8 @@
         overflow-x: auto;
     }
     .editor-content mark {
-        background: rgba(255, 255, 0, 0.3);
+        background: var(--id-warn-bg);
+        color: var(--id-ink);
         padding: 2px 4px;
         border-radius: var(--id-radius-sm);
     }
@@ -210,12 +211,13 @@
     }
     .editor-content hr {
         border: none;
-        border-top: 2px solid var(--border);
+        border-top: 1px solid var(--id-line);
         margin: 24px 0;
     }
     .editor-content .callout {
-        background: var(--id-accent);
+        background: var(--id-accent-soft);
         border-left: 4px solid var(--id-accent);
+        color: var(--id-accent-text);
         padding: 16px;
         border-radius: var(--id-radius-sm);
         margin: 16px 0;
@@ -281,23 +283,17 @@
     }
 
     .slash-item:hover {
-        background: var(--id-accent);
+        background: var(--id-accent-soft);
+        color: var(--id-accent-text);
     }
 
     .slash-item.ai-item {
-        background: linear-gradient(
-            90deg,
-            transparent,
-            rgba(var(--primary-rgb), 0.05)
-        );
+        background: var(--id-accent-soft);
     }
 
     .slash-item.ai-item:hover {
-        background: linear-gradient(
-            90deg,
-            var(--id-accent),
-            rgba(var(--primary-rgb), 0.1)
-        );
+        background: var(--id-accent-soft);
+        color: var(--id-accent-text);
     }
 
     .slash-icon {

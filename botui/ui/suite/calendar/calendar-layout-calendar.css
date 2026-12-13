@@ -123,7 +123,7 @@
 }
 
 .mini-day:hover {
-    background: var(--id-accent);
+    background: var(--id-fill);
 }
 
 .mini-day.other-month {
@@ -138,6 +138,7 @@
 .mini-day.selected {
     background: var(--id-accent);
     border: 2px solid var(--id-accent);
+    color: var(--id-on-accent);
 }
 
 .mini-day.has-events::after {
@@ -193,7 +194,7 @@
 }
 
 .calendar-item:hover {
-    background: var(--id-accent);
+    background: var(--id-fill);
 }
 
 .calendar-checkbox {

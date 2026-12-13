@@ -1552,3 +1552,19 @@ timeclock-request-failed = Could not send the request: {error}
 
 # #3362 — audit fixes
 plan-status-sync-failed = Sync failed — kept on this device only
+o365-connect = Connect
+o365-disconnect = Disconnect
+pos-tax-rate = Tax rate (%)
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+biometry-service-unavailable = Biometry service unavailable. Nothing was changed.
+brazil-title = Brazilian tax compliance
+brazil-tabs-aria = Brazil tax sections
+brazil-tab-overview = Overview
+brazil-tab-history = History
+brazil-tab-settings = Settings
+brazil-validators-title = Quick validator
+brazil-validator-kind = Type
+brazil-validator-value = Value
+brazil-validator-nfe-key = NFe key
+brazil-service-unavailable = The tax service did not answer. Nothing was submitted.

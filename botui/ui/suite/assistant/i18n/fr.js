@@ -267,6 +267,7 @@ window.GBAssistantLocales["fr"] = {
     "drive.copy-failed": "Impossible de copier le lien dans le presse-papiers.",
     "attach.pdf-no-preview": "L'aperçu PDF n'est pas disponible dans ce navigateur.",
     "assistant.reconnecting": "Reconnexion…",
+    "assistant.auth-retry": "Reconnexion à votre espace de travail. Nouvelle tentative automatique — vérifiez la connexion.",
     "assistant.reconnected": "Connexion rétablie",
     "shortcut.new-chat": "New chat",
     "shortcut.search": "Search",

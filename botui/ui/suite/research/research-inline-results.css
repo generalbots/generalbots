@@ -10,7 +10,7 @@
     .sources-preview {
         background: var(--id-surface-solid);
         border: 1px solid var(--border);
-        border-radius: var(--id-radius-control);
+        border-radius: var(--id-radius-card);
         padding: 20px;
     }
 
@@ -51,14 +51,14 @@
         padding: 12px;
         border: 1px solid var(--border);
         border-radius: var(--id-radius-sm);
-        background: var(--id-paper);
+        background: var(--id-surface-solid);
         cursor: pointer;
         transition: all 0.15s;
     }
 
     .source-card:hover {
         border-color: var(--id-accent);
-        background: var(--id-accent);
+        background: var(--id-accent-soft);
     }
 
     .source-number {
@@ -146,7 +146,7 @@
         padding: 16px;
         border: 1px solid var(--border);
         border-radius: var(--id-radius-sm);
-        background: var(--id-paper);
+        background: var(--id-surface-solid);
         margin-bottom: 12px;
     }
 
@@ -215,7 +215,7 @@
     }
 
     .source-action-btn:hover {
-        background: var(--id-accent);
+        background: var(--id-accent-soft);
         border-color: var(--id-accent);
     }
 

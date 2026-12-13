@@ -19,6 +19,11 @@
             rate_limited: ["integrations-files-error-rate-limited", "The provider is rate-limiting requests — try again later."],
             provider_denied: ["integrations-files-error-denied", "The grant does not cover this item."],
             not_found: ["integrations-files-error-not-found", "The item does not exist or is not visible."],
+            invalid_request: ["integrations-files-error-invalid", "The provider refused this request. Check the selection and destination."],
+            invalid_mapping: ["integrations-files-error-mapping", "The column mapping does not match this list."],
+            path_refused: ["integrations-files-error-path", "That destination path is not allowed."],
+            too_large: ["integrations-files-error-too-large", "The selection is larger than the transfer limit."],
+            version_conflict: ["integrations-files-error-conflict", "The remote item changed since it was read."],
             provider_error: ["integrations-files-error-provider", "The provider could not complete the request."],
             drive_unavailable: ["integrations-files-error-drive", "The General Bots Drive repository is unavailable."],
             csrf_missing: ["integrations-files-error-csrf", "Security token missing. Reload this page and try again."]

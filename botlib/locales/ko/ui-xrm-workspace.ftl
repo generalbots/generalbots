@@ -161,3 +161,14 @@ xrm-new-contact-label = 연락처
 xrm-new-account-label = 계정
 xrm-search-error = 레코드를 검색할 수 없습니다. 다시 시도하세요.
 xrm-rel-consent = 마케팅 이메일 수신 동의
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+xrm-record-unavailable = 기록을 사용할 수 없습니다
+xrm-record-denied = 이 기록을 볼 권한이 없습니다.
+xrm-record-unavailable-detail = 기록을 사용할 수 없습니다({ $status })
+xrm-save-denied = 이 기록을 변경할 권한이 없습니다. 관리자에게 요청하세요.
+xrm-record-updated = { $entity } 업데이트됨
+xrm-record-created = { $entity } 생성됨
+xrm-stage-move-failed = 단계 변경이 저장되지 않았습니다. 접근 권한을 확인하고 다시 시도하세요.
+xrm-stage-request-failed = 요청이 서버에 도달하지 못했습니다. 연결을 확인하고 다시 시도하세요.
+xrm-delete-confirm = 이 { $entity }을(를) 삭제할까요? 작업은 감사 로그에 기록됩니다.

@@ -158,6 +158,11 @@
 
   Vault.isAdmin = function () {
     try {
+      // Cookie-only sessions never write management_is_admin, so read the
+      // role the server resolved instead of trusting a browser flag.
+      var session = window.__GB_SESSION__;
+      var role = session && session.role ? String(session.role).toLowerCase() : "";
+      if (role) return role === "admin" || role === "owner" || role === "superadmin";
       return localStorage.getItem("management_is_admin") === "true";
     } catch (ignore) {
       return false;
@@ -194,6 +199,14 @@
   Vault.notify = function (message, kind) {
     var status = document.getElementById(kind === "error" ? "vault-alert" : "vault-status");
     if (status) status.textContent = message;
+    if (kind === "error") {
+      // A denial must be visible, not only announced to a screen reader.
+      var banner = document.getElementById("vault-banner");
+      if (banner) {
+        banner.hidden = false;
+        banner.textContent = message;
+      }
+    }
     try {
       if (window.GBToasts && typeof window.GBToasts.show === "function") {
         window.GBToasts.show(Vault.t("vault-title", "Vault"), message, kind || "info");

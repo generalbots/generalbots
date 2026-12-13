@@ -24,3 +24,11 @@ events-automation-status = 반응: {count}
 events-poll-label = 폴링: {count} (이벤트 기반)
 events-catalog-example = 예: {example}
 events-schema-version = 스키마 버전 {version}
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+events-state-loading = 배달 실패 이벤트를 불러오는 중…
+events-state-denied = 재전송에는 관리자 계정이 필요합니다. 여기서는 아무것도 전송할 수 없습니다.
+events-state-unavailable = 이벤트 서비스를 사용할 수 없습니다. 복구될 때까지 재전송이 비활성화됩니다.
+events-replay-empty = 재전송할 배달 실패 이벤트가 없습니다.
+events-replay-denied = 이벤트 재전송 권한이 없습니다. 관리자에게 문의하세요.
+events-replay-unavailable = 재전송 서비스가 응답하지 않았습니다. 아무것도 전송되지 않았습니다. 다시 시도하세요.

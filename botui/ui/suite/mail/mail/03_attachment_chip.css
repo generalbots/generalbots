@@ -86,7 +86,7 @@
     padding: 0.75rem;
     z-index: 50;
     min-width: 280px;
-    box-shadow: 0 4px 12px color-mix(in srgb, var(--id-overlay) 10%, transparent);
+    box-shadow: var(--id-shadow-card);
 }
 
 .filter-row {

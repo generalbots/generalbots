@@ -377,3 +377,8 @@ billing-procurement-empty-desc = 仕入先への発注は、入荷するまで�
 billing-invoice-required = アカウントを選択し、明細を1つ以上追加してください。
 billing-invoice-saving = 請求書を保存しています...
 billing-invoice-save-failed = 請求書を保存できませんでした
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+analytics-tab-product = プロダクト
+analytics-tab-operations = 運用
+analytics-views-aria = 分析ビュー

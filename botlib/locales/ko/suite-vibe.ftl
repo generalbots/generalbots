@@ -144,3 +144,7 @@ vibe-transfer-search-placeholder = 사람 검색...
 # -----------------------------------------------------------------------------
 vibe-db-env-production = 프로덕션
 vibe-db-env-dev = 개발 (_dev 쌍둥이)
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+vibe-mobile-actions = 프로젝트 작업
+vibe-mobile-tools-loading = 도구 모음을 기다리는 중…

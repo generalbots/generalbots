@@ -407,3 +407,18 @@ people-no-directory = No directory entries
 people-loading-directory = Loading directory…
 people-chat = Chat
 people-chat-draft-prefix = About {name}:
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+people-email-action = 이메일
+people-edit-contact = 연락처 편집
+people-chat-entity-missing = 이 연락처가 더 이상 디렉터리에 없습니다. 새로 고친 후 다시 시도하세요.
+people-chat-signin = 이 연락처의 채팅 초안을 시작하려면 로그인하세요.
+people-save-failed = 연락처를 저장할 수 없습니다: { $reason }
+people-delete-confirm = 이 연락처를 삭제할까요?
+people-delete-failed = 연락처를 삭제할 수 없습니다: { $reason }
+people-import-review-title = 검토할 가져오기
+people-import-review-desc = 이 행에는 이메일이나 전화번호가 없어 일치시키거나 중복 제거할 수 없습니다. 직접 추가하세요.
+people-import-review-row = { $line }행: { $values }
+people-import-review-dismiss = 닫기
+people-import-summary = { $imported }개 가져옴, 중복 { $duplicates }개 건너뜀, { $review }개 검토 필요.
+people-import-review-error = 저장할 수 없습니다({ $reason })

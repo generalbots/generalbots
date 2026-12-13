@@ -1,16 +1,50 @@
 
 
   async function loadDashboards() {
+    const container = document.getElementById("dashboards-grid");
     try {
-      const response = await fetch("/api/dashboards");
-      if (response.ok) {
-        const data = await response.json();
-        state.dashboards = data.dashboards || [];
-        renderDashboardList();
+      const response = await fetch("/api/dashboards", { credentials: "same-origin" });
+      if (!response.ok) {
+        // #3363 — a failed list used to leave "Loading…" forever, which looked
+        // like an empty workspace. Name the failure and offer a retry.
+        const error = new Error("HTTP " + response.status);
+        error.status = response.status;
+        throw error;
       }
+      const data = await response.json();
+      state.dashboards = data.dashboards || [];
+      renderDashboardList();
     } catch (e) {
       console.error("Failed to load dashboards:", e);
+      renderDashboardError(container, e);
     }
+  }
+
+  function renderDashboardError(container, error) {
+    if (!container) return;
+    const denied = error && (error.status === 401 || error.status === 403);
+    const label = typeof window.gbT === "function"
+      ? window.gbT(denied ? "dashboards-state-denied" : "dashboards-state-unavailable",
+          denied ? "You do not have access to dashboards." : "Dashboards are unavailable right now.")
+      : (denied ? "You do not have access to dashboards." : "Dashboards are unavailable right now.");
+    container.innerHTML = "";
+    const box = document.createElement("div");
+    box.className = "empty-state";
+    box.id = "dashboards-service-error";
+    box.setAttribute("role", "status");
+    box.setAttribute("aria-live", "polite");
+    const text = document.createElement("p");
+    text.textContent = label;
+    box.appendChild(text);
+    if (!denied) {
+      const retry = document.createElement("button");
+      retry.type = "button";
+      retry.className = "btn-primary";
+      retry.textContent = typeof window.gbT === "function" ? window.gbT("action-retry", "Try again") : "Try again";
+      retry.addEventListener("click", function () { loadDashboards(); });
+      box.appendChild(retry);
+    }
+    container.appendChild(box);
   }
 
   function renderDashboardList() {

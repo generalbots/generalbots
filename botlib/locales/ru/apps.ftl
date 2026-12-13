@@ -1552,3 +1552,19 @@ timeclock-request-failed = Не удалось отправить запрос: 
 
 # #3362 — audit fixes
 plan-status-sync-failed = Синхронизация не удалась — сохранено только на этом устройстве
+o365-connect = Подключить
+o365-disconnect = Отключить
+pos-tax-rate = Ставка налога (%)
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+biometry-service-unavailable = Служба биометрии недоступна. Ничего не изменено.
+brazil-title = Бразильское налоговое соответствие
+brazil-tabs-aria = Разделы бразильского налогообложения
+brazil-tab-overview = Обзор
+brazil-tab-history = История
+brazil-tab-settings = Настройки
+brazil-validators-title = Быстрая проверка
+brazil-validator-kind = Тип
+brazil-validator-value = Значение
+brazil-validator-nfe-key = Ключ NFe
+brazil-service-unavailable = Налоговая служба не ответила. Ничего не отправлено.

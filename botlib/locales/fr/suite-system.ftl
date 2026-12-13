@@ -382,3 +382,8 @@ about-dependency-tree-missing = Arborescence des dépendances indisponible
 # Editor toolbar
 # -----------------------------------------------------------------------------
 editor-save = Enregistrer
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+about-version-unavailable = Version indisponible — le service n’en a pas indiqué.
+about-built-date = Compilée le { $date }
+about-commit = commit { $hash }

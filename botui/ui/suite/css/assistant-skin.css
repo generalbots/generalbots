@@ -14,6 +14,10 @@
    rules that load later still win on a tie; selectors are prefixed with
    :is(.window-body, .window-body-glass) (or a data-gb-app scope) so the skin outranks legacy defaults
    while specific app styling is left alone.
+
+   #3364 — the same language also covers the desktop chrome (window frames,
+   title rows, shell base) through css/desktop/shell-skin.css, so /assistant is
+   the visual reference for the whole suite, not only for app bodies.
    ========================================================================== */
 
 /* == 1. App surface ======================================================= */
@@ -183,7 +187,7 @@
 :is(.window-body, .window-body-glass) .btn:disabled,
 :is(.window-body, .window-body-glass) .btn-primary:disabled,
 :is(.window-body, .window-body-glass) .btn-secondary:disabled {
-    opacity: .45;
+    opacity: var(--id-disabled-opacity);
     cursor: not-allowed;
 }
 
@@ -309,9 +313,18 @@
 
 :is(.window-body, .window-body-glass) .tab.active,
 :is(.window-body, .window-body-glass) .tab[aria-selected="true"] {
-    background: var(--id-accent-soft);
-    border-color: color-mix(in srgb, var(--id-accent) 30%, transparent);
-    color: var(--id-accent-text);
+    background: var(--id-selected-bg);
+    border-color: var(--id-selected-line);
+    color: var(--id-selected-text);
+}
+
+/* Every nav/list row selects the same way as the assistant sidebar. */
+:is(.window-body, .window-body-glass) .nav-item.active,
+:is(.window-body, .window-body-glass) .list-item.active,
+:is(.window-body, .window-body-glass) .sidebar-item.active,
+:is(.window-body, .window-body-glass) [role="option"][aria-selected="true"] {
+    background: var(--id-selected-bg);
+    color: var(--id-selected-text);
 }
 
 /* == 8. Toolbars ========================================================== */
@@ -361,8 +374,15 @@
 
 :is(.window-body, .window-body-glass) .dropdown-item:hover,
 :is(.window-body, .window-body-glass) .menu-item:hover {
-    background: var(--id-fill);
+    background: var(--id-hover-bg);
     color: var(--id-ink);
+}
+
+:is(.window-body, .window-body-glass) .dropdown-item[aria-selected="true"],
+:is(.window-body, .window-body-glass) .menu-item[aria-selected="true"],
+:is(.window-body, .window-body-glass) .menu-item.active {
+    background: var(--id-selected-bg);
+    color: var(--id-selected-text);
 }
 
 /* == 11. Scrollbars ======================================================= */

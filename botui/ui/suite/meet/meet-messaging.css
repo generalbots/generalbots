@@ -22,7 +22,7 @@
     background: var(--id-surface);
     border: var(--id-stroke) solid var(--id-line);
     border-radius: var(--id-radius-panel);
-    box-shadow: var(--id-shadow-btn);
+    box-shadow: var(--id-shadow-card);
     display: flex;
     flex-direction: column;
     min-height: 0;
@@ -309,7 +309,7 @@
     background: var(--id-surface-solid);
     border: var(--id-stroke) solid var(--id-line);
     border-radius: var(--id-radius-control);
-    box-shadow: var(--id-shadow-btn);
+    box-shadow: var(--id-shadow-float);
     display: flex;
     flex-direction: column;
     min-width: 160px;

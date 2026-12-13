@@ -384,3 +384,8 @@ billing-procurement-empty-desc = Заказы на поставку, котор�
 billing-invoice-required = Выберите счёт и добавьте хотя бы одну позицию.
 billing-invoice-saving = Сохранение счёта...
 billing-invoice-save-failed = Не удалось сохранить счёт
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+analytics-tab-product = Продукт
+analytics-tab-operations = Операции
+analytics-views-aria = Разделы аналитики

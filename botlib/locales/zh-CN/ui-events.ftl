@@ -24,3 +24,11 @@ events-automation-status = 响应: {count}
 events-poll-label = 轮询: {count}（事件驱动）
 events-catalog-example = 示例: {example}
 events-schema-version = 架构版本 {version}
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+events-state-loading = 正在加载死信事件…
+events-state-denied = 重放需要管理员帐户，此处无法投递任何内容。
+events-state-unavailable = 事件服务不可用，恢复前重放保持禁用。
+events-replay-empty = 没有可重放的死信事件。
+events-replay-denied = 无权重放事件，请联系管理员。
+events-replay-unavailable = 重放服务无响应，未投递任何内容 — 请重试。

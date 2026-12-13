@@ -144,3 +144,7 @@ vibe-transfer-search-placeholder = Cerca nelle persone...
 # -----------------------------------------------------------------------------
 vibe-db-env-production = produzione
 vibe-db-env-dev = sviluppo (gemello _dev)
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+vibe-mobile-actions = Azioni del progetto
+vibe-mobile-tools-loading = In attesa della barra degli strumenti…

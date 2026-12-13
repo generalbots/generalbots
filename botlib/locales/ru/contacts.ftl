@@ -407,3 +407,18 @@ people-no-directory = No directory entries
 people-loading-directory = Loading directory…
 people-chat = Chat
 people-chat-draft-prefix = About {name}:
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+people-email-action = Эл. почта
+people-edit-contact = Изменить контакт
+people-chat-entity-missing = Этого контакта больше нет в справочнике. Обновите страницу и повторите попытку.
+people-chat-signin = Войдите, чтобы создать черновик чата для этого контакта.
+people-save-failed = Не удалось сохранить контакт: { $reason }
+people-delete-confirm = Удалить этот контакт?
+people-delete-failed = Не удалось удалить контакт: { $reason }
+people-import-review-title = Импорты на проверку
+people-import-review-desc = В этих строках нет электронной почты или телефона, поэтому их нельзя сопоставить или удалить дубликаты. Добавьте их вручную.
+people-import-review-row = Строка { $line }: { $values }
+people-import-review-dismiss = Закрыть
+people-import-summary = Импортировано { $imported }, пропущено дубликатов: { $duplicates }, требуют проверки: { $review }.
+people-import-review-error = Не удалось сохранить ({ $reason })

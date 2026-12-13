@@ -239,6 +239,169 @@ body.fullscreen .chat-sidebar {
 .chat-sidebar.collapsed .gb-sidebar-feedback {
   display: none;
 }
+/* =============================================================================
+   #3366 — the rail inherits the /assistant sidebar.
+
+   Surfaces, text, active rows, controls and focus come from the same identity
+   tokens as assistant.css / assistant-shell.css. Widths, padding and
+   positions stay in sidebar-sidebar.css and sidebar-enhance-partials, so this
+   block can never reflow the rail.
+   ========================================================================== */
+
+.chat-sidebar {
+  color: var(--id-text);
+  font-family: var(--id-font-sans);
+}
+
+.chat-sidebar-brand-name {
+  font-family: var(--id-font-heading);
+  font-weight: 600;
+  color: var(--id-muted);
+}
+
+.chat-sidebar-toggle,
+.chat-sidebar-user,
+.chat-sidebar-collapsed-icon {
+  border-radius: var(--id-radius-control);
+}
+
+.chat-sidebar-toggle:focus-visible,
+.chat-sidebar-conv-open:focus-visible,
+.sidebar-app-link:focus-visible,
+.chat-sidebar-collapsed-icon:focus-visible,
+.chat-sidebar-user:focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
+}
+
+.chat-sidebar-new-chat {
+  font-family: var(--id-font-sans);
+}
+
+.chat-sidebar-apps {
+  border-bottom: 1px solid var(--id-line-soft);
+}
+
+.sidebar-app-link {
+  border-radius: var(--id-radius-sm);
+  color: var(--id-text);
+}
+
+.sidebar-app-link:hover {
+  background: var(--id-hover-bg);
+}
+
+/* Active navigation is the assistant's accent wash + accent text. */
+.sidebar-app-link.active,
+.sidebar-app-link[aria-current="page"] {
+  background: var(--id-selected-bg);
+  color: var(--id-selected-text);
+}
+
+.sidebar-app-link.active .sidebar-app-icon,
+.sidebar-app-link[aria-current="page"] .sidebar-app-icon {
+  color: var(--id-selected-text);
+}
+
+.chat-sidebar-section-label {
+  font-family: var(--id-font-sans);
+  color: var(--id-muted);
+}
+
+.chat-sidebar-conv-item {
+  border-radius: var(--id-radius-sm);
+  color: var(--id-text);
+}
+
+.chat-sidebar-theme .theme-dropdown {
+  background: var(--id-surface-solid);
+  border-color: var(--id-line);
+  border-radius: var(--id-radius-sm);
+  color: var(--id-ink);
+  font-family: var(--id-font-sans);
+  font-size: var(--id-text-xs);
+}
+
+.chat-sidebar-theme .theme-dropdown:focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
+}
+
+/* Account row: the assistant rail prints the avatar on ink with mono initials. */
+.sidebar-user-avatar {
+  background: var(--id-ink);
+  color: var(--id-surface-solid);
+  font-family: var(--id-font-mono);
+  font-weight: 600;
+}
+
+.sidebar-user-avatar-anon {
+  background: var(--id-fill);
+  color: var(--id-muted);
+}
+
+.sidebar-user-name {
+  font-weight: 500;
+  color: var(--id-ink);
+}
+
+.sidebar-user-chevron {
+  color: var(--id-muted);
+}
+
+.chat-sidebar-collapsed-icon {
+  color: var(--id-muted);
+}
+
+.chat-sidebar-content {
+  scrollbar-color: var(--id-scrollbar-thumb) transparent;
+}
+
+.chat-sidebar-content::-webkit-scrollbar-thumb {
+  background: var(--id-scrollbar-thumb);
+  border-radius: var(--id-radius-pill);
+}
+
+.chat-sidebar-signin-hint {
+  border-color: var(--id-line);
+}
+
+.chat-sidebar-signin-hint:hover {
+  border-color: var(--id-accent);
+  color: var(--id-selected-text);
+}
+
+/* Feedback block follows the assistant card/field contract. */
+.gb-sidebar-feedback {
+  border-top-color: var(--id-line-soft);
+}
+
+.gb-sidebar-feedback-text {
+  background: var(--gb-field, var(--id-surface-solid));
+  border-color: var(--id-line);
+  color: var(--id-ink);
+}
+
+.gb-sidebar-feedback-text:focus {
+  border-color: var(--id-accent);
+  outline: none;
+}
+
+.gb-sidebar-feedback-btn {
+  background: var(--id-accent);
+  border-color: var(--id-accent);
+  color: var(--id-on-accent);
+}
+
+.gb-sidebar-feedback-btn:hover:not(:disabled) {
+  background: var(--id-accent-hover);
+  border-color: var(--id-accent-hover);
+}
+
+.gb-sidebar-feedback-btn:disabled {
+  opacity: var(--id-disabled-opacity);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

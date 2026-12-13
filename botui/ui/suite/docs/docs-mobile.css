@@ -26,7 +26,7 @@
         z-index: var(--z-fixed);
         transform: translateX(-102%);
         transition: transform 0.2s ease;
-        box-shadow: 0 10px 30px color-mix(in srgb, var(--id-overlay) 45%, transparent);
+        box-shadow: var(--id-shadow-float);
     }
     .docs-main.sidebar-open .docs-sidebar { transform: translateX(0); }
 

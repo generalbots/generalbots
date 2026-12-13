@@ -167,3 +167,14 @@ xrm-auto-refresh = Обновить
 xrm-auto-waiting = Ожидание
 xrm-auto-reset = Очистить результаты
 xrm-rel-consent = Согласие на маркетинговые рассылки
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+xrm-record-unavailable = Запись недоступна
+xrm-record-denied = У вас нет разрешения на просмотр этой записи.
+xrm-record-unavailable-detail = Запись недоступна ({ $status })
+xrm-save-denied = У вас нет разрешения изменять эту запись. Обратитесь к администратору.
+xrm-record-updated = { $entity } обновлён
+xrm-record-created = { $entity } создан
+xrm-stage-move-failed = Изменение стадии не сохранено. Проверьте доступ и повторите попытку.
+xrm-stage-request-failed = Запрос не дошёл до сервера. Проверьте соединение и повторите попытку.
+xrm-delete-confirm = Удалить этот { $entity }? Действие будет записано в журнал аудита.

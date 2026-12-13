@@ -167,3 +167,14 @@ xrm-auto-refresh = Actualiser
 xrm-auto-waiting = En attente
 xrm-auto-reset = Effacer les résultats
 xrm-rel-consent = Consentement au marketing par e-mail
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+xrm-record-unavailable = Dossier indisponible
+xrm-record-denied = Vous n’avez pas l’autorisation de voir ce dossier.
+xrm-record-unavailable-detail = Dossier indisponible ({ $status })
+xrm-save-denied = Vous n’avez pas l’autorisation de modifier ce dossier. Demandez à un administrateur.
+xrm-record-updated = { $entity } mis à jour
+xrm-record-created = { $entity } créé
+xrm-stage-move-failed = Le changement d’étape n’a pas été enregistré. Vérifiez votre accès et réessayez.
+xrm-stage-request-failed = La requête n’a pas atteint le serveur. Vérifiez votre connexion et réessayez.
+xrm-delete-confirm = Supprimer ce { $entity } ? L’action est enregistrée dans le journal d’audit.

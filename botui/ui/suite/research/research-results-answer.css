@@ -12,7 +12,7 @@
     gap: 12px;
     padding: 16px;
     border: 1px solid var(--border);
-    border-radius: var(--id-radius-control);
+    border-radius: var(--id-radius-card);
     background: var(--id-surface-solid);
     color: var(--id-ink);
     text-align: left;
@@ -23,7 +23,7 @@
 .suggestion-card:hover {
     border-color: var(--id-accent);
     transform: translateY(-2px);
-    box-shadow: 0 4px 12px color-mix(in srgb, var(--id-ink) 8%, transparent);
+    box-shadow: var(--id-shadow-card-hover);
 }
 
 .suggestion-icon {
@@ -52,7 +52,7 @@
     gap: 6px;
     padding: 8px 14px;
     border: 1px solid var(--border);
-    border-radius: var(--id-radius-card);
+    border-radius: var(--id-radius-pill);
     background: var(--id-paper);
     color: var(--id-ink);
     font-size: var(--id-text-xs);
@@ -61,12 +61,12 @@
 }
 
 .trending-tag:hover {
-    background: var(--id-accent);
+    background: var(--id-accent-soft);
     border-color: var(--id-accent);
 }
 
 .trending-tag .trend-icon {
-    color: var(--chart-1);
+    color: var(--id-accent-text);
 }
 
 /* Results Container */
@@ -93,7 +93,7 @@
 .result-answer {
     background: var(--id-surface-solid);
     border: 1px solid var(--border);
-    border-radius: var(--id-radius-control);
+    border-radius: var(--id-radius-card);
     padding: 24px;
     margin-bottom: 24px;
 }
@@ -195,7 +195,7 @@
 }
 
 .action-btn:hover {
-    background: var(--id-accent);
+    background: var(--id-accent-soft);
     color: var(--id-ink);
     border-color: var(--id-accent);
 }

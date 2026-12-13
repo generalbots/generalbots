@@ -126,13 +126,13 @@
     var tags = (item.tags || []).map(function (tag) {
       return '<span class="vault-tag">' + Vault.esc(tag) + "</span>";
     }).join(" ");
+    // Notes, URL and arbitrary metadata are only for roles that may manage or
+    // reveal this credential; a viewer must never see them rendered.
+    var privileged = !!(item.can_manage || item.can_reveal);
     var metadata = item.metadata && typeof item.metadata === "object"
       ? JSON.stringify(item.metadata, null, 2)
       : "{}";
-    var html = "<h2>" + Vault.esc(item.name) + "</h2>" +
-      '<p class="vault-muted">' + Vault.esc(Vault.categoryLabel(item.category)) + " · " +
-      Vault.esc(Vault.environmentLabel(item.environment)) + "</p>" +
-      '<h3>' + Vault.esc(Vault.t("vault-details", "Metadata")) + "</h3>" +
+    var details = '<h3>' + Vault.esc(Vault.t("vault-details", "Metadata")) + "</h3>" +
       '<dl class="vault-meta">' +
       metaRow(Vault.t("vault-col-username", "Username"), item.username) +
       metaRow(Vault.t("vault-col-owner", "Owner"), item.owner_username || item.owner_user_id) +
@@ -140,12 +140,22 @@
       metaRow(Vault.t("vault-col-expiry", "Expiry"), item.expires_at ? Vault.formatDate(item.expires_at) : "—") +
       metaRow(Vault.t("vault-col-rotation", "Last rotation"), item.last_rotated_at ? Vault.formatDate(item.last_rotated_at) : "—") +
       metaRow(Vault.t("vault-col-version", "Version"), "v" + (item.credential_version || 1)) +
-      metaRow(Vault.t("vault-url", "URL"), item.url) +
-      "</dl>" +
-      (item.notes ? "<h3>" + Vault.esc(Vault.t("vault-notes", "Notes")) + "</h3><p>" + Vault.esc(item.notes) + "</p>" : "") +
-      (tags ? "<h3>" + Vault.esc(Vault.t("vault-tags", "Tags")) + "</h3><p>" + tags + "</p>" : "") +
-      "<h3>" + Vault.esc(Vault.t("vault-metadata", "Metadata fields")) + "</h3>" +
-      "<pre class=\"vault-metadata\">" + Vault.esc(metadata) + "</pre>";
+      (privileged ? metaRow(Vault.t("vault-url", "URL"), item.url) : "") +
+      "</dl>";
+    if (!privileged) {
+      details += '<p class="vault-muted">' +
+        Vault.esc(Vault.t("vault-restricted-fields",
+          "Your role can see this credential's metadata only. Ask an owner for access to its notes and links.")) +
+        "</p>";
+    } else {
+      details += (item.notes ? "<h3>" + Vault.esc(Vault.t("vault-notes", "Notes")) + "</h3><p>" + Vault.esc(item.notes) + "</p>" : "") +
+        (tags ? "<h3>" + Vault.esc(Vault.t("vault-tags", "Tags")) + "</h3><p>" + tags + "</p>" : "") +
+        "<h3>" + Vault.esc(Vault.t("vault-metadata", "Metadata fields")) + "</h3>" +
+        "<pre class=\"vault-metadata\">" + Vault.esc(metadata) + "</pre>";
+    }
+    var html = "<h2>" + Vault.esc(item.name) + "</h2>" +
+      '<p class="vault-muted">' + Vault.esc(Vault.categoryLabel(item.category)) + " · " +
+      Vault.esc(Vault.environmentLabel(item.environment)) + "</p>" + details;
 
     if (Vault.state.revealed && Vault.state.revealed.itemId === item.id) {
       html += Vault.renderSecretBox(Vault.state.revealed);

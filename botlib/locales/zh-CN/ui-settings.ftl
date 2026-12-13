@@ -1357,3 +1357,6 @@ settings-password-error-directory-unavailable = 密码服务当前不可用。�
 settings-password-error-not-saved = 无法保存新密码。
 settings-password-error-mismatch = 新密码与确认输入不一致。
 settings-password-error-generic = 无法更改密码。请重试。
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+settings-profile-saved = 个人资料已更新

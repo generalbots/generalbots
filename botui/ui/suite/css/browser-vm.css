@@ -38,7 +38,7 @@
     max-width: 210px;
     padding: 4px 9px;
     border: 1px solid color-mix(in srgb, var(--success) 40%, var(--b-border));
-    border-radius: 999px;
+    border-radius: var(--id-radius-pill);
     background: var(--b-field);
     color: var(--b-text);
     font-size: var(--text-2xs);
@@ -65,9 +65,9 @@
     align-items: center;
     gap: 3px;
     padding: 1px 6px;
-    border-radius: 999px;
+    border-radius: var(--id-radius-pill);
     background: var(--success);
-    color: var(--id-muted);
+    color: var(--id-on-accent);
     font-size: var(--text-2xs);
     font-weight: 700;
     letter-spacing: 0.04em;
@@ -85,7 +85,7 @@
     border: 1px dashed color-mix(in srgb, var(--success) 55%, var(--b-border));
     background: transparent;
     color: var(--success);
-    border-radius: 999px;
+    border-radius: var(--id-radius-pill);
     padding: 3px 9px;
     font-size: var(--text-2xs);
     cursor: pointer;
@@ -116,6 +116,6 @@
     font-size: var(--text-2xs);
     color: var(--success);
     background: color-mix(in srgb, var(--success) 10%, var(--surface));
-    border-radius: 999px;
+    border-radius: var(--id-radius-pill);
     padding: 1px 5px;
 }

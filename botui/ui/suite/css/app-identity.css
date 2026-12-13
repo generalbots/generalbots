@@ -76,11 +76,13 @@
   );
 }
 
-/* Headings inherit the app's identity without competing with body text. */
+/* Headings stay ink, like the assistant; the hue lives in the hairline and
+   wash so a coloured title never competes with body text (see checklist
+   above: accent is for tints/borders, not for text on its own). */
 [data-gb-app] > header h1,
 [data-gb-app] > .app-header h1,
 [data-gb-app] .gb-app-title {
-  color: var(--gb-identity-accent);
+  color: var(--id-ink);
 }
 
 /* Empty states are the most-seen "no content" surface: give them the hue. */
@@ -94,7 +96,7 @@
 [data-gb-app] .empty-state h2,
 [data-gb-app] .empty-state h3,
 [data-gb-app] .empty-message strong {
-  color: var(--gb-identity-accent);
+  color: var(--id-ink);
 }
 
 /* Launcher tiles: a 3px hue notch. Tiles are navigation, not surfaces, so
@@ -110,7 +112,7 @@
 [data-app-id]:focus-visible {
   box-shadow:
     inset 3px 0 0 0 var(--gb-identity-accent),
-    var(--gb-tile-shadow, 0 6px 18px rgb(0 0 0 / 0.18));
+    var(--gb-tile-shadow, var(--id-shadow-card-hover));
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -16,7 +16,12 @@
     function api(url, opts) {
         return fetch(url, Object.assign({
             headers: window.authHeaders({ 'Content-Type': 'application/json' })
-        }, opts || {}));
+        }, opts || {})).catch(function() {
+            showStageResult(typeof window.gbT === 'function'
+                ? window.gbT('xrm-stage-request-failed', 'The request did not reach the server. Check your connection and try again.')
+                : 'The request did not reach the server. Check your connection and try again.');
+            return { ok: false, status: 0 };
+        });
     }
 
     function reloadStages() {

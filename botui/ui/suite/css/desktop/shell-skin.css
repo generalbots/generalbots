@@ -1,0 +1,102 @@
+/* =============================================================================
+   SHELL SKIN — the desktop chrome inherits /assistant (#3364, #3366).
+
+   assistant-skin.css already carries the app-surface language. This file adds
+   the two shell surfaces that live outside an app: the document canvas and the
+   framed window. Both are expressed in identity tokens only, so Default is the
+   /assistant look and every accent-only theme recolours it.
+
+   Colour, border, radius, shadow and typography only. Window geometry (height,
+   padding, control sizes, dots) stays in css/desktop/windows-partials, which is
+   owned by the window workstream.
+   ========================================================================== */
+
+/* == 1. Document canvas ==================================================
+ * /assistant paints warm paper on the document with Inter body text. The
+ * desktop inherits the same base; the wallpaper layer paints its own
+ * background above this, so a selected wallpaper still wins. */
+
+html,
+body {
+    background-color: var(--id-paper);
+    color: var(--id-text);
+    font-family: var(--id-font-sans);
+}
+
+body {
+    font-size: var(--id-text-base);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+    background: var(--id-accent-soft);
+    color: var(--id-ink);
+}
+
+/* == 2. Window frame and title row =======================================
+ * The frame takes the assistant card shape; the title row takes the
+ * assistant title bar: solid surface, hairline bottom border, Fira Sans
+ * wordmark at 500 in muted ink. The --win-* contract (owned by
+ * css/desktop/windows-partials) stays authoritative, so a theme can still
+ * square a window or thicken its border; the identity tokens are the
+ * fallback when a theme omits it. */
+
+.window-element,
+.window-element-glass {
+  border-color: var(--win-border-color, var(--id-line));
+  border-radius: var(--win-radius, var(--id-radius-card));
+  box-shadow: var(--win-shadow, var(--id-shadow-card), var(--id-shadow-float));
+  color: var(--id-text);
+  font-family: var(--id-font-sans);
+}
+
+.window-element.window-focused,
+.window-element-glass.window-focused {
+  border-color: var(--win-border-active, var(--id-accent));
+  box-shadow: var(--win-shadow-active, var(--id-shadow-card-hover), var(--id-shadow-float));
+}
+
+.window-header,
+.window-header-glass {
+  background: var(--win-titlebar-bg, var(--id-surface-solid));
+  border-bottom: 1px solid var(--win-titlebar-sep, var(--id-line));
+  color: var(--win-titlebar-text, var(--id-muted));
+  font-family: var(--id-font-sans);
+}
+
+.window-header .window-title,
+.window-header-glass .window-title {
+  font-family: var(--id-font-heading);
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  color: var(--id-muted);
+}
+
+/* Caption dots keep their semantic colours; only the focus ring is shared. */
+.window-header-glass .window-dot:focus-visible,
+.window-header .window-dot:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
+/* == 3. Shell focus ======================================================
+ * Keyboard focus stays visible in the chrome: the assistant's accent ring,
+ * never an outline colour (--id-focus is a box-shadow). */
+
+#startBtn:focus-visible,
+.taskbar-shell button:focus-visible,
+.chat-sidebar button:focus-visible,
+.chat-sidebar [role="button"]:focus-visible,
+.start-menu button:focus-visible,
+.start-menu [role="button"]:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .window-element,
+    .window-element-glass {
+        transition: none;
+    }
+}

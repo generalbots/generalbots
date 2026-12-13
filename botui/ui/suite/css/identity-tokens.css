@@ -150,6 +150,31 @@
   --id-surface-hover: var(--id-fill);
   --id-font-mono: ui-monospace, 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
 
+  /* == Reference aliases (#3364) ======================================
+   * Names the /assistant shell already consumes (assistant-canonical.css)
+   * and that apps such as translation.css read today. They forward to the
+   * bases above, so one contract serves the standalone shell, the desktop
+   * and the suite apps. Values resolve against the active scheme, so they
+   * need no second copy in the dark block. */
+  --id-font: var(--id-font-sans);
+  --id-font-mark: var(--id-font-heading);
+  --id-text-muted: var(--id-muted);
+  --id-frame: var(--id-paper);
+  --id-paper-band: color-mix(in srgb, var(--id-paper) 88%, transparent);
+  --id-stroke: 1px;
+  --id-gutter: var(--id-space-3);
+
+  /* == Interaction states (#3366) =====================================
+   * Hover, selected and disabled look the same in the assistant shell and
+   * in the desktop chrome: hover is the neutral wash, selected is the
+   * accent wash with accent text and a hairline, disabled is the assistant's
+   * 45% opacity. Accent-only themes recolour every one of them for free. */
+  --id-hover-bg: var(--id-fill);
+  --id-selected-bg: var(--id-accent-soft);
+  --id-selected-text: var(--id-accent-text);
+  --id-selected-line: color-mix(in srgb, var(--id-accent) 30%, transparent);
+  --id-disabled-opacity: .45;
+
   /* == Focus ==========================================================
    * A box-shadow value. Use `box-shadow: var(--id-focus)` — NEVER
    * `outline: ... var(--id-focus)` (an outline cannot take a shadow list). */

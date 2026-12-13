@@ -1,0 +1,53 @@
+/* Outline sidebar chrome — the assistant sidebar surface, not a dark panel. */
+.slides-sidebar {
+  width: 200px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--id-surface-solid);
+  border-right: 1px solid var(--id-line);
+}
+
+.sidebar-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--id-line);
+}
+
+.sidebar-tab {
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--id-space-1);
+  padding: var(--id-space-2);
+  border: 0;
+  background: transparent;
+  color: var(--id-muted);
+  font-family: var(--id-font-sans);
+  font-size: var(--id-text-xs);
+  cursor: pointer;
+  transition: background var(--id-dur-fast) var(--id-ease),
+              color var(--id-dur-fast) var(--id-ease);
+}
+
+.sidebar-tab:hover {
+  background: var(--id-fill);
+  color: var(--id-ink);
+}
+
+.sidebar-tab.active {
+  background: var(--id-selected-bg);
+  color: var(--id-selected-text);
+}
+
+.sidebar-tab:focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
+}
+
+@media (max-width: 760px) {
+  .sidebar-tab {
+    min-height: 44px;
+    padding: var(--id-space-3);
+  }
+}

@@ -114,3 +114,7 @@ vault-llm-provider = Provider
 vault-llm-base-url = Base URL
 vault-llm-models = Models (comma separated)
 vault-llm-default-model = Default model
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+vault-restricted-fields = 您的角色只能查看此凭据的元数据。请向所有者申请查看备注和链接的权限。
+vault-error-denied = 您无权访问 Vault。请向管理员申请 Vault 角色。

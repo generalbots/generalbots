@@ -74,7 +74,7 @@
 }
 
 .gb-deq-field textarea {
-  font-family: "Courier New", ui-monospace, monospace;
+  font-family: var(--id-font-mono);
   resize: vertical;
 }
 
@@ -203,7 +203,7 @@
 .gb-deq-row-title {
   flex: 1;
   overflow: hidden;
-  font-family: "Courier New", ui-monospace, monospace;
+  font-family: var(--id-font-mono);
   font-size: var(--text-2xs);
   text-overflow: ellipsis;
   white-space: nowrap;

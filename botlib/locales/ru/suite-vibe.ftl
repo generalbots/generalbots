@@ -144,3 +144,7 @@ vibe-transfer-search-placeholder = Поиск людей...
 # -----------------------------------------------------------------------------
 vibe-db-env-production = продакшн
 vibe-db-env-dev = разработка (двойник _dev)
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+vibe-mobile-actions = Действия проекта
+vibe-mobile-tools-loading = Ожидание панели инструментов…

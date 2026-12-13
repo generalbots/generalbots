@@ -1,7 +1,4 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/learn/learn-layout.css?v=1" />
-<link rel="stylesheet" href="/suite/learn/learn-courses.css?v=1" />
-<link rel="stylesheet" href="/suite/learn/learn-lessons-quiz.css?v=1" />
 <link rel="stylesheet" href="/suite/learn/learn-app.css">
 <div class="gb-state gb-state-loading" role="status" aria-live="polite" aria-atomic="true"><span class="gb-state-msg" data-i18n="learn-app-loading">Loading Learn…</span></div>
 <div class="gb-state gb-state-error" role="alert" aria-live="assertive" aria-atomic="true"><span class="gb-state-msg" data-i18n="learn-app-unavailable">Learn content unavailable</span></div>
@@ -121,13 +118,13 @@
 </div>
 
 <div id="la-preview-modal" style="position:fixed;inset:0;background:color-mix(in srgb, var(--id-paper) 60%, transparent);display:none;align-items:center;justify-content:center;z-index:var(--z-dropdown)">
-    <div style="background:var(--bg-secondary,var(--id-surface-solid));border:1px solid var(--border-color,#334155);border-radius: var(--id-radius-sm);width:90%;max-width:600px;max-height:80vh;overflow:hidden">
-        <div style="padding:14px 16px;border-bottom:1px solid var(--border-color,#334155);display:flex;align-items:center;justify-content:space-between">
+    <div style="background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-panel);box-shadow:var(--id-shadow-float);width:90%;max-width:600px;max-height:80vh;overflow:hidden">
+        <div style="padding:14px 16px;border-bottom:1px solid var(--id-line);display:flex;align-items:center;justify-content:space-between">
             <h3 style="font-size: var(--id-text-sm);font-weight:600;margin:0" id="la-preview-title" data-i18n="learn-app-course-preview">Course Preview</h3>
             <button style="background:none;border:none;color:var(--text-secondary,var(--id-muted));cursor:pointer;font-size: var(--id-text-lg)" onclick="window._learnApp.hideModal('la-preview-modal')">&times;</button>
         </div>
         <div style="padding:16px;overflow-y:auto;max-height:60vh" id="la-preview-body"></div>
-        <div style="padding:14px 16px;border-top:1px solid var(--border-color,#334155);display:flex;justify-content:flex-end;gap:8px">
+        <div style="padding:14px 16px;border-top:1px solid var(--id-line);display:flex;justify-content:flex-end;gap:8px">
             <button class="learn-app-btn" onclick="window._learnApp.hideModal('la-preview-modal')" data-i18n="action-close">Close</button>
             <button class="learn-app-btn learn-app-btn-primary" onclick="window._learnApp.enrollCourse()" data-i18n="learn-app-enroll">Enroll</button>
         </div>

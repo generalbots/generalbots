@@ -68,3 +68,6 @@ approvals-label-signed-hash = 署名済みハッシュ
 approvals-label-records = レコード登録
 approvals-label-step = 現在のステップ
 approvals-label-due = 期限
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+approvals-status-denied = 権限がありません: { $error }。承認は保留のままで、何も変更されていません。

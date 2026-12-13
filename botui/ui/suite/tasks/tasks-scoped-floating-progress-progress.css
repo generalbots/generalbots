@@ -122,7 +122,7 @@
     bottom: 24px;
     right: 24px;
     width: 400px;
-    background: var(--surface, var(--id-ink));
+    background: var(--id-paper);
     border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-panel);
     box-shadow: var(--id-shadow-float);
@@ -165,7 +165,7 @@
     gap: 10px;
     font-size: var(--id-text-sm);
     font-weight: 600;
-    color: var(--text, var(--id-surface-solid));
+    color: var(--id-ink);
 }
 
 .floating-progress-title .progress-dot {
@@ -210,7 +210,7 @@
 
 .floating-progress-actions button:hover {
     background: var(--surface-hover, var(--id-fill));
-    color: var(--text, var(--id-surface-solid));
+    color: var(--id-ink);
 }
 
 .floating-progress-body {

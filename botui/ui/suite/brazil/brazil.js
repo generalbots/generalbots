@@ -50,6 +50,54 @@
             activateTab(next, true);
         }
     });
+
+    // #3363 — fragment fetches that fail used to leave the previous tab body
+    // (or the initial "Loading…") on screen with no explanation. Name the
+    // failure in the content region and offer a retry that re-issues the
+    // active tab's request.
+    function tr(key, fallback) {
+        return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
+    }
+
+    function activeTabHx() {
+        var active = getTabs().filter(function (b) { return b.classList.contains("active"); })[0];
+        return active ? active.getAttribute("hx-get") : "/suite/brazil/fragments/dashboard";
+    }
+
+    function showServiceError() {
+        var main = document.getElementById("gb-brazil-content");
+        if (!main) return;
+        main.innerHTML = "";
+        var box = document.createElement("div");
+        box.className = "gb-empty";
+        box.setAttribute("role", "status");
+        box.setAttribute("aria-live", "polite");
+        var text = document.createElement("p");
+        text.textContent = tr("brazil-service-unavailable", "The tax service did not answer. Nothing was submitted.");
+        var retry = document.createElement("button");
+        retry.type = "button";
+        retry.className = "gb-btn gb-btn-primary";
+        retry.textContent = tr("action-retry", "Try again");
+        retry.addEventListener("click", function () {
+            var url = activeTabHx();
+            if (window.htmx && typeof window.htmx.ajax === "function") {
+                window.htmx.ajax("GET", url, { target: "#gb-brazil-content", swap: "innerHTML" });
+            }
+        });
+        box.appendChild(text);
+        box.appendChild(retry);
+        main.appendChild(box);
+    }
+
+    document.body.addEventListener("htmx:responseError", function (event) {
+        var target = event.detail && event.detail.target;
+        if (target && target.id === "gb-brazil-content") showServiceError();
+    });
+    document.body.addEventListener("htmx:sendError", function (event) {
+        var target = event.detail && event.detail.target;
+        if (target && target.id === "gb-brazil-content") showServiceError();
+    });
+
     (function init() {
         var tabs = getTabs();
         if (!tabs.length) return;
