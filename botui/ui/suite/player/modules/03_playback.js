@@ -190,6 +190,9 @@ function plShowDocument(url, name) {
     const frame = plElement("document-frame");
     if (!viewer || !frame) return;
     frame.setAttribute("title", name || "Document preview");
+    const ext = plExtension(name || "");
+    if (ext === "html" || ext === "htm") frame.setAttribute("sandbox", "");
+    else frame.removeAttribute("sandbox");
     frame.setAttribute("src", url);
     viewer.classList.remove("hidden");
     plSyncControls();
@@ -230,7 +233,7 @@ async function plPlayEntry(entry) {
 
     try {
         if (plOffline()) throw new Error(plTr("player-offline", "You are offline. Reconnect to browse your media."));
-        const response = await plFetch("/api/files/download-inline", {
+        const response = await plFetch("/api/files/download-binary", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ path: entry.path, scope: PL_SCOPE }),
@@ -378,7 +381,7 @@ function plToggleFullscreen() {
 
 async function plFetchCurrentBlob() {
     if (!PL.current) throw new Error(plTr("player-no-file", "No file selected"));
-    const response = await plFetch("/api/files/download-inline", {
+    const response = await plFetch("/api/files/download-binary", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ path: PL.current.path, scope: PL_SCOPE }),

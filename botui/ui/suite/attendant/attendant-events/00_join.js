@@ -65,7 +65,6 @@ async function loadAgents() {
         attendants = Array.isArray(rows) ? rows : [];
     } catch (error) {
         attendants = [];
-        lastQueueError = error;
         return;
     }
     if (!attendantJoined) {

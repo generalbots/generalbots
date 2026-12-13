@@ -364,7 +364,7 @@ pub async fn delete_event(
 
         if deleted > 0 {
             info!("Deleted calendar event: {id}");
-            Ok((StatusCode::OK, Some((record, sequence))))
+            Ok((StatusCode::NO_CONTENT, Some((record, sequence))))
         } else {
             Ok((StatusCode::NOT_FOUND, None))
         }

@@ -266,8 +266,10 @@ async fn lifecycle(
         "reset" => {
             let _ = managed::set_state(&pool, id, "provisioning", "resetting", None, None);
             if let Err(error) = incus::delete(&desktop.container).await {
-                let _ = managed::set_state(&pool, id, "failed", "resetting", Some(error.as_str()), None);
-                return fail(StatusCode::CONFLICT, error);
+                if !error.to_ascii_lowercase().contains("not found") {
+                    let _ = managed::set_state(&pool, id, "failed", "resetting", Some(error.as_str()), None);
+                    return fail(StatusCode::CONFLICT, error);
+                }
             }
             let cleanup_pool = pool.clone();
             let container = desktop.container.clone();
@@ -288,7 +290,7 @@ async fn lifecycle(
                 // A container that is already gone must not block removing the
                 // row; only a real refusal is reported.
                 if !error.to_ascii_lowercase().contains("not found") {
-                    let _ = managed::set_state(&pool, id, "failed", "deleting", Some(error), None);
+                    let _ = managed::set_state(&pool, id, "failed", "deleting", Some(error.as_str()), None);
                     return fail(StatusCode::CONFLICT, error.clone());
                 }
             }

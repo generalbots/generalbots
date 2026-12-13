@@ -104,11 +104,21 @@ window.__XRM_PIPELINE_BUILD = "20261201-production";
         return raw == null ? '' : String(raw);
     }
 
+    function stageProbability(stage) {
+        if (stage && typeof stage === 'object' && stage.probability != null) {
+            return Number(stage.probability) || 0;
+        }
+        var fallback = { new: 10, qualified: 25, proposal: 50, negotiation: 75, won: 100, lost: 0 };
+        return fallback[stageName(stage)] != null ? fallback[stageName(stage)] : 25;
+    }
+
     function stageColumn(stage, index) {
         var name = stageName(stage);
         if (!name) return '';
         var stageId = stage && stage.id ? String(stage.id) : '';
         return '<div class="' + columnClasses(name) + '" data-stage="' + esc(name) + '"' +
+            ' data-stage-order="' + esc(index) + '"' +
+            ' data-probability="' + esc(stageProbability(stage)) + '"' +
             (stageId ? ' data-stage-id="' + esc(stageId) + '"' : '') + '>' +
             '<div class="pipeline-header">' +
             '<span class="pipeline-title">' + esc(name) + '</span>' +
@@ -120,9 +130,10 @@ window.__XRM_PIPELINE_BUILD = "20261201-production";
             '</div>';
     }
 
-    function fallbackColumn(stage) {
+    function fallbackColumn(stage, index) {
         var key = STAGE_KEYS[stage];
-        return '<div class="' + columnClasses(stage) + '" data-stage="' + stage + '">' +
+        return '<div class="' + columnClasses(stage) + '" data-stage="' + stage + '"' +
+            ' data-stage-order="' + esc(index) + '" data-probability="' + esc(stageProbability(stage)) + '">' +
             '<div class="pipeline-header">' +
             '<span class="pipeline-title">' + esc(t(key, stage)) + '</span>' +
             countBadge(stage) +
@@ -150,10 +161,12 @@ window.__XRM_PIPELINE_BUILD = "20261201-production";
             });
         }
         var columns = sorted.map(function(s, i) { return stageColumn(s, i); }).join('');
+        window.__XRM_PIPELINE_STAGES__ = (sorted.length ? sorted : FALLBACK_STAGES).map(stageName);
         renderColumns(stageToolbar() + (columns || FALLBACK_STAGES.map(fallbackColumn).join('')));
     };
 
     function renderFallbackColumns() {
+        window.__XRM_PIPELINE_STAGES__ = FALLBACK_STAGES.slice();
         renderColumns(stageToolbar() + FALLBACK_STAGES.map(fallbackColumn).join(''));
     }
 
@@ -197,76 +210,11 @@ window.__XRM_PIPELINE_BUILD = "20261201-production";
         }
     });
 
+    // #3473 — dragging and the keyboard/touch "Move to stage" path live in
+    // xrm-pipeline-move.js. This module keeps only the click-suppression flag
+    // so a drop never opens the record panel.
     var pipelineDragged = false;
-    var root = pipelineRoot();
-    if (root) {
-        root.addEventListener('dragstart', function(e) {
-            var card = e.target.closest('.deal-card, .pipeline-card');
-            if (!card) return;
-            pipelineDragged = true;
-            e.dataTransfer.setData('text/plain', card.getAttribute('data-deal-id') || card.getAttribute('data-id') || '');
-            e.dataTransfer.effectAllowed = 'move';
-            card.classList.add('dragging');
-        });
-        root.addEventListener('dragend', function() {
-            pipelineDragged = false;
-            root.querySelectorAll('.pipeline-card.dragging').forEach(function(c) {
-                c.classList.remove('dragging');
-            });
-        });
-        root.addEventListener('dragover', function(e) {
-            var column = e.target.closest('.pipeline-cards');
-            if (!column) return;
-            e.preventDefault();
-            e.dataTransfer.dropEffect = 'move';
-            column.classList.add('drag-over');
-        });
-        root.addEventListener('dragleave', function(e) {
-            var column = e.target.closest('.pipeline-cards');
-            if (column && !column.contains(e.relatedTarget)) column.classList.remove('drag-over');
-        });
-        root.addEventListener('drop', function(e) {
-            var column = e.target.closest('.pipeline-cards');
-            if (!column) return;
-            e.preventDefault();
-            column.classList.remove('drag-over');
-            var cardId = e.dataTransfer.getData('text/plain');
-            var card = cardId ? root.querySelector('.deal-card[data-deal-id="' + cardId + '"]') : null;
-            var target = column.closest('.pipeline-column');
-            var newStage = target ? target.getAttribute('data-stage') : '';
-            if (!cardId || !newStage) return;
-            var sourceCards = card ? card.closest('.pipeline-cards') : null;
-            if (card && card.closest('.pipeline-column') === target) return;
-            function report(message, alert) {
-                var box = document.getElementById('stage-admin-result');
-                if (!box) return;
-                box.setAttribute('role', alert ? 'alert' : 'status');
-                box.setAttribute('aria-live', alert ? 'assertive' : 'polite');
-                box.textContent = message;
-            }
-
-            if (card) column.appendChild(card);
-            fetch('/api/xrm/leads/' + encodeURIComponent(cardId) + '/stage?stage=' + encodeURIComponent(newStage), {
-                method: 'PUT', headers: window.authHeaders()
-            }).then(function(resp) {
-                // A rejected move (denied, stale stage) must not look saved.
-                if (!resp.ok) throw new Error('HTTP ' + resp.status);
-                report('');
-                document.body.dispatchEvent(new CustomEvent('xrm:stage-changed'));
-            }).catch(function(fetchError) {
-                if (card && sourceCards) sourceCards.appendChild(card);
-                report(t('xrm-stage-move-failed',
-                    'The stage change was not saved. Check your access and try again.'), true);
-                if (window.gbLogError) gbLogError(fetchError, 'xrm-pipeline drop');
-                else console.error('xrm-pipeline drop', fetchError);
-            });
-        });
-
-    }
-
-    document.addEventListener('dragend', function() { pipelineDragged = false; }, true);
-
-    window.addEventListener('click', function(e) {
+    window.setXrmPipelineDragged = function(value) { pipelineDragged = Boolean(value); };    window.addEventListener('click', function(e) {
         if (pipelineDragged) { pipelineDragged = false; return; }
         if (e.target.closest('button, a, [data-action], [hx-post], [hx-put], [hx-delete]')) return;
         var card = e.target.closest('.deal-card, .pipeline-card');
@@ -288,6 +236,15 @@ window.__XRM_PIPELINE_BUILD = "20261201-production";
         });
         document.querySelectorAll('.pipeline-cards').forEach(function(el) {
             if (window.htmx) htmx.trigger(el, 'load');
+        });
+        // #3473 — one stage change must update the aggregates once, so the
+        // board, the summary cards and the forecast card agree.
+        document.querySelectorAll('.summary-value[data-summary]').forEach(function(el) {
+            if (window.htmx) htmx.trigger(el, 'load');
+        });
+        ['#xrm-forecast-card', '#xrm-funnel-card'].forEach(function(selector) {
+            var el = document.querySelector(selector);
+            if (el && window.htmx) htmx.trigger(el, 'load');
         });
     });
 

@@ -16,10 +16,12 @@
         <section class="jukebox-display" aria-live="polite">
             <div class="jukebox-display-top">
                 <span id="jukeboxStationLabel" data-i18n="jukebox-station-ambient-label">AMBIENT</span>
+                <span id="jukeboxNowPlaying" data-i18n="jukebox-now-playing-none">NOT PLAYING</span>
                 <span id="jukeboxClock">00:00</span>
             </div>
             <strong id="jukeboxTrackTitle" data-i18n="jukebox-select-genre">SELECT A GENRE</strong>
             <span id="jukeboxTrackStatus" data-i18n="jukebox-press-play-hint">PRESS PLAY TO START THE STATION</span>
+            <span id="jukeboxBuffer" class="jukebox-buffer" role="status" aria-live="polite" hidden></span>
             <div class="jukebox-spectrum" id="jukeboxSpectrum" aria-hidden="true">
                 <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
                 <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
@@ -53,6 +55,11 @@
                 <button class="jukebox-stop" id="jukeboxStop" type="button" aria-label="Stop instrumental station" disabled>
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12v12H6z" /></svg><span>STOP</span>
                 </button>
+                <button class="jukebox-retry" id="jukeboxRetry" type="button" data-i18n="jukebox-retry" hidden>RETRY</button>
+                <label class="jukebox-volume">
+                    <span data-i18n="jukebox-volume">VOLUME</span>
+                    <input id="jukeboxVolume" type="range" min="0" max="100" step="1" value="70" data-i18n-aria-label="jukebox-volume">
+                </label>
                 <div class="jukebox-mode-lock" title="Every song is generated without vocals">
                     <span data-i18n="jukebox-vocal-inst">INST</span><i aria-hidden="true"></i>
                 </div>

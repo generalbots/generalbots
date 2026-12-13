@@ -67,14 +67,40 @@
         <div hx-get="/suite/settings/partials/18_agent_runtime.html" hx-trigger="load" hx-swap="outerHTML"></div>
         <div hx-get="/suite/settings/partials/19_licenses.html" hx-trigger="load" hx-swap="outerHTML"></div>
         <div hx-get="/suite/settings/partials/20_sandbox.html" hx-trigger="load" hx-swap="outerHTML"></div>
+
+        <!-- #3470 — Apply / Revert / Cancel for previewed appearance changes.
+             Always visible so pending work can never look saved by accident. -->
+        <div class="settings-preview-footer" id="settings-preview-footer" role="group"
+             aria-labelledby="settings-preview-pending">
+            <div class="settings-preview-footer-copy">
+                <span class="settings-preview-pending" id="settings-preview-pending" role="status"
+                      aria-live="polite" data-i18n="settings-preview-clean">No pending changes</span>
+                <span class="settings-preview-changed" id="settings-preview-changed"></span>
+                <p class="settings-preview-status" id="settings-preview-status" role="status" aria-live="polite"></p>
+            </div>
+            <div class="settings-preview-actions">
+                <button type="button" class="btn-secondary btn-sm" id="settings-preview-revert"
+                        disabled data-i18n="settings-preview-revert">Revert</button>
+                <button type="button" class="btn-secondary btn-sm" id="settings-preview-cancel"
+                        disabled data-i18n="settings-preview-cancel">Cancel preview</button>
+                <button type="button" class="btn-primary btn-sm" id="settings-preview-apply"
+                        disabled data-i18n="action-apply">Apply</button>
+            </div>
+        </div>
     </main>
 </div>
 
 <!-- Dialogs (loaded in parallel; opened on demand) -->
 <div hx-get="/suite/settings/partials/06_dialogs.html" hx-trigger="load" hx-swap="outerHTML"></div>
 
-<link rel="stylesheet" href="/suite/settings/settings-forms.css" /> <link rel="stylesheet" href="/suite/settings/settings-controls.css" /> <link rel="stylesheet" href="/suite/settings/settings-responsive.css" /> <link rel="stylesheet" href="/suite/settings/settings-workspace-card.css" /> <link rel="stylesheet" href="/suite/settings/settings-on-device-ai.css" /> <link rel="stylesheet" href="/suite/settings/settings-model.css" /> <link rel="stylesheet" href="/suite/settings/settings-model-providers.css" /> <link rel="stylesheet" href="/suite/settings/settings-limits.css?v=2" /> <link rel="stylesheet" href="/suite/settings/settings-extra.css" /> <link rel="stylesheet" href="/suite/css/settings-identity.css?v=1" /> <link rel="stylesheet" href="/suite/css/free-model-disclosure.css?v=1" /> <link rel="stylesheet" href="/suite/settings/settings-os-appliance.css?v=1" />
+<link rel="stylesheet" href="/suite/settings/settings-forms.css" /> <link rel="stylesheet" href="/suite/settings/settings-find-preview.css?v=1" /> <link rel="stylesheet" href="/suite/settings/settings-controls.css" /> <link rel="stylesheet" href="/suite/settings/settings-responsive.css" /> <link rel="stylesheet" href="/suite/settings/settings-workspace-card.css" /> <link rel="stylesheet" href="/suite/settings/settings-on-device-ai.css" /> <link rel="stylesheet" href="/suite/settings/settings-model.css" /> <link rel="stylesheet" href="/suite/settings/settings-model-providers.css" /> <link rel="stylesheet" href="/suite/settings/settings-limits.css?v=2" /> <link rel="stylesheet" href="/suite/settings/settings-extra.css" /> <link rel="stylesheet" href="/suite/css/settings-identity.css?v=1" /> <link rel="stylesheet" href="/suite/css/free-model-disclosure.css?v=1" /> <link rel="stylesheet" href="/suite/settings/settings-os-appliance.css?v=1" />
 <script src="/suite/settings/settings-os-appliance.js?v=1"></script> <script src="/suite/js/os-first-run.js?v=3"></script> <script src="/suite/js/display-controls.js?v=1"></script> <script src="/suite/js/time-controls.js?v=1"></script> <script src="/suite/js/power-firmware.js?v=1"></script> <script src="/suite/js/sound-controls.js?v=1"></script> <script src="/suite/js/wifi-controls.js?v=1"></script> <script src="/suite/js/os-update.js?v=2"></script> <script src="/suite/js/peripherals.js?v=1"></script> <script src="/suite/js/session-status.js?v=1"></script> <script src="/suite/js/sandbox-probe.js?v=1"></script> <script src="/suite/js/weba-builder.js?v=2"></script> <script src="/suite/settings/settings-media-permissions.js?v=1"></script> <script src="/suite/settings/settings-workspace-card.js?v=1"></script> <script src="/suite/js/gb-datetime.js?v=3"></script> <script src="/suite/settings/settings-nav.js?v=1"></script> <script src="/suite/settings/settings-protection.js?v=1"></script> <script src="/suite/settings/settings-engine-names.js?v=1"></script> <script src="/suite/settings/settings-model.js?v=2"></script> <script src="/suite/settings/settings-limits.js?v=2"></script> <script src="/suite/settings/settings-model-providers.js?v=2"></script> <script src="/suite/settings/settings-model-key-models.js?v=1"></script> <script src="/suite/settings/settings-instructions.js?v=1"></script> <script src="/suite/js/chat-pattern.js?v=1"></script> <script src="/suite/settings/settings-textsize.js?v=1"></script> <script src="/suite/settings/settings-chatbg.js?v=1"></script>
+<!-- #3470 — find-in-place, appearance preview transaction and the shared
+     contextual-chat handoff. Loaded after the settings controls so they can
+     observe their changes without replacing them. -->
+<script src="/suite/settings/settings-find.js?v=1"></script>
+<script src="/suite/settings/settings-preview.js?v=1"></script>
+<script src="/suite/settings/context-chat.js?v=1"></script>
 
 <!-- gbgov parity modules: text helpers first, then the runtime card and licenses.
      Additive only — settings-ai-accounts.js, settings-memory.js and

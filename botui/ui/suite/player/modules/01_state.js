@@ -50,7 +50,6 @@ const PL_MIME = {
 
 const PL = {
     media: [],
-    recent: [],
     filter: "all",
     query: "",
     current: null,
@@ -62,7 +61,6 @@ const PL = {
     queueIndex: -1,
     loadingLibrary: false,
     libraryRequest: 0,
-    reconnectTimer: null,
     observer: null,
 };
 

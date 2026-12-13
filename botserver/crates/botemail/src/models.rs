@@ -141,6 +141,19 @@ pub struct EmailSignatureRow {
     pub created_at: DateTime<Utc>,
     #[diesel(sql_type = Timestamptz)]
     pub updated_at: DateTime<Utc>,
+    /// #3484 — editable source stays separate from the delivered output.
+    #[diesel(sql_type = Text)]
+    pub source_svg: String,
+    #[diesel(sql_type = diesel::sql_types::Jsonb)]
+    pub design_json: serde_json::Value,
+    #[diesel(sql_type = diesel::sql_types::Jsonb)]
+    pub account_scope: serde_json::Value,
+    #[diesel(sql_type = Nullable<Text>)]
+    pub image_cid: Option<String>,
+    #[diesel(sql_type = Nullable<Text>)]
+    pub image_alt: Option<String>,
+    #[diesel(sql_type = Nullable<diesel::sql_types::Binary>)]
+    pub image_jpeg: Option<Vec<u8>>,
 }
 
 #[derive(Debug, QueryableByName)]

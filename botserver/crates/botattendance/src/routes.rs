@@ -200,7 +200,7 @@ pub async fn attendant_respond(
         .get("assigned_to")
         .and_then(|value| value.as_str())
     {
-        if assigned != request.attendant_id {
+        if assigned != request.attendant_id.as_str() {
             let message = botlib::i18n::get(&locale, "error-attendance-not-owner");
             return (
                 StatusCode::FORBIDDEN,

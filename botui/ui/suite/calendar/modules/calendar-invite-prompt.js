@@ -11,6 +11,32 @@
         return fallback;
     }
 
+    function esc(value) {
+        var div = document.createElement("div");
+        div.textContent = value == null ? "" : String(value);
+        return div.innerHTML;
+    }
+
+    function toast(message, actionLabel, action) {
+        var container = document.getElementById("calendar-toast");
+        if (!container) return;
+        container.innerHTML = '<span>' + esc(message) + '</span>';
+        if (actionLabel && action) {
+            var button = document.createElement("button");
+            button.type = "button";
+            button.className = "btn-sm";
+            button.textContent = actionLabel;
+            button.addEventListener("click", function () {
+                container.classList.add("hidden");
+                action();
+            });
+            container.appendChild(button);
+        }
+        container.classList.remove("hidden");
+        window.clearTimeout(toast._timer);
+        toast._timer = window.setTimeout(function () { container.classList.add("hidden"); }, 8000);
+    }
+
     function time() {
         return window.CalendarTime || {};
     }
@@ -158,6 +184,7 @@
 
     window.CalendarPrompt = {
         askNotify: askNotify,
+        toast: toast,
         settleNotify: settleNotify,
         openQuickCreate: openQuickCreate,
         closeQuickCreate: closeQuickCreate

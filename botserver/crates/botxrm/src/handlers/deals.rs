@@ -14,7 +14,7 @@ use crate::audit;
 use crate::custom_fields::merge_custom_fields;
 use crate::models::*;
 use crate::requests::*;
-use crate::schema::{xrm_accounts, xrm_contacts, xrm_deals, xrm_pipeline_stages};
+use crate::schema::{xrm_accounts, xrm_contacts, xrm_deals};
 use crate::CrateState;
 
 fn get_bot_context(state: &CrateState) -> Uuid {
@@ -471,62 +471,56 @@ pub async fn update_lead_stage(
         .ok();
 
     let old_stage_str = old_stage.flatten();
-    let probability = stage_probability(&stage);
 
-    // #3328 — a category pipeline may require fields before a stage is entered.
-    // Only a stage that belongs to a category pipeline is enforced; the legacy
-    // global stages keep their pre-existing behaviour (empty required list).
+    // #3328/#3473 — resolve the category pipeline once. The preview endpoint
+    // and this write path must agree on the stage probability and on the
+    // required-field set, otherwise the panel promises a move the write
+    // refuses (or the card shows a probability the forecast does not use).
     let lead_row: Option<(Option<serde_json::Value>, Option<String>)> = xrm_deals::table
         .filter(xrm_deals::id.eq(id))
         .filter(xrm_deals::branch_id.eq(branch_id))
         .select((xrm_deals::custom_fields, xrm_deals::category_slug))
         .first(&mut conn)
         .ok();
-    if let Some((custom_fields, category_slug)) = lead_row {
-        let pipeline_id = custom_fields
+    let pipeline_id = lead_row.as_ref().and_then(|(custom_fields, category_slug)| {
+        crate::handlers::stage_preview::pipeline_id_for(
+            &mut conn,
+            custom_fields.as_ref(),
+            category_slug.as_deref(),
+        )
+    });
+    let probability = crate::handlers::stage_preview::stage_probability_for(
+        &mut conn,
+        branch_id,
+        &stage,
+        pipeline_id,
+    );
+
+    // A category pipeline may require fields before a stage is entered.
+    if let Some(pipeline_id) = pipeline_id {
+        let required = crate::handlers::stage_preview::required_fields_for(
+            &mut conn,
+            branch_id,
+            &stage,
+            Some(pipeline_id),
+        );
+        let stored = lead_row
             .as_ref()
-            .and_then(|value| value.get("pipeline_id"))
-            .and_then(|value| value.as_str())
-            .and_then(|value| Uuid::parse_str(value).ok())
-            .or_else(|| {
-                category_slug
-                    .as_deref()
-                    .and_then(|slug| crate::categories::default_pipeline_id(&mut conn, slug))
-            });
-        if let Some(pipeline_id) = pipeline_id {
-            let stage_row: Option<XrmPipelineStage> = xrm_pipeline_stages::table
-                .filter(xrm_pipeline_stages::branch_id.eq(branch_id))
-                .filter(xrm_pipeline_stages::pipeline_id.eq(pipeline_id))
-                .filter(xrm_pipeline_stages::name.eq(stage.clone()))
-                .first(&mut conn)
-                .ok();
-            if let Some(stage_row) = stage_row {
-                let required = stage_row
-                    .required_fields
-                    .as_array()
-                    .cloned()
-                    .unwrap_or_default();
-                let stored = custom_fields
-                    .as_ref()
-                    .and_then(|value| value.as_object());
-                let missing: Vec<String> = required
-                    .iter()
-                    .filter_map(|value| value.as_str())
-                    .filter(|key| {
-                        stored.map(|map| !map.contains_key(*key)).unwrap_or(true)
-                    })
-                    .map(str::to_string)
-                    .collect();
-                if !missing.is_empty() {
-                    return Err((
-                        StatusCode::UNPROCESSABLE_ENTITY,
-                        format!(
-                            "missing required fields for stage '{stage}': {}",
-                            missing.join(", ")
-                        ),
-                    ));
-                }
-            }
+            .and_then(|(custom_fields, _)| custom_fields.as_ref())
+            .and_then(|value| value.as_object());
+        let missing: Vec<String> = required
+            .iter()
+            .filter(|key| stored.map(|map| !map.contains_key(*key)).unwrap_or(true))
+            .cloned()
+            .collect();
+        if !missing.is_empty() {
+            return Err((
+                StatusCode::UNPROCESSABLE_ENTITY,
+                format!(
+                    "missing required fields for stage '{stage}': {}",
+                    missing.join(", ")
+                ),
+            ));
         }
     }
 

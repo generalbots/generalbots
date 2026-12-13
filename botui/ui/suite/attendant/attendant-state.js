@@ -2,7 +2,6 @@
 
 if (window.GBAppLifecycle) GBAppLifecycle.begin("attendant");
 
-const API_BASE = window.location.origin;
 const ATTENDANT_POLL_MS = 5000;
 const ATTENDANT_STORAGE_ID = "gb-attendant-id";
 const ATTENDANT_STORAGE_NAME = "gb-attendant-name";
@@ -21,8 +20,8 @@ let queueFilter = "all";
 let attendantIdentity = null;
 let attendantJoined = false;
 let connectionState = "offline";
+let queueInFlight = false;
 let conversationHistory = [];
-let lastQueueError = null;
 
 let llmAssistConfig = {
     tips_enabled: false,

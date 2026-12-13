@@ -53,10 +53,13 @@ pub async fn session_messages(
                     message_history::content_encrypted,
                     message_history::created_at,
                 ))
-                .order(message_history::created_at.asc())
+                .order(message_history::created_at.desc())
                 .limit(limit)
                 .load::<(i32, String, chrono::DateTime<Utc>)>(&mut db_conn)
                 .map_err(|e| format!("Failed to load messages: {e}"))?;
+            // Newest-first for the LIMIT, visible oldest-first for the console.
+            let rows: Vec<(i32, String, chrono::DateTime<Utc>)> =
+                rows.into_iter().rev().collect();
             let key = derive_scope_key(&master_key, "message", &session.bot_id);
             let mut messages = Vec::new();
             for (role, stored, created_at) in rows {
@@ -123,5 +126,24 @@ pub async fn session_messages(
                 })),
             )
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_console_reads_the_visible_text_only() {
+        let stored = "Hello there\n\0GB_META\0{\"reasoning\":\"hidden\"}";
+        assert_eq!(visible_content(stored), "Hello there");
+        assert_eq!(visible_content("plain answer"), "plain answer");
+    }
+
+    #[test]
+    fn roles_map_to_senders() {
+        assert_eq!(sender_for(1), "customer");
+        assert_eq!(sender_for(2), "agent");
+        assert_eq!(sender_for(7), "system");
     }
 }

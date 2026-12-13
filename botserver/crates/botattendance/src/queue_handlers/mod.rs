@@ -17,11 +17,13 @@ pub(crate) use botsecurity_crypto::encryption::{decrypt_field, derive_scope_key}
 pub use queue_csv::{ find_attendant_by_identifier, find_attendants_by_channel, find_attendants_by_department, read_attendants_csv, };
 
 mod agents;
+mod assign_by_skill;
 mod list_queue;
 mod messages;
 mod resolve_conversation;
 
 pub use agents::*;
+pub use assign_by_skill::*;
 pub use list_queue::*;
 pub use messages::*;
 pub use resolve_conversation::*;

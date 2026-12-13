@@ -48,6 +48,7 @@ function setupEventListeners() {
         };
         statusBox.addEventListener("click", toggle);
         statusBox.addEventListener("keydown", (event) => {
+            if (event.target && event.target.closest && event.target.closest(".status-option")) return;
             if (event.key === "Enter" || event.key === " ") {
                 event.preventDefault();
                 toggle();
@@ -95,18 +96,18 @@ function setupEventListeners() {
 }
 
 async function loadQueue() {
+    if (queueInFlight) return;
+    queueInFlight = true;
     const list = document.getElementById("conversationList");
     if (list && !conversations.length) list.setAttribute("aria-busy", "true");
     try {
         const rows = await attendantApi("/api/attendance/queue");
-        lastQueueError = null;
         conversations = Array.isArray(rows) ? rows : [];
         renderConversations();
         updateStats();
         if (ws && ws.readyState === WebSocket.OPEN) setConnectionState("live");
         else setConnectionState(navigator.onLine === false ? "offline" : "polling");
     } catch (error) {
-        lastQueueError = error;
         if (list) list.setAttribute("aria-busy", "false");
         if (error.status === 401) {
             renderQueueState("error", at("attendant-sign-in-required", "Sign in to use the attendant console."));
@@ -120,6 +121,8 @@ async function loadQueue() {
             );
         }
         setConnectionState("offline");
+    } finally {
+        queueInFlight = false;
     }
 }
 

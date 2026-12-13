@@ -81,6 +81,7 @@ mod share_recipients;
 mod transfer;
 mod trash_empty;
 mod trash_folder;
+mod trash_preview;
 mod upload_binary;
 mod version_list_body;
 
@@ -120,5 +121,6 @@ pub use share_guard::*;
 pub use share_recipients::*;
 pub use transfer::*;
 pub use trash_empty::*;
+pub use trash_preview::*;
 pub use upload_binary::*;
 pub use version_list_body::*;

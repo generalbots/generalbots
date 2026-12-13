@@ -34,6 +34,30 @@ fn normalize_status(raw: &str) -> Option<&'static str> {
         .find(|candidate| *candidate == value.as_str())
 }
 
+/// Row id of this agent's presence in the current workspace, or the presence
+/// row the organisation already owns (`UNIQUE(org_id, agent_id)`).
+fn status_row_id(
+    conn: &mut diesel::PgConnection,
+    branch: Uuid,
+    org_id: Uuid,
+    agent_id: Uuid,
+) -> Option<Uuid> {
+    let scoped = attendant_agent_status::table
+        .filter(attendant_agent_status::branch_id.eq(Some(branch)))
+        .filter(attendant_agent_status::agent_id.eq(agent_id))
+        .select(attendant_agent_status::id)
+        .first::<Uuid>(conn)
+        .ok();
+    scoped.or_else(|| {
+        attendant_agent_status::table
+            .filter(attendant_agent_status::org_id.eq(org_id))
+            .filter(attendant_agent_status::agent_id.eq(agent_id))
+            .select(attendant_agent_status::id)
+            .first::<Uuid>(conn)
+            .ok()
+    })
+}
+
 fn bot_context(conn: &mut diesel::PgConnection, branch: Uuid) -> Option<(Uuid, Uuid)> {
     let scoped = bots::table
         .filter(bots::branch_id.eq(branch))
@@ -172,24 +196,26 @@ pub async fn join_attendant(
         let (org_id, bot_id) = bot_context(&mut db_conn, branch)
             .ok_or_else(|| "no bot is configured for this workspace".to_string())?;
         let now = Utc::now();
-        let existing = agent_row(&mut db_conn, branch, agent_id);
+        let existing = status_row_id(&mut db_conn, branch, org_id, agent_id);
         match existing {
-            Some(_) => {
-                diesel::update(
-                    attendant_agent_status::table
-                        .filter(attendant_agent_status::branch_id.eq(Some(branch)))
-                        .filter(attendant_agent_status::agent_id.eq(agent_id)),
-                )
-                .set((
-                    attendant_agent_status::status.eq("online"),
-                    attendant_agent_status::status_message.eq("available"),
-                    attendant_agent_status::available_since.eq(Some(now)),
-                    attendant_agent_status::break_started_at.eq(None::<chrono::DateTime<Utc>>),
-                    attendant_agent_status::last_activity_at.eq(now),
-                    attendant_agent_status::updated_at.eq(now),
-                ))
-                .execute(&mut db_conn)
-                .map_err(|e| format!("update failed: {e}"))?;
+            Some(row_id) => {
+                // Re-joining moves the presence into the workspace the person
+                // is using now; `UNIQUE(org_id, agent_id)` allows one row.
+                diesel::update(attendant_agent_status::table)
+                    .filter(attendant_agent_status::id.eq(row_id))
+                    .set((
+                        attendant_agent_status::org_id.eq(org_id),
+                        attendant_agent_status::bot_id.eq(bot_id),
+                        attendant_agent_status::branch_id.eq(Some(branch)),
+                        attendant_agent_status::status.eq("online"),
+                        attendant_agent_status::status_message.eq(Some("available")),
+                        attendant_agent_status::available_since.eq(Some(now)),
+                        attendant_agent_status::break_started_at.eq(None::<chrono::DateTime<Utc>>),
+                        attendant_agent_status::last_activity_at.eq(now),
+                        attendant_agent_status::updated_at.eq(now),
+                    ))
+                    .execute(&mut db_conn)
+                    .map_err(|e| format!("update failed: {e}"))?;
             }
             None => {
                 diesel::insert_into(attendant_agent_status::table)
@@ -199,7 +225,7 @@ pub async fn join_attendant(
                         attendant_agent_status::bot_id.eq(bot_id),
                         attendant_agent_status::agent_id.eq(agent_id),
                         attendant_agent_status::status.eq("online"),
-                        attendant_agent_status::status_message.eq("available"),
+                        attendant_agent_status::status_message.eq(Some("available")),
                         attendant_agent_status::current_sessions.eq(0),
                         attendant_agent_status::max_sessions.eq(5),
                         attendant_agent_status::last_activity_at.eq(now),
@@ -369,4 +395,32 @@ pub fn joined_agent(
     agent_id: Uuid,
 ) -> Option<AttendantAgent> {
     agent_row(conn, branch, agent_id).map(|row| to_agent(conn, agent_id, row))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_uuid_agent_id_is_kept() {
+        let id = Uuid::new_v4();
+        assert_eq!(normalize_agent_id(&id.to_string()), Some(id));
+        assert_eq!(normalize_agent_id("  "), None);
+    }
+
+    #[test]
+    fn a_directory_id_maps_to_a_stable_uuid() {
+        let first = normalize_agent_id("zitadel-user-42");
+        let second = normalize_agent_id("zitadel-user-42");
+        assert_eq!(first, second);
+        assert!(first.is_some());
+        assert_ne!(first, normalize_agent_id("zitadel-user-43"));
+    }
+
+    #[test]
+    fn only_known_statuses_are_accepted() {
+        assert_eq!(normalize_status("ONLINE"), Some("online"));
+        assert_eq!(normalize_status(" away "), Some("away"));
+        assert_eq!(normalize_status("sleeping"), None);
+    }
 }

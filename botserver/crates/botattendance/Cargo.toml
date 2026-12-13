@@ -21,7 +21,7 @@ r2d2 = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 tokio = { workspace = true, features = ["sync", "time", "rt", "macros", "fs"] }
-uuid = { workspace = true, features = ["serde", "v4"] }
+uuid = { workspace = true, features = ["serde", "v4", "v5"] }
 log = { workspace = true }
 anyhow = { workspace = true }
 futures = { workspace = true }

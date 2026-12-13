@@ -333,10 +333,37 @@ pub struct RestoreTrashBody {
     pub user_id: Option<String>,
 }
 
+/// What a restore would do before the user commits to it: the destination
+/// path and whether a live object already occupies it. Sent by the Recycle Bin
+/// so the confirmation names the exact folder and warns about replacement.
+#[derive(Debug, Deserialize)]
+pub struct TrashPreviewBody {
+    /// Restrict the preview to these trash rows (empty = every row).
+    #[serde(default)]
+    pub ids: Option<Vec<String>>,
+    pub user_id: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct TrashRestorePreview {
+    pub id: String,
+    pub name: String,
+    pub destination: String,
+    pub original_path: String,
+    pub is_dir: bool,
+    /// A live object (or folder content) already sits at the destination.
+    pub conflict: bool,
+    pub existing_count: u64,
+}
+
 #[derive(Debug, Deserialize)]
 pub struct EmptyTrashBody {
     pub scope: Option<FileScope>,
     pub user_id: Option<String>,
+    /// Empty only these rows. The Recycle Bin sends one id per request so the
+    /// user can stop between items and retry only the ones that failed.
+    #[serde(default)]
+    pub ids: Option<Vec<String>>,
 }
 
 #[derive(Debug, Deserialize)]

@@ -50,15 +50,12 @@ var VDI = window.VDI = window.VDI || {};
     }
 
     function switchView(view) {
-        var dashboard = document.getElementById("vdi-dashboard");
+        var sections = document.querySelectorAll(".vdi-dashboard");
         var canvas = document.getElementById("vdi-canvas");
-        if (view === "canvas") {
-            if (dashboard) dashboard.classList.add("hidden");
-            if (canvas) canvas.classList.remove("hidden");
-        } else {
-            if (dashboard) dashboard.classList.remove("hidden");
-            if (canvas) canvas.classList.add("hidden");
+        for (var i = 0; i < sections.length; i += 1) {
+            sections[i].classList.toggle("hidden", view === "canvas");
         }
+        if (canvas) canvas.classList.toggle("hidden", view !== "canvas");
     }
 
     function renderConnectionsError(detail) {

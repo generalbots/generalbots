@@ -14,6 +14,7 @@
     var MIN_DURATION = SNAP;
     var dragState = null;
     var undoEntry = null;
+    var suppressClick = false;
 
     function t(key, fallback, params) {
         if (typeof window.gbT === "function") return window.gbT(key, fallback, params || {});
@@ -59,27 +60,10 @@
         if (status) status.textContent = message;
     }
 
-    function toast(message, actionLabel, action) {
-        var container = document.getElementById("calendar-toast");
-        if (!container) {
-            announce(message);
-            return;
-        }
-        container.innerHTML = '<span>' + esc(message) + '</span>';
-        if (actionLabel && action) {
-            var button = document.createElement("button");
-            button.type = "button";
-            button.className = "btn-sm";
-            button.textContent = actionLabel;
-            button.addEventListener("click", function () {
-                container.classList.add("hidden");
-                action();
-            });
-            container.appendChild(button);
-        }
-        container.classList.remove("hidden");
-        window.clearTimeout(toast._timer);
-        toast._timer = window.setTimeout(function () { container.classList.add("hidden"); }, 8000);
+    function notifyToast(message, actionLabel, action) {
+        var api = prompt();
+        if (api.toast) api.toast(message, actionLabel, action);
+        else announce(message);
     }
 
     function prompt() {
@@ -250,6 +234,7 @@
         var state = dragState;
         dragState = null;
         if (state.chip) state.chip.classList.remove("dragging", "previewing");
+        if (state.moved) suppressClick = true;
         if (!state.moved || !state.preview) return;
         var before = { start: state.originStart, end: state.originEnd };
         var after = state.preview;
@@ -312,9 +297,9 @@
                     title: evt.title,
                     time: start.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
                 }));
-                if (!quiet) toast(t("calendar-moved-toast", "Event moved"), t("calendar-undo", "Undo"), undoLast);
+                if (!quiet) notifyToast(t("calendar-moved-toast", "Event moved"), t("calendar-undo", "Undo"), undoLast);
                 if (saved && saved.delivery) {
-                    toast(t("calendar-delivery-result", "Sent {sent}, failed {failed}", {
+                    notifyToast(t("calendar-delivery-result", "Sent {sent}, failed {failed}", {
                         sent: saved.delivery.sent || 0,
                         failed: saved.delivery.failed || 0
                     }), null, null);
@@ -324,7 +309,7 @@
                 evt.start_time = rolledBackStart;
                 evt.end_time = rolledBackEnd;
                 window.CalendarModule.drawEvents();
-                toast(t("calendar-save-failed", "Failed to save event") + " (" + error.message + ")", null, null);
+                notifyToast(t("calendar-save-failed", "Failed to save event") + " (" + error.message + ")", null, null);
             });
         });
     }
@@ -336,7 +321,7 @@
         var restore = undoEntry.before;
         undoEntry = null;
         applyTimeChange(evt, restore.start, restore.end, restore, true);
-        toast(t("calendar-undone", "Change undone"), null, null);
+        notifyToast(t("calendar-undone", "Change undone"), null, null);
     }
 
     // ---- keyboard ---------------------------------------------------------
@@ -407,7 +392,11 @@
 
         document.addEventListener("click", function (event) {
             var chip = event.target.closest ? event.target.closest(".event-chip-week, .event-chip-day") : null;
-            if (chip && dragState && dragState.moved) event.stopPropagation();
+            if (suppressClick && chip) {
+                suppressClick = false;
+                event.stopPropagation();
+                event.preventDefault();
+            }
         }, true);
 
         document.addEventListener("keydown", function (event) {

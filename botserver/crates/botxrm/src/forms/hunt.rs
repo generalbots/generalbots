@@ -76,7 +76,7 @@ fn host_of(url: &str) -> String {
     without_scheme.split('/').next().unwrap_or(url).to_string()
 }
 
-fn page_title(html: &str, url: &str) -> String {
+pub(super) fn page_title(html: &str, url: &str) -> String {
     let document = Html::parse_document(html);
     if let Ok(selector) = Selector::parse("title") {
         if let Some(title) = document.select(&selector).next() {

@@ -1,0 +1,228 @@
+//! Delivers the stored signature with an outbound message (#3484).
+//!
+//! The signature output (HTML plus the inline JPEG) is stored once by the
+//! editor. This module resolves the signature that applies to a mailbox and
+//! the kind of message being sent, appends it exactly once, and hands the
+//! caller the bytes for a `multipart/related` inline part. The source vector is
+//! never sent: only the bounded JPEG travels, with a `Content-ID` that matches
+//! the `cid:` reference in the HTML.
+
+use diesel::prelude::*;
+use diesel::sql_types::{Nullable, Text, Uuid as DieselUuid};
+use serde_json::Value;
+use uuid::Uuid;
+
+use crate::models::AppState;
+
+/// Marker the append step uses to keep reply/draft reopen from stacking a
+/// second copy of the same signature.
+pub const SIGNATURE_MARKER: &str = "data-gb-signature";
+
+/// What the send path needs to build the inline part.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeliverySignature {
+    pub html: String,
+    pub plain: String,
+    pub jpeg: Vec<u8>,
+    pub content_id: String,
+    pub alt: String,
+}
+
+#[derive(QueryableByName)]
+struct SignatureRow {
+    #[diesel(sql_type = DieselUuid)]
+    id: Uuid,
+    #[diesel(sql_type = Text)]
+    content_html: String,
+    #[diesel(sql_type = Text)]
+    content_plain: String,
+    #[diesel(sql_type = diesel::sql_types::Jsonb)]
+    design_json: Value,
+    #[diesel(sql_type = diesel::sql_types::Jsonb)]
+    account_scope: Value,
+    #[diesel(sql_type = Nullable<Text>)]
+    image_cid: Option<String>,
+    #[diesel(sql_type = Nullable<Text>)]
+    image_alt: Option<String>,
+    #[diesel(sql_type = Nullable<diesel::sql_types::Binary>)]
+    image_jpeg: Option<Vec<u8>>,
+}
+
+fn scope_allows(scope: &Value, account_id: &str, is_reply: bool) -> bool {
+    let use_new = scope
+        .get("use_new")
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
+    let use_reply = scope
+        .get("use_reply")
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
+    if is_reply && !use_reply {
+        return false;
+    }
+    if !is_reply && !use_new {
+        return false;
+    }
+    match scope.get("accounts") {
+        Some(Value::Array(items)) if !items.is_empty() => items
+            .iter()
+            .filter_map(Value::as_str)
+            .any(|candidate| candidate == account_id),
+        _ => true,
+    }
+}
+
+/// Resolves the default signature for a reply or a new message. `None` means
+/// the account has no applicable signature, not an error.
+pub fn for_send(
+    state: &AppState,
+    user_id: Uuid,
+    account_id: Uuid,
+    is_reply: bool,
+) -> Option<DeliverySignature> {
+    let mut conn = match state.pool.get() {
+        Ok(conn) => conn,
+        Err(error) => {
+            log::warn!("Mail signature: database pool unavailable: {error}");
+            return None;
+        }
+    };
+    let rows: Result<Vec<SignatureRow>, _> = diesel::sql_query(
+        "SELECT id, content_html, content_plain, design_json, account_scope, \
+         image_cid, image_alt, image_jpeg \
+         FROM email_signatures \
+         WHERE user_id = $1 AND is_active = true AND COALESCE(is_default, false) = true \
+         ORDER BY updated_at DESC",
+    )
+    .bind::<DieselUuid, _>(user_id)
+    .load(&mut conn);
+    let rows = match rows {
+        Ok(rows) => rows,
+        Err(error) => {
+            log::warn!("Mail signature lookup failed for user {user_id}: {error}");
+            return None;
+        }
+    };
+    let account = account_id.to_string();
+    for row in rows {
+        if row.content_html.trim().is_empty() || !scope_allows(&row.account_scope, &account, is_reply) {
+            continue;
+        }
+        let has_image = row
+            .image_jpeg
+            .as_ref()
+            .map(|bytes| !bytes.is_empty())
+            .unwrap_or(false);
+        let content_id = row
+            .image_cid
+            .clone()
+            .filter(|cid| !cid.trim().is_empty())
+            .unwrap_or_else(|| format!("signature-{}@generalbots", row.id));
+        if !has_image {
+            return Some(DeliverySignature {
+                html: row.content_html,
+                plain: row.content_plain,
+                jpeg: Vec::new(),
+                content_id,
+                alt: row.image_alt.unwrap_or_default(),
+            });
+        }
+        return Some(DeliverySignature {
+            html: row.content_html,
+            plain: row.content_plain,
+            jpeg: row.image_jpeg.unwrap_or_default(),
+            content_id,
+            alt: row
+                .image_alt
+                .filter(|alt| !alt.trim().is_empty())
+                .unwrap_or_else(|| "Signature".to_string()),
+        });
+    }
+    None
+}
+
+/// Appends the signature once. A body that already carries the marker (the
+/// composer inserted it, or a draft was reopened) is left untouched, so a reply
+/// never shows two signatures.
+pub fn append_once(body: &str, signature: &DeliverySignature) -> String {
+    if body.contains(SIGNATURE_MARKER) || signature.html.trim().is_empty() {
+        return body.to_string();
+    }
+    let mut output = body.trim_end().to_string();
+    output.push_str("\n<div ");
+    output.push_str(SIGNATURE_MARKER);
+    output.push_str("=\"1\">");
+    output.push_str(&signature.html);
+    output.push_str("</div>");
+    output
+}
+
+/// Marks the default signature of a user so exactly one row can be default.
+/// Returns false when the update failed; the caller reports the failure.
+pub fn clear_other_defaults(
+    conn: &mut diesel::PgConnection,
+    user_id: Uuid,
+    keep: Option<Uuid>,
+) -> bool {
+    let result = match keep {
+        Some(id) => diesel::sql_query(
+            "UPDATE email_signatures SET is_default = false \
+             WHERE user_id = $1 AND is_default = true AND id != $2",
+        )
+        .bind::<DieselUuid, _>(user_id)
+        .bind::<DieselUuid, _>(id)
+        .execute(conn),
+        None => diesel::sql_query(
+            "UPDATE email_signatures SET is_default = false \
+             WHERE user_id = $1 AND is_default = true",
+        )
+        .bind::<DieselUuid, _>(user_id)
+        .execute(conn),
+    };
+    match result {
+        Ok(_) => true,
+        Err(error) => {
+            log::warn!("Mail signature: failed to clear the previous default: {error}");
+            false
+        }
+    }
+}
+
+/// Used by the list endpoint to know whether a delivered image exists.
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn scope_respects_kind_and_accounts() {
+        assert!(scope_allows(&json!({}), "acc", false));
+        assert!(!scope_allows(&json!({ "use_reply": false }), "acc", true));
+        assert!(scope_allows(
+            &json!({ "accounts": ["acc"] }),
+            "acc",
+            false
+        ));
+        assert!(!scope_allows(
+            &json!({ "accounts": ["other"] }),
+            "acc",
+            false
+        ));
+    }
+
+    #[test]
+    fn append_is_idempotent() {
+        let signature = DeliverySignature {
+            html: "<p>Ana</p>".to_string(),
+            plain: "Ana".to_string(),
+            jpeg: Vec::new(),
+            content_id: "signature-1@generalbots".to_string(),
+            alt: "Signature".to_string(),
+        };
+        let once = append_once("<p>Hi</p>", &signature);
+        let twice = append_once(&once, &signature);
+        assert_eq!(once, twice);
+        assert_eq!(once.matches(SIGNATURE_MARKER).count(), 1);
+    }
+}

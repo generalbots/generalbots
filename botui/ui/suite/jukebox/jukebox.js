@@ -20,9 +20,11 @@
     };
     var NO_VOICE = "Instrumental music only. No vocals, no singing, no spoken word, no voice, no choir, and no vocal samples.";
     var BUFFER_TARGET = 2;
+    var VOLUME_KEY = "gb_jukebox_volume_v1";
     var savedGenre = loadGenre();
     var state = {
         genre: GENRES[savedGenre] ? savedGenre : "ambient",
+        highlighted: GENRES[savedGenre] ? savedGenre : "ambient",
         stationActive: false,
         engineReady: false,
         queue: [],
@@ -31,15 +33,23 @@
         objectUrl: null,
         sequence: 0,
         primed: false,
-        token: 0
+        token: 0,
+        retryGenre: null
     };
 
     var audio = document.getElementById("jukeboxAudio");
     var playButton = document.getElementById("jukeboxPlay");
     var stopButton = document.getElementById("jukeboxStop");
+    var retryButton = document.getElementById("jukeboxRetry");
+    var volumeInput = document.getElementById("jukeboxVolume");
     var genreTrigger = document.getElementById("jukeboxGenreTrigger");
     var genreMenu = document.getElementById("jukeboxGenreMenu");
     var progress = document.getElementById("jukeboxProgress");
+    var bufferStatus = document.getElementById("jukeboxBuffer");
+
+    function t(key, fallback, params) {
+        return window.gbT ? window.gbT(key, fallback, params) : fallback;
+    }
 
     function resizeHostWindow() {
         var host = root.closest(".window-element-glass");
@@ -60,6 +70,38 @@
     function saveGenre() {
         try { localStorage.setItem(STORAGE_KEY, state.genre); }
         catch (_error) {   }
+    }
+
+    function loadVolume() {
+        try {
+            var stored = Number(localStorage.getItem(VOLUME_KEY));
+            return Number.isFinite(stored) && stored >= 0 && stored <= 100 ? stored : 70;
+        } catch (_error) {
+            return 70;
+        }
+    }
+
+    function saveVolume(value) {
+        try { localStorage.setItem(VOLUME_KEY, String(value)); }
+        catch (_error) {   }
+    }
+
+    function setBuffer(message) {
+        if (!bufferStatus) return;
+        bufferStatus.textContent = message || "";
+        bufferStatus.hidden = !message;
+    }
+
+    function paintNowPlaying() {
+        var label = document.getElementById("jukeboxNowPlaying");
+        if (!label) return;
+        if (state.current && state.stationActive && !audio.paused) {
+            label.textContent = t("jukebox-now-playing", "NOW PLAYING") + ": " + state.current.title;
+        } else if (state.current) {
+            label.textContent = t("jukebox-paused", "PAUSED") + ": " + state.current.title;
+        } else {
+            label.textContent = t("jukebox-now-playing-none", "NOT PLAYING");
+        }
     }
 
     function getToken() {
@@ -129,7 +171,9 @@
     function setControls() {
         playButton.disabled = state.stationActive && !audio.paused;
         stopButton.disabled = !state.stationActive && !state.current;
+        retryButton.hidden = !state.retryGenre;
         root.classList.toggle("is-playing", !audio.paused && !audio.ended);
+        paintNowPlaying();
     }
 
     function renderQueue() {
@@ -152,11 +196,11 @@
     }
 
     function updateGenreDisplay() {
-        var genre = GENRES[state.genre];
+        var genre = GENRES[state.highlighted];
         document.getElementById("jukeboxGenreValue").textContent = genre.label;
-        document.getElementById("jukeboxStationLabel").textContent = genre.label.toUpperCase();
+        document.getElementById("jukeboxStationLabel").textContent = GENRES[state.genre].label.toUpperCase();
         genreMenu.querySelectorAll("[data-genre]").forEach(function (button) {
-            button.setAttribute("aria-selected", String(button.dataset.genre === state.genre));
+            button.setAttribute("aria-selected", String(button.dataset.genre === state.highlighted));
         });
     }
 
@@ -196,9 +240,12 @@
         } catch (error) {
             if (token !== state.token) return;
             if (state.pending && state.pending.genre === requestedGenre && token === state.token) state.pending = null;
+            state.retryGenre = requestedGenre;
             showMessage(error.message || "ACE-Step could not start this track.");
-            setStatus("ENGINE UNAVAILABLE", "CHECK ACE-STEP AND PRESS PLAY TO RETRY");
+            setStatus("ENGINE UNAVAILABLE", "CHECK ACE-STEP AND PRESS RETRY");
+            setBuffer("");
             renderQueue();
+            setControls();
         }
     }
 
@@ -320,11 +367,20 @@
         state.current = null;
     }
 
-    function chooseGenre(value) {
-        if (!GENRES[value] || value === state.genre) { closeGenreMenu(); return; }
+    function highlightGenre(value) {
+        if (!GENRES[value]) return;
+        state.highlighted = value;
+        updateGenreDisplay();
+    }
+
+    function activateGenre(value) {
+        if (!GENRES[value]) { closeGenreMenu(); return; }
+        if (value === state.genre && state.stationActive) { closeGenreMenu(); return; }
         var wasActive = state.stationActive;
         state.token += 1;
         state.genre = value;
+        state.highlighted = value;
+        state.retryGenre = null;
         saveGenre();
         state.queue = [];
         state.pending = null;
@@ -335,6 +391,7 @@
         closeGenreMenu();
         setStatus(GENRES[value].label.toUpperCase() + " STATION", wasActive ? "TUNING A NEW INSTRUMENTAL PLAYLIST" : "PRESS PLAY TO START THE STATION");
         if (wasActive) generateNext();
+        setControls();
     }
 
     function toggleGenreMenu() {
@@ -364,9 +421,36 @@
     }
 
     genreTrigger.addEventListener("click", toggleGenreMenu);
+    genreTrigger.addEventListener("keydown", function (event) {
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            toggleGenreMenu();
+        }
+    });
     genreMenu.addEventListener("click", function (event) {
         var option = event.target.closest("[data-genre]");
-        if (option) chooseGenre(option.dataset.genre);
+        if (option) activateGenre(option.dataset.genre);
+    });
+    genreMenu.addEventListener("keydown", function (event) {
+        var options = Array.prototype.slice.call(genreMenu.querySelectorAll("[data-genre]"));
+        var index = options.indexOf(document.activeElement);
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            var next = event.key === "ArrowDown" ? index + 1 : index - 1;
+            if (next < 0) next = options.length - 1;
+            if (next >= options.length) next = 0;
+            options[next].focus();
+            highlightGenre(options[next].dataset.genre);
+            return;
+        }
+        if (event.key === "Enter" || event.key === " ") {
+            var chosen = document.activeElement.closest("[data-genre]");
+            if (chosen) {
+                event.preventDefault();
+                activateGenre(chosen.dataset.genre);
+            }
+        }
+        if (event.key === "Escape") closeGenreMenu();
     });
     root.addEventListener("click", function (event) {
         if (!event.target.closest("#jukeboxGenre")) closeGenreMenu();

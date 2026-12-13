@@ -252,7 +252,6 @@ async function plLoadRecent() {
             seen[path] = true;
             recent.push({ name: name, path: path, kind: kind, size: Number(item.size) || 0 });
         }
-        PL.recent = recent;
         host.setAttribute("aria-busy", "false");
         if (!recent.length) {
             host.appendChild(plStateNode(plTr("player-recent-empty", "No recent media yet.")));

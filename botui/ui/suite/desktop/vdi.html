@@ -33,6 +33,18 @@
             <div class="connections-grid" id="managed-grid" aria-busy="false">
                 <div class="loading-row"><div class="spinner"></div> <span data-i18n="xrm-loading">Loading…</span></div>
             </div>
+        </section>
+
+        <!-- Current sessions (#3500) — separate from saved connections -->
+        <section class="vdi-dashboard vdi-sessions-section" id="vdi-sessions-section" hidden>
+            <div class="vdi-managed-header">
+                <h2 data-i18n="vdi-current-sessions">Current sessions</h2>
+                <span class="vdi-quota" id="vdi-sessions-count" aria-live="polite">0</span>
+            </div>
+            <div class="vdi-session-list" id="vdi-session-list" role="list" aria-live="polite"></div>
+        </section>
+
+        <section class="vdi-dashboard vdi-saved-section" id="vdi-saved-section">
 
             <details class="vdi-advanced">
                 <summary data-i18n="vdi-advanced">Advanced — connect to an external VNC/RDP host</summary>
@@ -52,22 +64,26 @@
 
         <!-- Session view -->
         <section class="vdi-session hidden" id="vdi-canvas">
-            <div class="session-toolbar">
+            <div class="session-toolbar" role="toolbar" data-i18n-aria-label="vdi-toolbar">
                 <button class="toolbar-btn" id="btn-fullscreen" title="Fullscreen" data-i18n-title="player-fullscreen" aria-label="Fullscreen" data-i18n-aria-label="player-fullscreen">&#x26F6;</button>
-                <button class="toolbar-btn" id="btn-clipboard" title="Clipboard Sync">&#x1F4CB;</button>
-                <button class="toolbar-btn" id="btn-ctrl-alt-del" title="Ctrl+Alt+Del">CAD</button>
-                <select id="resolution-select" class="toolbar-select">
+                <button class="toolbar-btn" id="btn-keyboard-release" title="Release keyboard" data-i18n-title="vdi-release-keyboard" data-i18n-aria-label="vdi-release-keyboard" aria-label="Release keyboard">&#9099;</button>
+                <button class="toolbar-btn" id="btn-clipboard" title="Clipboard permission" data-i18n-title="vdi-clipboard-permission" data-i18n-aria-label="vdi-clipboard-permission" aria-label="Clipboard permission" aria-pressed="false">&#x1F4CB;</button>
+                <button class="toolbar-btn" id="btn-ctrl-alt-del" title="Ctrl+Alt+Del" data-i18n-title="vdi-cad" data-i18n-aria-label="vdi-cad" aria-label="Ctrl+Alt+Del">CAD</button>
+                <select id="resolution-select" class="toolbar-select" data-i18n-aria-label="vdi-resolution">
                     <option value="auto" data-i18n="chat-model-auto">Auto</option>
                     <option value="1024x768">1024x768</option>
                     <option value="1280x720">1280x720</option>
                     <option value="1920x1080">1920x1080</option>
                 </select>
-                <select id="scaling-select" class="toolbar-select">
+                <select id="scaling-select" class="toolbar-select" data-i18n-aria-label="vdi-scaling">
                     <option value="scale" data-i18n="vdi-fit-to-window">Fit to Window</option>
                     <option value="none" data-i18n="vdi-actual-size">Actual Size</option>
                     <option value="stretch" data-i18n="vdi-stretch">Stretch</option>
                 </select>
-                <button class="btn btn-danger btn-sm" id="btn-disconnect" data-i18n="action-disconnect">Disconnect</button>
+                <span class="toolbar-spacer" aria-hidden="true"></span>
+                <button class="toolbar-btn" id="btn-session-help" data-i18n-title="vdi-help" data-i18n-aria-label="vdi-help">?</button>
+                <button class="btn btn-secondary btn-sm" id="btn-disconnect" data-i18n="action-disconnect">Disconnect</button>
+                <button class="btn btn-danger btn-sm" id="btn-end-session" data-i18n="vdi-end-session">End session</button>
             </div>
             <div class="vnc-canvas-wrapper" id="vnc-container">
                 <canvas id="vnc-canvas"></canvas>
@@ -206,6 +222,8 @@ document.dispatchEvent(new CustomEvent("novnc-ready"));
 <script src="/suite/desktop/vdi-modules/03_public.js"></script>
 <script src="/suite/desktop/vdi-modules/04_managed.js"></script>
 <script src="/suite/desktop/vdi-modules/05_managed_wizard.js"></script>
+<script src="/suite/desktop/vdi-modules/06_session_rail.js"></script>
 <script src="/suite/desktop/vdi-connection.js"></script>
 <script src="/suite/desktop/vdi-rdp.js"></script>
+<script src="/suite/js/entity-chat.js"></script>
 

@@ -72,6 +72,11 @@ sandbox.window.document = sandbox.document;
 sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
 vm.runInContext(source, sandbox, { filename: "calendar-direct.js" });
+vm.runInContext(
+  fs.readFileSync(path.join(__dirname, "..", "modules", "calendar-invite-prompt.js"), "utf8"),
+  sandbox,
+  { filename: "calendar-invite-prompt.js" }
+);
 
 const direct = sandbox.window.CalendarDirect;
 assert(direct, "the module must expose CalendarDirect");

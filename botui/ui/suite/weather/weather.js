@@ -68,6 +68,18 @@
     }
   }
 
+  function t(key, fallback, params) {
+    return GBWeatherRender.text(key, fallback, params);
+  }
+
+  function hasForecast(data) {
+    return data.temp !== null || data.daily.length > 0;
+  }
+
+  function sameCity(a, b) {
+    return safeStr(a).trim().toLowerCase() === safeStr(b).trim().toLowerCase();
+  }
+
   function readCity() {
     try {
       return localStorage.getItem(CITY_KEY) || "";

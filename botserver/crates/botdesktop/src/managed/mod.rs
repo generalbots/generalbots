@@ -369,3 +369,56 @@ pub fn validate_name(name: &str) -> Result<String, String> {
     }
     Ok(trimmed.to_string())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn request(profile: &str) -> CreateDesktopRequest {
+        CreateDesktopRequest {
+            name: "Work desktop".to_string(),
+            profile: profile.to_string(),
+            cpu: None,
+            memory_mb: None,
+            disk_gb: None,
+            image: None,
+        }
+    }
+
+    #[test]
+    fn the_standard_profile_maps_to_fixed_limits() {
+        let resolved = ResolvedProfile::resolve(&request("standard")).expect("standard profile");
+        assert_eq!((resolved.cpu, resolved.memory_mb, resolved.disk_gb), (2, 4096, 20));
+        assert_eq!(resolved.image, "gb-desktop-vnc");
+    }
+
+    #[test]
+    fn a_custom_profile_takes_and_validates_its_limits() {
+        let mut req = request("custom");
+        req.cpu = Some(4);
+        req.memory_mb = Some(8192);
+        req.disk_gb = Some(40);
+        let resolved = ResolvedProfile::resolve(&req).expect("custom profile");
+        assert_eq!((resolved.cpu, resolved.memory_mb, resolved.disk_gb), (4, 8192, 40));
+
+        req.cpu = Some(99);
+        assert!(ResolvedProfile::resolve(&req).is_err());
+    }
+
+    #[test]
+    fn an_unknown_profile_lists_the_choices() {
+        let error = ResolvedProfile::resolve(&request("huge")).expect_err("unknown profile");
+        assert!(error.contains("standard"), "{error}");
+        assert!(error.contains("custom"), "{error}");
+    }
+
+    #[test]
+    fn container_names_are_tenant_scoped_and_safe() {
+        let user = Uuid::parse_str("11111111-1111-1111-1111-111111111111").expect("uuid");
+        let name = container_name(user, "Work desktop / QA").expect("container name");
+        assert_eq!(name, "gbvdi-111111111111-work-desktop-qa");
+        assert_ne!(name, container_name(Uuid::new_v4(), "Work desktop").expect("other"));
+        assert!(container_name(user, "   ").is_err());
+    }
+}
+

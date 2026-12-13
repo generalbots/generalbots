@@ -1,0 +1,403 @@
+/* #3470 — settings find, live preview and contextual-chat handoff. */
+.settings-find {
+  position: relative;
+  padding: 8px 12px 4px;
+}
+
+.settings-find-label {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+}
+
+.settings-find-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  min-height: 34px;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  background: var(--id-surface-solid);
+}
+
+.settings-find-row:focus-within {
+  border-color: var(--id-accent);
+  box-shadow: var(--id-focus);
+}
+
+.settings-find-row svg {
+  flex: 0 0 auto;
+  color: var(--id-muted);
+}
+
+.settings-find-row input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--id-ink);
+  font: inherit;
+  font-size: var(--id-text-sm);
+}
+
+.settings-find-row kbd {
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+}
+
+.settings-find-results {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: calc(100% - 2px);
+  z-index: var(--z-dropdown, 40);
+  max-height: 310px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  background: var(--id-surface-solid);
+  box-shadow: var(--id-shadow-lg, 0 12px 32px color-mix(in srgb, var(--id-ink) 24%, transparent));
+}
+
+.settings-find-results[hidden] {
+  display: none;
+}
+
+.settings-find-result {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 9px;
+  border-radius: var(--id-radius-sm);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.settings-find-result:hover,
+.settings-find-result.active {
+  background: var(--id-accent-soft, var(--id-fill));
+}
+
+.settings-find-title {
+  color: var(--id-ink);
+  font-size: var(--id-text-sm);
+  font-weight: 600;
+}
+
+.settings-find-meta {
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-find-empty {
+  padding: 10px;
+  color: var(--id-muted);
+  font-size: var(--id-text-sm);
+}
+
+.settings-find-state {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.settings-find-hit {
+  animation: settings-find-pulse 2.4s ease-out;
+  border-radius: var(--id-radius-sm);
+}
+
+@keyframes settings-find-pulse {
+  0%, 30% {
+    box-shadow: 0 0 0 3px var(--id-accent-glow);
+    background: var(--id-accent-soft, var(--id-fill));
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+    background: transparent;
+  }
+}
+
+/* Preview card: a miniature of the suite, not another full settings page. */
+.settings-preview-card .card-header {
+  align-items: flex-start;
+}
+
+.settings-preview-window {
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  background: var(--id-surface-solid);
+  color: var(--id-ink);
+}
+
+.settings-preview-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--id-text-xs);
+  color: var(--id-muted);
+}
+
+.settings-preview-accent {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--id-accent);
+}
+
+.settings-preview-name {
+  margin-left: auto;
+  text-transform: capitalize;
+}
+
+.settings-preview-lines {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.settings-preview-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+  padding: 4px 8px;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  font-size: var(--id-text-sm);
+}
+
+.settings-preview-card[data-density="compact"] .settings-preview-line {
+  padding: 2px 8px;
+  min-height: 18px;
+}
+
+.settings-preview-line span:first-child {
+  width: 42%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--id-fill, var(--id-line));
+}
+
+.settings-preview-line span:last-child {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--id-line);
+  opacity: 0.7;
+}
+
+.settings-preview-meta {
+  display: flex;
+  gap: 10px;
+  margin-top: 8px;
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+}
+
+/* Sticky footer: always present, still compact on a 390px viewport. */
+.settings-preview-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--z-sticky, 30);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  background: var(--id-surface-solid);
+  box-shadow: 0 -6px 20px color-mix(in srgb, var(--id-ink) 12%, transparent);
+}
+
+.settings-preview-footer-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.settings-preview-pending {
+  color: var(--id-ink);
+  font-size: var(--id-text-sm);
+  font-weight: 600;
+}
+
+.settings-preview-changed,
+.settings-preview-status {
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.settings-preview-status[data-state="error"] {
+  color: var(--id-danger-text);
+}
+
+.settings-preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.settings-preview-actions button {
+  min-height: 36px;
+}
+
+/* Contextual chat panel shared by settings, About and Vibe. */
+.gb-context-chat {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: var(--z-modal, 120);
+  width: min(420px, calc(100vw - 24px));
+}
+
+.gb-context-chat[hidden] {
+  display: none;
+}
+
+.gb-context-chat-card {
+  padding: 14px;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  background: var(--id-surface-solid);
+  color: var(--id-ink);
+  box-shadow: var(--id-shadow-lg, 0 18px 48px color-mix(in srgb, var(--id-ink) 28%, transparent));
+}
+
+.gb-context-chat-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gb-context-chat-head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: var(--id-text-md);
+}
+
+.gb-context-chat-close,
+.gb-context-chat-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--id-radius-sm);
+  background: transparent;
+  color: var(--id-muted);
+  cursor: pointer;
+}
+
+.gb-context-chat-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+  padding: 6px 8px;
+  border: 1px solid var(--id-line);
+  border-radius: 999px;
+  background: var(--id-fill, transparent);
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+}
+
+.gb-context-chat-chip > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gb-context-chat-label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: var(--id-text-xs);
+  color: var(--id-muted);
+}
+
+.gb-context-chat textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface-solid);
+  color: var(--id-ink);
+  font: inherit;
+  font-size: var(--id-text-sm);
+  resize: vertical;
+}
+
+.gb-context-chat textarea:focus-visible {
+  outline: 0;
+  border-color: var(--id-accent);
+  box-shadow: var(--id-focus);
+}
+
+.gb-context-chat-status {
+  min-height: 18px;
+  margin: 6px 0;
+  font-size: var(--id-text-xs);
+  color: var(--id-muted);
+}
+
+.gb-context-chat-status[data-state="error"] {
+  color: var(--id-danger-text);
+}
+
+.gb-context-chat-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .gb-context-chat {
+    right: 8px;
+    bottom: 8px;
+    width: calc(100vw - 16px);
+  }
+
+  .settings-preview-footer {
+    gap: 6px;
+    padding: 8px 10px;
+  }
+
+  .settings-preview-actions {
+    width: 100%;
+  }
+
+  .settings-preview-actions button {
+    flex: 1 1 30%;
+    min-width: 0;
+    padding: 0 8px;
+  }
+}

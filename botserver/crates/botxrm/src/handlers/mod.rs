@@ -11,3 +11,4 @@ pub mod deals;
 pub mod deals_mutate;
 pub mod lifecycle;
 pub mod opportunities;
+pub mod stage_preview;

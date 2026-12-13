@@ -22,6 +22,8 @@ pub fn configure_xrm_api_routes() -> Router<Arc<CrateState>> {
         .route("/api/xrm/audit", get(handlers::csv_io::list_audit))
         .route("/api/xrm/leads/:id", get(handlers::deals::get_lead).put(handlers::lifecycle::update_lead).delete(handlers::lifecycle::delete_lead))
         .route("/api/xrm/leads/:id/stage", put(handlers::deals::update_lead_stage))
+        // #3473 — forecast preview for a pending stage move (read-only).
+        .route("/api/xrm/leads/:id/stage-preview", get(handlers::stage_preview::preview_lead_stage))
         .route("/api/xrm/leads/:id/convert", post(handlers::lifecycle::convert_lead_to_opportunity))
         .route("/api/xrm/contacts/bulk", post(handlers::bulk_csv::bulk_contacts))
         .route("/api/xrm/contacts/export", get(handlers::contacts_csv::export_contacts_csv))

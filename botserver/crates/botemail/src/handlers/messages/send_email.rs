@@ -245,12 +245,25 @@ pub async fn send_email(
     // A stable Message-ID makes the local Sent copy and the IMAP append the
     // same message, and lets the recipient thread the reply (#3075 D1).
     let message_id = format!("<{tracking_id}@{}>", mail_domain(&from_email));
-    let pixel_enabled = (state.secrets_provider)("email-read-pixel")
-        .map(|v| v.to_lowercase() == "true")
-        .unwrap_or(false);
-
-    let final_body = if pixel_enabled && request.is_html {
-        tracking::inject_tracking_pixel(&request.body, &tracking_id.to_string(), &state)
+    // #3468 — tracking is off unless the deployment allows it, the public
+    // origin is a usable HTTPS origin, the message is HTML and the sender
+    // explicitly opted in and acknowledged the uncertainty.
+    let mut pixel_enabled = tracking::tracking_allowed(
+        &state,
+        None,
+        request.track_opens,
+        request.tracking_disclosure,
+        request.is_html,
+        &request.body,
+    );
+    let final_body = if pixel_enabled {
+        match tracking::inject_tracking_pixel(&request.body, &tracking_id.to_string(), &state) {
+            Some(html) => html,
+            None => {
+                pixel_enabled = false;
+                request.body.clone()
+            }
+        }
     } else {
         request.body.clone()
     };

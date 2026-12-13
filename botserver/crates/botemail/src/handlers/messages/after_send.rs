@@ -46,10 +46,11 @@ pub(super) async fn record(
         let to_email = request.to.clone();
         let subject = sent.subject.to_string();
         let cc = request.cc.clone();
-        let bcc = request.bcc.clone();
         let from_email = sent.from_email.to_string();
         let tracking_id = sent.tracking_id;
         let account_id = sent.account_id;
+        let public_origin = tracking::configured_origin(state);
+        let notify_opens = request.notify_opens;
 
         if let Err(error) = tokio::task::spawn_blocking(move || {
             tracking::save_email_tracking_record(
@@ -61,8 +62,9 @@ pub(super) async fn record(
                     from_email: &from_email,
                     to_email: &to_email,
                     cc: cc.as_deref(),
-                    bcc: bcc.as_deref(),
                     subject: &subject,
+                    notify_opens,
+                    public_origin: public_origin.as_deref(),
                 },
             )
         })
@@ -73,14 +75,13 @@ pub(super) async fn record(
     }
 
     // #3083 — record the outbound send on the XRM timeline (best-effort).
+    // #3486 — Bcc stays out of the timeline: the sender's hidden recipients are
+    // not part of the thread's shared context.
     {
         let pool = state.pool.clone();
         let headers = headers.clone();
-        let recipients = crate::xrm_activity::recipient_addresses(
-            &request.to,
-            request.cc.as_deref(),
-            request.bcc.as_deref(),
-        );
+        let recipients =
+            crate::xrm_activity::recipient_addresses(&request.to, request.cc.as_deref(), None);
         let subject = sent.subject.to_string();
         let from_email = sent.from_email.to_string();
         let xrm_message_id = sent.tracking_id.to_string();

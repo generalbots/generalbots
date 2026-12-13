@@ -16,9 +16,10 @@ use uuid::Uuid;
 
 use crate::CrateState;
 
-use super::api_autopilot::{step_task, tick_task};
+use super::api_autopilot::{loop_tasks, step_task, tick_task};
 use super::api_fill::fill_plan;
 use super::api_forms::{confirm_run, handoff_form, map_form, scan_form};
+use super::api_harvest::harvest_page;
 use super::api_hunt::{active_prompt, hunt_apply, hunt_dry_run, save_prompt};
 use super::api_profile::{get_profile, put_profile};
 use super::api_tasks::{block_task, claim_task, done_task, list_tasks};
@@ -39,6 +40,8 @@ pub fn routes() -> Router<Arc<CrateState>> {
         .route("/api/xrm/profile", get(get_profile).put(put_profile))
         .route("/api/xrm/autopilot/tick", post(tick_task))
         .route("/api/xrm/autopilot/step", post(step_task))
+        .route("/api/xrm/autopilot/loop", post(loop_tasks))
+        .route("/api/xrm/harvest", post(harvest_page))
         .route("/api/xrm/hunt/dry-run", post(hunt_dry_run))
         .route("/api/xrm/hunt/apply", post(hunt_apply))
         .route("/api/xrm/prompts/:slug", get(active_prompt).put(save_prompt))

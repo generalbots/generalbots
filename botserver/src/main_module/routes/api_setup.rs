@@ -287,6 +287,10 @@ pub fn setup_api_routes() -> Router<Arc<AppState>> {
                 axum_post(crate::drive::drive_handlers::restore_trash),
             )
             .route(
+                "/api/files/trash/preview",
+                axum_post(crate::drive::drive_handlers::preview_restore),
+            )
+            .route(
                 "/api/files/trash/empty",
                 axum_post(crate::drive::drive_handlers::empty_trash),
             )
