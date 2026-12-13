@@ -12,10 +12,21 @@
     }
 
     function selectedList() {
-        return C.selectedElements ? Array.from(C.selectedElements).filter(function (el) {
-            return C.elements.indexOf(el) !== -1;
-        }) : [];
+        return C.selectedList ? C.selectedList() : [];
     }
+
+    function editableList() {
+        return selectedList().filter(function (el) {
+            return !(C.isElementLocked && C.isElementLocked(el));
+        });
+    }
+
+    C.setSelectionNote = function setSelectionNote(text) {
+        var note = document.getElementById("canvas-selection-note");
+        if (!note) return;
+        note.textContent = text || "";
+        note.hidden = !text;
+    };
 
     C.selectElement = function selectElement(el, additive) {
         if (!C.selectedElements) C.selectedElements = new Set();
@@ -63,6 +74,8 @@
                 el: el,
                 x: el.x,
                 y: el.y,
+                w: el.width || 0,
+                h: el.height || 0,
                 points: el.points ? el.points.map(function (p) { return { x: p.x, y: p.y }; }) : null
             };
         });

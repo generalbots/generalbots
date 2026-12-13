@@ -178,11 +178,13 @@
     }
 
     function chatZones() {
-        return state.manual.length ? state.manual.join(', ') : localZone();
+        return state.manual.join(', ');
     }
 
     function chatContext() {
-        return t('clock-chat-context', 'Timezone comparison') + ' · ' + chatZones() +
+        const zones = chatZones();
+        if (!zones) return "";
+        return t('clock-chat-context', 'Timezone comparison') + ' · ' + zones +
             ' · ' + formatLocal(state.instant);
     }
 

@@ -249,6 +249,7 @@
       if (!assistHost) return;
       assistHost.hidden = true;
       assistHost.textContent = "";
+      refine.setAttribute("aria-expanded", "false");
       assist = null;
     }
 

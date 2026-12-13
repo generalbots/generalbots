@@ -339,6 +339,7 @@
             detailRequest: 0,
             catalogRequest: 0,
             connectedRequest: 0,
+            oauthProvider: "",
             sourcesStatus: "idle",
             sourcesRequest: 0,
             activeSource: "mcp",

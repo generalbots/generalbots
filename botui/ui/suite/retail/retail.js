@@ -234,39 +234,57 @@ function renderPricing(){
 }
 
 async function loadBranches(){
-    try{
-        var data=await apiCall('/api/retail/branches'+scopeQuery());
-        var list=data?(Array.isArray(data)?data:(data.items||[])):[];
-        state.branches=list.filter(function(b){return b&&(b.id||b.code)});
-        state.branchDenied=false;
-        populateBranchFilter();renderBranches();renderDashboard();renderPricing();
-    }catch(e){
-        state.branches=[];state.branchDenied=true;populateBranchFilter();renderBranches();renderDashboard();
+    var result=await apiCall('/api/retail/branches'+scopeQuery());
+    if(!result.ok){
+        state.branches=[];state.branchesLoaded=false;state.branchDenied=result.status===401||result.status===403;
+        populateBranchFilter();renderBranches();renderDashboard();updateStats();
         var note=document.getElementById('retail-stock-scope');
-        if(note) note.textContent=label('retail-branches-denied','Branch access was denied. The filter stays empty instead of showing every branch.');
+        if(note) note.textContent=state.branchDenied
+            ? label('retail-branches-denied','Branch access was denied. The filter stays empty instead of showing every branch.')
+            : label('retail-branches-unavailable','Branches are unavailable right now. No branch options are shown.');
+        return;
     }
+    var data=result.data;
+    var list=data?(Array.isArray(data)?data:(data.items||[])):[];
+    state.branches=list.filter(function(b){return b&&(b.id||b.code)});
+    state.branchesLoaded=true;state.branchDenied=false;
+    populateBranchFilter();renderBranches();renderDashboard();renderPricing();updateStats();
 }
 
 async function loadStock(){
     var ticket=++state.stockTicket;
-    var data=await apiCall('/api/retail/stock'+scopeQuery());
+    var result=await apiCall('/api/retail/stock'+scopeQuery());
     if(ticket!==state.stockTicket) return;
-    if(data){state.stock=Array.isArray(data)?data:(data.items||[]);renderStock();updateStats();renderDashboard()}
+    if(result.ok){
+        var data=result.data;
+        state.stock=Array.isArray(data)?data:(data.items||[]);state.stockLoaded=true;
+        renderStock();updateStats();renderDashboard();
+    }else{
+        state.stockLoaded=false;updateStats();renderDashboard();
+    }
 }
 
 async function loadPromos(){
-    var data=await apiCall('/api/retail/promotions'+scopeQuery());
-    if(data){state.promos=Array.isArray(data)?data:(data.items||[]);renderPromos();updateStats()}
+    var result=await apiCall('/api/retail/promotions'+scopeQuery());
+    if(result.ok){
+        var data=result.data;
+        state.promos=Array.isArray(data)?data:(data.items||[]);state.promosLoaded=true;
+        renderPromos();updateStats();
+    }else{state.promosLoaded=false;updateStats();}
 }
 
 async function loadSuppliers(){
-    var data=await apiCall('/api/retail/suppliers');
-    if(data){state.suppliers=Array.isArray(data)?data:[];renderSuppliers()}
+    var result=await apiCall('/api/retail/suppliers');
+    if(result.ok){var data=result.data;state.suppliers=Array.isArray(data)?data:[];renderSuppliers()}
 }
 
 async function loadTopProducts(){
-    var data=await apiCall('/api/retail/top-products'+scopeQuery());
-    if(data){state.topProducts=Array.isArray(data)?data:(data.items||[]);renderDashboard()}
+    var result=await apiCall('/api/retail/top-products'+scopeQuery());
+    if(result.ok){
+        var data=result.data;
+        state.topProducts=Array.isArray(data)?data:(data.items||[]);state.topProductsLoaded=true;
+        renderDashboard();updateStats();
+    }else{state.topProductsLoaded=false;renderDashboard();updateStats();}
 }
 
 function drillIntoStock(sku,branch){
