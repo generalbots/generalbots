@@ -143,7 +143,7 @@ fn render_meeting_card(card: &MeetingCard<'_>) -> String {
   </footer>
   <!-- #3377 — Minutes embedded in the meeting details: notes/decisions,
        attendees, owners/due dates and signatures are bound to this meeting. -->
-  <div class="min-card-minutes" hx-get="/suite/minutes/fragments/meeting/{id}" hx-trigger="load" hx-target="this"></div>
+  <div class="min-card-minutes" hx-get="/suite/minutes/fragments/meeting/{id}" hx-trigger="revealed" hx-target="this"></div>
 </article>"##,
         id = htmx_escape(id),
         title = htmx_escape(title),

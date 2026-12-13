@@ -22,7 +22,7 @@ pub(super) async fn meeting_minutes(
 ) -> Result<Html<String>, (StatusCode, String)> {
     let Ok(meeting_id) = uuid::Uuid::parse_str(&id) else {
         return Ok(Html(format!(
-            "<div class=\"gb-empty\">Reunião inválida: {}</div>",
+            "<div class=\"gb-empty\" data-i18n=\"minutes-meeting-invalid\">Invalid meeting: {}</div>",
             htmx_escape(&id)
         )));
     };
@@ -50,7 +50,7 @@ pub(super) async fn meeting_minutes(
     .map_err(db::map_diesel_err)?;
     let Some(meeting) = meetings.into_iter().next() else {
         return Ok(Html(format!(
-            "<div class=\"gb-empty\">Reunião não encontrada: {}</div>",
+            "<div class=\"gb-empty\" data-i18n=\"minutes-meeting-not-found\">Meeting not found: {}</div>",
             htmx_escape(&id)
         )));
     };
@@ -125,13 +125,13 @@ pub(super) async fn meeting_minutes(
         Err((_, e)) => vec![format!("<li class=\"gb-empty\">{}</li>", htmx_escape(&e))],
     };
     let attendee_list = if attendees.is_empty() {
-        "<li class=\"gb-empty\">Nenhum participante registrado.</li>".to_string()
+        "<li class=\"gb-empty\" data-i18n=\"minutes-meeting-empty-attendees\">No attendee recorded.</li>".to_string()
     } else {
         attendees.join("")
     };
 
     let decision_list = if documents.is_empty() {
-        "<li class=\"gb-empty\">Nenhuma ata ou decisão vinculada.</li>".to_string()
+        "<li class=\"gb-empty\" data-i18n=\"minutes-meeting-empty-decisions\">No minutes or decision linked.</li>".to_string()
     } else {
         documents
             .iter()
@@ -152,7 +152,7 @@ pub(super) async fn meeting_minutes(
     };
 
     let action_rows = if actions.is_empty() {
-        "<tr><td colspan=\"5\" class=\"gb-empty\">Nenhuma ação vinculada.</td></tr>".to_string()
+        "<tr><td colspan=\"5\" class=\"gb-empty\" data-i18n=\"minutes-meeting-empty-actions\">No action linked.</td></tr>".to_string()
     } else {
         actions
             .iter()
@@ -175,7 +175,7 @@ pub(super) async fn meeting_minutes(
     };
 
     let signature_list = if signatures.is_empty() {
-        "<li class=\"gb-empty\">Nenhuma assinatura registrada.</li>".to_string()
+        "<li class=\"gb-empty\" data-i18n=\"minutes-meeting-empty-signatures\">No signature recorded.</li>".to_string()
     } else {
         signatures
             .iter()
@@ -200,20 +200,20 @@ pub(super) async fn meeting_minutes(
     <time datetime="{date}">{date} · {duration} min</time>
   </header>
   <div class="min-meeting-panels">
-    <section><h5>Participantes</h5><ul class="min-att-list">{attendees}</ul></section>
-    <section><h5>Atas e decisões</h5><ul class="min-doc-list">{decisions}</ul></section>
-    <section><h5>Ações (responsável, prazo)</h5>
+    <section><h5 data-i18n="minutes-meeting-attendees">Attendees</h5><ul class="min-att-list">{attendees}</ul></section>
+    <section><h5 data-i18n="minutes-meeting-decisions">Notes and decisions</h5><ul class="min-doc-list">{decisions}</ul></section>
+    <section><h5 data-i18n="minutes-meeting-actions">Actions (owner, due date)</h5>
       <div class="gb-table-wrapper"><table class="gb-table">
         <thead><tr><th>Título</th><th>Responsável</th><th>Prazo</th><th>Prioridade</th><th>Status</th></tr></thead>
         <tbody>{actions}</tbody>
       </table></div>
     </section>
-    <section><h5>Assinaturas</h5><ul class="min-sig-list">{signatures}</ul></section>
+    <section><h5 data-i18n="minutes-meeting-signatures">Signatures</h5><ul class="min-sig-list">{signatures}</ul></section>
   </div>
   <footer class="min-card-actions">
     <button class="gb-btn gb-btn-primary" type="button"
-      onclick="if(window.openDeepLink){window.openDeepLink('minutes',{meeting_id:'{id}'})}else{location.href='/suite/minutes/minutes.html?meeting_id={id}'}">Abrir Minutes</button>
-    <a class="gb-btn" href="/suite/minutes/minutes.html?meeting_id={id}">Buscar atas</a>
+      onclick="if(window.openDeepLink){window.openDeepLink('minutes',{meeting_id:'{id}'})}else{location.href='/suite/minutes/minutes.html?meeting_id={id}'}" data-i18n="minutes-meeting-open">Open Minutes</button>
+    <a class="gb-btn" href="/suite/minutes/minutes.html?meeting_id={id}" data-i18n="minutes-meeting-search">Search minutes</a>
   </footer>
 </section>"##,
         id = meeting_id,

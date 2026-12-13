@@ -143,6 +143,9 @@ for (const locale of LOCALES) {
   const meet = read(`botlib/locales/${locale}/meet.ftl`);
   check(/meet-minutes = /.test(meet) && /meet-minutes-empty = /.test(meet),
     `${locale}: Meet minutes keys`);
+  const minutes = read(`botlib/locales/${locale}/suite-apps-extra.ftl`);
+  check(/minutes-meeting-heading = /.test(minutes) && /minutes-meeting-open = /.test(minutes),
+    `${locale}: embedded Minutes keys`);
 }
 
 if (failed) {
