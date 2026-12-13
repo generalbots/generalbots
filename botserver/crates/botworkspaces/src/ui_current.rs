@@ -5,11 +5,52 @@ pub(crate) fn resolve_current_workspace_id(state: &WorkspacesState) -> Uuid {
         return Uuid::nil();
     };
     let branch_id = ui_get_bot_context(state);
-    aiworkspaces::table
+    if let Ok(id) = aiworkspaces::table
         .filter(aiworkspaces::branch_id.eq(branch_id))
         .select(aiworkspaces::id)
+        .order(aiworkspaces::created_at.asc())
         .first(&mut conn)
-        .unwrap_or(Uuid::nil())
+    {
+        return id;
+    }
+    if branch_id.is_nil() {
+        return Uuid::nil();
+    }
+
+    // A branch with no workspace yet gets one on first open, so the shell is
+    // usable out of the box instead of silently showing an empty tree (#3354).
+    let context: Option<(Uuid, Uuid)> = bots::table
+        .filter(bots::branch_id.eq(branch_id))
+        .select((bots::org_id, bots::id))
+        .first(&mut conn)
+        .ok();
+    let (org_id, bot_id) = context.unwrap_or((Uuid::nil(), Uuid::nil()));
+    let now = Utc::now();
+    let workspace = DbWorkspace {
+        id: Uuid::new_v4(),
+        org_id,
+        bot_id,
+        name: "Workspace".to_string(),
+        description: None,
+        icon_type: None,
+        icon_value: None,
+        cover_image: None,
+        settings: serde_json::json!({}),
+        created_by: Uuid::nil(),
+        created_at: now,
+        updated_at: now,
+        branch_id,
+    };
+    match diesel::insert_into(aiworkspaces::table)
+        .values(&workspace)
+        .execute(&mut conn)
+    {
+        Ok(_) => workspace.id,
+        Err(e) => {
+            log::warn!("failed to create the default workspace for branch {branch_id}: {e}");
+            Uuid::nil()
+        }
+    }
 }
 
 pub(crate) async fn workspace_current_detail(
