@@ -1,5 +1,7 @@
 .vault-app {
   display: flex;
+  min-height: 0;
+  height: 100%;
   flex-direction: column;
   gap: 16px;
   padding: 20px;
@@ -136,13 +138,16 @@
   outline-offset: 1px;
 }
 
-.vault-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.vault-main { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 16px; flex: 1 1 auto; min-height: 0; }
 .vault-main.has-drawer { grid-template-columns: minmax(0, 1fr) minmax(300px, 420px); }
 
 .vault-table-wrap {
   border: 1px solid var(--border);
   border-radius: var(--id-radius-panel);
   background: var(--bg-card);
+  min-height: 0;
+  height: 100%;
+  max-height: 100%;
   overflow: auto;
 }
 

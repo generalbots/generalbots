@@ -160,13 +160,26 @@ pub(super) async fn load_or_blank<D: DriveOps>(
             &uuid::Uuid::new_v4().to_string(),
         ));
     }
+    // Ownership is authoritative: a deck stored under the caller's own prefix
+    // is theirs even when the grant row was written with a different identity
+    // shape (email vs UUID vs desktop-local). Only a miss falls through to the
+    // collaborator grants (#3353).
+    if let Some(drive) = state.drive.as_ref() {
+        if let Ok(presentation) =
+            crate::storage::load_presentation_by_id(drive, user.owner_id(), requested).await
+        {
+            return Ok(presentation);
+        }
+    }
     let scope = crate::access::resolve_deck_scope(state, requested, user);
     if !scope.can_read() {
         return Err("Deck not found".to_string());
     }
     match state.drive.as_ref() {
         Some(drive) => {
-            match crate::storage::load_presentation_by_id(drive, &scope.storage_owner, requested).await {
+            match crate::storage::load_presentation_by_id(drive, &scope.storage_owner, requested)
+                .await
+            {
                 Ok(presentation) => Ok(presentation),
                 Err(_) if transient_new => Ok(blank_presentation(user.owner_id(), requested)),
                 Err(_) => Err("Deck not found".to_string()),

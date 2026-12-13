@@ -64,7 +64,7 @@ pub(super) async fn handle_proxy(
         .unwrap_or("application/octet-stream")
         .to_string();
     let html = if content_type.to_lowercase().contains("html") {
-        rewrite_html(&body)
+        rewrite_html(&body, &final_url)
     } else {
         body
     };
@@ -77,12 +77,57 @@ pub(super) async fn handle_proxy(
     })))
 }
 
-/// Rewrites absolute links (<a href>, <link href>, <img src>, <script src>,
-/// <form action>) so they route back through the proxy; relative links are
-/// left alone (the srcdoc base is the current URL). Currently a passthrough:
-/// srcdoc content is already relative to the original URL via the base tag.
-pub(super) fn rewrite_html(html: &str) -> String {
-    html.to_string()
+/// Injects one `<base href="{final_url}">` into the document head.
+///
+/// The Browser app renders the proxied markup through `iframe.srcdoc`, whose
+/// relative URLs resolve against the embedding suite page, not the fetched
+/// page. A single base tag makes relative stylesheets, images and fonts load
+/// from the original host (#3348). Any pre-existing base tag is removed first
+/// so the final URL wins.
+pub(super) fn rewrite_html(html: &str, base_url: &str) -> String {
+    let cleaned = strip_base_tags(html);
+    let base = format!(r#"<base href="{}">"#, escape_attribute(base_url));
+    if let Some(head_start) = find_ascii_case_insensitive(&cleaned, "<head") {
+        if let Some(offset) = cleaned[head_start..].find('>') {
+            let insert_at = head_start + offset + 1;
+            let mut out = String::with_capacity(cleaned.len() + base.len());
+            out.push_str(&cleaned[..insert_at]);
+            out.push_str(&base);
+            out.push_str(&cleaned[insert_at..]);
+            return out;
+        }
+    }
+    format!("{base}{cleaned}")
+}
+
+fn escape_attribute(value: &str) -> String {
+    value
+        .replace('&', "&amp;")
+        .replace('"', "&quot;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
+fn find_ascii_case_insensitive(haystack: &str, needle: &str) -> Option<usize> {
+    let lower = haystack.to_ascii_lowercase();
+    lower.find(needle)
+}
+
+fn strip_base_tags(html: &str) -> String {
+    let mut out = String::with_capacity(html.len());
+    let mut rest = html;
+    loop {
+        let Some(start) = find_ascii_case_insensitive(rest, "<base") else {
+            out.push_str(rest);
+            return out;
+        };
+        out.push_str(&rest[..start]);
+        let Some(end) = rest[start..].find('>') else {
+            out.push_str(&rest[start..]);
+            return out;
+        };
+        rest = &rest[start + end + 1..];
+    }
 }
 pub(super) fn extract_title(html: &str) -> String {
     let lower = html.to_lowercase();
@@ -91,5 +136,38 @@ pub(super) fn extract_title(html: &str) -> String {
     match (start, end) {
         (Some(s), Some(e)) => html[s..e].trim().to_string(),
         _ => String::new(),
+    }
+}
+
+#[cfg(test)]
+mod rewrite_tests {
+    use super::*;
+
+    #[test]
+    fn relative_and_root_relative_stylesheets_keep_the_final_base() {
+        let html = r#"<html><head><link href="css/site.css"><link href="/assets/site.css"></head><body>x</body></html>"#;
+        let out = rewrite_html(html, "https://vendor.example/contact?q=1");
+
+        assert_eq!(out.matches("<base ").count(), 1);
+        assert!(out.contains(r#"<base href="https://vendor.example/contact?q=1">"#));
+        assert!(out.contains(r#"href="css/site.css""#));
+        assert!(out.contains(r#"href="/assets/site.css""#));
+    }
+
+    #[test]
+    fn an_existing_base_is_replaced_and_the_value_is_escaped() {
+        let html = r#"<HEAD><base href="https://old.example/"><title>T</title></HEAD>"#;
+        let out = rewrite_html(html, r#"https://vendor.example/a?x=1&y="2"#);
+
+        assert_eq!(out.matches("<base ").count(), 1);
+        assert!(!out.contains("old.example"));
+        assert!(out.contains("x=1&amp;y=&quot;2&quot;"));
+        assert_eq!(extract_title(&out), "T");
+    }
+
+    #[test]
+    fn a_document_without_head_gets_the_base_prepended() {
+        let out = rewrite_html("<p>hi</p>", "https://vendor.example/");
+        assert!(out.starts_with(r#"<base href="https://vendor.example/">"#));
     }
 }
