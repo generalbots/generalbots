@@ -62,9 +62,14 @@
                 var name = document.getElementById("canvas-name");
                 if (name) name.value = (parsed.title || "project") + " · project.draw";
 
+                var app = window._canvasApp;
+                if (app && typeof app.setDocumentLayers === "function") {
+                    app.setDocumentLayers(parsed.layers, parsed.activeLayerId);
+                }
+                if (app) app.connectors = Array.isArray(parsed.connectors) ? parsed.connectors : [];
+
                 var items = Array.isArray(parsed.elements) ? parsed.elements : [];
                 if (!items.length) return;
-                var app = window._canvasApp;
                 if (app && typeof app.appendCanvasElements === "function") {
                     app.appendCanvasElements(items.map(toProjectElement).filter(Boolean));
                 }
@@ -83,33 +88,29 @@
         if (!pid || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pid)) return;
         var app = window._canvasApp;
         var els = app && typeof app.getCanvasElements === "function" ? app.getCanvasElements() : [];
-        var designElements = els.map(function (el) {
-            var design = {
-                id: el.id,
-                type: el.type,
-                x: el.x,
-                y: el.y,
-                w: el.width,
-                h: el.height,
-            };
-            ["x1", "y1", "x2", "y2", "stroke", "fill", "strokeWidth", "rotation", "opacity", "fontSize", "points", "layer"].forEach(function (k) {
-                if (el[k] !== undefined) design[k] = el[k];
-            });
-            if (el.text) design.text = el.text;
-            if (el.img && el.img.src) design.imgSrc = el.img.src;
-            return design;
-        });
-        var content = {
+        var drawDocument = {
             kind: "vibe-design",
-            version: 2,
+            version: 3,
             title: "project",
-            elements: designElements,
-            connectors: [],
+            elements: els,
+            connectors: app && Array.isArray(app.connectors) ? app.connectors : [],
             generated: currentGenerated(),
+            layers: app && Array.isArray(app.layers) ? app.layers : undefined,
+            activeLayerId: app ? app.activeLayerId : undefined,
         };
+        var stored = window.GBCanvasDrawCodec
+            ? window.GBCanvasDrawCodec.encodeDocument(drawDocument)
+            : {
+                kind: "vibe-design",
+                version: 2,
+                title: "project",
+                elements: els,
+                connectors: drawDocument.connectors,
+                generated: drawDocument.generated,
+            };
         api("/api/vibe/projects/" + encodeURIComponent(pid) + "/files", {
             method: "POST",
-            body: JSON.stringify({ path: "project.draw", content: JSON.stringify(content, null, 2) }),
+            body: JSON.stringify({ path: "project.draw", content: JSON.stringify(stored) }),
         })
             .then(function () {
                 var status = document.getElementById("save-status");

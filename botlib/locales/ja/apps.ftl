@@ -1887,6 +1887,10 @@ notes-chat-question = このノートをタスクの下書きに変換してく�
 notes-chat-context = ノート: {text}
 notes-save-failed-note = 「{text}」で始まるノートを保存できませんでした。
 notes-save-failed-more = {count} 件のノートに注意が必要です。
+notes-board-view = ボード表示
+notes-undo-ready = 変更を適用しました。元に戻せます。
+notes-undo-done = 変更を元に戻しました。
+notes-undo-empty = 元に戻す変更はありません。
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements

@@ -28,8 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from basic_parse import KEYWORDS_MOD, REPO, build_inventory, read  # noqa: E402
 from basic_bindings import (  # noqa: E402
-    RUST_BINDINGS, RUST_FIXTURES, build_bindings, check_self_test, failing,
-    normalize,
+    RUST_BINDINGS, RUST_FIXTURES, build_bindings, classify, failing, normalize,
 )
 from basic_bindings_render import (  # noqa: E402
     binding_rows, rust_bindings, rust_fixtures,

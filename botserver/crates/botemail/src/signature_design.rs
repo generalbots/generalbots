@@ -12,7 +12,7 @@ use image::{DynamicImage, ImageFormat, ImageReader, Rgba, RgbaImage};
 use serde_json::{json, Map, Value};
 
 use crate::signature_vector::{reject, safe_link, MAX_SOURCE_DIMENSION};
-pub use crate::signature_vector::{sanitize_svg, DesignError};
+pub use crate::signature_vector::{sanitize_output_html, sanitize_svg, DesignError};
 
 /// Delivered JPEG bounds (high resolution, still bounded).
 pub const MAX_JPEG_DIMENSION: u32 = 1600;

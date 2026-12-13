@@ -247,7 +247,7 @@
 .learn-app-lesson-done {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--id-space-1);
   font-size: var(--id-text-xs);
   font-weight: 600;
   color: var(--id-success-text);
@@ -288,7 +288,7 @@
 .learn-app-preview-feature {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--id-space-1);
   font-size: var(--id-text-xs);
   color: var(--id-muted);
 }

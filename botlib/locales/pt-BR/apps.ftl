@@ -1888,6 +1888,10 @@ notes-chat-question = Transforme esta nota em um rascunho de tarefa. Mostre o ra
 notes-chat-context = Nota: {text}
 notes-save-failed-note = Não foi possível salvar a nota que começa com “{text}”.
 notes-save-failed-more = {count} notas precisam de atenção.
+notes-board-view = Exibição em quadro
+notes-undo-ready = Alteração aplicada. Desfazer disponível.
+notes-undo-done = Alteração desfeita.
+notes-undo-empty = Nada para desfazer.
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements

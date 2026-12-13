@@ -1887,6 +1887,10 @@ notes-chat-question = 将此便签转为任务草稿。创建任何内容前先�
 notes-chat-context = 便签：{text}
 notes-save-failed-note = 无法保存以“{text}”开头的便签。
 notes-save-failed-more = {count} 条便签需要处理。
+notes-board-view = 看板视图
+notes-undo-ready = 更改已应用，可撤销。
+notes-undo-done = 更改已撤销。
+notes-undo-empty = 没有可撤销的更改。
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements

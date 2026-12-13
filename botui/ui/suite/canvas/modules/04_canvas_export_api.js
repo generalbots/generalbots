@@ -337,13 +337,19 @@
         getCanvasElements: function () { return C.elements; },
         setCanvasElements: function (arr) {
             C.elements = Array.isArray(arr) ? arr : [];
+            if (C.ensureElementLayers) C.ensureElementLayers();
             C.saveHistory();
             C.redraw();
+            if (C.updateSelectionToolbar) C.updateSelectionToolbar();
+            if (C.renderLayers) C.renderLayers();
         },
         appendCanvasElements: function (arr) {
             if (Array.isArray(arr)) arr.forEach(function (el) { C.elements.push(el); });
+            if (C.ensureElementLayers) C.ensureElementLayers();
             C.saveHistory();
             C.redraw();
+            if (C.updateSelectionToolbar) C.updateSelectionToolbar();
+            if (C.renderLayers) C.renderLayers();
         },
         canvasSaveMethods: { saveCanvas: C.saveCanvas, clearCanvas: C.clearCanvas, undo: C.undo, redo: C.redo },
     });
@@ -367,7 +373,9 @@
                     if (!Array.isArray(els)) return;
                     applyingRemote = true;
                     C.elements = els;
+                    if (C.ensureElementLayers) C.ensureElementLayers();
                     if (typeof C.redraw === "function") C.redraw();
+                    if (typeof C.renderLayers === "function") C.renderLayers();
                     applyingRemote = false;
                 } catch (e) { applyingRemote = false; }
             }

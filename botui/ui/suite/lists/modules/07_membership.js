@@ -15,7 +15,9 @@
   if (window.GBListMembership) return;
 
   var M;
-  var current = { listId: null, list: null, members: [], unique: 0, error: "" };
+  var current = {
+    listId: null, list: null, members: [], unique: 0, error: "", loadFailed: false,
+  };
   var filters = {};        // listId -> {query, status}
   var selection = {};      // listId -> {contactId: true}
   var undoByList = {};     // listId -> [{op, contactId, email, name}]

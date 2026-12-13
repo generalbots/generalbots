@@ -240,57 +240,7 @@
     status.setAttribute("aria-live", "polite");
     scope.appendChild(status);
     host.appendChild(scope);
-    updateChat(event);
-  }
-
-  function updateChat(event) {
-    var host = document.getElementById("events-chat-context");
-    if (!host || !window.GBEntityChat || typeof window.GBEntityChat.attach !== "function") return;
-    if (!state.chat) {
-      state.chat = window.GBEntityChat.attach(host, {
-        id: "event",
-        entity: { type: "event", id: "", name: "" },
-        context: "",
-        question: tr("events-chat-question",
-          "Explain the delivery failure and safe next checks."),
-        // #3475 — authorization is checked again when Chat resolves the
-        // reference. The handoff carries only IDs and status, never a payload,
-        // a header or a webhook address.
-        recheck: function () {
-          if (!isAdmin()) {
-            return {
-              allowed: false,
-              message: tr("events-chat-denied",
-                "Chat needs an administrator session for this event.")
-            };
-          }
-          if (!state.selected || state.selected.id !== state.chatEventId) {
-            return {
-              allowed: false,
-              message: tr("events-chat-gone",
-                "This event is no longer in the timeline. Select it again to ask about it.")
-            };
-          }
-          return { allowed: true };
-        }
-      });
-    }
-    if (!event) {
-      state.chatEventId = "";
-      state.chat.update({ context: "", entity: { type: "event", id: "", name: "" } });
-      return;
-    }
-    state.chatEventId = event.id;
-    state.chat.update({
-      entity: { type: "event", id: event.id, name: event.type },
-      context: tr("events-chat-context",
-        "Event {type} ({id}), status {status}. No payload, headers or addresses.",
-        {
-          type: event.type, id: event.id, status: deliveryStatus(event)
-        }),
-      question: tr("events-chat-question",
-        "Explain the delivery failure and safe next checks.")
-    });
+    if (NS.streamView) NS.streamView.updateChat(event, deliveryStatus(event));
   }
 
   function replay(letter, button) {
@@ -363,7 +313,7 @@
         var row = document.querySelector('.events-event[data-event-id="' + selected.id + '"]');
         if (row && row.scrollIntoView) row.scrollIntoView({ block: "nearest" });
         renderInspector();
-        focusTimelineEvent(selected.id);
+        if (NS.streamView) NS.streamView.focusTimelineEvent(selected.id);
       }
     } else {
       renderToolbar();

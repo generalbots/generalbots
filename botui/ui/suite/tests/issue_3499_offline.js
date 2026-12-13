@@ -343,6 +343,7 @@ async function testJsonScalarsKeepJsonMeaning() {
     assert.strictEqual(env.calls.filter((call) => call.opts && call.opts.method === "PUT").length, 0,
         "an untouched JSON null must not become SQL NULL");
 
+    env.DBApp.openRowEditor(0);
     env.field("meta").value = '"hello"';
     await env.DBApp.saveRowEdit();
     const writes = env.calls.filter((call) => call.opts && call.opts.method === "PUT");
@@ -390,6 +391,7 @@ async function testTypedNullAndCancel() {
         ["typed diff and one atomic update", testTypedDiffAndAtomicSave],
         ["invalid number blocks the write", testInvalidNumberDoesNotWrite],
         ["integer and JSON validation", testWholeNumberAndJsonValidation],
+        ["JSON scalars keep JSON meaning", testJsonScalarsKeepJsonMeaning],
         ["stale row blocks overwrite", testStaleRowIsNotOverwritten],
         ["typed NULL and safe cancel", testTypedNullAndCancel],
     ];

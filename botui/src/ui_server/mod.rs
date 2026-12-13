@@ -172,6 +172,17 @@ async fn legacy_compliance_redirect() -> Redirect {
     Redirect::permanent(compliance_redirect_target())
 }
 
+/// #3542 — the Concierge launcher is gone. Old `/concierge` and
+/// `/suite/concierge` links land in Chat with its reviewed goal-planning
+/// control, never on the retired planner endpoint or a blank window.
+pub fn concierge_redirect_target() -> &'static str {
+    "/suite/desktop.html?app=chat&plan=goal"
+}
+
+async fn legacy_concierge_redirect() -> Redirect {
+    Redirect::permanent(concierge_redirect_target())
+}
+
 fn add_static_routes(router: Router<AppState>, _suite_path: &Path) -> Router<AppState> {
     #[cfg(feature = "embed-ui")]
     {

@@ -9,3 +9,6 @@ tax-product-amount = Сумма товара
 tax-add-product = Добавить товар
 tax-icms-label = ICMS (%)
 terminal-end-session = Завершить сеанс и закрыть вкладку
+chat-empty-plan = Спланировать цель
+chat-plan-goal-title = Спланировать цель
+chat-plan-goal-unavailable = Планирование целей сейчас недоступно в чате. Черновик сохранён.

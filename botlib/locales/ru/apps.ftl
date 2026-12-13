@@ -1890,6 +1890,10 @@ notes-chat-question = Превратите эту заметку в чернов
 notes-chat-context = Заметка: {text}
 notes-save-failed-note = Не удалось сохранить заметку, начинающуюся с «{text}».
 notes-save-failed-more = {count} заметок требуют внимания.
+notes-board-view = Доска
+notes-undo-ready = Изменение применено. Отмена доступна.
+notes-undo-done = Изменение отменено.
+notes-undo-empty = Нечего отменять.
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements

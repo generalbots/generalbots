@@ -1890,6 +1890,10 @@ notes-chat-question = 이 노트를 작업 초안으로 바꿔 주세요. 만들
 notes-chat-context = 노트: {text}
 notes-save-failed-note = “{text}”(으)로 시작하는 노트를 저장할 수 없습니다.
 notes-save-failed-more = {count}개 노트를 확인해야 합니다.
+notes-board-view = 보드 보기
+notes-undo-ready = 변경 사항이 적용되었습니다. 실행 취소할 수 있습니다.
+notes-undo-done = 변경 사항을 되돌렸습니다.
+notes-undo-empty = 실행 취소할 변경 사항이 없습니다.
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements

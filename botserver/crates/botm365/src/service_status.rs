@@ -56,7 +56,7 @@ pub struct ServiceStatus {
     pub sync_minutes: Option<i32>,
 }
 
-/// The payload consumed by the o365 app and `get_settings`.
+/// The payload consumed by the o365 app.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ServicesPayload {
     /// One entry per tab the app renders.

@@ -5,7 +5,7 @@
 (function (window, document) {
     var E = window.GBEditorChanges;
     var N = window.GBEditorNav;
-    if (!E || !N) return;
+    if (!E || !N || E.stepChange) return;
 
     function t(key, fallback, params) {
         var text = window.gbT ? window.gbT(key, fallback, params) : fallback;

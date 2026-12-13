@@ -327,11 +327,10 @@ pub fn record_lesson(
                 state.completed.insert(lesson_id);
                 state.current = lessons
                     .iter()
-                    .filter(|lesson| {
+                    .find(|lesson| {
                         lesson.lesson_order > order && !state.completed.contains(&lesson.id)
                     })
                     .map(|lesson| lesson.id)
-                    .next()
                     .or_else(|| {
                         lessons
                             .iter()

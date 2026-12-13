@@ -434,34 +434,4 @@ def failing(row: dict, profile: str = "default") -> bool:
     }
 
 
-def check_self_test(bindings: dict) -> list[str]:
-    """Inject the three regressions the guard must catch."""
-    problems: list[str] = []
-    rows = bindings["rows"]
-    verified = next((r for r in rows if r["profiles"]["default"]["status"] == "verified"), None)
-    if not verified:
-        return ["self-test: no verified row to corrupt"]
-    original = verified["bindings"]
-    verified["bindings"] = []
-    if classify(verified, bindings["profiles"]["default"])["status"] != "missing-binding":
-        problems.append("self-test: injected missing binding was accepted")
-    verified["bindings"] = original
-    # An extra word appended to a real fixture is absorbed by a trailing
-    # placeholder, so the old self-test proved nothing. Use a synthetic row
-    # that omits a required argument instead: the classifier must reject it.
-    synthetic = {
-        "normalized": "SELF TEST", "bindings": [{
-            "kind": "syntax", "parts": ["SELF", "TEST", "$expr$"],
-            "target": "SELF TEST", "feature": None, "fixture": "SELF TEST",
-        }], "unavailable": None, "prefix_only": "", "extra_word": "",
-    }
-    if classify(synthetic, bindings["profiles"]["default"])["status"] != "argument-count":
-        problems.append("self-test: injected argument count was accepted")
-    multi = next((r for r in rows if r["prefix_only"]), None)
-    if multi:
-        row = {"normalized": multi["normalized"], "bindings": [],
-               "unavailable": None, "prefix_only": multi["prefix_only"],
-               "extra_word": ""}
-        if classify(row, bindings["profiles"]["default"])["status"] != "prefix-only":
-            problems.append("self-test: injected prefix-only match was accepted")
-    return problems
+

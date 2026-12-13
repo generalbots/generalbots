@@ -65,15 +65,9 @@ fn output_keeps_an_alt_fallback() {
 
 #[test]
 fn output_html_allows_navigation_but_not_resources() {
-    assert!(
-        sanitize_output_html("<p><a href=\"https://example.com\">Site</a></p>").is_ok()
-    );
-    assert!(
-        sanitize_output_html("<p><img src=\"https://tracker.example/x.png\"></p>").is_err()
-    );
-    assert!(
-        sanitize_output_html("<p><a href=\"javascript:alert(1)\">x</a></p>").is_err()
-    );
+    assert!(sanitize_output_html("<p><a href=\"https://example.com\">Site</a></p>").is_ok());
+    assert!(sanitize_output_html("<p><img src=\"https://tracker.example/x.png\"></p>").is_err());
+    assert!(sanitize_output_html("<p><a href=\"javascript:alert(1)\">x</a></p>").is_err());
 }
 
 #[test]

@@ -90,7 +90,7 @@
         if (codec && typeof codec.encodeElements === "function") {
             return codec.encodeElements(els);
         }
-        var keys = ["id", "type", "x", "y", "x1", "y1", "x2", "y2", "width", "height", "stroke", "fill", "strokeWidth", "rotation", "opacity", "fontSize", "text", "points"];
+        var keys = ["id", "type", "x", "y", "x1", "y1", "x2", "y2", "width", "height", "stroke", "fill", "strokeWidth", "rotation", "opacity", "fontSize", "text", "points", "layer", "group", "locked"];
         return (els || []).map(function (el) {
             var copy = {};
             keys.forEach(function (k) {

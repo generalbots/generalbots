@@ -1887,6 +1887,10 @@ notes-chat-question = Transformez cette note en brouillon de tâche. Montrez-moi
 notes-chat-context = Note : {text}
 notes-save-failed-note = Impossible d’enregistrer la note commençant par « {text} ».
 notes-save-failed-more = {count} notes nécessitent votre attention.
+notes-board-view = Vue tableau
+notes-undo-ready = Modification appliquée. Annulation disponible.
+notes-undo-done = Modification annulée.
+notes-undo-empty = Rien à annuler.
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements

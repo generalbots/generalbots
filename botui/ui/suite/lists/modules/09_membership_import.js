@@ -12,6 +12,8 @@
 (function (window, document) {
   var M = window.GBListMembership;
   if (!M) return;
+  if (M.importReady) return;
+  M.importReady = true;
 
   var importState = null;
 
@@ -22,7 +24,8 @@
     var lines = String(text || "").split(/\r?\n/).filter(function (line) { return line.trim(); });
     var rows = [];
     lines.forEach(function (line, index) {
-      var cols = line.split(",").map(function (cell) { return cell.replace(/^"|"$/g, "").trim(); });
+      var clean = line.replace(/^\uFEFF/, "");
+      var cols = clean.split(",").map(function (cell) { return cell.replace(/^"|"$/g, "").trim(); });
       if (index === 0 && /name/i.test(cols[0] || "") && /email/i.test(cols[1] || "")) return;
       rows.push({ name: cols[0] || "", email: (cols[1] || "").toLowerCase(), line: index + 1 });
     });

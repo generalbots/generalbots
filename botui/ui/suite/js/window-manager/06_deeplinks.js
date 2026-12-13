@@ -182,28 +182,14 @@
       openBtn.addEventListener("click", (event) => {
         if (event && event.preventDefault) event.preventDefault();
         this.close(appId);
-        this.openDeepLink(target.app, target.params || {}, { ownerId: opts.ownerId || null });
-        if (appId === "concierge") {
-          // #3542 — offer an optional blank planning prompt without sending
-          // anything. An existing conversation draft is preserved untouched.
-          const prompt = t("concierge-planning-prompt",
-            "Help me break down a goal into concrete steps.");
-          let tries = 0;
-          const seed = () => {
-            const input = document.getElementById("messageInput");
-            if (input) {
-              if (!String(input.value || "").trim()) {
-                input.value = prompt;
-                input.dispatchEvent(new Event("input", { bubbles: true }));
-              }
-              input.focus();
-              return;
-            }
-            tries += 1;
-            if (tries < 20) window.setTimeout(seed, 250);
-          };
-          seed();
+        if (target.handoff === "goal" && window.GBEntityChat &&
+            typeof window.GBEntityChat.planGoal === "function") {
+          // #3542 — the shared handoff inserts an editable draft, keeps the
+          // existing one and never calls the retired planner or sends a turn.
+          window.GBEntityChat.planGoal();
+          return;
         }
+        this.openDeepLink(target.app, target.params || {}, { ownerId: opts.ownerId || null });
       });
     }
   },

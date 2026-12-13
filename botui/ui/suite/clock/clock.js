@@ -327,6 +327,7 @@ window.GBClockApp = window.GBClockApp || {};
 
     state.windowId = windowIdOf(box);
     bindWindowDetach();
+    renderTabs(box);
     startClock();
     // The desktop widget removes its host through `gb-widget-remove`; stop the
     // shared clock/stopwatch/timer intervals instead of leaving them detached.

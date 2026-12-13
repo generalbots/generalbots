@@ -1890,6 +1890,10 @@ notes-chat-question = Trasforma questa nota in una bozza di attività. Mostrami 
 notes-chat-context = Nota: {text}
 notes-save-failed-note = Impossibile salvare la nota che inizia con “{text}”.
 notes-save-failed-more = {count} note richiedono attenzione.
+notes-board-view = Vista bacheca
+notes-undo-ready = Modifica applicata. Annulla disponibile.
+notes-undo-done = Modifica annullata.
+notes-undo-empty = Nulla da annullare.
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements

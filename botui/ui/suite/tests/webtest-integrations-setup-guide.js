@@ -184,7 +184,10 @@ test("a connector without a file sync says so instead of inventing one", functio
         dry_run: false, total: 0, imported: 0, skipped: 0, failed: 0, unresolved: 0,
         can_retry: false, retry_url: null, target_url: null, updated_at: null
     }, { provider: "hubspot" });
-    assert(html.indexOf("no file sync to verify") !== -1, "unavailable state is explained");
+    assert(html.indexOf("1 → 2") !== -1, "the pane renumbers to the steps that exist");
+    assert(html.indexOf("Target location") === -1, "no destination step for a connector with no file sync");
+    assert(html.indexOf("Preview first sync") === -1, "no first-sync step is invented");
+    assert(html.indexOf("Test connection") !== -1, "the credential test remains available");
 });
 
 test("a disconnected provider offers Resume setup without a server call", function () {
