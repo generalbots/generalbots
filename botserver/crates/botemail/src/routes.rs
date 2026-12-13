@@ -78,7 +78,7 @@ pub fn configure(state: Arc<crate::models::AppState>) -> Router {
             "/api/ui/email/thread/:thread_id/archive",
             post(thread_actions::archive_thread),
         )
-        .route("/api/email/draft/auto", post(draft_handler::upsert_draft))
+        .route("/api/email/draft/auto", get(draft_handler::read_drafts).post(draft_handler::upsert_draft))
         .route("/api/ui/email/auto-responder", post(htmx::save_auto_responder))
         .route("/api/features/:org_id/enabled", get(integration::get_feature_flags))
         .route("/api/ai/extract-lead", post(integration::extract_lead_from_email))

@@ -5,7 +5,7 @@
 
 <div class="gb-app workspace-app" data-gb-app="workspace" hx-ext="json-enc">
     <!-- Sidebar -->
-    <aside class="workspace-sidebar">
+    <aside class="workspace-sidebar" id="workspace-sidebar">
         <div class="sidebar-header">
             <h2 data-i18n="workspace-title">Workspace</h2>
             <button
@@ -15,7 +15,7 @@
                 hx-post="/api/ui/workspaces/current/pages"
                 hx-vals='{"title": "Untitled"}'
                 hx-target="#page-tree"
-                hx-swap="beforeend"
+                hx-swap="none"
             >
                 <span>+</span>
             </button>
@@ -26,10 +26,10 @@
                 type="search"
                 data-i18n-placeholder="workspace-search-pages"
                 hx-get="/api/ui/workspaces/current/search"
-                hx-trigger="keyup changed delay:300ms"
+                hx-trigger="input changed delay:300ms"
                 hx-target="#search-results"
                 hx-swap="innerHTML"
-                name="q"
+                name="search"
             />
             <div id="search-results" class="search-results"></div>
         </div>
@@ -76,7 +76,7 @@
                 <div
                     id="page-tree"
                     hx-get="/api/ui/workspaces/current/pages"
-                    hx-trigger="load, pageCreated from:body, pageDeleted from:body"
+                    hx-trigger="load"
                     hx-swap="innerHTML"
                     data-gb-states="list"
                     data-gb-empty-icon="file"
@@ -123,7 +123,8 @@
 
     <!-- Main Content -->
     <main class="workspace-main">
-        <div id="page-content" class="page-content">
+        <button type="button" class="btn workspace-mobile-toggle" aria-expanded="false" aria-controls="workspace-sidebar" data-i18n="workspace-pages">Pages</button>
+        <div id="page-content" class="page-content" hidden>
             <!-- Page Header -->
             <header class="page-header">
                 <div class="page-icon" id="page-icon" aria-hidden="true" data-icon="file" data-icon-size="24"></div>
@@ -135,7 +136,7 @@
                     data-i18n-placeholder="workspace-placeholder-untitled"
                 />
                 <div class="page-meta">
-                    <span class="meta-item" data-i18n="workspace-last-edited-just-now">Last edited: just now</span>
+                    <button type="button" class="btn btn-sm" id="workspace-save" data-i18n="action-save">Save</button>
                     <span id="page-save-status" class="page-save-status" role="status" aria-live="polite"></span>
                     <button class="btn-icon-sm" id="favorite-page-btn" type="button" title="Favorite" aria-label="Favorite">☆</button>
                 </div>
@@ -171,7 +172,7 @@
         </div>
 
         <!-- Empty State (no page selected) -->
-        <div id="empty-state" class="empty-state hidden">
+        <div id="empty-state" class="empty-state">
             <div class="empty-state-icon" aria-hidden="true" data-icon="note" data-icon-size="40"></div>
             <h2 data-i18n="workspace-empty-title">Select a page or create a new one</h2>
             <p data-i18n="workspace-empty-hint">Your workspace pages will appear in the sidebar</p>
@@ -180,7 +181,7 @@
                 hx-post="/api/ui/workspaces/current/pages"
                 hx-vals='{"title": "Untitled"}'
                 hx-target="#page-tree"
-                hx-swap="beforeend"
+                hx-swap="none"
             >
                 <span data-icon="plus" aria-hidden="true"></span> New Page
             </button>
@@ -189,7 +190,7 @@
 
     <!-- Members Panel (collapsible) -->
     <aside class="members-panel collapsed" id="members-panel">
-        <button class="panel-toggle" onclick="toggleMembersPanel()">
+        <button class="panel-toggle" aria-expanded="false">
             <span data-icon="users" aria-hidden="true"></span>
         </button>
         <div class="panel-content">

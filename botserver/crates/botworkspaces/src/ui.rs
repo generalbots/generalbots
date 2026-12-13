@@ -11,10 +11,6 @@ pub struct UiPageListQuery {
     pub filter: Option<String>,
 }
 
-pub(crate) fn ui_get_bot_context(state: &WorkspacesState) -> Uuid {
-    get_bot_context(state)
-}
-
 pub(crate) fn html_escape(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -124,7 +120,7 @@ pub(crate) fn render_page_item(page: &DbWorkspacePage, child_count: i64) -> Stri
     let updated = page.updated_at.format("%Y-%m-%d %H:%M").to_string();
     let has_children = if child_count > 0 {
         format!(
-            r##"<button class="btn-expand" hx-get="/api/ui/workspaces/{workspace_id}/pages?parent_id={id}" hx-target="#children-{id}" hx-swap="innerHTML">
+            r##"<button class="btn-expand" hx-get="/api/ui/workspaces/{workspace_id}/pages?parent_id={id}" hx-target="next .page-children" hx-swap="innerHTML">
 <span class="expand-icon">▶</span>
 </button>"##
         )
@@ -141,16 +137,16 @@ pub(crate) fn render_page_item(page: &DbWorkspacePage, child_count: i64) -> Stri
 <span class="page-updated">{updated}</span>
 <div class="page-actions">
 
-<button class="btn btn-xs btn-danger" hx-delete="/api/pages/{id}" hx-confirm="Delete?" hx-swap="none">Delete</button>
+<button class="btn btn-xs btn-danger" type="button" data-trash-page="{id}">Trash</button>
 </div>
 </div>
-<div class="page-children" id="children-{id}"></div>
+<div class="page-children"></div>
 </div>"##
     )
 }
 
 pub async fn workspace_list(
-    State(state): State<Arc<WorkspacesState>>,
+    state: WorkspaceScope,
     Query(query): Query<UiListQuery>,
 ) -> Html<String> {
     let Ok(mut conn) = state.pool.get() else {
@@ -161,7 +157,7 @@ pub async fn workspace_list(
         ));
     };
 
-    let branch_id = ui_get_bot_context(&state);
+    let branch_id = state.branch_id;
 
     let mut q = aiworkspaces::table
         .filter(aiworkspaces::branch_id.eq(branch_id))
@@ -235,7 +231,7 @@ pub async fn workspace_list(
 }
 
 pub async fn workspace_cards(
-    State(state): State<Arc<WorkspacesState>>,
+    state: WorkspaceScope,
     Query(query): Query<UiListQuery>,
 ) -> Html<String> {
     let Ok(mut conn) = state.pool.get() else {
@@ -246,7 +242,7 @@ pub async fn workspace_cards(
         ));
     };
 
-    let branch_id = ui_get_bot_context(&state);
+    let branch_id = state.branch_id;
 
     let mut q = aiworkspaces::table
         .filter(aiworkspaces::branch_id.eq(branch_id))

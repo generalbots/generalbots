@@ -1,6 +1,6 @@
 use super::*;
 
-pub async fn new_workspace_form(State(_state): State<Arc<WorkspacesState>>) -> Html<String> {
+pub async fn new_workspace_form(_state: WorkspaceScope) -> Html<String> {
     Html(
         r##"<div class="modal-header">
 <h3>New Workspace</h3>
@@ -25,7 +25,7 @@ pub async fn new_workspace_form(State(_state): State<Arc<WorkspacesState>>) -> H
 }
 
 pub async fn new_page_form(
-    State(_state): State<Arc<WorkspacesState>>,
+    _state: WorkspaceScope,
     Path(workspace_id): Path<Uuid>,
     Query(query): Query<UiPageListQuery>,
 ) -> Html<String> {
@@ -54,7 +54,7 @@ pub async fn new_page_form(
 }
 
 pub async fn workspace_settings(
-    State(state): State<Arc<WorkspacesState>>,
+    state: WorkspaceScope,
     Path(workspace_id): Path<Uuid>,
 ) -> Html<String> {
     let Ok(mut conn) = state.pool.get() else {
@@ -75,11 +75,11 @@ pub async fn workspace_settings(
     let description = workspace.description.as_deref().map(html_escape).unwrap_or_else(String::new);
 
     Html(format!(
-        r##"<div class="modal-header">
+        r##"<div class="workspace-modal-card"><div class="modal-header">
 <h3>Workspace Settings</h3>
-<button class="btn-close" onclick="closeModal()">&times;</button>
+<button class="btn-close" onclick="closeWorkspaceModal()">&times;</button>
 </div>
-<form class="workspace-settings-form" hx-put="/api/workspaces/{workspace_id}" hx-swap="none" hx-on::after-request="closeModal()">
+<form class="workspace-settings-form" hx-put="/api/workspaces/{workspace_id}" hx-swap="none" hx-on::after-request="if (event.detail.successful) closeWorkspaceModal()">
 <div class="form-group">
 <label>Name</label>
 <input type="text" name="name" value="{name}" required />
@@ -89,15 +89,15 @@ pub async fn workspace_settings(
 <textarea name="description" rows="3">{description}</textarea>
 </div>
 <div class="form-actions">
-<button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+<button type="button" class="btn btn-secondary" onclick="closeWorkspaceModal()">Cancel</button>
 <button type="submit" class="btn btn-primary">Save Changes</button>
 </div>
-</form>"##
+</form></div>"##
     ))
 }
 
 pub async fn add_member_form(
-    State(_state): State<Arc<WorkspacesState>>,
+    _state: WorkspaceScope,
     Path(workspace_id): Path<Uuid>,
 ) -> Html<String> {
     Html(format!(
@@ -128,7 +128,7 @@ pub async fn add_member_form(
 }
 
 pub async fn search_results(
-    State(state): State<Arc<WorkspacesState>>,
+    state: WorkspaceScope,
     Path(workspace_id): Path<Uuid>,
     Query(query): Query<UiListQuery>,
 ) -> Html<String> {
@@ -139,7 +139,7 @@ pub async fn search_results(
     let search_term = match &query.search {
         Some(s) if !s.is_empty() => s,
         _ => {
-            return Html(render_empty_state("🔍", "Search", "Enter a search term"));
+            return Html(String::new());
         }
     };
 
@@ -147,6 +147,7 @@ pub async fn search_results(
     let pages: Vec<DbWorkspacePage> = aiworkspace_pages::table
         .filter(aiworkspace_pages::workspace_id.eq(workspace_id))
         .filter(aiworkspace_pages::title.ilike(&pattern))
+        .filter(diesel::dsl::sql::<diesel::sql_types::Bool>("properties ->> 'trashed' IS DISTINCT FROM 'true'"))
         .order(aiworkspace_pages::updated_at.desc())
         .limit(20)
         .load(&mut conn)
@@ -164,13 +165,13 @@ pub async fn search_results(
     for page in &pages {
         let title = html_escape(&page.title);
         let id = page.id;
-        let icon = page.icon_value.as_deref().unwrap_or("📄");
+        let icon = html_escape(page.icon_value.as_deref().unwrap_or("📄"));
         let updated = page.updated_at.format("%Y-%m-%d %H:%M").to_string();
 
         items.push_str(&format!(
             r##"<div class="search-result" data-id="{id}">
 <span class="result-icon">{icon}</span>
-<a class="result-title" href="#" hx-get="/api/ui/pages/{id}" hx-target="#page-content" hx-swap="innerHTML">{title}</a>
+<a class="result-title page-title" href="#" data-page-id="{id}">{title}</a>
 <span class="result-updated">{updated}</span>
 </div>"##
         ));

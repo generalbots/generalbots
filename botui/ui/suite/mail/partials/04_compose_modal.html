@@ -125,11 +125,8 @@
                     <button
                         type="button"
                         class="btn-secondary"
-                        hx-post="/api/email/draft"
-                        hx-include="#compose-form"
-                        hx-swap="none"
-                        onclick="prepareSubmit()"
-                     data-i18n="mail-save-draft">
+                        onclick="saveDraft()"
+                        data-i18n="mail-save-draft">
                         Save Draft
                     </button>
                     <div class="send-group">

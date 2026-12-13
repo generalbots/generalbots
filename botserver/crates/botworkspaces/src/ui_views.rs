@@ -1,11 +1,11 @@
 use super::*;
 
-pub async fn workspace_count(State(state): State<Arc<WorkspacesState>>) -> Html<String> {
+pub async fn workspace_count(state: WorkspaceScope) -> Html<String> {
     let Ok(mut conn) = state.pool.get() else {
         return Html("0".to_string());
     };
 
-    let branch_id = ui_get_bot_context(&state);
+    let branch_id = state.branch_id;
 
     let count: i64 = aiworkspaces::table
         .filter(aiworkspaces::branch_id.eq(branch_id))
@@ -17,7 +17,7 @@ pub async fn workspace_count(State(state): State<Arc<WorkspacesState>>) -> Html<
 }
 
 pub async fn workspace_detail(
-    State(state): State<Arc<WorkspacesState>>,
+    state: WorkspaceScope,
     Path(workspace_id): Path<Uuid>,
 ) -> Html<String> {
     let Ok(mut conn) = state.pool.get() else {
@@ -103,7 +103,7 @@ Settings
 }
 
 pub async fn ui_workspace_pages(
-    State(state): State<Arc<WorkspacesState>>,
+    state: WorkspaceScope,
     Path(workspace_id): Path<Uuid>,
     Query(query): Query<UiPageListQuery>,
 ) -> Html<String> {
@@ -130,6 +130,7 @@ pub async fn ui_workspace_pages(
             .unwrap_or_else(|_| Vec::new()),
     };
 
+    pages.retain(|page| page.properties.get("trashed") != Some(&serde_json::Value::Bool(true)));
     let filter = query.filter.as_deref().unwrap_or_default();
     if query.parent_id.is_none() && filter == "favorites" {
         pages
@@ -161,6 +162,7 @@ pub async fn ui_workspace_pages(
     for page in &pages {
         let child_count: i64 = aiworkspace_pages::table
             .filter(aiworkspace_pages::parent_id.eq(page.id))
+            .filter(aiworkspace_pages::workspace_id.eq(workspace_id))
             .count()
             .get_result(&mut conn)
             .unwrap_or(0);
@@ -168,23 +170,11 @@ pub async fn ui_workspace_pages(
         items.push_str(&render_page_item(page, child_count));
     }
 
-    if query.parent_id.is_some() || matches!(filter, "recent" | "favorites") {
-        Html(items)
-    } else {
-        Html(format!(
-            r##"<div class="workspace-pages-header">
-<h3>Pages</h3>
-<button class="btn btn-primary" hx-get="/api/ui/workspaces/{workspace_id}/pages/new" hx-target="#modal-content" hx-swap="innerHTML">
-New Page
-</button>
-</div>
-<div class="page-tree">{items}</div>"##
-        ))
-    }
+    Html(items)
 }
 
 pub async fn ui_workspace_members(
-    State(state): State<Arc<WorkspacesState>>,
+    state: WorkspaceScope,
     Path(workspace_id): Path<Uuid>,
 ) -> Html<String> {
     let Ok(mut conn) = state.pool.get() else {
@@ -257,7 +247,7 @@ Add Member
 }
 
 pub async fn page_detail(
-    State(state): State<Arc<WorkspacesState>>,
+    state: WorkspaceScope,
     Path(page_id): Path<Uuid>,
 ) -> Html<String> {
     let Ok(mut conn) = state.pool.get() else {

@@ -148,6 +148,12 @@
     input.multiple = true;
     input.onchange = function (e) {
       var files = Array.from(e.target.files || []);
+      appendMailFiles(files);
+    };
+    input.click();
+  }
+
+  function appendMailFiles(files) {
       var container = document.getElementById("compose-attachments");
       var pending = pendingAttachments();
       files.forEach(function (file) {
@@ -175,8 +181,6 @@
         chip.appendChild(remove);
         container.appendChild(chip);
       });
-    };
-    input.click();
   }
 
   function insertLink() {
@@ -255,26 +259,6 @@
         body.focus();
       }
     });
-  }
-
-  function saveDraft() {
-    prepareSubmit();
-    var form = document.getElementById("compose-form");
-    if (form) {
-      var formData = new FormData(form);
-      fetch("/api/email/draft", {
-        method: "POST",
-        body: formData,
-      })
-        .then(function () {
-          if (typeof window.showNotification === "function") {
-            window.showNotification("Draft saved", "success");
-          }
-        })
-        .catch(function (e) {
-          console.warn("Failed to save draft:", e);
-        });
-    }
   }
 
   function createNewTemplate() {

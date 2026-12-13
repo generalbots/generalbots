@@ -111,7 +111,7 @@
     return css.trim();
   }
 
-  function stripTag(tagText) {
+  function stripTag(tagText, draft) {
     var nameMatch = /^<\s*\/?\s*([a-z][\w:-]*)/i.exec(tagText);
     if (!nameMatch) return "";
     var tag = nameMatch[1].toLowerCase();
@@ -128,6 +128,8 @@
           return css ? attr + '="' + css.replace(/"/g, "&quot;") + '"' : "";
         }
         if (name.indexOf("on") === 0) return "";
+        // Authored hyperlinks are inert until clicked. Remote embeds remain blocked.
+        if (draft && tag === "a" && name === "href" && /^https?:\/\//i.test(value)) return all;
         if (URI_ATTRS[name] && isExternalUrl(value)) return "";
         return all;
       },
@@ -137,13 +139,13 @@
     return out;
   }
 
-  function stripRemote(input) {
+  function stripRemote(input, draft) {
     var out = String(input == null ? "" : input);
     out = out.replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, "");
     out = out.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, "");
     out = out.replace(/<!--[\s\S]*?-->/g, "");
     out = out.replace(/<\?([\s\S]*?)\?>/g, "");
-    return out.replace(/<(?:[^>"']|"[^"]*"|'[^']*')*>/g, stripTag);
+    return out.replace(/<(?:[^>"']|"[^"]*"|'[^']*')*>/g, function (tag) { return stripTag(tag, draft === true); });
   }
 
   function escapeText(input) {
@@ -246,6 +248,11 @@
     escapeText: escapeText,
     escapeJsAttr: escapeJsAttr,
     html: html,
+    draftHtml: function (input) {
+      // Do not save escaped markup if the shared sanitizer failed to load.
+      var clean = root.GBSanitize.html(stripRemote(input, true));
+      return stripRemote(clean, true);
+    },
     cleanElement: cleanElement,
     cleanFragment: cleanFragment,
     selfTest: selfTest,

@@ -1,5 +1,5 @@
 use axum::{
-    extract::{Path, Query, State},
+    extract::{Path, Query},
     http::StatusCode,
     response::{Html, IntoResponse},
     routing::{delete, get, post},
@@ -34,19 +34,7 @@ pub struct WorkspacesState {
 // Canonical definition lives in `botschema` (#1497).
 pub use botschema::bots;
 
-fn get_bot_context(state: &WorkspacesState) -> Uuid {
-    let Ok(mut conn) = state.pool.get() else {
-        return Uuid::nil();
-    };
-    let bid: Uuid = bots::table
-        .filter(bots::is_default_for_branch.eq(true))
-        .order(bots::created_at.asc())
-        .select(bots::branch_id)
-        .first(&mut conn)
-        .unwrap_or(Uuid::nil());
-    bid
-}
-
+pub use scope::WorkspaceScope;
 
 // #1370 — this crate root used to be a 4055-line file. It is split by
 // responsibility: models (DB rows), domain (API types), dto (converters and

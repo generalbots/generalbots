@@ -1,7 +1,7 @@
 use super::*;
 
 pub(crate) async fn create_page(
-    State(state): State<Arc<WorkspacesState>>,
+    state: WorkspaceScope,
     Path(workspace_id): Path<Uuid>,
     Json(req): Json<CreatePageRequest>,
 ) -> Result<Json<Page>, WorkspacesError> {
@@ -12,8 +12,18 @@ pub(crate) async fn create_page(
 
     let _: DbWorkspace = aiworkspaces::table
         .filter(aiworkspaces::id.eq(workspace_id))
+        .filter(aiworkspaces::branch_id.eq(state.branch_id))
         .first(&mut conn)
         .map_err(|_| WorkspacesError::WorkspaceNotFound)?;
+
+    if let Some(parent_id) = req.parent_id {
+        aiworkspace_pages::table
+            .filter(aiworkspace_pages::id.eq(parent_id))
+            .filter(aiworkspace_pages::workspace_id.eq(workspace_id))
+            .select(aiworkspace_pages::id)
+            .first::<Uuid>(&mut conn)
+            .map_err(|_| WorkspacesError::PageNotFound)?;
+    }
 
     let now = Utc::now();
     let user_id = Uuid::nil();
@@ -35,7 +45,7 @@ pub(crate) async fn create_page(
         icon_type: None,
         icon_value: None,
         cover_image: None,
-        content: serde_json::json!([]),
+        content: req.template.map(EditorStarter::blocks).unwrap_or_else(|| serde_json::json!([])),
         properties: serde_json::json!({}),
         is_template: false,
         template_id: None,
@@ -58,7 +68,7 @@ pub(crate) async fn create_page(
 }
 
 pub(crate) async fn get_page(
-    State(state): State<Arc<WorkspacesState>>,
+    state: WorkspaceScope,
     Path(page_id): Path<Uuid>,
 ) -> Result<Json<Page>, WorkspacesError> {
     let mut conn = state
@@ -73,6 +83,7 @@ pub(crate) async fn get_page(
 
     let children: Vec<Uuid> = aiworkspace_pages::table
         .filter(aiworkspace_pages::parent_id.eq(page_id))
+        .filter(aiworkspace_pages::workspace_id.eq(db_page.workspace_id))
         .select(aiworkspace_pages::id)
         .order(aiworkspace_pages::position.asc())
         .load(&mut conn)
@@ -83,7 +94,7 @@ pub(crate) async fn get_page(
 }
 
 pub(crate) async fn update_page(
-    State(state): State<Arc<WorkspacesState>>,
+    state: WorkspaceScope,
     Path(page_id): Path<Uuid>,
     Json(req): Json<UpdatePageRequest>,
 ) -> Result<Json<Page>, WorkspacesError> {
@@ -117,6 +128,7 @@ pub(crate) async fn update_page(
 
     let children: Vec<Uuid> = aiworkspace_pages::table
         .filter(aiworkspace_pages::parent_id.eq(page_id))
+        .filter(aiworkspace_pages::workspace_id.eq(db_page.workspace_id))
         .select(aiworkspace_pages::id)
         .order(aiworkspace_pages::position.asc())
         .load(&mut conn)
@@ -127,7 +139,7 @@ pub(crate) async fn update_page(
 }
 
 pub(crate) async fn delete_page(
-    State(state): State<Arc<WorkspacesState>>,
+    state: WorkspaceScope,
     Path(page_id): Path<Uuid>,
 ) -> Result<StatusCode, WorkspacesError> {
     let mut conn = state
@@ -147,7 +159,11 @@ pub(crate) async fn delete_page(
         log::warn!("failed to delete page versions: {e}");
     }
 
-    if let Err(e) = diesel::delete(aiworkspace_pages::table.filter(aiworkspace_pages::parent_id.eq(page_id)))
+    if let Err(e) = diesel::delete(aiworkspace_pages::table
+        .filter(aiworkspace_pages::parent_id.eq(page_id))
+        .filter(aiworkspace_pages::workspace_id.eq_any(
+            aiworkspaces::table.filter(aiworkspaces::branch_id.eq(state.branch_id)).select(aiworkspaces::id)
+        )))
         .execute(&mut conn)
     {
         log::warn!("failed to delete child pages: {e}");
@@ -165,7 +181,7 @@ pub(crate) async fn delete_page(
 }
 
 pub(crate) async fn add_member(
-    State(state): State<Arc<WorkspacesState>>,
+    state: WorkspaceScope,
     Path(workspace_id): Path<Uuid>,
     Json(req): Json<AddMemberRequest>,
 ) -> Result<StatusCode, WorkspacesError> {
@@ -204,7 +220,7 @@ pub(crate) async fn add_member(
 }
 
 pub(crate) async fn remove_member(
-    State(state): State<Arc<WorkspacesState>>,
+    state: WorkspaceScope,
     Path((workspace_id, user_id)): Path<(Uuid, Uuid)>,
 ) -> Result<StatusCode, WorkspacesError> {
     let mut conn = state
@@ -246,7 +262,7 @@ pub(crate) async fn remove_member(
 }
 
 pub(crate) async fn search_pages(
-    State(state): State<Arc<WorkspacesState>>,
+    state: WorkspaceScope,
     Path(workspace_id): Path<Uuid>,
     Query(params): Query<SearchQuery>,
 ) -> Result<Json<Vec<PageSearchResult>>, WorkspacesError> {
@@ -293,7 +309,7 @@ pub(crate) async fn search_pages(
 }
 
 pub(crate) async fn get_slash_commands_handler(
-    State(_state): State<Arc<WorkspacesState>>,
+    _state: WorkspaceScope,
 ) -> Json<Vec<SlashCommand>> {
     Json(vec![
         SlashCommand {

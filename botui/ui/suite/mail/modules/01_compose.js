@@ -8,6 +8,7 @@
 
   function openCompose() {
     var modal = document.getElementById("compose-modal");
+    if (modal && modal.open) return;
     if (modal && modal.showModal) {
       modal.showModal();
     }
@@ -25,10 +26,14 @@
     if (hiddenBody) hiddenBody.value = "";
     var visibleBody = document.getElementById("compose-body");
     if (visibleBody) visibleBody.innerHTML = "";
-    loadMailAccounts();
+    var form = document.getElementById("compose-form");
+    if (form && form.elements.bcc) form.elements.bcc.value = "";
+    if (window.GBMailDrafts && form) GBMailDrafts.start(form, modal);
+    else loadMailAccounts();
   }
 
-  function closeCompose() {
+  function closeCompose(sent) {
+    if (sent !== true && window.GBMailDrafts && !GBMailDrafts.allowClose()) return;
     var modal = document.getElementById("compose-modal");
     if (modal && modal.close) {
       modal.close();
@@ -346,7 +351,6 @@
     var suiteToken = mailSuiteToken();
 
     pendingAttachmentPayload()
-      .catch(function () { return []; })
       .then(function (attachments) {
         if (attachments.length) payload.attachments = attachments;
         return connectAccountOAuth(accountId, oauthToken);
@@ -387,7 +391,7 @@
         if (window.GBMailQueue && typeof window.GBMailQueue.refresh === "function") {
           window.GBMailQueue.refresh();
         }
-        closeCompose();
+        closeCompose(true);
         if (typeof refreshMailList === "function") refreshMailList();
       })
       .catch(function () { notifySendFailure(); });

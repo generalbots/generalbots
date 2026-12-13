@@ -80,6 +80,7 @@ pub struct UpdateWorkspaceRequest {
 
 #[derive(Debug, Deserialize)]
 pub struct CreatePageRequest {
+    pub template: Option<EditorStarter>,
     pub title: String,
     pub parent_id: Option<Uuid>,
 }
@@ -116,3 +117,25 @@ pub struct SearchQuery {
     pub q: Option<String>,
 }
 
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EditorStarter {
+    Meeting,
+    Project,
+}
+
+impl EditorStarter {
+    pub fn blocks(self) -> serde_json::Value {
+        let headings = match self {
+            Self::Meeting => ["Agenda", "Decisions", "Action items"],
+            Self::Project => ["Objective", "Milestones", "Risks"],
+        };
+        let mut blocks = Vec::new();
+        for heading in headings {
+            blocks.push(serde_json::json!({"type": "heading2", "content": heading}));
+            blocks.push(serde_json::json!({"type": "text", "content": ""}));
+        }
+        serde_json::Value::Array(blocks)
+    }
+}
