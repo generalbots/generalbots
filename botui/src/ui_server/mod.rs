@@ -66,6 +66,7 @@ pub use self::assets::{
 };
 pub use self::cloud::*;
 pub use self::constants::get_ui_root;
+pub use self::legacy_redirects::*;
 pub use self::login::{
     serve_login_cloud, serve_login_images, serve_login_index, serve_login_js, serve_login_signup,
     serve_login_suite,
@@ -439,29 +440,4 @@ pub fn configure_login_router() -> Router {
 #[path = "security_headers_tests.rs"]
 mod security_headers_tests;
 
-#[cfg(test)]
-mod compliance_redirect_tests {
-    use super::compliance_redirect_target;
-    use super::concierge_redirect_target;
 
-    /// #3517 — the retired app must send every legacy spelling to a real
-    /// surface, not to the desktop shell that would read `/compliance` as a
-    /// bot name.
-    #[test]
-    fn legacy_compliance_links_land_on_administration_settings() {
-        assert_eq!(
-            compliance_redirect_target(),
-            "/suite/settings/index.html?view=admin"
-        );
-    }
-
-    /// #3542 — the retired Concierge shortcut lands in Chat with the reviewed
-    /// planning control, never on the dead planner endpoint.
-    #[test]
-    fn legacy_concierge_links_land_on_chat_goal_planning() {
-        assert_eq!(
-            concierge_redirect_target(),
-            "/suite/desktop.html?app=chat&plan=goal"
-        );
-    }
-}

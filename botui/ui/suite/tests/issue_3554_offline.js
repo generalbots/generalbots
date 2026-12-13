@@ -75,6 +75,22 @@ test("lists keeps a successful zero and a nonzero server answer distinct", funct
     });
 });
 
+test("lists renders an unavailable preview without the sample label", function () {
+    var pair = listsSandbox({ ok: false, status: 503 }, false);
+    var ns = pair.ns;
+    ["gb-segment-source", "gb-segment-count-value", "gb-segment-suppressed",
+        "gb-segment-preview-rows", "gb-segment-preview-empty", "gb-segment-sample-note"].forEach(function (id) {
+        var node = pair.doc.createElement("div");
+        node.id = id;
+        pair.doc._ids[id] = node;
+    });
+    ns.renderPreview({ source: "unavailable", matched: null, suppressed: null, items: [] });
+    assert(ns.byId("gb-segment-source").textContent.indexOf("SAMPLE") < 0, "no sample label on unavailable");
+    assert(ns.byId("gb-segment-count-value").textContent === "—", "no invented total");
+    assert(ns.byId("gb-segment-sample-note").hidden === true, "sample note stays hidden");
+    assert(ns.byId("gb-segment-preview-empty").hidden === false, "the unavailable state explains itself");
+});
+
 function metrics() {
     var doc = makeDocument();
     var sandbox = makeSandbox(doc);

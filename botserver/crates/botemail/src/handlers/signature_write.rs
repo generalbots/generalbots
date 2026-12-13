@@ -209,6 +209,16 @@ pub async fn update_signature(
     } else {
         None
     };
+    let name = payload.name.as_ref().map(|value| value.trim().to_string());
+    if let Some(candidate) = name.as_ref() {
+        if candidate.is_empty() || candidate.chars().count() > 100 {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({ "success": false, "error": "A signature name of up to 100 characters is required." })),
+            )
+                .into_response();
+        }
+    }
     let mut conn = match state.pool.get() {
         Ok(conn) => conn,
         Err(error) => {
@@ -227,16 +237,6 @@ pub async fn update_signature(
         && !clear_other_defaults(&mut conn, user_id, Some(signature_id))
     {
         log::warn!("Signature {signature_id}: could not clear the previous default");
-    }
-    let name = payload.name.as_ref().map(|value| value.trim().to_string());
-    if let Some(candidate) = name.as_ref() {
-        if candidate.is_empty() || candidate.chars().count() > 100 {
-            return (
-                StatusCode::BAD_REQUEST,
-                Json(json!({ "success": false, "error": "A signature name of up to 100 characters is required." })),
-            )
-                .into_response();
-        }
     }
     let prepared_scope = prepared
         .as_ref()

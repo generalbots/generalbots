@@ -37,6 +37,7 @@ from pathlib import Path
 ROOT = Path(os.environ.get("GB_APP_SMOKE_ROOT") or Path(__file__).resolve().parents[1])
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from product_matrix import CORE_APPS, PRODUCT_FILES, parse_product  # noqa: E402
+from app_styles import StyleError, check_styles  # noqa: E402
 
 REGISTRY = ROOT / "botserver" / "src" / "apps" / "registry"
 UI = ROOT / "botui" / "ui"
@@ -231,7 +232,7 @@ def run_check(base: str | None) -> int:
                 check_fragment(base, app, path, manifest[app])
                 check_styles(app, path)
                 print(f"ok   {app:<16} {path}")
-            except SmokeError as error:
+            except (SmokeError, StyleError) as error:
                 errors.append(f"{app}: {error}")
     finally:
         if server is not None:

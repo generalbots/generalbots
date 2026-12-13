@@ -106,7 +106,9 @@ function renderSourceOptions() {
     const select = document.getElementById("mem-source-filter");
     if (!select) return;
     const sources = [...new Set(MemState.items.map(i => String(i.source || "")).filter(Boolean))].sort();
-    const current = MemState.sourceFilter;
+    const current = MemState.sourceFilter && sources.indexOf(MemState.sourceFilter) !== -1
+        ? MemState.sourceFilter : "";
+    if (current !== MemState.sourceFilter) MemState.sourceFilter = current;
     let html = '<option value="">' + memEsc(memT("memory-filter-all-sources", "All sources")) + "</option>";
     sources.forEach(function (source) {
         html += '<option value="' + memEsc(source) + '"' + (source === current ? " selected" : "") + ">" +

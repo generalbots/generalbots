@@ -127,6 +127,10 @@ function testDraftContract() {
     assert(drafts.includes("mail-draft-attachment-reattach"), "reopened attachment names ask to be reattached");
     assert(drafts.includes("window.openMailDraft = openServerDraft"), "the Drafts row opens the composer");
     assert(drafts.includes("row.account_id"), "a reopened draft keeps its mailbox");
+    assert(!drafts.includes("hasInvalid()"), "an invalid address never blocks saving a draft");
+    const compose = read("botui/ui/suite/mail/modules/01_compose.js");
+    assert(compose.includes("hasInvalid()") && compose.includes("compose-recipient-status"),
+        "Send refuses an invalid address and names it");
 
     const server = read("botui/ui/suite/mail/modules/02d_drafts_server.js");
     assert(server.includes("/api/email/draft/auto"), "Save Draft uses the upsert route");
