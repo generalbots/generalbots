@@ -157,7 +157,26 @@ pub async fn send_meeting_invites(
             )
                 .into_response()
         }
-        Err(error) => crate::conversation_errors::error_response(&error).into_response(),
+        Err(error) => {
+            // Meeting rooms created from the shell live in the in-memory
+            // meeting service, not the conversation store. Offer a real room
+            // link for them instead of the old fake "invites_sent" stub (#3351).
+            let live = crate::service::shared_meeting_service(&state)
+                .get_room(&room_id.to_string())
+                .await;
+            if live.is_some() {
+                return (
+                    StatusCode::OK,
+                    Json(serde_json::json!({
+                        "status": "invite_created",
+                        "link": format!("/meet?room={room_id}"),
+                        "recipients": payload.emails,
+                    })),
+                )
+                    .into_response();
+            }
+            crate::conversation_errors::error_response(&error).into_response()
+        }
     }
 }
 pub async fn meeting_websocket(
