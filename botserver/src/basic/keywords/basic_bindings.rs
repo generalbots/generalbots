@@ -128,14 +128,14 @@ pub const BINDINGS: &[(&str, Option<&str>)] = &[
 pub fn feature_enabled(feature: Option<&str>) -> bool {
     match feature {
         None => true,
-        Some("feature = "automation"") => cfg!(feature = "automation"),
-        Some("feature = "calendar"") => cfg!(feature = "calendar"),
-        Some("feature = "chat"") => cfg!(feature = "chat"),
-        Some("feature = "drive"") => cfg!(feature = "drive"),
-        Some("feature = "llm"") => cfg!(feature = "llm"),
-        Some("feature = "mail"") => cfg!(feature = "mail"),
-        Some("feature = "multimodal"") => cfg!(feature = "multimodal"),
-        Some("feature = "video"") => cfg!(feature = "video"),
+        Some(r#"feature = "automation""#) => cfg!(feature = "automation"),
+        Some(r#"feature = "calendar""#) => cfg!(feature = "calendar"),
+        Some(r#"feature = "chat""#) => cfg!(feature = "chat"),
+        Some(r#"feature = "drive""#) => cfg!(feature = "drive"),
+        Some(r#"feature = "llm""#) => cfg!(feature = "llm"),
+        Some(r#"feature = "mail""#) => cfg!(feature = "mail"),
+        Some(r#"feature = "multimodal""#) => cfg!(feature = "multimodal"),
+        Some(r#"feature = "video""#) => cfg!(feature = "video"),
         Some(_) => false,
     }
 }

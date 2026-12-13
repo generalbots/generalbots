@@ -47,13 +47,33 @@ Lists is a contact management and segmentation system within General Bots Suite.
 
 ### Import CSV
 
+The import is previewed before anything is written
+(`botui/ui/suite/lists/modules/07_membership.js`). The file is parsed in the
+browser and classified into rows ready to import, duplicates (repeated inside
+the file or already in the list) and invalid rows (no usable e-mail). Only the
+ready rows are posted; a failure is kept in a retryable list, and the summary
+reports the resulting unique member count returned by the API.
+
 | Feature | Description |
 |---------|-------------|
-| **Upload** | Drag-and-drop or file picker |
-| **Column Mapping** | Match CSV columns to fields |
-| **Validation** | Check data before import |
-| **Duplicate Handling** | Skip, update, or merge duplicates |
-| **Progress** | Real-time import progress |
+| **Upload** | File picker |
+| **Validation** | Invalid rows are listed separately, never imported |
+| **Duplicate Handling** | Duplicates are counted and skipped |
+| **Retry** | Failed rows can be retried without re-uploading the file |
+| **Result** | Imported, failed and unique member counts |
+
+### Membership editing
+
+`GET/POST /api/xrm/lists/:id/members` and
+`DELETE /api/xrm/lists/:id/members/:contact_id`
+(`botserver/crates/botmarketing/src/list_members.rs`) edit membership only: the
+contact row and its other lists are never modified by removing somebody from a
+list. The member panel offers a search field, status filter chips (all,
+subscribed, unsubscribed), a contact picker that marks contacts already in the
+list, bulk removal and an undo button that applies the inverse membership
+operation. Filters are kept per list for the session, and the panel's "Ask why"
+button hands the list reference, member count, selection count and rule summary
+to Chat as an editable draft — it never sends automatically.
 
 ### Export CSV
 

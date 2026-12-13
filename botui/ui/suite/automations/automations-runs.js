@@ -252,6 +252,7 @@
     var opts = options || {};
     if (!run) {
       STATE.run = null;
+      STATE.preview = false;
       STATE.runId = String(runId || "");
       var host = panel();
       if (host) {

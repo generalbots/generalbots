@@ -46,6 +46,8 @@ record with a name, channel, subject, body and optional AI prompt.
 | Browse | Templates tab, filtered by channel (All, Email, WhatsApp, Social, Bot, Notification) |
 | Search | Filter by template name or body text |
 | Variables | Insert `{{contact.name}}`, `{{contact.email}}`, `{{company}}`, … into the body |
+| Channel tabs | Switch the template channel without leaving the editor |
+| Live preview | Side-by-side rendered preview with synthetic values; unresolved `{{tokens}}` are highlighted before saving |
 | Duplicate | Copy a template and edit the copy |
 | Import / Export | Export the catalog as JSON; import posts each record back |
 | Use in campaign | Prefills the campaign editor with the template channel, subject and body |
@@ -55,6 +57,15 @@ The tab is addressable directly as `/campaigns?tab=templates`. A saved
 `/templates?template=<id>` link (optionally `mode=preview`) redirects to the same
 tab with the template open, and the `app://templates?template_id=<id>` deep link
 resolves there through the retired-app alias.
+
+The editor (`botui/ui/suite/templates/templates-editor.js` and
+`templates-editor-preview.js`) keeps channel tabs, inserts a variable chip at the
+current caret by click, Enter or drag, and renders a live preview beside the
+form. Variables resolve through the shared sample values in
+`templates-editor-preview.js`; a token that is not in that list is marked in the
+preview and counted as unresolved. The header shows the record's revision
+(`updated_at`) and an "Unsaved changes" marker; a saved campaign keeps the
+template id it was built from. A preview never sends a message.
 
 ### Lists
 

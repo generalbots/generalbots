@@ -294,7 +294,8 @@ async fn delete_connection(
     }
 
     let grant = load_vault_ref(&mut conn, connection_id, org, owner);
-    if let Some(row) = grant.as_deref() {
+    let had_grant = grant.as_deref().is_some_and(|row| !row.trim().is_empty());
+    if let Some(row) = grant.as_deref().filter(|row| !row.trim().is_empty()) {
         registry::delete_credentials(row).await;
     }
     // #3580 — clear the reference even when there was no grant, so a stale
@@ -313,7 +314,7 @@ async fn delete_connection(
 
     Ok(Json(serde_json::json!({
         "status": "disconnected", "id": connection_id, "items_purged": purged as i64,
-        "tokens_cleared": grant.is_some(),
+        "tokens_cleared": had_grant,
     })))
 }
 

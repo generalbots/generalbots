@@ -83,7 +83,7 @@ def rust_bindings(bindings: dict) -> str:
     ]
     expressions = sorted({expression for _, expression in entries if expression})
     for expression in expressions:
-        lines.append(f'        Some("{expression}") => cfg!({expression}),')
+        lines.append(f'        Some({_rust_str(expression)}) => cfg!({expression}),')
     lines += [
         "        Some(_) => false,",
         "    }",

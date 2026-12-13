@@ -200,7 +200,7 @@ const PosApp = {
         if (typeof panel.scrollIntoView === 'function') panel.scrollIntoView({ block: 'nearest' });
     },
 
-    filterProducts(q) {
+    filterProducts() {
         this.renderProducts();
     },
 
@@ -237,8 +237,19 @@ const PosApp = {
         const product = this.state.products.find(p => p.id === id);
         if (!item) return;
         item.qty += delta;
-        if (item.qty <= 0) { this.removeFromCart(id); return; }
+        if (item.qty <= 0) { this.state.cart = this.state.cart.filter(i => i.id !== id); this.renderCart(); return; }
         if (product && item.qty > (product.stock || 0)) item.qty = product.stock || 0;
+        this.renderCart();
+    },
+
+    setQty(id, value) {
+        const item = this.state.cart.find(i => i.id === id);
+        const product = this.state.products.find(p => p.id === id);
+        const qty = Math.floor(Number(value));
+        if (!item) return;
+        if (!Number.isFinite(qty) || qty <= 0) { this.state.cart = this.state.cart.filter(i => i.id !== id); this.renderCart(); return; }
+        item.qty = product ? Math.min(qty, product.stock || 0) : qty;
+        if (item.qty <= 0) { this.state.cart = this.state.cart.filter(i => i.id !== id); this.renderCart(); return; }
         this.renderCart();
     },
 
@@ -259,7 +270,7 @@ const PosApp = {
                     </div>
                     <div class="pos-cart-qty">
                         <button type="button" aria-label="${this.esc(this.t('pos-decrease', 'Decrease quantity'))}" onclick="PosApp.updateQty('${this.escAttr(i.id)}',-1)">-</button>
-                        <span>${i.qty}</span>
+                        <input class="pos-qty-input" type="number" min="0" step="1" inputmode="numeric" value="${i.qty}" aria-label="${this.escAttr(this.t('pos-qty-input', 'Quantity for {name}', { name: i.name }))}" onchange="PosApp.setQty('${this.escAttr(i.id)}',this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}">
                         <button type="button" aria-label="${this.esc(this.t('pos-increase', 'Increase quantity'))}" onclick="PosApp.updateQty('${this.escAttr(i.id)}',1)">+</button>
                     </div>
                     <span class="pos-cart-item-total">${this.fmt(this.lineCents(i.price, i.qty) / 100)}</span>

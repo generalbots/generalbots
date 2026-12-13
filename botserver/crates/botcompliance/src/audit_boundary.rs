@@ -182,8 +182,8 @@ mod data;
 mod validation;
 
 pub use data::REVIEW_TRIGGERS;
-pub use validation::BoundaryDefect;
 use data::{CLOUD, DESKTOP, OS};
+pub use validation::BoundaryDefect;
 
 /// The boundary for one edition.
 #[must_use]
@@ -204,7 +204,8 @@ pub fn all() -> Vec<&'static AuditBoundary> {
 /// Defects across every edition; empty means the table is complete.
 #[must_use]
 pub fn validate_all() -> Vec<BoundaryDefect> {
-    all().into_iter()
+    all()
+        .into_iter()
         .flat_map(|boundary| boundary.validate())
         .collect()
 }

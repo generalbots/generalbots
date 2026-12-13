@@ -80,11 +80,13 @@ function load() {
     set: function (value) {
       this._html = value;
       cards = [];
-      const re = /data-i="(\d+)" data-ts="(\d+)"/g;
+      const re = /data-key="([^"]*)" data-ts="(\d+)"/g;
       let m = re.exec(value);
+      let index = 0;
       while (m) {
         const fragment = value.slice(m.index, value.indexOf("</div>", m.index));
-        cards.push(makeCard(parseInt(m[1], 10), m[2], fragment));
+        cards.push(makeCard(index, m[2], fragment, m[1]));
+        index += 1;
         m = re.exec(value);
       }
     },

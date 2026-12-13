@@ -7,8 +7,8 @@ use uuid::Uuid;
 
 use super::conversation;
 use super::{
-    api_error, append_event, load_queue, queue_conn, self_agent, set_agent_load, ApiError,
-    QueueEntry, QueueRow, ResolveRequest, TranscriptRow, OPEN_STATUSES, PRIORITY_RANK,
+    api_error, append_event, load_queue, queue_conn, self_agent, self_agent_id, set_agent_load,
+    ApiError, QueueEntry, QueueRow, ResolveRequest, TranscriptRow, OPEN_STATUSES, PRIORITY_RANK,
     QUEUE_SELECT,
 };
 use crate::auth::require_actor;
@@ -39,10 +39,15 @@ pub async fn list_queue(
         .bind::<diesel::sql_types::Uuid, _>(actor.branch_id)
         .load(&mut conn)
         .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("load queue: {e}")))?;
+    let self_id = self_agent_id(&mut conn, &actor)?;
     let now = Utc::now();
     Ok(Json(
         rows.into_iter()
-            .map(|row| QueueEntry::from_row(row, now))
+            .map(|row| {
+                let mut entry = QueueEntry::from_row(row, now);
+                entry.owned_by_me = self_id.is_some() && entry.agent_id == self_id;
+                entry
+            })
             .collect(),
     ))
 }

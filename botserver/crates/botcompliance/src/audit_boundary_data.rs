@@ -2,9 +2,7 @@
 //!
 //! Split from `audit_boundary.rs` so each file stays under the 450-line limit.
 
-use super::{
-    responsibility, AuditBoundary, BoundaryStatus, Responsibility, ResponsibilityParty,
-};
+use super::{responsibility, AuditBoundary, BoundaryStatus, Responsibility, ResponsibilityParty};
 
 pub(super) const VERSION_SOURCE: &str =
     "Cargo.toml workspace version and the release MANIFEST.json";
@@ -232,4 +230,3 @@ pub(super) const OS: AuditBoundary = AuditBoundary {
     status: BoundaryStatus::InReview,
     claim: "The appliance edition records local security events for the device owner; it does not provide a hosted, centrally reviewed trail.",
 };
-

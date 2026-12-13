@@ -40,7 +40,9 @@
 .pos-cart-qty button{width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:var(--id-fill);border:1px solid var(--id-line);border-radius:var(--id-radius-sm);color:var(--id-ink);font-size:var(--id-text-sm);cursor:pointer;transition:background var(--id-dur-fast) var(--id-ease),border-color var(--id-dur-fast) var(--id-ease)}
 .pos-cart-qty button:hover{background:var(--id-surface-solid);border-color:var(--id-accent);color:var(--id-accent-text)}
 .pos-cart-qty button:disabled{opacity:var(--id-disabled-opacity);cursor:not-allowed}
-.pos-cart-qty span{width:32px;text-align:center;font-size:var(--id-text-xs);font-weight:500}
+.pos-cart-qty input{width:52px;height:44px;text-align:center;background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-sm);color:var(--id-ink);font-size:var(--id-text-xs);font-weight:500;outline:none;-moz-appearance:textfield}
+.pos-cart-qty input:focus{border-color:var(--id-accent);box-shadow:0 0 0 3px var(--id-accent-soft)}
+.pos-cart-qty input::-webkit-outer-spin-button,.pos-cart-qty input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .pos-cart-item-total{font-size:var(--id-text-xs);font-weight:600;color:var(--id-ink);white-space:nowrap}
 .pos-cart-item-remove{background:none;border:none;color:var(--id-muted);cursor:pointer;padding:2px;font-size:var(--id-text-md);line-height:1;transition:color var(--id-dur-fast) var(--id-ease)}
 .pos-cart-item-remove:hover{color:var(--id-danger-text)}

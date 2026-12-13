@@ -15,7 +15,7 @@ use axum::{
 use base64::Engine;
 use botcore::WorkClass;
 use botdrive::document_import::{
-    DocumentImportKind, DriveReadError, ImportGuard, cleanup_partial_write, read_object_bounded,
+    DocumentImportKind, ImportGuard, cleanup_partial_write,
 };
 use botsecurity_core::upload_hostile::{macro_strip, password as password_guard};
 use botsecurity_core::upload_policy::{self, UploadClass};
@@ -253,31 +253,30 @@ pub async fn handle_import_sheet(
             )
         })?;
         let bucket = crate::tenant_access::SHEET_BUCKET;
-        // #3576 — cap the Drive object from its metadata before buffering it.
-        let file_bytes = match read_object_bounded(
-            drive.as_ref(),
-            bucket,
-            &path,
-            guard.max_bytes(),
-        )
-        .await
-        {
-            Ok(bytes) => bytes,
-            Err(DriveReadError::Refused(error)) => {
+        // #3576 — check the Drive object size before buffering the body.
+        if let Ok(Some(size)) = drive.get_object_metadata(bucket, &path).await {
+            if let Err(error) = guard.check_bytes(size) {
                 log::warn!(
                     "sheet import: import gate refused {bucket}/{path}: {}",
                     error.code()
                 );
                 return Err((error.status_code(), Json(error.json_body())));
             }
-            Err(DriveReadError::Drive(e)) => {
-                log::warn!("sheet import: drive read of {bucket}/{path} failed: {e}");
-                return Err((
-                    StatusCode::NOT_FOUND,
-                    Json(serde_json::json!({ "error": "Failed to read import file" })),
-                ));
-            }
-        };
+        }
+        let file_bytes = drive.get_object(bucket, &path).await.map_err(|e| {
+            log::warn!("sheet import: drive read of {bucket}/{path} failed: {e}");
+            (
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({ "error": "Failed to read import file" })),
+            )
+        })?;
+        if let Err(error) = guard.check_bytes(file_bytes.len() as u64) {
+            log::warn!(
+                "sheet import: import gate refused {bucket}/{path} after read: {}",
+                error.code()
+            );
+            return Err((error.status_code(), Json(error.json_body())));
+        }
         let name = std::path::Path::new(&path)
             .file_name()
             .and_then(|n| n.to_str())
@@ -323,6 +322,12 @@ pub async fn handle_import_sheet(
         })?;
         (bytes, filename, content_type)
     };
+
+    // #3576 — the same byte gate covers the multipart and the Drive paths.
+    if let Err(error) = guard.check_bytes(bytes.len() as u64) {
+        log::warn!("botsheet::import: import gate refused: {}", error.code());
+        return Err((error.status_code(), Json(error.json_body())));
+    }
 
     // #2530 — admit before macro stripping, validation and the parser; the
     // permit is held through the whole import and released by RAII.
@@ -403,9 +408,28 @@ pub async fn handle_import_sheet(
 
     sheet.owner_id = user_id.clone();
 
+    // #3576 — fail closed before persisting when the parse overran its budget.
+    if let Err(error) = guard.check_time() {
+        log::warn!(
+            "botsheet::import: time budget refused after {} ms: {}",
+            guard.elapsed_ms(),
+            error.code()
+        );
+        return Err((error.status_code(), Json(error.json_body())));
+    }
+
     match save_sheet_to_drive(&state, &user_id, &sheet).await {
         Ok(outcome) => crate::handlers::save_report::log_write_back(&sheet.id, &outcome),
         Err(e) => {
+            // #3576 — a failed save must not leave a half-written workbook.
+            if let Some(drive) = state.drive.as_ref() {
+                let base = crate::state::get_user_sheets_path(&user_id);
+                let keys = [
+                    format!("{}/{}.json", base, sheet.id),
+                    format!("{}/{}.meta.json", base, sheet.id),
+                ];
+                cleanup_partial_write(drive.as_ref(), "gbo", &keys).await;
+            }
             return Err((
                 StatusCode::INTERNAL_SERVER_ERROR,
                 Json(

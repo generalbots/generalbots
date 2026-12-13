@@ -12,6 +12,7 @@ pub mod revision;
 pub mod signing;
 pub mod store;
 pub mod types;
+mod review_api;
 mod revision_api;
 
 pub use engine::content_hash;

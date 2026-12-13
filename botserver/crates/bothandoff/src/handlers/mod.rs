@@ -336,6 +336,8 @@ impl QueueEntry {
             status: row.status,
             agent_id: row.agent_id,
             agent_name: row.agent_name,
+            agent_status: row.agent_status,
+            owned_by_me: false,
             topic: row.topic,
             reason: row.reason,
             waiting_since: row.waiting_since,
@@ -356,6 +358,49 @@ pub struct ResolveRequest {
     pub notes: Option<String>,
     #[serde(default)]
     pub rating: Option<i32>,
+}
+
+/// The handoff audit trail (claim/transfer/reply/resolve). The conversation
+/// timeline and the transcript detail share this projection so a transfer keeps
+/// its place after a reload instead of only living in the open tab.
+pub(crate) fn events_for(
+    conn: &mut diesel::PgConnection,
+    handoff_id: Option<Uuid>,
+    branch: Uuid,
+) -> Result<serde_json::Value, ApiError> {
+    let Some(handoff_id) = handoff_id else {
+        return Ok(serde_json::json!([]));
+    };
+    #[derive(QueryableByName)]
+    struct Row {
+        #[diesel(sql_type = SqlUuid)]
+        id: Uuid,
+        #[diesel(sql_type = Text)]
+        kind: String,
+        #[diesel(sql_type = Jsonb)]
+        payload: serde_json::Value,
+        #[diesel(sql_type = Timestamptz)]
+        created_at: DateTime<Utc>,
+    }
+    let rows: Vec<Row> = diesel::sql_query(
+        "SELECT e.id, e.kind, e.payload, e.created_at FROM handoff_events e \
+         JOIN handoff_queue q ON q.id = e.handoff_id \
+         WHERE e.handoff_id = $1 AND q.branch_id = $2 \
+         ORDER BY e.created_at ASC LIMIT 200",
+    )
+    .bind::<SqlUuid, _>(handoff_id)
+    .bind::<SqlUuid, _>(branch)
+    .load(conn)
+    .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("load events: {e}")))?;
+    Ok(serde_json::json!(rows
+        .into_iter()
+        .map(|row| serde_json::json!({
+            "id": row.id,
+            "kind": row.kind,
+            "payload": row.payload,
+            "created_at": row.created_at,
+        }))
+        .collect::<Vec<_>>()))
 }
 
 /// Serializes a transcript row for the console and the resolve response.

@@ -1,0 +1,98 @@
+"use strict";
+
+// #3520 — genre station selection and transport wiring. Arrow keys only
+// highlight a station; Enter/click explicitly tunes it. Volume has buttons so
+// a touch user never has to drag the slider.
+(function (window) {
+  if (window.GBJukeboxStation) return;
+
+  function create(deps) {
+    var state = deps.state;
+    var menu = deps.genreMenu;
+    var trigger = deps.genreTrigger;
+
+    function options() {
+      return Array.prototype.slice.call(menu.querySelectorAll("[data-genre]"));
+    }
+
+    function optionFrom(event) {
+      var option = event.target.closest("[data-genre]");
+      return option && menu.contains(option) ? option : null;
+    }
+
+    function selectOption(option) {
+      if (option) deps.activateGenre(option.dataset.genre);
+    }
+
+    function handleClick(event) {
+      var option = optionFrom(event);
+      if (!option) return;
+      event.preventDefault();
+      selectOption(option);
+    }
+
+    function handleHover(event) {
+      var option = optionFrom(event);
+      if (option && option.dataset.genre !== state.highlighted) {
+        deps.highlightGenre(option.dataset.genre);
+      }
+    }
+
+    function handleKey(event) {
+      var list = options();
+      var index = list.indexOf(document.activeElement);
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        var next = event.key === "ArrowDown" ? index + 1 : index - 1;
+        if (next < 0) next = list.length - 1;
+        if (next >= list.length) next = 0;
+        list[next].focus();
+        deps.highlightGenre(list[next].dataset.genre);
+        return;
+      }
+      if (event.key === "Enter" || event.key === " ") {
+        var chosen = document.activeElement.closest("[data-genre]");
+        if (!chosen) return;
+        event.preventDefault();
+        selectOption(chosen);
+        return;
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        deps.closeGenreMenu(true);
+      }
+    }
+
+    trigger.addEventListener("click", deps.toggleGenreMenu);
+    trigger.addEventListener("keydown", function (event) {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        deps.toggleGenreMenu();
+      }
+    });
+    menu.addEventListener("click", handleClick);
+    menu.addEventListener("mousemove", handleHover);
+    menu.addEventListener("keydown", handleKey);
+    deps.root.addEventListener("click", function (event) {
+      if (!event.target.closest("#jukeboxGenre")) deps.closeGenreMenu(false);
+    });
+
+    deps.playButton.addEventListener("click", deps.togglePlayback);
+    deps.stopButton.addEventListener("click", deps.stopStation);
+    deps.retryButton.addEventListener("click", deps.retryStation);
+    deps.tuneButton.addEventListener("click", function () {
+      deps.activateGenre(state.highlighted);
+    });
+    deps.volumeDown.addEventListener("click", function () {
+      deps.applyVolume(Number(deps.volumeInput.value) - 10, true);
+    });
+    deps.volumeUp.addEventListener("click", function () {
+      deps.applyVolume(Number(deps.volumeInput.value) + 10, true);
+    });
+    deps.volumeInput.addEventListener("input", function () {
+      deps.applyVolume(deps.volumeInput.value, true);
+    });
+  }
+
+  window.GBJukeboxStation = { create: create };
+})(window);

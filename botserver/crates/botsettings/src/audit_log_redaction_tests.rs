@@ -55,7 +55,11 @@ fn a_jwt_and_a_bare_api_key_are_redacted_without_a_label() {
 
 #[test]
 fn short_well_known_tokens_are_redacted_without_a_label() {
-    for token in ["AKIAIOSFODNN7EXAMPLE", "sk-live1234567890", "gb_session_token"] {
+    for token in [
+        "AKIAIOSFODNN7EXAMPLE",
+        "sk-live1234567890",
+        "gb_session_token",
+    ] {
         let redacted = redact_details(&format!("linked {token} to the account"));
         assert!(!redacted.contains(token), "{token} survived in {redacted}");
     }

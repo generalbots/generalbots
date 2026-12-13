@@ -544,6 +544,8 @@
 </div>
 
 <div id="calendar-toast" class="calendar-toast hidden" role="status" aria-live="polite"></div>
+<!-- #3510 — live clash preview while a chip or range is dragged. -->
+<div id="calendar-conflict-preview" class="calendar-conflict-preview hidden" role="status" aria-live="polite" aria-atomic="true"></div>
 <div id="calendar-a11y-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
 
 <div class="gb-state gb-state-loading" role="status" aria-live="polite"><span class="gb-state-msg" data-i18n="calendar-loading">Loading calendar…</span></div>
@@ -560,7 +562,10 @@
 <script src="/suite/calendar/modules/07_ical.js?v=1"></script>
 <script src="/suite/calendar/modules/08_attendee_contacts.js?v=1"></script>
 <script src="/suite/calendar/modules/09_event_email.js?v=1"></script>
-<script src="/suite/calendar/modules/calendar-direct.js?v=2"></script>
+<script src="/suite/calendar/modules/calendar-direct.js?v=3"></script>
+<script src="/suite/calendar/modules/09_conflict_preview.js?v=1"></script>
+<script src="/suite/calendar/modules/09_free_slots.js?v=1"></script>
+<script src="/suite/calendar/modules/10_calendar_persist.js?v=1"></script>
 <script src="/suite/calendar/modules/calendar-invite-prompt.js?v=1"></script>
 <link rel="stylesheet" href="/suite/links/links.css?v=1" />
 <link rel="stylesheet" href="/suite/goals/goal-picker.css?v=1" />

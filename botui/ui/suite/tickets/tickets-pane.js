@@ -57,13 +57,13 @@
     strip.className = "ticket-pane-context";
     strip.setAttribute("role", "group");
     strip.innerHTML =
-      '<span class="ticket-context-item"><span data-i18n="tickets-context-priority">Priority</span>: <strong>' +
+      '<span class="ticket-context-item">' + esc(t("tickets-context-priority", "Priority")) + ": <strong>" +
         esc(priority || t("tickets-context-none", "Not set")) + "</strong></span>" +
-      '<span class="ticket-context-item"><span data-i18n="tickets-context-owner">Owner</span>: <strong>' +
+      '<span class="ticket-context-item">' + esc(t("tickets-context-owner", "Owner")) + ": <strong>" +
         esc(ownerLabel(owner)) + "</strong></span>" +
-      '<span class="ticket-context-item"><span data-i18n="tickets-context-due">Next due</span>: <strong>' +
+      '<span class="ticket-context-item">' + esc(t("tickets-context-due", "Next due")) + ": <strong>" +
         esc(fmtDate(due)) + "</strong></span>" +
-      '<span class="ticket-context-item"><span data-i18n="tickets-context-state">State</span>: <strong>' +
+      '<span class="ticket-context-item">' + esc(t("tickets-context-state", "State")) + ": <strong>" +
         esc(status || t("tickets-context-none", "Not set")) + "</strong></span>" +
       '<button type="button" class="btn btn-sm ticket-handoff" id="ticketHandoff">' +
         esc(t("tickets-summarize-handoff", "Summarize this case for handoff")) + "</button>";

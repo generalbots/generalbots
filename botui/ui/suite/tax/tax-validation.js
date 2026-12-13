@@ -193,30 +193,36 @@
 
   function restore(tab, data) {
     if (!data) return;
-    Object.keys(data).forEach(function (id) {
-      if (id === "__products") return;
+    var ids = (DRAFT_FIELDS[tab] || []).slice();
+    var panel = document.getElementById("panel-" + tab);
+    if (panel) {
+      panel.querySelectorAll("input, textarea, select").forEach(function (field) {
+        if (field.id) ids.push(field.id);
+      });
+    }
+    ids.forEach(function (id) {
+      if (!Object.prototype.hasOwnProperty.call(data, id)) return;
       var field = document.getElementById(id);
       if (field) field.value = data[id];
     });
-    if (Array.isArray(data.__products)) {
-      var container = document.getElementById("nfeProdutos");
-      if (!container) return;
-      while (container.children.length > data.__products.length) container.removeChild(container.lastChild);
-      data.__products.forEach(function (pair, index) {
-        var row = container.children[index];
-        if (!row) {
-          row = document.createElement("div");
-          row.className = "form-row";
-          row.style.marginBottom = "8px";
-          row.innerHTML = '<input type="text" class="produto-desc"><input type="number" class="produto-valor">';
-          container.appendChild(row);
-        }
-        var desc = row.querySelector(".produto-desc");
-        var value = row.querySelector(".produto-valor");
-        if (desc) desc.value = pair[0] || "";
-        if (value) value.value = pair[1] || "";
-      });
-    }
+    if (tab !== "nfe" || !Array.isArray(data.__products)) return;
+    var container = document.getElementById("nfeProdutos");
+    if (!container) return;
+    while (container.children.length > data.__products.length) container.removeChild(container.lastChild);
+    data.__products.forEach(function (pair, index) {
+      var row = container.children[index];
+      if (!row) {
+        row = document.createElement("div");
+        row.className = "form-row";
+        row.style.marginBottom = "8px";
+        row.innerHTML = '<input type="text" class="produto-desc"><input type="number" class="produto-valor">';
+        container.appendChild(row);
+      }
+      var desc = row.querySelector(".produto-desc");
+      var value = row.querySelector(".produto-valor");
+      if (desc) desc.value = pair[0] || "";
+      if (value) value.value = pair[1] || "";
+    });
   }
 
   function activate(tab, onChange) {

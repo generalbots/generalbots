@@ -22,10 +22,11 @@ fn encode_record(record: models::ConnectionRecord) -> Result<Value, IntegrationE
 
 /// POST /api/bots/:bot_id/integration-connections/:connection_id/test
 ///
-/// Placeholder-safe connectivity probe for slice 1: credentials are loaded
-/// strictly from Vault and the stored configuration shape is validated. No
-/// outbound network call is performed; the recorded outcome is always
-/// `unverified` until a later slice introduces real probes.
+/// Credential-envelope test: credentials are loaded strictly from Vault and the
+/// stored configuration shape is validated. No outbound network call is
+/// performed, so a passing result is recorded as `ready` — never as a verified
+/// import. Provider access is proven by the first sync preview (#3523); the
+/// setup pane keeps those two claims separate.
 pub async fn test_connection(
     State(state): State<Arc<IntegrationState>>,
     user: AuthenticatedUser,
@@ -44,7 +45,7 @@ pub async fn test_connection(
         Err(error @ IntegrationError::VaultUnavailable) => {
             let mut conn = state.pool.get()?;
             if let Err(mark_error) =
-                repo::mark_tested(&mut conn, &scope, connection_uuid, "unverified")
+                repo::mark_tested(&mut conn, &scope, connection_uuid, "unavailable")
             {
                 log::error!("failed to mark test outcome for {connection_uuid}: {mark_error:?}");
             }
@@ -72,7 +73,7 @@ pub async fn test_connection(
                 && row.configuration.is_object();
             let mut conn = state.pool.get()?;
             if let Err(mark_error) =
-                repo::mark_tested(&mut conn, &scope, connection_uuid, "unverified")
+                repo::mark_tested(&mut conn, &scope, connection_uuid, "ready")
             {
                 log::error!("failed to mark test outcome for {connection_uuid}: {mark_error:?}");
             }
@@ -87,14 +88,14 @@ pub async fn test_connection(
                     &serde_json::json!({
                         "provider": row.provider_slug,
                         "display_name": row.display_name,
-                        "test_status": "unverified",
-                        "outcome_detail": "shape validated; no outbound probe in this slice"
+                        "test_status": "ready",
+                        "outcome_detail": "credential envelope validated; the first sync proves provider access"
                     }),
                 );
                 Ok(Json(serde_json::json!({
                     "id": connection_uuid.to_string(),
-                    "outcome": "unverified",
-                    "detail": "credentials present and configuration shape valid; connectivity probing is not performed in this slice",
+                    "outcome": "ready",
+                    "detail": "credentials present and configuration shape valid; the first sync verifies provider access",
                 })))
             } else {
                 record_outcome(

@@ -70,6 +70,13 @@
             if (!buffer) return typeof originalSave === "function" ? originalSave.apply(this, arguments) : undefined;
             return saveBuffer(buffer, false);
         };
+        document.addEventListener("keydown", function (event) {
+            if (!(event.ctrlKey || event.metaKey) || String(event.key).toLowerCase() !== "s") return;
+            var path = E.activePath();
+            if (!path || !E.buffers[path]) return;
+            event.preventDefault();
+            saveBuffer(E.buffers[path], false);
+        });
     }
 
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);

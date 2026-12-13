@@ -9,6 +9,7 @@ use crate::handlers_connections;
 use crate::handlers_context;
 use crate::handlers_lifecycle;
 use crate::handlers_mentions;
+use crate::handlers_setup;
 use crate::state::IntegrationState;
 
 /// Canonical tenant-scoped integration connection control plane (#939).
@@ -47,6 +48,10 @@ pub fn configure_connection_routes() -> Router<Arc<IntegrationState>> {
         .route(
             "/api/bots/:bot_id/integration-connections/:connection_id/events",
             get(handlers_lifecycle::list_events),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/setup",
+            get(handlers_setup::status).post(handlers_setup::review_permissions),
         )
         .route(
             "/api/bots/:bot_id/integration-actions/invoke",

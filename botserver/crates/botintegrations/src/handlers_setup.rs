@@ -103,6 +103,7 @@ pub async fn review_permissions(
     let provider = {
         let mut conn = state.pool.get()?;
         let row = repo::get(&mut conn, &scope, connection_uuid)?.ok_or(IntegrationError::NotFound)?;
+        let provider = row.provider_slug.clone();
         record_outcome(
             &mut conn,
             &scope,
@@ -111,11 +112,11 @@ pub async fn review_permissions(
             "ok",
             "low",
             &serde_json::json!({
-                "provider": row.provider_slug,
+                "provider": &provider,
                 "scope_count": row.granted_scopes.as_array().map(Vec::len).unwrap_or(0),
             }),
         );
-        row.provider_slug
+        provider
     };
     log::info!(
         "setup: permissions reviewed for connection {connection_uuid} ({provider}) by {}",

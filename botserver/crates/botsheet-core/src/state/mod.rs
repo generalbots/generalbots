@@ -101,6 +101,17 @@ pub trait DriveOps: Send + Sync {
 
     async fn get_object(&self, bucket: &str, key: &str) -> Result<Vec<u8>, String>;
 
+    /// #3576 — optional object size, so an importer can refuse an oversized
+    /// file before buffering it. Backends that cannot report a size return
+    /// `None` and the caller checks the length after the read instead.
+    async fn get_object_metadata(
+        &self,
+        _bucket: &str,
+        _key: &str,
+    ) -> Result<Option<u64>, String> {
+        Ok(None)
+    }
+
     async fn list_objects(&self, bucket: &str, prefix: &str) -> Result<Vec<String>, String>;
 
     async fn delete_object(&self, bucket: &str, key: &str) -> Result<(), String>;

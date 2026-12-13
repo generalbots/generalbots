@@ -58,12 +58,14 @@
       if (!target) {
         A.state.selectedId = null;
         A.state.record = null;
+        A.forgetSelection();
         A.render.renderAll();
         return null;
       }
       return api.getApproval(target).then(function (detail) {
         A.state.selectedId = target;
         A.state.record = detail.approval;
+        A.rememberSelection(target);
         A.render.renderAll();
         announce(detail.approval);
         if (A.revision) A.revision.load(detail.approval);
@@ -102,6 +104,7 @@
       return api.getApproval(id).then(function (payload) {
         A.state.selectedId = id;
         A.state.record = payload.approval;
+        A.rememberSelection(id);
         A.render.renderAll();
         announce(payload.approval);
         if (A.revision) A.revision.load(payload.approval);
@@ -241,12 +244,14 @@
       return Promise.resolve(null);
     }
     if (!lock(button)) return Promise.resolve(null);
+    var observed = kind === "approve" && A.revision && A.revision.observedHash
+      ? A.revision.observedHash() : "";
     return api.decide(record.id, {
       actor: value("apprActor"),
       decision: kind,
       reason: value("apprReason"),
       comment: value("apprComment"),
-      version_hash: value("apprHash")
+      version_hash: observed || value("apprHash")
     }).then(function () {
       unlock();
       A.setStatus(t("approvals-status-decision-ok"));

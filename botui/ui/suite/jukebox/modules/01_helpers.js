@@ -6,6 +6,18 @@
   if (window.GBJukeboxHelpers) return;
 
   var VOLUME_KEY = "gb_jukebox_volume_v1";
+  var GENRES = {
+    ambient: { label: "Ambient", prompt: "spacious ambient soundscape, evolving analog pads, soft piano fragments, subtle field textures, slow meditative movement" },
+    lofi: { label: "Lo-fi Hip Hop", prompt: "dusty lo-fi hip hop beat, warm vinyl texture, mellow Rhodes chords, relaxed drums, gentle bass groove" },
+    jazz: { label: "Jazz", prompt: "intimate modern jazz quartet, expressive piano, upright bass, brushed drums, lyrical saxophone improvisation" },
+    classical: { label: "Classical", prompt: "contemporary classical chamber ensemble, expressive strings and piano, elegant development, natural concert hall acoustics" },
+    electronic: { label: "Electronic", prompt: "modern electronic groove, crisp programmed drums, layered synthesizers, deep bass, evolving melodic hooks" },
+    synthwave: { label: "Synthwave", prompt: "retro synthwave drive, analog arpeggios, gated drums, neon bass line, cinematic 1980s atmosphere" },
+    bossa: { label: "Brazilian Bossa", prompt: "Brazilian bossa nova ensemble, nylon guitar, subtle percussion, acoustic bass, warm Rhodes, relaxed sophisticated harmony" },
+    cinematic: { label: "Cinematic", prompt: "cinematic orchestral score, patient strings, restrained percussion, atmospheric synth layers, broad emotional final lift" },
+    acoustic: { label: "Acoustic", prompt: "warm acoustic guitar composition, fingerpicked patterns, gentle piano, light hand percussion, organic intimate recording" },
+    chillhouse: { label: "Chill House", prompt: "sunset chill house, soft four-on-the-floor groove, rounded bass, airy synth chords, understated melodic lead" }
+  };
 
   function resizeHostWindow(root) {
     var host = root.closest(".window-element-glass");
@@ -112,7 +124,72 @@
     };
   }
 
+  // Real metadata from the ACE-Step job, when the engine reports it.
+  function trackMeta(track) {
+    if (!track) return null;
+    var parts = [];
+    if (Number.isFinite(track.duration) && track.duration > 0) parts.push(formatTime(track.duration));
+    if (Number.isFinite(track.bpm) && track.bpm > 0) parts.push(track.bpm + " BPM");
+    if (track.key_scale) parts.push(String(track.key_scale));
+    if (track.time_signature) parts.push(String(track.time_signature) + "/4");
+    return parts.length ? { parts: parts, line: parts.join(" · ") } : null;
+  }
+
+  function trackFromResult(track, pending) {
+    return {
+      path: track.audio_path,
+      title: String(track.title || (pending && pending.title) || ""),
+      genre: pending.genre,
+      meta: trackMeta(track)
+    };
+  }
+
+  function trackDetail(track) {
+    return track && track.meta ? track.meta.line : "";
+  }
+
+  function queueMarkup(entries) {
+    return entries.slice(0, 7).map(function (entry, index) {
+      var number = String(index + 1).padStart(2, "0");
+      var detail = entry.status + (entry.detail ? " · " + entry.detail : "");
+      return '<li data-number="' + number + '" class="' +
+        (entry.current ? "current " : "") + (entry.pending ? "pending" : "") + '">' +
+        '<i class="jukebox-vinyl" aria-hidden="true"><b>' + number + "</b></i>" +
+        '<strong title="' + escapeHtml(entry.title) + '">' + escapeHtml(entry.title) + "</strong>" +
+        '<span title="' + escapeHtml(detail) + '">' + escapeHtml(detail) + "</span></li>";
+    }).join("");
+  }
+
+  function nowPlayingText(current, playing, stopped, t) {
+    if (!current) return t("jukebox-now-playing-none", "NOT PLAYING");
+    var prefix = playing
+      ? t("jukebox-now-playing", "NOW PLAYING")
+      : stopped ? t("jukebox-stopped", "STOPPED") : t("jukebox-paused", "PAUSED");
+    return prefix + ": " + current.title;
+  }
+
+  function genreOptions() {
+    return Object.keys(GENRES).map(function (key) { return GENRES[key].label; }).join(", ");
+  }
+
+  function chatContext(station, options, t) {
+    return t("jukebox-chat-context",
+      "Selected station: {station}. Supported stations: {stations}.",
+      { station: station, stations: options });
+  }
+
+  function previewText(station, playing, active, t) {
+    return playing
+      ? t("jukebox-preview-differs",
+        "Preview: {station}. {playing} keeps playing until you tune.",
+        { station: station, playing: active })
+      : t("jukebox-preview-ready",
+        "Preview: {station}. Press play to start this station.",
+        { station: station });
+  }
+
   window.GBJukeboxHelpers = {
+    GENRES: GENRES,
     resizeHostWindow: resizeHostWindow,
     loadVolume: loadVolume,
     saveVolume: saveVolume,
@@ -122,6 +199,14 @@
     formatTime: formatTime,
     buildPayload: buildPayload,
     loadGenre: loadGenre,
-    saveGenre: saveGenre
+    saveGenre: saveGenre,
+    trackMeta: trackMeta,
+    trackFromResult: trackFromResult,
+    trackDetail: trackDetail,
+    queueMarkup: queueMarkup,
+    nowPlayingText: nowPlayingText,
+    genreOptions: genreOptions,
+    chatContext: chatContext,
+    previewText: previewText
   };
 })(window);

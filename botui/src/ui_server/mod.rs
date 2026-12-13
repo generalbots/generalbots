@@ -160,6 +160,18 @@ async fn legacy_crm_redirect() -> Redirect {
     Redirect::permanent("/suite/xrm/xrm.html")
 }
 
+/// #3517 — the standalone Compliance app was retired. Old `/compliance` and
+/// `/suite/compliance` links land on administrator Settings, where the audit
+/// log that survived the removal is readable, instead of booting a removed app
+/// id (which resolved the path as a bot name and bounced to login).
+pub fn compliance_redirect_target() -> &'static str {
+    "/suite/settings/index.html?view=admin"
+}
+
+async fn legacy_compliance_redirect() -> Redirect {
+    Redirect::permanent(compliance_redirect_target())
+}
+
 fn add_static_routes(router: Router<AppState>, _suite_path: &Path) -> Router<AppState> {
     #[cfg(feature = "embed-ui")]
     {
@@ -316,6 +328,15 @@ pub fn configure_router() -> Router {
     router = router
         .route("/crm", get(legacy_crm_redirect))
         .route("/crm/*path", get(legacy_crm_redirect));
+
+    // #3517 — the retired Compliance app used both the host root and the
+    // `/suite/` spelling. Redirect before the desktop shell treats the segment
+    // as a bot name.
+    router = router
+        .route("/compliance", get(legacy_compliance_redirect))
+        .route("/compliance/*path", get(legacy_compliance_redirect))
+        .route("/suite/compliance", get(legacy_compliance_redirect))
+        .route("/suite/compliance/*path", get(legacy_compliance_redirect));
 
     router = add_static_routes(router, &suite_path);
 

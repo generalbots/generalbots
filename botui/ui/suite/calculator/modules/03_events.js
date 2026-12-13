@@ -225,18 +225,24 @@
       if (!item) return;
       var index = parseInt(item.getAttribute("data-index"), 10);
       if (isNaN(index)) return;
-      if (e.key === "Enter") {
-        e.preventDefault();
-        useHistory(index);
-      } else if (e.key === "e" || e.key === "E") {
-        e.preventDefault();
-        editHistory(index);
-      } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         var next = e.key === "ArrowDown" ? item.nextElementSibling : item.previousElementSibling;
         if (next && next.classList.contains("gb-calc-history-item")) {
           e.preventDefault();
           next.focus();
         }
+        return;
+      }
+      // Nested buttons own Enter/Space: the expression button edits and the
+      // result button inserts. Only the row itself falls back to inserting the
+      // result, so keyboard and pointer do the same thing.
+      if (e.target.closest && e.target.closest("button")) return;
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        useHistory(index);
+      } else if (e.key === "e" || e.key === "E") {
+        e.preventDefault();
+        editHistory(index);
       }
     });
   }

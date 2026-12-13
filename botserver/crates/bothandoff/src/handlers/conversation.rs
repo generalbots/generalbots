@@ -15,7 +15,7 @@ use diesel::{QueryableByName, RunQueryDsl};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use super::{api_error, append_event, load_queue, queue_conn, ApiError};
+use super::{api_error, append_event, events_for, load_queue, queue_conn, ApiError};
 use crate::auth::require_actor;
 
 use botsecurity_crypto::encryption::{
@@ -109,6 +109,7 @@ pub async fn list_messages(
     let (Some(session_id), Some(bot_id)) = (row.session_id, row.bot_id) else {
         return Ok(Json(serde_json::json!({
             "messages": [],
+            "events": events_for(&mut conn, Some(id), actor.branch_id)?,
             "count": 0,
             "available": false,
             "reason": "this handoff has no linked chat session",
@@ -121,6 +122,7 @@ pub async fn list_messages(
         "count": messages.len(),
         "available": true,
         "messages": messages,
+        "events": events_for(&mut conn, Some(id), actor.branch_id)?,
     })))
 }
 

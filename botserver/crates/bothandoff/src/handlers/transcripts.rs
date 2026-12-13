@@ -2,9 +2,7 @@ use axum::extract::Path;
 use axum::http::{HeaderMap, StatusCode};
 use diesel::OptionalExtension;
 
-use super::{
-    api_error, queue_conn, transcript_json, ApiError, TranscriptRow,
-};
+use super::{api_error, events_for, queue_conn, transcript_json, ApiError, TranscriptRow};
 use crate::auth::require_actor;
 use diesel::RunQueryDsl;
 
@@ -77,41 +75,3 @@ pub async fn get_transcript(
     Ok(axum::Json(value))
 }
 
-/// The handoff audit trail, shown under the transcript so a reader sees the
-/// claim/transfer/resolve sequence and the agent notes.
-fn events_for(
-    conn: &mut diesel::PgConnection,
-    handoff_id: Option<uuid::Uuid>,
-    branch: uuid::Uuid,
-) -> Result<serde_json::Value, ApiError> {
-    let Some(handoff_id) = handoff_id else {
-        return Ok(serde_json::json!([]));
-    };
-    #[derive(diesel::QueryableByName)]
-    struct Row {
-        #[diesel(sql_type = diesel::sql_types::Text)]
-        kind: String,
-        #[diesel(sql_type = diesel::sql_types::Jsonb)]
-        payload: serde_json::Value,
-        #[diesel(sql_type = diesel::sql_types::Timestamptz)]
-        created_at: chrono::DateTime<chrono::Utc>,
-    }
-    let rows: Vec<Row> = diesel::sql_query(
-        "SELECT e.kind, e.payload, e.created_at FROM handoff_events e \
-         JOIN handoff_queue q ON q.id = e.handoff_id \
-         WHERE e.handoff_id = $1 AND q.branch_id = $2 \
-         ORDER BY e.created_at ASC LIMIT 200",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(handoff_id)
-    .bind::<diesel::sql_types::Uuid, _>(branch)
-    .load(conn)
-    .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("load events: {e}")))?;
-    Ok(serde_json::json!(rows
-        .into_iter()
-        .map(|row| serde_json::json!({
-            "kind": row.kind,
-            "payload": row.payload,
-            "created_at": row.created_at,
-        }))
-        .collect::<Vec<_>>()))
-}

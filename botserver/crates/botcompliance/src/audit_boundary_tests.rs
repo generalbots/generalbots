@@ -135,7 +135,11 @@ fn every_edition_declares_systems_and_both_responsibility_kinds() {
             "{} has no supplier responsibility",
             boundary.edition
         );
-        assert!(!boundary.release_inventory.is_empty(), "{}", boundary.edition);
+        assert!(
+            !boundary.release_inventory.is_empty(),
+            "{}",
+            boundary.edition
+        );
     }
 }
 

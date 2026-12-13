@@ -143,7 +143,11 @@ impl AuditBoundary {
                 "at least one release asset is required",
             ));
         }
-        if self.release_inventory.iter().any(|asset| asset.trim().is_empty()) {
+        if self
+            .release_inventory
+            .iter()
+            .any(|asset| asset.trim().is_empty())
+        {
             defects.push(BoundaryDefect::new(
                 edition,
                 "release_inventory",

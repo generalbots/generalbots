@@ -37,8 +37,7 @@ function scopeQuery(){
 }
 
 function filterBranch(branchId){
-    state.currentBranch=branchId;
-    state.stockTicket+=1;
+    state.currentBranch=branchId;state.stockTicket+=1;
     loadStock();
     updateStats();
     renderDashboard();
@@ -145,7 +144,7 @@ function renderBranches(){
             +'<td>'+escapeHtml(b.address||'')+'</td>'
             +'<td>'+escapeHtml(b.manager||'')+'</td>'
             +'<td>$'+escapeHtml(String(b.stock_value||''))+'</td>'
-            +'<td><span class="retail-badge '+badge+'">'+escapeHtml(status)+'</span></td>'
+            +'<td><span class="retail-badge '+status+'">'+escapeHtml(status)+'</span></td>'
             +'<td><button class="retail-btn" type="button" data-retail-edit-branch="'+escapeHtml(String(b.id==null?'':b.id))+'">Edit</button></td>'
             +'</tr>';
     }).join('');
@@ -279,34 +278,11 @@ async function loadTopProducts(){
 }
 
 function drillIntoStock(sku,branch){
-    var search=document.getElementById('stock-search');
-    state.alertReturnSearch=search?search.value:'';
-    switchTab('stock',document.getElementById('retail-tab-stock'));
-    renderStock();
-    if(search){ search.value=sku||''; searchStock(sku||''); }
-    var row=Array.prototype.slice.call(document.querySelectorAll('#stock-tbody tr')).filter(function(tr){
-        var key=tr.getAttribute('data-retail-key')||tr.getAttribute('data-retail-sku')||tr.getAttribute('data-retail-product')||'';
-        var rowBranch=tr.getAttribute('data-retail-branch')||'';
-        return key===String(sku||'') && (!branch || !rowBranch || rowBranch===String(branch));
-    })[0];
-    if(!row){
-        var note=document.getElementById('retail-stock-scope');
-        if(note) note.textContent=label('retail-stock-not-found','This warning no longer matches the current inventory filter.');
-    }else{
-        row.classList.add('is-highlighted');
-        if(typeof row.scrollIntoView==='function') row.scrollIntoView({block:'nearest'});
-        if(typeof row.focus==='function'){row.tabIndex=-1;row.focus({preventScroll:true});}
-    }
-    var back=document.getElementById('retail-alerts-back');
-    if(back) back.hidden=false;
+    if(window.GBRetailWorkflow) window.GBRetailWorkflow.drill(sku,branch);
 }
 
 function backToAlerts(){
-    var search=document.getElementById('stock-search'), back=document.getElementById('retail-alerts-back');
-    Array.prototype.slice.call(document.querySelectorAll('#stock-tbody tr.is-highlighted')).forEach(function(tr){tr.classList.remove('is-highlighted');});
-    if(search){ search.value=state.alertReturnSearch||''; searchStock(search.value); }
-    if(back) back.hidden=true;
-    switchTab('dashboard',document.getElementById('retail-tab-dashboard'));
+    if(window.GBRetailWorkflow) window.GBRetailWorkflow.back();
 }
 
 function askChat(){
@@ -315,7 +291,7 @@ function askChat(){
 
 function searchStock(q){
     var term=String(q||'').toLowerCase();
-    Array.prototype.slice.call(document.querySelectorAll('#stock-tbody tr')).forEach(function(r){r.style.display=!term||r.textContent.toLowerCase().indexOf(term)!==-1?'':'none';});
+    Array.prototype.slice.call(document.querySelectorAll('#stock-tbody tr')).forEach(function(r){var text=(r.textContent+' '+(r.getAttribute('data-retail-key')||'')+' '+(r.getAttribute('data-retail-sku')||'')+' '+(r.getAttribute('data-retail-product')||'')).toLowerCase();r.style.display=!term||text.indexOf(term)!==-1?'':'none';});
 }
 
 async function apiPost(url, body){
@@ -444,6 +420,6 @@ function init(){
     loadAll();
 }
 
-window._retail={state:state,switchTab:switchTab,filterBranch:filterBranch,searchStock:searchStock,drillIntoStock:drillIntoStock,backToAlerts:backToAlerts,branchKeys:branchKeys,showCreateBranch:showCreateBranch,showCreatePromo:showCreatePromo,showCreateSupplier:showCreateSupplier,editBranch:editBranch,loadAll:loadAll,submitBranch:submitBranch,submitPromo:submitPromo,submitSupplier:submitSupplier,openModal:openModal,closeModal:closeModal};
+window._retail={state:state,switchTab:switchTab,filterBranch:filterBranch,searchStock:searchStock,renderStock:renderStock,drillIntoStock:drillIntoStock,backToAlerts:backToAlerts,branchKeys:branchKeys,showCreateBranch:showCreateBranch,showCreatePromo:showCreatePromo,showCreateSupplier:showCreateSupplier,editBranch:editBranch,loadAll:loadAll,submitBranch:submitBranch,submitPromo:submitPromo,submitSupplier:submitSupplier,openModal:openModal,closeModal:closeModal};
 init();
 })();

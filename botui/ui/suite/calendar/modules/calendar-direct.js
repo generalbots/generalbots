@@ -13,18 +13,11 @@
     var DAY_MS = 86400000;
     var MIN_DURATION = SNAP;
     var dragState = null;
-    var undoEntry = null;
     var suppressClick = false;
 
     function t(key, fallback, params) {
         if (typeof window.gbT === "function") return window.gbT(key, fallback, params || {});
         return fallback;
-    }
-
-    function esc(value) {
-        var div = document.createElement("div");
-        div.textContent = value == null ? "" : String(value);
-        return div.innerHTML;
     }
 
     function snap(minutes) {
@@ -51,13 +44,6 @@
         return date.toISOString();
     }
 
-    // All-day events serialize the civil day at UTC midnight; the date part
-    // stays the same for every viewer.
-    function civilDayIso(date) {
-        var pad = function (n) { return String(n).padStart(2, "0"); };
-        return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate()) + "T00:00:00.000Z";
-    }
-
     function civilDay(value, addDays) {
         var day = String(value || "").slice(0, 10);
         var parts = day.split("-");
@@ -72,12 +58,6 @@
     function announce(message) {
         var status = document.getElementById("calendar-a11y-status");
         if (status) status.textContent = message;
-    }
-
-    function notifyToast(message, actionLabel, action) {
-        var api = calendarPromptApi();
-        if (api.toast) api.toast(message, actionLabel, action);
-        else announce(message);
     }
 
     function calendarPromptApi() {
@@ -393,7 +373,8 @@
 
         document.addEventListener("keydown", function (event) {
             if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
-                if (undoEntry && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) {
+                if (window.CalendarPersist && window.CalendarPersist.canUndo && window.CalendarPersist.canUndo() &&
+                    !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) {
                     event.preventDefault();
                     undoLast();
                 }

@@ -69,6 +69,7 @@
                 <span class="pos-sample-state" id="pos-sample-state" role="status" aria-live="polite"></span>
             </div>
             <button class="pos-confirm-btn" id="pos-confirm" onclick="PosApp.confirmOrder()" disabled data-i18n="pos-confirm-order">Confirm order</button>
+            <button class="pos-clear-btn" type="button" id="pos-undo" onclick="PosApp.undoCart()" disabled data-i18n="pos-undo">Undo</button>
             <button class="pos-clear-btn" type="button" onclick="PosApp.clearCart()" data-i18n="pos-clear-cart">Clear cart</button>
             <p id="pos-live-status" class="pos-guidance" role="status" aria-live="polite" aria-atomic="true"></p>
             <div id="pos-receipt" class="pos-receipt" role="status" aria-live="polite" hidden></div>
