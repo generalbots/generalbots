@@ -11,6 +11,8 @@
   let anchor = null;
   let dragging = false;
   let fillDragging = false;
+  let fillMode = "series";
+  let fillTooltip = null;
   let rangeBox = null;
   let fillHandle = null;
   let tabBar = null;
@@ -26,6 +28,12 @@
       n = Math.floor((n - 1) / 26);
     }
     return s;
+  }
+
+  function tr(key, fallback, params) {
+    if (typeof window.gbT !== "function") return fallback;
+    var text = window.gbT(key, fallback, params || {});
+    return text == null ? fallback : String(text);
   }
 
   function currentSheetId() {
@@ -319,9 +327,29 @@
     if (!fillDragging || !sel) return;
     const pt = cellFromEvent(e);
     if (!pt) return;
+    fillMode = e.shiftKey ? "copy" : "series";
     const r = Math.max(sel.endRow, pt.row);
     const c = Math.max(sel.endCol, pt.col);
     highlightFillPreview(r, c);
+    showFillTooltip(r, c);
+  }
+
+  function showFillTooltip(r, c) {
+    if (!fillTooltip) return;
+    var plan = window.SheetClipboard && window.SheetClipboard.previewFill
+      ? window.SheetClipboard.previewFill(r, c, fillMode)
+      : null;
+    var mode = fillMode === "copy"
+      ? tr("sheet-fill-copy", "Copy")
+      : tr("sheet-fill-series", "Series");
+    fillTooltip.style.display = "block";
+    fillTooltip.style.left = (cx(sel.endCol) + 14) + "px";
+    fillTooltip.style.top = (rTop(sel.endRow) + 18) + "px";
+    fillTooltip.textContent = plan
+      ? mode + " · " + plan.range + (plan.skipped.length
+        ? " · " + tr("sheet-fill-protected", "{count} protected", { count: plan.skipped.length })
+        : "")
+      : mode;
   }
 
   function highlightFillPreview(r, c) {
@@ -346,9 +374,12 @@
     document.removeEventListener("touchend", onFillEnd, true);
     const preview = document.getElementById("ss-fill-preview");
     if (preview) preview.style.display = "none";
+    if (fillTooltip) fillTooltip.style.display = "none";
     const pt = cellFromEvent(e);
     if (!pt || !sel) return;
-    if (window.SheetCore && window.SheetCore.applyFill) window.SheetCore.applyFill(pt.row, pt.col);
+    if (window.SheetCore && window.SheetCore.applyFill) {
+      window.SheetCore.applyFill(pt.row, pt.col, e.shiftKey ? "copy" : "series");
+    }
   }
 
   function ensureFillPreview() {

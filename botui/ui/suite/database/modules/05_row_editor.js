@@ -86,25 +86,25 @@
             input = document.createElement('input');
             input.type = 'text';
             input.className = 'db-input';
-            input.value = rawText(DB.rows[index] ? DB.rows[index][col.name] : value);
+            input.value = rawText(currentValue);
             input.readOnly = true;
             input.setAttribute('aria-readonly', 'true');
         } else if (isBool(col)) {
             input = document.createElement('input');
             input.type = 'checkbox';
             input.className = 'db-bool-input';
-            input.checked = !!(DB.rows[index] ? DB.rows[index][col.name] : value);
+            input.checked = !!currentValue;
         } else if (String(col.data_type || '').toLowerCase().indexOf('json') !== -1) {
             input = document.createElement('textarea');
             input.className = 'db-input db-diff-textarea';
             input.rows = 2;
-            input.value = rawText(DB.rows[index] ? DB.rows[index][col.name] : value);
+            input.value = rawText(currentValue);
         } else {
             input = document.createElement('input');
             input.type = 'text';
             input.inputMode = isNumeric(col) ? 'decimal' : 'text';
             input.className = 'db-input';
-            input.value = rawText(DB.rows[index] ? DB.rows[index][col.name] : value);
+            input.value = rawText(currentValue);
             if (isNumeric(col)) input.setAttribute('data-numeric', '1');
         }
         input.setAttribute('data-edit-col', col.name);
@@ -117,7 +117,7 @@
         nullInput.type = 'checkbox';
         nullInput.setAttribute('data-null-col', col.name);
         nullInput.disabled = readOnly || !DB.isNullable(col.name) || isBool(col);
-        var current = DB.rows[index] ? DB.rows[index][col.name] : value;
+        var current = currentValue;
         nullInput.checked = !readOnly && current === null;
         nullToggle.appendChild(nullInput);
         nullToggle.appendChild(document.createTextNode(' ' + t('db-null', 'NULL')));

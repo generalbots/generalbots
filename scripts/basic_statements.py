@@ -40,10 +40,12 @@ def _masked(line: str) -> str:
         if char == '"':
             in_string = not in_string
             chars[index] = " "
-        elif not in_string and char == "'":
+        elif in_string:
+            chars[index] = " "
+        elif char == "'":
             chars[index:] = " " * (len(chars) - index)
             break
-        elif not in_string and char == "/" and chars[index + 1:index + 2] == ["/"]:
+        elif char == "/" and chars[index + 1:index + 2] == ["/"]:
             chars[index:] = " " * (len(chars) - index)
             break
     return "".join(chars)

@@ -690,14 +690,23 @@ pub async fn delete_tracking(
     let pool = state.pool.clone();
     let affected = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().map_err(|error| format!("DB connection error: {error}"))?;
-        diesel::sql_query(
+        let deleted = diesel::sql_query(
             "DELETE FROM sent_email_tracking t USING user_email_accounts a \
              WHERE t.tracking_id = $1 AND a.id = t.account_id AND a.user_id = $2",
         )
         .bind::<diesel::sql_types::Uuid, _>(tracking_uuid)
         .bind::<diesel::sql_types::Uuid, _>(user_id)
         .execute(&mut conn)
-        .map_err(|error| format!("delete failed: {error}"))
+        .map_err(|error| format!("delete failed: {error}"))?;
+        if deleted > 0 {
+            // The retained events go with the record; nothing survives a
+            // deletion the sender asked for.
+            diesel::sql_query("DELETE FROM sent_email_tracking_events WHERE tracking_id = $1")
+                .bind::<diesel::sql_types::Uuid, _>(tracking_uuid)
+                .execute(&mut conn)
+                .map_err(|error| format!("event delete failed: {error}"))?;
+        }
+        Ok::<_, String>(deleted)
     })
     .await
     .map_err(|error| {

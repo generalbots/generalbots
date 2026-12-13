@@ -5,7 +5,6 @@
 (function (window) {
   var suggestionSeq = 0;
   var saved = { range: null, text: "", noteId: "" };
-  var acceptedKey = "gb-paper-accepted";
 
   function t(key, fallback, params) {
     return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
@@ -73,9 +72,13 @@
     return false;
   }
 
+  function acceptedStorageKey() {
+    return "gb-paper-accepted:" + noteId();
+  }
+
   function acceptedSet() {
     try {
-      var raw = window.sessionStorage.getItem(acceptedKey);
+      var raw = window.sessionStorage.getItem(acceptedStorageKey());
       var list = raw ? JSON.parse(raw) : [];
       return Array.isArray(list) ? list : [];
     } catch (error) {
@@ -86,7 +89,7 @@
   function remember(text) {
     var list = acceptedSet();
     if (list.indexOf(text) < 0) list.push(text);
-    try { window.sessionStorage.setItem(acceptedKey, JSON.stringify(list.slice(-200))); } catch (error) { /* private mode */ }
+    try { window.sessionStorage.setItem(acceptedStorageKey(), JSON.stringify(list.slice(-200))); } catch (error) { /* private mode */ }
   }
 
   function alreadyAccepted(text) {

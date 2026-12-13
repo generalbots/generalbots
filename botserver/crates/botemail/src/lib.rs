@@ -36,6 +36,7 @@ pub mod secret_box;
 pub mod sent_store;
 pub mod signature_delivery;
 pub mod signature_design;
+pub mod signature_vector;
 pub mod smtp_transport;
 pub mod spool_drain;
 pub mod thread_actions;

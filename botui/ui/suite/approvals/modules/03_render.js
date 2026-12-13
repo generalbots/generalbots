@@ -203,7 +203,9 @@
       '<button type="button" class="gb-appr-btn" data-action="verify"' + block() + '>' + esc(t("approvals-action-verify")) + '</button>' +
       '<button type="button" class="gb-appr-btn" data-action="breach"' + block() + '>' + esc(t("approvals-action-simulate-breach")) + '</button>' +
       '<button type="button" class="gb-appr-btn" data-action="edit"' + block() + '>' + esc(t("approvals-action-edit-content")) + '</button>' +
-      '</div>';
+      '</div>' +
+      '<p class="gb-appr-impact">' + esc(t("approvals-impact",
+        "Approve advances the route; Request changes returns it to the owner; Delegate reassigns the current step. Every decision is signed.")) + '</p>';
   }
 
   function renderDelegate(record) {

@@ -112,21 +112,12 @@ Would you like to request overtime or generate a report?
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/api/timeclock/clock/in` | POST | Clock in |
-| `/api/timeclock/clock/out` | POST | Clock out |
-| `/api/timeclock/clock/break` | POST | Toggle break status |
-| `/api/timeclock/clock/status` | GET | Get current clock status |
+| `/api/timeclock/clock` | POST | Clock in, clock out or toggle a break |
 | `/api/timeclock/records` | GET | List time records |
-| `/api/timeclock/records/{id}` | GET | Get record by ID |
-| `/api/timeclock/records/{id}` | PUT | Update record |
 | `/api/timeclock/overtime` | GET | List overtime requests |
-| `/api/timeclock/overtime` | POST | Submit overtime request |
 | `/api/timeclock/overtime/{id}/approve` | POST | Approve overtime |
-| `/api/timeclock/overtime/{id}/reject` | POST | Reject overtime |
-| `/api/timeclock/reports/hours` | GET | Hours worked report |
-| `/api/timeclock/reports/attendance` | GET | Attendance report |
-| `/api/timeclock/reports/payroll` | GET | Payroll summary |
-| `/api/timeclock/reports/export` | GET | Export report as CSV/Excel |
+| `/api/timeclock/forms/overtime` | POST | Submit an overtime request |
+| `/api/timeclock/reports` | GET | Hours, attendance and payroll summaries |
 
 ---
 

@@ -30,6 +30,10 @@ class UsesStatementTest(unittest.TestCase):
         source = 'TALK "AUDIT LOG and TRANSFER CONVERSATION are not calls"'
         self.assertFalse(bs.uses_statement(source, "AUDIT LOG"))
         self.assertFalse(bs.uses_statement(source, "TRANSFER CONVERSATION"))
+        self.assertFalse(bs.uses_statement(
+            'TALK "IF ready THEN AUDIT LOG"', "AUDIT LOG"
+        ))
+        self.assertFalse(bs.uses_statement('BROADCAST "TO BOTS"', "BROADCAST TO BOTS"))
 
     def test_longer_keyword_names_do_not_match(self) -> None:
         self.assertFalse(bs.uses_statement('AUDIT LOGS "x"', "AUDIT LOG"))

@@ -133,16 +133,14 @@ Banking is a financial reconciliation system within General Bots Suite. Connect 
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/api/banking/transactions` | GET | List transactions |
-| `/api/banking/transactions/:id` | GET | Get transaction details |
+| `/api/banking/transactions` | GET, POST | List or create transactions |
 | `/api/banking/platforms` | GET | List connected platforms |
-| `/api/banking/platforms` | POST | Connect new platform |
-| `/api/banking/platforms/:id/sync` | POST | Sync platform data |
-| `/api/banking/reconciliation` | GET | Get reconciliation status |
-| `/api/banking/reconciliation/run` | POST | Run reconciliation |
-| `/api/banking/reconciliation/match` | POST | Manual match |
+| `/api/banking/platforms/:id/sync` | PUT | Sync platform data |
+| `/api/banking/reconcile` | POST | Run reconciliation |
+| `/api/banking/reconcile/pairs` | GET | List reconciliation candidates |
+| `/api/banking/reconcile/match` | POST | Persist a manual match |
+| `/api/banking/reconcile/matches` | GET | List persisted manual matches |
 | `/api/banking/reports` | GET | List reports |
-| `/api/banking/reports/:id/download` | GET | Download report |
 
 ---
 

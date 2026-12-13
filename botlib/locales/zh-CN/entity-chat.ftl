@@ -1,4 +1,3 @@
-entity-chat-title = 询问此选择
 entity-chat-question-placeholder = 询问所选项目的问题…
 entity-chat-note = 你将在聊天中审阅并发送消息。不会自动发送任何内容。
 entity-chat-context-prefix = 上下文：

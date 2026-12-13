@@ -236,4 +236,3 @@ pub async fn get_signature(
             .into_response(),
     }
 }
-

@@ -96,7 +96,8 @@ window.GBApprovals = (function () {
     "approvals-revision-fetched": "Compared {time}",
     "approvals-stale-blocked": "The document revision changed. Compare the fresh revision before approving, signing or publishing.",
     "approvals-chat-question": "Summarize changes and outstanding conditions.",
-    "approvals-chat-context": "Approval {title} ({id}), document {doc}, revision {revision}, status {status}. Authority to sign or decide stays in the app."
+    "approvals-chat-context": "Approval {title} ({id}), document {doc}, revision {revision}, status {status}. Authority to sign or decide stays in the app.",
+    "approvals-impact": "Approve advances the route; Request changes returns it to the owner; Delegate reassigns the current step. Every decision is signed."
   };
 
   function t(key, fallback) {

@@ -18,8 +18,8 @@ use uuid::Uuid;
 
 use super::signature_payload::{prepare, sanitize_scope, SignaturePayload};
 use crate::models::{extract_user_from_session, AppState};
-use crate::signature_design::{prepare_jpeg, sanitize_design, sanitize_svg, DesignError};
 use crate::signature_delivery::clear_other_defaults;
+use crate::signature_design::{prepare_jpeg, sanitize_design, sanitize_svg, DesignError};
 use crate::types::{CreateSignatureRequest, RenderSignatureRequest, UpdateSignatureRequest};
 
 fn strip_html_tags(html: &str) -> String {
@@ -80,8 +80,6 @@ fn row_json(row: &EmailSignatureRow) -> Value {
         "updated_at": row.updated_at,
     })
 }
-
-
 
 pub async fn create_signature(
     State(state): State<Arc<AppState>>,
@@ -322,7 +320,6 @@ pub async fn update_signature(
     }
 }
 
-
 /// Validates the vector source and flattens the uploaded JPEG without storing
 /// anything. The editor calls this before saving, so an invalid design never
 /// reaches the database and no public asset is created.
@@ -366,7 +363,6 @@ pub async fn render_signature(Json(payload): Json<RenderSignatureRequest>) -> im
     }))
     .into_response()
 }
-
 
 pub async fn delete_signature(
     State(state): State<Arc<AppState>>,

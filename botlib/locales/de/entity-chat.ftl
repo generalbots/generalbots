@@ -1,4 +1,3 @@
-entity-chat-title = Zu dieser Auswahl fragen
 entity-chat-question-placeholder = Stelle eine Frage zum ausgewählten Element…
 entity-chat-note = Du prüfst und sendest die Nachricht im Chat. Nichts wird automatisch gesendet.
 entity-chat-context-prefix = Kontext:

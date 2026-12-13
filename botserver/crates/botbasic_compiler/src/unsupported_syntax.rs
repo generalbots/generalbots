@@ -109,18 +109,14 @@ fn masked_code(line: &str) -> String {
         if byte == b'"' {
             in_string = !in_string;
             out[index] = b' ';
-            index += 1;
-            continue;
-        }
-        if !in_string {
-            if byte == b'\'' {
-                out[index..].fill(b' ');
-                break;
-            }
-            if byte == b'/' && bytes.get(index + 1) == Some(&b'/') {
-                out[index..].fill(b' ');
-                break;
-            }
+        } else if in_string {
+            out[index] = b' ';
+        } else if byte == b'\'' {
+            out[index..].fill(b' ');
+            break;
+        } else if byte == b'/' && bytes.get(index + 1) == Some(&b'/') {
+            out[index..].fill(b' ');
+            break;
         }
         index += 1;
     }
@@ -238,6 +234,8 @@ mod tests {
             "' ON CHANGE describes a setting, not a statement",
             "TALK \"AUDIT LOG\"",
             "TALK \"ON CHANGE\"",
+            "TALK \"IF ready THEN AUDIT LOG\"",
+            "BROADCAST \"TO BOTS\"",
             "message = \"TRANSFER CONVERSATION TO billing\"",
         ] {
             assert!(diagnose(source).is_none(), "{source}");

@@ -11,7 +11,9 @@ use image::imageops::FilterType;
 use image::{DynamicImage, ImageFormat, ImageReader, Rgba, RgbaImage};
 use serde_json::{json, Map, Value};
 
-use crate::signature_vector::{reject, sanitize_svg, DesignError, MAX_SOURCE_BYTES, MAX_SOURCE_DIMENSION};
+use crate::signature_vector::{
+    reject, sanitize_svg, DesignError, MAX_SOURCE_BYTES, MAX_SOURCE_DIMENSION,
+};
 
 /// Delivered JPEG bounds (high resolution, still bounded).
 pub const MAX_JPEG_DIMENSION: u32 = 1600;

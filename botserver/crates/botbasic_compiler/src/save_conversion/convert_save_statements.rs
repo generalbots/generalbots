@@ -44,7 +44,7 @@ impl BasicCompiler {
         // compiler read `FROM UNSTRUCTURED "table"` as the table name; the
         // statement then never compiled. The multiword rewrite turns this form
         // into `save_from_unstructured(table, text)` instead.
-        if upper.starts_with("SAVE FROM UNSTRUCTURED") {
+        if is_save_from_unstructured(&upper) {
             return Ok(None);
         }
 

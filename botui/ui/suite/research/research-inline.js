@@ -132,6 +132,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
         function revealSource(item) {
             if (!item || !sourcesPanel) return;
             sourcesPanel.classList.remove("hidden");
+            item.classList.add("is-open");
             item.scrollIntoView({ behavior: "smooth", block: "center" });
             item.classList.add("highlight");
             setTimeout(() => item.classList.remove("highlight"), 2000);
@@ -390,10 +391,23 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
         });
 
         function updateSourceCounts() {
-            htmx.ajax("GET", "/api/ui/research/source-counts", {
-                swap: "none",
-            }).then((response) => {
-            });
+            fetch("/api/ui/research/source-counts", { credentials: "same-origin" })
+                .then(function (response) {
+                    return response.ok ? response.json() : null;
+                })
+                .then(function (counts) {
+                    if (!counts) return;
+                    [
+                        ["count-all", counts.all],
+                        ["count-web", counts.web],
+                        ["count-docs", counts.docs],
+                        ["count-kb", counts.kb],
+                    ].forEach(function (entry) {
+                        const node = document.getElementById(entry[0]);
+                        if (node) node.textContent = String(entry[1] || 0);
+                    });
+                })
+                .catch(function () {});
         }
 
         document.addEventListener("click", function (e) {

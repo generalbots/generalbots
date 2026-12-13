@@ -20,6 +20,7 @@
   - [Quick Suggestions](#quick-suggestions)
   - [Response Format Switchers](#response-format-switchers)
   - [Message History](#message-history)
+  - [Ask about a message](#ask-about-a-message)
   - [Markdown Support](#markdown-support)
   - [Web answers: dated sources and front pages](#web-answers-dated-sources-and-front-pages)
 - [Keyboard Shortcuts](#keyboard-shortcuts)

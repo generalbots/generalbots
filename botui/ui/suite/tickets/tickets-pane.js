@@ -34,6 +34,13 @@
     var card = selectedCard();
     var number = detail.querySelector("h2");
     var reference = card && card.querySelector(".ticket-number") ? card.querySelector(".ticket-number").textContent : (number ? number.textContent : "");
+    if (!card && reference) {
+      var token = String(reference).split(":")[0].trim();
+      card = Array.prototype.find.call(document.querySelectorAll(".ticket-card"), function (item) {
+        var label = item.querySelector(".ticket-number");
+        return label && label.textContent.trim() === token;
+      }) || null;
+    }
     var priority = card ? card.dataset.priority : "";
     var status = card ? card.dataset.status : "";
     var due = card ? card.dataset.due : "";

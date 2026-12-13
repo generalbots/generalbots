@@ -283,6 +283,8 @@
     if (store) {
       try { store.setItem(RETURN_KEY, JSON.stringify(ctx.return)); } catch (error) { /* ignore */ }
     }
+    var local = storage("localStorage");
+    if (local) { try { local.removeItem(HANDOFF_KEY); } catch (error) { /* ignore */ } }
     consumePayload(result.payload || { context: ctx.excerpt, question: ctx.question });
   }
 

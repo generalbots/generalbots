@@ -20,6 +20,8 @@
 //! what, when and with which result". The result is capped at
 //! [`MAX_DETAILS_LEN`] characters; a note is evidence, not a payload store.
 
+use botsecurity_core::redaction::redact_secrets_with_marker;
+
 /// Hard cap for one `details` value. Keeps a pasted document out of the trail.
 pub const MAX_DETAILS_LEN: usize = 512;
 
@@ -50,7 +52,11 @@ const URL_TAIL: &str = "/[redacted]";
 /// Returns an audit-safe rendering of caller-supplied detail text.
 #[must_use]
 pub fn redact_details(details: &str) -> String {
-    let urls_removed = redact_urls(details);
+    // Reuse the one shared credential rule set (#3575) so a token shape added
+    // for diagnostics/exports is masked here too. The audit-specific passes
+    // below add the URL-path and length boundaries this surface needs.
+    let shared = redact_secrets_with_marker(details, REDACTED);
+    let urls_removed = redact_urls(&shared);
     let assignments_removed = redact_credential_assignments(&urls_removed);
     let tokens_removed = redact_opaque_tokens(&assignments_removed);
     truncate(&normalise(&tokens_removed), MAX_DETAILS_LEN)

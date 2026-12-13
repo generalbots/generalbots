@@ -1,4 +1,3 @@
-entity-chat-title = この選択について質問
 entity-chat-question-placeholder = 選択した項目について質問する…
 entity-chat-note = チャットでメッセージを確認して送信します。自動送信はされません。
 entity-chat-context-prefix = コンテキスト:

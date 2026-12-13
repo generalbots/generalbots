@@ -1,4 +1,5 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
+<link rel="stylesheet" href="/suite/css/entity-chat.css" />
 <link rel="stylesheet" href="/suite/clock/clock.css?v=2" />
 
 <div class="gb-clock" id="gb-clock-root">
@@ -22,6 +23,37 @@
                     data-i18n="clock-ask-timezone">Time zone help</button>
         </div>
         <p class="gb-clock-status" id="gb-clock-status" role="status" aria-live="polite" hidden></p>
+
+        <section class="gb-clock-compare" id="gb-clock-compare">
+            <header class="gb-clock-compare-head">
+                <h2 data-i18n="clock-compare-title">Compare time zones</h2>
+                <span class="gb-clock-compare-actions">
+                    <button type="button" class="gb-clock-btn" id="gb-clock-pin" data-i18n="clock-pin-zone">Pin time zone</button>
+                    <button type="button" class="gb-clock-btn" id="gb-clock-now" data-i18n="clock-return-now">Return to now</button>
+                </span>
+            </header>
+            <label class="gb-clock-cursor"><span data-i18n="clock-compare-cursor">Shared time cursor</span>
+                <input type="range" id="gb-clock-cursor" min="0" max="1439" step="15" value="0">
+            </label>
+            <label class="gb-clock-exact"><span data-i18n="clock-exact-time">Exact time</span>
+                <input type="datetime-local" id="gb-clock-exact">
+            </label>
+            <div class="gb-clock-zones" id="gb-clock-zones" role="list"></div>
+            <p class="gb-clock-pin-empty" id="gb-clock-pin-empty" data-i18n="clock-pin-empty">Pin a time zone to compare the same instant.</p>
+            <div class="gb-clock-calendar">
+                <button type="button" class="gb-clock-btn" id="gb-clock-calendar" data-i18n="clock-calendar-draft">Create calendar event draft</button>
+                <div id="gb-clock-calendar-draft" class="gb-clock-calendar-draft" hidden>
+                    <h3 data-i18n="clock-calendar-draft-title">Calendar event draft</h3>
+                    <p data-i18n="clock-calendar-draft-hint">Review and edit the draft. Opening Calendar does not send invitations.</p>
+                    <textarea id="gb-clock-draft-text" rows="5"></textarea>
+                    <div class="gb-clock-compare-actions">
+                        <button type="button" class="gb-clock-btn" id="gb-clock-copy-draft" data-i18n="clock-copy-draft">Copy draft</button>
+                        <button type="button" class="gb-clock-btn primary" id="gb-clock-open-calendar" data-i18n="clock-open-calendar">Open Calendar</button>
+                    </div>
+                </div>
+            </div>
+            <p class="gb-clock-status" id="gb-clock-compare-status" role="status" aria-live="polite"></p>
+        </section>
     </section>
 
     <section id="gb-clock-stopwatch" class="gb-clock-panel" hidden>
@@ -52,4 +84,7 @@
     </section>
 </div>
 
+<script src="/suite/js/entity-chat.js"></script>
 <script src="/suite/clock/clock.js?v=3"></script>
+<script src="/suite/clock/clock-compare.js?v=1"></script>
+<div id="gb-clock-chat-host" class="gb-clock-chat-host" aria-live="polite"></div>

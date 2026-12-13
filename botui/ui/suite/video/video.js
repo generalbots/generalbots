@@ -59,8 +59,8 @@ function cameraState(cam) {
   const ageMs = lastSeen ? Date.now() - new Date(lastSeen).getTime() : null;
   const hasFreshFrame = ageMs != null && Number.isFinite(ageMs) && ageMs < 90000;
   const hasRecording = cam.recording === true || cam.has_recording === true || cam.mode === 'recorded';
-  if (status === 'online' && hasFreshFrame) return 'live';
-  if (status === 'online' || (hasRecording && status !== 'offline')) return status === 'online' ? 'stale' : 'recorded';
+  if (status !== 'offline' && hasFreshFrame) return 'live';
+  if (status === 'online') return 'stale';
   if (hasRecording) return 'recorded';
   return 'offline';
 }
@@ -401,7 +401,7 @@ window.addEventListener('resize', () => {
 
 document.addEventListener('gb-window-close', (event) => {
   if (!event || !event.detail || event.detail.id !== 'video') return;
-  document.querySelectorAll('#videoApp video, #videoApp audio').forEach((media) => {
+  document.querySelectorAll('[data-gb-app="video"] video, [data-gb-app="video"] audio').forEach((media) => {
     media.pause();
     media.removeAttribute('src');
     media.load();

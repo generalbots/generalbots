@@ -1,8 +1,9 @@
 "use strict";
 /* #3471 — About: compact product summary, update status, expandable component
-   list, searchable licenses and an allowlisted diagnostics copy. Build lookup
-   failures stay separate from the offline help links, and no device identifier
-   or diagnostic dump is ever handed to Chat or the clipboard. */
+   list and an allowlisted diagnostics copy. The searchable licence record
+   lives in about-licenses-search.js. Build lookup failures stay separate from
+   the offline help links, and no device identifier or diagnostic dump is ever
+   handed to Chat or the clipboard. */
 (function () {
   var state = { config: null, version: "" };
 
