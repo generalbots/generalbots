@@ -308,6 +308,7 @@ function autoFillTimezones() {
 
 function openScheduleModal(scheduleId) {
     AutoState.editingId = scheduleId || null;
+    autoWirePresetControls();
     autoFillTimezones();
     const modal = document.getElementById("auto-modal");
     const form = document.getElementById("auto-form");
@@ -460,7 +461,8 @@ function autoFillCalendarNames() {
 function autoWirePresetControls() {
     autoFillCalendarNames();
     const preset = document.getElementById("auto-f-preset");
-    if (!preset) return;
+    if (!preset || window.__autoPresetControlsWired) return;
+    window.__autoPresetControlsWired = true;
     preset.addEventListener("change", autoSyncCron);
     document.querySelectorAll("#auto-preset-fields input, #auto-preset-fields select").forEach(function (field) {
         field.addEventListener("input", function () {
