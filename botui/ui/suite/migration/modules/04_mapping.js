@@ -84,7 +84,10 @@
   function ingest(payload) {
     var envelope = payload && typeof payload === "object" ? payload : {};
     var job = envelope.job && typeof envelope.job === "object" ? envelope.job : envelope;
-    var map = M.pick(job, ["map", "mapping"], null);
+    var map = M.pick(envelope, ["map", "mapping"], null) || M.pick(job, ["map", "mapping"], null);
+    if (!map && Array.isArray(envelope.entries)) {
+      map = { version: M.pick(envelope, ["version", "map_version"], null), entries: envelope.entries };
+    }
     if (!map && Array.isArray(job.entries)) {
       map = { version: M.pick(job, ["version", "map_version"], null), entries: job.entries };
     }

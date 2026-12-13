@@ -1889,3 +1889,8 @@ notes-chat-question = Turn this note into a task draft. Show me the draft and as
 notes-chat-context = Note: {text}
 notes-save-failed-note = Could not save the note starting “{text}”.
 notes-save-failed-more = {count} notes need attention.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+concierge-planning-prompt = Help me break down a goal into concrete steps.

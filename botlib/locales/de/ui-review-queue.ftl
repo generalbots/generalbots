@@ -55,3 +55,4 @@ approvals-review-audience-outward = Nachricht nach außen · Antragsteller und W
 approvals-review-private-note = Private Notiz
 approvals-review-decision-reason = Entscheidungsgrund
 approvals-review-outward-message = Nachricht nach außen
+approvals-review-lock-expired = Die Prüfsperre ist abgelaufen, bevor der Server geantwortet hat. Laden Sie den Fall neu und prüfen Sie die aktuelle Revision, bevor Sie erneut entscheiden.

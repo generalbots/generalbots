@@ -238,10 +238,6 @@ assert.strictEqual(app.active, 1, "Ctrl+PageDown switches to the next session");
 assert.strictEqual(key(app, { key: "PageUp", ctrlKey: true, shiftKey: false }), true,
     "Ctrl+PageUp is handled");
 assert.strictEqual(app.active, 0, "Ctrl+PageUp switches to the previous session");
-key(app, { key: "ArrowRight", altKey: true });
-assert.strictEqual(app.active, 1, "Alt+Right switches sessions");
-key(app, { key: "ArrowLeft", altKey: true });
-assert.strictEqual(app.active, 0, "Alt+Left switches sessions");
 key(app, { key: "f", ctrlKey: true, shiftKey: false });
 assert.strictEqual(app.findBar.hidden, false, "Ctrl+F opens Find");
 assert.strictEqual(doc.activeElement, app.findInput, "Find takes keyboard focus");
@@ -287,7 +283,7 @@ assert(html.includes("assist.setContext"), "the assistant chip follows the chose
 assert(html.includes("recheck:"), "the assistant rechecks the reference before handing off");
 
 const keys = read("botui/ui/suite/js/terminal-toolbar.js");
-for (const token of ["PageDown", "PageUp", "ArrowRight", "ArrowLeft", "Control+Shift"]) {
+for (const token of ["PageDown", "PageUp", "Control+Shift"]) {
     assert(keys.includes(token) || html.includes(token), `toolbar declares ${token}`);
 }
 assert(!/alert\s*\(/.test(keys), "no blocking browser alert in the toolbar module");

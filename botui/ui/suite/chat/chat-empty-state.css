@@ -26,3 +26,26 @@
     font-size: var(--id-text-xs);
     line-height: 1.5;
 }
+
+/* #3542 — two frequent commands stay visible on one line and wrap at 390px. */
+.gb-chat-empty-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--id-space-2, 8px);
+    margin-top: var(--id-space-1, 4px);
+}
+
+.gb-chat-empty-goal {
+    width: 100%;
+    margin-top: var(--id-space-2, 8px);
+    text-align: left;
+}
+
+.gb-chat-empty-goal[hidden] {
+    display: none;
+}
+
+.gb-chat-empty-goal .gb-entity-chat-panel {
+    margin: 0;
+}

@@ -1886,3 +1886,8 @@ notes-chat-question = Transformez cette note en brouillon de tâche. Montrez-moi
 notes-chat-context = Note : {text}
 notes-save-failed-note = Impossible d’enregistrer la note commençant par « {text} ».
 notes-save-failed-more = {count} notes nécessitent votre attention.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+concierge-planning-prompt = Aidez-moi à décomposer un objectif en étapes concrètes.

@@ -41,11 +41,12 @@ function attrMatch(el, name, op, value) {
     return actual === value;
 }
 function compound(el, selector) {
-    const tag = /^[a-zA-Z][\w-]*/.exec(selector);
+    const outside = selector.replace(/\[[^\]]*\]/g, "");
+    const tag = /^[a-zA-Z][\w-]*/.exec(outside);
     if (tag && el.tagName !== tag[0].toUpperCase()) return false;
-    const id = /#([\w-]+)/.exec(selector);
+    const id = /#([\w-]+)/.exec(outside);
     if (id && el.id !== id[1]) return false;
-    for (const token of selector.match(/\.[\w-]+/g) || []) {
+    for (const token of outside.match(/\.[\w-]+/g) || []) {
         if (!el.classList.contains(token.slice(1))) return false;
     }
     const attrs = /\[([\w-]+)(?:(\^?=)"?([^"\]]*)"?)?\]/g;

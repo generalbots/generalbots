@@ -1886,3 +1886,8 @@ notes-chat-question = Wandeln Sie diese Notiz in einen Aufgabenentwurf um. Zeige
 notes-chat-context = Notiz: {text}
 notes-save-failed-note = Die Notiz „{text}“ konnte nicht gespeichert werden.
 notes-save-failed-more = {count} Notizen benötigen Aufmerksamkeit.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+concierge-planning-prompt = Helfen Sie mir, ein Ziel in konkrete Schritte zu zerlegen.

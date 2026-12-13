@@ -55,3 +55,4 @@ approvals-review-audience-outward = Message externe · demandeur et circuit
 approvals-review-private-note = Note privée
 approvals-review-decision-reason = Motif de la décision
 approvals-review-outward-message = Message externe
+approvals-review-lock-expired = Le verrou de révision a expiré avant la réponse du serveur. Rechargez le dossier et révisez la révision actuelle avant de décider à nouveau.

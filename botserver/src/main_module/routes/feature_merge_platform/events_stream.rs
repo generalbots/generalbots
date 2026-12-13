@@ -275,7 +275,10 @@ mod events_stream_tests {
     #[test]
     fn filtered_types_are_trimmed_and_canonicalized() {
         let types = parse_types(Some(" sheet.exported, doc.created "));
-        assert_eq!(types, vec!["sheets.exported", "doc.created"]);
+        assert_eq!(
+            types,
+            vec!["sheets.exported".to_string(), "doc.created".to_string()]
+        );
     }
 
     #[test]

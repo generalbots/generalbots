@@ -1889,3 +1889,8 @@ notes-chat-question = 이 노트를 작업 초안으로 바꿔 주세요. 만들
 notes-chat-context = 노트: {text}
 notes-save-failed-note = “{text}”(으)로 시작하는 노트를 저장할 수 없습니다.
 notes-save-failed-more = {count}개 노트를 확인해야 합니다.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+concierge-planning-prompt = 목표를 구체적인 단계로 나누도록 도와주세요.

@@ -1889,3 +1889,8 @@ notes-chat-question = Trasforma questa nota in una bozza di attività. Mostrami 
 notes-chat-context = Nota: {text}
 notes-save-failed-note = Impossibile salvare la nota che inizia con “{text}”.
 notes-save-failed-more = {count} note richiedono attenzione.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+concierge-planning-prompt = Aiutami a suddividere un obiettivo in passi concreti.

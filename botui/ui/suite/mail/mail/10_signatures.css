@@ -112,6 +112,49 @@
     border-radius: var(--id-radius-sm);
 }
 
+.signature-item {
+    display: flex;
+    gap: var(--id-gutter);
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: var(--id-stroke) solid var(--id-line);
+}
+
+.signature-item-main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding: 4px;
+    font: inherit;
+    text-align: start;
+    color: inherit;
+    background: transparent;
+    border: 0;
+    border-radius: var(--id-radius-sm);
+    cursor: pointer;
+}
+
+.signature-item-main:hover,
+.signature-item-main:focus-visible {
+    background: var(--id-accent-soft);
+    box-shadow: var(--id-focus);
+}
+
+.signature-item-title {
+    font-weight: 600;
+    color: var(--id-ink);
+}
+
+.signature-item-default {
+    padding: 1px 6px;
+    font-size: var(--id-text-xs);
+    color: var(--id-accent-text);
+    background: var(--id-accent-soft);
+    border-radius: var(--id-radius-sm);
+}
+
 .signature-preview-pane.is-narrow .signature-preview-card {
     max-width: 320px;
     font-size: var(--id-text-sm);

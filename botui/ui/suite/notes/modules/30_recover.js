@@ -51,6 +51,12 @@
     if (entry.kind === "move") return notes.move(entry.key, entry.before.x, entry.before.y);
     if (entry.kind === "text") return notes.patch(entry.key, entry.before);
     if (entry.kind === "delete") return notes.restore(entry.note);
+    if (entry.kind === "layout") {
+      (entry.before || []).forEach(function (position) {
+        notes.move(position.key, position.x, position.y);
+      });
+      return true;
+    }
     return false;
   }
 

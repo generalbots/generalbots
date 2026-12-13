@@ -32,7 +32,6 @@
         if (region) region.textContent = message || "";
     }
 
-    /** Pure: `"Ana <ana@x.com>"` -> `{ name, email }`. */
     function splitAddress(raw) {
         var token = String(raw == null ? "" : raw).trim().replace(/^[,;]+|[,;]+$/g, "").trim();
         var open = token.indexOf("<");
@@ -46,7 +45,6 @@
         return { name: "", email: token };
     }
 
-    /** Pure: a valid new address is accepted even without a suggestion match. */
     function isValid(email) {
         var value = String(email == null ? "" : email).trim();
         if (!value || value.length > 254) return false;
@@ -54,7 +52,6 @@
         return /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(value);
     }
 
-    /** Pure: splits pasted text into address tokens. */
     function splitTokens(text) {
         return String(text == null ? "" : text)
             .split(/[,;\n\r]+/)

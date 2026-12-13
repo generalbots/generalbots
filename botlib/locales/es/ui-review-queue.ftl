@@ -55,3 +55,4 @@ approvals-review-audience-outward = Mensaje externo · solicitante y ruta
 approvals-review-private-note = Nota privada
 approvals-review-decision-reason = Motivo de la decisión
 approvals-review-outward-message = Mensaje externo
+approvals-review-lock-expired = El bloqueo de revisión caducó antes de que respondiera el servidor. Vuelve a cargar el caso y revisa la revisión actual antes de decidir de nuevo.

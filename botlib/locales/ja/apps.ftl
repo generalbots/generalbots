@@ -1886,3 +1886,8 @@ notes-chat-question = このノートをタスクの下書きに変換してく�
 notes-chat-context = ノート: {text}
 notes-save-failed-note = 「{text}」で始まるノートを保存できませんでした。
 notes-save-failed-more = {count} 件のノートに注意が必要です。
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+concierge-planning-prompt = 目標を具体的なステップに分解するのを手伝ってください。

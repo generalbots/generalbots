@@ -55,3 +55,4 @@ approvals-review-audience-outward = Outward message · requester and route
 approvals-review-private-note = Private note
 approvals-review-decision-reason = Decision reason
 approvals-review-outward-message = Outward message
+approvals-review-lock-expired = The review lock expired before the server answered. Reload the case and review the current revision before deciding again.

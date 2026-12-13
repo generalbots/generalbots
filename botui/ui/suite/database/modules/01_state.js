@@ -22,6 +22,9 @@
     DB.selected = new Set();
     DB.activeCell = null;
     DB.editing = false;
+    DB.rowEditIndex = null;
+    DB.rowEditSnapshot = null;
+    DB.rowEditSaving = false;
     DB.columnWidths = {};
     DB.widthKey = '';
 

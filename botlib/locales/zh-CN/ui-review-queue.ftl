@@ -55,3 +55,4 @@ approvals-review-audience-outward = 对外消息 · 申请人和路径
 approvals-review-private-note = 私人备注
 approvals-review-decision-reason = 决定理由
 approvals-review-outward-message = 对外消息
+approvals-review-lock-expired = 服务器响应前复核锁已过期。请重新加载案件并复核当前版本后再作出决定。

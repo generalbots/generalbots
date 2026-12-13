@@ -59,12 +59,6 @@
       } else if (mod && key === "PageUp") {
         event.preventDefault();
         app.switchRelativeTab(-1);
-      } else if (event.altKey && key === "ArrowRight") {
-        event.preventDefault();
-        app.switchRelativeTab(1);
-      } else if (event.altKey && key === "ArrowLeft") {
-        event.preventDefault();
-        app.switchRelativeTab(-1);
       } else if (mod && event.shiftKey && (key === "e" || key === "E")) {
         event.preventDefault();
         app.returnToLive();

@@ -55,3 +55,4 @@ approvals-review-audience-outward = 外部向けメッセージ · 申請者と�
 approvals-review-private-note = 非公開メモ
 approvals-review-decision-reason = 決定理由
 approvals-review-outward-message = 外部向けメッセージ
+approvals-review-lock-expired = サーバーの応答前にレビューロックが期限切れになりました。案件を再読み込みし、現在のリビジョンを確認してから再度決定してください。

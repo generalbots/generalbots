@@ -10,7 +10,6 @@
   let serverNotes = [];
   const patchTimers = {};
   const failedPatches = {};
-  let lastRemoved = null;
   const textBases = {};
   const textTimers = {};
 
@@ -26,59 +25,8 @@
     return document.getElementById("notesBoard") || document.getElementById("notes-list") || document.querySelector(".notes-list.notes-board, .notes-list#gb-notes .notes-board, #gb-notes .notes-list");
   }
 
-  function statusHost() {
-    let host = document.getElementById("notesSaveStatus");
-    if (host) return host;
-    const board = boardElement();
-    if (!board || !board.parentNode) return null;
-    host = document.createElement("div");
-    host.id = "notesSaveStatus";
-    host.className = "notes-save-status";
-    host.setAttribute("role", "status");
-    host.setAttribute("aria-live", "polite");
-    host.hidden = true;
-    board.parentNode.insertBefore(host, board);
-    return host;
-  }
-
   function updateStatus() {
-    const host = statusHost();
-    if (!host) return;
-    const keys = Object.keys(failedPatches);
-    if (!keys.length) {
-      host.hidden = true;
-      host.textContent = "";
-      return;
-    }
-    host.hidden = false;
-    const sample = failedPatches[keys[0]];
-    const preview = String(sample || "").slice(0, 40);
-    host.textContent = preview
-      ? t("notes-save-failed-note", "Could not save the note starting “{text}”.", { text: preview })
-      : t("notes-save-failed", "Some note edits were not saved.");
-    if (keys.length > 1) host.textContent += " " + t("notes-save-failed-more", "{count} notes need attention.", { count: keys.length });
-    const retry = document.createElement("button");
-    retry.type = "button";
-    retry.className = "note-retry";
-    retry.textContent = t("action-retry", "Retry");
-    retry.addEventListener("click", retryFailed);
-    host.appendChild(document.createTextNode(" "));
-    host.appendChild(retry);
-  }
-
-  function retryFailed() {
-    Object.keys(failedPatches).forEach(function (key) {
-      const value = failedPatches[key];
-      api("/api/notes/" + encodeURIComponent(key), {
-        method: "PATCH",
-        body: JSON.stringify({ text: value }),
-      }).then(function () {
-        if (failedPatches[key] === value) delete failedPatches[key];
-        updateStatus();
-      }).catch(function (err) {
-        window.gbLog && window.gbLog.warn ? window.gbLog.warn("notes: retry failed: " + err) : null;
-      });
-    });
+    if (window.GBNotesStatus) window.GBNotesStatus.update(failedPatches, patch);
   }
 
   function readLocal() {
@@ -174,15 +122,16 @@
       }
       return;
     }
-    const hasPos = items.some(function (n) { return n && typeof n.x === "number" && typeof n.y === "number"; });
-    board.style.position = hasPos ? "relative" : "";
-    board.style.minHeight = hasPos ? "600px" : "";
+    const listView = !!(window.GBNotesView && window.GBNotesView.isList());
+    const positioned = !listView && items.some(function (n) { return n && typeof n.x === "number" && typeof n.y === "number"; });
+    board.style.position = positioned ? "relative" : "";
+    board.style.minHeight = positioned ? "600px" : "";
     board.innerHTML = items
       .map(function (n, i) {
         const key = entryKey(n);
         const editable = canEdit(n);
         let posStyle = "";
-        if (typeof n.x === "number" && typeof n.y === "number") {
+        if (!listView && typeof n.x === "number" && typeof n.y === "number") {
           posStyle = "position:absolute;left:" + n.x + "px;top:" + n.y + "px;width:220px;z-index:" + (10 + i) + ";" + (editable ? "cursor:grab;" : "");
         }
         const tsStr = String(n.ts);

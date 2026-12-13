@@ -55,3 +55,4 @@ approvals-review-audience-outward = 외부 메시지 · 요청자와 경로
 approvals-review-private-note = 비공개 메모
 approvals-review-decision-reason = 결정 사유
 approvals-review-outward-message = 외부 메시지
+approvals-review-lock-expired = 서버 응답 전에 검토 잠금이 만료되었습니다. 사건을 다시 불러오고 현재 리비전을 검토한 후 다시 결정하세요.

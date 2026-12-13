@@ -1,5 +1,6 @@
 //! Memory HTTP surface (routes per the shared API contract):
 //! - `GET    /api/memory/items?kind=&q=&scope=&offset=` — filtered listing
+//! - `GET    /api/memory/items/{id}`                   — one visible item (review)
 //! - `POST   /api/memory/items`                        — create (dedupe aware)
 //! - `PUT    /api/memory/items/{id}`                   — partial update / pin
 //! - `DELETE /api/memory/items/{id}`                   — delete owned row
@@ -109,7 +110,7 @@ pub fn configure_routes() -> Router<Arc<MemoryService>> {
         .route("/api/memory/items", get(list_items).post(create_item))
         .route(
             "/api/memory/items/:id",
-            put(update_item).delete(delete_item),
+            get(get_item).put(update_item).delete(delete_item),
         )
         .route("/api/memory/import", post(import_items))
         .route("/api/memory/export", get(export_items))

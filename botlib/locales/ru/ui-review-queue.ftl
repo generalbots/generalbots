@@ -55,3 +55,4 @@ approvals-review-audience-outward = Внешнее сообщение · зая�
 approvals-review-private-note = Личная заметка
 approvals-review-decision-reason = Причина решения
 approvals-review-outward-message = Внешнее сообщение
+approvals-review-lock-expired = Блокировка проверки истекла до ответа сервера. Перезагрузите дело и проверьте текущую ревизию, прежде чем решать снова.
