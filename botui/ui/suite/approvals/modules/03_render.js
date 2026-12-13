@@ -15,6 +15,36 @@
     request_changes: "approvals-decision-request-changes"
   };
 
+  function stepLabel(record) {
+    var step = record.route && record.route[record.current_step];
+    if (!step) return "—";
+    var approvers = Array.isArray(step.approvers) && step.approvers.length
+      ? " · " + step.approvers.join(", ") : "";
+    return (step.title || step.id || "—") + approvers;
+  }
+
+  function dueBucket(record) {
+    if (!record.due_at) return "none";
+    var due = new Date(record.due_at);
+    if (isNaN(due.getTime())) return "none";
+    var now = new Date();
+    if (due.getTime() < now.getTime()) return "overdue";
+    var sameDay = due.getFullYear() === now.getFullYear() &&
+      due.getMonth() === now.getMonth() && due.getDate() === now.getDate();
+    if (sameDay) return "today";
+    if (due.getTime() - now.getTime() <= 7 * 24 * 60 * 60 * 1000) return "week";
+    return "later";
+  }
+
+  var DUE_KEYS = {
+    overdue: "approvals-due-overdue",
+    today: "approvals-due-today",
+    week: "approvals-due-week",
+    later: "approvals-due-later",
+    none: "approvals-due-none"
+  };
+  var DUE_ORDER = ["overdue", "today", "week", "later", "none"];
+
   function listStateText(state) {
     if (state === "denied") {
       return t("error-permission-denied", "You don't have permission to perform this action.");
@@ -47,13 +77,20 @@
       host.innerHTML = '<p class="gb-appr-empty">' + esc(t("approvals-empty-list")) + "</p>";
       return;
     }
-    var rows = records.map(function (record) {
-      var step = record.route[record.current_step];
-      var stepTitle = step ? esc(step.id) : "—";
-      return '<tr data-id="' + esc(record.id) + '">' +
+    var rows = "";
+    var lastBucket = "";
+    records.forEach(function (record) {
+      var bucket = dueBucket(record);
+      if (bucket !== lastBucket) {
+        lastBucket = bucket;
+        rows += '<tr class="gb-appr-group"><td colspan="6">' +
+          esc(t(DUE_KEYS[bucket])) + "</td></tr>";
+      }
+      rows += '<tr data-id="' + esc(record.id) + '">' +
         '<td>' + esc(record.title || record.doc_id) + '<br><span class="gb-appr-mono">' + esc(record.doc_id) + '</span></td>' +
         '<td><span class="gb-appr-badge ' + esc(record.status) + '">' + esc(A.statusLabel(record.status)) + '</span></td>' +
-        '<td>' + stepTitle + '</td>' +
+        '<td>' + esc(stepLabel(record)) + '</td>' +
+        '<td>' + esc(record.due_at ? String(record.due_at).slice(0, 16).replace("T", " ") : "—") + '</td>' +
         '<td class="gb-appr-mono">' + esc(shortHash(record.version_hash)) + '</td>' +
         '<td><button type="button" class="gb-appr-btn" data-action="view" data-id="' + esc(record.id) + '">' + esc(t("approvals-action-view")) + '</button></td>' +
         '</tr>';
@@ -62,6 +99,7 @@
       '<th>' + esc(t("approvals-col-doc")) + '</th>' +
       '<th>' + esc(t("approvals-col-status")) + '</th>' +
       '<th>' + esc(t("approvals-col-step")) + '</th>' +
+      '<th>' + esc(t("approvals-label-due")) + '</th>' +
       '<th>' + esc(t("approvals-col-version")) + '</th>' +
       '<th>' + esc(t("approvals-col-actions")) + '</th>' +
       '</tr></thead><tbody>' + rows + '</tbody></table>';
@@ -78,7 +116,8 @@
       host.innerHTML = '<p class="gb-appr-empty" role="status" aria-live="polite">' + esc(message) + "</p>";
       return;
     }
-    var step = record.route[record.current_step];
+    var route = record.route || [];
+    var step = route[record.current_step];
     var published = record.published;
     var html = '<div><span class="gb-appr-badge ' + esc(record.status) + '">' +
       esc(A.statusLabel(record.status)) + '</span></div>' +
@@ -95,11 +134,12 @@
   function renderTrail(record) {
     var host = document.getElementById("apprTrail");
     if (!host) return;
-    if (!record || !record.decisions.length) {
+    var decisions = (record && record.decisions) || [];
+    if (!record || !decisions.length) {
       host.innerHTML = '<p class="gb-appr-empty">' + esc(t("approvals-empty-trail")) + "</p>";
       return;
     }
-    host.innerHTML = record.decisions.map(function (decision) {
+    host.innerHTML = decisions.map(function (decision) {
       var key = DECISION_KEYS[decision.decision];
       var label = key ? t(key) : String(decision.decision);
       return '<div class="gb-appr-trail-row">' +
@@ -117,8 +157,8 @@
     var host = document.getElementById("apprActions");
     if (!host) return;
     if (!record) { host.innerHTML = ""; return; }
-    var step = record.route[record.current_step];
-    var actor = step && step.approvers.length ? step.approvers[0] : record.owner;
+    var step = record.route && record.route[record.current_step];
+    var actor = step && step.approvers && step.approvers.length ? step.approvers[0] : record.owner;
     var disabled = record.status === "published" || record.status === "invalidated";
     var block = function (disabledFlag) { return disabled || disabledFlag ? " disabled" : ""; };
     host.innerHTML =

@@ -294,8 +294,13 @@ def parse_unavailable() -> list[dict]:
         if m:
             pairs.extend(re.findall(r'\(\s*"([^"]+)"\s*,\s*"([^"]*)"\s*,?\s*\)', m.group(1), re.S))
     unique: dict[str, str] = {}
+
+    def clean(value: str) -> str:
+        """Collapse Rust line-continuation backslashes and stray whitespace."""
+        return " ".join(re.sub(r"\\\s+", " ", value).split())
+
     for name, alternative in pairs:
-        unique.setdefault(" ".join(name.split()), " ".join(alternative.split()))
+        unique.setdefault(clean(name), clean(alternative))
     return [{"name": name, "alternative": unique[name]} for name in sorted(unique)]
 
 

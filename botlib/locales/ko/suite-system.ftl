@@ -99,6 +99,7 @@ recycle-empty-retry = 실패한 { $count }개 다시 시도
 recycle-empty-stopped = 중지했습니다. 휴지통에 { $remaining }개 항목이 남아 있습니다.
 recycle-restore-conflict = "{ $name }"을(를) 복원하면 { $path }의 현재 항목이 바뀝니다. 바뀐 버전은 파일 기록에 남습니다.
 recycle-restore-conflict-badge = 기존 항목 대체
+recycle-restore-conflict-folder = "{ $name }"을(를) { $path }에 복원하면 같은 이름의 파일이 바뀝니다. 바뀐 버전은 파일 기록에 남습니다.
 recycle-restore-confirm = "{ $name }"을(를) { $path }에 복원할까요?
 recycle-restore-to = 복원 위치: { $path }
 recycle-restored = 파일을 복원했습니다.

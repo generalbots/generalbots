@@ -130,7 +130,7 @@ fn review_label(status: ReviewStatus) -> &'static str {
 pub fn load_audits(conn: &mut PgConnection, branch_id: Uuid) -> QueryResult<Vec<InternalAudit>> {
     let rows: Vec<DbComplianceCheck> = compliance_checks::table
         .filter(compliance_checks::branch_id.eq(branch_id))
-        .filter(compliance_checks::check_type.eq(AUDIT_CHECK_TYPE))
+        .filter(compliance_checks::check_type.eq(AUDIT_CHECK_TYPE.to_string()))
         .order(compliance_checks::created_at.desc())
         .load(conn)?;
 
@@ -146,7 +146,7 @@ pub fn load_reviews(
 ) -> QueryResult<Vec<ManagementReview>> {
     let rows: Vec<DbComplianceCheck> = compliance_checks::table
         .filter(compliance_checks::branch_id.eq(branch_id))
-        .filter(compliance_checks::check_type.eq(REVIEW_CHECK_TYPE))
+        .filter(compliance_checks::check_type.eq(REVIEW_CHECK_TYPE.to_string()))
         .order(compliance_checks::created_at.desc())
         .load(conn)?;
 
@@ -246,7 +246,7 @@ pub fn update_audit(
     let mut row: DbComplianceCheck = compliance_checks::table
         .filter(compliance_checks::id.eq(audit.id))
         .filter(compliance_checks::branch_id.eq(branch_id))
-        .filter(compliance_checks::check_type.eq(AUDIT_CHECK_TYPE))
+        .filter(compliance_checks::check_type.eq(AUDIT_CHECK_TYPE.to_string()))
         .first(conn)
         .map_err(|error| crate::ComplianceError::Database(error.to_string()))?;
 
@@ -300,7 +300,7 @@ pub fn update_review(
     let mut row: DbComplianceCheck = compliance_checks::table
         .filter(compliance_checks::id.eq(review.id))
         .filter(compliance_checks::branch_id.eq(branch_id))
-        .filter(compliance_checks::check_type.eq(REVIEW_CHECK_TYPE))
+        .filter(compliance_checks::check_type.eq(REVIEW_CHECK_TYPE.to_string()))
         .first(conn)
         .map_err(|error| crate::ComplianceError::Database(error.to_string()))?;
 

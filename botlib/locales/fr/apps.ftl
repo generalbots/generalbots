@@ -1558,6 +1558,9 @@ timeclock-request-failed = Impossible d'envoyer la demande : {error}
 # #3362 — audit fixes
 plan-status-sync-failed = Échec de la synchronisation — conservé sur cet appareil uniquement
 o365-connect = Connecter
+o365-connecting = Connexion à o365…
+o365-redirecting = Redirection vers Microsoft pour autoriser…
+o365-not-configured = Microsoft 365 n'est pas encore configuré pour ce déploiement.
 o365-disconnect = Déconnecter
 pos-tax-rate = Taux de taxe (%)
 

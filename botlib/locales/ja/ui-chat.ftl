@@ -547,3 +547,21 @@ selection-context-cleared = コンテキストを削除しました。
 selection-prefill-line = [コンテキスト: { $app } · { $type } · { $title } · #{ $id }]
 selection-type-text = テキスト
 selection-type-item = 項目
+
+# #3490 — ask about a message without losing the draft
+chat-ask-about = このメッセージについて質問
+chat-ask-about-context = {author} について:「{excerpt}」
+chat-ask-about-unavailable = このメッセージは利用できません。
+chat-ask-about-audience = 対象: {audience}
+chat-ask-about-jump = メッセージに戻る
+chat-ask-about-remove = 引用を削除
+chat-ask-about-insert = 質問を挿入
+chat-ask-about-removed = 引用を削除しました。
+chat-ask-about-added = 引用を追加しました。下書きは保持されています。
+chat-ask-about-reply = 返信の引用を追加しました。下書きは保持されています。
+chat-ask-about-question = このメッセージはどういう意味ですか？
+chat-reply = 返信
+chat-you = あなた
+chat-assistant = アシスタント
+chat-this-conversation = この会話
+chat-message = メッセージ

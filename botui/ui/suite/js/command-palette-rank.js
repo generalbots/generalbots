@@ -22,7 +22,7 @@
 (function (window) {
   if (window.GBPaletteRank) return;
 
-  var GROUP_ORDER = { application: 0, action: 1, help: 2 };
+  var GROUP_ORDER = { action: 0, application: 1, help: 2 };
 
   function fold(s) {
     var text = String(s == null ? "" : s).toLowerCase();

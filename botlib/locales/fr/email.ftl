@@ -284,3 +284,11 @@ mail-queue-duration-days = { $count } j
 email-share-invite-subject = { $sender } a partagé un élément avec vous
 email-share-invite-body = { $sender } vous a accordé un accès { $role } à un élément partagé dans General Bots.
 email-share-invite-open = Ouvrir dans General Bots
+
+# #3487 — shared Send email action: Mail compose draft from an app record
+mail-record-subject = À propos de { $label }
+mail-record-context = Concernant { $label }
+mail-record-draft-ready = Brouillon prêt dans Mail — vérifiez-le et envoyez-le quand vous voulez. Rien n’a été envoyé.
+mail-record-draft-waiting = Un autre brouillon est ouvert. Terminez-le ou supprimez-le, puis choisissez Envoyer un e-mail.
+mail-record-draft-denied = Vous n’avez pas l’autorisation d’envoyer un e-mail.
+mail-record-no-recipient = Cet enregistrement n’a pas d’adresse e-mail.

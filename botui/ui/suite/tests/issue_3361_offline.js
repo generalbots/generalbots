@@ -317,14 +317,17 @@ function bootO365(connectResult) {
         showModal() {},
         hideModal() {},
         apiCall: async () => null,
-        apiCallDetailed: async (url) => {
+        apiRaw: async (url) => {
             calls.push(url);
-            if (/\/api\/o365\/connect$/.test(url)) return connectResult;
+            if (/\/api\/o365\/connect$/.test(url)) {
+                if (!connectResult.ok) throw new Error("HTTP " + connectResult.status);
+                return { json: async () => connectResult.data };
+            }
             if (/\/api\/o365\/settings$/.test(url)) {
                 settingsLoads += 1;
-                return { ok: true, status: 200, data: { connected: false } };
+                return { json: async () => ({ connected: false }) };
             }
-            return { ok: true, status: 200, data: [] };
+            return { json: async () => [] };
         },
     };
     const sandbox = {

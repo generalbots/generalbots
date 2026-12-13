@@ -51,7 +51,11 @@ impl SubmitDecision {
 /// Allow submission only for a clean `handoff` run and still require an explicit
 /// human confirmation. Missing facts, a human gate (CAPTCHA/login/payment) or a
 /// run that is already blocked/submitted can never be submitted by the executor.
-pub fn submit_decision(status: &str, missing_facts: &[String], requires_human: bool) -> SubmitDecision {
+pub fn submit_decision(
+    status: &str,
+    missing_facts: &[String],
+    requires_human: bool,
+) -> SubmitDecision {
     let mut reasons = Vec::new();
     if !missing_facts.is_empty() {
         reasons.push(format!("missing facts: {}", missing_facts.join(", ")));
@@ -91,7 +95,11 @@ mod tests {
 
     #[test]
     fn missing_facts_block_submission() {
-        let decision = submit_decision("blocked", &["missing required fact: tax_id".to_string()], false);
+        let decision = submit_decision(
+            "blocked",
+            &["missing required fact: tax_id".to_string()],
+            false,
+        );
         assert!(!decision.allowed);
         assert!(decision.summary().contains("tax_id"));
         assert!(decision.requires_confirmation);

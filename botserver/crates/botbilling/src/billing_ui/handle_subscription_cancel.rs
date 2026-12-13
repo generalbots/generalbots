@@ -206,6 +206,17 @@ pub(super) async fn handle_invoices(
         Some(invoices) if !invoices.is_empty() => {
             let mut html = String::new();
             for (id, number, customer_name, customer_email, status, issue_date, due_date, total, amount_due, currency, updated_at) in invoices {
+                let email_attr = customer_email.as_deref().unwrap_or("");
+                let email_action = if email_attr.trim().is_empty() {
+                    String::new()
+                } else {
+                    format!(
+                        r##"<button type="button" class="btn-sm invoice-email" data-gb-send-email data-to="{email}" data-app="billing" data-entity="invoice" data-record-id="{id}" data-record-label="{label}" data-i18n-title="contacts-action-send-email" data-i18n-aria-label="contacts-action-send-email"><span data-i18n="contacts-action-send-email">Send email</span></button>"##,
+                        email = html_escape(email_attr),
+                        id = id,
+                        label = html_escape(&format!("{}: {}", number, customer_name)),
+                    )
+                };
                 let name = if customer_name.is_empty() { customer_email.unwrap_or_else(|| "Unknown".to_string()) } else { customer_name };
                 let total_str = format_currency(bd_to_f64(&total), &currency);
                 let due_str = format_currency(bd_to_f64(&amount_due), &currency);
@@ -226,7 +237,7 @@ pub(super) async fn handle_invoices(
                 let due_raw = amount_due.to_string();
 
                 html.push_str(&format!(
-                    r##"<tr class="invoice-row" data-id="{id}" data-invoice-number="{number_attr}" data-total="{total_raw}" data-due="{due_raw}" data-currency="{currency_attr}" data-revision="{revision}"><td class="invoice-number">{}</td><td class="invoice-customer">{}</td><td class="invoice-date">{}</td><td class="invoice-due">{}</td><td class="invoice-total">{}</td><td class="invoice-balance">{}</td><td class="invoice-status"><span class="{}">{}</span></td><td class="invoice-actions"><button type="button" class="btn-sm invoice-review" data-i18n="billing-review-balance">Review balance</button></td></tr>"##,
+                    r##"<tr class="invoice-row" data-id="{id}" data-invoice-number="{number_attr}" data-total="{total_raw}" data-due="{due_raw}" data-currency="{currency_attr}" data-revision="{revision}"><td class="invoice-number">{}</td><td class="invoice-customer">{}</td><td class="invoice-date">{}</td><td class="invoice-due">{}</td><td class="invoice-total">{}</td><td class="invoice-balance">{}</td><td class="invoice-status"><span class="{}">{}</span></td><td class="invoice-actions"><button type="button" class="btn-sm invoice-review" data-i18n="billing-review-balance">Review balance</button>{email_action}</td></tr>"##,
                     html_escape(&number),
                     html_escape(&name),
                     issue_str,

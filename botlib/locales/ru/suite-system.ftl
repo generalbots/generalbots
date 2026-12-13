@@ -99,6 +99,7 @@ recycle-empty-retry = Повторить { $count } неудачных
 recycle-empty-stopped = Остановлено. В Корзине осталось { $remaining } элемент(ов).
 recycle-restore-conflict = Восстановление "{ $name }" заменит текущий элемент в { $path }. Заменённая версия останется в истории файла.
 recycle-restore-conflict-badge = Заменяет существующий
+recycle-restore-conflict-folder = Восстановление "{ $name }" в { $path } заменит файлы с такими же именами. Заменённые версии останутся в истории файла.
 recycle-restore-confirm = Восстановить "{ $name }" в { $path }?
 recycle-restore-to = Восстановить в: { $path }
 recycle-restored = Файл восстановлен.

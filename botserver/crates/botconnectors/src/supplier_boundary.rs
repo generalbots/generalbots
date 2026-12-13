@@ -20,7 +20,7 @@
 //! assurance evidence an operator obtained and the review date that evidence
 //! implies.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::HashMap;
 
 use chrono::{Days, NaiveDate};
 use serde::Serialize;
@@ -224,7 +224,9 @@ pub struct SupplierAssuranceLedger {
 
 impl SupplierAssuranceLedger {
     pub fn new() -> Self {
-        Self { records: HashMap::new() }
+        Self {
+            records: HashMap::new(),
+        }
     }
 
     /// File an assurance review for a connector that has a declared boundary.
@@ -320,19 +322,23 @@ pub struct BoundaryGaps {
 /// This is pure so the drift rules can be tested with synthetic registries,
 /// including connectors that this build does not ship.
 pub fn gaps_for(kinds: &[&str]) -> BoundaryGaps {
-    let registered: BTreeSet<&str> = kinds.iter().copied().collect();
-    let declared: BTreeSet<&str> = DEFINITIONS.iter().map(|boundary| boundary.kind).collect();
+    let mut uncovered_kinds = Vec::new();
+    for kind in kinds {
+        if !DEFINITIONS.iter().any(|boundary| boundary.kind == *kind) {
+            uncovered_kinds.push((*kind).to_string());
+        }
+    }
+    let mut orphan_definitions = Vec::new();
+    for boundary in &DEFINITIONS {
+        if !kinds.contains(&boundary.kind) {
+            orphan_definitions.push(boundary.kind);
+        }
+    }
+    uncovered_kinds.sort();
+    orphan_definitions.sort_unstable();
     BoundaryGaps {
-        uncovered_kinds: registered
-            .iter()
-            .filter(|kind| !declared.contains(**kind))
-            .map(|kind| (*kind).to_string())
-            .collect(),
-        orphan_definitions: declared
-            .iter()
-            .filter(|kind| !registered.contains(**kind))
-            .copied()
-            .collect(),
+        uncovered_kinds,
+        orphan_definitions,
     }
 }
 
@@ -376,7 +382,9 @@ pub fn report(ledger: &SupplierAssuranceLedger, as_of: NaiveDate) -> SupplierBou
                 assurance,
                 renewal_due: ledger.is_renewal_due(boundary.kind, as_of),
                 evidence_recorded: ledger.get(boundary.kind).is_some(),
-                next_review_on: ledger.get(boundary.kind).map(|record| record.next_review_on),
+                next_review_on: ledger
+                    .get(boundary.kind)
+                    .map(|record| record.next_review_on),
             }
         })
         .collect();
@@ -397,7 +405,10 @@ pub fn report(ledger: &SupplierAssuranceLedger, as_of: NaiveDate) -> SupplierBou
         .iter()
         .filter(|supplier| supplier.assurance == AssuranceStatus::Expired)
         .count();
-    let renewal_due = suppliers.iter().filter(|supplier| supplier.renewal_due).count();
+    let renewal_due = suppliers
+        .iter()
+        .filter(|supplier| supplier.renewal_due)
+        .count();
 
     let control_coverage = ISO_SUPPLIER_CONTROLS
         .iter()

@@ -29,6 +29,14 @@
             }
         });
         if (name === 'minutes' && window.loadMeetMinutes) window.loadMeetMinutes();
+        var room = document.getElementById('meeting-room');
+        if (room) {
+            var anyOpen = panels.some(function(p) {
+                var panel = document.getElementById(p + '-panel');
+                return panel && !panel.classList.contains('hidden');
+            });
+            room.classList.toggle('room-sidebar-open', anyOpen);
+        }
     };
 
     window.showReactions = function() {

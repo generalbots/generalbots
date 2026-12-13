@@ -547,3 +547,21 @@ selection-context-cleared = Kontext entfernt.
 selection-prefill-line = [Kontext: { $app } · { $type } · { $title } · #{ $id }]
 selection-type-text = Text
 selection-type-item = Element
+
+# #3490 — ask about a message without losing the draft
+chat-ask-about = Dazu fragen
+chat-ask-about-context = Über {author}: „{excerpt}“
+chat-ask-about-unavailable = Diese Nachricht ist nicht mehr verfügbar.
+chat-ask-about-audience = Zielgruppe: {audience}
+chat-ask-about-jump = Zur Nachricht springen
+chat-ask-about-remove = Zitat entfernen
+chat-ask-about-insert = Frage einfügen
+chat-ask-about-removed = Zitat entfernt.
+chat-ask-about-added = Zitat hinzugefügt. Ihr Entwurf bleibt erhalten.
+chat-ask-about-reply = Antwortzitat hinzugefügt. Ihr Entwurf bleibt erhalten.
+chat-ask-about-question = Was bedeutet diese Nachricht?
+chat-reply = Antworten
+chat-you = Sie
+chat-assistant = Assistent
+chat-this-conversation = Diese Unterhaltung
+chat-message = Nachricht

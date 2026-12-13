@@ -103,11 +103,7 @@ pub fn enforce_counts(
     ];
     for (what, found, limit) in checks {
         if found > limit {
-            return Err(ImportLimitError {
-                what,
-                limit,
-                found,
-            });
+            return Err(ImportLimitError { what, limit, found });
         }
     }
     Ok(())

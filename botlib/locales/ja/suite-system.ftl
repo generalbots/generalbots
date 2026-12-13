@@ -99,6 +99,7 @@ recycle-empty-retry = 失敗した { $count } 件を再試行
 recycle-empty-stopped = 停止しました。ごみ箱に { $remaining } 件残っています。
 recycle-restore-conflict = 「{ $name }」を復元すると { $path } の現在の項目が置き換わります。置き換えられた版はファイル履歴に残ります。
 recycle-restore-conflict-badge = 既存を置き換え
+recycle-restore-conflict-folder = 「{ $name }」を { $path } に復元すると、同じ名前のファイルが置き換わります。置き換えられた版はファイル履歴に残ります。
 recycle-restore-confirm = 「{ $name }」を { $path } に復元しますか？
 recycle-restore-to = 復元先: { $path }
 recycle-restored = ファイルを復元しました。

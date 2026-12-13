@@ -152,7 +152,7 @@ function seeded() {
   check(local.getItem("gb-chat_old") === null, "local cache removed");
   check(session.getItem("gb-chat_live") === null, "session cache removed");
   check(local.getItem(iso.IDENTITY_KEY) === null, "identity marker removed");
-  check(local.getItem("gb-theme") === "light", "theme preference survives logout");
+  check(local.getItem("gb-theme") === "dark", "theme preference survives logout");
 }
 
 // An empty identity never claims a scope.

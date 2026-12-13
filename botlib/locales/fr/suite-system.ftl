@@ -99,6 +99,7 @@ recycle-empty-retry = Réessayer les { $count } échecs
 recycle-empty-stopped = Arrêté. { $remaining } élément(s) restent dans la Corbeille.
 recycle-restore-conflict = La restauration de « { $name } » remplacera l’élément actuel dans { $path }. La version remplacée reste dans l’historique du fichier.
 recycle-restore-conflict-badge = Remplace l’existant
+recycle-restore-conflict-folder = La restauration de « { $name } » dans { $path } remplacera les fichiers portant le même nom. Les versions remplacées restent dans l’historique du fichier.
 recycle-restore-confirm = Restaurer « { $name } » vers { $path } ?
 recycle-restore-to = Restauré vers : { $path }
 recycle-restored = Fichier restauré.

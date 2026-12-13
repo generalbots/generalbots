@@ -99,6 +99,7 @@ recycle-empty-retry = 重试 { $count } 个失败项
 recycle-empty-stopped = 已停止。回收站中还剩 { $remaining } 个项目。
 recycle-restore-conflict = 还原“{ $name }”将替换 { $path } 中的当前项目。被替换的版本会保留在文件历史中。
 recycle-restore-conflict-badge = 替换现有项目
+recycle-restore-conflict-folder = 将“{ $name }”还原到 { $path } 会替换同名文件。被替换的版本会保留在文件历史中。
 recycle-restore-confirm = 将“{ $name }”还原到 { $path }？
 recycle-restore-to = 还原到：{ $path }
 recycle-restored = 文件已还原。

@@ -238,6 +238,34 @@ assert(replaced.indexOf("Retro") !== -1 && replaced.indexOf("Week planning") ===
 assert(replaced.endsWith("my draft"), "replacing the context never touches the draft");
 assert.strictEqual(GB.clearPrefill(replaced, GB.prefillLine({ app: "calendar", id: "43", type: "event", title: "Retro" })),
   "my draft", "removing the context leaves the draft");
+
+// The shell menu is the keyboard/touch-safe affordance: a right-click (or a
+// Shift+F10 / long press routed through the same builder) offers Ask Chat.
+vm.runInContext(fs.readFileSync(path.join(suiteDir, "js", "simple-context-menu.js"), "utf8"),
+  shellSandbox, { filename: "simple-context-menu.js" });
+const rowNode = makeElement("div");
+rowNode.setAttribute("data-gb-sel-app", "billing");
+rowNode.setAttribute("data-gb-sel-id", "inv-9");
+rowNode.setAttribute("data-gb-sel-type", "invoice");
+rowNode.setAttribute("data-gb-sel-title", "Invoice 9");
+const rowTarget = makeElement("span");
+rowTarget.closest = (selector) => (selector.indexOf("data-gb-sel") !== -1 ? rowNode : null);
+let prevented = false;
+shellDoc.dispatchEvent({
+  type: "contextmenu",
+  target: rowTarget,
+  clientX: 10,
+  clientY: 10,
+  defaultPrevented: false,
+  preventDefault() { prevented = true; },
+});
+assert(prevented, "the shell takes the context menu for a selectable row");
+const menuNode = shellDoc.body.children.find((child) => child.className.indexOf("simple-context-menu") !== -1);
+assert(menuNode, "the context menu is the shell-owned surface");
+const menuItems = menuNode.children.filter((child) => child.className === "desktop-context-item");
+assert.strictEqual(menuItems[0].textContent, "Ask Chat about this", "the first action hands the selection to Chat");
+menuItems[0].dispatchEvent({ type: "click", stopPropagation() {} });
+assert.strictEqual(opened, 2, "the menu action performs the same handoff");
 GB.clear();
 
 // ---- Chat handoff ---------------------------------------------------------

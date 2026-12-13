@@ -461,7 +461,7 @@ fn a_handover_cannot_reuse_the_same_account_or_an_unknown_role() {
     assert!(decision
         .blockers
         .iter()
-        .any(|blocker| matches!(blocker, HandoverBlocker::UnknownRole(role) if role == "invented_role")));
+        .any(|blocker| matches!(blocker, HandoverBlocker::UnknownRole(role) if role.as_str() == "invented_role")));
 }
 
 #[test]

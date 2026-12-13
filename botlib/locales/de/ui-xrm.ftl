@@ -405,3 +405,4 @@ bulk-scope-filter-cleared = Filter geändert. Auswahl aufgehoben — prüfen Sie
 bulk-preview-delete = {$count} ausgewählte Datensätze löschen? {$offPage} liegen außerhalb der aktuellen Seite. Dies kann nicht rückgängig gemacht werden.
 bulk-result-summary = {$succeeded} erfolgreich, {$skipped} übersprungen, {$failed} fehlgeschlagen.
 bulk-retry-failed = {$count} fehlgeschlagene erneut versuchen
+xrm-move-chat = Aktuelle Aktivitäten zusammenfassen und die nächste Nachverfolgung vorschlagen.

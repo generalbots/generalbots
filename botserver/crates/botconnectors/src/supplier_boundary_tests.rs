@@ -24,10 +24,7 @@ fn every_registered_connector_has_exactly_one_declared_boundary() {
 
 #[test]
 fn the_declared_boundaries_do_not_drift_from_the_connector_registry() {
-    let declared: BTreeSet<&str> = definitions()
-        .iter()
-        .map(|boundary| boundary.kind)
-        .collect();
+    let declared: BTreeSet<&str> = definitions().iter().map(|boundary| boundary.kind).collect();
     let registered: Vec<&str> = registered_kinds();
     let registered_set: BTreeSet<&str> = registered.iter().copied().collect();
     assert_eq!(declared, registered_set);
@@ -56,7 +53,11 @@ fn every_boundary_declares_the_data_and_assurance_contract() {
             boundary.credential_storage,
             boundary.processing_location,
         ] {
-            assert!(!field.trim().is_empty(), "{} has a blank field", boundary.kind);
+            assert!(
+                !field.trim().is_empty(),
+                "{} has a blank field",
+                boundary.kind
+            );
         }
         assert_eq!(boundary.direction, BoundaryDirection::Inbound);
         assert_eq!(boundary.direction.as_str(), "inbound");
@@ -94,7 +95,7 @@ fn every_boundary_declares_the_data_and_assurance_contract() {
                 boundary.kind
             );
         }
-        assert!((30..=730).contains(&boundary.review_interval_days));
+        assert!((30u32..=730).contains(&boundary.review_interval_days));
     }
 }
 
@@ -261,7 +262,12 @@ fn filing_assurance_again_replaces_the_previous_record() {
         .expect("the replacement is filed");
 
     assert_eq!(ledger.len(), 1);
-    assert_eq!(ledger.get("drive").map(|record| record.evidence_ref.as_str()), Some("restricted/evidence/second"));
+    assert_eq!(
+        ledger
+            .get("drive")
+            .map(|record| record.evidence_ref.as_str()),
+        Some("restricted/evidence/second")
+    );
     assert_eq!(replacement.status, AssuranceStatus::Assessed);
     let report = report(&ledger, date(2026, 12, 13));
     assert_eq!(report.assured, 1);
@@ -281,8 +287,8 @@ fn the_public_report_never_carries_credential_material() {
         )
         .expect("review is filed");
 
-    let rendered = serde_json::to_string(&report(&ledger, date(2026, 12, 13)))
-        .expect("report serializes");
+    let rendered =
+        serde_json::to_string(&report(&ledger, date(2026, 12, 13))).expect("report serializes");
     for banned in ["token", "password", "api_key", "bearer", "secret"] {
         assert!(
             !rendered.to_lowercase().contains(banned),

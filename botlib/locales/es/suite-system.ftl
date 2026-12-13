@@ -99,6 +99,7 @@ recycle-empty-retry = Reintentar { $count } fallido(s)
 recycle-empty-stopped = Detenido. Quedan { $remaining } elemento(s) en la Papelera.
 recycle-restore-conflict = Restaurar "{ $name }" reemplazará el elemento actual en { $path }. La versión reemplazada permanece en el historial del archivo.
 recycle-restore-conflict-badge = Reemplaza el existente
+recycle-restore-conflict-folder = Restaurar "{ $name }" en { $path } reemplazará los archivos con los mismos nombres. Las versiones reemplazadas permanecen en el historial del archivo.
 recycle-restore-confirm = ¿Restaurar "{ $name }" en { $path }?
 recycle-restore-to = Se restaura en: { $path }
 recycle-restored = Archivo restaurado.

@@ -382,6 +382,9 @@
                     currency: invoice.currency || ""
                 }),
             question: t("billing-chat-question", "Explain how this balance is calculated."),
+            recheck: function () {
+                return { allowed: !!(state.invoice && state.invoice.id === invoice.id) };
+            },
             id: invoice.id
         });
         const textarea = host.querySelector("textarea");

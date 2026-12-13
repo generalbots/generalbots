@@ -32,6 +32,7 @@
   // Prefixes used by suite apps for per-user/workspace caches and drafts.
   var SENSITIVE_PREFIXES = [
     "gb_chat_",
+    "gb-chat",
     "gb-docs",
     "gb-doc-",
     "gb-sheet",

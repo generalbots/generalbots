@@ -51,7 +51,29 @@
         if (content.type === "callout") return textOfRich(content.text);
         if (content.type === "code") return content.code || "";
         if (content.type === "toggle") return textOfRich(content.title);
+        if (content.type === "media") return content.caption || content.url || content.src || "";
+        if (content.type === "embed") return content.url || "";
+        if (content.type === "checklist") {
+            return (content.items || []).map(function (item) {
+                return textOfRich(item && item.text);
+            }).filter(Boolean).join("\n");
+        }
+        if (content.type === "table") {
+            return (content.rows || []).length + " " + wsT("workspace-table-rows", "rows");
+        }
         return "";
+    }
+
+    // #3456 — only rich/text blocks are contenteditable. Media, tables and
+    // checklists keep their original JSON untouched so an edit never turns
+    // them into an empty paragraph.
+    function isTextBlock(block) {
+        var type = blockType(block);
+        return [
+            "text", "paragraph", "heading1", "heading2", "heading3", "quote",
+            "callout", "code", "toggle", "bulleted_list", "bulletedlist",
+            "numbered_list", "numberedlist"
+        ].indexOf(type) !== -1;
     }
 
     function mediaUrl(block) {
@@ -97,6 +119,11 @@
             item.appendChild(link);
             return item;
         }
+        if (!isTextBlock(block)) {
+            item.textContent = blockText(block) || caption;
+            item.setAttribute("data-block-opaque", "1");
+            return item;
+        }
         item.setAttribute("contenteditable", "true");
         item.setAttribute("data-placeholder", wsT("workspace-start-typing", "Start typing…"));
         item.textContent = blockText(block);
@@ -135,7 +162,7 @@
         var blocks = currentBlocks.slice();
         nodes.forEach(function (node, index) {
             var original = blocks[index] || { type: "text", content: "" };
-            if (node.querySelector("img, video, a")) {
+            if (!isTextBlock(original) || node.querySelector("img, video, a")) {
                 blocks[index] = original;
                 return;
             }

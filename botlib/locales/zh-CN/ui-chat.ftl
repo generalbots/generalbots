@@ -547,3 +547,21 @@ selection-context-cleared = 已移除上下文。
 selection-prefill-line = [上下文：{ $app } · { $type } · { $title } · #{ $id }]
 selection-type-text = 文本
 selection-type-item = 项目
+
+# #3490 — ask about a message without losing the draft
+chat-ask-about = 询问此消息
+chat-ask-about-context = 关于 {author}：“{excerpt}”
+chat-ask-about-unavailable = 此消息已不可用。
+chat-ask-about-audience = 受众：{audience}
+chat-ask-about-jump = 跳回消息
+chat-ask-about-remove = 移除引用
+chat-ask-about-insert = 插入问题
+chat-ask-about-removed = 已移除引用。
+chat-ask-about-added = 已添加引用。你的草稿已保留。
+chat-ask-about-reply = 已添加回复引用。你的草稿已保留。
+chat-ask-about-question = 这条消息是什么意思？
+chat-reply = 回复
+chat-you = 你
+chat-assistant = 助手
+chat-this-conversation = 此对话
+chat-message = 消息

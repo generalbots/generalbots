@@ -405,3 +405,4 @@ bulk-scope-filter-cleared = Les filtres ont changé. Sélection effacée — vé
 bulk-preview-delete = Supprimer {$count} enregistrements sélectionnés ? {$offPage} sont hors de la page actuelle. Cette action est irréversible.
 bulk-result-summary = {$succeeded} réussis, {$skipped} ignorés, {$failed} échoués.
 bulk-retry-failed = Réessayer {$count} échecs
+xrm-move-chat = Résumer l'activité récente et suggérer le prochain suivi.

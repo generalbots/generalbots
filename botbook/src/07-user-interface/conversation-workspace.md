@@ -208,6 +208,38 @@ Security invariants:
 - `show_app` accepts at most 512 KiB and only https/wss/loopback CSP sources.
 - App-initiated tool calls are confirmed and sent as a consented assistant turn; destructive tools always prompt.
 
+### Selection and the Chat handoff (#3464, #3465)
+
+An app publishes what is selected through one shared contract in
+`botui/ui/suite/js/selection-context.js`:
+
+| Field | Meaning |
+|---|---|
+| `app` | registry id of the owning window (`calendar`, `billing`, …) |
+| `id` | record id inside that app |
+| `type` | record kind (`event`, `invoice`, `text`, …) |
+| `title` | short display label |
+
+`window.GBSelection.set({ app, id, type, title })` normalizes and caps the four
+strings, keeps the selection in `sessionStorage` so a Chat window opened later
+still sees it, and shows the shell's floating "Ask Chat" button. The shell owns
+the direct-manipulation affordances, so an app never has to build its own:
+
+- right-click on selected text, or on a row that exposes the selection
+  attributes, opens the desktop context menu with `Ask Chat about this`;
+- `Shift+F10` or the context-menu key opens the same menu from the keyboard,
+  with arrow-key navigation inside it;
+- `Alt+Shift+C` hands the active selection to Chat without opening the menu;
+- a long press opens the menu on touch devices.
+
+The handoff calls `WindowManager.openDeepLink("chat", {})`, so the source app
+keeps its state instead of navigating. `botui/ui/suite/chat/chat-selection-context.js`
+then inserts one localized context line above the draft, shows a removable chip,
+and never calls `sendMessage`. An app opts in either with
+`data-gb-sel-app`, `data-gb-sel-id`, `data-gb-sel-type` and `data-gb-sel-title`
+on any element, or with the row attributes `data-id` / `data-entity-id`,
+`data-entity-type`, `data-name` / `data-title`; the shell reads both.
+
 ## Storage
 
 | Concern | Store |

@@ -49,6 +49,15 @@
       appId = alias;
     }
     params = normalizeContextParams(appId, params);
+    // #3378 — an internal surface belongs to the window the user came from.
+    // Callers that do not name an owner (toast actions, server links) inherit
+    // the active window, so closing Preview returns focus to Chat/Drive/Mail.
+    if (isInternalSurface(appId) && (!opts.ownerId || opts.ownerId === appId)) {
+      const caller = this.activeWindowId;
+      if (caller && caller !== appId) {
+        opts = Object.assign({}, opts, { ownerId: caller });
+      }
+    }
     // #3436 — administrator-only surfaces never open for another account.
     if (typeof WM.isAdminAppId === "function" && WM.isAdminAppId(appId) &&
         !(typeof WM.canSeeAdminApps === "function" && WM.canSeeAdminApps())) {

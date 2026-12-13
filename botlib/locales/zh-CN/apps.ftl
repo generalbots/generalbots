@@ -1558,6 +1558,9 @@ timeclock-request-failed = 无法发送请求：{error}
 # #3362 — audit fixes
 plan-status-sync-failed = 同步失败 — 仅保存在此设备
 o365-connect = 连接
+o365-connecting = 正在连接 o365…
+o365-redirecting = 正在重定向到 Microsoft 进行授权…
+o365-not-configured = Microsoft 365 尚未为此部署配置。
 o365-disconnect = 断开连接
 pos-tax-rate = 税率（%）
 

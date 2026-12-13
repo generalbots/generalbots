@@ -99,6 +99,7 @@ recycle-empty-retry = Tentar novamente { $count } com falha
 recycle-empty-stopped = Interrompido. { $remaining } item(ns) permanecem na Lixeira.
 recycle-restore-conflict = Restaurar "{ $name }" substituirá o item atual em { $path }. A versão substituída permanece no histórico do arquivo.
 recycle-restore-conflict-badge = Substitui o existente
+recycle-restore-conflict-folder = Restaurar "{ $name }" em { $path } substituirá arquivos com os mesmos nomes. As versões substituídas permanecem no histórico do arquivo.
 recycle-restore-confirm = Restaurar "{ $name }" para { $path }?
 recycle-restore-to = Restaura para: { $path }
 recycle-restored = Arquivo restaurado.

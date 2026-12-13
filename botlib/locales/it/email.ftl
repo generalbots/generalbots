@@ -284,3 +284,11 @@ mail-queue-duration-days = { $count } g
 email-share-invite-subject = { $sender } ha condiviso un elemento con te
 email-share-invite-body = { $sender } ti ha concesso l'accesso { $role } a un elemento condiviso in General Bots.
 email-share-invite-open = Apri in General Bots
+
+# #3487 — shared Send email action: Mail compose draft from an app record
+mail-record-subject = Informazioni su { $label }
+mail-record-context = In merito a { $label }
+mail-record-draft-ready = Bozza pronta in Mail: controllala e inviala quando vuoi. Non è stato inviato nulla.
+mail-record-draft-waiting = Un'altra bozza è aperta. Completa o scarta e scegli di nuovo Invia e-mail.
+mail-record-draft-denied = Non hai il permesso di inviare e-mail.
+mail-record-no-recipient = Questo record non ha un indirizzo e-mail.

@@ -409,3 +409,4 @@ bulk-scope-filter-cleared = Los filtros cambiaron. Selección borrada — revisa
 bulk-preview-delete = ¿Eliminar {$count} registros seleccionados? {$offPage} están fuera de la página actual. Esto no se puede deshacer.
 bulk-result-summary = {$succeeded} correctos, {$skipped} omitidos, {$failed} fallidos.
 bulk-retry-failed = Reintentar {$count} fallidos
+xrm-move-chat = Resume la actividad reciente y sugiere el próximo seguimiento.

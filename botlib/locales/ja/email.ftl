@@ -284,3 +284,11 @@ mail-queue-duration-days = { $count } 日
 email-share-invite-subject = { $sender } がアイテムをあなたと共有しました
 email-share-invite-body = { $sender } が General Bots の共有アイテムへの { $role } アクセスを付与しました。
 email-share-invite-open = General Bots で開く
+
+# #3487 — shared Send email action: Mail compose draft from an app record
+mail-record-subject = { $label } について
+mail-record-context = { $label } に関して
+mail-record-draft-ready = Mail に下書きを用意しました。確認してから送信してください。まだ送信されていません。
+mail-record-draft-waiting = 別の下書きが開いています。完了または破棄してから、もう一度「メールを送信」を選んでください。
+mail-record-draft-denied = メールを送信する権限がありません。
+mail-record-no-recipient = このレコードにはメールアドレスがありません。

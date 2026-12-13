@@ -80,6 +80,9 @@
                 }),
             question: t("people-chat-profile-question",
                 "What does this profile tell me about the person's role and organization?"),
+            recheck: function () {
+                return { allowed: !!(state.currentContact && state.currentContact.id === contact.id) };
+            },
             id: contact.id
         });
         const textarea = host.querySelector("textarea");

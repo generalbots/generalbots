@@ -99,6 +99,7 @@ recycle-empty-retry = Retry { $count } failed
 recycle-empty-stopped = Stopped. { $remaining } item(s) remain in the Recycle Bin.
 recycle-restore-conflict = Restoring "{ $name }" will replace the current item at { $path }. The replaced version stays in file history.
 recycle-restore-conflict-badge = Replaces existing
+recycle-restore-conflict-folder = Restoring "{ $name }" into { $path } will replace files with the same names. The replaced versions stay in file history.
 recycle-restore-confirm = Restore "{ $name }" to { $path }?
 recycle-restore-to = Returns to: { $path }
 recycle-restored = File restored.

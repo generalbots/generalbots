@@ -9,7 +9,7 @@
     var MM = window.GBMeetMessaging;
     if (!MM) return;
 
-    var state = { stream: null, context: null, meter: null, starting: false };
+    var state = { stream: null, context: null, meter: null, starting: false, limited: false };
 
     function el(id) { return document.getElementById(id); }
 
@@ -187,6 +187,13 @@
     }
 
     function limitedJoin() {
+        state.limited = true;
+        var modal = el("join-modal");
+        var form = modal ? modal.querySelector("form") : null;
+        if (form && typeof form.requestSubmit === "function") {
+            form.requestSubmit();
+            return;
+        }
         mediaState().limitedMedia = true;
         stopPreview();
         if (window.hideModal) window.hideModal("join-modal");
@@ -197,7 +204,12 @@
     function savePrefs() {
         var chosen = prefs();
         mediaState().devicePrefs = chosen;
-        mediaState().limitedMedia = false;
+        mediaState().limitedMedia = !!state.limited;
+        if (state.limited) {
+            state.limited = false;
+            stopPreview();
+            return;
+        }
         if (state.stream) {
             mediaState().handoffStream = state.stream;
             state.stream = null;

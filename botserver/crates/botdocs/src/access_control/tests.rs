@@ -338,6 +338,41 @@ const ALL_ACTIONS: [Action; 8] = [
     Action::Manage,
 ];
 
+/// #3571 — revoking a link must withdraw every shared-view capability, not
+/// just `View`; a cached reader cannot keep print/copy/export rights.
+#[test]
+fn revocation_withdraws_every_action_for_every_link_principal() {
+    let mut acl = Acl::new("org-1", "owner-1");
+    acl.set_link(viewer_link(None));
+    let anonymous = Principal::anonymous("org-1", LinkCredential::new("token-abc"));
+    let guest = Principal::guest(
+        "counsel@example.com",
+        "org-1",
+        LinkCredential::new("token-abc"),
+    );
+
+    for action in [Action::View, Action::Print, Action::Copy] {
+        assert!(
+            decide(&anonymous, action, &acl, instant(0)).is_allowed(),
+            "a live viewer link must carry {action:?}"
+        );
+    }
+
+    acl.revoke_link();
+    for action in ALL_ACTIONS {
+        assert_eq!(
+            decide(&anonymous, action, &acl, instant(0)),
+            Decision::deny(Reason::NoLink),
+            "revocation must withdraw {action:?}"
+        );
+        assert_eq!(
+            decide(&guest, action, &acl, instant(0)),
+            Decision::deny(Reason::NoLink),
+            "revocation must withdraw {action:?} from a guest link too"
+        );
+    }
+}
+
 #[test]
 fn ownership_transfer_keeps_grants_intact_and_demotes_old_owner() {
     let mut acl = Acl::new("org-1", "owner-1");

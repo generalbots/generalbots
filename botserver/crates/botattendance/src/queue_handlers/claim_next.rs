@@ -127,9 +127,13 @@ fn claim_in_transaction(
     let agent_name = agent.name.clone();
 
     conn.transaction::<ClaimOutcome, ClaimError, _>(|tx| {
-        let mut candidates: Vec<UserSession> = user_sessions::table
+        let mut query = user_sessions::table
             .filter(user_sessions::context_data.contains(serde_json::json!({"needs_human": true})))
-            .filter(user_sessions::branch_id.eq(branch))
+            .into_boxed();
+        if branch != Uuid::nil() {
+            query = query.filter(user_sessions::branch_id.eq(branch));
+        }
+        let mut candidates: Vec<UserSession> = query
             .order(user_sessions::updated_at.desc())
             .then_order_by(user_sessions::id.asc())
             .for_update()

@@ -13,11 +13,25 @@
             <button class="timer-mode" data-min="5" data-label="Short Break" data-i18n="timer-mode-short-break">Short Break</button>
             <button class="timer-mode" data-min="15" data-label="Long Break" data-i18n="timer-mode-long-break">Long Break</button>
         </div>
+        <div class="timer-phase" id="timerPhase" role="status" aria-live="polite"></div>
         <div class="timer-display" id="timerDisplay">25:00</div>
+        <div class="timer-ends" id="timerEnds"></div>
         <div class="timer-controls">
             <button class="timer-btn timer-start" id="timerStart" data-i18n="action-start">Start</button>
+            <button class="timer-btn timer-pause" id="timerPause" data-i18n="action-pause" hidden>Pause</button>
+            <button class="timer-btn timer-resume" id="timerResume" data-i18n="timer-resume" hidden>Resume</button>
+            <button class="timer-btn timer-skip" id="timerSkip" data-i18n="timer-skip" data-i18n-title="timer-skip-title">Skip</button>
             <button class="timer-btn timer-reset" id="timerReset" data-i18n="action-reset">Reset</button>
         </div>
+        <div class="timer-next" id="timerNext"></div>
+        <div class="timer-mode-prompt" id="timerModePrompt" role="alertdialog" aria-live="assertive" hidden>
+            <p id="timerModePromptText"></p>
+            <div class="timer-mode-prompt-actions">
+                <button type="button" class="timer-btn" id="timerModeKeep" data-i18n="timer-mode-keep">Keep running</button>
+                <button type="button" class="timer-btn timer-reset" id="timerModeSwitch" data-i18n="timer-mode-switch">Switch</button>
+            </div>
+        </div>
+        <button type="button" class="timer-btn timer-plan" id="timerPlan" data-i18n="timer-plan-block">Plan a focus block</button>
         <div class="timer-label" id="timerLabel" data-i18n="timer-mode-focus">Focus</div>
         <label class="timer-optin" for="timerNotifyChat">
             <input type="checkbox" id="timerNotifyChat" />

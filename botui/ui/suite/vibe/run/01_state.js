@@ -91,6 +91,7 @@
             resetView();
             return false;
         }
+        stopPolling();
         state.runId = saved.runId;
         state.run = saved.run;
         state.metrics = saved.metrics;

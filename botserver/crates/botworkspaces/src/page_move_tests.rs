@@ -85,6 +85,31 @@ fn moving_a_page_to_its_own_index_is_stable() {
 }
 
 #[test]
+fn a_stale_expected_placement_is_detected() {
+    let current = PagePlacement {
+        parent_id: Some(id(1)),
+        position: 2,
+    };
+
+    assert!(!placement_is_stale(None, current));
+    assert!(!placement_is_stale(Some(current), current));
+    assert!(placement_is_stale(
+        Some(PagePlacement {
+            parent_id: Some(id(1)),
+            position: 3,
+        }),
+        current
+    ));
+    assert!(placement_is_stale(
+        Some(PagePlacement {
+            parent_id: None,
+            position: 2,
+        }),
+        current
+    ));
+}
+
+#[test]
 fn updates_are_contiguous_and_only_carry_placement() {
     let updates = placement_updates(&[id(2), id(1), id(3)], Some(id(7)));
 

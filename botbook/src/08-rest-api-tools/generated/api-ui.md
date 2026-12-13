@@ -126,7 +126,7 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/ui/pages/:param` | registered in crates/botworkspaces/src/lib.rs | yes | `botserver/crates/botworkspaces/src/ui_current.rs` |
 | GET | `/api/ui/pages/:param/editor` | schema not modeled | no | `botserver/crates/botworkspaces/src/ui_current.rs` |
 | PUT | `/api/ui/pages/:param/editor` | schema not modeled | no | `botserver/crates/botworkspaces/src/ui_current.rs` |
-| PUT | `/api/ui/pages/:param/move` | schema not modeled | no | `botserver/crates/botworkspaces/src/ui_current.rs` |
+| PUT | `/api/ui/pages/:param/move` | registered in crates/botworkspaces/src/ui_current.rs | yes | `botserver/crates/botworkspaces/src/ui_current.rs` |
 | GET | `/api/ui/pages/current/blocks` | registered in crates/botworkspaces/src/lib.rs | yes | `botserver/crates/botworkspaces/src/ui_current.rs` |
 | GET | `/api/ui/people` | registered in crates/botpeople/src/ui.rs | yes | `botserver/crates/botpeople/src/ui/html_escape.rs` |
 | GET | `/api/ui/people/:param` | registered in crates/botpeople/src/ui.rs | yes | `botserver/crates/botpeople/src/ui/html_escape.rs` |

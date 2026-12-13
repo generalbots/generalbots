@@ -28,6 +28,14 @@
     if (hiddenBody) hiddenBody.value = "";
     var visibleBody = document.getElementById("compose-body");
     if (visibleBody) visibleBody.innerHTML = "";
+    // #3468/#3485 — a new message starts with tracking and notifications off;
+    // the previous draft's choice must never leak into the next send.
+    ["compose-track-opens", "compose-tracking-disclosure", "compose-notify-opens"].forEach(
+      function (id) {
+        var input = document.getElementById(id);
+        if (input) input.checked = false;
+      },
+    );
     if (window.GBMailDrafts && typeof window.GBMailDrafts.begin === "function") {
       window.GBMailDrafts.begin();
     }
@@ -302,6 +310,11 @@
       subject: (document.getElementById("compose-subject") || {}).value || "",
       body: hiddenBody ? hiddenBody.value || "" : "",
       is_html: true,
+      // #3468/#3469 — explicit per-message choice, off by default. The server
+      // still requires the deployment flag, an HTTPS origin and disclosure.
+      track_opens: !!(document.getElementById("compose-track-opens") || {}).checked,
+      tracking_disclosure: !!(document.getElementById("compose-tracking-disclosure") || {}).checked,
+      notify_opens: !!(document.getElementById("compose-notify-opens") || {}).checked,
     };
     var cc = recipientsFor("cc", "compose-cc");
     var bcc = recipientsFor("bcc", "compose-bcc");

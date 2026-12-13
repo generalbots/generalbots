@@ -27,14 +27,25 @@ const MAX_SEARCH_LIMIT: i64 = 100;
 /// user's tenant. Roles are taken from the signed claims only; when the token
 /// carries no role the caller is a plain user, never an admin.
 fn verified_admin(headers: &HeaderMap) -> Result<VerifiedJwt, (StatusCode, String)> {
-    let token = bearer_token(headers)
-        .ok_or_else(|| (StatusCode::UNAUTHORIZED, "Bearer token required".to_string()))?;
+    let token = bearer_token(headers).ok_or_else(|| {
+        (
+            StatusCode::UNAUTHORIZED,
+            "Bearer token required".to_string(),
+        )
+    })?;
     let claims = verify_saas_jwt(token).map_err(|reason| {
         tracing::warn!(target: "botconnectors", reason = %reason, "connector admin token rejected");
         (StatusCode::UNAUTHORIZED, "Valid JWT required".to_string())
     })?;
-    if !claims.roles.iter().any(|role| role.eq_ignore_ascii_case("admin")) {
-        return Err((StatusCode::FORBIDDEN, "Administrator access required".to_string()));
+    if !claims
+        .roles
+        .iter()
+        .any(|role| role.eq_ignore_ascii_case("admin"))
+    {
+        return Err((
+            StatusCode::FORBIDDEN,
+            "Administrator access required".to_string(),
+        ));
     }
     Ok(claims)
 }
@@ -42,8 +53,12 @@ fn verified_admin(headers: &HeaderMap) -> Result<VerifiedJwt, (StatusCode, Strin
 /// Caller identity from the verified principal. Suite subjects are the stable
 /// UUID derived at login, matching the `user_id` used by the ACL table.
 fn verified_user_id(claims: &VerifiedJwt) -> Result<Uuid, (StatusCode, String)> {
-    Uuid::parse_str(&claims.sub)
-        .map_err(|_| (StatusCode::UNAUTHORIZED, "Invalid token subject".to_string()))
+    Uuid::parse_str(&claims.sub).map_err(|_| {
+        (
+            StatusCode::UNAUTHORIZED,
+            "Invalid token subject".to_string(),
+        )
+    })
 }
 
 fn sha256_hex(input: &str) -> String {
@@ -57,9 +72,14 @@ fn sha256_hex(input: &str) -> String {
 
 fn db_conn(
     state: &Arc<AppState>,
-) -> Result<diesel::r2d2::PooledConnection<diesel::r2d2::ConnectionManager<PgConnection>>, (StatusCode, String)>
-{
-    state.conn.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB pool: {e}")))
+) -> Result<
+    diesel::r2d2::PooledConnection<diesel::r2d2::ConnectionManager<PgConnection>>,
+    (StatusCode, String),
+> {
+    state
+        .conn
+        .get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB pool: {e}")))
 }
 
 /// Workspace (organization) that owns a connector connection (#3580).
@@ -69,9 +89,12 @@ fn db_conn(
 /// not list it, sync it, or disconnect it. The claim is taken from the signed
 /// token only — never from the request path or body.
 fn admin_org(admin: &VerifiedJwt) -> Result<Uuid, (StatusCode, String)> {
-    admin
-        .org_id
-        .ok_or_else(|| (StatusCode::BAD_REQUEST, "Organization claim required".to_string()))
+    admin.org_id.ok_or_else(|| {
+        (
+            StatusCode::BAD_REQUEST,
+            "Organization claim required".to_string(),
+        )
+    })
 }
 
 async fn list_connections(
@@ -88,7 +111,12 @@ async fn list_connections(
         .order(created_at.desc())
         .limit(200)
         .load(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query connections: {e}")))?;
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Query connections: {e}"),
+            )
+        })?;
 
     let connections: Vec<Value> = rows
         .iter()
@@ -114,21 +142,32 @@ async fn create_connection(
     if registry::connector_for_kind(body.kind.trim()).is_none() {
         return Err((
             StatusCode::BAD_REQUEST,
-            format!("Unsupported connector kind; available: {:?}", registry::registered_kinds()),
+            format!(
+                "Unsupported connector kind; available: {:?}",
+                registry::registered_kinds()
+            ),
         ));
     }
     // Tenant scope comes from the verified token, never from the request body.
     let org = admin_org(&admin)?;
     if body.credentials.as_object().is_none() {
-        return Err((StatusCode::BAD_REQUEST, "Credentials must be a JSON object".to_string()));
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "Credentials must be a JSON object".to_string(),
+        ));
     }
 
     let connection_id = Uuid::new_v4();
     let vault_ref = format!("secret/gbo/connectors/{org}/{connection_id}");
-    registry::store_credentials(&vault_ref, &body.credentials).await.map_err(|e| {
-        tracing::error!("botconnectors: credential store failed on create: {e}");
-        (StatusCode::INTERNAL_SERVER_ERROR, "Failed to persist credentials".to_string())
-    })?;
+    registry::store_credentials(&vault_ref, &body.credentials)
+        .await
+        .map_err(|e| {
+            tracing::error!("botconnectors: credential store failed on create: {e}");
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to persist credentials".to_string(),
+            )
+        })?;
 
     let mut conn = db_conn(&state)?;
     use schema::connector_connections::dsl::*;
@@ -137,13 +176,21 @@ async fn create_connection(
             id.eq(connection_id),
             org_id.eq(org),
             kind.eq(body.kind.trim()),
-            display_name.eq(body.display_name.as_deref().filter(|d| !d.trim().is_empty())),
+            display_name.eq(body
+                .display_name
+                .as_deref()
+                .filter(|d| !d.trim().is_empty())),
             vault_token_ref.eq(&vault_ref),
             status.eq("connected"),
             cursors.eq(serde_json::json!({})),
         ))
         .execute(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Create connection: {e}")))?;
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Create connection: {e}"),
+            )
+        })?;
 
     tracing::info!(target: "botconnectors", connection_id = %connection_id, kind = %body.kind, org_id = %org, "connector connection created");
     Ok(Json(serde_json::json!({
@@ -174,7 +221,12 @@ fn connection_in_workspace(
     .get_result::<Present>(conn)
     .optional()
     .map(|row| row.is_some())
-    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Scope connector: {e}")))
+    .map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Scope connector: {e}"),
+        )
+    })
 }
 
 /// Purge only rows whose connection is in the caller's workspace. The
@@ -201,13 +253,20 @@ async fn sync_connection_route(
     let org = admin_org(&admin)?;
     let mut conn = db_conn(&state)?;
     if !connection_in_workspace(&mut conn, connection_id, org)? {
-        return Err((StatusCode::NOT_FOUND, format!("Connector connection {connection_id} not found")));
+        return Err((
+            StatusCode::NOT_FOUND,
+            format!("Connector connection {connection_id} not found"),
+        ));
     }
     drop(conn);
 
     let outcome = sync::sync_connection(&state, connection_id).await?;
-    Ok(Json(serde_json::to_value(outcome)
-        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "Outcome encode failed".to_string()))?))
+    Ok(Json(serde_json::to_value(outcome).map_err(|_| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Outcome encode failed".to_string(),
+        )
+    })?))
 }
 
 async fn delete_connection(
@@ -223,16 +282,29 @@ async fn delete_connection(
         .bind::<diesel::sql_types::Uuid, _>(connection_id)
         .bind::<diesel::sql_types::Uuid, _>(org)
         .execute(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Purge items: {e}")))?;
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Purge items: {e}"),
+            )
+        })?;
 
     let updated = diesel::sql_query(DISCONNECT_SCOPED_SQL)
         .bind::<diesel::sql_types::Uuid, _>(connection_id)
         .bind::<diesel::sql_types::Uuid, _>(org)
         .execute(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Disconnect: {e}")))?;
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Disconnect: {e}"),
+            )
+        })?;
 
     if updated == 0 {
-        return Err((StatusCode::NOT_FOUND, format!("Connector connection {connection_id} not found")));
+        return Err((
+            StatusCode::NOT_FOUND,
+            format!("Connector connection {connection_id} not found"),
+        ));
     }
 
     if let Some(row) = load_vault_ref(&mut conn, connection_id, org) {
@@ -244,11 +316,7 @@ async fn delete_connection(
     })))
 }
 
-fn load_vault_ref(
-    conn: &mut PgConnection,
-    connection_id: Uuid,
-    org_id: Uuid,
-) -> Option<String> {
+fn load_vault_ref(conn: &mut PgConnection, connection_id: Uuid, org_id: Uuid) -> Option<String> {
     #[derive(diesel::QueryableByName)]
     struct RefRow {
         #[diesel(sql_type = diesel::sql_types::Text)]
@@ -272,9 +340,15 @@ async fn search_connectors(
     let admin = verified_admin(&headers)?;
     let user_id = verified_user_id(&admin)?;
 
-    let q = params.get("q").map(|s| s.trim().to_string()).unwrap_or_else(String::new);
+    let q = params
+        .get("q")
+        .map(|s| s.trim().to_string())
+        .unwrap_or_else(String::new);
     if q.is_empty() {
-        return Err((StatusCode::BAD_REQUEST, "Query parameter 'q' is required".to_string()));
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "Query parameter 'q' is required".to_string(),
+        ));
     }
     let limit = params
         .get("limit")
@@ -282,21 +356,37 @@ async fn search_connectors(
         .map(|l| l.clamp(1, MAX_SEARCH_LIMIT))
         .unwrap_or(DEFAULT_SEARCH_LIMIT);
     let sources: Option<Vec<String>> = match params.get("sources").map(|s| s.trim()) {
-        Some(raw) if !raw.is_empty() => {
-            Some(raw.split(',').map(|k| k.trim().to_string()).filter(|k| !k.is_empty()).collect())
-        }
+        Some(raw) if !raw.is_empty() => Some(
+            raw.split(',')
+                .map(|k| k.trim().to_string())
+                .filter(|k| !k.is_empty())
+                .collect(),
+        ),
         _ => None,
     };
 
     let mut conn = db_conn(&state)?;
-    let items: Vec<ItemRow> =
-        acl::search_visible(&mut conn, user_id, &q, sources.clone(), limit)
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Search failed: {e}")))?;
+    let items: Vec<ItemRow> = acl::search_visible(&mut conn, user_id, &q, sources.clone(), limit)
+        .map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Search failed: {e}"),
+        )
+    })?;
 
     let sources_hit: Vec<String> = sources.unwrap_or_else(|| {
-        registry::registered_kinds().into_iter().map(|k| k.to_string()).collect()
+        registry::registered_kinds()
+            .into_iter()
+            .map(|k| k.to_string())
+            .collect()
     });
-    audit::audit_query(&mut conn, Some(user_id), &sha256_hex(&q), &sources_hit, items.len());
+    audit::audit_query(
+        &mut conn,
+        Some(user_id),
+        &sha256_hex(&q),
+        &sources_hit,
+        items.len(),
+    );
 
     Ok(Json(serde_json::json!({
         "query": { "q_hash": sha256_hex(&q), "sources": sources_hit, "limit": limit },
@@ -307,7 +397,10 @@ async fn search_connectors(
 
 pub fn configure() -> Router<Arc<AppState>> {
     Router::new()
-        .route("/api/connectors", get(list_connections).post(create_connection))
+        .route(
+            "/api/connectors",
+            get(list_connections).post(create_connection),
+        )
         .route("/api/connectors/:id/sync", post(sync_connection_route))
         .route("/api/connectors/:id", delete(delete_connection))
         .route("/api/connectors/search", get(search_connectors))
@@ -368,7 +461,10 @@ mod tests {
         let token = token(HS256_HEADER, &claims_payload("admin"), &server_secret());
         let headers = header_with_token(&token);
         let claims = verified_admin(&headers).expect("genuine admin token is accepted");
-        assert!(claims.roles.iter().any(|role| role.eq_ignore_ascii_case("admin")));
+        assert!(claims
+            .roles
+            .iter()
+            .any(|role| role.eq_ignore_ascii_case("admin")));
         assert_eq!(
             claims.org_id,
             Some(Uuid::parse_str("00000000-0000-0000-0000-000000000002").expect("valid uuid"))
@@ -404,13 +500,20 @@ mod tests {
     #[test]
     fn tampered_admin_payload_is_rejected() {
         let payload = claims_payload("admin");
-        let signing_input =
-            format!("{}.{}", b64(HS256_HEADER.as_bytes()), b64(payload.as_bytes()));
+        let signing_input = format!(
+            "{}.{}",
+            b64(HS256_HEADER.as_bytes()),
+            b64(payload.as_bytes())
+        );
         let signature = sign(&signing_input, &server_secret());
         // Caller rewrites the signed payload but keeps the old signature.
         let tampered = payload.replace(r#""roles":["admin"]"#, r#""roles":["user"]"#);
         assert_ne!(tampered, payload);
-        let token = format!("{}.{}.{signature}", b64(HS256_HEADER.as_bytes()), b64(tampered.as_bytes()));
+        let token = format!(
+            "{}.{}.{signature}",
+            b64(HS256_HEADER.as_bytes()),
+            b64(tampered.as_bytes())
+        );
         let headers = header_with_token(&token);
         let error = verified_admin(&headers).expect_err("tampered payload is refused");
         assert_eq!(error.0, StatusCode::UNAUTHORIZED);

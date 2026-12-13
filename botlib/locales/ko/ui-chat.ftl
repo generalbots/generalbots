@@ -569,3 +569,21 @@ selection-context-cleared = 컨텍스트가 제거되었습니다.
 selection-prefill-line = [컨텍스트: { $app } · { $type } · { $title } · #{ $id }]
 selection-type-text = 텍스트
 selection-type-item = 항목
+
+# #3490 — ask about a message without losing the draft
+chat-ask-about = 이 메시지에 대해 물기
+chat-ask-about-context = {author} 관련: “{excerpt}”
+chat-ask-about-unavailable = 이 메시지는 더 이상 사용할 수 없습니다.
+chat-ask-about-audience = 대상: {audience}
+chat-ask-about-jump = 메시지로 돌아가기
+chat-ask-about-remove = 인용 제거
+chat-ask-about-insert = 질문 삽입
+chat-ask-about-removed = 인용을 제거했습니다.
+chat-ask-about-added = 인용을 추가했습니다. 초안은 유지됩니다.
+chat-ask-about-reply = 답장 인용을 추가했습니다. 초안은 유지됩니다.
+chat-ask-about-question = 이 메시지는 무슨 뜻인가요?
+chat-reply = 답장
+chat-you = 나
+chat-assistant = 도우미
+chat-this-conversation = 이 대화
+chat-message = 메시지

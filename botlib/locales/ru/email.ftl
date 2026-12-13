@@ -284,3 +284,11 @@ mail-queue-duration-days = { $count } д
 email-share-invite-subject = { $sender } поделился с вами элементом
 email-share-invite-body = { $sender } предоставил вам доступ { $role } к общему элементу в General Bots.
 email-share-invite-open = Открыть в General Bots
+
+# #3487 — shared Send email action: Mail compose draft from an app record
+mail-record-subject = О { $label }
+mail-record-context = По поводу { $label }
+mail-record-draft-ready = Черновик готов в Mail — проверьте и отправьте, когда будете готовы. Ничего не отправлено.
+mail-record-draft-waiting = Открыт другой черновик. Завершите или удалите его и снова выберите «Отправить письмо».
+mail-record-draft-denied = У вас нет разрешения на отправку писем.
+mail-record-no-recipient = У этой записи нет адреса электронной почты.

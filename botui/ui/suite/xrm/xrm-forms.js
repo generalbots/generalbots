@@ -94,8 +94,13 @@
         var message = submitted
             ? t("xrm-task-confirm-submit", "Mark this form as submitted?")
             : t("xrm-task-confirm-failed", "Mark this form as not submitted?");
-        if (!window.confirm(message)) return Promise.resolve(null);
-        return recordRunOutcome(task, submitted, {});
+        var asked = (window.GBModal && typeof window.GBModal.confirm === "function")
+            ? window.GBModal.confirm(message, { destructive: false })
+            : Promise.resolve(false);
+        return asked.then(function (confirmed) {
+            if (!confirmed) return null;
+            return recordRunOutcome(task, submitted, {});
+        });
     };
 
     /* Fill the visible tab from the server plan and, only when explicitly asked,

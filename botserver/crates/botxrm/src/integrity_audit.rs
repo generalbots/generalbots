@@ -1,5 +1,8 @@
 //! #3343 — read-only audit rules for pipeline/portfolio integrity.
 
+use std::collections::HashMap;
+use uuid::Uuid;
+
 use crate::integrity_rules::{
     applies_to, custom_object, default_pipelines, issue, known_slugs, pipeline_by_id, stage_map,
     text_field, IntegrityIssue, Snapshot,
@@ -62,7 +65,13 @@ pub fn audit(snapshot: &Snapshot) -> Vec<IntegrityIssue> {
     let mut seen_keys: HashMap<(Uuid, String), Uuid> = HashMap::new();
     for stage in &snapshot.stages {
         let key = stage.stage_key();
-        if key.is_empty() && !stage.name.trim().is_empty() {
+        let raw_key_empty = stage
+            .key
+            .as_deref()
+            .map(str::trim)
+            .unwrap_or("")
+            .is_empty();
+        if raw_key_empty && !stage.name.trim().is_empty() {
             issues.push(issue(
                 "stage_missing_key",
                 "stage",

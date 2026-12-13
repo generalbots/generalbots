@@ -94,7 +94,9 @@ pub static ALL_COMMANDS_CORE: &[AppCommand] = &[
     cmd("goals", "goals.links.related", "Related records", "List the records related to a goal (or any entity link): pass a gb:// link such as gb://goal/<uuid>.", &[("subject", "entity link, e.g. gb://goal/<uuid>")], None, false),
     cmd("minutes", "minutes.list", "List minutes", "List meeting minutes and action items.", &[], Some("app://minutes?minutes_id={minutes_id?}"), false),
     cmd("timeclock", "timeclock.entries", "List time entries", "List time tracking and attendance entries.", &[], Some("app://timeclock?entry_id={entry_id?}"), false),
-    cmd("templates", "templates.list", "List templates", "List reusable document and app templates.", &[], Some("app://templates?template_id={template_id?}"), false),
+    // #3376 — Message Templates are no longer an app of their own: they live
+    // in Campaigns' Templates tab, so the verb targets campaigns there.
+    cmd("campaigns", "campaigns.templates.list", "List message templates", "List channel message templates for email, WhatsApp, social, bot and notifications.", &[], Some("app://campaigns?tab=templates&template={template_id?}"), false),
     cmd("canvas", "canvas.open", "Open canvas", "Open a creative canvas or whiteboard.", &[("id", "canvas id")], Some("app://canvas?canvas_id={id}"), false),
     cmd("paper", "paper.notes.list", "List notes", "List rich notes and documents.", &[], Some("app://paper?note_id={note_id?}"), false),
     cmd("slides", "slides.list", "List presentations", "List presentation decks.", &[], Some("app://slides?deck_id={deck_id?}"), false),
@@ -297,7 +299,7 @@ pub static UI_SEQUENCE_HINTS: &[(&str, &str)] = &[
     ("analytics", "open → dashboards load → pick a report/dashboard"),
     ("monitoring", "open → health panels load → switch service/env filters"),
     ("attendant", "open → queue console loads → take/assign sessions"),
-    ("campaigns", "open → campaigns list loads → filter views or open a campaign modal"),
+    ("campaigns", "open → campaigns list loads → filter views or open a campaign modal; the Templates tab lists message templates (tab=templates&template=<id>) and opens one for editing"),
     ("pos", "open → product grid renders → add to cart → checkout"),
     ("retail", "open → tabs load → filter by branch → view stock"),
     ("integrations", "open -> explore providers and action verbs -> inspect authentication and least-privilege guidance -> review connected services"),
@@ -341,7 +343,6 @@ pub static UI_SEQUENCE_HINTS: &[(&str, &str)] = &[
     ("recycle", "open → deleted items list → Restore or Empty bin"),
     ("slides", "open → deck loads → + adds a slide → Present starts full screen"),
     ("store", "open → product grid loads → filter by category → a product opens its plan/details"),
-    ("templates", "open → template gallery loads → pick a template → create from it"),
     ("terminal", "open → a PTY opens in the workspace VM → type the command → Enter"),
     ("timeclock", "open → clock in/out → the timesheet lists the entries"),
     ("timer", "open → set the duration → Start; Stop and the status chip control it"),

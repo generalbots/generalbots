@@ -4,6 +4,8 @@
 "use strict";
 
 (function () {
+  if (window.__mailToneBound) return;
+  window.__mailToneBound = true;
   var toneT = function (key, fallback, params) {
     return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
   };

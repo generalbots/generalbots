@@ -71,7 +71,9 @@ impl ProjectImportService {
                     continue;
                 }
 
-                if ms_task.name.is_none() || ms_task.name.as_ref().map(|n| n.is_empty()).unwrap_or(true) {
+                if ms_task.name.is_none()
+                    || ms_task.name.as_ref().map(|n| n.is_empty()).unwrap_or(true)
+                {
                     stats.tasks_skipped += 1;
                     continue;
                 }
@@ -179,7 +181,9 @@ impl ProjectImportService {
                                         pred_link.predecessor_uid, ms_task.uid
                                     ),
                                     source_element: Some(format!("Task UID {}", ms_task.uid)),
-                                    suggested_action: Some("Dependency will be skipped".to_string()),
+                                    suggested_action: Some(
+                                        "Dependency will be skipped".to_string(),
+                                    ),
                                 });
                             }
                         }
@@ -199,7 +203,11 @@ impl ProjectImportService {
                     }
 
                     if ms_resource.name.is_none()
-                        || ms_resource.name.as_ref().map(|n| n.is_empty()).unwrap_or(true)
+                        || ms_resource
+                            .name
+                            .as_ref()
+                            .map(|n| n.is_empty())
+                            .unwrap_or(true)
                     {
                         continue;
                     }
@@ -225,7 +233,11 @@ impl ProjectImportService {
                         resource_type,
                         email: ms_resource.email_address.clone(),
                         max_units: ms_resource.max_units.unwrap_or(1.0) as f32,
-                        standard_rate: Some(ms_resource.standard_rate.unwrap_or(options.default_resource_rate)),
+                        standard_rate: Some(
+                            ms_resource
+                                .standard_rate
+                                .unwrap_or(options.default_resource_rate),
+                        ),
                         overtime_rate: Some(ms_resource.overtime_rate.unwrap_or(0.0)),
                         cost_per_use: Some(ms_resource.cost_per_use.unwrap_or(0.0)),
                         calendar_id: None,
@@ -289,7 +301,10 @@ impl ProjectImportService {
                                     "Assignment {} references missing task or resource",
                                     ms_assignment.uid
                                 ),
-                                source_element: Some(format!("Assignment UID {}", ms_assignment.uid)),
+                                source_element: Some(format!(
+                                    "Assignment UID {}",
+                                    ms_assignment.uid
+                                )),
                                 suggested_action: Some("Assignment will be skipped".to_string()),
                             });
                         }

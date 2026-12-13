@@ -12,7 +12,7 @@ python3 scripts/gen_basic_reference.py --check     # fail on drift
 python3 scripts/gen_basic_reference.py --report    # inventory only
 ```
 
-Composite keyword registrations: **275** (257 distinct forms) · functions: **274** · rewrite aliases: **43** · compiler directives: **5**
+Composite keyword registrations: **273** (257 distinct forms) · functions: **276** · rewrite aliases: **43** · compiler directives: **5**
 
 ## Status legend
 
@@ -36,11 +36,11 @@ Composite keyword registrations: **275** (257 distinct forms) · functions: **27
 | `files` | 14 | 1 | [files](./files.md) |
 | `http` | 17 | 0 | [http](./http.md) |
 | `industry` | 45 | 26 | [industry](./industry.md) |
-| `kb` | 9 | 20 | [kb](./kb.md) |
+| `kb` | 9 | 21 | [kb](./kb.md) |
 | `language` | 2 | 142 | [language](./language.md) |
 | `media` | 25 | 4 | [media](./media.md) |
 | `messaging` | 32 | 4 | [messaging](./messaging.md) |
-| `social` | 20 | 8 | [social](./social.md) |
+| `social` | 18 | 9 | [social](./social.md) |
 | `system` | 3 | 2 | [system](./system.md) |
 
 ## Engine-provided keywords
@@ -51,8 +51,8 @@ exists and none is needed: `AS`, `BREAK`, `CATCH`, `CONST`, `CONTINUE`, `DO`, `E
 ## Purpose coverage
 
 The purpose column is filled from a `//!` module comment or the `///` doc
-comment of the owning function. Today it covers **16/280**
-keywords and **17/274** functions; `—` means the
+comment of the owning function. Today it covers **16/278**
+keywords and **17/276** functions; `—` means the
 source carries no doc comment, not that the keyword is undocumented here.
 
 ## Advertised but not registered
@@ -65,9 +65,7 @@ drift report, not a feature list.
 | Name | `.bas` files with a statement |
 |---|---|
 | `ADD TOOL` | 20 |
-| `POST HTTP` | 0 |
-| `PUT HTTP` | 0 |
-| `SMS` | 0 |
+| `url` | 3 |
 
 `ADD TOOL` is template-only: 20 `.bas` files under `bottemplates/`
 use it, no registration exists, and `USE TOOL` is the implemented form.
@@ -83,11 +81,11 @@ names the registered surface to use instead.
 
 | Verb | Alternative | `.bas` files with a statement |
 |---|---|---|
-| `AUDIT LOG` | audit entries are written by the compliance/audit API after an action \ succeeds; a BASIC statement cannot record an event that did not happen | 0 |
+| `AUDIT LOG` | audit entries are written by the compliance/audit API after an action succeeds; a BASIC statement cannot record an event that did not happen | 0 |
 | `AUTO TASK` | no BASIC form; automations run through the AutoTask API | 0 |
 | `BOT REFLECTION` | SET BOT REFLECTION / REFLECT ON / GET REFLECTION INSIGHTS() | 0 |
-| `BROADCAST TO BOTS` | use `BROADCAST message TO recipients` with an explicit list of \ recipients; `BOTS` is not a recipient collection, so nothing is delivered | 0 |
-| `CHECK CONSTRAINTS` | constraint checks belong to the validation API; there is no runtime \ statement with this name | 0 |
+| `BROADCAST TO BOTS` | use `BROADCAST message TO recipients` with an explicit list of recipients; `BOTS` is not a recipient collection, so nothing is delivered | 0 |
+| `CHECK CONSTRAINTS` | constraint checks belong to the validation API; there is no runtime statement with this name | 0 |
 | `DECIDE` | no BASIC form; decisions run through the AutoTask decide API | 0 |
 | `MCP INVOKE` | USE TOOL with a {tool}.mcp.json manifest | 0 |
 | `MCP LIST TOOLS` | USE TOOL with a {tool}.mcp.json manifest | 0 |
@@ -95,7 +93,7 @@ names the registered surface to use instead.
 | `OPTION A OR B` | HEAR menu + IF, or the AutoTask decide API | 0 |
 | `PLAN END` | ORCHESTRATE WORKFLOW + STEP … BOT … | 0 |
 | `PLAN START` | ORCHESTRATE WORKFLOW + STEP … BOT … | 0 |
-| `REQUIRE APPROVAL` | approval is requested through the human-approval tool and its \ `approval_*` functions; a comment or this phrase is not an approval | 0 |
+| `REQUIRE APPROVAL` | approval is requested through the human-approval tool and its `approval_*` functions; a comment or this phrase is not an approval | 0 |
 | `SECURITY GET REPORT` | no BASIC form; helper-only in botbasic_system | 0 |
 | `SECURITY HARDENING SCORE` | no BASIC form; helper-only in botbasic_system | 0 |
 | `SECURITY INSTALL TOOL` | no BASIC form; helper-only in botbasic_system | 0 |
@@ -104,8 +102,8 @@ names the registered surface to use instead.
 | `SECURITY STOP SERVICE` | no BASIC form; helper-only in botbasic_system | 0 |
 | `SECURITY TOOL STATUS` | no BASIC form; helper-only in botbasic_system | 0 |
 | `SECURITY UPDATE DEFINITIONS` | no BASIC form; helper-only in botbasic_system | 0 |
-| `SIMULATE IMPACT` | impact simulation is a preview API and has no BASIC statement; a \ preview must never be executed as the real action | 0 |
-| `TRANSFER CONVERSATION` | use `TRANSFER TO HUMAN` to hand a conversation to a person; no bot-to-bot \ conversation ownership transfer is registered | 0 |
+| `SIMULATE IMPACT` | impact simulation is a preview API and has no BASIC statement; a preview must never be executed as the real action | 0 |
+| `TRANSFER CONVERSATION` | use `TRANSFER TO HUMAN` to hand a conversation to a person; no bot-to-bot conversation ownership transfer is registered | 0 |
 | `USE MCP` | USE TOOL with a {tool}.mcp.json manifest | 0 |
 | `USER FACTS` | GET USER FACTS() | 0 |
 

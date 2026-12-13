@@ -10,12 +10,54 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 pub fn register_save_from_unstructured(
-    _state: Arc<dyn BasicRuntime>,
-    _user: UserSession,
-    _engine: &mut Engine,
+    state: Arc<dyn BasicRuntime>,
+    user: UserSession,
+    engine: &mut Engine,
 ) {
-    // SAVE FROM UNSTRUCTURED is available as SAVE_FROM_UNSTRUCTURED() function call
-    // (no custom syntax to avoid overwriting SAVE which is keyed by first token in Rhai BTreeMap)
+    // Rhai keys custom syntax by the first token, and `SAVE` already owns that
+    // key for the row upsert. The compiler rewrites
+    // `SAVE FROM UNSTRUCTURED "table", text` to this function call, which is
+    // the only reachable implementation of the documented verb.
+    engine.register_fn(
+        "save_from_unstructured",
+        move |table_name: &str, text: &str| -> rhai::Dynamic {
+            let state_clone = Arc::clone(&state);
+            let user_clone = user.clone();
+            let table_name = table_name.to_string();
+            let text = text.to_string();
+
+            let (tx, rx) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                let rt = tokio::runtime::Builder::new_multi_thread()
+                    .worker_threads(2)
+                    .enable_all()
+                    .build();
+                let result = match rt {
+                    Ok(rt) => rt.block_on(async move {
+                        execute_save_from_unstructured(state_clone, &user_clone, &table_name, &text)
+                            .await
+                    }),
+                    Err(e) => Err(format!("Failed to build tokio runtime: {e}")),
+                };
+                if tx.send(result).is_err() {
+                    log::error!(
+                        "Failed to send SAVE FROM UNSTRUCTURED result from thread"
+                    );
+                }
+            });
+
+            match rx.recv_timeout(std::time::Duration::from_secs(120)) {
+                Ok(Ok(record_id)) => rhai::Dynamic::from(record_id),
+                Ok(Err(e)) => rhai::Dynamic::from(format!("ERROR: {e}")),
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                    rhai::Dynamic::from("ERROR: SAVE FROM UNSTRUCTURED timed out")
+                }
+                Err(e) => rhai::Dynamic::from(format!(
+                    "ERROR: SAVE FROM UNSTRUCTURED thread failed: {e}"
+                )),
+            }
+        },
+    );
 }
 
 pub async fn execute_save_from_unstructured(

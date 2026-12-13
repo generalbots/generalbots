@@ -1561,6 +1561,9 @@ timeclock-request-failed = 요청을 보내지 못했습니다: {error}
 # #3362 — audit fixes
 plan-status-sync-failed = 동기화 실패 — 이 기기에만 저장됨
 o365-connect = 연결
+o365-connecting = o365에 연결하는 중…
+o365-redirecting = 승인을 위해 Microsoft로 리디렉션하는 중…
+o365-not-configured = Microsoft 365가 이 배포에 아직 구성되지 않았습니다.
 o365-disconnect = 연결 해제
 pos-tax-rate = 세율 (%)
 

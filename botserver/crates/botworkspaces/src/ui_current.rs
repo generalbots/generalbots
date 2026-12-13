@@ -302,6 +302,126 @@ pub(crate) async fn pages_current_blocks(
     Html(render_blocks(page.as_ref()))
 }
 
+fn rich_text_value(value: Option<&serde_json::Value>) -> String {
+    let Some(value) = value else {
+        return String::new();
+    };
+    if let Some(text) = value.as_str() {
+        return text.to_string();
+    }
+    if let Some(segments) = value.get("segments").and_then(|v| v.as_array()) {
+        return segments
+            .iter()
+            .map(|segment| segment.get("text").and_then(|v| v.as_str()).unwrap_or(""))
+            .collect();
+    }
+    value
+        .get("text")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string()
+}
+
+fn block_kind(block: &serde_json::Value) -> String {
+    block
+        .get("type")
+        .and_then(|v| v.as_str())
+        .or_else(|| block.get("block_type").and_then(|v| v.as_str()))
+        .or_else(|| {
+            block
+                .get("content")
+                .and_then(|v| v.get("type"))
+                .and_then(|v| v.as_str())
+        })
+        .unwrap_or("text")
+        .to_string()
+}
+
+fn is_text_kind(kind: &str) -> bool {
+    matches!(
+        kind,
+        "text"
+            | "paragraph"
+            | "heading1"
+            | "heading2"
+            | "heading3"
+            | "quote"
+            | "callout"
+            | "code"
+            | "toggle"
+            | "bulleted_list"
+            | "bulletedlist"
+            | "numbered_list"
+            | "numberedlist"
+    )
+}
+
+fn media_url(block: &serde_json::Value) -> String {
+    let content = block.get("content");
+    content
+        .and_then(|v| v.get("url").or_else(|| v.get("src")))
+        .and_then(|v| v.as_str())
+        .or_else(|| block.get("url").and_then(|v| v.as_str()))
+        .or_else(|| block.get("src").and_then(|v| v.as_str()))
+        .unwrap_or("")
+        .to_string()
+}
+
+fn block_caption(block: &serde_json::Value) -> String {
+    block
+        .get("content")
+        .and_then(|v| v.get("caption"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string()
+}
+
+fn block_text_value(block: &serde_json::Value) -> String {
+    let Some(content) = block.get("content") else {
+        return String::new();
+    };
+    if let Some(text) = content.as_str() {
+        return text.to_string();
+    }
+    let kind = content
+        .get("type")
+        .and_then(|v| v.as_str())
+        .unwrap_or("text");
+    match kind {
+        "text" => rich_text_value(content.get("text")),
+        "callout" => rich_text_value(content.get("text")),
+        "toggle" => rich_text_value(content.get("title")),
+        "code" => content
+            .get("code")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string(),
+        "media" | "embed" => block_caption(block)
+            .trim()
+            .is_empty()
+            .then(|| media_url(block))
+            .unwrap_or_else(|| block_caption(block)),
+        "checklist" => content
+            .get("items")
+            .and_then(|v| v.as_array())
+            .map(|items| {
+                items
+                    .iter()
+                    .map(|item| rich_text_value(item.get("text")))
+                    .filter(|text| !text.is_empty())
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            })
+            .unwrap_or_default(),
+        "table" => content
+            .get("rows")
+            .and_then(|v| v.as_array())
+            .map(|rows| format!("{} rows", rows.len()))
+            .unwrap_or_default(),
+        _ => String::new(),
+    }
+}
+
 pub(crate) fn render_blocks(page: Option<&DbWorkspacePage>) -> String {
     let Some(page) = page else {
         return "<div class='empty-page'><p>Select a page to start editing.</p></div>".to_string();
@@ -313,13 +433,52 @@ pub(crate) fn render_blocks(page: Option<&DbWorkspacePage>) -> String {
     }
     let mut html = String::from("<div class=\"blocks\">");
     for (index, block) in blocks.iter().enumerate() {
-        let block_type = block.get("type").and_then(|v| v.as_str()).unwrap_or("text");
-        let text = block.get("content").and_then(|v| v.as_str()).unwrap_or("");
-        html.push_str(&format!(
-            "<div class=\"block block-{block_type}\" data-block-index=\"{index}\" contenteditable=\"true\">{text}</div>",
-            block_type = html_escape(block_type),
-            text = html_escape(text),
-        ));
+        let kind = block_kind(block);
+        let escaped_kind = html_escape(&kind);
+        let url = media_url(block);
+        let caption = block_caption(block);
+        if kind == "image" {
+            html.push_str(&format!(
+                "<div class=\"block block-image\" data-block-index=\"{index}\" data-block-type=\"image\"><img src=\"{src}\" alt=\"{alt}\" loading=\"lazy\" /></div>",
+                src = html_escape(&url),
+                alt = html_escape(&caption),
+            ));
+            continue;
+        }
+        if kind == "video" {
+            html.push_str(&format!(
+                "<div class=\"block block-video\" data-block-index=\"{index}\" data-block-type=\"video\"><video src=\"{src}\" controls></video></div>",
+                src = html_escape(&url),
+            ));
+            continue;
+        }
+        if matches!(kind.as_str(), "file" | "embed" | "bookmark") {
+            let label = if caption.trim().is_empty() { &url } else { &caption };
+            html.push_str(&format!(
+                "<div class=\"block block-{kind}\" data-block-index=\"{index}\" data-block-type=\"{kind}\"><a href=\"{href}\" target=\"_blank\" rel=\"noopener noreferrer\">{label}</a></div>",
+                kind = escaped_kind,
+                index = index,
+                href = html_escape(&url),
+                label = html_escape(label),
+            ));
+            continue;
+        }
+        let text = block_text_value(block);
+        if is_text_kind(&kind) {
+            html.push_str(&format!(
+                "<div class=\"block block-{kind}\" data-block-index=\"{index}\" data-block-type=\"{kind}\" contenteditable=\"true\">{text}</div>",
+                kind = escaped_kind,
+                index = index,
+                text = html_escape(&text),
+            ));
+        } else {
+            html.push_str(&format!(
+                "<div class=\"block block-{kind}\" data-block-index=\"{index}\" data-block-type=\"{kind}\" data-block-opaque=\"1\">{text}</div>",
+                kind = escaped_kind,
+                index = index,
+                text = html_escape(&text),
+            ));
+        }
     }
     html.push_str("</div>");
     html

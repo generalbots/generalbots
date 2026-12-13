@@ -7,3 +7,23 @@ notepad-placeholder = Notas simples, salvas localmente…
 notepad-title = Bloco de notas
 notepad-retry = Tentar novamente
 notepad-new = Novo
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+notepad-find = Localizar
+notepad-find-replace = Localizar e substituir
+notepad-find-placeholder = Localizar
+notepad-find-prev = Anterior
+notepad-find-next = Próximo
+notepad-find-count = {index} de {total}
+notepad-find-none = Nenhuma ocorrência
+notepad-replace-placeholder = Substituir por
+notepad-replace-one = Substituir
+notepad-replace-all = Substituir tudo
+notepad-replaced-count = {count} substituído(s)
+notepad-rewrite-selection = Reescrever seleção
+notepad-rewrite-title = Reescrever esta seleção
+notepad-rewrite-question = Reescreva esta seleção com mais clareza, mantendo o significado.
+notepad-rewrite-context = Seleção: {text}
+notepad-chat-unavailable = O Chat não está disponível aqui. Abra o Chat na área de trabalho para reescrever uma seleção.

@@ -71,13 +71,15 @@
     function tileIdOf(node) {
         var tile = node.getAttribute("data-telemetry-tile");
         if (tile) return tile;
+        var bar = node.getAttribute("data-telemetry-bar");
+        if (bar) return bar === "gpu" ? null : bar;
         var service = node.getAttribute("data-service");
         return service ? SERVICE_TILE[service] || null : null;
     }
 
     function markDrillable() {
         if (!state.root) return;
-        var nodes = state.root.querySelectorAll("[data-telemetry-tile], [data-service]");
+        var nodes = state.root.querySelectorAll("[data-telemetry-tile], [data-telemetry-bar], [data-service]");
         Array.prototype.forEach.call(nodes, function (node) {
             if (!tileIdOf(node)) return;
             node.setAttribute("data-drillable", "1");

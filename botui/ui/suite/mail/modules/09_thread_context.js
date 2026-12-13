@@ -4,6 +4,8 @@
 "use strict";
 
 (function () {
+  if (window.__mailContextBound) return;
+  window.__mailContextBound = true;
   var ctxT = function (key, fallback, params) {
     return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
   };

@@ -93,8 +93,8 @@ pub(crate) fn storage_owner_for_grantee(
     if grantee.is_empty() {
         return None;
     }
-    if uuid::Uuid::parse_str(grantee).is_ok() {
-        return Some(grantee.to_ascii_lowercase());
+    if let Ok(id) = uuid::Uuid::parse_str(grantee) {
+        return Some(id.to_string());
     }
     owner_storage_id(conn, grantee)
 }

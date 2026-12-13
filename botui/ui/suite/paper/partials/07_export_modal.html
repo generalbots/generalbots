@@ -20,31 +20,19 @@
             </div>
             <div class="modal-body">
                 <div class="export-options">
-                    <button
-                        class="export-option"
-                        hx-get="/api/ui/paper/export/pdf"
-                        hx-swap="none"
-                    >
+                    <button type="button" class="export-option" data-paper-export="pdf">
                         <span class="export-icon" data-icon="file" data-icon-size="24"></span>
                         <span class="export-label" data-i18n="paper-export-pdf"
                             >PDF</span
                         >
                     </button>
-                    <button
-                        class="export-option"
-                        hx-get="/api/ui/paper/export/docx"
-                        hx-swap="none"
-                    >
+                    <button type="button" class="export-option" data-paper-export="docx">
                         <span class="export-icon" data-icon="note" data-icon-size="24"></span>
                         <span class="export-label" data-i18n="paper-export-docx"
                             >Word (.docx)</span
                         >
                     </button>
-                    <button
-                        class="export-option"
-                        hx-get="/api/ui/paper/export/md"
-                        hx-swap="none"
-                    >
+                    <button type="button" class="export-option" data-paper-export="md">
                         <span class="export-icon" data-icon="files" data-icon-size="24"></span>
                         <span
                             class="export-label"
@@ -52,23 +40,110 @@
                             >Markdown</span
                         >
                     </button>
-                    <button
-                        class="export-option"
-                        hx-get="/api/ui/paper/export/html"
-                        hx-swap="none"
-                    >
+                    <button type="button" class="export-option" data-paper-export="html">
                         <span class="export-icon" data-icon="globe" data-icon-size="24"></span>
-                        <span class="export-label">HTML</span>
+                        <span class="export-label" data-i18n="paper-export-html">HTML</span>
                     </button>
-                    <button
-                        class="export-option"
-                        hx-get="/api/ui/paper/export/txt"
-                        hx-swap="none"
-                    >
+                    <button type="button" class="export-option" data-paper-export="txt">
                         <span class="export-icon" data-icon="clipboard" data-icon-size="24"></span>
                         <span class="export-label" data-i18n="paper-export-txt">Plain Text</span>
                     </button>
                 </div>
+                <p id="paper-export-status" class="paper-export-status" role="status" aria-live="polite"></p>
             </div>
         </div>
     </div>
+    <script>
+    (function () {
+        if (window.GBPaperExport) return;
+
+        function t(key, fallback, params) {
+            var text = typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+            if (!params) return text;
+            Object.keys(params).forEach(function (name) {
+                text = String(text).split("{" + name + "}").join(String(params[name]));
+            });
+            return text;
+        }
+
+        function currentId() {
+            var app = document.getElementById("paper-app");
+            if (app && app.getAttribute("data-note-id")) return app.getAttribute("data-note-id");
+            var holder = document.querySelector(".paper-editor[data-note-id]");
+            return holder ? holder.getAttribute("data-note-id") || "" : "";
+        }
+
+        function status(message) {
+            var node = document.getElementById("paper-export-status");
+            if (node) node.textContent = message || "";
+        }
+
+        function closeModal() {
+            var modal = document.getElementById("export-modal");
+            if (modal) modal.classList.add("hidden");
+        }
+
+        function download(blob, filename) {
+            var url = URL.createObjectURL(blob);
+            var link = document.createElement("a");
+            link.href = url;
+            link.download = filename;
+            link.rel = "noopener";
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+        }
+
+        function filenameFrom(headers, format) {
+            var disposition = headers && headers.get ? headers.get("Content-Disposition") || "" : "";
+            var match = /filename="([^"]+)"/.exec(disposition);
+            return match && match[1] ? match[1] : "paper." + format;
+        }
+
+        function exportAs(format) {
+            var id = currentId();
+            if (!id) {
+                status(t("paper-export-save-first", "Save the document before exporting it."));
+                return;
+            }
+            status(t("paper-export-preparing", "Preparing the export…"));
+            fetch("/api/ui/paper/export/" + encodeURIComponent(format) + "?id=" + encodeURIComponent(id), {
+                method: "GET",
+                credentials: "same-origin",
+                headers: { Accept: "*/*" }
+            }).then(function (response) {
+                if (!response.ok) {
+                    return response.text().then(function (text) {
+                        var message = text;
+                        try {
+                            var body = JSON.parse(text);
+                            message = body.error || body.message || message;
+                        } catch (error) { /* keep the raw text */ }
+                        throw new Error(message || ("HTTP " + response.status));
+                    });
+                }
+                var name = filenameFrom(response.headers, format);
+                return response.blob().then(function (blob) {
+                    if (!blob || !blob.size) throw new Error(t("paper-export-empty", "The export produced no file."));
+                    download(blob, name);
+                    status(t("paper-export-done", "Exported {name}.", { name: name }));
+                    closeModal();
+                });
+            }).catch(function (error) {
+                status(error && error.message ? error.message
+                    : t("paper-export-failed", "Could not export the document."));
+            });
+        }
+
+        document.addEventListener("click", function (event) {
+            var button = event.target && event.target.closest
+                ? event.target.closest("[data-paper-export]") : null;
+            if (!button) return;
+            event.preventDefault();
+            exportAs(button.getAttribute("data-paper-export"));
+        });
+
+        window.GBPaperExport = { exportAs: exportAs, currentId: currentId };
+    })();
+    </script>

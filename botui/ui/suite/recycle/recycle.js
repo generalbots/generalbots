@@ -158,13 +158,22 @@
     ensurePreview(id).then(function (preview) {
       var destination = preview ? preview.destination : item.original_path || item.path;
       var name = preview ? preview.name : itemName(item);
-      var message = preview && preview.conflict
-        ? t(
-            "recycle-restore-conflict",
-            'Restoring "{name}" will replace the current item at {path}. The replaced version stays in file history.',
-            { name: name, path: destination },
-          )
-        : t("recycle-restore-confirm", 'Restore "{name}" to {path}?', { name: name, path: destination });
+      var message;
+      if (preview && preview.conflict) {
+        message = preview.is_dir
+          ? t(
+              "recycle-restore-conflict-folder",
+              'Restoring "{name}" into {path} will replace files with the same names. The replaced versions stay in file history.',
+              { name: name, path: destination },
+            )
+          : t(
+              "recycle-restore-conflict",
+              'Restoring "{name}" will replace the current item at {path}. The replaced version stays in file history.',
+              { name: name, path: destination },
+            );
+      } else {
+        message = t("recycle-restore-confirm", 'Restore "{name}" to {path}?', { name: name, path: destination });
+      }
       confirmDialog(message).then(function (ok) {
         if (ok) doRestore(id, button);
       });
@@ -243,7 +252,7 @@
   }
 
   function empty() {
-    if (running) return;
+    if (running || pending) return;
     if (!currentItems.length) {
       toast("recycle-empty-nothing", "There is nothing to delete.", "info");
       return;

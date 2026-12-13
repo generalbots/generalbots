@@ -405,3 +405,4 @@ bulk-scope-filter-cleared = 筛选条件已更改。已清除选择 — 操作�
 bulk-preview-delete = 删除所选的 {$count} 条记录？其中 {$offPage} 条在当前页之外。此操作无法撤销。
 bulk-result-summary = 成功 {$succeeded}，跳过 {$skipped}，失败 {$failed}。
 bulk-retry-failed = 重试 {$count} 个失败项
+xrm-move-chat = 总结最近的活动并建议下一步跟进。

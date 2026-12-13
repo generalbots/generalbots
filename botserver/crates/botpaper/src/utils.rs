@@ -28,10 +28,20 @@ pub fn format_document_list_item(id: &str, title: &str, time: &str, is_new: bool
 }
 
 pub fn format_document_content(title: &str, content: &str) -> String {
+    format_document_content_with_id("", title, content)
+}
+
+/// Render an opened document together with the id it was loaded under, so a
+/// later save or export writes back to that object instead of minting a new id.
+pub fn format_document_content_with_id(id: &str, title: &str, content: &str) -> String {
     let mut html = String::new();
 
     html.push_str("<div class=\"paper-editor\" data-title=\"");
     html.push_str(&html_escape(title));
+    if !id.is_empty() {
+        html.push_str("\" data-note-id=\"");
+        html.push_str(&html_escape(id));
+    }
     html.push_str("\">");
     html.push_str(
         "<div class=\"paper-title\" contenteditable=\"true\" data-placeholder=\"Untitled\">",

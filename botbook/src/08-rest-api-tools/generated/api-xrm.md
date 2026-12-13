@@ -24,9 +24,9 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/xrm/applications` | schema not modeled | no | `botserver/crates/botxrm/src/routes.rs` |
 | PUT | `/api/xrm/applications/:param` | schema not modeled | no | `botserver/crates/botxrm/src/routes.rs` |
 | GET | `/api/xrm/audit` | registered in crates/botxrm/src/routes.rs | yes | `botserver/crates/botxrm/src/routes.rs` |
-| POST | `/api/xrm/autopilot/loop` | schema not modeled | no | `botserver/crates/botxrm/src/forms/api.rs` |
-| POST | `/api/xrm/autopilot/step` | schema not modeled | no | `botserver/crates/botxrm/src/forms/api.rs` |
-| POST | `/api/xrm/autopilot/tick` | schema not modeled | no | `botserver/crates/botxrm/src/forms/api.rs` |
+| POST | `/api/xrm/autopilot/loop` | run the bounded claim-to-advance cycle (default 5, cap 25); every task ends done or blocked | yes | `botserver/crates/botxrm/src/forms/api.rs` |
+| POST | `/api/xrm/autopilot/step` | advance one claimed task: scan, map and record a human handoff; never submits | yes | `botserver/crates/botxrm/src/forms/api.rs` |
+| POST | `/api/xrm/autopilot/tick` | claim exactly one open form/hunt task without scanning it | yes | `botserver/crates/botxrm/src/forms/api.rs` |
 | GET | `/api/xrm/campaigns` | registered in crates/botmarketing/src/routes.rs | yes | `botserver/crates/botmarketing/src/routes.rs` |
 | POST | `/api/xrm/campaigns` | schema not modeled | no | `botserver/crates/botmarketing/src/routes.rs` |
 | DELETE | `/api/xrm/campaigns/:param` | schema not modeled | no | `botserver/crates/botmarketing/src/routes.rs` |
@@ -71,18 +71,18 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/xrm/email/track/open` | registered in crates/botmarketing/src/routes.rs | yes | `botserver/crates/botmarketing/src/routes.rs` |
 | GET | `/api/xrm/events` | schema not modeled | no | `botserver/crates/botxrm/src/routes.rs` |
 | POST | `/api/xrm/events` | schema not modeled | no | `botserver/crates/botxrm/src/routes.rs` |
-| POST | `/api/xrm/forms/handoff` | schema not modeled | no | `botserver/crates/botxrm/src/forms/api.rs` |
-| POST | `/api/xrm/forms/map` | schema not modeled | no | `botserver/crates/botxrm/src/forms/api.rs` |
-| POST | `/api/xrm/forms/runs/:param/confirm` | schema not modeled | no | `botserver/crates/botxrm/src/forms/api.rs` |
-| POST | `/api/xrm/forms/runs/:param/execute` | schema not modeled | no | `botserver/crates/botxrm/src/forms/api.rs` |
-| GET | `/api/xrm/forms/runs/:param/fill-plan` | schema not modeled | no | `botserver/crates/botxrm/src/forms/api.rs` |
-| POST | `/api/xrm/forms/scan` | schema not modeled | no | `botserver/crates/botxrm/src/forms/api.rs` |
-| GET | `/api/xrm/forms/tricks` | schema not modeled | no | `botserver/crates/botxrm/src/forms/api.rs` |
-| POST | `/api/xrm/harvest` | schema not modeled | no | `botserver/crates/botxrm/src/forms/api.rs` |
+| POST | `/api/xrm/forms/handoff` | create a fill run, human_review task and Browser deep link; never submits | yes | `botserver/crates/botxrm/src/forms/api.rs` |
+| POST | `/api/xrm/forms/map` | map scanned fields to canonical profile keys with the label rules and learned tricks | yes | `botserver/crates/botxrm/src/forms/api.rs` |
+| POST | `/api/xrm/forms/runs/:param/confirm` | record a human-confirmed outcome and learn from the reviewed field map | yes | `botserver/crates/botxrm/src/forms/api.rs` |
+| POST | `/api/xrm/forms/runs/:param/execute` | execution contract for the visible Browser tab; requires human confirmation to submit | yes | `botserver/crates/botxrm/src/forms/api.rs` |
+| GET | `/api/xrm/forms/runs/:param/fill-plan` | concrete fill plan plus the submit policy; checkboxes and submission stay human | yes | `botserver/crates/botxrm/src/forms/api.rs` |
+| POST | `/api/xrm/forms/scan` | scan a form from a URL or inline html; fields, gates and human flags, never submits | yes | `botserver/crates/botxrm/src/forms/api.rs` |
+| GET | `/api/xrm/forms/tricks` | list learned form tricks with confidence, successes and failures | yes | `botserver/crates/botxrm/src/forms/api.rs` |
+| POST | `/api/xrm/harvest` | write-free harvest of publicly published e-mails and social links; login/CAPTCHA pages go to a human | yes | `botserver/crates/botxrm/src/forms/api.rs` |
 | GET | `/api/xrm/harvest/runs` | schema not modeled | no | `botserver/crates/botxrm/src/forms/api.rs` |
 | GET | `/api/xrm/harvest/runs/:param` | schema not modeled | no | `botserver/crates/botxrm/src/forms/api.rs` |
-| POST | `/api/xrm/hunt/apply` | schema not modeled | no | `botserver/crates/botxrm/src/forms/api.rs` |
-| POST | `/api/xrm/hunt/dry-run` | schema not modeled | no | `botserver/crates/botxrm/src/forms/api.rs` |
+| POST | `/api/xrm/hunt/apply` | apply a reviewed harvest proposal with confirm=true and expected_proposal | yes | `botserver/crates/botxrm/src/forms/api.rs` |
+| POST | `/api/xrm/hunt/dry-run` | classify a public page and return a reviewed harvest proposal without writing | yes | `botserver/crates/botxrm/src/forms/api.rs` |
 | GET | `/api/xrm/ideas` | schema not modeled | no | `botserver/crates/botxrm/src/routes.rs` |
 | POST | `/api/xrm/ideas` | schema not modeled | no | `botserver/crates/botxrm/src/routes.rs` |
 | DELETE | `/api/xrm/ideas/:param` | schema not modeled | no | `botserver/crates/botxrm/src/routes.rs` |
@@ -159,8 +159,8 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/xrm/pipelines` | schema not modeled | no | `botserver/crates/botxrm/src/routes.rs` |
 | GET | `/api/xrm/pipelines/:param` | schema not modeled | no | `botserver/crates/botxrm/src/routes.rs` |
 | PUT | `/api/xrm/pipelines/:param/stages` | schema not modeled | no | `botserver/crates/botxrm/src/routes.rs` |
-| GET | `/api/xrm/profile` | schema not modeled | no | `botserver/crates/botxrm/src/forms/api.rs` |
-| PUT | `/api/xrm/profile` | schema not modeled | no | `botserver/crates/botxrm/src/forms/api.rs` |
+| GET | `/api/xrm/profile` | read the canonical branch profile facts used by required-fact gates | yes | `botserver/crates/botxrm/src/forms/api.rs` |
+| PUT | `/api/xrm/profile` | store canonical branch profile facts; values are never serialized back in a field map | yes | `botserver/crates/botxrm/src/forms/api.rs` |
 | GET | `/api/xrm/programmes` | schema not modeled | no | `botserver/crates/botxrm/src/routes.rs` |
 | POST | `/api/xrm/programmes` | schema not modeled | no | `botserver/crates/botxrm/src/routes.rs` |
 | DELETE | `/api/xrm/programmes/:param` | schema not modeled | no | `botserver/crates/botxrm/src/routes.rs` |
@@ -168,8 +168,8 @@ Base URL: `http://localhost:8080` — see
 | PUT | `/api/xrm/programmes/:param` | schema not modeled | no | `botserver/crates/botxrm/src/routes.rs` |
 | GET | `/api/xrm/programmes/:param/fields` | schema not modeled | no | `botserver/crates/botxrm/src/routes.rs` |
 | POST | `/api/xrm/programmes/:param/fields` | schema not modeled | no | `botserver/crates/botxrm/src/routes.rs` |
-| GET | `/api/xrm/prompts/:param` | schema not modeled | no | `botserver/crates/botxrm/src/forms/api.rs` |
-| PUT | `/api/xrm/prompts/:param` | schema not modeled | no | `botserver/crates/botxrm/src/forms/api.rs` |
+| GET | `/api/xrm/prompts/:param` | read the active versioned reviewer prompt for hunt, system or form | yes | `botserver/crates/botxrm/src/forms/api.rs` |
+| PUT | `/api/xrm/prompts/:param` | publish a versioned reviewer prompt with optimistic version checking | yes | `botserver/crates/botxrm/src/forms/api.rs` |
 | GET | `/api/xrm/prompts/:param/versions` | schema not modeled | no | `botserver/crates/botxrm/src/forms/api.rs` |
 | GET | `/api/xrm/quotes` | schema not modeled | no | `botserver/crates/botsales/src/routes.rs` |
 | POST | `/api/xrm/quotes` | schema not modeled | no | `botserver/crates/botsales/src/routes.rs` |
@@ -188,10 +188,10 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/xrm/tag-links` | schema not modeled | no | `botserver/crates/botxrm/src/routes.rs` |
 | GET | `/api/xrm/tags` | schema not modeled | no | `botserver/crates/botxrm/src/routes.rs` |
 | POST | `/api/xrm/tags` | schema not modeled | no | `botserver/crates/botxrm/src/routes.rs` |
-| GET | `/api/xrm/tasks` | schema not modeled | no | `botserver/crates/botxrm/src/forms/api.rs` |
-| POST | `/api/xrm/tasks/:param/block` | schema not modeled | no | `botserver/crates/botxrm/src/forms/api.rs` |
-| POST | `/api/xrm/tasks/:param/claim` | schema not modeled | no | `botserver/crates/botxrm/src/forms/api.rs` |
-| POST | `/api/xrm/tasks/:param/done` | schema not modeled | no | `botserver/crates/botxrm/src/forms/api.rs` |
+| GET | `/api/xrm/tasks` | list the XRM task queue by type and status | yes | `botserver/crates/botxrm/src/forms/api.rs` |
+| POST | `/api/xrm/tasks/:param/block` | mark an XRM task blocked with the exact blocker and reason | yes | `botserver/crates/botxrm/src/forms/api.rs` |
+| POST | `/api/xrm/tasks/:param/claim` | claim an open XRM task and record the visible Browser session | yes | `botserver/crates/botxrm/src/forms/api.rs` |
+| POST | `/api/xrm/tasks/:param/done` | mark an XRM task done with optional evidence | yes | `botserver/crates/botxrm/src/forms/api.rs` |
 | GET | `/api/xrm/templates` | registered in crates/botmarketing/src/routes.rs | yes | `botserver/crates/botmarketing/src/routes.rs` |
 | POST | `/api/xrm/templates` | schema not modeled | no | `botserver/crates/botmarketing/src/routes.rs` |
 | DELETE | `/api/xrm/templates/:param` | schema not modeled | no | `botserver/crates/botmarketing/src/routes.rs` |

@@ -17,6 +17,25 @@
 
 Vibe is the integrated development environment inside General Bots Suite. Describe what you want to build in plain language and Mantis AI agents generate task nodes, write code, run commands, and deploy — all from a single interface.
 
+### Project context, Review and Run
+
+The run controls keep the active project, branch and editor file visible. A
+quick project switcher next to Run mirrors the project navigator. **Run project**
+opens the development runtime; **Deploy** stays a separate command and first
+asks for an explicit confirmation inline — it never opens a blocking browser
+dialog.
+
+The Run Dock carries a **Review changes** split view built from
+`GET /api/git/status` and `GET /api/git/diff/:file`. **Previous change** and
+**Next change** move through the diff; collapsing the pane keeps its scroll
+position and returns focus to the toggle. The **Output** pane is collapsible and
+mirrors the current run card and last runner-log lines.
+
+Switching projects during a slow run keeps that run's output with its own
+project: the run archive snapshots the run card and events before the switch and
+restores them when the project is selected again. A failed or cancelled run
+shows an inline recovery bar offering **Retry** and **Open log**.
+
 ---
 
 ## Features

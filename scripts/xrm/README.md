@@ -13,6 +13,7 @@ and writes the result to a GB XRM SQLite target.
 | `scripts/xrm/import_forms.py` | Legacy form runs/prompts importer (dry run by default) |
 | `scripts/xrm/categories.py` | Canonical taxonomy and legacy `kind`/`contact_type` mapping |
 | `scripts/xrm/integrity.py` | Pure portfolio rules (category, name, flags, tags) |
+| `scripts/xrm/pipeline_catalogue.py` | Default phase catalogue mirrored from the Rust seeds |
 | `scripts/xrm/pipeline_integrity.py` | Pure pipeline stage/deal rules and default phases |
 | `scripts/xrm/validate_integrity.py` | Integrity validator and repair CLI |
 | `scripts/xrm/fixtures/sample_contacts.jsonl` | Synthetic fixture (example.com only) |

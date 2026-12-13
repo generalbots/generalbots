@@ -71,6 +71,12 @@ pub fn order_after_move(sibling_ids: &[Uuid], moving: Uuid, index: Option<usize>
     ids
 }
 
+/// A caller that rendered the tree may only move the page if the tree row still
+/// sits where the caller saw it. `None` means the caller opted out of the guard.
+pub fn placement_is_stale(expected: Option<PagePlacement>, current: PagePlacement) -> bool {
+    expected.is_some_and(|expected| expected != current)
+}
+
 pub fn placement_updates(order: &[Uuid], parent_id: Option<Uuid>) -> Vec<PlacementUpdate> {
     order
         .iter()
@@ -121,7 +127,7 @@ pub(crate) async fn workspace_page_move(
     };
     let current = PagePlacement::from_page(&page);
 
-    if req.expected.is_some_and(|expected| expected != current) {
+    if placement_is_stale(req.expected, current) {
         return conflict("stale", current);
     }
 

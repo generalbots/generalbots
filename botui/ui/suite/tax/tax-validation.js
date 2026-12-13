@@ -217,6 +217,35 @@
     if (typeof onChange === "function") onChange(tab);
   }
 
+  function spedUnavailableReason() {
+    return t("tax-sped-readonly-reason",
+      "This server only lists SPED periods (GET /api/tax/sped); it has no route to generate or download the file.");
+  }
+
+  function spedNoPeriods() {
+    return t("tax-sped-no-periods",
+      "No SPED period recorded — this server cannot generate the file.");
+  }
+
+  function spedRequestError(status) {
+    if (status === 401 || status === 403) {
+      return t("tax-sped-auth-error",
+        "SPED records unavailable: sign in with permission to read tax data (HTTP {status}).",
+        { status: String(status) });
+    }
+    return t("tax-sped-endpoint-error",
+      "SPED records unavailable: the server has no working SPED list route (HTTP {status}).",
+      { status: String(status) });
+  }
+
+  function guard(tab) {
+    var errors = validate(tab);
+    if (!errors.length) { clearErrors(); return true; }
+    showErrors(errors);
+    setState("");
+    return false;
+  }
+
   function mountAssistant(host) {
     if (!window.GBEntityChat || !host) return null;
     return window.GBEntityChat.mount(host, {
@@ -231,9 +260,13 @@
     label: label,
     period: period,
     validate: validate,
+    guard: guard,
     showErrors: showErrors,
     clearErrors: clearErrors,
     setState: setState,
+    spedUnavailableReason: spedUnavailableReason,
+    spedNoPeriods: spedNoPeriods,
+    spedRequestError: spedRequestError,
     offerStatusCheck: offerStatusCheck,
     snapshot: snapshot,
     restore: restore,

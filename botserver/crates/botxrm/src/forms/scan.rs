@@ -260,7 +260,8 @@ fn selector(pattern: &str) -> Option<Selector> {
 }
 
 /// Scan saved/rendered HTML and return every visible fillable control.
-pub fn scan_html(html: &str) -> Vec<Field> {    let document = Html::parse_document(html);
+pub fn scan_html(html: &str) -> Vec<Field> {
+    let document = Html::parse_document(html);
     let mut id_text: HashMap<String, String> = HashMap::new();
     if let Some(elements) = selector("[id]") {
         for el in document.select(&elements) {

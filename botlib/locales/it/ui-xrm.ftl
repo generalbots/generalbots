@@ -409,3 +409,4 @@ bulk-scope-filter-cleared = I filtri sono cambiati. Selezione cancellata — riv
 bulk-preview-delete = Eliminare {$count} record selezionati? {$offPage} sono fuori dalla pagina corrente. Questa azione non può essere annullata.
 bulk-result-summary = {$succeeded} riusciti, {$skipped} saltati, {$failed} non riusciti.
 bulk-retry-failed = Riprova {$count} non riusciti
+xrm-move-chat = Riassumi l'attività recente e suggerisci il prossimo follow-up.

@@ -216,7 +216,12 @@ mod tests {
         );
         let plan = plan_json(&run, Vec::new());
         assert_eq!(plan["submit"]["allowed"], json!(false));
-        let reasons = plan["submit"]["reasons"].as_array().cloned().unwrap_or_default();
-        assert!(reasons.iter().any(|reason| reason.as_str().unwrap_or("").contains("tax_id")));
+        let reasons = plan["submit"]["reasons"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        assert!(reasons
+            .iter()
+            .any(|reason| reason.as_str().unwrap_or("").contains("tax_id")));
     }
 }

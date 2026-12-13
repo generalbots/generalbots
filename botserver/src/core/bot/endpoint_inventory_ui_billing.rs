@@ -56,6 +56,7 @@ pub(crate) const ALL_ROUTES: &[ApiEndpoint] = &[
     ApiEndpoint { method: "GET", path: "/api/ui/goals/progress", summary: "registered in crates/botanalytics/src/goals_ui.rs" },
     ApiEndpoint { method: "GET", path: "/api/ui/pages/:page_id", summary: "registered in crates/botworkspaces/src/lib.rs" },
     ApiEndpoint { method: "GET", path: "/api/ui/pages/current/blocks", summary: "registered in crates/botworkspaces/src/lib.rs" },
+    ApiEndpoint { method: "PUT", path: "/api/ui/pages/:page_id/move", summary: "registered in crates/botworkspaces/src/ui_current.rs" },
     ApiEndpoint { method: "GET", path: "/api/ui/people", summary: "registered in crates/botpeople/src/ui.rs" },
     ApiEndpoint { method: "GET", path: "/api/ui/people/:id", summary: "registered in crates/botpeople/src/ui.rs" },
     ApiEndpoint { method: "GET", path: "/api/ui/people/active-count", summary: "registered in crates/botpeople/src/ui.rs" },

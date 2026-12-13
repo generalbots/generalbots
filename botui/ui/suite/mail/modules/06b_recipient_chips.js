@@ -374,10 +374,6 @@
             bindInput(cfg.field);
             render(cfg.field);
         });
-        var form = document.getElementById("compose-form");
-        if (form && form.dataset.recipientsBound !== "1") {
-            form.dataset.recipientsBound = "1";
-        }
     }
 
     function reset() {
@@ -432,7 +428,6 @@
         if (!input) return "";
         return String(input.value || "").trim();
     }
-
     window.GBRecipientChips = {
         init: init,
         reset: reset,
@@ -446,7 +441,6 @@
         isValid: isValid,
         splitTokens: splitTokens
     };
-
     if (document.readyState === "loading") {
         document.addEventListener("DOMContentLoaded", init);
     } else {

@@ -284,8 +284,7 @@
             question: t('xrm-move-chat', 'Summarize recent activity and suggest the next follow-up.'),
             recheck: function() {
                 return {
-                    allowed: Boolean(preview && preview.deal_id === id && card.isConnected),
-                    message: t('xrm-move-failed', 'The move was not saved. Check your access and try again.')
+                    allowed: Boolean(preview && preview.deal_id === id && card.isConnected)
                 };
             }
         });

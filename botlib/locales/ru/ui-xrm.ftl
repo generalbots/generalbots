@@ -409,3 +409,4 @@ bulk-scope-filter-cleared = Фильтры изменились. Выделен�
 bulk-preview-delete = Удалить выбранные записи ({$count})? {$offPage} находятся вне текущей страницы. Это действие нельзя отменить.
 bulk-result-summary = Успешно: {$succeeded}, пропущено: {$skipped}, с ошибкой: {$failed}.
 bulk-retry-failed = Повторить для {$count} с ошибкой
+xrm-move-chat = Подведите итоги недавней активности и предложите следующий шаг.

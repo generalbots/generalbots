@@ -1,9 +1,12 @@
+pub(crate) use super::{
+    DependencyType, Project, ProjectSettings, ProjectStatus, ProjectTask, Resource,
+    ResourceAssignment, ResourceType, TaskDependency, TaskPriority, TaskStatus, TaskType,
+};
 pub(crate) use chrono::Utc;
 pub(crate) use serde::{Deserialize, Serialize};
 pub(crate) use std::collections::HashMap;
 pub(crate) use std::io::Read;
 pub(crate) use uuid::Uuid;
-pub(crate) use super::{ DependencyType, Project, ProjectSettings, ProjectStatus, ProjectTask, Resource, ResourceAssignment, ResourceType, TaskDependency, TaskPriority, TaskStatus, TaskType, };
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -217,12 +220,12 @@ pub use limits::{
     MAX_IMPORT_RESOURCES, MAX_IMPORT_TASKS, MAX_IMPORT_WARNINGS,
 };
 mod import;
-mod import_ms_project_xml;
 mod import_ms_project_mpp;
+mod import_ms_project_xml;
 mod parse_date_flexible;
 
-use parse_ms_date::*;
 use parse_date_flexible::*;
+use parse_ms_date::*;
 
 #[cfg(test)]
 #[path = "import_parsers_tests.rs"]

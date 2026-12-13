@@ -199,7 +199,7 @@ waiting rows, and writes only assignment fields. `transfer_requested_at`,
 position and wait time already shown. Two attendants calling it at the same time
 receive different conversations; the loser of a one-row race gets the explicit
 `empty` state instead of a duplicate assignment
-(`queue_handlers/claim_next.rs:1-120`).
+(`queue_handlers/claim_next.rs:121-307`).
 
 `assign-by-skill` reads a **different, absolute** path,
 `/opt/gbo/data/{bot_id}/attendants.csv` (`queue_handlers/list_queue.rs:177`),

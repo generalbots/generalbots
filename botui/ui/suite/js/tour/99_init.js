@@ -7,13 +7,30 @@
   var api = {
     define: T.define,
     start: T.start,
+    resume: function (appId, options) {
+      var merged = options || {};
+      merged.force = true;
+      merged.resume = true;
+      return T.start(appId, merged);
+    },
+    restart: function (appId, options) {
+      var merged = options || {};
+      merged.force = true;
+      merged.restart = true;
+      return T.start(appId, merged);
+    },
     autoStart: T.autoStart,
     next: T.next,
     prev: T.prev,
     skip: T.skip,
+    skipApp: T.skipApp,
     close: T.close,
     status: T.status,
+    progress: T.progress,
     isComplete: T.isComplete,
+    isSuppressed: T.isSuppressed,
+    availability: T.availability,
+    suggest: T.suggest,
     reset: T.reset,
     current: T.current,
     definitionIds: T.definitionIds,

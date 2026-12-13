@@ -245,7 +245,11 @@ fn autopilot_submit_policy_never_submits_on_its_own() {
     let clean = submit_decision("handoff", &[], false);
     assert!(clean.allowed);
     assert!(clean.requires_confirmation);
-    let blocked = submit_decision("blocked", &["missing required fact: tax_id".to_string()], true);
+    let blocked = submit_decision(
+        "blocked",
+        &["missing required fact: tax_id".to_string()],
+        true,
+    );
     assert!(!blocked.allowed);
     assert!(blocked.summary().contains("tax_id"));
 }

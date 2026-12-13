@@ -284,3 +284,11 @@ mail-queue-duration-days = { $count } 天
 email-share-invite-subject = { $sender } 与您共享了一个项目
 email-share-invite-body = { $sender } 授予您对 General Bots 中共享项目的 { $role } 权限。
 email-share-invite-open = 在 General Bots 中打开
+
+# #3487 — shared Send email action: Mail compose draft from an app record
+mail-record-subject = 关于 { $label }
+mail-record-context = 关于 { $label }
+mail-record-draft-ready = 草稿已在 Mail 中准备好，请检查后再发送。尚未发送任何内容。
+mail-record-draft-waiting = 另一个草稿已打开。请完成或丢弃它，然后再次选择发送电子邮件。
+mail-record-draft-denied = 您没有发送电子邮件的权限。
+mail-record-no-recipient = 此记录没有电子邮件地址。

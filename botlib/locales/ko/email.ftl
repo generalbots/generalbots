@@ -284,3 +284,11 @@ mail-queue-duration-days = { $count }일
 email-share-invite-subject = { $sender } 님이 항목을 공유했습니다
 email-share-invite-body = { $sender } 님이 General Bots의 공유 항목에 { $role } 액세스를 부여했습니다.
 email-share-invite-open = General Bots에서 열기
+
+# #3487 — shared Send email action: Mail compose draft from an app record
+mail-record-subject = { $label } 관련
+mail-record-context = { $label }에 관하여
+mail-record-draft-ready = Mail에 임시 보관함이 준비되었습니다. 검토 후 보내세요. 아직 전송되지 않았습니다.
+mail-record-draft-waiting = 다른 임시 보관함이 열려 있습니다. 완료하거나 버린 뒤 다시 이메일 보내기를 선택하세요.
+mail-record-draft-denied = 이메일을 보낼 권한이 없습니다.
+mail-record-no-recipient = 이 레코드에는 이메일 주소가 없습니다.

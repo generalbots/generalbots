@@ -346,6 +346,7 @@
         const listA = chooseList(document.getElementById("products-compare-list-a")?.value);
         const listB = chooseList(document.getElementById("products-compare-list-b")?.value);
         const date = document.getElementById("products-compare-date")?.value || today();
+        const productId = state.product.id;
         host.hidden = false;
         state.chatPanel = window.GBEntityChat.attach(host, {
             entity: { type: "product", id: state.product.id, name: state.product.name },
@@ -360,6 +361,9 @@
                     date: date
                 }),
             question: t("products-chat-question", "Explain the effective price rule for this item and list."),
+            recheck: function () {
+                return { allowed: !!(state.product && state.product.id === productId) };
+            },
             id: state.product.id
         });
         const textarea = host.querySelector("textarea");

@@ -1558,6 +1558,9 @@ timeclock-request-failed = リクエストを送信できませんでした: {er
 # #3362 — audit fixes
 plan-status-sync-failed = 同期に失敗しました — このデバイスにのみ保存されています
 o365-connect = 接続
+o365-connecting = o365 に接続しています…
+o365-redirecting = 承認のために Microsoft へリダイレクトしています…
+o365-not-configured = Microsoft 365 はこの配備ではまだ構成されていません。
 o365-disconnect = 切断
 pos-tax-rate = 税率（%）
 

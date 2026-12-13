@@ -1,4 +1,5 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
+<link rel="stylesheet" href="/suite/css/entity-chat.css" />
 <link rel="stylesheet" href="/suite/vault/vault.css?v=2" />
 <div class="gb-app vault-app" data-gb-app="vault">
   <header class="vault-header">
@@ -12,6 +13,8 @@
         <span class="vault-health-dot" aria-hidden="true"></span>
         <span id="vault-health-text" data-i18n="vault-health-checking">Checking Vault</span>
       </span>
+      <button type="button" class="vault-btn vault-btn-ghost" id="vault-ask-chat"
+              data-i18n="vault-ask-chat" data-i18n-aria-label="vault-ask-chat">Ask about this workflow</button>
       <button type="button" class="vault-btn vault-btn-ghost" id="vault-refresh" data-i18n="vault-refresh">Refresh</button>
       <button type="button" class="vault-btn vault-btn-ghost" id="vault-import-open" data-admin-only data-i18n="vault-import">Import</button>
       <button type="button" class="vault-btn vault-btn-primary" id="vault-new" data-i18n="vault-new">New credential</button>
@@ -19,6 +22,13 @@
   </header>
 
   <div class="vault-banner" id="vault-banner" role="alert" aria-live="assertive" hidden></div>
+
+  <section class="vault-summary" id="vault-summary" role="status" aria-live="polite" aria-label="Vault review summary">
+    <span class="vault-summary-item" data-vault-summary="missing"><strong>0</strong> <span data-i18n="vault-summary-missing">Missing secret</span></span>
+    <span class="vault-summary-item" data-vault-summary="review"><strong>0</strong> <span data-i18n="vault-summary-review">Review required</span></span>
+    <span class="vault-summary-item" data-vault-summary="available"><strong>0</strong> <span data-i18n="vault-summary-available">Available</span></span>
+    <span class="vault-summary-item" data-vault-summary="inaccessible"><strong>0</strong> <span data-i18n="vault-summary-inaccessible">Inaccessible</span></span>
+  </section>
 
   <div class="vault-toolbar" role="search">
     <label class="vault-field vault-search">
@@ -71,8 +81,11 @@
 
   <div class="sr-only" id="vault-status" role="status" aria-live="polite" aria-atomic="true"></div>
   <div class="sr-only" id="vault-alert" role="alert" aria-live="assertive" aria-atomic="true"></div>
+  <div id="vault-chat-host" class="vault-chat-host" aria-live="polite"></div>
 </div>
+<script src="/suite/js/entity-chat.js"></script>
 <script src="/suite/vault/modules/01_state.js"></script>
 <script src="/suite/vault/modules/02_render.js"></script>
 <script src="/suite/vault/modules/03_events.js"></script>
+<script src="/suite/vault/modules/05_triage_access.js"></script>
 <script src="/suite/vault/modules/99_init.js"></script>

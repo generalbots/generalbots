@@ -97,19 +97,57 @@
   }
 
   function tours() {
-    var ids = (window.GBTour && typeof window.GBTour.definitionIds === "function")
-      ? window.GBTour.definitionIds()
-      : [];
-    return ids.map(function (id) {
+    var api = window.GBTour || {};
+    var ids = typeof api.definitionIds === "function" ? api.definitionIds() : [];
+    var rows = [];
+    ids.forEach(function (id) {
       var app = (window.APPS_REGISTRY || []).filter(function (a) { return a.id === id; })[0] ||
         { id: id, title: id };
-      return {
+      var title = app.title || id;
+      var progress = typeof api.progress === "function" ? api.progress(id) : null;
+      var status = progress && progress.status;
+      var availability = typeof api.availability === "function"
+        ? api.availability(id)
+        : { ok: true, reason: "" };
+      var reason = availability.ok ? "" : availability.reason;
+      rows.push({
         id: id,
-        title: tr("palette-show-tour", "Show tour: {app}", { app: app.title || id }),
-        appTitle: app.title || id,
-        summary: tr("palette-show-tour-hint", "Replay the guided tour"),
-      };
+        action: "start",
+        title: tr("palette-show-tour", "Show tour: {app}", { app: title }),
+        appTitle: title,
+        summary: reason || tr("palette-show-tour-hint", "Replay the guided tour"),
+        disabled: !availability.ok,
+      });
+      if (status && status !== "completed") {
+        rows.push({
+          id: id,
+          action: "resume",
+          title: tr("palette-resume-tour", "Resume tour: {app}", { app: title }),
+          appTitle: title,
+          summary: reason,
+          disabled: !availability.ok,
+        });
+      }
+      rows.push({
+        id: id,
+        action: "restart",
+        title: tr("palette-restart-tour", "Restart tour: {app}", { app: title }),
+        appTitle: title,
+        summary: reason,
+        disabled: !availability.ok,
+      });
+      if (status !== "completed") {
+        rows.push({
+          id: id,
+          action: "skip",
+          title: tr("palette-skip-tour", "Skip tour: {app}", { app: title }),
+          appTitle: title,
+          summary: reason,
+          disabled: !availability.ok,
+        });
+      }
     });
+    return rows;
   }
 
   function computeResults(query) {
@@ -163,8 +201,11 @@
     if (r.needs && r.needs.length) {
       described += " — " + tr("palette-needs", "Needs: {fields}", { fields: r.needs.join(", ") });
     }
-    var html = '<div class="gb-palette-item' + active + '" role="option" id="gb-palette-option-' + index +
+    var disabled = r.tourDisabled || r.disabled;
+    var html = '<div class="gb-palette-item' + active + (disabled ? " gb-palette-item-disabled" : "") +
+      '" role="option" id="gb-palette-option-' + index +
       '" data-index="' + index + '" aria-selected="' + (index === state.selected ? "true" : "false") +
+      '" aria-disabled="' + (disabled ? "true" : "false") +
       '" aria-label="' + escapeHtml(described) + '" title="' + escapeHtml(described) + '">';
     if (r.type === "app") {
       html += '<span class="gb-palette-icon" style="color:' + escapeHtml(r.app.color) + '">' +
@@ -175,6 +216,9 @@
       html += '<span class="gb-palette-label"><b>' + escapeHtml(r.title) + "</b>" +
         '<span class="gb-palette-app">' + escapeHtml(r.destination) + "</span></span>";
       html += '<span class="gb-palette-kind">' + tr("palette-kind-tour", "Tour") + "</span>";
+      if (disabled && r.summary) {
+        html += '<span class="gb-palette-needs">' + escapeHtml(r.summary) + "</span>";
+      }
     } else {
       html += '<span class="gb-palette-label"><b>' + escapeHtml(r.title) + "</b>" +
         '<span class="gb-palette-app">' + escapeHtml(r.appTitle) + "</span></span>";
@@ -217,30 +261,54 @@
       html += '<div class="gb-palette-empty" role="status" aria-live="polite">' + escapeHtml(truncateHint()) + "</div>";
     } else {
       var group = "";
+    var groupKeys = [];
+    var describedLabels = [];
       results.forEach(function (r, i) {
         if (r.group !== group) {
           group = r.group;
+          groupKeys.push(group);
           html += '<div class="gb-palette-group" role="presentation">' + escapeHtml(groupLabel(group)) + "</div>";
         }
         html += rowHtml(r, i);
+        describedLabels.push(r.title + (r.needs && r.needs.length
+          ? " — " + tr("palette-needs", "Needs: {fields}", { fields: r.needs.join(", ") }) : ""));
       });
     }
     html += "</div>";
     html += '<div class="gb-palette-footer">';
     if (state.total > results.length) {
-      html += '<button type="button" class="gb-palette-more" id="gb-palette-more">' +
-        escapeHtml(tr("palette-more", "Show {count} more ({shown} of {total})", {
-          count: Math.min(PAGE, state.total - results.length),
-          shown: results.length,
-          total: state.total,
-        })) + "</button>";
+      html += '<button type="button" class="gb-palette-more" id="gb-palette-more"></button>';
     }
-    html += '<span class="gb-palette-count" role="status" aria-live="polite">' +
-      escapeHtml(tr("palette-count", "{shown} of {total} results", { shown: results.length, total: state.total })) + "</span>";
+    html += '<span class="gb-palette-count" role="status" aria-live="polite"></span>';
     html += '<span class="gb-palette-hint">' + tr("palette-hint", "↑↓ navigate · Enter run · Esc close · Ctrl+K toggle") + "</span>";
     html += "</div>";
 
     root.innerHTML = html;
+    // Text and accessible labels are applied as real text nodes/attributes so
+    // screen readers announce the group, the destination, the required
+    // selection and the result count, not just the visible glyphs.
+    root.querySelectorAll(".gb-palette-group").forEach(function (node, index) {
+      node.textContent = groupLabel(groupKeys[index]);
+    });
+    root.querySelectorAll(".gb-palette-item").forEach(function (node, index) {
+      var label = describedLabels[index];
+      if (label) node.setAttribute("aria-label", label);
+    });
+    var countNode = root.querySelector(".gb-palette-count");
+    if (countNode) {
+      countNode.textContent = tr("palette-count", "{shown} of {total} results", {
+        shown: results.length,
+        total: state.total,
+      });
+    }
+    var moreButton = root.querySelector("#gb-palette-more");
+    if (moreButton) {
+      moreButton.textContent = tr("palette-more", "Show {count} more ({shown} of {total})", {
+        count: Math.min(PAGE, state.total - results.length),
+        shown: results.length,
+        total: state.total,
+      });
+    }
     var input = root.querySelector("#gb-palette-input");
     if (input) {
       if (typeof input.focus === "function") input.focus();
@@ -293,9 +361,18 @@
       return;
     }
     if (r.type === "tour") {
-      if (window.GBTour && typeof window.GBTour.start === "function") {
-        window.GBTour.start(r.appId, { force: true });
+      if (r.tourDisabled || r.disabled) return;
+      var tourApi = window.GBTour || {};
+      var tourAction = r.tourAction || r.action || "start";
+      if (tourAction === "skip") {
+        if (typeof tourApi.skipApp === "function") tourApi.skipApp(r.appId);
+        return;
       }
+      if (typeof tourApi.start !== "function") return;
+      var tourOptions = { force: true };
+      if (tourAction === "resume") tourOptions.resume = true;
+      if (tourAction === "restart") tourOptions.restart = true;
+      tourApi.start(r.appId, tourOptions);
       return;
     }
     if (!r.command) return;

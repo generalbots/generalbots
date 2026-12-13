@@ -18,7 +18,8 @@ use super::storage::{
     save_document_to_drive,
 };
 use super::utils::{
-    format_document_content, format_document_list_item, format_error, format_relative_time,
+    format_document_content, format_document_content_with_id, format_document_list_item,
+    format_error, format_relative_time,
     html_escape,
 };
 
@@ -158,7 +159,11 @@ pub async fn handle_get_document(
     let user_identifier = user.owner_id().to_string();
 
     match load_document_from_drive(&state, &user_identifier, &id).await {
-        Ok(Some(doc)) => Ok(Html(format_document_content(&doc.title, &doc.content))),
+        Ok(Some(doc)) => Ok(Html(format_document_content_with_id(
+            &doc.id,
+            &doc.title,
+            &doc.content,
+        ))),
         // A document that is not under the caller's prefix is a 404 — it used
         // to render an empty editor, which looked like a successful open of
         // somebody else's (or a deleted) document (#2137).

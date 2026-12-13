@@ -69,15 +69,12 @@ function t(key, fallback, params) {
   return window.gbT ? window.gbT(key, fallback, params) : fallback;
 }
 
+var TaxValidation = window.GBTaxValidation || {};
+
 // The server exposes exactly one SPED route: `GET /api/tax/sped` lists the
 // recorded periods. There is no generation route and no file to download, so
 // both actions stay disabled instead of promising a save that cannot happen.
 var SPED_SUPPORT = { generate: false, download: false, listRoute: '/api/tax/sped' };
-
-function spedUnavailableReason() {
-  return t('tax-sped-readonly-reason',
-    'This server only lists SPED periods (GET /api/tax/sped); it has no route to generate or download the file.');
-}
 
 function showToast(message, type = 'success') {
   const toast = document.getElementById('toast');

@@ -9,6 +9,7 @@ the checks; the runtime lifecycle is in ``incident_model.py``.
 from __future__ import annotations
 
 import re
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -101,7 +102,7 @@ def read(relative: Path, root: Path = ROOT) -> str:
     try:
         return (root / relative).read_text(encoding="utf-8")
     except OSError as error:
-        print(f"cannot read {relative}: {error}")
+        print(f"cannot read {relative}: {error}", file=sys.stderr)
         return ""
 
 

@@ -83,12 +83,15 @@
 
   function activate(section, anchor) {
     if (!section) return;
+    var target = document.getElementById(section + "-section");
+    // #3363 — entries that open a window (About) have no section; never blank
+    // the panel or move the active marker for a target that is not mounted.
+    if (!target) return;
     var sections = document.querySelectorAll(".settings-section");
     for (var i = 0; i < sections.length; i++) {
       sections[i].classList.remove("active");
     }
-    var target = document.getElementById(section + "-section");
-    if (target) target.classList.add("active");
+    target.classList.add("active");
     var items = document.querySelectorAll(".settings-nav .nav-item");
     for (var j = 0; j < items.length; j++) {
       items[j].classList.remove("active");
@@ -129,6 +132,13 @@
     if (!anchor) return;
     var section = (anchor.getAttribute("href") || "").slice(1);
     if (!section) return;
+    // #3363 — About opens its own window instead of a settings section. Let the
+    // anchor's inline handler run (no preventDefault) and only close the
+    // compact drawer, otherwise the capture handler swallowed the click.
+    if (anchor.hasAttribute("data-nav-window")) {
+      if (mediaCompact() && isOpen()) close(false);
+      return;
+    }
     event.preventDefault();
     event.stopPropagation();
     activate(section, anchor);

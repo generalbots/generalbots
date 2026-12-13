@@ -409,3 +409,4 @@ bulk-scope-filter-cleared = Filters changed. Selection cleared — review the ne
 bulk-preview-delete = Delete {$count} selected records? {$offPage} are outside the current page. This cannot be undone.
 bulk-result-summary = Succeeded {$succeeded}, skipped {$skipped}, failed {$failed}.
 bulk-retry-failed = Retry {$count} failed
+xrm-move-chat = Summarize recent activity and suggest the next follow-up.

@@ -90,12 +90,17 @@ const APPS_REGISTRY = [
 var APP_ALIASES = {
   clockapp: "clock",
   "clock-widget": "clock",
+  // #3327 — the pre-#3329 CRM id (stored launcher ids and `app://crm` links).
+  crm: "xrm",
   sales: "xrm",
   admin: "settings",
-  // #3376 — Message Templates live in Campaigns now.
+  // #3376 — Message Templates live in Campaigns now. Both legacy spellings
+  // resolve to that tab, including the `/templates-app` route from old links.
   templates: "campaigns",
+  "templates-app": "campaigns",
 };
 var APP_ALIAS_PARAMS = {
+  crm: { view: "pipeline" },
   sales: { view: "quotes" },
   admin: { view: "admin" },
   templates: { tab: "templates" },
@@ -103,6 +108,7 @@ var APP_ALIAS_PARAMS = {
 // Old launcher/id → the surface that now owns it (pin migration).
 var PIN_ALIASES = {
   "clock-widget": "clock",
+  crm: "xrm",
   minutes: "meet",
   templates: "campaigns",
 };

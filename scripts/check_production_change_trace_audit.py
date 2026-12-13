@@ -29,7 +29,6 @@ VIBE = "botserver/crates/botvibe/src"
 TRACE = f"{VIBE}/change_trace.rs"
 ENTRY = f"{VIBE}/publish/publish_entry.rs"
 FLOW = f"{VIBE}/publish/publish_flow.rs"
-REGISTRY = f"{VIBE}/projects/registry.rs"
 DEPLOYMENTS = f"{VIBE}/projects/deployments.rs"
 OPS_TOOLS = f"{VIBE}/ops_tools/mod.rs"
 OPS_API = f"{VIBE}/ops_api.rs"
@@ -163,7 +162,7 @@ def check_tool_rollback_path() -> str:
     )
     base = text.count("\n", 0, list_at) + 1
     return (
-        f"ops_tools.rs:{base + gate - 1} target gate -> :{base + publish - 1} redeploy "
+        f"ops_tools/mod.rs:{base + gate - 1} target gate -> :{base + publish - 1} redeploy "
         f"(rev at :{base + revision - 1}) -> :{base + record - 1} record "
         f"-> :{base + append - 1} append"
     )
@@ -230,7 +229,7 @@ def check_deploy_and_version_apis() -> str:
         "the deploy/rollback runbook no longer documents the version markers",
     )
     return (
-        f"registry.rs:{line_of(registry, r'pub fn append_deployment\(')} append / "
+        f"projects/deployments.rs:{line_of(registry, r'pub fn append_deployment\(')} append / "
         f":{line_of(registry, r'pub fn list_deployments\(')} list; "
         f"ops_metrics.rs:{marker} marker, :{build} build_version"
     )

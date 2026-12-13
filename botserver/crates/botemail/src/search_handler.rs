@@ -207,9 +207,15 @@ pub async fn search_emails(
             ""
         };
 
+        // #3481 — a search result is a single message, not a conversation:
+        // the row says so, so Archive can label the scope correctly.
+        let from = botsecurity_core::validation::sanitize_html(&msg.from_address);
+        let acct = botsecurity_core::validation::sanitize_html(acct_email);
+        let subj = botsecurity_core::validation::sanitize_html(&msg.subject);
+        let preview = botsecurity_core::validation::sanitize_html(&preview);
         if let Err(e) = write!(
             html,
-            r##"<div class="mail-item" data-account-id="{aid}" \
+            r##"<div class="mail-item mail-item-single" data-account-id="{aid}" data-message-id="{id}" data-scope="message" tabindex="0" \
                 hx-get="/api/ui/email/content/{id}?account_id={aid}" \
                 hx-target="#mail-content" hx-swap="innerHTML">\
                 <div class="mail-header"><span class="mail-from">{from}</span>\
@@ -219,11 +225,8 @@ pub async fn search_emails(
                 <div class="mail-preview">{preview}</div></div>"##,
             aid = msg.account_id,
             id = msg.id,
-            from = msg.from_address,
-            acct = acct_email,
-            date = date,
-            subj = msg.subject,
-            preview = preview,
+            date = botsecurity_core::validation::sanitize_html(&date),
+            attach = attach,
         ) {
             log::warn!("Failed to render email search result row: {e}");
         }

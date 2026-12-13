@@ -23,19 +23,18 @@ sys.path.insert(0, str(SCRIPTS))
 from recovery_common import (  # noqa: E402
     FAILED,
     HEALTHY,
-    HealthFixture,
+    ChecklistError,
     classify,
     http_get,
     load_objectives,
 )
-from recovery_objectives import validate_contract as validate_recovery_contract  # noqa: E402
-from incident_response_checklist import (  # noqa: E402
-    ChecklistError,
-    IncidentChecklist,
-    detect,
+from recovery_fixture import HealthFixture  # noqa: E402
+from recovery_contract import validate_contract as validate_recovery_contract  # noqa: E402
+from incident_contract import (  # noqa: E402
     PHASES,
     validate_contract as validate_incident_contract,
 )
+from incident_model import IncidentChecklist, detect  # noqa: E402
 
 
 class RecoveryObjectiveTests(unittest.TestCase):

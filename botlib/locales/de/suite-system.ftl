@@ -99,6 +99,7 @@ recycle-empty-retry = { $count } fehlgeschlagene wiederholen
 recycle-empty-stopped = Angehalten. { $remaining } Element(e) bleiben im Papierkorb.
 recycle-restore-conflict = Beim Wiederherstellen von "{ $name }" wird das aktuelle Element in { $path } ersetzt. Die ersetzte Version bleibt im Dateiverlauf.
 recycle-restore-conflict-badge = Ersetzt vorhandenes Element
+recycle-restore-conflict-folder = Beim Wiederherstellen von "{ $name }" nach { $path } werden Dateien mit gleichem Namen ersetzt. Die ersetzten Versionen bleiben im Dateiverlauf.
 recycle-restore-confirm = "{ $name }" nach { $path } wiederherstellen?
 recycle-restore-to = Wiederherstellen nach: { $path }
 recycle-restored = Datei wiederhergestellt.

@@ -126,11 +126,18 @@ pub fn repair(snapshot: &mut Snapshot) -> RepairPlan {
             ));
             continue;
         }
-        let key = stage.stage_key();
-        if key.is_empty() && !stage.name.trim().is_empty() {
+        let raw_key_empty = stage
+            .key
+            .as_deref()
+            .map(str::trim)
+            .unwrap_or("")
+            .is_empty();
+        let mut derived = false;
+        if raw_key_empty && !stage.name.trim().is_empty() {
             let unique = unique_key(&stage.name, used.entry(pipeline_id).or_default());
             used.entry(pipeline_id).or_default().insert(unique.clone());
             stage.key = Some(unique);
+            derived = true;
             plan.actions.push(issue(
                 "stage_missing_key",
                 "stage",
@@ -139,20 +146,21 @@ pub fn repair(snapshot: &mut Snapshot) -> RepairPlan {
                 true,
             ));
         }
-        let normalized = stage.stage_key().to_lowercase();
-        if owners.get(&(pipeline_id, normalized.clone())) != Some(&stage.id) {
-            let unique = unique_key(&stage.stage_key(), used.entry(pipeline_id).or_default());
-            used.entry(pipeline_id).or_default().insert(unique.clone());
-            owners.insert((pipeline_id, normalized.clone()), stage.id);
-            stage.name = unique.clone();
-            stage.key = Some(unique);
-            plan.actions.push(issue(
-                "stage_duplicate_key",
-                "stage",
-                stage.id,
-                format!("renamed duplicate stage key '{normalized}'"),
-                true,
-            ));
+        if !derived {
+            let normalized = stage.stage_key().to_lowercase();
+            if owners.get(&(pipeline_id, normalized.clone())) != Some(&stage.id) {
+                let unique = unique_key(&stage.stage_key(), used.entry(pipeline_id).or_default());
+                used.entry(pipeline_id).or_default().insert(unique.clone());
+                stage.name = unique.clone();
+                stage.key = Some(unique);
+                plan.actions.push(issue(
+                    "stage_duplicate_key",
+                    "stage",
+                    stage.id,
+                    format!("renamed duplicate stage key '{normalized}'"),
+                    true,
+                ));
+            }
         }
         if !(0..=100).contains(&stage.probability) {
             stage.probability = stage.probability.clamp(0, 100);

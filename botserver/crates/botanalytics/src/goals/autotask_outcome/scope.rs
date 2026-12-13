@@ -83,6 +83,10 @@ pub(super) fn load_history(
     .map_err(|error| GoalsError::Database(error.to_string()))
 }
 
+/// Finds an applied check-in by its marker.
+///
+/// The marker is the first token of the note, and the token comparison is
+/// exact: `goal-run:run-1:3` must not match a checkpoint `…:30` (#3375).
 pub(super) fn marker_exists(
     conn: &mut PgConnection,
     key_result: Uuid,

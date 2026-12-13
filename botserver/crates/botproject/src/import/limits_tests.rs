@@ -65,10 +65,18 @@ fn xml_preflight_does_not_mistake_the_container_for_a_task() {
 #[test]
 fn every_limit_has_a_distinct_code() {
     let codes = [
-        enforce_counts(MAX_IMPORT_TASKS + 1, 0, 0, 0).expect_err("tasks").code(),
-        enforce_counts(0, MAX_IMPORT_RESOURCES + 1, 0, 0).expect_err("resources").code(),
-        enforce_counts(0, 0, MAX_IMPORT_ASSIGNMENTS + 1, 0).expect_err("assignments").code(),
-        enforce_counts(0, 0, 0, MAX_IMPORT_WARNINGS + 1).expect_err("warnings").code(),
+        enforce_counts(MAX_IMPORT_TASKS + 1, 0, 0, 0)
+            .expect_err("tasks")
+            .code(),
+        enforce_counts(0, MAX_IMPORT_RESOURCES + 1, 0, 0)
+            .expect_err("resources")
+            .code(),
+        enforce_counts(0, 0, MAX_IMPORT_ASSIGNMENTS + 1, 0)
+            .expect_err("assignments")
+            .code(),
+        enforce_counts(0, 0, 0, MAX_IMPORT_WARNINGS + 1)
+            .expect_err("warnings")
+            .code(),
     ];
     let unique: std::collections::HashSet<_> = codes.into_iter().collect();
     assert_eq!(unique.len(), 4, "codes must identify the collection");

@@ -1561,6 +1561,9 @@ timeclock-request-failed = Could not send the request: {error}
 # #3362 — audit fixes
 plan-status-sync-failed = Sync failed — kept on this device only
 o365-connect = Connect
+o365-connecting = Connecting to o365...
+o365-redirecting = Redirecting to Microsoft to authorize…
+o365-not-configured = Microsoft 365 is not configured for this deployment yet.
 o365-disconnect = Disconnect
 pos-tax-rate = Tax rate (%)
 

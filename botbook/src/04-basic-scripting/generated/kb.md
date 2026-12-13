@@ -41,4 +41,5 @@ Part of the [generated BASIC reference](./index.md). Status and purpose come fro
 | `KB STATISTICS` | — | registered | `botserver/crates/botbasic_data/src/keywords/kb_statistics.rs` | [page](../keyword-kb-statistics.md) | — |
 | `KB STORAGE SIZE` | — | registered | `botserver/crates/botbasic_data/src/keywords/kb_statistics.rs` | [page](../keyword-kb-storage-size.md) | — |
 | `RELATIONSHIP_TYPE` | `relationship_type` | registered | `botserver/crates/botbasic_ai/src/keywords/knowledge_graph/register_knowledge_graph_keywords.rs` | — | — |
+| `SAVE_FROM_UNSTRUCTURED` | `save_from_unstructured` | alias-of-rewrite | `botserver/crates/botbasic_data/src/keywords/save_from_unstructured.rs` | — | — |
 | `USE_KB` | `use_kb` | alias-of-rewrite | `botserver/crates/botbasic_data/src/keywords/use_kb.rs` | [page](../keyword-use-kb.md) | — |

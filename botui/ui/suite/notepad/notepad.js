@@ -280,8 +280,12 @@ window.GBNotepad = window.GBNotepad || {};
 
     delBtn.addEventListener("click", function () {
       if (!current()) return;
+      if (!window.GBModal || typeof window.GBModal.confirm !== "function") {
+        showFailure();
+        return;
+      }
       var note = current();
-      GBModal.confirm(t("notepad-delete-confirm", "Delete this note?") + " " + note, function () {
+      window.GBModal.confirm(t("notepad-delete-confirm", "Delete this note?") + " " + note, function () {
         var i = loadIndex();
         delete i[note];
         if (!saveIndex(i)) { showFailure(); return; }
@@ -323,6 +327,16 @@ window.GBNotepad = window.GBNotepad || {};
       document.addEventListener("gb-window-focus", function (e) {
         var detail = (e && e.detail) || {};
         if (typeof app._focus === "function") setTimeout(function () { app._focus(detail.id || ""); }, 0);
+      });
+      // Another tab can sign in as a different account while this window stays
+      // open. Re-read the scope before the user types over the old draft.
+      window.addEventListener("storage", function (e) {
+        var key = e && e.key;
+        if (key !== "gb-user-data" && key !== "gb-local-identity") return;
+        if (scopeGuard()) {
+          renderList(null);
+          focusEditor();
+        }
       });
     }
   };

@@ -139,12 +139,11 @@ fn redact_credential_assignments(input: &str) -> String {
             index = separator;
             continue;
         }
-        out.push_str(&input[index..separator + 1]);
-
         let is_credential = CREDENTIAL_KEYS
             .iter()
             .any(|candidate| key.eq_ignore_ascii_case(candidate));
         if !is_credential {
+            out.push_str(&input[index..separator + 1]);
             index = separator + 1;
             continue;
         }
@@ -172,7 +171,14 @@ fn redact_credential_assignments(input: &str) -> String {
                 .unwrap_or(bytes.len())
         };
 
-        out.push(' ');
+        out.push_str(&input[index..separator]);
+        let separator_byte = bytes[separator];
+        out.push(separator_byte as char);
+        if let Some(quote) = quote {
+            out.push(quote as char);
+        } else if separator_byte == b':' {
+            out.push(' ');
+        }
         out.push_str(REDACTED);
         if let Some(quote) = quote {
             out.push(quote as char);
@@ -210,7 +216,11 @@ fn flush_run(run: &str, out: &mut String) {
     let jwt_like = run.matches('.').count() == 2
         && run.split('.').all(|part| part.len() >= 8)
         && run.len() >= 32;
-    let opaque = run.len() >= 32
+    // A UUID names the actor or target; it is an identifier, not a secret.
+    // Keep it so the trail stays traceable.
+    let uuid_like = is_uuid_like(run);
+    let opaque = !uuid_like
+        && run.len() >= 32
         && run.chars().any(|c| c.is_ascii_digit())
         && run.chars().any(|c| c.is_ascii_alphabetic());
     if jwt_like || opaque {
@@ -218,6 +228,15 @@ fn flush_run(run: &str, out: &mut String) {
     } else {
         out.push_str(run);
     }
+}
+
+fn is_uuid_like(run: &str) -> bool {
+    let groups: Vec<&str> = run.split('-').collect();
+    groups.len() == 5
+        && groups.iter().map(|group| group.len()).eq([8, 4, 4, 4, 12])
+        && groups
+            .iter()
+            .all(|group| group.chars().all(|character| character.is_ascii_hexdigit()))
 }
 
 fn is_token_character(character: char) -> bool {

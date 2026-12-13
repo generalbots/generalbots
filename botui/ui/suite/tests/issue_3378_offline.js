@@ -268,7 +268,22 @@ async function runtimeChecks() {
     "the event carries the conversation context");
 }
 
-/* --- 3. a stale catalog cannot turn the internal surface into a Preview-mode
+/* --- 3. an internal deep link inherits the active caller as its owner. --- */
+async function ownerInferenceChecks() {
+  var host = makeHost({});
+  var loaded = makeManager(host);
+  var manager = loaded.manager;
+  manager.activeWindowId = "drive";
+
+  manager.openDeepLink("preview", { path: "output/saved.pdf", conversation: "conv-3" }, {});
+  await settle();
+
+  assert(manager.opened.length === 1, "the Preview window opens");
+  assert(manager.opened[0].opts.ownerId === "drive",
+    "an ownerless deep link inherits the active caller: " + manager.opened[0].opts.ownerId);
+}
+
+/* --- 4. a stale catalog cannot turn the internal surface into a Preview-mode
  * offer. ---------------------------------------------------------------- */
 async function offerGuardChecks() {
   var host = makeHost({});
@@ -284,7 +299,7 @@ async function offerGuardChecks() {
   assert(manager.opened[0].opts.ownerId === null, "no owner is invented when the caller omitted one");
 }
 
-/* --- 4. closing an owned Preview window focuses the caller. -------------- */
+/* --- 5. closing an owned Preview window focuses the caller. -------------- */
 function closeFocusChecks() {
   var host = makeHost({});
   loadHost(host, "js/window-manager/01_registry.js");
@@ -354,6 +369,7 @@ async function main() {
   });
 
   await test("internal Preview deep link opens directly with its context", runtimeChecks);
+  await test("an ownerless Preview deep link inherits the active caller", ownerInferenceChecks);
   await test("a stale preview arg cannot force the Preview-mode offer", offerGuardChecks);
   await test("closing an owned Preview window returns focus to the caller", closeFocusChecks);
 

@@ -33,7 +33,7 @@ fn callback_url_drops_query_and_fragment_tokens() {
 fn credential_assignments_are_redacted_with_their_key_kept() {
     let details = "rotate token=ghp_123456789 password: hunter2 api_key=\"sk-live-999\"";
     let redacted = redact_details(details);
-    assert!(redacted.contains("token [redacted]"), "{redacted}");
+    assert!(redacted.contains("token=[redacted]"), "{redacted}");
     assert!(redacted.contains("password: [redacted]"), "{redacted}");
     assert!(redacted.contains("api_key=\"[redacted]\""), "{redacted}");
     for secret in ["ghp_123456789", "hunter2", "sk-live-999"] {
@@ -51,6 +51,14 @@ fn a_jwt_and_a_bare_api_key_are_redacted_without_a_label() {
     let redacted = redact_details(&format!("linked account {jwt} with key {key}"));
     assert!(!redacted.contains(jwt), "{redacted}");
     assert!(!redacted.contains(key), "{redacted}");
+}
+
+#[test]
+fn actor_and_target_uuids_stay_traceable() {
+    let role = "7f3c1a2b-4c5d-4e6f-8a9b-0c1d2e3f4a5b";
+    let user = "00000000-0000-0000-0000-000000000002";
+    let details = format!("Assigned role {role} to user {user}");
+    assert_eq!(redact_details(&details), details);
 }
 
 #[test]

@@ -56,11 +56,15 @@
     };
 
     function showSection(sectionId, element) {
+        var targetSection = document.getElementById(sectionId + '-section');
+        // #3363 — a nav entry that opens a window (About) has no section; do
+        // not throw or blank the panel when a caller still invokes this.
+        if (!targetSection) return false;
         document.querySelectorAll('.settings-section').forEach(section => {
             section.classList.remove('active');
         });
 
-        document.getElementById(sectionId + '-section').classList.add('active');
+        targetSection.classList.add('active');
 
         document.querySelectorAll('.nav-item').forEach(item => {
             item.classList.remove('active');

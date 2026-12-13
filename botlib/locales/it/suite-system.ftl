@@ -99,6 +99,7 @@ recycle-empty-retry = Riprova { $count } non riusciti
 recycle-empty-stopped = Interrotto. { $remaining } elemento/i restano nel Cestino.
 recycle-restore-conflict = Il ripristino di "{ $name }" sostituirà l’elemento attuale in { $path }. La versione sostituita resta nella cronologia del file.
 recycle-restore-conflict-badge = Sostituisce l’esistente
+recycle-restore-conflict-folder = Il ripristino di "{ $name }" in { $path } sostituirà i file con lo stesso nome. Le versioni sostituite restano nella cronologia del file.
 recycle-restore-confirm = Ripristinare "{ $name }" in { $path }?
 recycle-restore-to = Ripristina in: { $path }
 recycle-restored = File ripristinato.

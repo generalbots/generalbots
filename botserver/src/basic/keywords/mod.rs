@@ -167,14 +167,13 @@ pub fn get_all_keywords() -> Vec<String> {
         "CREATE DRAFT".to_string(),
         "SEND MAIL".to_string(),
         "SEND TEMPLATE".to_string(),
-        "SMS".to_string(),
+        "SEND SMS".to_string(),
         "ADD SUGGESTION".to_string(),
         "ADD_SUGGESTION_TOOL".to_string(),
         "ADD SWITCHER".to_string(),
         "ADD_SWITCHER".to_string(),
         "CLEAR SWITCHERS".to_string(),
         "CLEAR SUGGESTIONS".to_string(),
-        "ADD TOOL".to_string(),
         "CLEAR TOOLS".to_string(),
         "CREATE SITE".to_string(),
         "CREATE TASK".to_string(),
@@ -279,15 +278,15 @@ pub fn get_all_keywords() -> Vec<String> {
         // the multiword keywords that really exist stay here.
         "CREATE FILE".to_string(),
         "READ TEXT".to_string(),
-        // HTTP verbs: same gap as the file verbs.
-        "GET HTTP".to_string(),
-        "POST HTTP".to_string(),
-        "PUT HTTP".to_string(),
+        // HTTP: the runtime registers POST / PUT / PATCH as
+        // `VERB "url", data` and `DELETE HTTP "url"`. The `GET HTTP`,
+        // `POST HTTP` and `PUT HTTP` names never had a handler; drop them
+        // instead of teaching a form that cannot compile (see
+        // `get_unavailable_keywords`).
         "WEBHOOK".to_string(),
         // Messaging. `BROADCAST` is registered as
         // `BROADCAST message TO recipients`; `BROADCAST TO BOTS` is not.
         "BROADCAST".to_string(),
-        "SEND SMS".to_string(),
         "SEND TO".to_string(),
         // Session memory.
         "REMEMBER".to_string(),

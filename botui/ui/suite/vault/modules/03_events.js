@@ -103,7 +103,8 @@
         });
         return;
       }
-      resolve(String(window.prompt(message) || ""));
+      window.gbLogError ? window.gbLogError(new Error("GBModal unavailable"), "vault:stepup") : null;
+      resolve("");
     });
   };
 
@@ -179,7 +180,7 @@
       window.GBModal.confirm(message, Vault.t("vault-delete", "Delete"), remove, function () {});
       return;
     }
-    if (window.confirm(message)) remove();
+    window.gbLogError ? window.gbLogError(new Error("GBModal unavailable"), "vault:delete") : null;
   };
 
   function buildMetadata() {
