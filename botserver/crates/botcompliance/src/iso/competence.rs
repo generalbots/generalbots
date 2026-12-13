@@ -171,17 +171,17 @@ pub fn requirements_for_roles(roles: &[String]) -> Vec<TrainingRequirement> {
 
     let mut apply = |rule: RoleTrainingRule| {
         for training in rule.trainings {
-            match requirements
-                .iter_mut()
-                .find(|requirement| &requirement.training_type == training)
+            if let Some(index) = requirements
+                .iter()
+                .position(|requirement| &requirement.training_type == training)
             {
-                Some(existing) => {
-                    existing.validity_days = existing.validity_days.min(rule.validity_days)
-                }
-                None => requirements.push(TrainingRequirement {
+                let existing = &mut requirements[index];
+                existing.validity_days = existing.validity_days.min(rule.validity_days);
+            } else {
+                requirements.push(TrainingRequirement {
                     training_type: training.clone(),
                     validity_days: rule.validity_days,
-                }),
+                });
             }
         }
     };

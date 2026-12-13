@@ -448,7 +448,7 @@
         }
     }
 
-    function init() {
+    function boot() {
         var root = document.querySelector(".editor-container");
         if (!root) return;
         var main = document.querySelector(".editor-main-col");
@@ -479,14 +479,22 @@
                 showState(t("editor-file-load-failed", "Could not open {path}.", { path: path }) + " " + (err.message || ""), true);
             });
         };
-        var originalSave = window.saveEditorFile;
-        window.saveEditorFile = function () {
-            var buffer = buffers[activePath];
-            if (!buffer) return typeof originalSave === "function" ? originalSave.apply(this, arguments) : undefined;
-            return saveBuffer(buffer, false);
-        };
     }
 
-    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
-    else init();
+    window.GBEditorChanges = {
+        boot: boot,
+        buffers: buffers,
+        activePath: function () { return activePath; },
+        api: api,
+        projectId: projectId,
+        fileUrl: fileUrl,
+        showState: showState,
+        showConflict: showConflict,
+        hideConflict: function () { if (conflictEl) conflictEl.hidden = true; },
+        renderTabs: renderTabs,
+        renderChangedList: renderChangedList,
+        updateBar: updateBar,
+        syncDirtyIndicator: syncDirtyIndicator,
+        saveBuffer: null
+    };
 })(window, document);

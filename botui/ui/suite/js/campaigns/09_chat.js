@@ -82,6 +82,8 @@ window.CampStudio.chat = {
   init: function () {
     var self = this;
     this.mount();
+    if (this.bound) return;
+    this.bound = true;
     window.CampStudio.events.on("campaign-context", function (campaign) {
       self.update(campaign);
     });

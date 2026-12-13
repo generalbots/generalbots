@@ -184,7 +184,7 @@ fn claim_in_transaction(
         let updated = diesel::update(
             user_sessions::table
                 .filter(user_sessions::id.eq(session.id))
-                .filter(sql::<Bool>("(context_data->>'assigned_to') IS NULL")),
+                .filter(sql::<Bool>(UNASSIGNED_SQL)),
         )
         .set((
             user_sessions::context_data.eq(&context),

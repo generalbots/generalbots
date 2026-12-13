@@ -93,6 +93,9 @@
       textarea.placeholder = internal
         ? t("tickets-note-placeholder", "Write an internal note…")
         : t("tickets-reply-placeholder", "Write a reply to the requester…");
+      banner.querySelectorAll("[data-audience]").forEach(function (button) {
+        button.setAttribute("aria-pressed", String((button.dataset.audience === "internal") === internal));
+      });
     }
     banner.querySelectorAll("[data-audience]").forEach(function (button) {
       button.addEventListener("click", function () {

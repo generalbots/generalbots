@@ -123,6 +123,11 @@ pub fn configure(state: Arc<crate::models::AppState>) -> Router {
             "/api/ui/email/tracking/:tracking_id",
             get(tracking_views::tracking_detail_view),
         )
+        .route(
+            "/api/email/tracking/notifications",
+            get(tracking_notify_api::get_notification_prefs)
+                .post(tracking_notify_api::save_notification_prefs),
+        )
         // #3486 — the related-record panel and the contextual assistant.
         .route(
             "/api/ui/email/thread/:thread_id/context",
