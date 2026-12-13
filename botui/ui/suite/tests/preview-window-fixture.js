@@ -213,7 +213,6 @@ class El {
         return this._text;
     }
 }
-
 function makeDocument() {
     const document = {
         readyState: "complete",
@@ -376,6 +375,7 @@ function makeEnv(params) {
         pending,
         intervals,
         wm,
+        emit: context.emit,
         addGroup(conversation, paths) {
             const message = new El("div", document);
             message.className = "message bot";

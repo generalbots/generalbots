@@ -103,7 +103,10 @@
 
     var exportBtn = el("button", "ab-btn", t("analytics-brush-export", "Export CSV"));
     exportBtn.type = "button";
-    exportBtn.addEventListener("click", function () { api.exportCsv(model); });
+    exportBtn.addEventListener("click", function () {
+      var span = model.selection || { from: 0, to: model.series.buckets.length - 1 };
+      api.exportCsv(model.series, span.from, span.to);
+    });
     actions.appendChild(exportBtn);
 
     var resetBtn = el("button", "ab-btn", t("analytics-brush-reset", "Reset selection"));

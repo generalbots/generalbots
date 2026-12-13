@@ -167,6 +167,7 @@
     function statValue(state, id, fallback) {
         var service = serviceOf(state, id);
         if (service && typeof service.items === "number") return String(service.items);
+        if (state && state.servicesLoaded) return "—";
         if (typeof fallback === "number") return String(fallback);
         return "—";
     }

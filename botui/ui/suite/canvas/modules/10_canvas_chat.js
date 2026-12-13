@@ -100,4 +100,34 @@
     C.canvasChatReady = true;
     C.updateSelectionToolbar();
     C.renderLayers();
+
+    function init() {
+        if (!document.getElementById("canvas-app-root")) return;
+        if (C._selectionInit) return;
+        C._selectionInit = true;
+        C.updateSelectionToolbar();
+        C.renderLayers();
+        var toolbar = document.getElementById("canvas-selection-toolbar");
+        if (toolbar) {
+            toolbar.addEventListener("click", function (e) {
+                var button = e.target.closest("[data-group-action]");
+                if (!button) return;
+                var action = button.getAttribute("data-group-action");
+                if (action === "group") C.groupSelection();
+                else if (action === "ungroup") C.ungroupSelection();
+                else if (action === "duplicate") C.duplicateSelection();
+                else if (action === "delete") C.deleteSelected();
+                else if (action === "front") C.bringToFront();
+                else if (action === "back") C.sendToBack();
+                else if (action === "lock") C.toggleLockSelected();
+                else if (action === "chat") {
+                    if (C.openChat) C.openChat(t("canvas-chat-group-q", "Explain this group and how it was assembled."));
+                }
+            });
+        }
+    }
+
+    C.selectionInit = init;
+    if (document.readyState !== "loading") init();
+    document.addEventListener("htmx:afterSwap", init);
 })();

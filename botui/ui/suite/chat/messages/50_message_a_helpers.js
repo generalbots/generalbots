@@ -259,6 +259,8 @@ function renderChatEmptyState() {
   );
   card.appendChild(title);
   card.appendChild(hint);
+  var actions = document.createElement("div");
+  actions.className = "gb-chat-empty-actions";
   var action = document.createElement("button");
   action.type = "button";
   action.className = "gb-chat-empty-action";
@@ -267,7 +269,48 @@ function renderChatEmptyState() {
     var input = document.getElementById("messageInput");
     if (input && typeof input.focus === "function") input.focus();
   });
-  card.appendChild(action);
+  actions.appendChild(action);
+  // #3542 — goal planning is discoverable even though its launcher is gone.
+  var plan = document.createElement("button");
+  plan.type = "button";
+  plan.id = "gb-chat-empty-plan";
+  plan.className = "gb-chat-empty-action gb-chat-empty-plan";
+  plan.textContent = tr("chat-empty-plan", "Plan a goal");
+  plan.setAttribute("aria-expanded", "false");
+  plan.setAttribute("aria-controls", "gb-chat-empty-goal");
+  var goalPanel = document.createElement("div");
+  goalPanel.id = "gb-chat-empty-goal";
+  goalPanel.className = "gb-chat-empty-goal";
+  goalPanel.hidden = true;
+  plan.addEventListener("click", function () {
+    var open = goalPanel.hidden;
+    goalPanel.hidden = !open;
+    plan.setAttribute("aria-expanded", open ? "true" : "false");
+    if (!open) {
+      goalPanel.innerHTML = "";
+      delete goalPanel.dataset.gbPlanReady;
+      goalPanel.hidden = true;
+      return;
+    }
+    if (!goalPanel.dataset.gbPlanReady) {
+      goalPanel.dataset.gbPlanReady = "1";
+      var handle = window.GBEntityChat &&
+        typeof window.GBEntityChat.attachGoal === "function"
+        ? window.GBEntityChat.attachGoal(goalPanel, {
+          title: tr("chat-plan-goal-title", "Plan a goal")
+        })
+        : null;
+      if (!handle) {
+        goalPanel.textContent = tr("chat-plan-goal-unavailable",
+          "Goal planning is unavailable in Chat right now. Your draft was kept.");
+      }
+    }
+    var question = goalPanel.querySelector(".gb-entity-question");
+    if (question && typeof question.focus === "function") question.focus();
+  });
+  actions.appendChild(plan);
+  card.appendChild(actions);
+  card.appendChild(goalPanel);
   messages.appendChild(card);
 }
 

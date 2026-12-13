@@ -15,7 +15,8 @@ pub fn status_for(error: &str) -> StatusCode {
         | "out_of_turn"
         | "already_decided"
         | "delegator is not an assignee"
-        | "delegate is not a tenant user" => StatusCode::FORBIDDEN,
+        | "delegate is not a tenant user"
+        | "not_authorized" => StatusCode::FORBIDDEN,
         _ => StatusCode::BAD_REQUEST,
     }
 }

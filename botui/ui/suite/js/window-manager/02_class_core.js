@@ -154,6 +154,17 @@ class WindowManager {
     }
 
     workspace.appendChild(windowEl);
+    const appScopeId = this._windowAppId ? this._windowAppId(id) : id;
+    windowEl.dataset.windowApp = appScopeId;
+    windowEl.setAttribute("data-gb-window-app", appScopeId);
+    if (typeof window.ResizeObserver === "function") {
+      try {
+        windowEl._gbWidthObserver = new window.ResizeObserver(() => this._syncWindowWidthState(id));
+        windowEl._gbWidthObserver.observe(windowEl);
+      } catch (e) {
+        window.gbLogError ? gbLogError(e, "WindowManager.widthObserver") : console.error("WindowManager.widthObserver", e);
+      }
+    }
     if (window.i18n && typeof window.i18n.translatePage === "function") {
       window.i18n.translatePage(windowEl);
     }

@@ -181,6 +181,27 @@
         if (event && event.preventDefault) event.preventDefault();
         this.close(appId);
         this.openDeepLink(target.app, target.params || {}, { ownerId: opts.ownerId || null });
+        if (appId === "concierge") {
+          // #3542 — offer an optional blank planning prompt without sending
+          // anything. An existing conversation draft is preserved untouched.
+          const prompt = t("concierge-planning-prompt",
+            "Help me break down a goal into concrete steps.");
+          let tries = 0;
+          const seed = () => {
+            const input = document.getElementById("messageInput");
+            if (input) {
+              if (!String(input.value || "").trim()) {
+                input.value = prompt;
+                input.dispatchEvent(new Event("input", { bubbles: true }));
+              }
+              input.focus();
+              return;
+            }
+            tries += 1;
+            if (tries < 20) window.setTimeout(seed, 250);
+          };
+          seed();
+        }
       });
     }
   },
@@ -333,6 +354,8 @@
         delete obj.snapLayout;
       }
     }
+    this._ensureWindowStyles(id);
+    this._syncWindowWidthState(id);
     this.focus(id);
   },
 

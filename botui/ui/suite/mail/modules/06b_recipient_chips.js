@@ -1,14 +1,8 @@
 "use strict";
 
-/* #3483 — recipient chips for To, Cc and Bcc.
- *
- * Each field keeps its committed addresses as chips and uses the text input
- * only for the address being typed. Chips are editable and removable, can be
- * moved between To/Cc/Bcc from a keyboard menu, and invalid addresses stay
- * visible with an unambiguous message instead of being silently dropped.
- * Pasting a list of addresses commits all of them at once. Suggestions are
- * offered for To and Cc only; a Bcc chip is never sent to the picker. */
-
+/* #3483 — recipient chips for To, Cc and Bcc. The input holds only the address
+ * being typed; committed addresses become editable, removable chips. Invalid
+ * addresses stay visible with a message, and Bcc never reaches the picker. */
 (function () {
     var FIELDS = [
         { field: "to", inputId: "compose-to", hostId: "compose-to-chips", label: "mail-to", fallback: "To" },

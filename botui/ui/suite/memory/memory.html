@@ -11,11 +11,19 @@
     </div>
     <div class="mem-header-actions">
       <button type="button" class="mem-btn ghost" id="mem-ask" data-entity-chat-trigger
-              data-i18n="entity-chat-open">Ask assistant</button>
+              aria-keyshortcuts="Alt+C">
+        <span class="mem-btn-icon" data-mem-icon="chat" aria-hidden="true"></span>
+        <span data-i18n="entity-chat-open">Ask assistant</span></button>
       <button type="button" class="mem-btn ghost" id="mem-manage" data-i18n="memory-edit-in-settings">Edit in Settings</button>
-      <button type="button" class="mem-btn ghost" id="mem-export" data-i18n="action-export">Export</button>
-      <button type="button" class="mem-btn ghost" id="mem-import" data-i18n="action-import">Import</button>
-      <button type="button" class="mem-btn primary" id="mem-add" data-i18n="action-add">Add</button>
+      <button type="button" class="mem-btn ghost" id="mem-export">
+        <span class="mem-btn-icon" data-mem-icon="download" aria-hidden="true"></span>
+        <span data-i18n="action-export">Export</span></button>
+      <button type="button" class="mem-btn ghost" id="mem-import">
+        <span class="mem-btn-icon" data-mem-icon="upload" aria-hidden="true"></span>
+        <span data-i18n="action-import">Import</span></button>
+      <button type="button" class="mem-btn primary" id="mem-add">
+        <span class="mem-btn-icon" data-mem-icon="plus" aria-hidden="true"></span>
+        <span data-i18n="action-add">Add</span></button>
     </div>
   </header>
 
@@ -102,8 +110,9 @@
 
 <script src="/suite/js/entity-chat.js?v=1"></script>
 <script src="/suite/js/entity-chat-app.js?v=1"></script>
-<script src="/suite/memory/memory-state.js?v=2"></script>
-<script src="/suite/memory/memory-modals.js?v=2"></script>
+<script src="/suite/memory/memory-state.js?v=3"></script>
+<script src="/suite/memory/memory-review.js?v=1"></script>
+<script src="/suite/memory/memory-modals.js?v=3"></script>
 <script>
   (function () {
     "use strict";

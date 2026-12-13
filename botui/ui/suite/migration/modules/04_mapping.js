@@ -288,6 +288,7 @@
           : M.t("migration-mapping-matched", "Matched");
       badge.setAttribute("data-state", row.match === "duplicate" ? "blocked" : unresolved ? "stale" : "ready");
       markDirty("map");
+      renderUnmatched();
     });
 
     node.appendChild(select);

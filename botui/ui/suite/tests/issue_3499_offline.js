@@ -123,6 +123,7 @@ class El {
     querySelectorAll(selector) {
         const found = [];
         const visit = (node) => {
+            if (!node.children) return;
             node.children.forEach((child) => {
                 if (matches(child, selector)) found.push(child);
                 visit(child);
@@ -334,6 +335,20 @@ async function testWholeNumberAndJsonValidation() {
     assert.ok(env.dom.body.querySelector("#db-diff-errors").textContent.indexOf("valid JSON") !== -1);
 }
 
+async function testStaleRowIsNotOverwritten() {
+    const env = makeEnv();
+    env.reset(COLUMNS, ROW);
+    env.DBApp.openRowEditor(0);
+    env.field("name").value = "mine";
+    env.setCurrent(Object.assign({}, ROW, { name: "theirs" }));
+    await env.DBApp.saveRowEdit();
+    assert.strictEqual(env.calls.filter((call) => call.opts && call.opts.method === "PUT").length, 0,
+        "a stale row must not be overwritten");
+    assert.strictEqual(env.DB.rowEditSnapshot.name, "theirs", "the before values must refresh");
+    assert.strictEqual(env.dom.stale.hidden, false, "the stale banner must explain the conflict");
+    assert.strictEqual(env.field("name").value, "mine", "the user's edit must be preserved");
+}
+
 async function testTypedNullAndCancel() {
     const env = makeEnv();
     env.reset(COLUMNS, ROW);
@@ -359,6 +374,7 @@ async function testTypedNullAndCancel() {
         ["typed diff and one atomic update", testTypedDiffAndAtomicSave],
         ["invalid number blocks the write", testInvalidNumberDoesNotWrite],
         ["integer and JSON validation", testWholeNumberAndJsonValidation],
+        ["stale row blocks overwrite", testStaleRowIsNotOverwritten],
         ["typed NULL and safe cancel", testTypedNullAndCancel],
     ];
     let passed = 0;
@@ -369,6 +385,7 @@ async function testTypedNullAndCancel() {
             console.log("  \u2713 " + name);
         } catch (error) {
             console.log("  \u2717 " + name + " \u2014 " + error.message);
+            if (process.env.GB_TEST_STACK) console.log(error.stack);
             process.exitCode = 1;
         }
     }

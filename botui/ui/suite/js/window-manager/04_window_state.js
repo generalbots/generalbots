@@ -67,6 +67,10 @@
       this.exitFullscreen(id);
     }
     if (el) {
+      if (el._gbWidthObserver) {
+        el._gbWidthObserver.disconnect();
+        el._gbWidthObserver = null;
+      }
       if (this.useGlassWindows) {
         el.classList.add("closing");
         setTimeout(() => el.remove(), 200);
@@ -142,6 +146,7 @@
       document.body.classList.add("window-maximized");
     }
     this._saveWindowPreference(id, obj.isMaximized);
+    this._syncWindowWidthState(id);
     this.focus(id);
   },
 

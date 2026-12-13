@@ -304,11 +304,9 @@
     state.chat.update({
       entity: { type: "event", id: event.id, name: event.type },
       context: tr("events-chat-context",
-        "Event {type} ({id}), status {status}, correlation {correlation}, occurred {time}. No payload, headers or addresses.",
+        "Event {type} ({id}), status {status}. No payload, headers or addresses.",
         {
-          type: event.type, id: event.id, status: deliveryStatus(event),
-          correlation: event.correlation,
-          time: event.occurredAt ? String(event.occurredAt).slice(0, 19) : "—"
+          type: event.type, id: event.id, status: deliveryStatus(event)
         }),
       question: tr("events-chat-question",
         "Explain the delivery failure and safe next checks.")

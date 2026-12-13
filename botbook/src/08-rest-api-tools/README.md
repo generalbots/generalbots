@@ -137,7 +137,7 @@ an unknown or invalid event type.
 `EventSource` and `WebSocket` upgrades cannot set an `Authorization` header, so
 both streams verify the credential inside the handler: the `?access_token=`
 query parameter or the `gb-access-token` cookie, resolved by
-`token_caller` (`events_stream.rs:66-70`). A missing or invalid token answers
+`token_caller` (`events_stream.rs:86-90`). A missing or invalid token answers
 401 `authentication_required`. At the transport layer they are declared as
 capabilities in
 `botserver/crates/botsecurity-auth/src/auth_api/public_routes.rs:178-179`, so
@@ -145,8 +145,8 @@ the request reaches that check; the JSON API above is never anonymous.
 
 | Method | Path | Transport | Source |
 |---|---|---|---|
-| GET | `/ws/events/stream` | Server-Sent Events (`event: native`), supports `?types=` filtering | `events_stream.rs:139-185` |
-| GET | `/ws/events` | WebSocket, same `?types=` filtering and token rules | `events_stream.rs:187-252` |
+| GET | `/ws/events/stream` | Server-Sent Events (`event: native`), supports `?types=` filtering | `events_stream.rs:151-193` |
+| GET | `/ws/events` | WebSocket, same `?types=` filtering and token rules | `events_stream.rs:195-241` |
 
 `?types=` is a comma-separated filter. A filtered subscription starts at the
 tail and is available to any authenticated caller (the suite automation uses
@@ -155,7 +155,7 @@ answers `403 admin_required` without an administrator identity and opens with
 the most recent 300 native envelopes before continuing live (`ADMIN_BACKLOG`).
 
 The `sheet.exported` wire name is accepted as a singular alias for the
-taxonomy's `sheets.exported` event (`events_stream.rs:35-41`).
+taxonomy's `sheets.exported` event (`events_stream.rs:45-51`).
 
 ### Operator UAT checklist (#2503)
 

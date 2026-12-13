@@ -205,7 +205,6 @@ function textOf(document, id) {
 function testServicesAreReportedHonestly() {
     const booted = boot();
     return flush().then(() => {
-        if (process.env.GB_DEBUG_3535) console.log("calls", booted.calls);
         const sharepoint = textOf(booted.document, "o365-conn-sharepoint");
         assert(/Not configured on this deployment/.test(sharepoint),
             "SharePoint reports the deployment has no client, got: " + sharepoint);

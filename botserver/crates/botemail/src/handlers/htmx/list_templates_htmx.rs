@@ -40,6 +40,23 @@ pub async fn list_templates_htmx(
 
     axum::response::Html(html)
 }
+fn escape_html(value: &str) -> String {
+    value
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+
+/// A short, safe preview for the signature row. The delivered HTML never goes
+/// into the list fragment: the stored plain text is what the user recognises.
+fn signature_excerpt(plain: &str) -> String {
+    let collapsed = plain.split_whitespace().collect::<Vec<_>>().join(" ");
+    let excerpt = collapsed.chars().take(140).collect::<String>();
+    escape_html(&excerpt)
+}
+
 pub async fn list_signatures_htmx(
     State(state): State<Arc<AppState>>,
     headers: axum::http::HeaderMap,
@@ -52,7 +69,7 @@ pub async fn list_signatures_htmx(
     let pool = state.pool.clone();
     let sigs_result = tokio::task::spawn_blocking(move || {
         let mut db_conn = pool.get().map_err(|e| format!("DB connection error: {}", e))?;
-        diesel::sql_query("SELECT id, name, content_html FROM email_signatures WHERE user_id = $1 AND is_active = true ORDER BY name ASC")
+        diesel::sql_query("SELECT id, name, content_plain, is_default FROM email_signatures WHERE user_id = $1 AND is_active = true ORDER BY is_default DESC, name ASC")
             .bind::<diesel::sql_types::Uuid, _>(user_id)
             .get_results::<SignatureRow>(&mut db_conn)
             .map_err(|e| format!("Failed to load signatures: {}", e))
@@ -64,18 +81,38 @@ pub async fn list_signatures_htmx(
     };
 
     if sigs.is_empty() {
-        return axum::response::Html(r#"<div class="signature-item" onclick="useSignature('default')"><h4>Default Signature</h4><p class="text-sm text-gray">Best regards,<br>Your Name</p></div><div class="signature-item" onclick="useSignature('formal')"><h4>Formal Signature</h4><p class="text-sm text-gray">Sincerely,<br>Your Name<br>Title | Company</p></div><p class="text-sm text-gray" style="margin-top: 1rem; text-align: center;">Click a signature to insert it</p>"#.to_string());
+        // Let the shared empty-state render "No signatures yet" and its
+        // create action; fabricated rows used to fail when clicked.
+        return axum::response::Html(String::new());
     }
 
     let mut html = String::new();
     use std::fmt::Write;
     for sig in sigs {
-        if let Err(e) = write!(html, r##"<div class="signature-item" onclick="useSignature('{}')"><h4>{}</h4><div class="text-sm text-gray">{}</div></div>"##, sig.id, sig.name, sig.content_html) {
+        let name = escape_html(&sig.name);
+        let excerpt = signature_excerpt(&sig.content_plain);
+        let default = if sig.is_default.unwrap_or(false) {
+            r#"<span class="signature-item-default" data-i18n="mail-signature-default">Default</span>"#
+        } else {
+            ""
+        };
+        if let Err(e) = write!(
+            html,
+            r##"<div class="signature-item" data-signature-id="{id}">
+  <button type="button" class="signature-item-main" onclick="useSignature('{id}')" data-i18n-title="mail-signature-insert" data-i18n-aria-label="mail-signature-insert">
+    <span class="signature-item-title">{name}</span>
+    <span class="text-sm text-gray">{excerpt}</span>
+  </button>
+  {default}
+  <button type="button" class="btn-link" onclick="editSignature('{id}')" data-i18n="action-edit">Edit</button>
+</div>"##,
+            id = sig.id,
+            name = name,
+            excerpt = excerpt,
+            default = default,
+        ) {
             log::warn!("Failed to render mail signature row: {e}");
         }
-    }
-    if let Err(e) = writeln!(html, r#"<p class="text-sm text-gray" style="margin-top: 1rem; text-align: center;">Click a signature to insert it</p>"#) {
-        log::warn!("Failed to render signature hint: {e}");
     }
 
     axum::response::Html(html)
