@@ -8,6 +8,34 @@
   let serverInstalls = {};
   let activeCat = "all";
   let query = "";
+  let selectedId = null;
+
+  function t(key, fallback, params) {
+    if (typeof window.gbT !== "function") return fallback;
+    var text = window.gbT(key, fallback, params || {});
+    return text == null ? fallback : String(text);
+  }
+
+  function installedNow(id) {
+    return isInstalled(id) || serverInstalls[id] > 0;
+  }
+
+  function actionFor(app) {
+    if (!app.compiled || !app.available) {
+      return { key: "unavailable", disabled: true };
+    }
+    if (installedNow(app.id)) return { key: "open" };
+    if (app.enabled) return { key: "enable" };
+    if (app.preview) return { key: "request" };
+    return { key: "unavailable", disabled: true };
+  }
+
+  function actionLabel(action) {
+    if (action.key === "open") return t("store-action-open", "Open");
+    if (action.key === "enable") return t("store-action-enable", "Enable");
+    if (action.key === "request") return t("store-action-request", "Request access");
+    return t("store-action-unavailable", "Unavailable");
+  }
 
   function readInstalled() {
     try {
@@ -93,6 +121,15 @@
   }
 
   function openApp(app) {
+    const action = actionFor(app);
+    if (action.key !== "open") {
+      runAction(app);
+      return;
+    }
+    if (!app.url) {
+      setDetailStatus(t("store-open-unavailable", "This app has no launch route in the current deployment."));
+      return;
+    }
     if (window.WindowManager) {
       window.WindowManager.open(app.id, app.title, "");
       const sep = app.url.indexOf("?") === -1 ? "?" : "&";
@@ -129,7 +166,7 @@
         const stats = results[1] || {};
         serverInstalls = stats.installs || {};
         catalog = (data.apps || [])
-          .filter(function (a) { return a.enabled !== false && a.compiled !== false && a.kind !== "widget"; })
+          .filter(function (a) { return a.enabled !== false || a.preview === true || a.installed === true; })
           .map(function (a) {
             return {
               id: a.id,
@@ -138,7 +175,17 @@
               color: a.color,
               url: a.url,
               description: a.description,
+              keywords: a.keywords,
               icon: a.icon,
+              enabled: a.enabled === true,
+              preview: a.preview === true,
+              hidden: a.hidden === true,
+              compiled: a.compiled !== false,
+              available: a.available !== false,
+              requires: a.requires || null,
+              unavailable_reason: a.unavailable_reason || "",
+              commands: Array.isArray(a.commands) ? a.commands : [],
+              deep_link_params: Array.isArray(a.deep_link_params) ? a.deep_link_params : [],
             };
           });
         renderCats();
@@ -186,46 +233,139 @@
     }
     grid.innerHTML = list
       .map(function (a) {
-        const installed = isInstalled(a.id);
+        const action = actionFor(a);
         const count = serverInstalls[a.id] || 0;
-        const iconColor = a.color || "#88ccff";
+        const iconColor = a.color || "var(--id-accent)";
         return (
-          '<div class="store-card">' +
+          '<div class="store-card" data-detail="' + escapeHtml(a.id) + '">' +
           '<div class="store-card-top">' +
-          '<div class="store-app-icon" style="background:' + iconColor + "22;color:" + iconColor + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (a.icon || "") + "</svg></div>" +
+          '<div class="store-app-icon" style="background:color-mix(in srgb, ' + iconColor + ' 14%, transparent);color:' + iconColor + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (a.icon || "") + "</svg></div>" +
           '<div><div class="store-app-name">' + escapeHtml(a.title) + '</div><div class="store-app-cat">' + escapeHtml(a.category) + "</div></div>" +
           "</div>" +
           '<div class="store-app-desc">' + escapeHtml(a.description || "") + "</div>" +
           '<div class="store-card-actions">' +
-          (installed
-            ? '<button class="store-install-btn installed" data-uninstall="' + escapeHtml(a.id) + '" title="Click to uninstall">Installed</button>'
-            : '<button class="store-install-btn" data-install="' + escapeHtml(a.id) + '">Install</button>') +
-          '<button class="store-open-btn" data-open="' + escapeHtml(a.id) + '">Open</button>' +
-          '<span class="store-installs">' + (count || "") + (count ? " installs" : "") + "</span>" +
+          '<button class="store-detail-btn" type="button" data-detail="' + escapeHtml(a.id) + '">' + escapeHtml(t("store-action-details", "Details")) + '</button>' +
+          '<button class="store-install-btn' + (action.disabled ? " is-disabled" : "") + '" data-action-for="' + escapeHtml(a.id) + '"' + (action.disabled ? " disabled" : "") + '>' + escapeHtml(actionLabel(action)) + '</button>' +
+          '<span class="store-installs">' + (count ? escapeHtml(t("store-installs", "{count} installs", { count: count })) : "") + "</span>" +
           "</div>" +
           "</div>"
         );
       })
       .join("");
-    Array.from(grid.querySelectorAll("[data-install]")).forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        const id = btn.dataset.install;
-        const app = catalog.find(function (a) { return a.id === id; });
-        if (app) install(id, app.title);
+    Array.from(grid.querySelectorAll("[data-action-for]")).forEach(function (btn) {
+      btn.addEventListener("click", function (event) {
+        event.stopPropagation();
+        const app = catalog.find(function (a) { return a.id === btn.dataset.actionFor; });
+        if (app) runAction(app);
       });
     });
-    Array.from(grid.querySelectorAll("[data-uninstall]")).forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        const id = btn.dataset.uninstall;
+    Array.from(grid.querySelectorAll(".store-card, [data-detail]")).forEach(function (node) {
+      node.addEventListener("click", function () {
+        const id = node.dataset.detail;
         const app = catalog.find(function (a) { return a.id === id; });
-        uninstall(id, app ? app.title : id);
+        if (app) openDetail(app);
       });
     });
-    Array.from(grid.querySelectorAll("[data-open]")).forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        const app = catalog.find(function (a) { return a.id === btn.dataset.open; });
-        if (app) openApp(app);
-      });
+    if (selectedId) {
+      const current = catalog.find(function (a) { return a.id === selectedId; });
+      if (current) renderDetail(current); else closeDetail();
+    }
+  }
+
+  function runAction(app) {
+    const action = actionFor(app);
+    if (action.key === "open") openApp(app);
+    else if (action.key === "enable") install(app.id, app.title);
+    else if (action.key === "request") {
+      setDetailStatus(t("store-request-hint",
+        "This app is available on request. Ask an administrator to enable it for this account."));
+    } else {
+      setDetailStatus(app.unavailable_reason || t("store-unavailable-hint",
+        "This app cannot run in the current deployment."));
+    }
+  }
+
+  function detailNode() {
+    return document.getElementById("storeDetail");
+  }
+
+  function setDetailStatus(message) {
+    const node = document.getElementById("storeDetailStatus");
+    if (node) node.textContent = message || "";
+  }
+
+  function renderDetail(app) {
+    const panel = detailNode();
+    if (!panel) return;
+    selectedId = app.id;
+    panel.hidden = false;
+    panel.setAttribute("aria-label", app.title);
+    const action = actionFor(app);
+    const commands = (app.commands || []).filter(function (cmd) { return cmd && cmd.name; }).slice(0, 8);
+    panel.innerHTML =
+      '<div class="store-detail-head">' +
+      '<h2 id="storeDetailTitle">' + escapeHtml(app.title) + "</h2>" +
+      '<button type="button" class="store-detail-close" id="storeDetailClose" aria-label="' + escapeHtml(t("action-close", "Close")) + '">&times;</button>' +
+      "</div>" +
+      '<p class="store-detail-desc">' + escapeHtml(app.description || "") + "</p>" +
+      '<dl class="store-detail-meta">' +
+      "<dt>" + escapeHtml(t("store-detail-category", "Category")) + "</dt><dd>" + escapeHtml(app.category) + "</dd>" +
+      "<dt>" + escapeHtml(t("store-detail-state", "State")) + "</dt><dd>" + escapeHtml(actionLabel(action)) + "</dd>" +
+      "</dl>" +
+      (app.requires ? '<p class="store-detail-req">' + escapeHtml(t("store-detail-requires", "Requires: {name}", { name: typeof app.requires === "string" ? app.requires : (app.requires.id || app.requires.component || "") })) + "</p>" : "") +
+      '<h3 class="store-detail-sub">' + escapeHtml(t("store-detail-commands", "Available commands")) + "</h3>" +
+      (commands.length
+        ? '<ul class="store-detail-commands">' + commands.map(function (cmd) {
+            return "<li><strong>" + escapeHtml(cmd.label || cmd.name) + "</strong><span>" + escapeHtml(cmd.summary || cmd.name) + "</span></li>";
+          }).join("") + "</ul>"
+        : '<p class="store-detail-muted">' + escapeHtml(t("store-detail-no-commands", "No command is published for this app.")) + "</p>") +
+      '<div class="store-detail-actions">' +
+      (action.key === "open"
+        ? '<button type="button" class="store-install-btn" id="storeDetailRun">' + escapeHtml(t("store-action-open", "Open")) + "</button>"
+        : '<button type="button" class="store-install-btn' + (action.disabled ? " is-disabled" : "") + '" id="storeDetailRun"' + (action.disabled ? " disabled" : "") + ">" + escapeHtml(actionLabel(action)) + "</button>") +
+      '<button type="button" class="store-detail-btn" id="storeDetailAsk">' + escapeHtml(t("store-detail-ask", "What can I do with this app?")) + "</button>" +
+      "</div>" +
+      '<p class="store-detail-status" id="storeDetailStatus" role="status" aria-live="polite"></p>';
+    const close = document.getElementById("storeDetailClose");
+    if (close) close.addEventListener("click", closeDetail);
+    const run = document.getElementById("storeDetailRun");
+    if (run) run.addEventListener("click", function () { runAction(app); });
+    const ask = document.getElementById("storeDetailAsk");
+    if (ask) ask.addEventListener("click", function () { askAbout(app); });
+    setDetailStatus("");
+  }
+
+  function closeDetail() {
+    const panel = detailNode();
+    const previous = selectedId;
+    if (panel) {
+      panel.hidden = true;
+      panel.innerHTML = "";
+    }
+    selectedId = null;
+    const grid = document.getElementById("storeGrid");
+    if (grid && previous) {
+      const card = grid.querySelector('[data-detail="' + previous + '"]');
+      if (card) card.focus();
+    }
+  }
+
+  function askAbout(app) {
+    if (!window.GBEntityChat || typeof window.GBEntityChat.open !== "function") {
+      setDetailStatus(t("store-chat-unavailable",
+        "Chat is not available here. Open Chat from the desktop to ask about this app."));
+      return;
+    }
+    // Only the public catalog entry leaves the app. Chat never installs,
+    // enables or changes access here.
+    window.GBEntityChat.open({
+      app: "store",
+      title: t("store-detail-ask", "What can I do with this app?"),
+      question: t("store-detail-ask-question", "What can I do with this app, and which commands does it provide?"),
+      context: { label: t("store-detail-context", "App: {name}", { name: app.title }) },
+      resolve: function () {
+        return { allowed: !!detailNode() && !detailNode().hidden };
+      }
     });
   }
 

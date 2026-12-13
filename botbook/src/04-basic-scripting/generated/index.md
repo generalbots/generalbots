@@ -75,6 +75,7 @@ no BASIC form.
 
 | Verb | Alternative | `.bas` files with a statement |
 |---|---|---|
+| `ADD TOOL` | use `USE TOOL` followed by the tool name as its single argument; `ADD TOOL` never had a registration, so no tool was associated with the session | 0 |
 | `AUDIT LOG` | audit entries are written by the compliance/audit API after an action succeeds; a BASIC statement cannot record an event that did not happen | 0 |
 | `AUTO TASK` | no BASIC form; automations run through the AutoTask API | 0 |
 | `BOT REFLECTION` | SET BOT REFLECTION / REFLECT ON / GET REFLECTION INSIGHTS() | 0 |

@@ -5,7 +5,7 @@
     "use strict";
     const types = new Set(["app", "account", "contact", "lead", "deal", "opportunity",
         "person", "employee", "quote", "order", "campaign", "event", "approval",
-        "invoice", "product", "price_list", "source"]);
+        "invoice", "product", "price_list", "source", "metric", "list", "template"]);
     const excluded = new Set(["chat", "vault", "login", "auth", "terminal", "browser"]);
     const t = (key, fallback, params) => {
         const text = window.gbT?.(key, fallback, params) || fallback;
@@ -162,10 +162,10 @@
             renderChip();
             status.textContent = t("entity-chat-context-removed",
                 "Context removed — this message will not reference the record.");
-            ask.focus();
+            question.focus();
         });
         question.addEventListener("input", function () { state.question = question.value; });
-        ask.addEventListener("click", function () {
+        ask.addEventListener("click", async function () {
             if (!state.context) return;
             const draft = question.value.trim();
             if (!draft) {

@@ -20,8 +20,7 @@
     preview: null,
     notice: "",
     inFlight: {},
-    restoring: false,
-    loading: false
+    restoring: false
   };
 
   function t(key, fallback, params) { return D.t(key, fallback, params); }
@@ -187,7 +186,6 @@
       STATE.notice = "";
     }
     STATE.taskId = String(taskId);
-    STATE.loading = true;
     STATE.preview = null;
     return Promise.all([D.fetchTask(taskId), D.fetchManifest(taskId)])
       .then(function (result) {
@@ -205,8 +203,7 @@
           host.innerHTML = '<div class="gb-step-unavailable" role="status" aria-live="polite">' +
             esc(error.message || t("tasks-step-unavailable", "This task is no longer available.")) + "</div>";
         }
-      })
-      .then(function () { STATE.loading = false; });
+      });
   }
 
   function openPreview(stepId) {

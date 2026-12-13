@@ -97,3 +97,4 @@ approvals-stale-blocked = 문서 리비전이 변경되었습니다. 승인, 서
 approvals-chat-question = 변경 사항과 미해결 조건을 요약하세요.
 approvals-chat-context = 승인 {title}({id}), 문서 {doc}, 리비전 {revision}, 상태 {status}. 서명·결정 권한은 앱에 남습니다.
 approvals-impact = 승인하면 경로가 진행되고, 변경 요청은 소유자에게 반환되며, 위임은 현재 단계를 재할당합니다. 모든 결정은 서명됩니다.
+approvals-impact = 승인하면 경로가 진행되고, 변경 요청은 소유자에게 반환되며, 위임은 현재 단계를 재할당합니다. 모든 결정은 서명됩니다.

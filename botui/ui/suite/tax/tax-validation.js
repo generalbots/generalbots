@@ -213,7 +213,7 @@
     if (docType) docType.textContent = label(tab);
     if (periodNode) periodNode.textContent = period();
     var assistant = window.__taxAssistant;
-    if (assistant) assistant.setContext(label(tab) + " · " + period());
+    if (assistant) assistant.update({ context: label(tab) + " · " + period() });
     if (typeof onChange === "function") onChange(tab);
   }
 
@@ -248,9 +248,8 @@
 
   function mountAssistant(host) {
     if (!window.GBEntityChat || !host) return null;
-    return window.GBEntityChat.mount(host, {
-      entity: "tax",
-      label: t("tax-document-type", "Document type"),
+    return window.GBEntityChat.attach(host, {
+      entity: { type: "app", id: "tax", name: t("tax-document-type", "Document type") },
       context: label("nfe") + " · " + period(),
       question: t("tax-assistant-question", "Explain this validation category")
     });

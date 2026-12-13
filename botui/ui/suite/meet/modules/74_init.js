@@ -104,6 +104,9 @@
                 MM.loadMentionCount();
                 if (typeof MM.startAttention === "function") MM.startAttention();
                 if (typeof MM.redeemPendingLink === "function") MM.redeemPendingLink();
+                // #3351 — a copied `/meet?room=…` or `/meet?invite=…` link must
+                // open the meeting instead of landing on the rooms list.
+                if (typeof window.redeemMeetInvite === "function") window.redeemMeetInvite();
             });
     }
 

@@ -1,4 +1,3 @@
-browser-go = 前往
 browser-loading = 正在加载…
 browser-secure = 安全
 browser-not-secure = 不安全

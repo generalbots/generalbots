@@ -183,7 +183,7 @@
         });
         renderPinned();
         setStatus(t("research-pinned-cleared", "Pinned sources cleared."));
-    });
+    }, { signal: lifecycle.signal });
 
     function comparePinned() {
         if (pinned.size < 2) {
@@ -212,7 +212,7 @@
         const textarea = host.querySelector("textarea");
         if (textarea) textarea.focus();
     }
-    document.getElementById("research-compare-pinned")?.addEventListener("click", comparePinned);
+    document.getElementById("research-compare-pinned")?.addEventListener("click", comparePinned, { signal: lifecycle.signal });
 
     function afterResults() {
         const panel = sourcesPanel();
@@ -227,13 +227,13 @@
         const target = event.detail && event.detail.target;
         if (!target) return;
         if (target.id === "main-results" || target.id === "sources-list") afterResults();
-    });
+    }, { signal: lifecycle.signal });
 
     if (document.readyState === "loading") {
         document.addEventListener("DOMContentLoaded", function () {
             renderPinned();
             decoratePins();
-        }, { once: true });
+        }, { once: true, signal: lifecycle.signal });
     } else {
         renderPinned();
         decoratePins();

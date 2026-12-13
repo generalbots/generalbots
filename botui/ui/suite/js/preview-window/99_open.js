@@ -402,8 +402,10 @@
       }
     });
     var observer = new MutationObserver(function () {
-      if (!byId("gbPreview") || !byId("gbPreview").isConnected || state.closed) release();
+      var root = byId("gbPreview");
+      if (!root || !root.isConnected || state.closed) release();
     });
+    closeObserver = observer;
     observer.observe(document.body, { childList: true, subtree: true });
     window.addEventListener("pagehide", release);
     var initial = readParams();

@@ -1,4 +1,3 @@
-browser-go = Ir
 browser-loading = Carregando…
 browser-secure = Seguro
 browser-not-secure = Não seguro

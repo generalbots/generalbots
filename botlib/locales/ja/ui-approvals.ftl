@@ -97,3 +97,4 @@ approvals-stale-blocked = ドキュメントのリビジョンが変更されま
 approvals-chat-question = 変更点と未解決条件を要約してください。
 approvals-chat-context = 承認 {title}（{id}）、ドキュメント {doc}、リビジョン {revision}、状態 {status}。署名・決定権限はアプリ内に残ります。
 approvals-impact = 承認するとルートが進み、変更依頼は所有者に戻り、委任は現在のステップを再割り当てします。すべての決定は署名されます。
+approvals-impact = 承認するとルートが進み、変更依頼は所有者に戻り、委任は現在のステップを再割り当てします。すべての決定は署名されます。

@@ -422,7 +422,7 @@
             var index = state.pages.length;
             var host = createPageContent(index);
             state.pages.push({ title: t("browser-new-tab", "New Tab"), url: "", pageEl: host, history: [], historyIndex: -1 });
-            api.switchTab(index);
+            api.switchTab(index, { focus: true });
         },
         closeTab: function (index) {
             if (state.pages.length <= 1) return;
@@ -439,13 +439,12 @@
                 if (item.pageEl) item.pageEl.dataset.page = i;
             });
             api.switchTab(state.activePage);
-            updateTabs();
-            // Focus follows the surviving tab (or the new-tab action when no
-            // tab button can take it), never a removed close control.
-            var next = tabsBar && (tabsBar.querySelector('.browser-tab[data-idx="' + state.activePage + '"]') || tabsBar.querySelector("[data-add]"));
-            if (next && typeof next.focus === "function") next.focus();
+            // Focus follows the tab nearest the closed position, never the
+            // removed close control and never the new-tab action while a tab
+            // survives.
+            focusTab(Math.min(index, state.pages.length - 1));
         },
-        switchTab: function (index) {
+        switchTab: function (index, options) {
             if (index < 0 || index >= state.pages.length) return;
             var current = pageEl(state.activePage);
             if (current) current.classList.remove("active");
@@ -460,6 +459,7 @@
             }
             syncHistory();
             updateTabs();
+            if (options && options.focus) focusTab(index);
         },
         screenshot: function () {
             if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
@@ -529,16 +529,30 @@
     var tabsBar = q("browser-tabs-bar");
     if (tabsBar) {
         tabsBar.addEventListener("click", function (event) {
-            var target = event.target.closest("[data-close], [data-add], .browser-tab");
-            if (!target) return;
-            if (target.hasAttribute("data-add")) { api.addTab(); return; }
-            if (target.hasAttribute("data-close")) {
+            var close = event.target.closest("[data-close]");
+            if (close) {
+                event.preventDefault();
                 event.stopPropagation();
-                api.closeTab(parseInt(target.getAttribute("data-close"), 10));
+                api.closeTab(parseInt(close.getAttribute("data-close"), 10));
                 return;
             }
-            var tab = target.closest(".browser-tab");
-            if (tab) api.switchTab(parseInt(tab.getAttribute("data-idx"), 10));
+            var add = event.target.closest("[data-add]");
+            if (add) { api.addTab(); return; }
+            var select = event.target.closest(".browser-tab-select");
+            if (select) api.switchTab(parseInt(select.getAttribute("data-select"), 10), { focus: true });
+        });
+        tabsBar.addEventListener("keydown", function (event) {
+            var select = event.target.closest(".browser-tab-select");
+            if (!select) return;
+            var index = parseInt(select.getAttribute("data-select"), 10);
+            var next = null;
+            if (event.key === "ArrowRight") next = Math.min(state.pages.length - 1, index + 1);
+            else if (event.key === "ArrowLeft") next = Math.max(0, index - 1);
+            else if (event.key === "Home") next = 0;
+            else if (event.key === "End") next = state.pages.length - 1;
+            if (next === null) return;
+            event.preventDefault();
+            api.switchTab(next, { focus: true });
         });
     }
 

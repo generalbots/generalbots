@@ -189,7 +189,10 @@ pub async fn handle_create_audit_log(
             .map(|(key, value)| (key, audit_metadata_value(&value)))
             .collect();
         if !req.target_type.trim().is_empty() && req.target_type != resource_type {
-            metadata.insert("target_type".to_string(), audit_metadata_value(&req.target_type));
+            metadata.insert(
+                "target_type".to_string(),
+                audit_metadata_value(&req.target_type),
+            );
         }
         if let Some(target_id) = req.target_id {
             metadata.insert("target_id".to_string(), target_id.to_string());
@@ -368,9 +371,8 @@ pub async fn handle_run_check_by_id(
         // #3080 — a KYC-derived control is recomputed from the contact facts;
         // "running" it is a fresh read, never a stored state change.
         let Some(mut db_check) = db_check else {
-            return crate::kyc_controls::find(&mut conn, branch_id, check_id)?.ok_or_else(|| {
-                ComplianceError::NotFound("Check not found".to_string())
-            });
+            return crate::kyc_controls::find(&mut conn, branch_id, check_id)?
+                .ok_or_else(|| ComplianceError::NotFound("Check not found".to_string()));
         };
 
         db_check.checked_at = Some(now);
@@ -394,3 +396,7 @@ pub async fn handle_run_check_by_id(
 #[cfg(test)]
 #[path = "audit_logs_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "audit_metadata_tests.rs"]
+mod metadata_tests;

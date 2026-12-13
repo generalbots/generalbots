@@ -212,20 +212,26 @@ async fn create_connection(
     })))
 }
 
-/// Purge only rows whose connection is in the caller's workspace. The
-/// `EXISTS` guard keeps the deletion harmless when the id is foreign.
+/// Purge only rows whose connection is in the caller's workspace and belongs
+/// to the caller. The `EXISTS` guard keeps the deletion harmless when the id
+/// is foreign.
 pub(crate) const PURGE_ITEMS_SCOPED_SQL: &str = "DELETE FROM indexed_items \
      WHERE connection_id = $1 AND EXISTS (SELECT 1 FROM connector_connections c \
-     WHERE c.id = $1 AND c.org_id = $2)";
+     WHERE c.id = $1 AND c.org_id = $2 AND c.user_id = $3)";
 
 /// Disconnect only the caller's row; an affected count of zero is a 404.
 pub(crate) const DISCONNECT_SCOPED_SQL: &str = "UPDATE connector_connections \
      SET status = 'disconnected', updated_at = NOW() \
-     WHERE id = $1 AND org_id = $2";
+     WHERE id = $1 AND org_id = $2 AND user_id = $3";
 
 /// Resolve the grant to delete only inside the caller's workspace.
 pub(crate) const LOAD_VAULT_REF_SCOPED_SQL: &str = "SELECT vault_token_ref \
-     FROM connector_connections WHERE id = $1 AND org_id = $2";
+     FROM connector_connections WHERE id = $1 AND org_id = $2 AND user_id = $3";
+
+/// Drop the now-revoked reference after the secret is deleted, so the row can
+/// never be used to resolve a stale token again.
+pub(crate) const CLEAR_VAULT_REF_SCOPED_SQL: &str = "UPDATE connector_connections \
+     SET vault_token_ref = '' WHERE id = $1 AND org_id = $2 AND user_id = $3";
 
 async fn sync_connection_route(
     State(state): State<Arc<AppState>>,
@@ -233,11 +239,12 @@ async fn sync_connection_route(
     Path(connection_id): Path<Uuid>,
 ) -> Result<Json<Value>, (StatusCode, String)> {
     let admin = verified_admin(&headers)?;
-    let org = admin_org(&admin)?;
+    let (org, owner) = admin_scope(&admin)?;
 
-    // #3580 — `sync_connection` binds `org_id` in its load, so a foreign id is
-    // a 404 and never reaches credential resolution or the upstream provider.
-    let outcome = sync::sync_connection(&state, connection_id, org).await?;
+    // #3580 — `sync_connection` binds `org_id` and `user_id` in its load, so a
+    // foreign id is a 404 and never reaches credential resolution or the
+    // upstream provider.
+    let outcome = sync::sync_connection(&state, connection_id, org, owner).await?;
     Ok(Json(serde_json::to_value(outcome).map_err(|_| {
         (
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -252,12 +259,13 @@ async fn delete_connection(
     Path(connection_id): Path<Uuid>,
 ) -> Result<Json<Value>, (StatusCode, String)> {
     let admin = verified_admin(&headers)?;
-    let org = admin_org(&admin)?;
+    let (org, owner) = admin_scope(&admin)?;
     let mut conn = db_conn(&state)?;
 
     let purged = diesel::sql_query(PURGE_ITEMS_SCOPED_SQL)
         .bind::<diesel::sql_types::Uuid, _>(connection_id)
         .bind::<diesel::sql_types::Uuid, _>(org)
+        .bind::<diesel::sql_types::Uuid, _>(owner)
         .execute(&mut conn)
         .map_err(|e| {
             (
@@ -269,6 +277,7 @@ async fn delete_connection(
     let updated = diesel::sql_query(DISCONNECT_SCOPED_SQL)
         .bind::<diesel::sql_types::Uuid, _>(connection_id)
         .bind::<diesel::sql_types::Uuid, _>(org)
+        .bind::<diesel::sql_types::Uuid, _>(owner)
         .execute(&mut conn)
         .map_err(|e| {
             (
@@ -284,16 +293,36 @@ async fn delete_connection(
         ));
     }
 
-    if let Some(row) = load_vault_ref(&mut conn, connection_id, org) {
-        registry::delete_credentials(&row).await;
+    let grant = load_vault_ref(&mut conn, connection_id, org, owner);
+    if let Some(row) = grant.as_deref() {
+        registry::delete_credentials(row).await;
     }
+    // #3580 — clear the reference even when there was no grant, so a stale
+    // path can never be resolved after the connection was disconnected.
+    diesel::sql_query(CLEAR_VAULT_REF_SCOPED_SQL)
+        .bind::<diesel::sql_types::Uuid, _>(connection_id)
+        .bind::<diesel::sql_types::Uuid, _>(org)
+        .bind::<diesel::sql_types::Uuid, _>(owner)
+        .execute(&mut conn)
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Clear grant reference: {e}"),
+            )
+        })?;
 
     Ok(Json(serde_json::json!({
         "status": "disconnected", "id": connection_id, "items_purged": purged as i64,
+        "tokens_cleared": grant.is_some(),
     })))
 }
 
-fn load_vault_ref(conn: &mut PgConnection, connection_id: Uuid, org_id: Uuid) -> Option<String> {
+fn load_vault_ref(
+    conn: &mut PgConnection,
+    connection_id: Uuid,
+    org_id: Uuid,
+    user_id: Uuid,
+) -> Option<String> {
     #[derive(diesel::QueryableByName)]
     struct RefRow {
         #[diesel(sql_type = diesel::sql_types::Text)]
@@ -302,6 +331,7 @@ fn load_vault_ref(conn: &mut PgConnection, connection_id: Uuid, org_id: Uuid) ->
     diesel::sql_query(LOAD_VAULT_REF_SCOPED_SQL)
         .bind::<diesel::sql_types::Uuid, _>(connection_id)
         .bind::<diesel::sql_types::Uuid, _>(org_id)
+        .bind::<diesel::sql_types::Uuid, _>(user_id)
         .get_result::<RefRow>(conn)
         .optional()
         .ok()

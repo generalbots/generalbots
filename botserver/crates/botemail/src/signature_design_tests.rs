@@ -1,65 +1,62 @@
 //! Offline tests for the signature design and JPEG bounds (#3484).
 
-    use super::*;
+use super::*;
 
-    #[test]
-    fn rejects_script_and_external_resources() {
-        assert!(
-            sanitize_svg("<svg width=\"100\" height=\"40\"><script>x()</script></svg>").is_err()
-        );
-        assert!(sanitize_svg(
-            "<svg width=\"100\" height=\"40\"><image href=\"https://tracker.example/x.png\"/></svg>"
-        )
-        .is_err());
-        assert!(sanitize_svg(
+#[test]
+fn rejects_script_and_external_resources() {
+    assert!(sanitize_svg("<svg width=\"100\" height=\"40\"><script>x()</script></svg>").is_err());
+    assert!(sanitize_svg(
+        "<svg width=\"100\" height=\"40\"><image href=\"https://tracker.example/x.png\"/></svg>"
+    )
+    .is_err());
+    assert!(sanitize_svg(
             "<svg width=\"100\" height=\"40\"><rect onload=\"alert(1)\" width=\"10\" height=\"10\"/></svg>"
         )
         .is_err());
-    }
+}
 
-    #[test]
-    fn rejects_excessive_dimensions() {
-        assert!(sanitize_svg("<svg width=\"99999\" height=\"40\"></svg>").is_err());
-        assert!(sanitize_svg(
-            "<svg viewBox=\"0 0 200 80\"><rect width=\"10\" height=\"10\"/></svg>"
-        )
-        .is_ok());
-    }
+#[test]
+fn rejects_excessive_dimensions() {
+    assert!(sanitize_svg("<svg width=\"99999\" height=\"40\"></svg>").is_err());
+    assert!(
+        sanitize_svg("<svg viewBox=\"0 0 200 80\"><rect width=\"10\" height=\"10\"/></svg>")
+            .is_ok()
+    );
+}
 
-    #[test]
-    fn keeps_restricted_vector_and_text() {
-        let result = sanitize_svg(
+#[test]
+fn keeps_restricted_vector_and_text() {
+    let result = sanitize_svg(
             "<svg viewBox=\"0 0 320 80\"><rect width=\"320\" height=\"80\" fill=\"#fff\"/><text x=\"8\" y=\"40\">Ana &amp; Co</text></svg>",
         );
-        let Ok(vector) = result else {
-            panic!("restricted vector should be accepted");
-        };
-        assert_eq!(vector.width, 320);
-        assert_eq!(vector.height, 80);
-        assert!(vector.text.contains("Ana"));
-    }
+    let Ok(vector) = result else {
+        panic!("restricted vector should be accepted");
+    };
+    assert_eq!(vector.width, 320);
+    assert_eq!(vector.height, 80);
+    assert!(vector.text.contains("Ana"));
+}
 
-    #[test]
-    fn design_links_must_be_safe() {
-        let invalid =
-            json!({ "name": "Ana", "links": [{ "label": "x", "href": "javascript:alert(1)" }] });
-        assert!(sanitize_design(&invalid).is_err());
-        let valid = json!({ "name": "Ana", "role": "Ops", "email": "ana@example.com" });
-        assert!(sanitize_design(&valid).is_ok());
-    }
+#[test]
+fn design_links_must_be_safe() {
+    let invalid =
+        json!({ "name": "Ana", "links": [{ "label": "x", "href": "javascript:alert(1)" }] });
+    assert!(sanitize_design(&invalid).is_err());
+    let valid = json!({ "name": "Ana", "role": "Ops", "email": "ana@example.com" });
+    assert!(sanitize_design(&valid).is_ok());
+}
 
-    #[test]
-    fn output_escapes_text_and_names_the_content_id() {
-        let design = json!({ "name": "<Ana>", "email": "ana@example.com" });
-        let html = design_html(&design, Some("signature-1@generalbots"));
-        assert!(!html.contains("<Ana>"));
-        assert!(html.contains("cid:signature-1@generalbots"));
-        assert!(html.contains("mailto:ana@example.com"));
-    }
+#[test]
+fn output_escapes_text_and_names_the_content_id() {
+    let design = json!({ "name": "<Ana>", "email": "ana@example.com" });
+    let html = design_html(&design, Some("signature-1@generalbots"));
+    assert!(!html.contains("<Ana>"));
+    assert!(html.contains("cid:signature-1@generalbots"));
+    assert!(html.contains("mailto:ana@example.com"));
+}
 
-    #[test]
-    fn jpeg_must_be_bounded_and_real() {
-        assert!(prepare_jpeg("bm90IGEganBlZw==", "#fff", "alt", None).is_err());
-        assert!(prepare_jpeg("", "#fff", "alt", None).is_err());
-    }
+#[test]
+fn jpeg_must_be_bounded_and_real() {
+    assert!(prepare_jpeg("bm90IGEganBlZw==", "#fff", "alt", None).is_err());
+    assert!(prepare_jpeg("", "#fff", "alt", None).is_err());
 }

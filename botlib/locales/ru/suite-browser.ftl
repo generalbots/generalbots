@@ -1,4 +1,3 @@
-browser-go = Перейти
 browser-loading = Загрузка…
 browser-secure = Защищено
 browser-not-secure = Не защищено

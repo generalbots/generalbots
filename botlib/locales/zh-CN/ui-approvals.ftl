@@ -97,3 +97,4 @@ approvals-stale-blocked = 文档版本已更改。批准、签署或发布前请
 approvals-chat-question = 总结更改和未完成条件。
 approvals-chat-context = 审批 {title}（{id}），文档 {doc}，版本 {revision}，状态 {status}。签署或决定权仍保留在应用内。
 approvals-impact = 批准会推进路由；请求修改会退回所有者；委派会重新分配当前步骤。每项决定都会签署。
+approvals-impact = 批准会推进路由；请求修改会退回所有者；委派会重新分配当前步骤。每项决定都会签署。

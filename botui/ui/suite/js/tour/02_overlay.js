@@ -36,10 +36,6 @@
     return null;
   }
 
-  function reducedMotion() {
-    return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  }
-
   function clearLayer() {
     if (R.layer && R.layer.root && R.layer.root.parentNode) {
       R.layer.root.parentNode.removeChild(R.layer.root);
@@ -110,6 +106,9 @@
     var resumable = !!(record && (record.status === "in_progress" || record.status === "skipped"));
     var actions = makeElement("div", "gb-tour-prompt-actions");
     actions.appendChild(makeButton("skip", "tour-skip", "Skip", "ghost"));
+    if (record && record.status) {
+      actions.appendChild(makeButton("restart-tour", "tour-restart", "Restart", "ghost"));
+    }
     actions.appendChild(makeButton(
       "start-tour",
       resumable ? "tour-resume" : "tour-start",
@@ -126,6 +125,8 @@
       var action = button.getAttribute("data-tour-action");
       if (action === "start-tour" && R.promptState) {
         start(R.promptState.appId, { force: true, resume: resumable });
+      } else if (action === "restart-tour" && R.promptState) {
+        start(R.promptState.appId, { force: true, restart: true });
       } else if (action === "skip" && R.promptState) {
         skipPrompt();
       }
@@ -145,8 +146,14 @@
     options = options || {};
     var def = T.definitions[appId];
     if (!def || !def.steps || !def.steps.length) return false;
+    var allowed = typeof T.access === "function" ? T.access(appId) : { ok: true };
+    if (!allowed.ok) return false;
     var root = options.root || T.appRoot(appId);
-    if (!root) return false;
+    if (!root) {
+      /* Help resumes a closed app by opening it first (#3606). */
+      if (!options.force || options.root || typeof T.launchTour !== "function") return false;
+      return T.launchTour(appId, options) !== false;
+    }
     var available = typeof T.availability === "function" ? T.availability(appId) : { ok: true };
     if (!available.ok) return false;
 
@@ -174,6 +181,10 @@
     var target = null;
 
     while (cursor >= 0 && cursor < steps.length) {
+      if (!T.stepPermitted || !T.stepPermitted(steps[cursor])) {
+        cursor += direction < 0 ? -1 : 1;
+        continue;
+      }
       target = T.resolveTarget(steps[cursor], R.state.root);
       if (target) {
         found = cursor;
@@ -191,8 +202,23 @@
     R.state.currentTarget = target;
     T.mark(R.state.appId, "in_progress", { index: found });
     buildLayer(steps[found]);
-    scrollToTarget(target);
-    position();
+    if (typeof T.scrollToTarget === "function") T.scrollToTarget(target);
+    if (typeof T.position === "function") T.position();
+  }
+
+  /* The active panel may rebuild its controls while the tour is open. If the
+   * spotlit node was removed, move to the next step that still exists. */
+  function revalidate() {
+    if (!R.state || R.revalidating) return;
+    var step = R.state.def.steps[R.state.index];
+    var current = T.resolveTarget(step, R.state.root);
+    if (current === R.state.currentTarget) return;
+    R.revalidating = true;
+    try {
+      renderStep(R.state.index, 1);
+    } finally {
+      R.revalidating = false;
+    }
   }
 
   function buildLayer(step) {

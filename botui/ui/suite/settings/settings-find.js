@@ -60,6 +60,7 @@
 
   function build() {
     var items = [];
+    var seen = new Set();
     var sections = document.querySelectorAll(".settings-section");
     Array.prototype.forEach.call(sections, function (section) {
       var sectionId = String(section.id || "").replace(/-section$/, "");
@@ -74,6 +75,8 @@
         Array.prototype.forEach.call(controls, function (control) {
           if (control.disabled) return;
           if (control.type === "hidden") return;
+          if (seen.has(control)) return;
+          seen.add(control);
           var label = controlLabel(control);
           var value = heading || label || description;
           if (!value) return;

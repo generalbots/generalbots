@@ -423,9 +423,8 @@ if (window.GBFraudReview && typeof window.GBFraudReview.mount === 'function') {
   window.GBFraudReview.mount(fraudAssistantHost);
 }
 if (window.GBEntityChat && fraudAssistantHost) {
-  window.GBEntityChat.mount(fraudAssistantHost, {
-    entity: 'fraud',
-    label: t('fraud-workflow-stage', 'Review stage'),
+  window.__fraudAssistant = window.GBEntityChat.attach(fraudAssistantHost, {
+    entity: { type: 'app', id: 'fraud', name: t('fraud-workflow-stage', 'Review stage') },
     context: t('fraud-review-state-pending', 'Pending review'),
     question: t('fraud-assistant-question', 'Explain the review procedure for this stage')
   });

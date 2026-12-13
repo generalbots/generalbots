@@ -303,9 +303,9 @@ def run(
             recorder.record(action.id, "preview", action.label)
             previewed.append(action.id)
             continue
-        execute(action, recorder)
+        if execute(action, recorder):
+            executed.append(action.id)
         completed.add(action.id)
-        executed.append(action.id)
 
     return Outcome(
         executed=tuple(executed),

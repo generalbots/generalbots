@@ -63,12 +63,16 @@
     var handoff = strip.querySelector("#ticketHandoff");
     if (handoff) handoff.addEventListener("click", function () {
       if (window.GBEntityChat) {
-        window.GBEntityChat.handoff("tickets", reference, t("tickets-handoff-question",
-          "Summarize this case for handoff. Exclude internal notes unless I confirm they are shareable."));
+        window.GBEntityChat.open({
+          type: "app",
+          id: "tickets",
+          name: reference,
+          question: t("tickets-handoff-question",
+            "Summarize this case for handoff. Exclude internal notes unless I confirm they are shareable.")
+        });
       }
-      if (window.__ticketsAssistant) window.__ticketsAssistant.focus();
     });
-    if (window.__ticketsAssistant) window.__ticketsAssistant.setContext(reference);
+    if (window.__ticketsAssistant) window.__ticketsAssistant.update({ context: reference });
   }
 
   function injectAudience() {

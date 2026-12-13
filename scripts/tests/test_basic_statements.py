@@ -61,6 +61,23 @@ class UsesStatementTest(unittest.TestCase):
         self.assertFalse(bs.uses_statement("TRANSFER TO HUMAN", "TRANSFER CONVERSATION"))
         self.assertFalse(bs.uses_statement('BROADCAST "msg" TO recipients',
                                            "BROADCAST TO BOTS"))
+        self.assertFalse(bs.uses_statement('BROADCAST "msg" TO BOTS_EXTRA',
+                                           "BROADCAST TO BOTS"))
+        self.assertFalse(bs.uses_statement('BROADCAST "TO BOTS" TO recipients',
+                                           "BROADCAST TO BOTS"))
+
+    def test_multi_bot_broadcast_is_detected_on_its_own(self) -> None:
+        for source in (
+            'BROADCAST "maintenance" TO BOTS',
+            'broadcast "maintenance" to bots',
+            'IF ready THEN BROADCAST "maintenance" TO BOTS',
+            'BROADCAST "maintenance" TO BOTS \' trailing comment',
+        ):
+            self.assertTrue(bs.uses_statement(source, "BROADCAST TO BOTS"), source)
+        self.assertTrue(bs.uses_statement('TRANSFER CONVERSATION TO "billing"',
+                                          "TRANSFER CONVERSATION"))
+        self.assertFalse(bs.uses_statement('TALK "BROADCAST TO BOTS"',
+                                           "BROADCAST TO BOTS"))
 
 
 class DirectiveTest(unittest.TestCase):

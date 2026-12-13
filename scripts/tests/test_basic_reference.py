@@ -49,16 +49,26 @@ class BasicReferenceTest(unittest.TestCase):
         for entry in cls.inv["functions"]:
             cls.sources.update(entry["sources"])
 
-    def test_removed_verbs_are_unavailable_and_not_advertised(self) -> None:
-        for issue, names in GROUPS.items():
-            for name in names:
-                key = normalize(name)
-                self.assertIn(key, self.unavailable, f"#{issue}: {name} is not listed")
-                self.assertNotIn(key, self.advertised, f"#{issue}: {name} is advertised")
+    def assert_unavailable(self, issue: int, names: list[str]) -> None:
+        for name in names:
+            key = normalize(name)
+            self.assertIn(key, self.unavailable, f"#{issue}: {name} is not listed")
+            self.assertNotIn(key, self.advertised, f"#{issue}: {name} is advertised")
+
+    def test_issue_3567_governance_verbs_are_unavailable(self) -> None:
+        self.assert_unavailable(3567, GROUPS[3567])
+
+    def test_issue_3568_multi_bot_verbs_are_unavailable(self) -> None:
+        self.assert_unavailable(3568, GROUPS[3568])
+
+    def test_issue_3569_on_change_is_unavailable(self) -> None:
+        self.assert_unavailable(3569, GROUPS[3569])
 
     def test_proven_messaging_forms_stay_available(self) -> None:
         self.assertIn("BROADCAST", self.advertised)
         self.assertIn("TRANSFER TO HUMAN", self.advertised)
+        self.assertNotIn("BROADCAST TO BOTS", self.advertised)
+        self.assertNotIn("TRANSFER CONVERSATION", self.advertised)
 
     def test_every_generated_source_path_exists(self) -> None:
         missing = sorted(source for source in self.sources

@@ -356,32 +356,53 @@
   }
 
   function askInChat(model) {
-    if (!window.GBEntityChat || typeof window.GBEntityChat.open !== "function") return;
+    if (!window.GBEntityChat || typeof window.GBEntityChat.mount !== "function") return;
     var api = chart();
     var series = model.series;
     var from = Math.min(model.selection.from, model.selection.to);
     var to = Math.max(model.selection.from, model.selection.to);
     var buckets = api.slice(series, from, to);
     var before = api.baseline(series, from, to);
-    window.GBEntityChat.open({
-      app: "analytics",
-      entity: { type: "metric", id: series.metric, label: series.metric },
-      facts: [
-        { label: t("analytics-brush-metric", "Metric"), value: series.metric },
-        { label: t("analytics-brush-interval-label", "Interval"), value: series.interval },
-        { label: t("analytics-brush-range", "Range"), value: series.buckets[from].label + "–" + series.buckets[to].label },
-        { label: t("analytics-brush-total-label", "Total"), value: api.fmt(series, api.aggregate(series, buckets)) },
-        { label: t("analytics-brush-baseline-label", "Baseline"), value: before == null ? "—" : api.fmt(series, before) },
-      ],
-      allowedFilters: series.filters || [],
-      question: t("analytics-brush-question", "Explain this change against the previous interval."),
-      verify: function () {
-        var url = (model.container && model.container.getAttribute("hx-get")) || "";
-        if (!url) return true;
-        return fetch(url.replace(/\?.*$/, ""), { credentials: "same-origin" })
-          .then(function (response) { return response.ok; })
-          .catch(function () { return false; });
-      },
+    var context = [
+      t("analytics-brush-metric", "Metric: {metric}", { metric: series.metric }),
+      t("analytics-brush-interval-label", "Interval: {interval}", { interval: series.interval }),
+      t("analytics-brush-range", "Range: {range}", {
+        range: series.buckets[from].label + "–" + series.buckets[to].label,
+      }),
+      t("analytics-brush-total-label", "Total: {total}", {
+        total: api.fmt(series, api.aggregate(series, buckets)),
+      }),
+      t("analytics-brush-baseline-label", "Baseline: {baseline}", {
+        baseline: before == null ? "—" : api.fmt(series, before),
+      }),
+      t("analytics-brush-permitted", "Permitted filters: {filters}", {
+        filters: (series.filters || []).join(", "),
+      }),
+    ].join("; ");
+
+    // Re-check access before the reference is resolved into a draft.
+    var url = (model.container && model.container.getAttribute("hx-get")) || "";
+    var check = url
+      ? fetch(url.replace(/\?.*$/, ""), { credentials: "same-origin" })
+        .then(function (response) { return response.ok; })
+        .catch(function () { return false; })
+      : Promise.resolve(true);
+
+    check.then(function (allowed) {
+      if (!allowed) {
+        var status = panelFor(model.container);
+        if (status && status.__gbBrushUI) {
+          status.__gbBrushUI.__status.textContent = t("analytics-brush-access",
+            "You no longer have access to this metric.");
+        }
+        return;
+      }
+      window.GBEntityChat.mount({
+        title: t("analytics-brush-title", "Chart drill-down"),
+        entity: { type: "metric", id: series.metric, name: series.metric },
+        context: context,
+        question: t("analytics-brush-question", "Explain this change against the previous interval."),
+      });
     });
   }
 

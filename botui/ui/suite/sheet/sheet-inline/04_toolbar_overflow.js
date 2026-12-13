@@ -1,9 +1,12 @@
 "use strict";
 (function () {
-  function isFullyVisible(container, el) {
+  function isFullyVisible(container, el, reservedRight) {
     var c = container.getBoundingClientRect();
     var r = el.getBoundingClientRect();
-    return r.left >= c.left - 1 && r.right <= c.right + 1;
+    // #3613 — the pinned overflow chevron paints over the trailing edge, so a
+    // command that reaches into its width is not visible to a tap.
+    var limit = c.right + 1 - (reservedRight || 0);
+    return r.left >= c.left - 1 && r.right <= limit;
   }
 
   function labelFor(el) {
@@ -39,10 +42,14 @@
 
   function buildMenu(container, menu) {
     menu.innerHTML = "";
+    var btn = menu.__tbBtn;
+    var reservedRight = btn && !btn.hidden
+      ? btn.getBoundingClientRect().width + 8
+      : 0;
     var items = menuSources(container).reduce(function (all, source) {
       return all.concat(actionableElements(source));
     }, []).filter(function (el) {
-      return !isFullyVisible(container, el);
+      return !isFullyVisible(container, el, reservedRight);
     });
     if (!items.length) {
       var empty = document.createElement("div");

@@ -1,4 +1,3 @@
-browser-go = 이동
 browser-loading = 불러오는 중…
 browser-secure = 보안 연결
 browser-not-secure = 보안되지 않음

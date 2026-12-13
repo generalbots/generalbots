@@ -472,6 +472,8 @@
     };
 
     window.showNotification = function(message) {
-        gbLog.debug('Notification:', message);
+        // #3351 — feedback must be visible: the old handler only logged, so a
+        // failed invite looked exactly like a successful one.
+        meetToast(meetT('meet-notification', 'Notice'), message, 'info');
     };
 })();

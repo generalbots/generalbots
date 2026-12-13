@@ -395,11 +395,15 @@
       });
       document.addEventListener("gb-chat-message-sent", function () {
         STATE.ctx = null;
+        var store = storage("sessionStorage");
+        if (store) store.removeItem(RETURN_KEY);
         render();
       });
       window.setInterval(function () {
         if (STATE.ctx && STATE.ctx.sessionId && STATE.ctx.sessionId !== sessionKey()) {
           STATE.ctx = null;
+          var store = storage("sessionStorage");
+          if (store) store.removeItem(RETURN_KEY);
           render();
         }
       }, 800);

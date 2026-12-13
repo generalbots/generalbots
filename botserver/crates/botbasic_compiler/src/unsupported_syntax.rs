@@ -202,7 +202,8 @@ fn is_broadcast_to_bots(statement: &str) -> bool {
     match trimmed.rfind("TO BOTS") {
         Some(offset) => {
             let before = trimmed[..offset].chars().next_back();
-            !before.is_some_and(is_ident_char)
+            let after = trimmed[offset + "TO BOTS".len()..].chars().next();
+            !before.is_some_and(is_ident_char) && !after.is_some_and(is_ident_char)
         }
         None => false,
     }
@@ -302,9 +303,14 @@ mod tests {
         let text = message("BROADCAST \"maintenance\" TO BOTS");
         assert!(text.contains("`BROADCAST TO BOTS`"), "{text}");
         assert!(text.contains("nothing is delivered"), "{text}");
+        let inline = message("IF ready THEN BROADCAST \"maintenance\" TO BOTS");
+        assert!(inline.contains("`BROADCAST TO BOTS`"), "{inline}");
+        let commented = message("BROADCAST \"maintenance\" TO BOTS ' all bots");
+        assert!(commented.contains("`BROADCAST TO BOTS`"), "{commented}");
         for source in [
             "BROADCAST \"maintenance\" TO recipients",
             "BROADCAST \"TO BOTS\" TO recipients",
+            "BROADCAST \"maintenance\" TO BOTS_EXTRA",
         ] {
             assert!(diagnose(source).is_none(), "{source}");
         }

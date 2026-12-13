@@ -1,19 +1,16 @@
 "use strict";
 
 /*
- * Mail folders and categories (#3482).
+ * Mail folders (#3482).
  *
  * Folders are local to this mailbox cache: Create, Rename and Remove change
  * what this mailbox shows, and the dialog says so instead of implying the
- * provider was changed. Categories are applied to messages without moving
- * them, and several can narrow the list together. Drag and drop, the Move to
- * dialog and the keyboard path run the same command, so a cancelled dialog
- * always leaves the messages where they were.
+ * provider was changed. A folder appears in the rail before the first message
+ * lands in it. Drag and drop, the folder menu and the Move to dialog all call
+ * the same move command, so a cancelled dialog leaves mail where it was.
  */
 (function (window, document) {
   if (window.GBMailFolders) return;
-
-  var activeFilter = [];
 
   function triage() {
     return window.GBMailTriage || null;
@@ -39,13 +36,12 @@
   }
 
   function post(url, payload) {
-    var body = JSON.stringify(payload || {});
     if (triage()) return triage().postJson(url, payload);
     return window.fetch(url, {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
-      body: body,
+      body: JSON.stringify(payload || {}),
     });
   }
 
@@ -98,8 +94,8 @@
   }
 
   function selectedRows() {
-    var triage = window.GBMailTriage;
-    var ids = triage ? triage.selectedIds() : [];
+    var api = window.GBMailTriage;
+    var ids = api ? api.selectedIds() : [];
     var accounts = {};
     ids.forEach(function (id) {
       var row = document.querySelector('#mail-list [data-thread-id="' + id + '"], #mail-list [data-message-id="' + id + '"]');
@@ -108,7 +104,7 @@
     return { ids: ids, accounts: Object.keys(accounts) };
   }
 
-  /** One command for drag, Move to, and the folder menu. */
+  /** One command for drag, Move to and the folder menu. */
   function moveIds(ids, folder) {
     if (!ids.length) {
       announce(t("mail-move-none", "Nothing was moved."), "warning");
@@ -158,119 +154,7 @@
       });
   }
 
-  // ---- Move to dialog -------------------------------------------------------
-  function openMoveDialog(presetIds) {
-    var modal = dialog("mail-move-dialog", "mail-move-title", "Move to folder");
-    var parts = dialogParts(modal);
-    parts.body.innerHTML =
-      '<label class="mail-dialog-field"><span data-i18n="mail-move-search">Search folders</span>' +
-      '<input type="search" class="mail-dialog-input" id="mail-move-search" data-i18n-placeholder="mail-move-search" placeholder="Search folders" autocomplete="off" /></label>' +
-      '<div class="mail-move-list" role="listbox" aria-label="' + esc(t("mail-move-title", "Move to folder")) + '"></div>';
-    var list = parts.body.querySelector(".mail-move-list");
-    var search = parts.body.querySelector("#mail-move-search");
-    function render() {
-      var query = String(search.value || "").trim().toLowerCase();
-      list.innerHTML = "";
-      folderNames().forEach(function (name) {
-        if (query && name.toLowerCase().indexOf(query) < 0) return;
-        var option = document.createElement("button");
-        option.type = "button";
-        option.className = "mail-move-option";
-        option.setAttribute("role", "option");
-        option.textContent = name;
-        option.addEventListener("click", function () {
-          var ids = presetIds && presetIds.length
-            ? presetIds
-            : (window.GBMailTriage ? window.GBMailTriage.selectedIds() : []);
-          moveIds(ids, name).then(function (ok) {
-            if (ok) modal.close();
-          });
-        });
-        list.appendChild(option);
-      });
-      if (!list.childNodes.length) {
-        var empty = document.createElement("p");
-        empty.className = "nav-hint";
-        empty.textContent = t("mail-move-no-match", "No folder matches that search.");
-        list.appendChild(empty);
-      }
-    }
-    search.addEventListener("input", render);
-    render();
-    modal.showModal();
-    search.focus();
-    parts.status.textContent = t("mail-folder-local-only", "Folders are local to this mailbox; the provider is not changed.");
-  }
-
-  function openCategorizeDialog(presetIds) {
-    var modal = dialog("mail-categorize-dialog", "mail-categorize-title", "Apply or remove categories");
-    var parts = dialogParts(modal);
-    var categories = Array.prototype.slice.call(document.querySelectorAll("#labels-list .label-item"));
-    if (!categories.length) {
-      parts.body.innerHTML = '<p class="nav-hint" data-i18n="mail-categories-empty">' +
-        esc(t("mail-categories-empty", "No categories yet. Create one to group mail without moving it.")) + "</p>";
-    } else {
-      parts.body.innerHTML = '<div class="mail-category-list">' + categories.map(function (item) {
-        return '<label class="mail-category-option"><input type="checkbox" value="' +
-          esc(item.getAttribute("data-label-id")) + '" data-label-name="' +
-          esc(item.getAttribute("data-label-name")) + '" /> <span class="label-dot" style="background:' +
-          esc(item.querySelector(".label-dot") ? item.querySelector(".label-dot").style.background : "var(--id-accent)") +
-          '"></span> <span>' + esc(item.getAttribute("data-label-name")) + "</span></label>";
-      }).join("") + "</div>";
-    }
-    var actions = document.createElement("div");
-    actions.className = "mail-dialog-actions";
-    actions.innerHTML =
-      '<button type="button" class="btn-primary" data-mail-apply data-i18n="mail-categorize-apply">' +
-      esc(t("mail-categorize-apply", "Apply")) + "</button>" +
-      '<button type="button" class="btn-secondary" data-mail-remove data-i18n="mail-categorize-remove">' +
-      esc(t("mail-categorize-remove", "Remove")) + "</button>";
-    parts.body.appendChild(actions);
-    parts.status.textContent = t("mail-folder-local-only", "Folders are local to this mailbox; the provider is not changed.");
-
-    function checked() {
-      return Array.prototype.slice.call(parts.body.querySelectorAll('input[type="checkbox"]:checked'));
-    }
-    function run(remove) {
-      var boxes = checked();
-      var ids = presetIds && presetIds.length
-        ? presetIds
-        : (window.GBMailTriage ? window.GBMailTriage.selectedIds() : []);
-      if (!boxes.length || !ids.length) {
-        parts.status.textContent = t("mail-categorize-none", "Nothing changed.");
-        return;
-      }
-      var requests = boxes.map(function (box) {
-        if (remove) {
-          return post("/api/email/bulk/remove-label", {
-            ids: ids,
-            label_id: box.value,
-          });
-        }
-        return post("/api/email/bulk/add-label", {
-          ids: ids,
-          label_name: box.getAttribute("data-label-name"),
-        });
-      });
-      Promise.all(requests).then(function () {
-        if (triage()) {
-          triage().reloadList(0);
-          var labels = document.getElementById("labels-list");
-          if (labels && window.htmx) window.htmx.ajax("GET", "/api/ui/email/labels", { target: "#labels-list", swap: "innerHTML" });
-        }
-        announce(t("mail-categorize-done", "Categories updated."), "success");
-        modal.close();
-      }).catch(function (error) {
-        parts.status.textContent = t("mail-categorize-none", "Nothing changed.");
-        if (window.console) console.warn("[mail] category update failed", error);
-      });
-    }
-    actions.querySelector("[data-mail-apply]").addEventListener("click", function () { run(false); });
-    actions.querySelector("[data-mail-remove]").addEventListener("click", function () { run(true); });
-    modal.showModal();
-  }
-
-  // ---- Folder menu: Create / Rename / Pin / Remove ---------------------------
+  // ---- Create / Rename / Remove ---------------------------------------------
   function folderDialog(action, folder) {
     var titles = {
       create: ["mail-folder-new", "New folder"],
@@ -362,19 +246,6 @@
     }
   }
 
-  function togglePin(name) {
-    var list = pinned();
-    var index = list.indexOf(name);
-    if (index >= 0) list.splice(index, 1);
-    else list.push(name);
-    try {
-      window.localStorage.setItem(pinKey(), JSON.stringify(list));
-    } catch (error) {
-      announce(t("mail-folder-local-only", "Folders are local to this mailbox; the provider is not changed."), "warning");
-    }
-    applyPins();
-  }
-
   function applyPins() {
     var list = pinned();
     var rows = Array.prototype.slice.call(
@@ -391,24 +262,34 @@
         button.title = on ? t("mail-folder-unpin", "Unpin folder") : t("mail-folder-pin", "Pin folder");
       }
     });
-    // Pinned folders stay on top, in the order they were pinned.
     var group = rows.length ? rows[0].parentNode : null;
     if (!group) return;
-    var ordered = rows.slice().sort(function (left, right) {
+    rows.slice().sort(function (left, right) {
       var leftIndex = list.indexOf(left.getAttribute("data-folder"));
       var rightIndex = list.indexOf(right.getAttribute("data-folder"));
       if (leftIndex >= 0 && rightIndex >= 0) return leftIndex - rightIndex;
       if (leftIndex >= 0) return -1;
       if (rightIndex >= 0) return 1;
       return 0;
-    });
-    ordered.forEach(function (row) { group.appendChild(row); });
+    }).forEach(function (row) { group.appendChild(row); });
+  }
+
+  function togglePin(name) {
+    var list = pinned();
+    var index = list.indexOf(name);
+    if (index >= 0) list.splice(index, 1);
+    else list.push(name);
+    try {
+      window.localStorage.setItem(pinKey(), JSON.stringify(list));
+    } catch (error) {
+      announce(t("mail-folder-local-only", "Folders are local to this mailbox; the provider is not changed."), "warning");
+    }
+    applyPins();
   }
 
   // ---- Drag and drop ---------------------------------------------------------
   function draggedIds() {
-    var triage = window.GBMailTriage;
-    return triage ? triage.selectedIds() : [];
+    return triage() ? triage().selectedIds() : [];
   }
 
   function bindDrag() {
@@ -459,7 +340,6 @@
     });
   }
 
-  // Auto-scroll the rail while dragging near its top or bottom edge.
   function bindRailAutoscroll() {
     var rail = document.getElementById("mail-folders");
     if (!rail || rail.dataset.mailScrollBound) return;
@@ -471,104 +351,7 @@
     });
   }
 
-  // ---- Categories filter -----------------------------------------------------
-  function activeCategories() {
-    return activeFilter.slice();
-  }
-
-  function renderFilterChips() {
-    var host = document.getElementById("mail-search-chips");
-    if (!host) return;
-    while (host.firstChild) host.removeChild(host.firstChild);
-    if (!activeFilter.length) {
-      host.hidden = true;
-      return;
-    }
-    host.hidden = false;
-    var label = document.createElement("span");
-    label.className = "mail-chip-label";
-    label.textContent = t("mail-category-active", "Category filter: {names}", {
-      names: activeFilter.join(", "),
-    });
-    host.appendChild(label);
-    var clear = document.createElement("button");
-    clear.type = "button";
-    clear.className = "mail-chip-clear";
-    clear.textContent = t("mail-category-clear", "Clear filter");
-    clear.addEventListener("click", function () { setCategories([]); });
-    host.appendChild(clear);
-  }
-
-  function applyCategoryFilter() {
-    if (!window.htmx) return;
-    var folder = window.GBMailTriage ? window.GBMailTriage.currentFolder() : "inbox";
-    var url = "/api/ui/email/list?folder=" + encodeURIComponent(folder);
-    if (activeFilter.length) url += "&label=" + encodeURIComponent(activeFilter.join(","));
-    window.htmx.ajax("GET", url, { target: "#mail-list", swap: "innerHTML" });
-    renderFilterChips();
-  }
-
-  function setCategories(names) {
-    activeFilter = names.slice();
-    Array.prototype.slice.call(document.querySelectorAll("#labels-list .label-item")).forEach(function (item) {
-      var on = activeFilter.indexOf(item.getAttribute("data-label-name")) >= 0;
-      item.classList.toggle("active", on);
-      item.setAttribute("aria-pressed", on ? "true" : "false");
-    });
-    applyCategoryFilter();
-  }
-
-  function toggleCategory(name) {
-    var index = activeFilter.indexOf(name);
-    if (index >= 0) activeFilter.splice(index, 1);
-    else activeFilter.push(name);
-    setCategories(activeFilter.slice());
-  }
-
-  function clearSearch() {
-    var search = document.getElementById("email-search");
-    if (search) search.value = "";
-    ["filter-unread", "filter-has-attachment", "filter-from", "filter-date"].forEach(function (id) {
-      var field = document.getElementById(id);
-      if (!field) return;
-      if (field.type === "checkbox") field.checked = false;
-      else field.value = "";
-    });
-    setCategories([]);
-    var filters = document.getElementById("search-filters");
-    if (filters) filters.hidden = true;
-    var folder = window.GBMailTriage ? window.GBMailTriage.currentFolder() : "inbox";
-    if (window.htmx) {
-      window.htmx.ajax("GET", "/api/ui/email/list?folder=" + encodeURIComponent(folder), {
-        target: "#mail-list",
-        swap: "innerHTML",
-      });
-    }
-  }
-
-  // ---- Wiring ----------------------------------------------------------------
-  document.addEventListener("click", function (event) {
-    var target = event.target;
-    if (!target || !target.closest) return;
-    var menu = target.closest("[data-folder-menu]");
-    if (menu) {
-      event.preventDefault();
-      folderMenu(menu.getAttribute("data-folder-menu"));
-      return;
-    }
-    var label = target.closest("#labels-list .label-item");
-    if (label) {
-      event.preventDefault();
-      toggleCategory(label.getAttribute("data-label-name"));
-      return;
-    }
-    var create = target.closest("[data-mail-folder-create]");
-    if (create) {
-      event.preventDefault();
-      folderDialog("create");
-    }
-  });
-
+  // ---- Folder menu -----------------------------------------------------------
   function folderMenu(name) {
     var modal = dialog("mail-folder-menu", "mail-folder-actions", "Folder actions");
     var parts = dialogParts(modal);
@@ -577,7 +360,7 @@
     var actions = [
       ["mail-folder-rename", "Rename folder", function () { modal.close(); folderDialog("rename", name); }],
       [pinnedNow ? "mail-folder-unpin" : "mail-folder-pin", pinnedNow ? "Unpin folder" : "Pin folder", function () { togglePin(name); modal.close(); }],
-      ["mail-folder-move-here", "Move messages here", function () { modal.close(); moveIds(window.GBMailTriage ? window.GBMailTriage.selectedIds() : [], name); }],
+      ["mail-folder-move-here", "Move messages here", function () { modal.close(); moveIds(triage() ? triage().selectedIds() : [], name); }],
       ["mail-folder-remove", "Remove folder", function () { modal.close(); folderDialog("remove", name); }],
     ];
     actions.forEach(function (entry) {
@@ -591,6 +374,21 @@
     parts.status.textContent = t("mail-folder-local-only", "Folders are local to this mailbox; the provider is not changed.");
     modal.showModal();
   }
+
+  document.addEventListener("click", function (event) {
+    var target = event.target;
+    if (!target || !target.closest) return;
+    var menu = target.closest("[data-folder-menu]");
+    if (menu) {
+      event.preventDefault();
+      folderMenu(menu.getAttribute("data-folder-menu"));
+      return;
+    }
+    if (target.closest("[data-mail-folder-create]")) {
+      event.preventDefault();
+      folderDialog("create");
+    }
+  });
 
   document.addEventListener("htmx:afterSwap", function (event) {
     var target = event.detail && event.detail.target;
@@ -606,25 +404,18 @@
   });
 
   window.mailCreateFolder = function () { folderDialog("create"); };
-  window.mailCreateCategory = function () {
-    var open = document.getElementById("labels-modal");
-    if (open && open.showModal) open.showModal();
-    else if (typeof window.openLabelManager === "function") window.openLabelManager();
-  };
-  window.mailMoveSelection = function () { openMoveDialog(null); };
-  window.mailMoveTo = function (id) { openMoveDialog(id ? [id] : null); };
-  window.mailCategorizeSelection = function () { openCategorizeDialog(null); };
-  window.mailCategorize = function (id) { openCategorizeDialog(id ? [id] : null); };
-  window.mailClearSearch = clearSearch;
-  window.mailFilterByCategory = setCategories;
-  window.mailActiveCategories = activeCategories;
 
   window.GBMailFolders = {
     moveIds: moveIds,
-    openMoveDialog: openMoveDialog,
-    openCategorizeDialog: openCategorizeDialog,
-    setCategories: setCategories,
-    activeCategories: activeCategories,
+    folderDialog: folderDialog,
+    folderMenu: folderMenu,
+    dialog: dialog,
+    dialogParts: dialogParts,
+    folderNames: folderNames,
+    post: post,
+    t: t,
+    esc: esc,
+    announce: announce,
     pinned: pinned,
   };
 })(window, document);

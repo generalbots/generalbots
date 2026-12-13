@@ -247,6 +247,11 @@ window.CampStudio.actions = {
       chk.forEach(function (x) { x.checked = x.dataset.publishChannel === channel; });
     }
 
+    var ack = document.getElementById("studio-publish-live-ack");
+    if (ack) ack.checked = false;
+    var publishStatus = document.getElementById("studio-publish-status");
+    if (publishStatus) { publishStatus.style.display = "none"; publishStatus.textContent = ""; }
+
     dialog.style.display = "flex";
   },
 

@@ -1,4 +1,3 @@
-browser-go = 移動
 browser-loading = 読み込み中…
 browser-secure = 安全
 browser-not-secure = 安全ではありません

@@ -59,16 +59,6 @@ fn private_notes_are_scoped_to_one_case_and_one_actor() {
     );
 }
 
-trait NoteText {
-    fn private_note_text(&self) -> Option<String>;
-}
-
-impl NoteText for crate::approvals::types::ReviewView {
-    fn private_note_text(&self) -> Option<String> {
-        self.private_note.as_ref().map(|note| note.text.clone())
-    }
-}
-
 #[test]
 fn a_note_survives_a_session_refresh_for_the_same_case() {
     let (store, id) = review_store();

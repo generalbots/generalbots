@@ -378,28 +378,34 @@
   }
 
   function askInChat() {
-    if (!window.GBEntityChat || typeof window.GBEntityChat.open !== "function") return;
+    if (!window.GBEntityChat || typeof window.GBEntityChat.mount !== "function") return;
     var list = current.list || {};
     var selected = 0;
     document.querySelectorAll("#members-content [data-select]").forEach(function (box) {
       if (box.checked) selected += 1;
     });
-    window.GBEntityChat.open({
-      app: "lists",
-      entity: { type: "list", id: current.listId, label: list.name || t("lists-unnamed", "List") },
-      facts: [
-        { label: t("lists-members-fact-members", "Members"), value: current.unique },
-        { label: t("lists-members-fact-selected", "Selected"), value: selected },
-        { label: t("lists-members-fact-rule", "Rule"), value: (list.list_type || "static") +
-          (list.query_text ? " · " + list.query_text : "") },
-      ],
-      question: t("lists-members-question", "Explain why this audience changed."),
-      verify: function () {
-        return request("/api/xrm/lists/" + encodeURIComponent(current.listId))
-          .then(function () { return true; })
-          .catch(function () { return false; });
-      },
-    });
+    var context = [
+      t("lists-members-fact-members", "Members: {count}", { count: current.unique }),
+      t("lists-members-fact-selected", "Selected: {count}", { count: selected }),
+      t("lists-members-fact-rule", "Rule: {rule}", {
+        rule: (list.list_type || "static") + (list.query_text ? " · " + list.query_text : ""),
+      }),
+    ].join("; ");
+    // Re-check the list before resolving the reference; no member details leave
+    // the app, only counts and the rule summary.
+    request("/api/xrm/lists/" + encodeURIComponent(current.listId))
+      .then(function () {
+        window.GBEntityChat.mount({
+          title: t("lists-members-title", "Members"),
+          entity: { type: "list", id: current.listId, name: list.name || t("lists-unnamed", "List") },
+          context: context,
+          question: t("lists-members-question", "Explain why this audience changed."),
+        });
+      })
+      .catch(function () {
+        current.error = t("lists-members-access", "You no longer have access to this audience.");
+        render();
+      });
   }
 
   function openModal(listId) {

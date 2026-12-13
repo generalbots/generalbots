@@ -20,6 +20,7 @@ Standard library only, no network, no clock.
 
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -27,12 +28,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from basic_parse import KEYWORDS_MOD, REPO, build_inventory, read  # noqa: E402
 from basic_bindings import (  # noqa: E402
-    RUST_BINDINGS, RUST_FIXTURES, binding_rows, build_bindings,
-    check_self_test, failing, normalize, rust_bindings, rust_fixtures,
+    RUST_BINDINGS, RUST_FIXTURES, build_bindings, check_self_test, failing,
+    normalize,
+)
+from basic_bindings_render import (  # noqa: E402
+    binding_rows, rust_bindings, rust_fixtures,
 )
 
 REFERENCE = REPO / "botserver" / "src" / "basic" / "keywords" / "keyword_reference.rs"
-DUPLICATE = __import__("re").compile(r'"([^"]+)"\.to_string\(\)')
+DUPLICATE = re.compile(r'"([^"]+)"\.to_string\(\)')
 
 
 def advertised_duplicates() -> list[str]:

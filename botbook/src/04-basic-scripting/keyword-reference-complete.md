@@ -23,7 +23,8 @@ A row may claim `Implemented` only when a registration exists:
 list of features — a name with nothing behind it is moved to
 `get_unavailable_keywords()` instead of staying in the catalog, and the
 generated index renders both lists. `ADD TOOL` is not a registered form (the
-registered verb is `USE TOOL`); `USE MCP`, `BOT REFLECTION`, `USER FACTS`,
+registered verb is `USE TOOL`, and the compiler rejects the old spelling with
+`E-BAS-0002`); `USE MCP`, `BOT REFLECTION`, `USER FACTS`,
 `SECURITY …`, `PLAN START`/`PLAN END` and the other phantom verbs were removed
 from the catalog and now appear under "Unavailable (not registered)" with the
 real alternative.
