@@ -12,6 +12,7 @@ use hmac::{Hmac, Mac};
 use sha2::Sha256;
 use uuid::Uuid;
 
+use botsecurity_auth::auth_api::types::AuthenticatedUser;
 use botsecurity_core::verified_jwt::resolve_saas_jwt_secret;
 
 use super::{bad_request, caller_from_headers, labeled_memory, require_caller, stable_user_uuid};
@@ -170,15 +171,44 @@ fn a_missing_or_malformed_authorization_header_yields_no_caller() {
 
 #[test]
 fn an_anonymous_request_is_unauthorized() {
-    let error = require_caller(&HeaderMap::new()).expect_err("must refuse");
+    let error = require_caller(&HeaderMap::new(), &AuthenticatedUser::anonymous())
+        .expect_err("must refuse");
     assert_eq!(error.0, StatusCode::UNAUTHORIZED);
     assert_eq!(error.1, "Authentication required");
 }
 
 #[test]
 fn an_authenticated_request_resolves_the_caller() {
-    let caller = require_caller(&headers_with(&token(live_claims()))).expect("caller");
+    let caller = require_caller(
+        &headers_with(&token(live_claims())),
+        &AuthenticatedUser::anonymous(),
+    )
+    .expect("caller");
     assert_eq!(caller.user_id, USER);
+}
+
+#[test]
+fn verified_cookie_session_needs_no_readable_token() {
+    let mut user = AuthenticatedUser::new(USER, "member".to_string());
+    user.organization_id = Some(ORG);
+    let caller = require_caller(&HeaderMap::new(), &user).expect("session");
+    assert_eq!(caller.user_id, USER);
+    assert_eq!(caller.org_id, Some(ORG));
+    assert_eq!(caller.branch_id, None);
+
+    let mut other = live_claims();
+    other["sub"] = serde_json::json!(Uuid::from_u128(0xdd));
+    let headers = headers_with(&token(other));
+    assert_eq!(require_caller(&headers, &user).expect("session"), caller);
+}
+
+#[test]
+fn a_nil_subject_is_never_a_memory_owner() {
+    let mut claims = live_claims();
+    claims["sub"] = serde_json::json!(Uuid::nil());
+    let headers = headers_with(&token(claims));
+    let error = require_caller(&headers, &AuthenticatedUser::anonymous()).expect_err("nil user");
+    assert_eq!(error.0, StatusCode::UNAUTHORIZED);
 }
 
 #[test]

@@ -1,6 +1,7 @@
 "use strict";
 
-const MemState = {
+// The suite can execute the same classic script again when the window reopens.
+var MemState = {
     items: [],
     kinds: [],
     kindFilter: "",
@@ -8,18 +9,19 @@ const MemState = {
     searchTimer: null
 };
 
-function memToken() {
-    return localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") || "";
-}
-
 async function memApi(endpoint, options = {}) {
-    const headers = Object.assign({ "Content-Type": "application/json" }, options.headers || {});
-    const token = memToken();
-    if (token) headers["Authorization"] = "Bearer " + token;
-    const request = (window.GBSession && typeof window.GBSession.fetch === "function")
-        ? window.GBSession.fetch(endpoint, Object.assign({}, options, { headers }))
-        : fetch(endpoint, Object.assign({ credentials: "same-origin" }, options, { headers }));
-    const response = await request;
+    const headers = new Headers(options.headers);
+    if (options.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+    if (!/^(GET|HEAD|OPTIONS)$/i.test(options.method || "GET")) {
+        // Prefer the shared helper, which handles rotating host and domain cookies.
+        const csrf = window.GBSecurity?.getCsrfToken?.() ||
+            document.cookie.match(/(?:^|;\s*)csrf_token=([^;]+)/)?.[1];
+        if (csrf) headers.set("X-CSRF-Token", csrf);
+    }
+    const init = { ...options, headers, credentials: "same-origin", mode: "same-origin" };
+    const response = window.GBSession?.fetch
+        ? await window.GBSession.fetch(endpoint, init)
+        : await fetch(endpoint, init);
     if (!response.ok) {
         const body = await response.json().catch(() => ({}));
         throw new Error(body.error || "Request failed (" + response.status + ")");
@@ -30,7 +32,7 @@ async function memApi(endpoint, options = {}) {
 function memEsc(value) {
     const div = document.createElement("div");
     div.textContent = value == null ? "" : String(value);
-    return div.innerHTML;
+    return div.innerHTML.replace(/"/g, "&quot;");
 }
 
 function memSetState(message, isError) {
@@ -40,7 +42,7 @@ function memSetState(message, isError) {
     el.classList.toggle("error", !!isError);
 }
 
-const MEM_KINDS = ["fact", "preference", "goal", "event"];
+var MEM_KINDS = ["fact", "preference", "goal", "event"];
 
 function renderKindChips() {
     const row = document.getElementById("mem-kind-chips");
@@ -105,17 +107,23 @@ function renderGrid() {
 }
 
 async function loadItems() {
+    const request = MemState.currentRequest = {};
     try {
         const params = new URLSearchParams();
         if (MemState.kindFilter) params.set("kind", MemState.kindFilter);
         if (MemState.query) params.set("q", MemState.query);
         const qs = params.toString();
         const data = await memApi("/api/memory/items" + (qs ? "?" + qs : ""));
+        if (request !== MemState.currentRequest) return;
         MemState.items = data.items || [];
         MemState.kinds = [...new Set(MemState.items.map(i => i.kind).filter(Boolean))];
         memSetState("");
         renderGrid();
     } catch (err) {
+        if (request !== MemState.currentRequest) return;
+        MemState.items = [];
+        MemState.kinds = [];
+        renderGrid();
         memSetState("Failed to load memories: " + err.message, true);
     }
 }
@@ -184,7 +192,7 @@ function startInlineEdit(itemId) {
 }
 
 async function deleteItem(itemId) {
-    if (!(window.GBModal||{confirm:confirm}).confirm("Delete this memory permanently?")) return;
+    if (!await (window.GBModal || window).confirm("Delete this memory permanently?")) return;
     try {
         await memApi("/api/memory/items/" + encodeURIComponent(itemId), { method: "DELETE" });
         await loadItems();

@@ -27,7 +27,7 @@
     <div class="mem-chip-row" id="mem-kind-chips" role="group" data-i18n-aria-label="memory-aria-filter-kind"></div>
   </div>
 
-  <div class="mem-state" id="mem-state" role="status"></div>
+  <div class="mem-state" id="mem-state" role="status" aria-live="polite"></div>
 
   <div class="mem-grid" id="mem-grid"></div>
 
@@ -79,8 +79,8 @@
   </div>
 </div>
 
-<script src="/suite/memory/memory-state.js?v=1"></script>
-<script src="/suite/memory/memory-modals.js?v=1"></script>
+<script src="/suite/memory/memory-state.js?v=2"></script>
+<script src="/suite/memory/memory-modals.js?v=2"></script>
 <script>
   // #1886 — manage deep-links to Settings; Add uses the local modal (no capture-phase override).
   (function () {

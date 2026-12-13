@@ -48,42 +48,38 @@ function renderImportReport(report, isDryRun) {
     box.classList.remove("hidden");
 }
 
-let memLastImportItems = null;
-
 async function runImport(dryRun) {
     const fileInput = document.getElementById("mem-import-file");
     const reportBox = document.getElementById("mem-import-report");
     const btn = document.getElementById("mem-import-run");
     if (!reportBox || !btn) return;
-    if (dryRun || !memLastImportItems) {
-        if (!fileInput.files || !fileInput.files[0]) {
-            reportBox.textContent = "Select a JSON file first.";
-            reportBox.classList.remove("hidden");
-            return;
-        }
-        try {
-            const text = await fileInput.files[0].text();
-            const parsed = JSON.parse(text);
-            const items = memNormalizeImportItems(parsed);
-            if (!items) throw new Error("Expected a JSON array or an object with an items array.");
-            memLastImportItems = items;
-        } catch (err) {
-            reportBox.textContent = "Invalid file: " + err.message;
-            reportBox.classList.add("mem-report-error");
-            reportBox.classList.remove("hidden");
-            return;
-        }
+    let items;
+    if (!fileInput.files || !fileInput.files[0]) {
+        reportBox.textContent = "Select a JSON file first.";
+        reportBox.classList.remove("hidden");
+        return;
+    }
+    try {
+        const text = await fileInput.files[0].text();
+        const parsed = JSON.parse(text);
+        items = memNormalizeImportItems(parsed);
+        if (!items) throw new Error("Expected a JSON array or an object with an items array.");
+    } catch (err) {
+        reportBox.textContent = "Invalid file: " + err.message;
+        reportBox.classList.add("mem-report-error");
+        reportBox.classList.remove("hidden");
+        return;
     }
     btn.disabled = true;
     try {
         const data = await memApi("/api/memory/import", {
             method: "POST",
-            body: JSON.stringify({ dry_run: dryRun, items: memLastImportItems })
+            body: JSON.stringify({ dry_run: dryRun, items })
         });
         const report = data.report || data.result || data;
         renderImportReport(report, dryRun);
         if (!dryRun) {
-            memLastImportItems = null;
+            fileInput.value = "";
             await loadItems();
         }
     } catch (err) {
@@ -95,7 +91,7 @@ async function runImport(dryRun) {
     }
 }
 
-document.addEventListener("click", function (event) {
+function memHandleClick(event) {
     const target = event.target.closest("[data-mem-close],[data-mem-pin],[data-mem-edit],[data-mem-delete],[data-mem-kind]");
     if (!target) return;
     if (target.hasAttribute("data-mem-close")) { memCloseModals(); return; }
@@ -107,11 +103,12 @@ document.addEventListener("click", function (event) {
         renderGrid();
         return;
     }
-});
+}
 
 (function initMemoryApp() {
     const root = document.getElementById("memory-app");
     if (!root) return;
+    root.addEventListener("click", memHandleClick);
     document.getElementById("mem-add").addEventListener("click", openAddModal);
     document.getElementById("mem-save-item").addEventListener("click", saveNewItem);
     document.getElementById("mem-export").addEventListener("click", exportMemories);
@@ -126,6 +123,7 @@ document.addEventListener("click", function (event) {
     search.addEventListener("input", function () {
         clearTimeout(MemState.searchTimer);
         MemState.searchTimer = setTimeout(function () {
+            if (!root.isConnected) return;
             MemState.query = search.value.trim();
             loadItems();
         }, 350);

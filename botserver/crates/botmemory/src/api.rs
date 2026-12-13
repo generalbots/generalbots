@@ -67,6 +67,9 @@ fn stable_user_uuid(sub: &str) -> Uuid {
 fn caller_from_headers(headers: &HeaderMap) -> Option<Caller> {
     let verified = verify_saas_jwt(bearer_token(headers)?).ok()?;
     let user_id = stable_user_uuid(&verified.sub);
+    if verified.sub.trim().is_empty() || user_id.is_nil() {
+        return None;
+    }
     Some(Caller {
         user_id,
         org_id: verified.org_id,
