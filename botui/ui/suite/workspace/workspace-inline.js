@@ -27,6 +27,82 @@
             '<div class="empty-page"><p>' + wsT("workspace-empty-command-hint", "Press / for commands or start typing...") + "</p></div>";
     }
 
+    function blockType(block) {
+        if (!block) return "text";
+        if (block.type) return String(block.type);
+        if (block.block_type) return String(block.block_type);
+        if (block.content && typeof block.content === "object" && block.content.type) return String(block.content.type);
+        return "text";
+    }
+
+    function textOfRich(rich) {
+        if (!rich || !Array.isArray(rich.segments)) return "";
+        return rich.segments.map(function (segment) {
+            return (segment && segment.text) || "";
+        }).join("");
+    }
+
+    function blockText(block) {
+        if (!block) return "";
+        if (typeof block.content === "string") return block.content;
+        var content = block.content;
+        if (!content || typeof content !== "object") return "";
+        if (content.type === "text") return textOfRich(content.text);
+        if (content.type === "callout") return textOfRich(content.text);
+        if (content.type === "code") return content.code || "";
+        if (content.type === "toggle") return textOfRich(content.title);
+        return "";
+    }
+
+    function mediaUrl(block) {
+        if (!block) return "";
+        var content = block.content;
+        if (content && typeof content === "object") {
+            if (content.url) return String(content.url);
+            if (content.src) return String(content.src);
+        }
+        if (typeof content === "string" && /^(https?:|\/|data:|blob:)/i.test(content)) return content;
+        return block.url || block.src || "";
+    }
+
+    function blockNode(block, index) {
+        var type = blockType(block);
+        var item = document.createElement("div");
+        item.className = "block block-" + type;
+        item.dataset.blockIndex = String(index);
+        var url = mediaUrl(block);
+        var caption = block && block.content && typeof block.content === "object"
+            ? (block.content.caption || "") : "";
+        if (type === "image" || (url && /^image\//i.test(type))) {
+            var img = document.createElement("img");
+            img.src = url;
+            img.alt = caption || wsT("workspace-media-alt", "Media");
+            item.appendChild(img);
+            if (caption) item.appendChild(document.createTextNode(caption));
+            return item;
+        }
+        if (type === "video") {
+            var video = document.createElement("video");
+            video.src = url;
+            video.controls = true;
+            item.appendChild(video);
+            return item;
+        }
+        if (type === "file" || type === "embed" || type === "bookmark") {
+            var link = document.createElement("a");
+            link.href = url;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.textContent = caption || url || wsT("workspace-media-alt", "Media");
+            item.appendChild(link);
+            return item;
+        }
+        item.setAttribute("contenteditable", "true");
+        item.setAttribute("data-placeholder", wsT("workspace-start-typing", "Start typing…"));
+        item.textContent = blockText(block);
+        return item;
+    }
+
     function renderBlocks(blocks) {
         var container = document.getElementById("blocks-container");
         if (!container) return;
@@ -38,16 +114,19 @@
         var list = document.createElement("div");
         list.className = "blocks";
         currentBlocks.forEach(function (block, index) {
-            var item = document.createElement("div");
-            var type = (block && block.type) || "text";
-            item.className = "block block-" + type;
-            item.dataset.blockIndex = String(index);
-            item.setAttribute("contenteditable", "true");
-            item.setAttribute("data-placeholder", wsT("workspace-start-typing", "Start typing…"));
-            item.textContent = (block && block.content) || "";
-            list.appendChild(item);
+            list.appendChild(blockNode(block, index));
         });
         container.appendChild(list);
+    }
+
+    function updateRichText(rich, text) {
+        var segments = rich && Array.isArray(rich.segments) ? rich.segments.slice() : [];
+        if (!segments.length) return { segments: [{ text: text, annotations: {} }] };
+        segments[0] = Object.assign({}, segments[0], { text: text });
+        for (var i = 1; i < segments.length; i += 1) {
+            segments[i] = Object.assign({}, segments[i], { text: "" });
+        }
+        return Object.assign({}, rich, { segments: segments });
     }
 
     function collectBlocks() {
@@ -55,10 +134,35 @@
         if (!nodes.length) return currentBlocks;
         var blocks = currentBlocks.slice();
         nodes.forEach(function (node, index) {
-            var original = blocks[index] || { type: "text" };
+            var original = blocks[index] || { type: "text", content: "" };
+            if (node.querySelector("img, video, a")) {
+                blocks[index] = original;
+                return;
+            }
+            var text = node.textContent || "";
+            if (text === blockText(original)) {
+                blocks[index] = original;
+                return;
+            }
+            var content = original.content;
+            if (content && typeof content === "object") {
+                if (content.type === "text") {
+                    content = Object.assign({}, content, { text: updateRichText(content.text, text) });
+                } else if (content.type === "callout") {
+                    content = Object.assign({}, content, { text: updateRichText(content.text, text) });
+                } else if (content.type === "toggle") {
+                    content = Object.assign({}, content, { title: updateRichText(content.title, text) });
+                } else if (content.type === "code") {
+                    content = Object.assign({}, content, { code: text });
+                } else {
+                    content = original.content;
+                }
+            } else {
+                content = text;
+            }
             blocks[index] = Object.assign({}, original, {
-                type: original.type || "text",
-                content: node.textContent || "",
+                type: original.type || original.block_type || "text",
+                content: content,
             });
         });
         return blocks;

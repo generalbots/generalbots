@@ -208,13 +208,13 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("compliance");
             container.innerHTML = '<div class="compliance-empty">' + escapeHtml(t('compliance-no-training-records', 'No training records')) + '</div>';
             return;
         }
-        container.innerHTML = training.map(function(t) {
+        container.innerHTML = training.map(function(record) {
             return '<div class="compliance-training-card">'
                 + '<div class="compliance-training-info">'
-                + '<h4>' + (t.title || '') + '</h4>'
-                + '<p>' + (t.assignee || '') + ' - ' + escapeHtml(t('compliance-due-label', 'Due:')) + ' ' + (t.due_date || '') + '</p>'
+                + '<h4>' + escapeHtml(record.title || '') + '</h4>'
+                + '<p>' + escapeHtml(record.assignee || '') + ' - ' + escapeHtml(t('compliance-due-label', 'Due:')) + ' ' + escapeHtml(record.due_date || '') + '</p>'
                 + '</div>'
-                + '<span class="compliance-badge ' + (t.status || 'not-started') + '">' + (t.status || 'not-started') + '</span>'
+                + '<span class="compliance-badge ' + escapeHtml(record.status || 'not-started') + '">' + escapeHtml(record.status || 'not-started') + '</span>'
                 + '</div>';
         }).join('');
     }

@@ -248,3 +248,9 @@ docs-footnotes-empty = 각주 없음
 docs-page-x-of-y = 페이지 X / Y
 docs-toc-empty = 제목을 찾을 수 없습니다.
 tax-emit = 이슈
+
+tax-sped-generate = 생성
+tax-sped-awaiting-generation = 생성 대기 중
+tax-sped-unavailable = SPED 생성 및 다운로드는 아직 사용할 수 없습니다
+vision-analysis-unavailable = 분석을 사용할 수 없습니다: 비전 모델이 설치되어 있지 않습니다.
+fraud-no-report-data = 보고서 데이터가 없습니다

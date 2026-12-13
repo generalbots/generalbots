@@ -373,3 +373,7 @@ billing-gl-empty-title = Noch keine Sachkonten
 billing-gl-empty-desc = Jede Buchung braucht ein Konto. Legen Sie sie an, um Saldenliste und Abschlüsse zu erstellen.
 billing-procurement-empty-title = Noch keine Bestellungen
 billing-procurement-empty-desc = Bestellungen bei Lieferanten werden hier bis zum Wareneingang verfolgt.
+
+billing-invoice-required = Wählen Sie ein Konto und fügen Sie mindestens eine Position hinzu.
+billing-invoice-saving = Rechnung wird gespeichert...
+billing-invoice-save-failed = Rechnung konnte nicht gespeichert werden

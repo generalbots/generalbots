@@ -930,3 +930,7 @@ sheet-recalc-warning-cycle = { $count } delas estão em um ciclo de referência 
 sheet-recalc-warning-dismiss = Dispensar
 slides-deck-no-deck = Abra ou crie uma apresentação antes de refinar um slide.
 slides-deck-prompt-refused = O refinamento foi recusado. Tente outra instrução.
+
+# #3362 — audit fixes
+project-load-failed = Não foi possível carregar o projeto selecionado.
+project-not-loaded = Aguarde o projeto terminar de carregar e tente novamente.

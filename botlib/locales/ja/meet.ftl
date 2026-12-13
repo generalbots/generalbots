@@ -225,3 +225,13 @@ meet-msg-mod-remove = 削除
 meet-msg-mod-remove-confirm = 全員から削除しますか?
 meet-msg-mod-removed-ok = メッセージを削除しました
 meet-error-mod-refused = ルームの所有者またはモデレーターのみが他人のメッセージを削除できます
+
+# #3362 — audit fixes
+meet-msg-mod-op-mute = メンバーをミュートまたは停止
+meet-msg-mod-op-slow = 全員にスローモード
+meet-msg-mod-op-bot = ボットまたはアプリのメンバーを追加
+meet-msg-mod-op-audit = 役割とメンバーシップの監査証跡
+meet-msg-mod-op-retention = メッセージの保存期間を設定
+meet-msg-mod-op-hold = 法的保持を設定
+meet-msg-mod-op-purge = ルーム履歴を消去
+meet-msg-mod-op-export = ルームをエクスポート

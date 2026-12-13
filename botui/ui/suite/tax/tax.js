@@ -5,8 +5,7 @@ const API_BASE = '/api/tax';
 const state = {
   nfe: [],
   nfse: [],
-  cte: [],
-  sped: { contrib: null, fiscal: null }
+  cte: []
 };
 
 document.getElementById('currentDate').textContent = gbFormatDate(new Date(), { locale: 'pt-BR',
@@ -229,22 +228,27 @@ async function loadAll() {
 }
 
 async function loadSpedStatus() {
+  const contribStatus = document.getElementById('spedContribStatus');
+  const fiscalStatus = document.getElementById('spedFiscalStatus');
+  const awaiting = t('tax-sped-awaiting-generation', 'Awaiting generation');
   try {
     const resp = await fetch(`${API_BASE}/sped`);
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const data = await resp.json();
-    if (data.contribuicoes) {
-      state.sped.contrib = data.contribuicoes;
-      document.getElementById('spedContribStatus').textContent = data.contribuicoes.status || 'Gerado';
-      document.getElementById('btnDownloadSpedContrib').disabled = false;
+    const rows = Array.isArray(data) ? data : [];
+    const latest = (kind) => rows.find((row) => row && row.kind === kind);
+    if (contribStatus) {
+      const row = latest('contribuicoes');
+      contribStatus.textContent = row ? (row.status || awaiting) : awaiting;
     }
-    if (data.fiscal) {
-      state.sped.fiscal = data.fiscal;
-      document.getElementById('spedFiscalStatus').textContent = data.fiscal.status || 'Gerado';
-      document.getElementById('btnDownloadSpedFiscal').disabled = false;
+    if (fiscalStatus) {
+      const row = latest('fiscal');
+      fiscalStatus.textContent = row ? (row.status || awaiting) : awaiting;
     }
   } catch (err) {
-    console.error('Erro ao carregar SPED:', err);
+    console.error('Failed to load SPED:', err);
+    if (contribStatus) contribStatus.textContent = awaiting;
+    if (fiscalStatus) fiscalStatus.textContent = awaiting;
   }
 }
 
@@ -333,34 +337,6 @@ async function postCte() {
   }
 }
 
-async function gerarSped(tipo) {
-  try {
-    const resp = await fetch(`${API_BASE}/sped/${tipo}`, { method: 'POST' });
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    var spedName = tipo === 'contribuicoes' ? t('tax-sped-contributions', 'Contributions') : t('tax-sped-fiscal', 'Fiscal');
-    showToast(t('tax-sped-generated', 'SPED {name} generated successfully').replace('{name}', spedName));
-    loadSpedStatus();
-  } catch (err) {
-    showToast(t('tax-error-generate-sped', 'Error generating SPED') + ': ' + err.message, 'error');
-  }
-}
-
-async function downloadSped(tipo) {
-  try {
-    const resp = await fetch(`${API_BASE}/sped/${tipo}/download`);
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    const blob = await resp.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `sped_${tipo}.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
-  } catch (err) {
-    showToast(t('tax-error-download-sped', 'Error downloading SPED') + ': ' + err.message, 'error');
-  }
-}
-
 document.getElementById('btnEmitirNfe').addEventListener('click', () => {
   document.getElementById('nfeModal').classList.add('active');
 });
@@ -388,11 +364,6 @@ document.getElementById('btnAddProduto').addEventListener('click', () => {
   `;
   container.appendChild(row);
 });
-
-document.getElementById('btnGerarSpedContrib').addEventListener('click', () => gerarSped('contribuicoes'));
-document.getElementById('btnGerarSpedFiscal').addEventListener('click', () => gerarSped('fiscal'));
-document.getElementById('btnDownloadSpedContrib').addEventListener('click', () => downloadSped('contribuicoes'));
-document.getElementById('btnDownloadSpedFiscal').addEventListener('click', () => downloadSped('fiscal'));
 
 loadAll();
 loadSpedStatus();

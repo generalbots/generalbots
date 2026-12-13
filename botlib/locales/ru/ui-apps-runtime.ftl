@@ -931,3 +931,7 @@ sheet-recalc-warning-cycle = { $count } из них входят в циклич
 sheet-recalc-warning-dismiss = Скрыть
 slides-deck-no-deck = Откройте или создайте презентацию, прежде чем уточнять слайд.
 slides-deck-prompt-refused = Уточнение отклонено. Попробуйте другую инструкцию.
+
+# #3362 — audit fixes
+project-load-failed = Не удалось загрузить выбранный проект.
+project-not-loaded = Дождитесь загрузки проекта и повторите попытку.

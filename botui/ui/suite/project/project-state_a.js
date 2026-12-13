@@ -17,9 +17,16 @@ function projectAlert(message, title) {
 
 var currentProjectId = null;
 var currentProjectData = null;
+var projectLoadGeneration = 0;
 var taskNameCache = {};
 var currentTasks = [];
 var resourceById = {};
+
+// Edit and export may only act on a project whose load actually finished.
+function projectIsLoaded() {
+    return !!(currentProjectId && currentProjectData &&
+        String(currentProjectData.id || '') === String(currentProjectId));
+}
 
 function switchView(view) {
     currentView = view;
@@ -71,24 +78,40 @@ function toggleDetailsPanel() {
 }
 
 async function loadProjectData(projectId) {
+    // #3362 — a slow response for project A must not render over project B
+    // (or authorize Edit/Export while A was denied). Only the latest selection
+    // may commit.
+    const generation = ++projectLoadGeneration;
     currentProjectId = projectId;
+    currentProjectData = null;
     const appRoot = document.querySelector('.project-app');
     if (appRoot) appRoot.classList.add('has-project');
-    document.getElementById('add-task-btn').disabled = false;
+    const addBtn = document.getElementById('add-task-btn');
+    if (addBtn) addBtn.disabled = true;
     const exportBtn = document.getElementById('project-export-btn');
-    if (exportBtn) exportBtn.disabled = false;
+    if (exportBtn) exportBtn.disabled = true;
 
     try {
         const resp = await fetch(`/api/projects/${projectId}`);
-        if (resp.ok) {
-            currentProjectData = await resp.json();
+        if (generation !== projectLoadGeneration) return;
+        if (!resp.ok) {
+            projectAlert(projectT('project-load-failed', 'Could not load the selected project.'));
+            renderProjectHeader(null, []);
+            return;
+        }
+        currentProjectData = await resp.json();
+        if (generation !== projectLoadGeneration) return;
+        if (!currentProjectData || String(currentProjectData.id || '') !== String(projectId)) {
+            throw new Error('project id mismatch');
         }
 
         const tasksResp = await fetch(`/api/projects/${projectId}/tasks`);
+        if (generation !== projectLoadGeneration) return;
         let tasks = [];
         if (tasksResp.ok) tasks = await tasksResp.json();
 
         const resResp = await fetch(`/api/projects/${projectId}/resources`);
+        if (generation !== projectLoadGeneration) return;
         let resources = [];
         if (resResp.ok) resources = await resResp.json();
         resourceById = {};
@@ -105,8 +128,13 @@ async function loadProjectData(projectId) {
         renderTimelineView(tasks);
         renderResourceView();
         bindProjectCommentsBadge();
+        if (addBtn) addBtn.disabled = false;
+        if (exportBtn) exportBtn.disabled = false;
     } catch (e) {
+        if (generation !== projectLoadGeneration) return;
         console.error('Failed to load project data:', e);
+        projectAlert(projectT('project-load-failed', 'Could not load the selected project.'));
+        renderProjectHeader(null, []);
     }
 }
 
@@ -119,6 +147,7 @@ function assigneeNames(task) {
 
 async function updateProjectStatus(status) {
     if (!currentProjectId || !status) return;
+    if (!projectIsLoaded()) return;
     try {
         const resp = await fetch(`/api/projects/${currentProjectId}/status`, {
             method: 'POST',
@@ -173,12 +202,11 @@ function selectProject(projectId) {
 
 function renderProjectHeader(project, tasks) {
     const nameEl = document.getElementById('project-name');
-    if (project) nameEl.textContent = project.name || 'Unnamed Project';
+    if (nameEl) nameEl.textContent = project ? (project.name || 'Unnamed Project') : '';
 
     const statusEl = document.getElementById('project-status');
-    if (statusEl) {
-        statusEl.querySelector('span:last-child').textContent = project ? (project.status || 'Active') : 'No project selected';
-    }
+    const statusText = statusEl && statusEl.querySelector('span:last-child');
+    if (statusText) statusText.textContent = project ? (project.status || 'Active') : 'No project selected';
 
     const statusSelect = document.getElementById('project-status-select');
     if (statusSelect) {
@@ -290,7 +318,6 @@ function renderBoardColumn(containerId, tasks) {
 function renderTimelineView(tasks) {
     const container = document.getElementById('timeline-container');
     if (!container) return;
-
     if (!tasks || tasks.length === 0) {
         container.innerHTML = '<div class="empty-state-inline">' + projectT('project-empty-tasks', 'No tasks in this project') + '</div>';
         return;
@@ -359,17 +386,14 @@ async function renderResourceView() {
 function showTaskDetail(taskId) {
     const panel = document.getElementById('task-details');
     if (!panel) return;
-
     const task = currentTasks.find((t) => t.id === taskId);
     if (!task) {
         panel.innerHTML = '<p class="empty-message">' + projectT('project-task-not-found', 'Task not found') + '</p>';
         return;
     }
-
     const pct = task.percent_complete || task.percentComplete || 0;
     const deps = task.dependencies || [];
     const otherTasks = currentTasks.filter((t) => t.id !== taskId);
-
     let depHtml = '';
     if (!deps.length) {
         depHtml = '<p class="empty-message">No dependencies. Link a predecessor below.</p>';
@@ -384,11 +408,9 @@ function showTaskDetail(taskId) {
         });
         depHtml += '</ul>';
     }
-
     const predOptions = otherTasks
         .map((t) => `<option value="${t.id}">${t.name || t.id}</option>`)
         .join('');
-
     panel.innerHTML = `
         <h4 class="td-title">${task.name || 'Task'}</h4>
         <div class="td-grid">
@@ -424,4 +446,3 @@ function showTaskDetail(taskId) {
     const detailsPanel = document.getElementById('details-panel');
     if (detailsPanel) detailsPanel.classList.remove('collapsed');
 }
-

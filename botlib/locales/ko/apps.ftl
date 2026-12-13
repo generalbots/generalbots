@@ -1546,3 +1546,9 @@ memory-load-more = 더 불러오기
 canvas-share-manual = 이 링크를 복사하여 공유하세요
 pos-tax = 세금
 pos-tax-with-rate = 세금 ({rate}%)
+timeclock-employee-choose = 직원을 선택하세요…
+timeclock-employees-failed = 직원을 불러오지 못했습니다. 직원 ID를 입력하세요.
+timeclock-request-failed = 요청을 보내지 못했습니다: {error}
+
+# #3362 — audit fixes
+plan-status-sync-failed = 동기화 실패 — 이 기기에만 저장됨

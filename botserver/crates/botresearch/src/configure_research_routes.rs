@@ -24,4 +24,5 @@ pub fn configure_research_routes<S: ResearchState>() -> Router<Arc<S>> {
             post(handle_collections_save::<S>),
         )
         .route(ROUTE_RESEARCH_SHARE, post(handle_share::<S>))
+        .route(ROUTE_RESEARCH_SHARE_BY_ID, get(handle_get_share::<S>))
 }

@@ -41,5 +41,14 @@
 .gb-timer .timer-start.running { background: var(--error); }
 .gb-timer .timer-reset { background: var(--surface-hover, color-mix(in srgb, var(--id-ink) 8%, transparent)); color: var(--text, var(--id-ink)); }
 .gb-timer .timer-label { font-size: var(--id-text-xs); color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.08em; }
+.gb-timer .timer-optin {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: var(--text-2xs);
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+.gb-timer .timer-optin input { accent-color: var(--id-accent); }
 .gb-timer .timer-sessions { font-size: var(--text-2xs); color: var(--text-tertiary); }
 

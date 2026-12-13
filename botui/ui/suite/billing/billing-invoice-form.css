@@ -320,3 +320,14 @@
     }
 }
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:0.01ms!important;animation-iteration-count:1!important;transition-duration:0.01ms!important;scroll-behavior:auto!important}}
+
+.form-status {
+    min-height: 1.25rem;
+    margin: 0 0 12px;
+    font-size: var(--id-text-xs);
+    color: var(--id-muted);
+}
+
+.form-status.error {
+    color: var(--id-danger-text);
+}

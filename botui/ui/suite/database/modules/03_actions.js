@@ -58,7 +58,13 @@
         });
     }
 
+    DB.loadSequence = 0;
+
     DB.loadTableData = async function (tableName) {
+        // #3362 — selecting another table while this request is in flight must
+        // not let the older response replace the newer grid. Only the latest
+        // selection owns the rows, columns, keys and busy state.
+        var sequence = ++DB.loadSequence;
         DB.currentTable = tableName;
         DB.currentView = 'grid';
         DB.selected.clear();
@@ -83,6 +89,7 @@
         }
         try {
             var data = await DB.fetchJson(url);
+            if (sequence !== DB.loadSequence) return;
             DB.columns = [];
             DB.rows = data.rows || [];
             DB.totalCount = data.total != null ? data.total : (data.total_rows != null ? data.total_rows : DB.rows.length);
@@ -98,9 +105,10 @@
             DB.renderPagination();
             DB.renderFilters();
         } catch (e) {
+            if (sequence !== DB.loadSequence) return;
             if (container) container.innerHTML = '<div class="db-empty-state" role="alert"><p>Error: ' + DB.sanitize(e.message) + '</p></div>';
         } finally {
-            if (container) container.setAttribute('aria-busy', 'false');
+            if (container && sequence === DB.loadSequence) container.setAttribute('aria-busy', 'false');
         }
     };
 

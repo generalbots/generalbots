@@ -66,3 +66,5 @@ xrm-kyc-unavailable = Dati KYC non disponibili
 # Compliance Checks score column
 # -----------------------------------------------------------------------------
 compliance-col-score = Punteggio
+xrm-kyc-history = Cronologia delle decisioni
+xrm-kyc-history-empty = Nessuna decisione registrata per questo caso.

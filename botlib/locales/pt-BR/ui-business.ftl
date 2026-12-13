@@ -380,3 +380,7 @@ billing-gl-empty-title = Ainda não há contas contábeis
 billing-gl-empty-desc = Todo lançamento precisa de uma conta. Cadastre-as para gerar o balancete e as demonstrações.
 billing-procurement-empty-title = Ainda não há pedidos de compra
 billing-procurement-empty-desc = Os pedidos de compra enviados a fornecedores são acompanhados aqui até o recebimento.
+
+billing-invoice-required = Selecione uma conta e adicione pelo menos um item.
+billing-invoice-saving = Salvando fatura...
+billing-invoice-save-failed = Não foi possível salvar a fatura

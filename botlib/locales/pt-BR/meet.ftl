@@ -225,3 +225,13 @@ meet-msg-mod-remove = Remover
 meet-msg-mod-remove-confirm = Remover para todos?
 meet-msg-mod-removed-ok = Mensagem removida
 meet-error-mod-refused = Só o proprietário da sala ou um moderador pode remover a mensagem de outra pessoa
+
+# #3362 — audit fixes
+meet-msg-mod-op-mute = Silenciar ou suspender um membro
+meet-msg-mod-op-slow = Modo lento para todos
+meet-msg-mod-op-bot = Adicionar um membro bot ou app
+meet-msg-mod-op-audit = Trilha de auditoria de funções e associação
+meet-msg-mod-op-retention = Definir a retenção de mensagens
+meet-msg-mod-op-hold = Aplicar retenção legal
+meet-msg-mod-op-purge = Limpar o histórico da sala
+meet-msg-mod-op-export = Exportar a sala

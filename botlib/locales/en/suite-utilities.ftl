@@ -1,0 +1,10 @@
+timer-notify-chat = Notify me in Chat when the timer ends
+notes-save-failed = Some note edits were not saved.
+store-action-failed = The store could not update this app. Try again.
+photo-editor-mime-mismatch = The file content ({ $actual }) does not match its extension ({ $expected }).
+photo-editor-save-unsupported = This browser cannot save { $extension } files; use Save As with a .png name.
+migration-job-missing = This migration job no longer exists on the server. Its data may have been deleted; pick another job.
+workspace-media-alt = Media
+sheet-connect-refresh-unavailable = Authenticated connector refresh is not available in this local preview.
+sheet-connect-snapshot-simulated = SIMULATED
+photo-editor-save-failed = Save failed: the canvas produced no image.

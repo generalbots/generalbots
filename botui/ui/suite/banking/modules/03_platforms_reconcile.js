@@ -43,7 +43,13 @@ Object.assign(app, {
         catch (e) { this.toast('Sync failed: ' + e.message); }
     },
 
-    viewPlatformOrders(id) { this.toast('Orders view for platform ' + id + ' (coming soon)'); },
+    async viewPlatformOrders(id) {
+        await this.loadTransactions();
+        const platform = (this.state.platforms || []).find(p => String(p.id) === String(id));
+        const tab = document.querySelector('.tab-item[data-view="transactions"]');
+        if (tab) tab.click();
+        this.filterTransactions(platform ? (platform.name || id) : id);
+    },
 
     async loadReconcile() {
         try {
@@ -69,7 +75,7 @@ Object.assign(app, {
             if (!el) return;
             if (!items.length) { el.innerHTML = '<div class="empty-state"><p>All matched!</p></div>'; return; }
             el.innerHTML = items.map(i => `
-                <div class="reconcile-item" data-id="${i.id}" onclick="BankingApp.selectItem('bank','${i.id}',this)">
+                <div class="reconcile-item${String(this.state.selectedBank) === String(i.id) && containerId === 'bank-list' ? ' selected' : ''}" data-id="${i.id}" onclick="BankingApp.selectItem('bank','${i.id}',this)">
                     <div class="reconcile-item-top">
                         <span class="reconcile-item-desc">${this.esc(i.description || i.order_id || '-')}</span>
                         <span class="reconcile-item-amount">${this.fmtBRL(parseFloat(i.amount)||0)}</span>
@@ -102,14 +108,22 @@ Object.assign(app, {
         const { selectedBank, selectedPlat } = this.state;
         if (!selectedBank || !selectedPlat) { this.toast('Select one item from each side'); return; }
         try {
-            await fetch('/api/banking/reconcile/match', {
+            const res = await fetch('/api/banking/reconcile/match', {
                 method: 'POST',
                 headers: this.authHeaders({ 'Content-Type': 'application/json' }),
                 body: JSON.stringify({ bank_id: selectedBank, platform_id: selectedPlat })
             });
+            if (!res.ok) {
+                const body = await res.json().catch(() => ({}));
+                throw new Error(body.error || ('HTTP ' + res.status));
+            }
             this.state.selectedBank = null; this.state.selectedPlat = null;
             this.loadReconcile();
-        } catch (e) { this.toast('Match failed: ' + e.message); }
+        } catch (e) {
+            // Keep both sides selected so the user can retry the rejected match.
+            this.toast('Match failed: ' + e.message);
+            this.renderReconcile();
+        }
     }
 });
 })(window.BankingApp);

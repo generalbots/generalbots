@@ -711,3 +711,7 @@ sheet-recalc-warning-cycle = { $count } d’entre elles forment un cycle de réf
 sheet-recalc-warning-dismiss = Ignorer
 slides-deck-no-deck = Ouvrez ou créez une présentation avant d’affiner une diapositive.
 slides-deck-prompt-refused = L’affinage a été refusé. Essayez une autre instruction.
+
+# #3362 — audit fixes
+project-load-failed = Impossible de charger le projet sélectionné.
+project-not-loaded = Attendez la fin du chargement du projet, puis réessayez.

@@ -73,22 +73,23 @@
     <div class="tab-panel" id="panel-sped">
       <div class="sped-grid" id="spedContainer">
         <div class="sped-card">
-          <h4>SPED Contribuições</h4>
-          <span class="status" id="spedContribStatus">Aguardando geração</span>
+          <h4 data-i18n="tax-sped-contributions">SPED Contribuições</h4>
+          <span class="status" id="spedContribStatus" role="status" aria-live="polite" data-i18n="tax-sped-awaiting-generation">Awaiting generation</span>
           <div class="actions">
-            <button class="btn btn-primary btn-sm" id="btnGerarSpedContrib">Gerar</button>
-            <button class="btn btn-secondary btn-sm" id="btnDownloadSpedContrib" disabled data-i18n="action-download">Baixar</button>
+            <button class="btn btn-primary btn-sm" id="btnGerarSpedContrib" disabled data-i18n="tax-sped-generate" data-i18n-title="tax-sped-unavailable" data-i18n-aria-label="tax-sped-unavailable">Generate</button>
+            <button class="btn btn-secondary btn-sm" id="btnDownloadSpedContrib" disabled data-i18n="action-download" data-i18n-title="tax-sped-unavailable" data-i18n-aria-label="tax-sped-unavailable">Download</button>
           </div>
         </div>
         <div class="sped-card">
-          <h4>SPED Fiscal</h4>
-          <span class="status" id="spedFiscalStatus">Aguardando geração</span>
+          <h4 data-i18n="tax-sped-fiscal">SPED Fiscal</h4>
+          <span class="status" id="spedFiscalStatus" role="status" aria-live="polite" data-i18n="tax-sped-awaiting-generation">Awaiting generation</span>
           <div class="actions">
-            <button class="btn btn-primary btn-sm" id="btnGerarSpedFiscal">Gerar</button>
-            <button class="btn btn-secondary btn-sm" id="btnDownloadSpedFiscal" disabled data-i18n="action-download">Baixar</button>
+            <button class="btn btn-primary btn-sm" id="btnGerarSpedFiscal" disabled data-i18n="tax-sped-generate" data-i18n-title="tax-sped-unavailable" data-i18n-aria-label="tax-sped-unavailable">Generate</button>
+            <button class="btn btn-secondary btn-sm" id="btnDownloadSpedFiscal" disabled data-i18n="action-download" data-i18n-title="tax-sped-unavailable" data-i18n-aria-label="tax-sped-unavailable">Download</button>
           </div>
         </div>
       </div>
+      <p class="sped-note" data-i18n="tax-sped-unavailable">SPED generation and download are not available yet</p>
     </div>
   </div>
 

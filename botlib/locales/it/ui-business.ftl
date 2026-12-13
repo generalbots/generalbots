@@ -380,3 +380,7 @@ billing-gl-empty-title = Nessun conto di registro ancora
 billing-gl-empty-desc = Ogni registrazione contabile richiede un conto. Aggiunga i conti per costruire il bilancio di verifica e i rendiconti finanziari.
 billing-procurement-empty-title = Nessun ordine di acquisto ancora
 billing-procurement-empty-desc = Gli ordini di acquisto che si effettua con i fornitori sono monitorati qui fino a quando non vengono ricevuti.
+
+billing-invoice-required = Seleziona un account e aggiungi almeno una voce.
+billing-invoice-saving = Salvataggio fattura...
+billing-invoice-save-failed = Impossibile salvare la fattura

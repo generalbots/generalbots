@@ -132,6 +132,17 @@
     return planCreation;
   }
 
+  function markSyncFailed(status) {
+    const el = document.getElementById("saveStatus");
+    if (!el) return;
+    const message = window.gbT
+      ? window.gbT("plan-status-sync-failed", "Sync failed — kept on this device only")
+      : "Sync failed — kept on this device only";
+    el.removeAttribute("data-i18n");
+    el.textContent = status ? message + " (" + status + ")" : message;
+    el.setAttribute("data-state", "error");
+  }
+
   function syncTaskToBackend(task, mode) {
     if (!isServerPlanId(Store.data.id)) {
       ensureServerPlan().then(function (id) { if (id) syncTaskToBackend(task, mode); });
@@ -152,7 +163,18 @@
       method: "POST",
       headers: authHeaders(),
       body: JSON.stringify(payload)
-    }).catch(function (e) { console.error("plan task sync failed", e); });
+    }).then(function (resp) {
+      if (!resp.ok) { markSyncFailed(resp.status); return; }
+      const el = document.getElementById("saveStatus");
+      if (el) {
+        el.setAttribute("data-i18n", "plan-status-all-saved");
+        el.textContent = window.gbT ? window.gbT("plan-status-all-saved", "All saved") : "All saved";
+        el.removeAttribute("data-state");
+      }
+    }).catch(function (e) {
+      console.error("plan task sync failed", e);
+      markSyncFailed(0);
+    });
   }
 
   async function onAiAssist() {

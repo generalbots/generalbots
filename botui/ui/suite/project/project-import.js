@@ -10,6 +10,7 @@ function projectAlert(message, title) {
 }
 
 async function removeDependency(taskId, predecessorId) {
+    if (typeof projectIsLoaded === 'function' && !projectIsLoaded()) return;
     try {
         const resp = await fetch(`/api/tasks/${taskId}/dependencies/remove`, {
             method: 'POST',
@@ -28,6 +29,7 @@ async function removeDependency(taskId, predecessorId) {
 }
 
 async function updateTaskProgress(taskId, pct) {
+    if (typeof projectIsLoaded === 'function' && !projectIsLoaded()) return;
     try {
         const resp = await fetch(`/api/tasks/${taskId}/progress`, {
             method: 'PUT',
@@ -78,6 +80,10 @@ async function handleImportFile(input) {
 
 async function exportProject(format) {
     if (!currentProjectId) { projectAlert(projectT('project-select-project-first', 'Select a project first')); return; }
+    if (typeof projectIsLoaded === 'function' && !projectIsLoaded()) {
+        projectAlert(projectT('project-not-loaded', 'Wait for the project to finish loading, then try again.'));
+        return;
+    }
     const fmt = format || 'xml';
     try {
         const resp = await fetch(`/api/projects/${currentProjectId}/export?format=${fmt}`);
@@ -102,6 +108,10 @@ async function exportProject(format) {
 
 function showNewTaskForm() {
     if (!currentProjectId) return;
+    if (typeof projectIsLoaded === 'function' && !projectIsLoaded()) {
+        projectAlert(projectT('project-not-loaded', 'Wait for the project to finish loading, then try again.'));
+        return;
+    }
 
     const modal = document.getElementById('project-modal');
     if (!modal) return;
@@ -176,6 +186,10 @@ async function createProjectFromForm() {
 }
 
 async function createTask() {
+    if (typeof projectIsLoaded === 'function' && !projectIsLoaded()) {
+        projectAlert(projectT('project-not-loaded', 'Wait for the project to finish loading, then try again.'));
+        return;
+    }
     const nameEl = document.getElementById('new-task-name');
     if (!nameEl) return;
     const name = nameEl.value.trim();

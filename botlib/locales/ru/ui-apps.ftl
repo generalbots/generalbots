@@ -178,3 +178,10 @@ billing-period-year = Год
 billing-export = Экспорт
 billing-col-number = Число
 billing-col-due = Дата представления
+
+# #3362 — audit fixes
+vdi-connections-denied = У вас нет доступа к этим подключениям.
+vdi-connections-error = Не удалось загрузить подключения ({status}).
+vdi-connections-retry = Повторить
+player-remove-failed = Не удалось удалить элемент: {error}
+player-reorder-failed = Не удалось сохранить новый порядок: {error}

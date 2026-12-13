@@ -373,3 +373,7 @@ billing-gl-empty-title = 아직 계정과목이 없습니다
 billing-gl-empty-desc = 모든 전표에는 계정과목이 필요합니다. 등록하면 시산표와 재무제표를 만들 수 있습니다.
 billing-procurement-empty-title = 아직 구매 주문이 없습니다
 billing-procurement-empty-desc = 공급업체에 발주한 주문은 입고될 때까지 여기에서 추적됩니다.
+
+billing-invoice-required = 계정을 선택하고 항목을 하나 이상 추가하세요.
+billing-invoice-saving = 청구서 저장 중...
+billing-invoice-save-failed = 청구서를 저장하지 못했습니다

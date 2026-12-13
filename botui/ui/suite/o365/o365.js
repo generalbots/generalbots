@@ -211,7 +211,13 @@ async function connectAccount(){
     showFeedback('Connecting to o365...','success');
     var data=await apiCall('/api/o365/connect',{method:'POST'});
     if(!data) return;
-    loadAll();
+    if(data.authorize_url){
+        showFeedback('Redirecting to Microsoft to authorize…','success');
+        window.location.assign(data.authorize_url);
+        return;
+    }
+    if(data.connected){ loadAll(); return; }
+    showFeedback('Microsoft 365 is not configured for this deployment yet.','error');
 }
 
 function disconnectAccount(){

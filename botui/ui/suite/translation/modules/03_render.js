@@ -195,6 +195,7 @@
         );
       })
       .join("");
+    if (A.dirty && typeof A.dirty.restore === "function") A.dirty.restore();
   }
 
   function renderVersions(versions) {

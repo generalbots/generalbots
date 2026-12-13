@@ -225,3 +225,13 @@ meet-msg-mod-remove = 移除
 meet-msg-mod-remove-confirm = 对所有人移除？
 meet-msg-mod-removed-ok = 消息已移除
 meet-error-mod-refused = 只有房间所有者或管理员才能移除他人的消息
+
+# #3362 — audit fixes
+meet-msg-mod-op-mute = 将成员静音或暂停
+meet-msg-mod-op-slow = 对所有人启用慢速模式
+meet-msg-mod-op-bot = 添加机器人或应用成员
+meet-msg-mod-op-audit = 角色和成员关系的审计记录
+meet-msg-mod-op-retention = 设置消息保留期限
+meet-msg-mod-op-hold = 设置法律保留
+meet-msg-mod-op-purge = 清除房间历史记录
+meet-msg-mod-op-export = 导出房间

@@ -931,3 +931,7 @@ sheet-recalc-warning-cycle = { $count } of them sit in a reference cycle and can
 sheet-recalc-warning-dismiss = Dismiss
 slides-deck-no-deck = Open or create a deck before refining a slide.
 slides-deck-prompt-refused = The refinement was refused. Try a different instruction.
+
+# #3362 — audit fixes
+project-load-failed = Could not load the selected project.
+project-not-loaded = Wait for the project to finish loading, then try again.

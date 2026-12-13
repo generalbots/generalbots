@@ -268,29 +268,57 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
             }
         }
 
+        function paperText(key, fallback) {
+            if (typeof window.gbT === "function") return window.gbT(key, fallback);
+            if (window.i18n && window.i18n.loaded) return window.i18n.t(key);
+            return fallback;
+        }
+
+        function documentId() {
+            const appRoot = document.getElementById("paper-app");
+            let id = appRoot ? appRoot.getAttribute("data-note-id") : "";
+            if (!id) {
+                id = "note-" + Date.now().toString(36) + "-" +
+                    Math.random().toString(36).slice(2, 8);
+                if (appRoot) appRoot.setAttribute("data-note-id", id);
+            }
+            return id;
+        }
+
         function saveDocument() {
             const status = document.getElementById("save-status");
-            const savingText =
-                window.i18n && window.i18n.loaded
-                    ? window.i18n.t("paper-saving")
-                    : "Saving...";
-            const savedText =
-                window.i18n && window.i18n.loaded
-                    ? window.i18n.t("paper-saved")
-                    : "Saved";
-
-            status.textContent = savingText;
+            if (!status) return;
+            status.textContent = paperText("paper-saving", "Saving...");
             status.className = "status-item save-status saving";
+            status.setAttribute("data-state", "syncing");
+            status.onclick = null;
 
-            htmx.ajax("POST", "/api/ui/paper/save", {
-                target: "none",
-                values: {
-                    title: title.innerText,
+            // #3362 — only a 2xx response is an acknowledged write. The old
+            // htmx form post always resolved, so Ctrl+S announced "Saved" even
+            // when the JSON route rejected the body.
+            fetch("/api/ui/paper/save", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                credentials: "same-origin",
+                body: JSON.stringify({
+                    id: documentId(),
+                    title: (title && title.innerText ? title.innerText : "").trim() || "Untitled",
                     content: editor.innerHTML,
-                },
-            }).then(() => {
-                status.textContent = savedText;
+                }),
+            }).then(function (resp) {
+                if (!resp.ok) throw new Error("HTTP " + resp.status);
+                status.textContent = paperText("paper-saved", "Saved");
                 status.className = "status-item save-status saved";
+                status.setAttribute("data-state", "saved");
+                status.title = "";
+                status.onclick = null;
+            }).catch(function (error) {
+                console.warn("[paper] save failed:", error);
+                status.textContent = paperText("paper-save-failed", "Not saved — retry");
+                status.className = "status-item save-status error";
+                status.setAttribute("data-state", "error");
+                status.onclick = saveDocument;
+                status.title = paperText("paper-save-retry-hint", "Click to retry saving");
             });
         }
 
@@ -307,6 +335,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
         });
 
         updateWordCount();
+        app.saveDocument = saveDocument;
     }
 
     Object.assign(app, { boot: boot, init: init });

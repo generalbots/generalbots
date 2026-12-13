@@ -27,39 +27,69 @@
     return readInstalled().indexOf(id) !== -1;
   }
 
+  function storeMessage(key, fallback, error) {
+    if (typeof window.gbT === "function") return window.gbT(key, fallback, { error: error || "" });
+    return fallback;
+  }
+
+  function ack(response) {
+    return response.json().catch(function () { return {}; }).then(function (body) {
+      if (body && body.ok === false) throw new Error(body.error || 'HTTP ' + response.status);
+      return body || {};
+    });
+  }
+
   function install(id, title) {
-    const list = readInstalled();
-    if (list.indexOf(id) === -1) {
-      list.push(id);
-      writeInstalled(list);
-    }
-    render();
     fetch("/api/apps/install", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ app_id: id }),
     }).then(function(r){
       if (!r.ok) throw new Error('HTTP ' + r.status);
+      return ack(r);
+    }).then(function () {
+      const list = readInstalled();
+      if (list.indexOf(id) === -1) {
+        list.push(id);
+        writeInstalled(list);
+      }
+      render();
+      window.dispatchEvent(new CustomEvent("gb-app-installed", { detail: { id, title } }));
+      window.dispatchEvent(new CustomEvent("gb-launcher-pin-request", { detail: { kind: "app", appId: id } }));
     }).catch(function (err) {
       console.error("[gb-store] App install request failed:", err);
-      if (window.GBToasts && window.GBToasts.show) window.GBToasts.show('Store', 'Install saved locally; server sync failed.', 'error');
+      render();
+      if (window.GBToasts && window.GBToasts.show) {
+        window.GBToasts.show('Store', storeMessage('store-action-failed', 'The store could not update this app. Try again.', err && err.message), 'error');
+      }
     });
-    window.dispatchEvent(new CustomEvent("gb-app-installed", { detail: { id, title } }));
-    window.dispatchEvent(new CustomEvent("gb-launcher-pin-request", { detail: { kind: "app", appId: id } }));
   }
 
   function uninstall(id, title) {
-    const list = readInstalled().filter(function (x) { return x !== id; });
-    writeInstalled(list);
-    render();
     fetch("/api/apps/uninstall", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ app_id: id }),
+    }).then(function(r){
+      if (r.status === 404 || r.status === 405) {
+        // Install state is owned by this browser; an older server has no
+        // uninstall route, so the local list is the acknowledgment.
+        return { ok: true, localOnly: true };
+      }
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return ack(r);
+    }).then(function () {
+      const list = readInstalled().filter(function (x) { return x !== id; });
+      writeInstalled(list);
+      render();
+      window.dispatchEvent(new CustomEvent("gb-app-uninstalled", { detail: { id, title } }));
     }).catch(function (err) {
       console.error("[gb-store] App uninstall request failed:", err);
+      render();
+      if (window.GBToasts && window.GBToasts.show) {
+        window.GBToasts.show('Store', storeMessage('store-action-failed', 'The store could not update this app. Try again.', err && err.message), 'error');
+      }
     });
-    window.dispatchEvent(new CustomEvent("gb-app-uninstalled", { detail: { id, title } }));
   }
 
   function openApp(app) {

@@ -248,3 +248,9 @@ lists-state-empty-desc = A list groups contacts or companies so you can target t
 lists-state-empty-action = Create your first list
 minutes-state-empty-title = No meetings scheduled
 minutes-state-empty-desc = Schedule a meeting and the transcript, summary and actions land here.
+
+tax-sped-generate = Generate
+tax-sped-awaiting-generation = Awaiting generation
+tax-sped-unavailable = SPED generation and download are not available yet
+vision-analysis-unavailable = Analysis is unavailable: no vision model is installed.
+fraud-no-report-data = No report data available

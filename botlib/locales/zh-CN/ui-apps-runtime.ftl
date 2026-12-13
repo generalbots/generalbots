@@ -711,3 +711,7 @@ sheet-recalc-warning-cycle = 其中 { $count } 个处于循环引用中，无法
 sheet-recalc-warning-dismiss = 关闭
 slides-deck-no-deck = 在细化幻灯片之前，请打开或创建演示文稿。
 slides-deck-prompt-refused = 细化被拒绝，请换一条指令。
+
+# #3362 — audit fixes
+project-load-failed = 无法加载所选项目。
+project-not-loaded = 请等待项目加载完成后再试。

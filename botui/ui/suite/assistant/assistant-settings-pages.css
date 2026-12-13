@@ -1,5 +1,5 @@
 /* Settings pages (Conta, Persona, Memória, Idioma, Limites, Atalhos, Sobre) and the Appearance window. */
-#gbSetPanel:not([data-section="model"]) { display: flex; flex-direction: column; gap: 20px; font-size: var(var(--id-text-base)); line-height: normal; color: var(--id-ink); }
+#gbSetPanel:not([data-section="model"]) { display: flex; flex-direction: column; gap: 20px; font-size: var(--id-text-base); line-height: normal; color: var(--id-ink); }
 #gbSetPanel:not([data-section="model"]) > .gb-set-heading { margin: 0; }
 #gbSetPanel:is([data-section="limits"], [data-section="memory"]) .gb-set-heading p { line-height: 1.5; max-width: 640px; }
 .gb-sp-mono, .gb-sp-k, .gb-sp-label { font-family: var(--id-font-mono); font-weight: 600; }

@@ -3,7 +3,7 @@
 'use strict';
 if (window.GBAppLifecycle) GBAppLifecycle.begin("handoff");
 Object.assign(app, {
-    state: { queue: [], analytics: {}, channels: [], csat: {} },
+    state: { queue: [], analytics: {}, channels: [], csat: {}, transcripts: [] },
 
     init() {
         document.querySelectorAll('.handoff-tab').forEach(tab => {

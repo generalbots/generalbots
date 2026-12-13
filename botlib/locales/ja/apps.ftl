@@ -1543,3 +1543,9 @@ memory-load-more = さらに読み込む
 canvas-share-manual = このリンクをコピーして共有してください
 pos-tax = 税
 pos-tax-with-rate = 税 ({rate}%)
+timeclock-employee-choose = 従業員を選択…
+timeclock-employees-failed = 従業員を読み込めませんでした。従業員IDを入力してください。
+timeclock-request-failed = リクエストを送信できませんでした: {error}
+
+# #3362 — audit fixes
+plan-status-sync-failed = 同期に失敗しました — このデバイスにのみ保存されています

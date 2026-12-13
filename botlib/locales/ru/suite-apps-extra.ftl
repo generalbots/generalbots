@@ -248,3 +248,9 @@ lists-state-empty-desc = Список групп контактов или ко�
 lists-state-empty-action = Создать первый список
 minutes-state-empty-title = Заседания не запланированы
 minutes-state-empty-desc = Запланируйте встречу, расшифровку, резюме и действия.
+
+tax-sped-generate = Сформировать
+tax-sped-awaiting-generation = Ожидает формирования
+tax-sped-unavailable = Формирование и скачивание SPED пока недоступны
+vision-analysis-unavailable = Анализ недоступен: модель компьютерного зрения не установлена.
+fraud-no-report-data = Данные отчёта недоступны

@@ -1543,3 +1543,9 @@ memory-load-more = Charger plus
 canvas-share-manual = Copiez ce lien pour le partager
 pos-tax = Taxe
 pos-tax-with-rate = Taxe ({rate}%)
+timeclock-employee-choose = Choisissez un employé…
+timeclock-employees-failed = Impossible de charger les employés. Saisissez l'identifiant de l'employé.
+timeclock-request-failed = Impossible d'envoyer la demande : {error}
+
+# #3362 — audit fixes
+plan-status-sync-failed = Échec de la synchronisation — conservé sur cet appareil uniquement

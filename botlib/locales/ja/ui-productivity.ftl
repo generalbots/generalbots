@@ -725,3 +725,21 @@ tasks-decision-unknown-error = 不明なエラー
 tasks-decision-applied = 決定を適用しました
 tasks-decision-failed = 決定を適用できませんでした
 tasks-decision-failed-retry = 決定を適用できませんでした: {error}。もう一度お試しください。
+
+# #3362 — audit fixes
+mail-draft-conflict = この下書きは別の場所で変更されました。テキストは保持されています。コピーとして保存してください。
+mail-draft-saved = 下書きを保存しました
+mail-draft-saved-copy = 下書きをコピーとして保存しました。
+mail-draft-offline = サーバーに接続できませんでした。テキストは保持されています。もう一度お試しください。
+mail-draft-not-saved = 下書きは保存されませんでした（{error}）。テキストは保持されています。
+calendar-attendees-error = ゲストリストを読み込めませんでした。
+
+# #3362 — paper save feedback
+paper-save-failed = 保存されていません — 再試行
+paper-save-retry-hint = クリックして保存を再試行
+
+research-save-saved = コレクションに保存しました
+research-save-failed = 保存に失敗しました
+research-share-copied = 共有リンクをコピーしました
+research-share-failed = 共有に失敗しました
+research-shared-title = 調査結果

@@ -711,3 +711,7 @@ sheet-recalc-warning-cycle = { $count } davon liegen in einem Zirkelbezug und k�
 sheet-recalc-warning-dismiss = Ausblenden
 slides-deck-no-deck = Öffne oder erstelle eine Präsentation, bevor du eine Folie verfeinerst.
 slides-deck-prompt-refused = Die Verfeinerung wurde abgelehnt. Versuche eine andere Anweisung.
+
+# #3362 — audit fixes
+project-load-failed = Das ausgewählte Projekt konnte nicht geladen werden.
+project-not-loaded = Warten Sie, bis das Projekt geladen ist, und versuchen Sie es erneut.

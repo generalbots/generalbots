@@ -63,7 +63,7 @@ fn plugin_object_key(bucket: &str, name: &str) -> Result<String, String> {
 
 pub async fn handle_list_plugins(
     State(state): State<Arc<DesignerState>>,
-) -> impl IntoResponse {
+) -> Html<String> {
     let bucket = &state.bucket_name;
     let plugins = load_manifests_from_drive(bucket, &state.load_from_drive);
 
@@ -267,7 +267,7 @@ pub async fn handle_remove_plugin(
 pub async fn handle_upload_manifest(
     State(state): State<Arc<DesignerState>>,
     mut multipart: Multipart,
-) -> impl IntoResponse {
+) -> Html<String> {
     let bucket = state.bucket_name.clone();
     let mut uploaded: Option<Vec<u8>> = None;
 

@@ -61,11 +61,13 @@ pub async fn analyze_image(
             })
         })
         .unwrap_or(serde_json::Value::Null);
-    let labels = serde_json::json!(["detected"]);
-    let confidence = Decimal::new(95, 2);
+    let labels = serde_json::json!([]);
+    // No image-analysis model is wired into this endpoint, so the honest
+    // result is an explicit unavailable state — never a fabricated 95%.
+    let confidence = Decimal::new(0, 2);
     diesel::sql_query(
         "INSERT INTO vision_analysis (id, image_url, kind, status, labels, confidence, parameters, created_at, branch_id)
-         VALUES ($1, $2, $3, 'completed', $4, $5, $6, $7, $8)",
+         VALUES ($1, $2, $3, 'unavailable', $4, $5, $6, $7, $8)",
     )
     .bind::<diesel::sql_types::Uuid, _>(id)
     .bind::<diesel::sql_types::Text, _>(&req.image_url)
@@ -81,8 +83,8 @@ pub async fn analyze_image(
         id,
         image_url: req.image_url,
         kind: req.kind,
-        status: "completed".to_string(),
-        labels: vec!["detected".to_string()],
+        status: "unavailable".to_string(),
+        labels: Vec::new(),
         confidence: confidence.to_string(),
         parameters: req.parameters,
         created_at: now,

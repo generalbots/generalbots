@@ -48,6 +48,10 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("minutes");
     document.body.addEventListener("htmx:afterSwap", function(e) {
         var target = e.detail && e.detail.target;
         if (!target || !target.closest) return;
+        if (target.id === "min-documents-body") {
+            var full = target.querySelector(".min-documents");
+            if (full) target.replaceWith(full);
+        }
         var modal = target.closest(".min-modal");
         if (modal) modal.hidden = false;
     });
@@ -86,7 +90,21 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("minutes");
         }
         if (endpoint.indexOf("/document") !== -1) {
             htmx.ajax("GET", "/suite/minutes/fragments/documents", {
-                target: "#min-documents-body",
+                target: "#min-content",
+                swap: "innerHTML",
+            });
+            return;
+        }
+        if (endpoint.indexOf("/sign/") !== -1) {
+            htmx.ajax("GET", "/suite/minutes/fragments/signatures", {
+                target: "#min-content",
+                swap: "innerHTML",
+            });
+            return;
+        }
+        if (endpoint.indexOf("/action") !== -1) {
+            htmx.ajax("GET", "/suite/minutes/fragments/actions", {
+                target: "#min-content",
                 swap: "innerHTML",
             });
             return;

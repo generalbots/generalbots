@@ -725,3 +725,21 @@ tasks-decision-unknown-error = Unbekannter Fehler
 tasks-decision-applied = Entscheidung angewendet
 tasks-decision-failed = Entscheidung konnte nicht angewendet werden
 tasks-decision-failed-retry = Entscheidung konnte nicht angewendet werden: {error}. Bitte erneut versuchen.
+
+# #3362 — audit fixes
+mail-draft-conflict = Dieser Entwurf wurde anderswo geändert. Ihr Text bleibt erhalten; speichern Sie ihn als Kopie.
+mail-draft-saved = Entwurf gespeichert
+mail-draft-saved-copy = Entwurf als Kopie gespeichert.
+mail-draft-offline = Der Server ist nicht erreichbar. Ihr Text bleibt erhalten; versuchen Sie es erneut.
+mail-draft-not-saved = Der Entwurf wurde nicht gespeichert ({error}). Ihr Text bleibt erhalten.
+calendar-attendees-error = Die Gästeliste konnte nicht geladen werden.
+
+# #3362 — paper save feedback
+paper-save-failed = Nicht gespeichert — erneut versuchen
+paper-save-retry-hint = Klicken Sie, um das Speichern erneut zu versuchen
+
+research-save-saved = In Sammlung gespeichert
+research-save-failed = Speichern fehlgeschlagen
+research-share-copied = Freigabelink kopiert
+research-share-failed = Freigabe fehlgeschlagen
+research-shared-title = Forschungsergebnis

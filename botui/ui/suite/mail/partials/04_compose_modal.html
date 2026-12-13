@@ -125,10 +125,7 @@
                     <button
                         type="button"
                         class="btn-secondary"
-                        hx-post="/api/email/draft"
-                        hx-include="#compose-form"
-                        hx-swap="none"
-                        onclick="prepareSubmit()"
+                        onclick="saveDraft()"
                      data-i18n="mail-save-draft">
                         Save Draft
                     </button>

@@ -906,3 +906,7 @@ sheet-recalc-warning-cycle = 그중 { $count }개는 순환 참조라 계산할 
 sheet-recalc-warning-dismiss = 닫기
 slides-deck-no-deck = 슬라이드를 다듬기 전에 프레젠테이션을 열거나 만드세요.
 slides-deck-prompt-refused = 다듬기가 거부되었습니다. 다른 지시를 시도하세요.
+
+# #3362 — audit fixes
+project-load-failed = 선택한 프로젝트를 불러오지 못했습니다.
+project-not-loaded = 프로젝트 로드가 끝난 후 다시 시도하세요.

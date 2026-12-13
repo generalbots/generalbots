@@ -225,3 +225,13 @@ meet-msg-mod-remove = Удалить
 meet-msg-mod-remove-confirm = Удалить для всех?
 meet-msg-mod-removed-ok = Сообщение удалено
 meet-error-mod-refused = Только владелец комнаты или модератор может удалить чужое сообщение
+
+# #3362 — audit fixes
+meet-msg-mod-op-mute = Отключить звук или приостановить участника
+meet-msg-mod-op-slow = Медленный режим для всех
+meet-msg-mod-op-bot = Добавить участника-бота или приложение
+meet-msg-mod-op-audit = Журнал аудита ролей и членства
+meet-msg-mod-op-retention = Настроить срок хранения сообщений
+meet-msg-mod-op-hold = Установить юридическую блокировку
+meet-msg-mod-op-purge = Очистить историю комнаты
+meet-msg-mod-op-export = Экспортировать комнату

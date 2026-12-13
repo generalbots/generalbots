@@ -711,3 +711,7 @@ sheet-recalc-warning-cycle = そのうち { $count } 個は循環参照のため
 sheet-recalc-warning-dismiss = 閉じる
 slides-deck-no-deck = スライドを調整する前にプレゼンテーションを開くか作成してください。
 slides-deck-prompt-refused = 調整は拒否されました。別の指示を試してください。
+
+# #3362 — audit fixes
+project-load-failed = 選択したプロジェクトを読み込めませんでした。
+project-not-loaded = プロジェクトの読み込みが完了してから再試行してください。

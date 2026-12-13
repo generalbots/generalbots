@@ -240,3 +240,9 @@ lists-state-empty-desc = リストは連絡先や企業をまとめ、まとめ�
 lists-state-empty-action = 最初のリストを作成
 minutes-state-empty-title = 予定された会議はありません
 minutes-state-empty-desc = 会議を予定すると、文字起こし・要約・アクションがここに残ります。
+
+tax-sped-generate = 生成
+tax-sped-awaiting-generation = 生成待ち
+tax-sped-unavailable = SPEDの生成とダウンロードはまだ利用できません
+vision-analysis-unavailable = 分析は利用できません: ビジョンモデルがインストールされていません。
+fraud-no-report-data = レポートデータがありません

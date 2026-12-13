@@ -739,3 +739,17 @@ tasks-decision-unknown-error = Erro desconhecido
 tasks-decision-applied = Decisão aplicada com sucesso
 tasks-decision-failed = Falha ao aplicar a decisão
 tasks-decision-failed-retry = Não foi possível aplicar a decisão: {error}. Tente novamente.
+
+# #3362 — audit fixes
+mail-draft-conflict = Este rascunho mudou em outro lugar. Seu texto foi mantido; salve-o como cópia.
+mail-draft-saved = Rascunho salvo
+mail-draft-saved-copy = Rascunho salvo como cópia.
+mail-draft-offline = Não foi possível contactar o servidor. Seu texto foi mantido; tente novamente.
+mail-draft-not-saved = O rascunho não foi salvo ({error}). Seu texto foi mantido.
+calendar-attendees-error = Não foi possível carregar a lista de convidados.
+
+research-save-saved = Salvo na coleção
+research-save-failed = Falha ao salvar
+research-share-copied = Link de compartilhamento copiado
+research-share-failed = Falha ao compartilhar
+research-shared-title = Resultado da pesquisa

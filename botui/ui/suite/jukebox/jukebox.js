@@ -30,7 +30,8 @@
         pending: null,
         objectUrl: null,
         sequence: 0,
-        primed: false
+        primed: false,
+        token: 0
     };
 
     var audio = document.getElementById("jukeboxAudio");
@@ -182,17 +183,19 @@
         if (state.pending || state.queue.length >= BUFFER_TARGET) return;
         var payload = buildPayload();
         var requestedGenre = state.genre;
+        var token = state.token;
         state.pending = { title: payload.title, genre: requestedGenre, status: "queued", job_id: null };
         setStatus("COMPOSING " + GENRES[requestedGenre].label.toUpperCase(), "INSTRUMENTAL ENGINE IS RENDERING THE NEXT TRACK");
         renderQueue();
         try {
             var created = await apiFetch("/api/jukebox/generate", { method: "POST", body: JSON.stringify(payload) });
-            if (!state.pending || state.pending.genre !== requestedGenre) return;
+            if (!state.pending || state.pending.genre !== requestedGenre || token !== state.token) return;
             state.pending.job_id = created.job_id;
             state.pending.status = created.status || "queued";
             renderQueue();
         } catch (error) {
-            if (state.pending && state.pending.genre === requestedGenre) state.pending = null;
+            if (token !== state.token) return;
+            if (state.pending && state.pending.genre === requestedGenre && token === state.token) state.pending = null;
             showMessage(error.message || "ACE-Step could not start this track.");
             setStatus("ENGINE UNAVAILABLE", "CHECK ACE-STEP AND PRESS PLAY TO RETRY");
             renderQueue();
@@ -202,9 +205,10 @@
     async function pollPending() {
         var pending = state.pending;
         if (!pending || !pending.job_id) return;
+        var token = state.token;
         try {
             var result = await apiFetch("/api/jukebox/jobs/" + encodeURIComponent(pending.job_id));
-            if (state.pending !== pending) return;
+            if (state.pending !== pending || token !== state.token) return;
             pending.status = result.status;
             if (result.status === "failed") throw new Error(result.error || "Music generation failed");
             if (result.status !== "succeeded") { renderQueue(); return; }
@@ -217,23 +221,26 @@
             if (state.stationActive && !state.current) await playNext();
             else if (state.stationActive) generateNext();
         } catch (error) {
-            if (state.pending === pending) state.pending = null;
+            if (token !== state.token || state.pending !== pending) return;
+            state.pending = null;
             showMessage(error.message || "ACE-Step could not finish this track.");
             setStatus("TRACK FAILED", "PRESS PLAY TO TRY ANOTHER INSTRUMENTAL");
             renderQueue();
         }
     }
 
-    async function loadTrack(track) {
+    async function loadTrack(track, token) {
         state.current = track;
         setStatus(track.title.toUpperCase(), "LOADING GENERATED INSTRUMENTAL");
         renderQueue();
         var blob = await audioBlob(track.path);
+        if (token !== state.token) return false;
         if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
         state.objectUrl = URL.createObjectURL(blob);
         audio.src = state.objectUrl;
         audio.load();
         setStatus(track.title.toUpperCase(), "ACE-STEP INSTRUMENTAL • " + GENRES[track.genre].label.toUpperCase());
+        return true;
     }
 
     async function playNext() {
@@ -249,13 +256,22 @@
             await generateNext();
             return;
         }
+        var token = state.token;
         var track = state.queue.shift();
         try {
-            await loadTrack(track);
+            if (!await loadTrack(track, token)) return;
             generateNext();
             await audio.play();
+            if (token !== state.token) {
+                audio.pause();
+                return;
+            }
             showMessage("");
         } catch (error) {
+            if (token !== state.token) {
+                setControls();
+                return;
+            }
             if (error && error.name === "NotAllowedError") {
                 setStatus(track.title.toUpperCase(), "TRACK READY • PRESS PLAY TO BEGIN");
             } else {
@@ -284,6 +300,8 @@
     }
 
     function stopStation() {
+        state.token += 1;
+        state.pending = null;
         state.stationActive = false;
         audio.pause();
         if (audio.currentTime) audio.currentTime = 0;
@@ -305,6 +323,7 @@
     function chooseGenre(value) {
         if (!GENRES[value] || value === state.genre) { closeGenreMenu(); return; }
         var wasActive = state.stationActive;
+        state.token += 1;
         state.genre = value;
         saveGenre();
         state.queue = [];

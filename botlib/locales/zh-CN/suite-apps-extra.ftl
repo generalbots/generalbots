@@ -240,3 +240,9 @@ lists-state-empty-desc = 列表把联系人或公司归在一起，便于统一�
 lists-state-empty-action = 创建第一个列表
 minutes-state-empty-title = 没有安排的会议
 minutes-state-empty-desc = 安排会议后，记录、摘要和待办都会留在这里。
+
+tax-sped-generate = 生成
+tax-sped-awaiting-generation = 等待生成
+tax-sped-unavailable = SPED 生成和下载尚不可用
+vision-analysis-unavailable = 分析不可用：未安装视觉模型。
+fraud-no-report-data = 没有可用的报告数据

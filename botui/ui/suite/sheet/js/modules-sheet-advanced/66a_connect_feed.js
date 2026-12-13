@@ -185,6 +185,8 @@
       rowCount: table.rows.length,
       stepsApplied: result.applied,
       stale: false,
+      simulated: true,
+      provenance: "local-preview",
     };
     schedule.lastStatus = "success";
     schedule.lastError = "";

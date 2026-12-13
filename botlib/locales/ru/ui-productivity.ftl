@@ -739,3 +739,17 @@ tasks-decision-unknown-error = Неизвестная ошибка
 tasks-decision-applied = Решение применено
 tasks-decision-failed = Не удалось применить решение
 tasks-decision-failed-retry = Не удалось применить решение: {error}. Повторите попытку.
+
+# #3362 — audit fixes
+mail-draft-conflict = Этот черновик изменён в другом месте. Текст сохранён; сохраните его как копию.
+mail-draft-saved = Черновик сохранён
+mail-draft-saved-copy = Черновик сохранён как копия.
+mail-draft-offline = Не удалось связаться с сервером. Текст сохранён; повторите попытку.
+mail-draft-not-saved = Черновик не сохранён ({error}). Текст сохранён.
+calendar-attendees-error = Не удалось загрузить список гостей.
+
+research-save-saved = Сохранено в коллекцию
+research-save-failed = Не удалось сохранить
+research-share-copied = Ссылка скопирована
+research-share-failed = Не удалось поделиться
+research-shared-title = Результат исследования

@@ -4,6 +4,7 @@
   if (window.GBTimer) return;
 
   var STORAGE_KEY = "gb-timer-state-v1";
+  var NOTIFY_KEY = "gb-timer-notify-chat";
   var totalSeconds = 25 * 60;
   var remaining = totalSeconds;
   var running = false;
@@ -135,8 +136,24 @@
     return typeof window.sendMessage === "function" && !!document.getElementById("messageInput");
   }
 
+  function chatNotifyEnabled() {
+    try {
+      return localStorage.getItem(NOTIFY_KEY) === "true";
+    } catch (e) {
+      return false;
+    }
+  }
+
   function notifyBot(text) {
     var delivered = false;
+    if (!chatNotifyEnabled()) {
+      try {
+        window.dispatchEvent(new CustomEvent("gb-timer-complete", {
+          detail: { text: text, delivered: false, optIn: false },
+        }));
+      } catch (e4) { window.gbLogError ? gbLogError(e4, "notifyBot") : console.error("notifyBot", e4); }
+      return false;
+    }
     if (chatComposerReady()) {
       try {
         window.sendMessage(text);
@@ -277,6 +294,15 @@
     }
     var resetBtn = document.getElementById("timerReset");
     if (resetBtn) resetBtn.addEventListener("click", reset);
+    var notifyToggle = document.getElementById("timerNotifyChat");
+    if (notifyToggle) {
+      notifyToggle.checked = chatNotifyEnabled();
+      notifyToggle.addEventListener("change", function () {
+        try {
+          localStorage.setItem(NOTIFY_KEY, notifyToggle.checked ? "true" : "false");
+        } catch (e) { window.gbLogError ? gbLogError(e, "timerNotifyChat") : console.error("timerNotifyChat", e); }
+      });
+    }
     restoreState();
   }
 

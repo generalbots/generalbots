@@ -53,6 +53,7 @@ Object.assign(app, {
         try {
             const data = await this.api('/api/handoff/transcripts');
             const items = Array.isArray(data) ? data : (data.items || []);
+            this.state.transcripts = items;
             const tbody = document.getElementById('transcripts-body');
             if (!tbody) return;
             tbody.innerHTML = items.length ? items.map(t => `
@@ -64,11 +65,34 @@ Object.assign(app, {
                     <td>${this.fmtTime(t.duration_seconds)}</td>
                     <td>${t.messages || 0}</td>
                     <td>${this.esc(t.outcome || '')}</td>
-                    <td><button class="btn-sm" onclick="HandoffApp.showFeedback('Transcript view not available','error')">View</button></td>
+                    <td><button class="btn-sm" data-transcript-id="${this.esc(t.id)}" onclick="HandoffApp.viewTranscript('${this.esc(t.id)}')">View</button></td>
                 </tr>`).join('') : '<tr><td colspan="8" class="empty-state"><p>No transcripts yet</p></td></tr>';
         } catch (e) {
             const tbody = document.getElementById('transcripts-body');
             if (tbody) tbody.innerHTML = '<tr><td colspan="8" class="loading-row">Failed to load transcripts</td></tr>';
+        }
+    },
+
+    viewTranscript(id) {
+        const item = (this.state && this.state.transcripts || []).find(t => String(t.id) === String(id));
+        if (!item) {
+            this.showFeedback('Transcript not available for this account or it was removed.', 'error');
+            return;
+        }
+        const lines = [
+            (item.customer || '-') + ' · ' + (item.channel || '-'),
+            'Agent: ' + (item.agent || '-'),
+            'Started: ' + (item.created_at || '-'),
+            'Duration: ' + this.fmtTime(item.duration_seconds),
+            'Messages: ' + (item.messages || 0),
+            'Outcome: ' + (item.outcome || '-'),
+            '',
+            'Message bodies are not retained for this transcript under the current retention policy.'
+        ];
+        if (window.GBModal && typeof window.GBModal.alert === 'function') {
+            window.GBModal.alert(lines.join('\n'), 'Transcript');
+        } else {
+            window.alert(lines.join('\n'));
         }
     },
 

@@ -225,3 +225,13 @@ meet-msg-mod-remove = 삭제
 meet-msg-mod-remove-confirm = 모든 사람에게서 삭제할까요?
 meet-msg-mod-removed-ok = 메시지가 삭제되었습니다
 meet-error-mod-refused = 방 소유자 또는 관리자만 다른 사람의 메시지를 삭제할 수 있습니다
+
+# #3362 — audit fixes
+meet-msg-mod-op-mute = 멤버 음소거 또는 정지
+meet-msg-mod-op-slow = 모두에게 느린 모드
+meet-msg-mod-op-bot = 봇 또는 앱 멤버 추가
+meet-msg-mod-op-audit = 역할 및 멤버십 감사 기록
+meet-msg-mod-op-retention = 메시지 보존 기간 설정
+meet-msg-mod-op-hold = 법적 보존 설정
+meet-msg-mod-op-purge = 룸 기록 삭제
+meet-msg-mod-op-export = 룸 내보내기

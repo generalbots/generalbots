@@ -11,6 +11,12 @@ var VDI = window.VDI = window.VDI || {};
         return d.innerHTML;
     }
 
+    function t(key, fallback, params) {
+        return typeof window.gbT === "function"
+            ? window.gbT(key, fallback, params || {})
+            : fallback;
+    }
+
     function toast(msg, type) {
         var container = document.getElementById("toast-container");
         if (!container) return;
@@ -55,15 +61,40 @@ var VDI = window.VDI = window.VDI || {};
         }
     }
 
+    function renderConnectionsError(detail) {
+        var grid = document.getElementById("connections-grid");
+        if (!grid) return;
+        var message = detail === 401 || detail === 403
+            ? t("vdi-connections-denied", "You do not have access to these connections.")
+            : t("vdi-connections-error", "Could not load connections ({status}).", { status: detail || 0 });
+        grid.innerHTML =
+            '<div class="vdi-empty-state" role="alert">' +
+            '<div class="empty-icon">&#9888;</div>' +
+            "<h3>" + esc(message) + "</h3>" +
+            '<button type="button" class="btn btn-primary btn-xs" id="vdi-connections-retry">' +
+            esc(t("vdi-connections-retry", "Retry")) + "</button>" +
+            "</div>";
+        var retry = document.getElementById("vdi-connections-retry");
+        if (retry) retry.addEventListener("click", function () { loadConnections(); });
+    }
+
     async function loadConnections() {
+        var grid = document.getElementById("connections-grid");
+        if (grid) grid.setAttribute("aria-busy", "true");
         try {
             var resp = await fetch("/api/desktop/connections");
-            if (!resp.ok) return;
+            if (!resp.ok) {
+                renderConnectionsError(resp.status);
+                return;
+            }
             var body = await resp.json();
             CONNECTIONS = (body && body.data) || [];
             renderConnections();
         } catch (e) {
             console.error("Failed to load connections:", e);
+            renderConnectionsError(0);
+        } finally {
+            if (grid) grid.setAttribute("aria-busy", "false");
         }
     }
 

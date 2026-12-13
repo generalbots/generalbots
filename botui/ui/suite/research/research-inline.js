@@ -274,26 +274,38 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
             return ac ? ac.innerText.trim() : "";
         }
 
+        function currentSourcesText() {
+            const list = document.getElementById("sources-list");
+            return list ? list.innerText.trim() : "";
+        }
+
         function saveCurrentResult(btn) {
             const ans = currentAnswerText(btn);
             fetch("/api/ui/research/collections/save", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ title: "Research result", content: ans, url: "" }),
+                body: JSON.stringify({ title: researchT("research-shared-title", "Research result"), content: ans, url: "" }),
             })
                 .then(function (r) { return r.json(); })
                 .then(function (d) {
-                    researchToast(d && d.ok ? "Saved to collection" : "Save failed");
+                    researchToast(d && d.ok
+                        ? researchT("research-save-saved", "Saved to collection")
+                        : researchT("research-save-failed", "Save failed"));
                 })
-                .catch(function () { researchToast("Save failed"); });
+                .catch(function () { researchToast(researchT("research-save-failed", "Save failed")); });
         }
 
         function shareCurrentResult(btn) {
             const ans = currentAnswerText(btn);
+            const payload = {
+                title: searchInput.value.trim() || researchT("research-shared-title", "Research result"),
+                content: JSON.stringify({ answer: ans, sources: currentSourcesText() }),
+                url: location.href,
+            };
             fetch("/api/ui/research/share", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ title: "Research result", content: ans, url: "" }),
+                body: JSON.stringify(payload),
             })
                 .then(function (r) { return r.json(); })
                 .then(function (d) {
@@ -301,12 +313,66 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
                         if (navigator.clipboard) {
                             navigator.clipboard.writeText(location.origin + d.share_url);
                         }
-                        researchToast("Share link copied");
+                        researchToast(researchT("research-share-copied", "Share link copied"));
                     } else {
-                        researchToast("Share failed");
+                        researchToast(researchT("research-share-failed", "Share failed"));
                     }
                 })
-                .catch(function () { researchToast("Share failed"); });
+                .catch(function () { researchToast(researchT("research-share-failed", "Share failed")); });
+        }
+
+        function renderSharedResult(title, answer, sources) {
+            resultsContainer.innerHTML = "";
+            const card = document.createElement("div");
+            card.className = "result-card";
+            const answerWrap = document.createElement("div");
+            answerWrap.className = "result-answer";
+            const heading = document.createElement("h3");
+            heading.textContent = title;
+            const content = document.createElement("div");
+            content.className = "answer-content";
+            content.textContent = answer;
+            answerWrap.appendChild(heading);
+            answerWrap.appendChild(content);
+            card.appendChild(answerWrap);
+            resultsContainer.appendChild(card);
+
+            suggestionsPanel.classList.add("hidden");
+            if (sources) {
+                const sourcesList = document.getElementById("sources-list");
+                if (sourcesList) sourcesList.textContent = sources;
+                if (sourcesPanel) sourcesPanel.classList.remove("hidden");
+            }
+        }
+
+        function openSharedResult(shareId) {
+            fetch("/api/ui/research/share/" + encodeURIComponent(shareId), {
+                credentials: "same-origin",
+            })
+                .then(function (r) { return r.ok ? r.json() : null; })
+                .then(function (d) {
+                    if (!d || !d.ok) {
+                        researchToast(researchT("research-share-failed", "Share failed"));
+                        return;
+                    }
+                    let answer = d.content || "";
+                    let sources = "";
+                    try {
+                        const parsed = JSON.parse(answer);
+                        if (parsed && typeof parsed === "object") {
+                            answer = parsed.answer || "";
+                            sources = parsed.sources || "";
+                        }
+                    } catch (_error) {
+                        // Older shares stored the answer as plain text.
+                    }
+                    renderSharedResult(
+                        d.title || researchT("research-shared-title", "Research result"),
+                        answer,
+                        sources,
+                    );
+                })
+                .catch(function () { researchToast(researchT("research-share-failed", "Share failed")); });
         }
 
         document.addEventListener("click", function (e) {
@@ -345,6 +411,9 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
                 document.getElementById("research-form").requestSubmit();
             }
         });
+
+        const shareParam = new URLSearchParams(location.search).get("share");
+        if (shareParam) openSharedResult(shareParam);
 
         window.toggleResearchSidebar = function () {
             sidebar.classList.toggle("open");

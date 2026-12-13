@@ -73,4 +73,25 @@
     color: var(--text-tertiary);
     padding: 60px 0;
 }
+.gb-notes .notes-save-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    padding: 8px 12px;
+    border-radius: var(--id-radius-sm);
+    background: color-mix(in srgb, var(--error) 10%, transparent);
+    color: var(--error);
+    font-size: var(--text-2xs);
+}
+.gb-notes .notes-save-status[hidden] { display: none; }
+.gb-notes .note-retry {
+    border: 1px solid currentColor;
+    border-radius: var(--id-radius-pill);
+    background: transparent;
+    color: inherit;
+    font-size: var(--text-2xs);
+    padding: 2px 10px;
+    cursor: pointer;
+}
 

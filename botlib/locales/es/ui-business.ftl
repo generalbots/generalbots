@@ -380,3 +380,7 @@ billing-gl-empty-title = Todavía no hay cuentas contables
 billing-gl-empty-desc = Todo asiento necesita una cuenta. Créalas para obtener el balance y los estados.
 billing-procurement-empty-title = Todavía no hay órdenes de compra
 billing-procurement-empty-desc = Las órdenes de compra enviadas a proveedores se siguen aquí hasta su recepción.
+
+billing-invoice-required = Selecciona una cuenta y añade al menos una línea.
+billing-invoice-saving = Guardando factura...
+billing-invoice-save-failed = No se pudo guardar la factura

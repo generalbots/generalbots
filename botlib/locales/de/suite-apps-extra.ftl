@@ -240,3 +240,9 @@ lists-state-empty-desc = Eine Liste gruppiert Kontakte oder Unternehmen, um sie 
 lists-state-empty-action = Erste Liste erstellen
 minutes-state-empty-title = Keine Besprechungen geplant
 minutes-state-empty-desc = Planen Sie eine Besprechung; Transkript, Zusammenfassung und Aufgaben landen hier.
+
+tax-sped-generate = Erzeugen
+tax-sped-awaiting-generation = Wartet auf Erzeugung
+tax-sped-unavailable = SPED-Erzeugung und -Download sind noch nicht verfügbar
+vision-analysis-unavailable = Analyse nicht verfügbar: Es ist kein Vision-Modell installiert.
+fraud-no-report-data = Keine Berichtsdaten verfügbar

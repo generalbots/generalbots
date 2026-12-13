@@ -174,3 +174,10 @@ billing-period-year = 年
 billing-export = エクスポート
 billing-col-number = 番号
 billing-col-due = 期限日
+
+# #3362 — audit fixes
+vdi-connections-denied = これらの接続へのアクセス権がありません。
+vdi-connections-error = 接続を読み込めませんでした（{status}）。
+vdi-connections-retry = 再試行
+player-remove-failed = 項目を削除できませんでした: {error}
+player-reorder-failed = 新しい順序を保存できませんでした: {error}

@@ -52,9 +52,29 @@ window.GBCalc = window.GBCalc || {};
     },
   };
 
+  function userScope() {
+    try {
+      if (window.GBAuthGuard && typeof window.GBAuthGuard.getUser === "function") {
+        var u = window.GBAuthGuard.getUser();
+        if (u && u.id) return String(u.id);
+      }
+      var raw = localStorage.getItem("gb-user-data");
+      if (raw) {
+        var data = JSON.parse(raw);
+        var id = data && (data.id || data.sub || data.user_id);
+        if (id) return String(id);
+      }
+    } catch (e) {   }
+    return "anonymous";
+  }
+
+  function storageKey(name) {
+    return STORAGE_KEYS[name] + ":" + userScope();
+  }
+
   app.readStore = function (key, fallback) {
     try {
-      var raw = localStorage.getItem(STORAGE_KEYS[key]);
+      var raw = localStorage.getItem(storageKey(key));
       return raw === null ? fallback : JSON.parse(raw);
     } catch (e) {
       return fallback;
@@ -63,7 +83,7 @@ window.GBCalc = window.GBCalc || {};
 
   app.writeStore = function (key, value) {
     try {
-      localStorage.setItem(STORAGE_KEYS[key], JSON.stringify(value));
+      localStorage.setItem(storageKey(key), JSON.stringify(value));
     } catch (e) { window.gbLogError ? gbLogError(e, "writeStore") : console.error("writeStore", e); }
   };
 

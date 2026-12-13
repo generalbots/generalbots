@@ -29,6 +29,7 @@ pub const ROUTE_RESEARCH_SOURCE_COUNTS: &str = "/api/ui/research/source-counts";
 pub const ROUTE_RESEARCH_SOURCES: &str = "/api/ui/research/sources";
 pub const ROUTE_RESEARCH_COLLECTIONS_SAVE: &str = "/api/ui/research/collections/save";
 pub const ROUTE_RESEARCH_SHARE: &str = "/api/ui/research/share";
+pub const ROUTE_RESEARCH_SHARE_BY_ID: &str = "/api/ui/research/share/{id}";
 
 pub trait ResearchState: Send + Sync + std::fmt::Debug + 'static {
     fn db_pool(&self) -> &DbPool;
@@ -126,6 +127,8 @@ mod bot_scope_clause;
 mod handle_search;
 mod handle_prompts;
 mod handle_export_citations;
+mod share;
+pub use share::*;
 
 pub use configure_research_routes::*;
 pub use bot_scope_clause::*;

@@ -1546,3 +1546,9 @@ memory-load-more = Загрузить ещё
 canvas-share-manual = Скопируйте эту ссылку, чтобы поделиться
 pos-tax = Налог
 pos-tax-with-rate = Налог ({rate}%)
+timeclock-employee-choose = Выберите сотрудника…
+timeclock-employees-failed = Не удалось загрузить сотрудников. Введите ID сотрудника.
+timeclock-request-failed = Не удалось отправить запрос: {error}
+
+# #3362 — audit fixes
+plan-status-sync-failed = Синхронизация не удалась — сохранено только на этом устройстве

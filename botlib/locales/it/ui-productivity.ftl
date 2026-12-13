@@ -739,3 +739,17 @@ tasks-decision-unknown-error = Errore sconosciuto
 tasks-decision-applied = Decisione applicata
 tasks-decision-failed = Impossibile applicare la decisione
 tasks-decision-failed-retry = Impossibile applicare la decisione: {error}. Riprova.
+
+# #3362 — audit fixes
+mail-draft-conflict = Questa bozza è cambiata altrove. Il testo è conservato; salvalo come copia.
+mail-draft-saved = Bozza salvata
+mail-draft-saved-copy = Bozza salvata come copia.
+mail-draft-offline = Impossibile raggiungere il server. Il testo è conservato; riprova.
+mail-draft-not-saved = La bozza non è stata salvata ({error}). Il testo è conservato.
+calendar-attendees-error = Impossibile caricare l'elenco degli invitati.
+
+research-save-saved = Salvato nella raccolta
+research-save-failed = Salvataggio non riuscito
+research-share-copied = Link di condivisione copiato
+research-share-failed = Condivisione non riuscita
+research-shared-title = Risultato di ricerca

@@ -174,3 +174,10 @@ billing-period-year = 년
 billing-export = 내보내기
 billing-col-number = 번호
 billing-col-due = 만기일
+
+# #3362 — audit fixes
+vdi-connections-denied = 이 연결에 접근할 권한이 없습니다.
+vdi-connections-error = 연결을 불러오지 못했습니다({status}).
+vdi-connections-retry = 다시 시도
+player-remove-failed = 항목을 삭제하지 못했습니다: {error}
+player-reorder-failed = 새 순서를 저장하지 못했습니다: {error}

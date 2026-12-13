@@ -170,7 +170,13 @@ function saT(key, fallback, params) {
     for (var k in cfg) if (Object.prototype.hasOwnProperty.call(cfg, k)) copy[k] = cfg[k];
     if (all) {
       state.defaultTransition = copy;
-      state.slides = {};
+      // Applying a transition to every slide must not discard the per-slide
+      // effects (and their playback order); clear only the explicit overrides
+      // so every slide inherits the new default again.
+      Object.keys(state.slides).forEach(function (key) {
+        var slide = state.slides[key];
+        if (slide && typeof slide === "object") delete slide.transition;
+      });
     } else {
       slideData(idx, true).transition = copy;
     }

@@ -1,0 +1,10 @@
+timer-notify-chat = 타이머가 끝나면 Chat에서 알림
+notes-save-failed = 일부 노트 편집이 저장되지 않았습니다.
+store-action-failed = 스토어에서 이 앱을 업데이트하지 못했습니다. 다시 시도하세요.
+photo-editor-mime-mismatch = 파일 내용({ $actual })이 확장자({ $expected })와 일치하지 않습니다.
+photo-editor-save-unsupported = 이 브라우저는 { $extension } 파일을 저장할 수 없습니다. .png 이름으로 다른 이름으로 저장하세요.
+migration-job-missing = 이 마이그레이션 작업은 서버에 더 이상 없습니다. 데이터가 삭제되었을 수 있습니다. 다른 작업을 선택하세요.
+workspace-media-alt = 미디어
+sheet-connect-refresh-unavailable = 인증된 커넥터 새로 고침은 이 로컬 미리보기에서 사용할 수 없습니다.
+sheet-connect-snapshot-simulated = 시뮬레이션됨
+photo-editor-save-failed = 저장 실패: 캔버스가 이미지를 생성하지 못했습니다.

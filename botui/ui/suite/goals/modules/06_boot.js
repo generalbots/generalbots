@@ -44,25 +44,68 @@
   window.clearGoalRunFilter = clearGoalRunFilter;
   window.loadGoalsStats = loadGoalsStats;
 
+  function goalsT(key, fallback) {
+    return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
+  }
+
+  function statsStatus(message, retry) {
+    var region = document.getElementById("goals-stats-status");
+    if (!region) return;
+    region.textContent = message || "";
+    if (!retry) return;
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "goals-alerts-btn";
+    button.textContent = goalsT("action-retry", "Retry");
+    button.addEventListener("click", loadGoalsStats);
+    region.appendChild(document.createTextNode(" "));
+    region.appendChild(button);
+  }
+
+  function resetGoalsStats() {
+    ["total-objectives", "total-krs", "avg-progress", "at-risk-count"].forEach(function (id) {
+      var node = document.getElementById(id);
+      if (node) node.textContent = "--";
+    });
+  }
+
+  function usable(value) {
+    return typeof value === "number" && isFinite(value);
+  }
+
   function loadGoalsStats() {
+    resetGoalsStats();
+    statsStatus("", false);
     fetch("/api/goals/dashboard")
-      .then(function (r) { return r.json(); })
+      .then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      })
       .then(function (data) {
-        if (!data) return;
+        // #3362 — an error body is not a metric. Only render a complete,
+        // numeric dashboard; anything else goes to the status region.
+        if (!data || typeof data !== "object" || data.error ||
+            !usable(data.total_objectives) || !usable(data.total_key_results) ||
+            !usable(data.average_progress) || !usable(data.at_risk_objectives)) {
+          throw new Error("invalid dashboard payload");
+        }
         var totalObj = document.getElementById("total-objectives");
         var totalKrs = document.getElementById("total-krs");
         var avg = document.getElementById("avg-progress");
         var atRisk = document.getElementById("at-risk-count");
-        if (totalObj) totalObj.textContent = String(data.total_objectives != null ? data.total_objectives : "--");
-        if (totalKrs) totalKrs.textContent = String(data.total_key_results != null ? data.total_key_results : "--");
-        if (avg) avg.textContent = (data.average_progress != null ? Math.round(data.average_progress) : "--") + "%";
-        if (atRisk) atRisk.textContent = String(data.at_risk_objectives != null ? data.at_risk_objectives : "--");
-        if (typeof updateProgressRing === "function" && data.average_progress != null) {
+        if (totalObj) totalObj.textContent = String(data.total_objectives);
+        if (totalKrs) totalKrs.textContent = String(data.total_key_results);
+        if (avg) avg.textContent = Math.round(data.average_progress) + "%";
+        if (atRisk) atRisk.textContent = String(data.at_risk_objectives);
+        if (typeof updateProgressRing === "function") {
           updateProgressRing(Math.round(data.average_progress));
         }
+        statsStatus("", false);
       })
       .catch(function (err) {
         console.error("goals stats load failed", err);
+        resetGoalsStats();
+        statsStatus(goalsT("goals-stats-error", "Could not load the goal metrics."), true);
       });
   }
 

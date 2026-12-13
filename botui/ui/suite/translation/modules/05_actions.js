@@ -78,6 +78,7 @@
 
   function openDraft(id) {
     setBusy(true);
+    if (A.dirty && typeof A.dirty.resetFor === "function") A.dirty.resetFor(id);
     return api
       .getDraft(id)
       .then(function (data) {
@@ -123,6 +124,7 @@
       .createDraft(body)
       .then(function (data) {
         A.state.draft = data.draft;
+        if (A.dirty && typeof A.dirty.resetFor === "function") A.dirty.resetFor(data.draft.id);
         render.draftMeta(data.draft);
         render.segments(data.draft);
         A.setStatus(A.t("translation-notice-started"), "busy");
@@ -205,6 +207,7 @@
     api
       .editSegment(segmentId, target)
       .then(function (data) {
+        if (A.dirty && typeof A.dirty.clear === "function") A.dirty.clear(segmentId);
         A.state.draft = data.draft;
         render.draftMeta(data.draft);
         render.segments(data.draft);

@@ -225,6 +225,7 @@ tr:hover td { background: var(--bg-tertiary); }
 .sped-card h4 { font-size: var(--id-text-md); font-weight: 600; }
 .sped-card .status { color: var(--text-secondary); font-size: var(--id-text-xs); }
 .sped-card .actions { display: flex; gap: 8px; margin-top: 8px; }
+.sped-note { color: var(--text-secondary); font-size: var(--id-text-xs); margin-top: 12px; }
 .loading {
   display: flex;
   align-items: center;

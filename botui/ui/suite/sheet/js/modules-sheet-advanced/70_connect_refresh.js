@@ -94,6 +94,12 @@
     }
     var head = U.el("div", "ss-connect-snapshot-head");
     head.appendChild(U.el("span", "", shortTime(target.snapshot.createdAt)));
+    if (target.snapshot.simulated !== false) {
+      var simulated = U.el("span", "ss-connect-badge ss-connect-stale",
+        t("sheet-connect-snapshot-simulated", "SIMULATED"));
+      simulated.setAttribute("data-i18n", "sheet-connect-snapshot-simulated");
+      head.appendChild(simulated);
+    }
     if (target.offline) {
       var stale = U.el("span", "ss-connect-badge ss-connect-stale", t("sheet-connect-stale", "STALE"));
       stale.setAttribute("data-i18n", "sheet-connect-stale");
@@ -141,8 +147,13 @@
   function render(container, ctx) {
     var target = ctx.state();
     renderScheduleForm(container, ctx, target);
+    container.appendChild(U.note("sheet-connect-refresh-unavailable",
+      "Authenticated connector refresh is not available in this local preview."));
     var actions = U.el("div", "ss-connect-actions");
-    actions.appendChild(U.button("sheet-connect-refresh-now", "Refresh now", function () { refresh(ctx); }));
+    var refreshButton = U.button("sheet-connect-refresh-now", "Refresh now", function () { refresh(ctx); });
+    refreshButton.disabled = true;
+    refreshButton.setAttribute("aria-disabled", "true");
+    actions.appendChild(refreshButton);
     container.appendChild(actions);
     renderStatus(container, target);
     renderSnapshot(container, ctx, target);

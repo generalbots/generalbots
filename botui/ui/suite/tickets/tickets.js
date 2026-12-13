@@ -14,7 +14,14 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
         const __target = __dl.ticket_id;
         let __tries = 0;
         const __try = function () {
-            if (window.selectTicket) { window.selectTicket(__target); }
+            const target = Array.prototype.find.call(
+                document.querySelectorAll('.ticket-item'),
+                function (item) { return item.dataset.id === __target; }
+            );
+            if (window.selectTicket && target) {
+                window.selectTicket(__target);
+                return;
+            }
             if (__tries++ < 15) { setTimeout(__try, 500); }
         };
         setTimeout(__try, 400);

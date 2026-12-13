@@ -739,3 +739,17 @@ tasks-decision-unknown-error = Unknown error
 tasks-decision-applied = Decision applied successfully
 tasks-decision-failed = Failed to apply decision
 tasks-decision-failed-retry = Decision could not be applied: {error}. Please try again.
+
+# #3362 — audit fixes
+mail-draft-conflict = This draft changed elsewhere. Your text is kept; save it as a copy.
+mail-draft-saved = Draft saved
+mail-draft-saved-copy = Draft saved as a copy.
+mail-draft-offline = Could not reach the server. Your text is kept; try again.
+mail-draft-not-saved = The draft was not saved ({error}). Your text is kept.
+calendar-attendees-error = Could not load the guest list.
+
+research-save-saved = Saved to collection
+research-save-failed = Save failed
+research-share-copied = Share link copied
+research-share-failed = Share failed
+research-shared-title = Research result

@@ -1543,3 +1543,9 @@ memory-load-more = 加载更多
 canvas-share-manual = 复制此链接以分享
 pos-tax = 税
 pos-tax-with-rate = 税（{rate}%）
+timeclock-employee-choose = 选择员工…
+timeclock-employees-failed = 无法加载员工。请输入员工 ID。
+timeclock-request-failed = 无法发送请求：{error}
+
+# #3362 — audit fixes
+plan-status-sync-failed = 同步失败 — 仅保存在此设备

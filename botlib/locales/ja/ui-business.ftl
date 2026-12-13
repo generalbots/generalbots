@@ -373,3 +373,7 @@ billing-gl-empty-title = まだ勘定科目がありません
 billing-gl-empty-desc = すべての仕訳には勘定科目が必要です。登録すると残高試算表と財務諸表を作成できます。
 billing-procurement-empty-title = まだ発注がありません
 billing-procurement-empty-desc = 仕入先への発注は、入荷するまでここで追跡されます。
+
+billing-invoice-required = アカウントを選択し、明細を1つ以上追加してください。
+billing-invoice-saving = 請求書を保存しています...
+billing-invoice-save-failed = 請求書を保存できませんでした

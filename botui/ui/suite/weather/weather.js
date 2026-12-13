@@ -201,7 +201,7 @@
   let discoverGeneration = 0;
 
   function search(city) {
-    discoverGeneration++;
+    const generation = ++discoverGeneration;
     const current = document.getElementById("weatherCurrent");
     const forecast = document.getElementById("weatherForecast");
     if (!current) return;
@@ -220,11 +220,13 @@
           });
       })
       .then(function (data) {
+        if (generation !== discoverGeneration) return;
         writeCache(data);
         writeCity(safeStr(city));
         render(data);
       })
       .catch(function (error) {
+        if (generation !== discoverGeneration) return;
         debugLog("forecast search failed for " + city, error);
         renderStale(city, function () { search(city); });
       });
@@ -282,7 +284,7 @@
   }
 
   function searchByCoords(lat, lon) {
-    discoverGeneration++;
+    const generation = ++discoverGeneration;
     const current = document.getElementById("weatherCurrent");
     const forecast = document.getElementById("weatherForecast");
     if (!current) return;
@@ -291,10 +293,12 @@
     fetchForecastProxy({ lat: lat, lon: lon })
       .catch(function () { return fetchForecast(lat, lon, "My location"); })
       .then(function (data) {
+        if (generation !== discoverGeneration) return;
         writeCache(data);
         render(data);
       })
       .catch(function (error) {
+        if (generation !== discoverGeneration) return;
         debugLog("coordinate forecast failed", error);
         renderStale("", function () { searchByCoords(lat, lon); });
       });

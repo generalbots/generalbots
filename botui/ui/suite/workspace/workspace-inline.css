@@ -333,6 +333,19 @@
         pointer-events: none;
     }
 
+    .block img,
+    .block video {
+        display: block;
+        max-width: 100%;
+        height: auto;
+        border-radius: var(--id-radius-sm, 6px);
+    }
+
+    .block.block-media a {
+        color: var(--id-accent-text, var(--text-primary));
+        overflow-wrap: anywhere;
+    }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

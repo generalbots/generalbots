@@ -931,3 +931,7 @@ sheet-recalc-warning-cycle = { $count } di queste sono in un ciclo di riferiment
 sheet-recalc-warning-dismiss = Chiudi
 slides-deck-no-deck = Apri o crea una presentazione prima di rifinire una diapositiva.
 slides-deck-prompt-refused = La rifinitura è stata rifiutata. Prova un'istruzione diversa.
+
+# #3362 — audit fixes
+project-load-failed = Impossibile caricare il progetto selezionato.
+project-not-loaded = Attendi il caricamento del progetto, poi riprova.

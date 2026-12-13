@@ -373,3 +373,7 @@ billing-gl-empty-title = Aucun compte comptable
 billing-gl-empty-desc = Chaque écriture a besoin d'un compte. Ajoutez-les pour produire la balance et les états.
 billing-procurement-empty-title = Aucun bon de commande
 billing-procurement-empty-desc = Les bons de commande passés auprès des fournisseurs sont suivis ici jusqu'à réception.
+
+billing-invoice-required = Sélectionnez un compte et ajoutez au moins une ligne.
+billing-invoice-saving = Enregistrement de la facture...
+billing-invoice-save-failed = Impossible d'enregistrer la facture
