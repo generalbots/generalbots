@@ -36,3 +36,4 @@ browser-chat-error-q = この埋め込みエラーと次にできることを、
 browser-navigation = ブラウザのナビゲーション
 browser-page-frame = 埋め込みページ
 browser-close-tab = タブを閉じる
+browser-stop = 読み込みを停止

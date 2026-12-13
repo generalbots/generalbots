@@ -36,3 +36,4 @@ browser-chat-error-q = 解释此嵌入错误以及接下来可以做什么，不
 browser-navigation = 浏览器导航
 browser-page-frame = 嵌入的页面
 browser-close-tab = 关闭标签页
+browser-stop = 停止加载

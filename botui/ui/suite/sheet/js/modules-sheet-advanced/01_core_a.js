@@ -383,11 +383,20 @@
   }
 
   function ensureFillPreview() {
-    if (document.getElementById("ss-fill-preview")) return;
-    const p = document.createElement("div");
-    p.id = "ss-fill-preview";
-    p.style.cssText = "position:absolute;border:2px dashed var(--id-accent);pointer-events:none;z-index:13;display:none;";
-    if (grid && grid.bodyInner) grid.bodyInner.appendChild(p);
+    if (!document.getElementById("ss-fill-preview")) {
+      const p = document.createElement("div");
+      p.id = "ss-fill-preview";
+      p.style.cssText = "position:absolute;border:2px dashed var(--id-accent);pointer-events:none;z-index:13;display:none;";
+      if (grid && grid.bodyInner) grid.bodyInner.appendChild(p);
+    }
+    if (!fillTooltip || !fillTooltip.isConnected) {
+      fillTooltip = document.createElement("div");
+      fillTooltip.id = "ss-fill-tooltip";
+      fillTooltip.setAttribute("role", "status");
+      fillTooltip.setAttribute("aria-live", "polite");
+      fillTooltip.style.cssText = "position:absolute;pointer-events:none;z-index:15;display:none;padding:2px 6px;border-radius: var(--id-radius-sm);background:var(--id-ink);color:var(--id-paper);font-size:var(--text-2xs);white-space:nowrap;";
+      if (grid && grid.bodyInner) grid.bodyInner.appendChild(fillTooltip);
+    }
   }
 
   function bindGridEvents() {

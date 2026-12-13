@@ -89,6 +89,7 @@
 }
 .gb-appr-mono { font-family: var(--id-font-mono); font-size: var(--text-2xs); opacity: 0.8; }
 .gb-appr-actions-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.gb-appr-impact { margin: 6px 0 0; color: var(--id-muted); font-size: var(--text-2xs); line-height: 1.5; }
 .gb-appr-delegate {
   margin-top: 12px;
   padding-top: 12px;

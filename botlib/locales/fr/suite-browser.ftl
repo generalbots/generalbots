@@ -36,3 +36,4 @@ browser-chat-error-q = Expliquez cette erreur d’intégration et la suite à do
 browser-navigation = Navigation du navigateur
 browser-page-frame = Page intégrée
 browser-close-tab = Fermer l’onglet
+browser-stop = Arrêter le chargement

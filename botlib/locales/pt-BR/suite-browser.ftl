@@ -36,3 +36,4 @@ browser-chat-error-q = Explique este erro de incorporação e o que fazer em seg
 browser-navigation = Navegação do navegador
 browser-page-frame = Página incorporada
 browser-close-tab = Fechar aba
+browser-stop = Parar carregamento

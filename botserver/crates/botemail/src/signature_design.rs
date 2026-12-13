@@ -25,6 +25,26 @@ pub const MAX_ALT_CHARS: usize = 200;
 /// Longest guided-design text line.
 pub const MAX_LINE_CHARS: usize = 160;
 
+fn trimmed(value: Option<&Value>, limit: usize) -> Result<String, DesignError> {
+    let text = match value {
+        Some(Value::String(text)) => text.trim().to_string(),
+        Some(Value::Null) | None => String::new(),
+        _ => return reject("signature-design-invalid"),
+    };
+    if text.chars().count() > limit {
+        return reject("signature-design-too-long");
+    }
+    Ok(text)
+}
+
+fn safe_link(href: &str) -> bool {
+    let lower = href.trim().to_ascii_lowercase();
+    lower.starts_with("https://")
+        || lower.starts_with("http://")
+        || lower.starts_with("mailto:")
+        || lower.starts_with("tel:")
+}
+
 pub fn sanitize_design(input: &Value) -> Result<Value, DesignError> {
     let object = match input {
         Value::Object(map) => map,

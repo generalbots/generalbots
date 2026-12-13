@@ -302,8 +302,7 @@ impl BasicCompiler {
 }
 
 /// Table name declared by a `BEGIN TABLE <name>` or `TABLE <name>` header.
-fn table_header_name(line: &str) -> Option<&str> {
-    let upper = line.to_uppercase();
+fn table_header_name(line: &str) -> Option<&str> {    let upper = line.to_uppercase();
     let prefix_len = if upper.starts_with("BEGIN TABLE ") {
         "BEGIN TABLE ".len()
     } else if upper.starts_with("TABLE ") {

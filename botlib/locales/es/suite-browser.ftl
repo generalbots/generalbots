@@ -36,3 +36,4 @@ browser-chat-error-q = Explica este error de inserción y qué hacer después, s
 browser-navigation = Navegación del navegador
 browser-page-frame = Página insertada
 browser-close-tab = Cerrar pestaña
+browser-stop = Detener carga

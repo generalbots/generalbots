@@ -179,11 +179,17 @@
     if (window.__BOT_IS_PUBLIC__ === true) return Promise.resolve(true);
     if (!force && permissionState !== null) return Promise.resolve(permissionState);
     if (!force && permissionPromise) return permissionPromise;
-    permissionPromise = window.fetch("/api/rbac/my-permissions", {
-      method: "GET",
-      credentials: "same-origin",
-      cache: "no-store",
-      headers: authHeaders()
+    var ready = window.GBSession && window.GBSession.ready &&
+      typeof window.GBSession.ready.then === "function"
+      ? window.GBSession.ready.catch(function () { return null; })
+      : Promise.resolve(null);
+    permissionPromise = ready.then(function () {
+      return window.fetch("/api/rbac/my-permissions", {
+        method: "GET",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: authHeaders()
+      });
     })
       .then(function (response) {
         if (!response.ok) return false;
@@ -277,6 +283,14 @@
   window.gbSendRecordEmail = function (button) {
     return compose(fromElement(button) || {});
   };
+
+  // The RBAC probe can race the first `/api/auth` call. A late session answer
+  // clears the cached denial and re-evaluates once.
+  window.addEventListener("gb:session:ready", function () {
+    if (permissionState === true) return;
+    permissionState = null;
+    canSend(true);
+  });
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", function () {

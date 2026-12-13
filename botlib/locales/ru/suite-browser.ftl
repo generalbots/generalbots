@@ -36,3 +36,4 @@ browser-chat-error-q = Объясни эту ошибку встраивания
 browser-navigation = Навигация браузера
 browser-page-frame = Встроенная страница
 browser-close-tab = Закрыть вкладку
+browser-stop = Остановить загрузку

@@ -36,3 +36,4 @@ browser-chat-error-q = Spiega questo errore di incorporamento e cosa fare dopo, 
 browser-navigation = Navigazione del browser
 browser-page-frame = Pagina incorporata
 browser-close-tab = Chiudi scheda
+browser-stop = Interrompi caricamento

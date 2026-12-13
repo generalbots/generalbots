@@ -359,25 +359,3 @@ pub fn sanitize_svg(source: &str) -> Result<SanitisedVector, DesignError> {
         text: vector_text(source),
     })
 }
-
-fn trimmed(value: Option<&Value>, limit: usize) -> Result<String, DesignError> {
-    let text = match value {
-        Some(Value::String(text)) => text.trim().to_string(),
-        Some(Value::Null) | None => String::new(),
-        _ => return reject("signature-design-invalid"),
-    };
-    if text.chars().count() > limit {
-        return reject("signature-design-too-long");
-    }
-    Ok(text)
-}
-
-fn safe_link(href: &str) -> bool {
-    let lower = href.trim().to_ascii_lowercase();
-    lower.starts_with("https://")
-        || lower.starts_with("http://")
-        || lower.starts_with("mailto:")
-        || lower.starts_with("tel:")
-}
-
-/// Validates the guided layout and keeps only the fields it knows.

@@ -50,6 +50,54 @@ Mail is the email application in General Bots Suite. Read, compose, and organize
 | **Label** | Organize with labels |
 | **Delete** | Move to trash |
 
+### Reviewable tone edits
+
+The composer offers neutral, warm, concise, formal and firm rewrites. The
+rewrite is shown before/after with **Apply**, **Discard** and **Undo**; the draft
+is not changed until Apply. Quoted replies, signatures, links, addresses and
+factual values are masked before the text reaches a model and restored after, so
+they cannot be rewritten. A draft that changes while the comparison is prepared
+keeps the newer text and offers a fresh comparison. The control is hidden when
+the organisation switches it off (`email-tone-edits=false`) and the request is
+refused; a draft that looks sensitive requires an explicit confirmation before
+it is sent to a provider. Without a provider the deterministic fallback still
+produces a reviewable suggestion, and nothing is ever sent automatically.
+`POST /api/email/refine-draft` answers the comparison and
+`GET /api/email/compose/capabilities` says whether the control is available.
+
+### Conversation context
+
+Opening a conversation loads `GET /api/ui/email/thread/:thread_id/context`. The
+panel offers **Ask about thread**, **Summarize**, **Find commitments** and
+**Draft reply** from an editable intent and reference, over the messages the
+reader ticks; Bcc, tracking metadata, hidden recipients and unselected
+attachments are excluded. It also lists related contact, account, opportunity
+and ticket records: search is scoped to the caller's workspace, link/unlink are
+recorded in `mail_thread_record_links` and every linked record opens in a new
+tab with a `return` path back to the conversation. **Create from this
+conversation** prepares a Task, Calendar invitation, Meet follow-up or Drive copy
+with its destination, permissions, times and selected attachments
+(`POST /api/email/thread/:thread_id/follow-up`); the card states *prepared — not
+created yet*, and a retry resolves to the same prepared action.
+
+### Read tracking (optional)
+
+Read tracking is off by default. An administrator enables it with
+`email-read-pixel=true` and a clean HTTPS origin in `email-tracking-origin`;
+`email-tracking-mode=opt-in` then allows the sender to tick **Track possible
+opens** for one message and acknowledge the estimate. Without all three, or for
+a plain-text, signed or encrypted message, no pixel is added. The URL carries
+only an opaque token. `GET /api/email/tracking/status/:id`, `/list`, `/stats`
+and `/preview` are authenticated and scoped to the sender's mailboxes;
+`POST /api/email/tracking/revoke/:id` and
+`DELETE /api/email/tracking/record/:id` revoke or delete the record. Sent and the
+Tracking view show *possible opens*, last activity and an uncertainty chip;
+machine, proxy and unattributed requests are shown separately and zero loads are
+never labelled unread. Bcc is not stored for a tracked send. A per-message
+**Notify me** choice (off by default) writes at most one in-app *Possible open*
+notification per message, honouring mute and quiet hours
+(`/api/email/tracking/notifications`).
+
 ---
 
 ## Keyboard Shortcuts
@@ -218,6 +266,15 @@ Mail is the email application in General Bots Suite. Read, compose, and organize
 | `/api/email/:id/star` | POST | Toggle star |
 | `/api/email/:id/label` | POST | Add label |
 | `/api/email/search` | GET | Search emails |
+| `/api/email/refine-draft` | POST | Reviewable tone comparison |
+| `/api/email/compose/capabilities` | GET | Tone/tracking availability for the composer |
+| `/api/ui/email/thread/:thread_id/context` | GET | Related-record and assistant panel |
+| `/api/email/thread/:thread_id/assist` | POST | Ask, summarize, commitments or draft reply |
+| `/api/email/thread/:thread_id/follow-up` | POST | Prepare a Task/Calendar/Meet/Drive action |
+| `/api/email/tracking/preview` | GET | Administrator origin/feature check |
+| `/api/email/tracking/status/:tracking_id` | GET | Estimated opens for one sent message |
+| `/api/email/tracking/revoke/:tracking_id` | POST | Revoke a tracking token |
+| `/api/email/tracking/record/:tracking_id` | DELETE | Delete tracking data |
 
 ### Query Parameters
 

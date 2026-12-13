@@ -36,3 +36,4 @@ browser-chat-error-q = Erkläre diesen Einbettungsfehler und das weitere Vorgehe
 browser-navigation = Browser-Navigation
 browser-page-frame = Eingebettete Seite
 browser-close-tab = Tab schließen
+browser-stop = Laden stoppen
