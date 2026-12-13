@@ -166,7 +166,9 @@ pub async fn handle_search<S: ResearchState>(
 fn sources_oob(results: &[KbDocumentRow]) -> String {
     let mut html = String::from(r#"<div id="sources-list" hx-swap-oob="innerHTML">"#);
     if results.is_empty() {
-        html.push_str(r#"<div class="sources-empty">No sources</div>"#);
+        html.push_str(
+            r#"<div class="sources-empty" data-i18n="research-sources-empty">No sources</div>"#,
+        );
     } else {
         for (index, doc) in results.iter().enumerate() {
             html.push_str(&format_source_item(doc, index + 1));

@@ -400,9 +400,8 @@
       }
     });
     var Observer = window.MutationObserver || window.WebKitMutationObserver;
-    if (Observer) new Observer(function () { decorate(); ensureChatButton(); }).observe(list, { childList: true });
+    if (Observer) new Observer(decorate).observe(list, { childList: true });
     decorate();
-    ensureChatButton();
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { window.setTimeout(bind, 0); });

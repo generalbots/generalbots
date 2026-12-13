@@ -256,22 +256,22 @@ pub fn configure(state: Arc<crate::models::AppState>) -> Router {
         .route("/api/email/flag/clear", post(flags::clear_flag))
         .route(
             "/api/email/signatures",
-            get(signatures::list_signatures).post(signatures::create_signature),
+            get(signature_read::list_signatures).post(signature_write::create_signature),
         )
         .route(
             "/api/email/signatures/default",
-            get(signatures::get_default_signature),
+            get(signature_read::get_default_signature),
         )
         // #3484 — validates the vector source and flattens the JPEG; stores nothing.
         .route(
             "/api/email/signatures/render",
-            post(signatures::render_signature),
+            post(signature_write::render_signature),
         )
         .route(
             "/api/email/signatures/:id",
-            get(signatures::get_signature)
-                .put(signatures::update_signature)
-                .delete(signatures::delete_signature),
+            get(signature_read::get_signature)
+                .put(signature_write::update_signature)
+                .delete(signature_write::delete_signature),
         );
 
     // #3206 — the stale-list banner's Retry action: one sync pass for the
