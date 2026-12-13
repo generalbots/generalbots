@@ -105,4 +105,12 @@
     E.gotoLine = gotoLine;
     E.updatePosition = updatePosition;
     E.stepChange = stepChange;
+
+    document.addEventListener("keydown", function (event) {
+        if (!event.altKey || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
+        var buffer = activeBuffer();
+        if (!buffer || document.activeElement !== buffer.textarea) return;
+        event.preventDefault();
+        stepChange(event.key === "ArrowDown" ? 1 : -1);
+    });
 })(window, document);

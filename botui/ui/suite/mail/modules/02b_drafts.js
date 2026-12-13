@@ -70,27 +70,6 @@
         return Array.isArray(window.__mailPendingAttachments) ? window.__mailPendingAttachments : [];
     }
 
-    function readDataUrl(file) {
-        return new Promise(function (resolve) {
-            if (!file || file.size > MAX_ATTACHMENT_BYTES) {
-                resolve({ name: file ? file.name : "", type: file ? file.type : "", size: file ? file.size : 0, dataUrl: "" });
-                return;
-            }
-            var reader = new FileReader();
-            reader.onload = function () {
-                resolve({ name: file.name, type: file.type, size: file.size, dataUrl: String(reader.result || "") });
-            };
-            reader.onerror = function () {
-                resolve({ name: file.name, type: file.type, size: file.size, dataUrl: "" });
-            };
-            reader.readAsDataURL(file);
-        });
-    }
-
-    function attachmentMeta() {
-        return Promise.all(files().map(readDataUrl));
-    }
-
     function snapshot() {
         var heading = recipients();
         var data = {
@@ -105,7 +84,7 @@
             updatedAt: new Date().toISOString(),
             attachments: []
         };
-        return attachmentMeta().then(function (attachments) {
+        return window.GBMailDraftAttachments.meta().then(function (attachments) {
             var total = 0;
             data.attachments = attachments.map(function (item) {
                 if (!item.dataUrl) return item;
@@ -143,33 +122,6 @@
         }, DEBOUNCE_MS);
     }
 
-    function renderAttachmentChip(file) {
-        if (typeof window.mailAddAttachmentChip === "function") {
-            window.mailAddAttachmentChip(file);
-        }
-    }
-
-    function restoreFiles(items) {
-        var pending = files();
-        (items || []).forEach(function (item) {
-            if (!item || !item.name) return;
-            if (!item.dataUrl) {
-                status(mailT("mail-draft-attachment-missing", "Reattach {name}: it was too large to keep.", { name: item.name }), "warning");
-                return;
-            }
-            fetch(item.dataUrl)
-                .then(function (response) { return response.blob(); })
-                .then(function (blob) {
-                    var file = new File([blob], item.name, { type: item.type || blob.type });
-                    pending.push(file);
-                    renderAttachmentChip(file);
-                })
-                .catch(function () {
-                    status(mailT("mail-draft-attachment-missing", "Reattach {name}: it was too large to keep.", { name: item.name }), "warning");
-                });
-        });
-    }
-
     function apply(data, offerRestore) {
         if (!data) return;
         restoring = true;
@@ -187,7 +139,7 @@
         }
         var current = form();
         if (current && data.draftId) current.setAttribute("data-draft-id", data.draftId);
-        restoreFiles(data.attachments);
+        window.GBMailDraftAttachments.restore(data.attachments);
         restoring = false;
         status(mailT("mail-draft-restored", "Draft restored"), "success");
         if (offerRestore && typeof offerRestore === "function") offerRestore();
@@ -239,28 +191,10 @@
         }, 60);
     }
 
-    function draftHeaders() {
-        var headers = { "Content-Type": "application/json" };
-        if (typeof window.mailAuthHeaders === "function" && typeof window.mailSuiteToken === "function") {
-            Object.assign(headers, window.mailAuthHeaders(window.mailSuiteToken()));
-        }
-        return headers;
-    }
-
     function deleteServer(draftId) {
-        if (!draftId) return Promise.resolve(true);
-        var request = window.mailFetch || window.fetch;
-        return request("/api/email/draft/" + encodeURIComponent(draftId), {
-            method: "DELETE",
-            headers: draftHeaders(),
-            credentials: "same-origin"
-        }).then(function (response) {
-            // A draft already gone is the desired end state.
-            return response.ok || response.status === 404;
-        }).catch(function (error) {
-            console.debug("[gb-mail] draft delete failed", error);
-            return false;
-        });
+        return window.GBMailDraftsServer
+            ? window.GBMailDraftsServer.remove(draftId)
+            : Promise.resolve(true);
     }
 
     /* Reopens a draft stored on the server (#3483). The Drafts list calls

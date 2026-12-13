@@ -180,8 +180,10 @@
       var liveHash = live && (live.version_hash || live.revision_hash) || "";
       var observed = liveHash ? Promise.resolve(liveHash) : sha256(liveContent);
       return observed.then(function (digest) {
-        var currentHash = digest || boundHash || record.version_hash || "";
-        var stale = Boolean(currentHash && record.version_hash &&
+        var currentHash = live
+          ? (digest || boundHash || record.version_hash || "")
+          : (boundHash || record.version_hash || "");
+        var stale = Boolean(live && currentHash && record.version_hash &&
           currentHash !== record.version_hash);
         var seen = readSeen(record);
         var diff = seen && typeof seen.content === "string"

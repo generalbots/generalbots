@@ -71,9 +71,13 @@ contact row and its other lists are never modified by removing somebody from a
 list. The member panel offers a search field, status filter chips (all,
 subscribed, unsubscribed), a contact picker that marks contacts already in the
 list, bulk removal and an undo button that applies the inverse membership
-operation. Filters are kept per list for the session, and the panel's "Ask why"
-button hands the list reference, member count, selection count and rule summary
-to Chat as an editable draft — it never sends automatically.
+operation. Filters, selection and undo history are kept per list for the
+session. Frequent commands carry an icon and a text label with keyboard
+equivalents (`/` search, `U` undo, `A` ask, `R` remove selected,
+`Ctrl`/`Cmd`+`Enter` add selected), and closing the panel restores focus to the
+control that opened it. The panel's "Ask why" button hands the list reference,
+member count, selection count and rule summary to Chat as an editable draft —
+it never sends automatically.
 
 ### Export CSV
 

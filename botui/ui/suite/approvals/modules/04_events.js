@@ -248,6 +248,18 @@
   function decide(kind, button) {
     var record = A.state.record;
     if (!record) return Promise.resolve(null);
+    // Approving re-reads the live revision first: an external edit between
+    // page load and this click must block the stale decision immediately,
+    // without asking the reviewer to press Refresh.
+    if (kind === "approve" && A.revision && typeof A.revision.refresh === "function") {
+      return A.revision.refresh().then(function () {
+        return deliverDecision(kind, null, record);
+      });
+    }
+    return deliverDecision(kind, button, record);
+  }
+
+  function deliverDecision(kind, button, record) {
     if ((kind === "approve") && staleBlocked()) {
       A.setStatus(t("approvals-stale-blocked",
         "The document revision changed. Compare the fresh revision before approving."), true);

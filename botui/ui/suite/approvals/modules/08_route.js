@@ -104,6 +104,10 @@
       if (label) button.title = t(label) + " — " + impact;
       if (SHORTCUTS[action]) button.setAttribute("aria-keyshortcuts", SHORTCUTS[action]);
     });
+    var delegate = document.getElementById("apprDelegateSubmit");
+    if (delegate) delegate.title = impact;
+    var delegateTo = document.getElementById("apprDelegateTo");
+    if (delegateTo) delegateTo.setAttribute("aria-keyshortcuts", "Alt+D");
   }
 
   function isTyping(target) {

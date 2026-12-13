@@ -1111,6 +1111,7 @@ project-blockers-placeholder = Ask about the blockers in this project
 project-blockers-stale = The project changed, so the draft was not created.
 campaigns-image-need-prompt = Сначала опишите изображение.
 campaigns-image-applied = Изображение создано — оно автоматически применено к предпросмотру {channel}.
+campaigns-image-regenerate-prompt = Новый запрос для этого изображения (сгенерировать заново)?
 campaigns-ai-need-input = Сначала опишите цель и аудиторию.
 campaigns-ai-draft-ready = Черновик ИИ готов — проверьте тему и текст, затем сохраните.
 campaigns-instagram-scheduled = Кампания Instagram запланирована (ИИ-конвейер контента).

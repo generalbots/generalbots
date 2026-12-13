@@ -122,7 +122,10 @@ fn authorize(
         .clone()
         .or_else(|| cookie_value(headers, "gb-access-token"));
     let Some(caller) = token_caller(token.as_deref()) else {
-        return Err(error_json(StatusCode::UNAUTHORIZED, "authentication_required"));
+        return Err(error_json(
+            StatusCode::UNAUTHORIZED,
+            "authentication_required",
+        ));
     };
     let types = parse_types(params.types.as_deref());
     if types.is_empty() && !caller_is_admin(state, &caller) {
@@ -153,12 +156,7 @@ async fn stream_events(
     let types = authorize(&state, &headers, &params)?;
     let cursor = runtime().stream().len();
     let start = stream_start(cursor, types.is_empty());
-    let pending: Vec<NativeEnvelope> = runtime()
-        .stream()
-        .since(start)
-        .into_iter()
-        .rev()
-        .collect();
+    let pending: Vec<NativeEnvelope> = runtime().stream().since(start).into_iter().rev().collect();
     let stream = futures::stream::unfold(
         (cursor, types, pending),
         move |(mut cursor, types, mut pending)| async move {

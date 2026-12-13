@@ -56,12 +56,16 @@ Monitor learning progress with statistics and gamification.
 
 | Metric | Description |
 |--------|-------------|
-| **Completion Rate** | Percentage of courses completed |
-| **Time Spent** | Total learning hours tracked |
+| **Completion Rate** | Completed lessons divided by the course outline — the server computes it, the browser cannot send a percentage |
+| **Resume** | The console reopens the exact lesson the learner last opened, not the first lesson of the course |
+| **Time Spent** | Hours from the duration of lessons marked complete |
 | **Scores** | Quiz and assessment results |
 | **Streaks** | Consecutive days of learning activity |
 | **Badges** | Achievement badges earned |
 | **Leaderboard** | Top performers ranking |
+
+A course finishes only after every lesson in its outline is complete; the
+`complete` endpoint rejects an incomplete enrollment.
 
 ### Learning Paths
 
@@ -141,17 +145,15 @@ Learn operations are available via REST API:
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/api/courses` | GET | List all courses |
-| `/api/courses` | POST | Create new course |
-| `/api/courses/:id` | GET | Get course details |
-| `/api/courses/:id` | PUT | Update course |
-| `/api/courses/:id/enroll` | POST | Enroll user in course |
-| `/api/courses/:id/progress` | GET | Get course progress |
-| `/api/certifications` | GET | List all certifications |
-| `/api/certifications` | POST | Create certification |
-| `/api/certifications/:id/issue` | POST | Issue certificate |
-| `/api/progress` | GET | Get user progress |
-| `/api/progress/stats` | GET | Get learning statistics |
+| `/api/learn/courses` | GET | List courses with the caller's enrollment, outline, completed lessons and resume lesson |
+| `/api/learn/courses` | POST | Create a course draft |
+| `/api/learn/courses/:id/publish` | POST | Publish a course |
+| `/api/learn/courses/:id/enroll` | POST | Enroll the authenticated learner (idempotent) |
+| `/api/learn/progress` | GET | Hours, completed and in-progress course counts |
+| `/api/learn/progress/:enrollment_id` | PUT | Open (`completed: false`) or finish (`completed: true`) one lesson |
+| `/api/learn/complete/:enrollment_id` | POST | Finish a course after every lesson is complete |
+| `/api/learn/certifications` | GET | List certifications for the authenticated learner |
+| `/api/learn/certificates/verify` | GET | Verify a certificate by code |
 
 ---
 

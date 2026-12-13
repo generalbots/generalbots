@@ -364,6 +364,12 @@
                 GBDesignerState.nodes.set(node.id, {...node});
                 renderNode(node);
             });
+            if (GBDesignerState.selectedNodes) {
+                GBDesignerState.selectedNodes.forEach(id => {
+                    const selectedEl = document.getElementById(id);
+                    if (selectedEl) selectedEl.classList.add('selected');
+                });
+            }
 
             GBDesignerState.connections = [...snapshot.connections];
             updateConnections();

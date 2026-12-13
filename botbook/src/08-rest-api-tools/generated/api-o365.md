@@ -2,7 +2,7 @@
 
 # API / o365
 
-10 routes in the `o365` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+11 routes in the `o365` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -14,6 +14,7 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/o365/disconnect` | schema not modeled | no | `botserver/crates/botm365/src/routes.rs` |
 | GET | `/api/o365/onedrive` | schema not modeled | no | `botserver/crates/botm365/src/routes.rs` |
 | GET | `/api/o365/onedrive/download/:param` | schema not modeled | no | `botserver/crates/botm365/src/routes.rs` |
+| GET | `/api/o365/services` | schema not modeled | no | `botserver/crates/botm365/src/routes.rs` |
 | GET | `/api/o365/settings` | schema not modeled | no | `botserver/crates/botm365/src/routes.rs` |
 | POST | `/api/o365/settings/sync` | schema not modeled | no | `botserver/crates/botm365/src/routes.rs` |
 | GET | `/api/o365/sharepoint` | schema not modeled | no | `botserver/crates/botm365/src/routes.rs` |

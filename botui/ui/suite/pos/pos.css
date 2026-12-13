@@ -65,6 +65,7 @@
 .pos-confirm-btn:disabled{background:var(--id-fill);border-color:var(--id-line);color:var(--id-muted);opacity:var(--id-disabled-opacity);cursor:not-allowed}
 .pos-clear-btn{width:100%;padding:8px;margin-top:8px;background:transparent;border:1px solid var(--id-line);border-radius:var(--id-radius-sm);color:var(--id-muted);font-size:var(--text-2xs);cursor:pointer;transition:background var(--id-dur-fast) var(--id-ease),border-color var(--id-dur-fast) var(--id-ease),color var(--id-dur-fast) var(--id-ease)}
 .pos-clear-btn:hover{background:var(--id-danger-soft);border-color:var(--id-danger-line);color:var(--id-danger-text)}
+#pos-undo:hover{background:var(--id-fill);border-color:var(--id-line);color:var(--id-ink)}
 .pos-clear-btn:disabled{opacity:var(--id-disabled-opacity);cursor:not-allowed}
 .spinner{width:20px;height:20px;border:2px solid var(--id-line);border-top-color:var(--id-accent);border-radius:50%;animation:spin .6s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}

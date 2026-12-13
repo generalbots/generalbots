@@ -49,14 +49,16 @@
         // embedded mentions or line breaks in a name into commands.
         const label = String(name || id).replace(/[\u0000-\u001f\u007f@<>\u202a-\u202e\u2066-\u2069]/g, " ")
             .replace(/\s+/g, " ").trim().slice(0, 100) || id;
-        const marker = "@" + type + ":" + label;
+        // A goal prompt is ordinary composer text: it is not a record mention,
+        // so it must not create a fake @app reference the model would read.
+        const marker = record.noMention ? "" : "@" + type + ":" + label;
         let prompt = "";
         if (intent === "followup") prompt = t("entity-chat-followup", "Draft a follow-up for my review. Do not send it.");
         if (intent === "update") prompt = t("entity-chat-update", "Help me update this record. Ask me which fields to change before saving.");
         if (record.question) prompt = String(record.question).slice(0, 240);
         const context = contextLine(record.context);
         if (context) prompt += (prompt ? "\n" : "") + t("entity-chat-context", "Context: {context}", { context });
-        return { kind: type, id, name: label, marker, prompt };
+        return { kind: type, id, name: label, marker, prompt, noMention: record.noMention === true };
     }
 
     function ready(input) {
@@ -66,6 +68,19 @@
         reset();
         const mentions = window.ChatState.selectedMentions || [];
         const previous = input.value;
+        if (ref.noMention) {
+            // Keep an existing draft and add the reviewed prompt once. Nothing
+            // is sent: the person still edits and presses Send.
+            if (ref.prompt && !previous.includes(ref.prompt)) {
+                const separator = previous && !/\s$/.test(previous) ? "\n" : "";
+                input.value = previous + separator + ref.prompt;
+                input.setSelectionRange(input.value.length, input.value.length);
+                input.dispatchEvent(new Event("input", { bubbles: true }));
+            }
+            input.focus({ preventScroll: true });
+            input.scrollTop = input.scrollHeight;
+            return;
+        }
         const same = mentions.find(item => item.kind === ref.kind && item.id === ref.id &&
             item.marker && previous.includes(item.marker));
         if (!same) {
@@ -223,7 +238,7 @@
         const inputId = "gb-entity-question-" + (config.id || entity.id || "app") + "-" +
             Math.random().toString(36).slice(2, 8);
         label.setAttribute("for", inputId);
-        label.textContent = t("entity-chat-question-label", "Ask about this record");
+        label.textContent = config.label || t("entity-chat-question-label", "Ask about this record");
 
         const question = document.createElement("textarea");
         question.id = inputId;

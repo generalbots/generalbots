@@ -93,7 +93,6 @@ match (a name that only starts a longer registration).
 | `ADD SUGGESTION` | alias | 1 | `core` | `botserver/crates/botbasic_compiler/src/syntax_transforms/convert_multiword_keywords.rs` | `ADD SUGGESTION "probe"` | verified |
 | `ADD SWITCHER` | alias | 2 | `core` | `botserver/crates/botbasic_compiler/src/syntax_transforms/convert_multiword_keywords.rs` | `ADD SWITCHER "probe", "probe"` | verified |
 | `ADD_SUGGESTION_TOOL` | alias | 2 | `core` | `botserver/crates/botbasic_compiler/src/syntax_transforms/convert_multiword_keywords.rs` | `ADD_SUGGESTION_TOOL "probe", "probe"` | verified |
-| `ADD_SWITCHER` | alias | 2 | `core` | `botserver/crates/botbasic_compiler/src/syntax_transforms/convert_multiword_keywords.rs` | `ADD_SWITCHER "probe", "probe"` | verified |
 | `AGGREGATE` | syntax | 3 | `core` | `botserver/crates/botbasic_data/src/keywords/data_operations/register_delete_keyword.rs:261` | `AGGREGATE 1 , 1 , 1` | verified |
 | `BOOK` | syntax | 5 | `feature = "calendar"` | `botserver/crates/botbasic_comms/src/keywords/book/book_keyword.rs:7` | `BOOK 1 , 1 , 1 , 1 , 1` | verified |
 | `BROADCAST` | syntax | 2 | `core` | `botserver/crates/botbasic_comms/src/keywords/universal_messaging/register_universal_messaging.rs:191` | `BROADCAST 1 TO 1` | verified |

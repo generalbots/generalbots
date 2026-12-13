@@ -1470,6 +1470,26 @@ jobs:
           python3 --version
           python3 scripts/prod_readiness.py --check-markdown
 
+  # #3557 — consolidated enterprise-readiness verification. One runner executes
+  # the offline source gates from the security, audit, suite/BASIC and BotBook
+  # workstreams, so a regression in any of them fails a single named check
+  # instead of being hidden in a separate job. It never starts a server, browser
+  # or VM; the gates that need live evidence report an explicit GAP and are not
+  # claimed as PASS here.
+  enterprise-readiness:
+    name: Enterprise readiness verification (#3557)
+    if: ${{ github.server_url == 'https://github.com' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Run the consolidated offline readiness gates
+        run: |
+          set -euo pipefail
+          python3 --version
+          python3 scripts/check_enterprise_readiness.py --self-test
+          python3 scripts/check_enterprise_readiness.py
+
   static-precheck:
     name: Lighthouse static pre-check
     if: ${{ github.server_url == 'https://github.com' }}

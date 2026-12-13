@@ -10,6 +10,7 @@
   let serverNotes = [];
   const patchTimers = {};
   const failedPatches = {};
+  let lastRemoved = null;
   const textBases = {};
   const textTimers = {};
 
@@ -50,7 +51,12 @@
       return;
     }
     host.hidden = false;
-    host.textContent = t("notes-save-failed", "Some note edits were not saved.");
+    const sample = failedPatches[keys[0]];
+    const preview = String(sample || "").slice(0, 40);
+    host.textContent = preview
+      ? t("notes-save-failed-note", "Could not save the note starting “{text}”.", { text: preview })
+      : t("notes-save-failed", "Some note edits were not saved.");
+    if (keys.length > 1) host.textContent += " " + t("notes-save-failed-more", "{count} notes need attention.", { count: keys.length });
     const retry = document.createElement("button");
     retry.type = "button";
     retry.className = "note-retry";
@@ -192,6 +198,7 @@
           '<div class="note-card-footer">' +
           '<span class="note-time">' + gbFormatDateTime(new Date(n.ts)) + "</span>" +
           shareBtn +
+          '<button class="note-chat" data-chat-key="' + escapeHtml(key) + '" title="' + escapeHtml(t("notes-chat-task", "Turn this note into a task draft")) + '" aria-label="' + escapeHtml(t("notes-chat-task", "Turn this note into a task draft")) + '">' + (window.GBIcons ? window.GBIcons.html("message", 14) : "💬") + "</button>" +
           (editable ? '<button class="note-del" data-del-key="' + escapeHtml(key) + '" title="Delete" aria-label="Delete note: ' + escapeHtml(notePreview) + '">' + (window.GBIcons ? window.GBIcons.html("close", 14) : "") + '</button>' : "") +
           "</div>" +
           "</div>"
@@ -220,6 +227,24 @@
           resourceType: "note",
           resourceId: btn.dataset.shareKey,
           title: "Share note",
+        });
+      });
+    });
+
+    Array.from(board.querySelectorAll("[data-chat-key]")).forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        const key = btn.dataset.chatKey;
+        const note = list()[indexOfKey(list(), key)];
+        if (!note || !window.GBEntityChat) return;
+        const excerpt = String(note.text || "").slice(0, 400);
+        window.GBEntityChat.open({
+          app: "notes",
+          title: t("notes-chat-task", "Turn this note into a task draft"),
+          question: t("notes-chat-question", "Turn this note into a task draft. Show me the draft and ask before creating anything."),
+          context: { label: t("notes-chat-context", "Note: {text}", { text: excerpt }) },
+          resolve: function () {
+            return { allowed: board.isConnected && indexOfKey(list(), key) !== -1 };
+          }
         });
       });
     });

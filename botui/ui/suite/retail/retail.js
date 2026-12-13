@@ -1,12 +1,18 @@
 (function(){
 if (window.GBAppLifecycle) GBAppLifecycle.begin("retail");
-var state={branches:[],stock:[],promos:[],suppliers:[],topProducts:[],currentTab:'dashboard',currentBranch:'all',currentPeriod:'today',editingBranchId:null,editingPromoId:null,branchDenied:false,stockTicket:0,alertReturnSearch:''};
+var state={branches:[],stock:[],promos:[],suppliers:[],topProducts:[],currentTab:'dashboard',currentBranch:'all',currentPeriod:'today',editingBranchId:null,editingPromoId:null,branchDenied:false,stockTicket:0,alertReturnSearch:'',branchesLoaded:false,stockLoaded:false,promosLoaded:false,topProductsLoaded:false};
 
 var kit = window.GBAppKit;
 function escapeHtml(value){ return kit.escapeHtml(value); }
 function label(key,fallback){ return window.gbT?window.gbT(key,fallback):fallback; }
+function metricMoney(value){ return window.GBRetailMetrics?window.GBRetailMetrics.money(value):'—'; }
+function metricFinite(value){ return window.GBRetailMetrics?window.GBRetailMetrics.finite(value):null; }
 function showFeedback(msg,type){ return kit.showFeedback('retail', msg, type); }
-function apiCall(url,options){ return kit.apiCall('retail', url, options); }
+async function apiCall(url,options){
+    if(kit && typeof kit.apiCallDetailed==='function') return kit.apiCallDetailed('retail', url, options);
+    try{ var data=await kit.apiCall('retail', url, options); return {ok:true,status:200,data:data}; }
+    catch(e){ return {ok:false,status:e.status||0,error:e.message,data:null}; }
+}
 
 function switchTab(tab,btn){
     state.currentTab=tab;
@@ -80,27 +86,10 @@ function populateBranchFilter(){
 }
 
 function updateStats(){
-    var filteredStock = getFilteredStock();
-
-    var rev = 0;
-    var hasOrders = false;
-    var orders = 0;
-    if(state.topProducts && state.topProducts.length){
-        state.topProducts.forEach(function(x){
-            rev += (Number(x.revenue) || 0);
-            var o = (x.orders != null ? x.orders : (x.units_sold != null ? x.units_sold : (x.sales_count != null ? x.sales_count : null)));
-            if (o != null && !isNaN(Number(o))) { hasOrders = true; orders += Number(o); }
-        });
-    }
-    var values={
-        'stat-revenue': '$'+(Number(rev)||0).toFixed(2),
-        'stat-orders': hasOrders ? String(Math.round(orders)) : '—',
-        'stat-low-stock': String(filteredStock.filter(function(s){return (Number(s.available)||0) <= (Number(s.min)||0)}).length),
-        'stat-promos': String((state.promos||[]).filter(function(p){
-            var scoped=!p.branch_id || state.currentBranch==='all' || String(p.branch_id)===String(state.currentBranch);
-            return scoped && p.status==='active';
-        }).length)
-    };
+    var metrics = window.GBRetailMetrics;
+    var values = metrics
+        ? metrics.statValues(state)
+        : {'stat-revenue':'—','stat-orders':'—','stat-low-stock':'—','stat-promos':'—'};
     if (window.GBAppKit && window.GBAppKit.setStatValues) return window.GBAppKit.setStatValues(values);
     Object.keys(values).forEach(function(id){ var el=document.getElementById(id); if(el) el.textContent=String(values[id]); });
 }
@@ -109,17 +98,20 @@ function renderDashboard(){
     var tpEl=document.getElementById('top-products-list');
     if(tpEl){
         if(!state.topProducts || state.topProducts.length===0){tpEl.innerHTML='<div class="retail-empty">No data</div>'}
-        else{tpEl.innerHTML=state.topProducts.slice(0,5).map(function(p){return '<div class="retail-list-row"><span>'+escapeHtml(p.name||'')+'</span><span class="retail-list-value">$'+escapeHtml((Number(p.revenue)||0).toFixed(2))+'</span></div>'}).join('')}
+        else{tpEl.innerHTML=state.topProducts.slice(0,5).map(function(p){return '<div class="retail-list-row"><span>'+escapeHtml(p.name||'')+'</span><span class="retail-list-value">'+escapeHtml(metricMoney(p.revenue))+'</span></div>'}).join('')}
     }
     var bpEl=document.getElementById('branch-performance');
     if(bpEl){
         var branches = getFilteredBranches();
         if(!branches.length){bpEl.innerHTML='<div class="retail-empty">No branches</div>'}
-        else{bpEl.innerHTML=branches.map(function(b){return '<div class="retail-list-row"><span>'+escapeHtml(b.name||'')+'</span><span class="retail-list-value">$'+escapeHtml((Number(b.stock_value)||0).toFixed(2))+'</span></div>'}).join('')}
+        else{bpEl.innerHTML=branches.map(function(b){return '<div class="retail-list-row"><span>'+escapeHtml(b.name||'')+'</span><span class="retail-list-value">'+escapeHtml(metricMoney(b.stock_value))+'</span></div>'}).join('')}
     }
     var saEl=document.getElementById('stock-alerts');
     if(saEl){
-        var lowStock=getFilteredStock().filter(function(s){return Number(s.available||0)<=Number(s.min||0)});
+        var lowStock=getFilteredStock().filter(function(s){
+            var available=metricFinite(s.available), minimum=metricFinite(s.min);
+            return available!==null && minimum!==null && available<=minimum;
+        });
         if(lowStock.length===0){saEl.innerHTML='<div class="retail-empty">'+(state.branchDenied?escapeHtml(label('retail-branches-denied','Branch access was denied.')):escapeHtml(label('retail-no-alerts','All stock OK')))+'</div>'}
         else{saEl.innerHTML=lowStock.slice(0,5).map(function(s){
             var sku=stockSku(s), branch=stockBranch(s);
@@ -143,7 +135,7 @@ function renderBranches(){
             +'<td>'+escapeHtml(b.name||'')+'</td>'
             +'<td>'+escapeHtml(b.address||'')+'</td>'
             +'<td>'+escapeHtml(b.manager||'')+'</td>'
-            +'<td>$'+escapeHtml(String(b.stock_value||''))+'</td>'
+            +'<td>'+escapeHtml(metricMoney(b.stock_value))+'</td>'
             +'<td><span class="retail-badge '+status+'">'+escapeHtml(status)+'</span></td>'
             +'<td><button class="retail-btn" type="button" data-retail-edit-branch="'+escapeHtml(String(b.id==null?'':b.id))+'">Edit</button></td>'
             +'</tr>';

@@ -57,7 +57,9 @@
     function lowStock(stock, loaded) {
         if (!loaded) return null;
         return (Array.isArray(stock) ? stock : []).filter(function (row) {
-            return (finite(row && row.available) || 0) <= (finite(row && row.min) || 0);
+            var available = finite(row && row.available);
+            var minimum = finite(row && row.min);
+            return available !== null && minimum !== null && available <= minimum;
         }).length;
     }
 

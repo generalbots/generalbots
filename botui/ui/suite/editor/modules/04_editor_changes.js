@@ -181,7 +181,12 @@
     function toggleCompare() {
         var buffer = buffers[activePath];
         if (!buffer || !compareEl) return;
-        if (!compareEl.hidden) { compareEl.hidden = true; buffer.textarea.focus(); return; }
+        if (!compareEl.hidden) {
+            compareEl.hidden = true;
+            if (window.GBEditorChanges.restorePosition) window.GBEditorChanges.restorePosition(buffer);
+            else buffer.textarea.focus();
+            return;
+        }
         var info = lineDiff(buffer.saved, buffer.value);
         var body = compareEl.querySelector("[data-editor-compare-body]");
         body.innerHTML = info.slice(0, 800).map(function (op) {
@@ -303,6 +308,8 @@
             escapeHtml(t("editor-compare", "Compare")) + "</button>" +
             '<span id="editor-change-state" class="editor-change-state" role="status" aria-live="polite"></span>';
         main.insertBefore(barEl, main.firstChild);
+        barEl.querySelector("[data-editor-prev]").setAttribute("aria-keyshortcuts", "Alt+ArrowUp");
+        barEl.querySelector("[data-editor-next]").setAttribute("aria-keyshortcuts", "Alt+ArrowDown");
         barEl.querySelector("[data-editor-prev]").addEventListener("click", function () {
             if (window.GBEditorChanges.stepChange) window.GBEditorChanges.stepChange(-1);
         });

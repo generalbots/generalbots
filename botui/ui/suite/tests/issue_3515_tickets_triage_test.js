@@ -44,7 +44,7 @@ check("the SLA queue is ordered by the first unmet deadline", function () {
   assert(server.indexOf("response_deadline") >= 0, "response deadline");
   assert(server.indexOf("resolution_deadline") >= 0, "resolution deadline");
   assert(server.indexOf("entry.deadline") >= 0, "sorts by deadline");
-  assert(server.indexOf("remaining_minutes <= 240") >= 0, "at-risk window");
+  assert(server.indexOf("AT_RISK_MINUTES") >= 0, "at-risk window");
 });
 
 check("the queue renders breached, at-risk and on-track states", function () {

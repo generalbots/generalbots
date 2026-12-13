@@ -205,9 +205,13 @@
     function bindChat() {
         var button = el('gb-clock-find');
         var host = el('gb-clock-chat-host');
-        if (!button || !host || !window.GBEntityChat ||
-            typeof window.GBEntityChat.attach !== 'function') return;
+        if (!button || !host) return;
         button.addEventListener('click', function () {
+            if (!window.GBEntityChat || typeof window.GBEntityChat.attach !== 'function') {
+                showStatus(t('clock-chat-unavailable',
+                    'Chat is not available here. Open Chat from the desktop to ask about time zones.'));
+                return;
+            }
             if (state.chat && typeof state.chat.update === 'function') {
                 // Preserve an edited question; only the shared selection moves.
                 state.chat.update({ context: chatContext() });

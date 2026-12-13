@@ -3,7 +3,6 @@
 (function (window, document) {
   "use strict";
   var N = (document.__gb_mod_preview_window = {});
-  var H = document.__gb_mod_preview_host || {};
   var POLL_MS = 3000;
   var STABLE_CYCLES = 3;
   var MAX_POLLS = 200;  
@@ -425,14 +424,6 @@
     body.appendChild(card);
   }
 
-  function signatureOf(bytes) {
-    var step = Math.max(1, Math.floor(bytes.length / 512));
-    var sum = 0;
-    for (var i = 0; i < bytes.length; i += step) sum = (sum + bytes[i] * (i + 1)) % 2147483647;
-    return bytes.length + ":" + sum;
-  }
-
-
   N.POLL_MS = POLL_MS;
   N.STABLE_CYCLES = STABLE_CYCLES;
   N.MAX_POLLS = MAX_POLLS;
@@ -446,7 +437,6 @@
   N.status = status;
   N.revoke = revoke;
   N.render = render;
-  N.signatureOf = signatureOf;
   N.applyView = applyView;
   N.setZoom = setZoom;
 })(window, document);

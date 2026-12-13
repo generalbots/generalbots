@@ -94,17 +94,17 @@
     var node = current();
     if (!guide || !node) return;
     var box = guide.measure(node);
-    var delta = Math.round(value) - box[key];
+    var delta = Math.round(value - box[key]);
     if (!delta) return;
     var ids = S.selectedNodes ? Array.from(S.selectedNodes) : [node.id];
     ids.forEach(function (id) {
       var target = S.nodes.get(id);
       if (!target || target.locked) return;
-      target[key] += delta;
+      target[key] = Math.round(target[key] + delta);
       var el = guide.nodeEl(id);
       if (!el) return;
-      if (key === "x") el.style.left = Math.round(target.x) + "px";
-      else el.style.top = Math.round(target.y) + "px";
+      if (key === "x") el.style.left = target[key] + "px";
+      else el.style.top = target[key] + "px";
     });
   }
 

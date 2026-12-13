@@ -168,6 +168,10 @@ def scan_text(text: str) -> list[int]:
     # Inline HTML handlers are executable but sit inside an attribute string
     # that the general pass strips. Scan their values on their own.
     for match in INLINE_HANDLER.finditer(text):
+        # A sanitizer vector inside a JS string can contain `onerror="alert(1)"`
+        # without being an HTML attribute on the page.
+        if _in_quoted(text, match.start()):
+            continue
         value = match.group(1) if match.group(1) is not None else match.group(2) or ""
         stripped_value = _strip_non_executable(value)
         if _executable_matches(stripped_value) or _computed_matches(_strip_comments(value)):

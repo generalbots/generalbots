@@ -1086,6 +1086,7 @@ project-blockers-placeholder = Ask about the blockers in this project
 project-blockers-stale = The project changed, so the draft was not created.
 campaigns-image-need-prompt = 먼저 이미지를 설명하세요.
 campaigns-image-applied = 이미지가 생성되어 {channel} 미리보기에 자동 적용됩니다.
+campaigns-image-regenerate-prompt = 이 이미지의 새 프롬프트(다시 생성)?
 campaigns-ai-need-input = 먼저 목표와 오디언스를 설명하세요.
 campaigns-ai-draft-ready = AI 초안이 준비되었습니다. 제목과 본문을 확인한 뒤 저장하세요.
 campaigns-instagram-scheduled = Instagram 캠페인이 예약되었습니다(AI 콘텐츠 파이프라인).

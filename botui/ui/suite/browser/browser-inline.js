@@ -208,7 +208,8 @@
         }
         publishStatus(page.statusState || "ready", page.statusText || t("status-ready", "Ready"));
         syncLoading();
-        defaultContext();
+        if (page.embedKind) setErrorContext(page.embedKind);
+        else defaultContext();
     }
 
     function errorCategory(kind) {
@@ -304,7 +305,7 @@
             button.addEventListener("click", handler);
             actions.appendChild(button);
         }
-        if (kind !== "empty" && page && page.url) {
+        if (kind !== "empty" && kind !== "unsupported" && page && page.url) {
             addAction(t("browser-retry", "Try again"), "browser-embed-secondary", function () {
                 navigateTo(page.url, true, page);
             });
@@ -672,6 +673,7 @@
         forward: goForward,
         reload: reload,
         stop: stop,
+        home: goHome,
         navigateSearch: function () {
             var input = q("browser-search");
             var value = input ? input.value.trim() : "";
@@ -807,7 +809,7 @@
             __dispatcher: true,
             resolve: function () { return registry.active || api; }
         };
-        ["go", "stop", "back", "forward", "reload", "navigateSearch", "addTab", "closeTab", "switchTab",
+        ["go", "stop", "back", "forward", "reload", "home", "navigateSearch", "addTab", "closeTab", "switchTab",
             "screenshot", "bookmark", "setActive", "focusAddress", "openAssist", "setControlContext",
             "tabCount", "activeTab", "isLoading", "isOwned", "recheckAssist"].forEach(function (name) {
             window.GBBrowser[name] = function () {

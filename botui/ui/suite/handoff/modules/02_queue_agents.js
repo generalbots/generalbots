@@ -113,6 +113,19 @@ Object.assign(app, {
             this.showFeedback(t('handoff-claimed', 'Conversation claimed'), 'success');
             await Promise.all([this.loadQueue(), this.loadAgents()]);
         } catch (e) {
+            if (e.status === 409) {
+                await Promise.all([this.loadQueue(), this.loadAgents()]);
+                const latest = (this.state.queue || []).find(row => row.id === id);
+                if (latest && this.state.current && this.state.current.id === id) {
+                    this.state.current = latest;
+                    if (typeof this.renderConversationContext === 'function') {
+                        this.renderConversationContext(latest);
+                    }
+                }
+                this.showFeedback(t('handoff-no-control',
+                    'Another agent owns this conversation. Controls stay read-only until it is transferred to you.'), 'error');
+                return;
+            }
             this.showFeedback(t('handoff-claim-failed', 'Claim failed: {error}', { error: e.message }), 'error');
         }
     },

@@ -27,8 +27,10 @@
 
   function stepPermitted(step) {
     if (!step) return false;
-    var role = step.requiresRole || step.role || (step.admin === true ? "admin" : "");
-    if (role === "admin" && !canSeeAdminApps()) return false;
+    var role = step.requiresRole || step.role || "";
+    var needsAdmin = step.admin === true || role === "admin" ||
+      (Array.isArray(role) && role.indexOf("admin") !== -1);
+    if (needsAdmin && !canSeeAdminApps()) return false;
     if (typeof step.permitted === "function") {
       try {
         return step.permitted() !== false;

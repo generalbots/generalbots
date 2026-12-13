@@ -95,19 +95,27 @@
         <div class="browser-agentic-body" id="browser-agentic-body"></div>
     </div>
 
-    <div class="browser-tabs-bar" id="browser-tabs-bar" role="tablist"
-         aria-label="Browser tabs" data-i18n-aria-label="browser-tabs-label">
-        <div class="browser-tab active" data-idx="0">
-            <button type="button" class="browser-tab-select" role="tab" data-select="0"
-                    aria-selected="true" tabindex="0" title="New Tab">
-                <span class="browser-tab-title" data-i18n="browser-new-tab">New Tab</span>
-            </button>
-            <button type="button" class="browser-tab-close" data-close="0"
-                    aria-label="Close tab" data-i18n-aria-label="browser-close-tab"
-                    title="Close tab" data-i18n-title="browser-close-tab">&times;</button>
+    <div class="browser-tabs-strip">
+        <button type="button" class="browser-tabs-scroll" id="browser-tabs-prev"
+                aria-label="Scroll tabs left" data-i18n-aria-label="browser-tabs-prev"
+                title="Scroll tabs left" data-i18n-title="browser-tabs-prev">&#8249;</button>
+        <div class="browser-tabs-bar" id="browser-tabs-bar" role="tablist"
+             aria-label="Browser tabs" data-i18n-aria-label="browser-tabs-label">
+            <div class="browser-tab active" data-idx="0">
+                <button type="button" class="browser-tab-select" role="tab" data-select="0"
+                        aria-selected="true" tabindex="0" title="New Tab">
+                    <span class="browser-tab-title" data-i18n="browser-new-tab">New Tab</span>
+                </button>
+                <button type="button" class="browser-tab-close" data-close="0"
+                        aria-label="Close tab" data-i18n-aria-label="browser-close-tab"
+                        title="Close tab" data-i18n-title="browser-close-tab">&times;</button>
+            </div>
+            <button class="browser-tab-add" data-add="1" aria-label="New Tab"
+                    data-i18n-aria-label="browser-new-tab" aria-keyshortcuts="Control+T">+</button>
         </div>
-        <button class="browser-tab-add" data-add="1" aria-label="New Tab"
-                data-i18n-aria-label="browser-new-tab" aria-keyshortcuts="Control+T">+</button>
+        <button type="button" class="browser-tabs-scroll" id="browser-tabs-next"
+                aria-label="Scroll tabs right" data-i18n-aria-label="browser-tabs-next"
+                title="Scroll tabs right" data-i18n-title="browser-tabs-next">&#8250;</button>
     </div>
 
     <div class="browser-viewport" id="browser-viewport">

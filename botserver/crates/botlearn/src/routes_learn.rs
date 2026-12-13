@@ -6,7 +6,6 @@ use axum::{
     Router,
 };
 use botsecurity_auth::auth_api::types::AuthenticatedUser;
-use botsecurity_core::verified_jwt::{bearer_token, verify_saas_jwt, VerifiedJwt};
 use serde::Deserialize;
 use std::sync::Arc;
 use uuid::Uuid;
@@ -15,6 +14,7 @@ use crate::certification::*;
 use crate::content_store;
 use crate::gamification::*;
 use crate::models::*;
+use crate::routes_learn_auth::{require_user, resolved_user_id};
 use crate::types::*;
 
 pub fn configure_learn_api_routes() -> Router<Arc<GamificationService>> {
@@ -125,62 +125,6 @@ async fn enroll_handler(
         Ok(enrollment) => Ok(Json(enrollment)),
         Err(e) => Err((StatusCode::BAD_REQUEST, e.to_string())),
     }
-}
-
-/// User id named by a **verified** JWT subject: a UUID is used as-is, any
-/// other subject becomes `UUIDv5("zitadel:{sub}")` (#2773).
-fn user_id_from_verified(claims: &VerifiedJwt) -> Option<Uuid> {
-    let raw = claims.sub.trim();
-    if raw.is_empty() {
-        return None;
-    }
-    Some(Uuid::parse_str(raw).unwrap_or_else(|_| {
-        Uuid::new_v5(&Uuid::NAMESPACE_DNS, format!("zitadel:{raw}").as_bytes())
-    }))
-}
-
-/// Resolve the current user id for an enrollment. JWT-shaped tokens must pass
-/// [`verify_saas_jwt`]; opaque suite tokens are server-issued secrets.
-fn user_id_from_headers(headers: &HeaderMap) -> Uuid {
-    let Some(token) = bearer_token(headers) else {
-        return Uuid::nil();
-    };
-
-    if token.split('.').count() == 3 {
-        return match verify_saas_jwt(token) {
-            Ok(claims) => user_id_from_verified(&claims).unwrap_or(Uuid::nil()),
-            Err(_) => Uuid::nil(),
-        };
-    }
-
-    Uuid::new_v5(&Uuid::NAMESPACE_OID, token.as_bytes())
-}
-
-/// Prefer the cookie session the auth middleware already verified; keep the
-/// bearer/opaque-token path for native clients.
-fn resolved_user_id(headers: &HeaderMap, user: &AuthenticatedUser) -> Uuid {
-    let from_headers = user_id_from_headers(headers);
-    if from_headers != Uuid::nil() {
-        return from_headers;
-    }
-    if user.is_authenticated() && user.user_id != Uuid::nil() {
-        return user.user_id;
-    }
-    Uuid::nil()
-}
-
-fn require_user(
-    headers: &HeaderMap,
-    user: &AuthenticatedUser,
-) -> Result<Uuid, (StatusCode, String)> {
-    let user_id = resolved_user_id(headers, user);
-    if user_id == Uuid::nil() {
-        return Err((
-            StatusCode::UNAUTHORIZED,
-            "Authentication required".to_string(),
-        ));
-    }
-    Ok(user_id)
 }
 
 /// RESTful enroll: POST /api/learn/courses/:id/enroll. The user id comes from

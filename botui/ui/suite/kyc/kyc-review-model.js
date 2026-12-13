@@ -207,9 +207,10 @@
     function riskSummary(caseRow) {
         if (caseRow.risk_score == null && !caseRow.risk_level) return '';
         var level = String(caseRow.risk_level || '').toLowerCase();
+        var levelLabel = level ? t('xrm-kyc-risk-' + level, caseRow.risk_level) : '';
         return t('xrm-kyc-risk-score', 'Risk score') + ': ' +
-            (caseRow.risk_score == null ? '—' : String(caseRow.risk_score)) + ' · ' +
-            t('xrm-kyc-risk-' + level, caseRow.risk_level || '');
+            (caseRow.risk_score == null ? '—' : String(caseRow.risk_score)) +
+            (levelLabel ? ' · ' + levelLabel : '');
     }
 
     window.GBKycReviewModel = {

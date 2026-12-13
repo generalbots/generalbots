@@ -276,7 +276,7 @@ function bootEditor() {
     ["editor/modules/03b_editor_diff.js", "editor/modules/03c_editor_nav.js",
         "editor/modules/04_editor_changes.js", "editor/modules/04b_editor_navigation.js"]
         .forEach((file) => vm.runInContext(src(file), context, { filename: file }));
-    return { window: sandbox, document, container, main, indicator, state, calls };
+    return { window: sandbox, document, container, main, indicator, state, calls, listeners };
 }
 
 const checks = [];
@@ -384,6 +384,12 @@ check("changed files and compare rows jump to the exact line", async () => {
     body.listeners.click[0]({ target });
     assert.strictEqual(overlay.hidden, true, "compare closes after navigation");
     assert.strictEqual(a.textarea.selectionStart, N.lineOffset(edited, 4), "compare returns to line 4");
+
+    a.textarea.focus();
+    booted.listeners.keydown[0]({ altKey: true, key: "ArrowDown", preventDefault() {} });
+    assert.strictEqual(a.textarea.selectionStart, N.lineOffset(edited, 2), "Alt+Down wraps to the next change");
+    booted.listeners.keydown[0]({ altKey: true, key: "ArrowUp", preventDefault() {} });
+    assert.strictEqual(a.textarea.selectionStart, N.lineOffset(edited, 4), "Alt+Up goes back");
 });
 
 check("opening a file can land on a requested line", async () => {
@@ -424,6 +430,12 @@ check("all locales and the page load the navigation contract", () => {
     assert(changes.indexOf("closest(\".editor-diff-line\")") !== -1, "compare rows navigate");
     assert(changes.indexOf("openVibe(path, line)") !== -1, "opening accepts a line");
     assert(changes.indexOf("rememberCaret") !== -1, "caret events are recorded");
+    assert(changes.indexOf('aria-keyshortcuts", "Alt+ArrowDown') !== -1, "the toolbar names its shortcut");
+    const navigation = src("editor/modules/04b_editor_navigation.js");
+    assert(navigation.indexOf('event.key !== "ArrowDown"') !== -1, "Alt+ArrowDown steps changes");
+    const ask = src("editor/editor-ask.js");
+    assert(ask.indexOf('.editor-file-pane:not([hidden]) .editor-file-textarea') !== -1,
+        "Chat context reads the active pane only");
 });
 
 (async () => {

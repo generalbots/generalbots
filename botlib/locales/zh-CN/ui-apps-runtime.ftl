@@ -912,6 +912,7 @@ project-blockers-placeholder = Ask about the blockers in this project
 project-blockers-stale = The project changed, so the draft was not created.
 campaigns-image-need-prompt = 请先描述图像。
 campaigns-image-applied = 图像已生成，已自动应用到 {channel} 预览。
+campaigns-image-regenerate-prompt = 此图像的新提示词（重新生成）？
 campaigns-ai-need-input = 请先描述目标和受众。
 campaigns-ai-draft-ready = AI 草稿已就绪，请检查主题和正文后保存。
 campaigns-instagram-scheduled = Instagram 活动已排程（AI 内容管道）。

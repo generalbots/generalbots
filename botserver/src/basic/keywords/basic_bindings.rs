@@ -10,7 +10,6 @@ pub const BINDINGS: &[(&str, Option<&str>)] = &[
     ("ADD SUGGESTION", None),
     ("ADD SWITCHER", None),
     ("ADD_SUGGESTION_TOOL", None),
-    ("ADD_SWITCHER", None),
     ("AGGREGATE", None),
     ("BOOK", Some(r#"feature = "calendar""#)),
     ("BROADCAST", None),

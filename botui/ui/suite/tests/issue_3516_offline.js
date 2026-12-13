@@ -74,6 +74,8 @@ assert(inline.includes("content.focus()"), "focus returns to the editor after th
 assert(!/requestSubmit|\.submit\(/.test(inline), "the handoff never submits a form");
 assert(!inline.includes("/api/email/send"), "the handoff never sends a message");
 
+assert(inline.includes('data-i18n="social-refine"'), "the refine action has a localized label");
+assert(inline.includes('data-i18n="social-publish"'), "the publish action keeps its icon and localized label");
 assert(css.includes(".social-inline-refine"), "the refine action is styled with identity tokens");
 assert(css.includes(".social-inline-assist .gb-entity-chat-panel"), "the shared panel is embedded inline");
 assert(css.includes("@media (max-width:520px)"), "the composer has a narrow layout");

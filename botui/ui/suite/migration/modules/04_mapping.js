@@ -48,19 +48,35 @@
    * summary before a dry run can never claim a change that is not visible. */
   function changes() {
     var summary = { added: [], changed: [], cleared: [], skipped: [], unresolved: [], total: 0 };
+    var touched = {};
+    function touch(row) {
+      touched[row.id || row.address || row.name] = true;
+    }
     rows().forEach(function (row) {
       var before = row.savedTarget || "";
       var after = row.target || "";
       var wasAction = row.savedAction || "";
       var nowAction = row.action || "";
-      if (after && !before) summary.added.push(row);
-      else if (after && before && after !== before) summary.changed.push(row);
-      else if (!after && before) summary.cleared.push(row);
-      if (nowAction === "skip" && (wasAction !== "skip" || before !== after)) summary.skipped.push(row);
+      if (after && !before) {
+        summary.added.push(row);
+        touch(row);
+      } else if (after && before && after !== before) {
+        summary.changed.push(row);
+        touch(row);
+      } else if (!after && before) {
+        summary.cleared.push(row);
+        touch(row);
+      } else if (wasAction && nowAction && wasAction !== nowAction && nowAction !== "skip") {
+        summary.changed.push(row);
+        touch(row);
+      }
+      if (nowAction === "skip" && (wasAction !== "skip" || before !== after)) {
+        summary.skipped.push(row);
+        touch(row);
+      }
       if (isUnmatched(row)) summary.unresolved.push(row);
     });
-    summary.total = summary.added.length + summary.changed.length +
-      summary.cleared.length + summary.skipped.length;
+    summary.total = Object.keys(touched).length;
     return summary;
   }
 

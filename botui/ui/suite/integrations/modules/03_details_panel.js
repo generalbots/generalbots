@@ -294,6 +294,11 @@
             state.rotateTarget = null;
         }
         state.selectedProviderId = providerId;
+        if (namespace.setupStatus) {
+            (state.connectors || []).forEach(function (row) {
+                if (row.provider_slug === providerId) delete namespace.setupStatus[row.id];
+            });
+        }
         state.detailStatus = "loading";
         state.detailRequest += 1;
         var requestId = state.detailRequest;

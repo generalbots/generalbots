@@ -34,6 +34,14 @@
     return pre;
   }
 
+  function signatureOf(bytes) {
+    var step = Math.max(1, Math.floor(bytes.length / 512));
+    var sum = 0;
+    for (var i = 0; i < bytes.length; i += step) sum = (sum + bytes[i] * (i + 1)) % 2147483647;
+    return bytes.length + ":" + sum;
+  }
+
   N.textPreview = textPreview;
   N.csvPreview = csvPreview;
+  N.signatureOf = signatureOf;
 })(window, document);

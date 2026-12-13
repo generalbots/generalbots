@@ -912,6 +912,7 @@ project-blockers-placeholder = Ask about the blockers in this project
 project-blockers-stale = The project changed, so the draft was not created.
 campaigns-image-need-prompt = 先に画像を説明してください。
 campaigns-image-applied = 画像を生成しました。{channel} プレビューに自動適用されます。
+campaigns-image-regenerate-prompt = この画像の新しいプロンプト（再生成）
 campaigns-ai-need-input = 先に目的とオーディエンスを説明してください。
 campaigns-ai-draft-ready = AI 下書きの準備ができました。件名と本文を確認して保存してください。
 campaigns-instagram-scheduled = Instagram キャンペーンを予約しました（AI コンテンツパイプライン）。

@@ -198,7 +198,8 @@ window.GBClockApp = window.GBClockApp || {};
       if (diffEl) diffEl.textContent = timezoneDiff(zone, now);
       // #3532 — the compare strip listens to this one tick instead of running
       // a second interval for the same Clock surface.
-      if (typeof window.CustomEvent === "function") {
+      if (typeof window.CustomEvent === "function" &&
+          box && typeof box.dispatchEvent === "function") {
         box.dispatchEvent(new window.CustomEvent("gb-clock-tick", { detail: { now: now } }));
       }
     } catch (e) {

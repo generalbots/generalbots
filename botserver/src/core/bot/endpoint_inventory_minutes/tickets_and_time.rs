@@ -115,6 +115,11 @@ pub(crate) const ROUTES: &[ApiEndpoint] = &[
         summary: "registered in crates/bottimeclock/src/routes.rs",
     },
     ApiEndpoint {
+        method: "GET",
+        path: "/api/timeclock/events",
+        summary: "registered in crates/bottimeclock/src/routes.rs",
+    },
+    ApiEndpoint {
         method: "POST",
         path: "/api/timeclock/forms/break-end",
         summary: "registered in crates/botuifragments/src/ui_fragments/timeclock.rs",

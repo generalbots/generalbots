@@ -74,7 +74,7 @@ window.CampStudio.ai = {
       }
       if (status) status.style.display = "none";
       this.closeDialog();
-      GBModal.alert(campaignsT("campaigns-ai-draft-ready",
+      campaignsNotify(campaignsT("campaigns-ai-draft-ready",
         "AI draft ready — check subject and body, then save."));
     } catch (err) {
       console.error("AI generate error:", err);

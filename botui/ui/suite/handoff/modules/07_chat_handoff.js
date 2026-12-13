@@ -87,6 +87,9 @@
         button.addEventListener('click', function () {
             var entity = chatEntity();
             var context = app.state.current ? t('handoff-chat-context', 'Handoff conversation') : '';
+            if (app.state.chatHandle && !host.querySelector('.gb-entity-question')) {
+                app.state.chatHandle = null;
+            }
             if (!app.state.chatHandle) {
                 app.state.chatHandle = window.GBEntityChat.attach(host, {
                     id: 'handoff',

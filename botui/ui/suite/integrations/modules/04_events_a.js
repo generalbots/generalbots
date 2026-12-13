@@ -154,7 +154,12 @@
             announce(root, testFailureMessage(error));
         } finally {
             if (button && button.isConnected) { button.disabled = false; button.removeAttribute("aria-busy"); }
+            if (namespace.setupStatus) delete namespace.setupStatus[connectionId];
+            if (namespace.setupRequests) delete namespace.setupRequests[connectionId];
             namespace.loadConnected(root);
+            if (state && state.selectedProviderId && typeof namespace.renderDetails === "function") {
+                namespace.renderDetails(root);
+            }
         }
     };
 

@@ -130,6 +130,7 @@
                 : '';
         }
     }
+    app.renderConversationContext = renderConversationContext;
 
     function restoreFocus(element) {
         if (!element || typeof element.focus !== 'function') return;

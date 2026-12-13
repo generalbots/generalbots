@@ -21,7 +21,7 @@
   }
 
   function actionFor(app) {
-    if (!app.compiled || !app.available) {
+    if (!openVerdict(app).openable) {
       return { key: "unavailable", disabled: true };
     }
     if (installedNow(app.id)) return { key: "open" };

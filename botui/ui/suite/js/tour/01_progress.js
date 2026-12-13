@@ -194,11 +194,11 @@
     if (!allowed.ok) return allowed;
     if (!T.appRoot(appId)) {
       /* Launchable but closed: Help may open it, so this is not a blocker. */
-      return { ok: true, reason: "", open: false };
+      return { ok: true, reason: "", open: false, launchable: true };
     }
     var setup = setupStatus(appId, T.definitions[appId]);
     if (!setup.ok) return setup;
-    return { ok: true, reason: "", open: true };
+    return { ok: true, reason: "", open: true, launchable: true };
   }
 
   T.progressStore = {

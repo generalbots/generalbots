@@ -1,5 +1,7 @@
 use super::*;
 use axum::http::HeaderValue;
+use botsecurity_core::verified_jwt::VerifiedJwt;
+use crate::routes_learn_auth::{user_id_from_headers, user_id_from_verified};
 
 fn headers(auth: &str) -> HeaderMap {
     let mut map = HeaderMap::new();

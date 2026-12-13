@@ -180,8 +180,9 @@ fn resolve_contact(
         .as_deref()
         .map(str::trim)
         .filter(|value| !value.is_empty())
-        .ok_or((StatusCode::BAD_REQUEST, "An e-mail or contact id is required".to_string()))?
-        .to_lowercase();
+        .ok_or((StatusCode::BAD_REQUEST, "An e-mail or contact id is required".to_string()))?;
+    let email = deliverable_email(email)
+        .ok_or((StatusCode::BAD_REQUEST, "Enter a valid e-mail address".to_string()))?;
 
     let existing = marketing_contacts::table
         .filter(marketing_contacts::branch_id.eq(branch_id))
@@ -309,4 +310,30 @@ pub async fn search_contacts(
         .map_err(|e| internal_error(&e, "contact_search_query"))?;
 
     Ok(Json(json!({ "contacts": contacts })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::deliverable_email;
+
+    #[test]
+    fn direct_add_normalizes_a_deliverable_address() {
+        assert_eq!(
+            deliverable_email("  Person@Example.ORG "),
+            Some("person@example.org".to_string())
+        );
+    }
+
+    #[test]
+    fn direct_add_rejects_addresses_that_cannot_receive_mail() {
+        assert_eq!(deliverable_email(""), None);
+        assert_eq!(deliverable_email("missing-at.example.org"), None);
+        assert_eq!(deliverable_email("@example.org"), None);
+        assert_eq!(deliverable_email("person@"), None);
+        assert_eq!(deliverable_email("a@b@example.org"), None);
+        assert_eq!(deliverable_email("person @example.org"), None);
+        assert_eq!(deliverable_email("person@example.org,other@example.org"), None);
+        assert_eq!(deliverable_email("person\r\n@example.org"), None);
+        assert_eq!(deliverable_email("person<example.org>"), None);
+    }
 }

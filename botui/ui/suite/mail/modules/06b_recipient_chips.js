@@ -238,7 +238,7 @@
             return String(chip.email || "").toLowerCase() !== key;
         });
         render(field);
-        if (announce) {
+        if (announce && !state[field].some(function (chip) { return !chip.valid; })) {
             status(null, mailT("mail-recipient-removed", "Removed {address}", { address: email }));
         }
     }
@@ -253,7 +253,11 @@
             if (addChip(field, token)) added += 1;
         });
         input.value = "";
-        if (added) status(null, mailT("mail-recipient-added", "{count} addresses added", { count: added }));
+        // An invalid address keeps the warning from refreshStatus; a count
+        // message must never hide the address the user has to fix.
+        if (added && !state[field].some(function (chip) { return !chip.valid; })) {
+            status(null, mailT("mail-recipient-added", "{count} addresses added", { count: added }));
+        }
     }
 
     function openMoveMenu(field, chip, anchor) {
@@ -306,10 +310,13 @@
         render(from);
         render(to);
         closeMoveMenu();
-        status(null, mailT("mail-recipient-moved", "Moved {address} to {field}.", {
-            address: chip.email,
-            field: mailT(config(to).label, config(to).fallback)
-        }));
+        if (!state[from].some(function (item) { return !item.valid; }) &&
+            !state[to].some(function (item) { return !item.valid; })) {
+            status(null, mailT("mail-recipient-moved", "Moved {address} to {field}.", {
+                address: chip.email,
+                field: mailT(config(to).label, config(to).fallback)
+            }));
+        }
         var input = inputFor(to);
         if (input) input.focus();
     }
@@ -360,7 +367,9 @@
             if (before) tokens.unshift(before);
             tokens.forEach(function (token) { addChip(field, token); });
             input.value = "";
-            status(null, mailT("mail-recipient-pasted", "{count} addresses pasted", { count: tokens.length }));
+            if (!state[field].some(function (chip) { return !chip.valid; })) {
+                status(null, mailT("mail-recipient-pasted", "{count} addresses pasted", { count: tokens.length }));
+            }
         });
         input.addEventListener("blur", function () {
             if (input.value.trim()) commitInput(field);

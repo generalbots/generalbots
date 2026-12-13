@@ -142,7 +142,8 @@ pub fn update_oauth_grant(
 ) -> Result<bool, IntegrationError> {
     let affected = diesel::sql_query(
         "UPDATE integration_connections \
-         SET granted_scopes = $5, expires_at = $6, status = 'active', \
+         SET granted_scopes = COALESCE(NULLIF($5::jsonb, 'null'::jsonb), granted_scopes), \
+             expires_at = $6, status = 'active', \
              last_refreshed_at = NOW(), credential_version = credential_version + 1, \
              updated_at = NOW() \
          WHERE id = $7 AND org_id = $1 AND branch_id = $2 AND bot_id = $3 \

@@ -3,9 +3,10 @@
 
     var DB = window.DB;
     var DBApp = window.DBApp;
+    var V = DB.rowEditValues;
 
-    function t(key, fallback) {
-        return window.gbT ? window.gbT(key, fallback) : fallback;
+    function t(key, fallback, params) {
+        return window.gbT ? window.gbT(key, fallback, params) : fallback;
     }
 
     function column(name) {
@@ -16,12 +17,11 @@
     }
 
     function isGenerated(col) {
-        var type = String(col.data_type || '');
-        return !!(col.generated || col.is_generated || /identity|serial/i.test(type));
+        return V.isGenerated(col);
     }
 
     function isBool(col) {
-        return String(col.data_type || '').toLowerCase().indexOf('bool') !== -1;
+        return V.isBool(col);
     }
 
     function isNumeric(col) {
@@ -29,14 +29,11 @@
     }
 
     function rawText(value) {
-        if (value === null || value === undefined) return '';
-        if (typeof value === 'object') return JSON.stringify(value);
-        return String(value);
+        return V.toText(value);
     }
 
     function typeLabel(col) {
-        var type = String(col.data_type || 'unknown');
-        return type.indexOf('(') === -1 ? type : type.slice(0, type.indexOf('('));
+        return V.typeLabel(col);
     }
 
     function buildRow(col, value, snapshot, index) {
@@ -93,8 +90,8 @@
             input = document.createElement('input');
             input.type = 'checkbox';
             input.className = 'db-bool-input';
-            input.checked = !!currentValue;
-        } else if (String(col.data_type || '').toLowerCase().indexOf('json') !== -1) {
+            input.checked = V.toBool(currentValue);
+        } else if (V.isJson(col)) {
             input = document.createElement('textarea');
             input.className = 'db-input db-diff-textarea';
             input.rows = 2;
@@ -118,7 +115,7 @@
         nullInput.setAttribute('data-null-col', col.name);
         nullInput.disabled = readOnly || !DB.isNullable(col.name) || isBool(col);
         var current = currentValue;
-        nullInput.checked = !readOnly && current === null;
+        nullInput.checked = !readOnly && (current === null || current === undefined);
         nullToggle.appendChild(nullInput);
         nullToggle.appendChild(document.createTextNode(' ' + t('db-null', 'NULL')));
         if (nullInput.checked && input.type !== 'checkbox') input.disabled = true;
@@ -169,6 +166,13 @@
             var value = DB.rows[index] ? DB.rows[index][col.name] : null;
             grid.appendChild(buildRow(col, value, snapshot, index));
         });
+        var errors = document.createElement('div');
+        errors.id = 'db-diff-errors';
+        errors.className = 'db-diff-errors';
+        errors.setAttribute('role', 'alert');
+        errors.setAttribute('aria-live', 'assertive');
+        errors.hidden = true;
+        body.appendChild(errors);
         body.appendChild(grid);
         var stale = document.getElementById('db-stale-banner');
         if (stale) stale.hidden = true;
@@ -180,12 +184,16 @@
         }
     }
 
+    DB.renderRowEditor = renderEditor;
+
     DBApp.openRowEditor = function openRowEditor(row) {
         var modal = document.getElementById('db-cell-edit-modal');
         if (!modal) return;
         if (!DB.columns.length || !DB.rows[row]) return;
         modal.removeAttribute('data-new');
         modal.setAttribute('data-row', row);
+        modal.setAttribute('aria-busy', 'false');
+        DB.rowEditSaving = false;
         DB.rowEditIndex = row;
         DB.rowEditSnapshot = Object.assign({}, DB.rows[row]);
         renderEditor(row, DB.rowEditSnapshot, 'edit');

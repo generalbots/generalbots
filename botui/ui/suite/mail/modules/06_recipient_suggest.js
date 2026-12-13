@@ -16,6 +16,7 @@
     var context = null;
     var items = [];
     var highlighted = -1;
+    var viewBound = false;
 
     function mailT(key, fallback, params) {
         return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
@@ -73,6 +74,9 @@
     }
 
     function close(clearInput) {
+        // Every close path must clear the combobox state on the field that
+        // owned the list, not only the path that passes the input explicitly.
+        var input = clearInput || (context && context.input);
         if (panel) {
             panel.style.display = "none";
             panel.replaceChildren();
@@ -80,9 +84,8 @@
         items = [];
         highlighted = -1;
         context = null;
-        if (clearInput) {
-            var input = clearInput;
-            input.removeAttribute("aria-expanded");
+        if (input) {
+            input.setAttribute("aria-expanded", "false");
             input.removeAttribute("aria-activedescendant");
         }
     }
@@ -298,9 +301,14 @@
         });
     }
 
+    function reposition() {
+        if (context && panel && panel.style.display !== "none") position(context.input);
+    }
+
     function init() {
         ensurePanel();
-        ["compose-to", "compose-cc", "compose-bcc"].forEach(function (id) {
+        // Bcc is deliberately absent: a blind copy must never reach the picker.
+        ["compose-to", "compose-cc"].forEach(function (id) {
             var input = document.getElementById(id);
             if (input) attach(input);
         });
@@ -311,6 +319,18 @@
                 requestId += 1;
                 close();
             });
+        }
+        var modal = document.getElementById("compose-modal");
+        if (modal && modal.dataset.suggestCloseBound !== "1") {
+            modal.dataset.suggestCloseBound = "1";
+            // Minimizing or discarding closes the dialog; a list floating over
+            // the page would otherwise outlive the field it belongs to.
+            modal.addEventListener("close", function () { close(); });
+        }
+        if (!viewBound) {
+            viewBound = true;
+            window.addEventListener("scroll", reposition, true);
+            window.addEventListener("resize", reposition);
         }
     }
 

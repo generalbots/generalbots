@@ -6,6 +6,7 @@ pub mod gamification;
 pub use gamification::GamificationService;
 pub mod models;
 pub mod routes_learn;
+pub mod routes_learn_auth;
 pub mod schema;
 pub mod types;
 pub mod ui;

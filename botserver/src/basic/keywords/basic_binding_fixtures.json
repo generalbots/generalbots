@@ -47,14 +47,6 @@
 "fixture": "ADD_SUGGESTION_TOOL \"probe\", \"probe\""
 },
 {
-"name": "ADD_SWITCHER",
-"kind": "alias",
-"parts": [],
-"target": "add_switcher",
-"arity": 2,
-"fixture": "ADD_SWITCHER \"probe\", \"probe\""
-},
-{
 "name": "AGGREGATE",
 "kind": "syntax",
 "parts": [

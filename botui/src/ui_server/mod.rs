@@ -340,8 +340,10 @@ pub fn configure_router() -> Router {
     // as a bot name.
     router = router
         .route("/compliance", get(legacy_compliance_redirect))
+        .route("/compliance/", get(legacy_compliance_redirect))
         .route("/compliance/*path", get(legacy_compliance_redirect))
         .route("/suite/compliance", get(legacy_compliance_redirect))
+        .route("/suite/compliance/", get(legacy_compliance_redirect))
         .route("/suite/compliance/*path", get(legacy_compliance_redirect));
 
     router = add_static_routes(router, &suite_path);

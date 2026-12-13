@@ -279,14 +279,18 @@
     async function recheckAccess(clearWhenDenied) {
         try {
             var response = await fetch('/api/auth', { credentials: 'same-origin' });
-            var data = response.ok ? await response.json() : null;
-            var authRole = String((data && data.role) || '').toLowerCase();
-            if (authRole) {
-                window.__GB_SESSION__ = Object.assign({}, window.__GB_SESSION__ || {},
-                    { role: authRole });
+            if (!response.ok) {
+                accessAllowed = false;
+            } else {
+                var data = await response.json();
+                var authRole = String((data && data.role) || '').toLowerCase();
+                if (authRole) {
+                    window.__GB_SESSION__ = Object.assign({}, window.__GB_SESSION__ || {},
+                        { role: authRole });
+                }
+                accessAllowed = !!(data && (authRole || data.is_authenticated === true ||
+                    data.status === 'authenticated')) || canDecide();
             }
-            accessAllowed = !!(data && (authRole || data.is_authenticated === true ||
-                data.status === 'authenticated')) || canDecide();
         } catch (error) {
             accessAllowed = false;
         }

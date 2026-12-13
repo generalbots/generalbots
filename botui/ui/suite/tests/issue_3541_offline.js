@@ -84,6 +84,8 @@ test("store preview carries the verdict, blocker text and a Preview action", fun
   assert(store.indexOf("storeDetailPreview") !== -1, "detail sheet has no preview button");
   assert(store.indexOf("store-action-preview") !== -1, "preview action has no label");
   assert(store.indexOf("store-app-blocked") !== -1, "blocked cards stay silent");
+  assert(store.indexOf("if (!openVerdict(app).openable)") !== -1,
+    "install/open action does not honour the verdict");
   assert(store.indexOf("previewApp(app)") !== -1, "preview action is not bound");
   assert(store.indexOf("openability: openVerdict") !== -1, "verdict is not testable");
   var html = src("store/store.html");

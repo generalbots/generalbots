@@ -39,6 +39,8 @@ assert(queue.includes("agent_id IS NULL OR agent_id = $3"), "claim is conditiona
 assert(queue.includes("RETURNING id"), "claim uses the conditional UPDATE result");
 assert(queue.includes("claim_conflict"), "a lost claim returns a conflict");
 assert(queue.includes("owned_by_me"), "queue rows carry the server-side ownership flag");
+assert(queueUi.includes("e.status === 409"), "a lost claim reloads the confirmed owner");
+assert(queueUi.includes("renderConversationContext"), "a lost claim updates the open conversation");
 
 /* Server: availability is checked before any write; retry is idempotent. */
 assert(transfer.includes("is_available"), "transfer validates the recipient state");

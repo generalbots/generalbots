@@ -76,6 +76,7 @@
         "</div>" +
         '<div class="social-inline-actions">' +
           '<button type="button" class="social-inline-refine" id="socialInlineRefine" disabled ' +
+            'aria-controls="socialInlineAssist" aria-expanded="false" ' +
             'data-i18n-title="social-refine-hint" title="Ask Chat for a private revision">' +
             '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
               'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -84,8 +85,12 @@
             '<span data-i18n="social-refine">Help refine this post</span>' +
           "</button>" +
           '<button type="button" class="social-inline-publish" id="socialInlinePublish" ' +
-            'data-i18n-title="social-publish-hint" title="Publish (Ctrl+Enter)" ' +
-            'data-i18n="social-publish">Publish</button>' +
+            'data-i18n-title="social-publish-hint" title="Publish (Ctrl+Enter)">' +
+            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+              'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+              '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>' +
+            '<span data-i18n="social-publish">Publish</span>' +
+          "</button>" +
           '<span class="social-inline-status" id="socialInlineStatus" role="status" aria-live="polite"></span>' +
         "</div>" +
         '<div class="social-inline-assist" id="socialInlineAssist" hidden></div>' +

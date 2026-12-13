@@ -912,6 +912,7 @@ project-blockers-placeholder = Ask about the blockers in this project
 project-blockers-stale = The project changed, so the draft was not created.
 campaigns-image-need-prompt = Décrivez d’abord l’image.
 campaigns-image-applied = Image générée — elle est appliquée automatiquement à l’aperçu {channel}.
+campaigns-image-regenerate-prompt = Nouveau prompt pour cette image (régénérer) ?
 campaigns-ai-need-input = Décrivez d’abord l’objectif et l’audience.
 campaigns-ai-draft-ready = Brouillon IA prêt — vérifiez l’objet et le corps, puis enregistrez.
 campaigns-instagram-scheduled = Campagne Instagram planifiée (pipeline de contenu IA).
