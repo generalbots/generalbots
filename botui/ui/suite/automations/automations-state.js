@@ -478,6 +478,10 @@ function autoWirePresetControls() {
     }
     const tz = document.getElementById("auto-f-tz");
     if (tz) tz.addEventListener("change", updateCronPreview);
+    ["auto-f-title", "auto-f-goal"].forEach(function (id) {
+        const field = document.getElementById(id);
+        if (field) field.addEventListener("input", updateCronPreview);
+    });
     const runtime = document.getElementById("auto-f-runtime-preset");
     if (runtime) {
         runtime.addEventListener("change", function () {

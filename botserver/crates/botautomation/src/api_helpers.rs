@@ -315,6 +315,91 @@ pub(super) fn bot_is_owned(caller: &CallerIdentity, bot_org: Uuid, bot_branch: U
     org == bot_org && branch == bot_branch
 }
 
+/// Cookie sessions carry no JWT headers. The auth middleware still verified
+/// them and inserted `AuthenticatedUser`, so ownership checks fall back to that
+/// principal instead of rejecting every state-changing request (#3349).
+pub(super) fn caller_from_user(
+    headers: &HeaderMap,
+    user: &botsecurity::auth::AuthenticatedUser,
+) -> Option<CallerIdentity> {
+    caller_identity(headers, "").or_else(|| {
+        let owner = user.user_id;
+        if owner.is_nil() {
+            return None;
+        }
+        Some(CallerIdentity {
+            owner,
+            org: user.organization_id,
+            branch: None,
+            is_admin: user.roles.iter().any(|role| {
+                matches!(
+                    role,
+                    botsecurity::auth::Role::SuperAdmin | botsecurity::auth::Role::Admin
+                )
+            }),
+        })
+    })
+}
+
+pub(super) fn assert_owned_schedule_for_user(
+    state: &AutomationService,
+    headers: &HeaderMap,
+    user: &botsecurity::auth::AuthenticatedUser,
+    schedule_id: Uuid,
+) -> Result<AgentSchedule, OwnedError> {
+    let schedule = load_schedule(state, schedule_id)
+        .map_err(|(status, message)| OwnedError::storage(status, &message))?;
+    match caller_from_user(headers, user) {
+        Some(caller) if is_owned_without_branch(&caller, &OwnedResource::from(&schedule)) => {
+            Ok(schedule)
+        }
+        _ => Err(OwnedError::not_found("Schedule")),
+    }
+}
+
+fn is_owned_without_branch(caller: &CallerIdentity, resource: &OwnedResource) -> bool {
+    if caller.is_admin {
+        return true;
+    }
+    if caller.owner.is_nil() || resource.owner_user_id != caller.owner {
+        return false;
+    }
+    match (caller.org, resource.org_id) {
+        (Some(caller_org), Some(resource_org)) => caller_org == resource_org,
+        (Some(_), None) => false,
+        (None, _) => true,
+    }
+}
+
+pub(super) fn assert_owned_bot_for_user(
+    state: &AutomationService,
+    headers: &HeaderMap,
+    user: &botsecurity::auth::AuthenticatedUser,
+    bot_id: Uuid,
+) -> Result<(), OwnedError> {
+    if assert_owned_bot(state, headers, bot_id).is_ok() {
+        return Ok(());
+    }
+    let caller = caller_from_user(headers, user).ok_or_else(|| OwnedError::not_found("Bot"))?;
+    if caller.is_admin {
+        return Ok(());
+    }
+    let mut conn = state.pool().get().map_err(|e| ownership_db_error(e))?;
+    use botschema::bots::dsl as b;
+    let (bot_org, _) = b::bots
+        .filter(b::id.eq(bot_id))
+        .select((b::org_id, b::branch_id))
+        .first::<(Uuid, Uuid)>(&mut conn)
+        .optional()
+        .map_err(ownership_db_error)?
+        .ok_or_else(|| OwnedError::not_found("Bot"))?;
+    if caller.org == Some(bot_org) {
+        Ok(())
+    } else {
+        Err(OwnedError::not_found("Bot"))
+    }
+}
+
 /// Guards `create_schedule`: the client-supplied `bot_id` must resolve to a bot
 /// inside the caller's verified org/branch before a schedule may drive goals
 /// against it. An unknown, foreign or unverifiable target answers 404 so the

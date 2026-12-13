@@ -9,11 +9,12 @@ use crate::models::{
 use crate::schema::{agent_runs, agent_schedules, agent_spans};
 use crate::state::AutomationService;
 use axum::{
-    extract::{Path, Query, State},
+    extract::{Extension, Path, Query, State},
     http::{HeaderMap, StatusCode},
     response::sse::{Event, KeepAlive, Sse},
     Json,
 };
+use botsecurity::auth::AuthenticatedUser;
 use botsecurity_core::tenant;
 use diesel::prelude::*;
 use serde::Deserialize;
@@ -84,6 +85,7 @@ pub async fn list_schedules(
 pub async fn create_schedule(
     State(state): State<Arc<AutomationService>>,
     headers: HeaderMap,
+    user: Option<Extension<AuthenticatedUser>>,
     Query(query): Query<CreateQuery>,
     Json(body): Json<ScheduleCreateBody>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
@@ -102,15 +104,28 @@ pub async fn create_schedule(
 
     // The client-supplied bot must belong to the caller's verified org/branch:
     // it drives an LLM goal with that bot's tool allowlist (engine/exec.rs:63).
-    assert_owned_bot(&state, &headers, query.bot_id)?;
+    match user.as_ref() {
+        Some(Extension(user)) => assert_owned_bot_for_user(&state, &headers, user, query.bot_id)?,
+        None => assert_owned_bot(&state, &headers, query.bot_id)?,
+    }
 
     let mut conn = state
         .pool()
         .get()
         .map_err(|e| db_err("create schedule", e))?;
 
-    let org = tenant::org_from_claims(&headers);
-    let owner = resolve_owner(&headers);
+    let org = tenant::org_from_claims(&headers).or_else(|| {
+        user.as_ref()
+            .and_then(|Extension(user)| user.organization_id)
+    });
+    let owner = {
+        let owner = resolve_owner(&headers);
+        if owner.is_nil() {
+            user.as_ref().map_or(owner, |Extension(user)| user.user_id)
+        } else {
+            owner
+        }
+    };
     let existing = match org {
         Some(org_id) => agent_schedules::dsl::agent_schedules
             .filter(agent_schedules::dsl::org_id.eq(org_id))
@@ -180,12 +195,20 @@ fn load_schedule(
 pub async fn update_schedule(
     State(state): State<Arc<AutomationService>>,
     headers: HeaderMap,
+    user: Option<Extension<AuthenticatedUser>>,
     Path(schedule_id): Path<Uuid>,
     Json(body): Json<ScheduleUpdateBody>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     // Resolve org/branch/owner from verified claims only; a missing or null
     // org claim and a foreign owner are refused with 404 before any mutation.
-    assert_owned_schedule(&state, &headers, "", schedule_id)?;
+    match user.as_ref() {
+        Some(Extension(user)) => {
+            assert_owned_schedule_for_user(&state, &headers, user, schedule_id)?;
+        }
+        None => {
+            assert_owned_schedule(&state, &headers, "", schedule_id)?;
+        }
+    }
     let mut conn = state
         .pool()
         .get()
@@ -256,11 +279,19 @@ pub async fn update_schedule(
 
 pub async fn delete_schedule(
     State(state): State<Arc<AutomationService>>,
+    user: Option<Extension<AuthenticatedUser>>,
     Path(schedule_id): Path<Uuid>,
     headers: HeaderMap,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     // Foreign/unknown ids answer 404 before any mutation (#2762).
-    assert_owned_schedule(&state, &headers, "", schedule_id)?;
+    match user.as_ref() {
+        Some(Extension(user)) => {
+            assert_owned_schedule_for_user(&state, &headers, user, schedule_id)?;
+        }
+        None => {
+            assert_owned_schedule(&state, &headers, "", schedule_id)?;
+        }
+    }
     let mut conn = state
         .pool()
         .get()
