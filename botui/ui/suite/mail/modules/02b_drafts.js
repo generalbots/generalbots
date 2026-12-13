@@ -378,6 +378,7 @@
         minimize: minimize,
         discard: discard,
         clear: clear,
+        forget: clear,
         forget: forget,
         open: openServerDraft,
         persist: persistLocal,

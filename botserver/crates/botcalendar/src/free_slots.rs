@@ -135,7 +135,10 @@ fn busy_interval(
             return (start, start + Duration::days(1));
         }
     }
-    (record.start_time + zone_offset, record.end_time + zone_offset)
+    (
+        record.start_time + zone_offset,
+        record.end_time + zone_offset,
+    )
 }
 
 /// Merges busy intervals after expanding them by the buffer. Touching blocks

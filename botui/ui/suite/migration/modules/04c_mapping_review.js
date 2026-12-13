@@ -147,6 +147,12 @@
       node.setAttribute("data-validation", check.key);
       node.setAttribute("data-unresolved", String(unresolved));
     });
+    each('[data-action="plan-explain"]').forEach(function (node) {
+      node.disabled = unresolved === 0;
+      node.setAttribute("title", unresolved
+        ? t("migration-chat-explain", "Explain this mapping warning")
+        : t("migration-plan-resolved", "Every field has a decision."));
+    });
   }
 
   function categoryLabel(category) {

@@ -1,4 +1,4 @@
-.designer-align-toolbar {
+.designer-container .designer-align-toolbar{
   position: absolute;
   top: 8px;
   left: 50%;
@@ -14,13 +14,13 @@
   box-shadow: var(--id-shadow-card);
 }
 
-.designer-align-label {
+.designer-container .designer-align-label{
   padding: 0 4px;
   color: var(--id-muted);
   font-size: var(--id-text-xs, 12px);
 }
 
-.designer-align-btn {
+.designer-container .designer-align-btn{
   min-width: 30px;
   min-height: 30px;
   border: 1px solid transparent;
@@ -31,30 +31,29 @@
   cursor: pointer;
 }
 
-.designer-align-btn:hover,
-.designer-align-btn:focus-visible {
+.designer-container .designer-align-btn:hover, .designer-container .designer-align-btn:focus-visible{
   border-color: var(--id-line);
   background: var(--id-fill);
   box-shadow: var(--id-focus);
   outline: none;
 }
 
-.designer-align-toolbar[data-active="false"] .designer-align-label {
+.designer-container .designer-align-toolbar[data-active="false"] .designer-align-label{
   opacity: 0.7;
 }
 
-.designer-align-btn:disabled {
+.designer-container .designer-align-btn:disabled{
   opacity: 0.45;
   cursor: not-allowed;
   box-shadow: none;
 }
 
-.designer-align-btn:disabled:hover {
+.designer-container .designer-align-btn:disabled:hover{
   border-color: transparent;
   background: transparent;
 }
 
-.designer-guides {
+.designer-container .designer-guides{
   position: absolute;
   inset: 0;
   width: 100%;
@@ -64,22 +63,22 @@
   z-index: 15;
 }
 
-.designer-guide-line {
+.designer-container .designer-guide-line{
   stroke: var(--id-accent);
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
   stroke-dasharray: 4 3;
 }
 
-.designer-guide-line.is-canvas {
+.designer-container .designer-guide-line.is-canvas{
   stroke: var(--id-muted);
 }
 
-.designer-guide-dot {
+.designer-container .designer-guide-dot{
   fill: var(--id-accent);
 }
 
-.designer-size-readout {
+.designer-container .designer-size-readout{
   position: absolute;
   z-index: 30;
   padding: 2px 6px;
@@ -94,12 +93,12 @@
   box-shadow: var(--id-shadow-card);
 }
 
-.designer-hierarchy-block {
+.designer-container .designer-hierarchy-block{
   padding: var(--id-space-3, 12px);
   border-top: 1px solid var(--id-line);
 }
 
-.designer-hierarchy-block h4 {
+.designer-container .designer-hierarchy-block h4{
   margin: 0 0 var(--id-space-2, 8px);
   color: var(--id-muted);
   font-size: var(--id-text-xs, 12px);
@@ -108,7 +107,7 @@
   letter-spacing: 0.04em;
 }
 
-.designer-hierarchy {
+.designer-container .designer-hierarchy{
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -116,7 +115,7 @@
   overflow: auto;
 }
 
-.designer-hierarchy-row {
+.designer-container .designer-hierarchy-row{
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
   gap: var(--id-space-2, 8px);
@@ -134,55 +133,53 @@
   cursor: pointer;
 }
 
-.designer-hierarchy-row:hover,
-.designer-hierarchy-row:focus-visible {
+.designer-container .designer-hierarchy-row:hover, .designer-container .designer-hierarchy-row:focus-visible{
   background: var(--id-fill);
   outline: none;
 }
 
-.designer-hierarchy-row.is-selected {
+.designer-container .designer-hierarchy-row.is-selected{
   border-color: var(--id-accent);
   background: var(--id-accent-soft);
   color: var(--id-accent-text);
 }
 
-.designer-hierarchy-type {
+.designer-container .designer-hierarchy-type{
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 600;
 }
 
-.designer-hierarchy-id,
-.designer-hierarchy-lock {
+.designer-container .designer-hierarchy-id, .designer-container .designer-hierarchy-lock{
   color: var(--id-muted);
   font-family: var(--id-font-mono);
   font-size: 10px;
 }
 
-.designer-hierarchy-empty {
+.designer-container .designer-hierarchy-empty{
   margin: 0;
   color: var(--id-muted);
   font-size: var(--id-text-xs, 12px);
 }
 
-.property-field-grid {
+.designer-container .property-field-grid{
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--id-space-2, 8px);
 }
 
-.property-field-grid .property-label {
+.designer-container .property-field-grid .property-label{
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
-.property-field-grid .property-input {
+.designer-container .property-field-grid .property-input{
   font-variant-numeric: tabular-nums;
 }
 
-.property-lock {
+.designer-container .property-lock{
   display: flex;
   align-items: center;
   gap: 6px;
@@ -191,18 +188,18 @@
   font-size: var(--id-text-xs, 12px);
 }
 
-.designer-chat-inline {
+.designer-container .designer-chat-inline{
   padding: var(--id-space-3, 12px);
 }
 
-.designer-chat-actions {
+.designer-container .designer-chat-actions{
   display: flex;
   flex-wrap: wrap;
   gap: var(--id-space-2, 8px);
   margin-bottom: var(--id-space-2, 8px);
 }
 
-.designer-align-suggest {
+.designer-container .designer-align-suggest{
   min-height: 30px;
   padding: 0 var(--id-space-3, 12px);
   border: 1px solid var(--id-line);
@@ -214,15 +211,14 @@
   cursor: pointer;
 }
 
-.designer-align-suggest:hover,
-.designer-align-suggest:focus-visible {
+.designer-container .designer-align-suggest:hover, .designer-container .designer-align-suggest:focus-visible{
   border-color: var(--id-accent);
   background: var(--id-fill);
   box-shadow: var(--id-focus);
   outline: none;
 }
 
-.designer-align-preview {
+.designer-container .designer-align-preview{
   margin-top: var(--id-space-2, 8px);
   padding: var(--id-space-2, 8px);
   border: 1px solid var(--id-accent-soft);
@@ -232,16 +228,15 @@
   font-size: var(--id-text-xs, 12px);
 }
 
-.designer-align-preview[hidden] {
+.designer-container .designer-align-preview[hidden]{
   display: none;
 }
 
-.designer-align-preview-text {
+.designer-container .designer-align-preview-text{
   margin: 0 0 var(--id-space-2, 8px);
 }
 
-.designer-align-apply,
-.designer-align-discard {
+.designer-container .designer-align-apply, .designer-container .designer-align-discard{
   min-height: 28px;
   padding: 0 10px;
   margin-right: 4px;
@@ -252,24 +247,24 @@
   cursor: pointer;
 }
 
-.designer-align-apply {
+.designer-container .designer-align-apply{
   border-color: var(--id-accent);
   background: var(--id-accent);
   color: var(--id-on-accent);
 }
 
-.designer-align-discard {
+.designer-container .designer-align-discard{
   background: var(--id-surface-solid);
   color: var(--id-ink);
 }
 
 @media (max-width: 520px) {
-  .designer-align-toolbar {
+  .designer-container .designer-align-toolbar{
     top: 4px;
     padding: 2px 4px;
   }
 
-  .designer-align-btn {
+  .designer-container .designer-align-btn{
     min-width: 36px;
     min-height: 36px;
   }

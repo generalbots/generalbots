@@ -1,6 +1,7 @@
 //! Offline tests for the signature design and JPEG bounds (#3484).
 
 use super::*;
+use crate::signature_vector::sanitize_output_html;
 
 #[test]
 fn rejects_script_and_external_resources() {
@@ -53,6 +54,26 @@ fn output_escapes_text_and_names_the_content_id() {
     assert!(!html.contains("<Ana>"));
     assert!(html.contains("cid:signature-1@generalbots"));
     assert!(html.contains("mailto:ana@example.com"));
+}
+
+#[test]
+fn output_keeps_an_alt_fallback() {
+    let design = json!({ "name": "Ana" });
+    let html = design_html(&design, Some("signature-1@generalbots"));
+    assert!(html.contains("alt=\"Signature\""));
+}
+
+#[test]
+fn output_html_allows_navigation_but_not_resources() {
+    assert!(
+        sanitize_output_html("<p><a href=\"https://example.com\">Site</a></p>").is_ok()
+    );
+    assert!(
+        sanitize_output_html("<p><img src=\"https://tracker.example/x.png\"></p>").is_err()
+    );
+    assert!(
+        sanitize_output_html("<p><a href=\"javascript:alert(1)\">x</a></p>").is_err()
+    );
 }
 
 #[test]

@@ -52,8 +52,6 @@ pub struct ServiceStatus {
     pub last_item_at: Option<DateTime<Utc>>,
     /// Rows currently stored for this service.
     pub items: i64,
-    /// Last provider error, already bounded by the external-drive layer.
-    pub last_error: Option<String>,
     /// Requested cadence for services with a scheduler.
     pub sync_minutes: Option<i32>,
 }

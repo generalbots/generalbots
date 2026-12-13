@@ -111,6 +111,32 @@
     if (button && !button.disabled) button.focus({ preventScroll: true });
   }
 
+  var ICONS = {
+    approve: "M20 6 9 17l-5-5",
+    changes: "M9 14 4 9l5-5 M4 9h11a5 5 0 0 1 0 10h-3",
+    reject: "M6 6l12 12 M18 6 6 18",
+    sign: "M12 20h9 M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z",
+    publish: "M12 16V4 M7 9l5-5 5 5 M4 20h16"
+  };
+
+  function addIcon(button, action) {
+    if (!ICONS[action] || button.querySelector(".gb-appr-icon")) return;
+    var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "gb-appr-icon");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("focusable", "false");
+    var path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", ICONS[action]);
+    path.setAttribute("fill", "none");
+    path.setAttribute("stroke", "currentColor");
+    path.setAttribute("stroke-width", "2");
+    path.setAttribute("stroke-linecap", "round");
+    path.setAttribute("stroke-linejoin", "round");
+    svg.appendChild(path);
+    button.insertBefore(svg, button.firstChild);
+  }
+
   function decorateActions() {
     var impact = t("approvals-impact");
     document.querySelectorAll("#apprActions [data-action]").forEach(function (button) {
@@ -118,6 +144,7 @@
       var label = IMPACT_ACTIONS[action];
       if (label) button.title = t(label) + " — " + impact;
       if (SHORTCUTS[action]) button.setAttribute("aria-keyshortcuts", SHORTCUTS[action]);
+      addIcon(button, action);
     });
     var delegate = document.getElementById("apprDelegateSubmit");
     if (delegate) delegate.title = impact;

@@ -92,9 +92,11 @@
   function renderToolbar() {
     var pause = document.getElementById("events-pause-btn");
     if (pause) {
+      var pauseLabel = state.paused ? tr("events-resume", "Resume") : tr("events-pause", "Pause");
       if (NS.streamView) {
-        NS.streamView.setButton(pause, state.paused ? "play" : "pause",
-          state.paused ? tr("events-resume", "Resume") : tr("events-pause", "Pause"));
+        NS.streamView.setButton(pause, state.paused ? "play" : "pause", pauseLabel);
+      } else {
+        pause.textContent = pauseLabel;
       }
       pause.setAttribute("aria-pressed", state.paused ? "true" : "false");
     }
@@ -103,6 +105,8 @@
       retry.hidden = state.status !== "unavailable";
       if (NS.streamView) {
         NS.streamView.setButton(retry, "refresh", tr("events-stream-retry", "Retry"));
+      } else {
+        retry.textContent = tr("events-stream-retry", "Retry");
       }
       retry.setAttribute("aria-label", tr("events-stream-retry-aria", "Retry the event stream"));
       retry.title = tr("events-stream-retry-aria", "Retry the event stream");
@@ -221,8 +225,11 @@
     if (letter) {
       var button = node("button", "events-btn primary");
       button.type = "button";
+      var replayLabel = tr("events-replay-now", "Replay this delivery");
       if (NS.streamView) {
-        NS.streamView.setButton(button, "refresh", tr("events-replay-now", "Replay this delivery"));
+        NS.streamView.setButton(button, "refresh", replayLabel);
+      } else {
+        button.textContent = replayLabel;
       }
       button.addEventListener("click", function () { replay(letter, button); });
       scope.appendChild(button);
@@ -317,19 +324,6 @@
       button.disabled = false;
       button.focus();
     });
-  }
-
-  function focusTimelineEvent(eventId) {
-    var row = document.querySelector('.events-event[data-event-id="' + eventId + '"]');
-    var button = row ? row.querySelector(".events-event-open") : null;
-    if (button) button.focus({ preventScroll: true });
-    return !!button;
-  }
-
-  function focusInspectorAction() {
-    var button = document.querySelector(".events-inspector .events-btn");
-    if (button) button.focus({ preventScroll: true });
-    return !!button;
   }
 
   function select(event) {

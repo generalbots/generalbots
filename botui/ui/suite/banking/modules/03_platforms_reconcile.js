@@ -77,16 +77,18 @@ Object.assign(app, {
         const items = this.state.reconcilePairs;
         const bEl = document.getElementById('bank-unmatched-count');
         const pEl = document.getElementById('plat-unmatched-count');
-        if (bEl) bEl.textContent = items.length + ' unmatched';
-        if (pEl) pEl.textContent = items.length + ' unmatched';
+        const unmatched = items.filter(i => !i || !i.matched).length;
+        if (bEl) bEl.textContent = unmatched + ' unmatched';
+        if (pEl) pEl.textContent = unmatched + ' unmatched';
         const renderList = (containerId) => {
             const el = document.getElementById(containerId);
             if (!el) return;
-            if (!items.length) { el.innerHTML = '<div class="empty-state"><p>All matched!</p></div>'; return; }
+            const sideItems = items.filter(i => i && !i.matched);
+            if (!sideItems.length) { el.innerHTML = '<div class="empty-state"><p>All matched!</p></div>'; return; }
             const isBank = containerId === 'bank-list';
             const selected = isBank ? this.state.selectedBank : this.state.selectedPlat;
             const type = isBank ? 'bank' : 'plat';
-            el.innerHTML = items.map(i => `
+            el.innerHTML = sideItems.map(i => `
                 <div class="reconcile-item${String(selected) === String(i.id) ? ' selected' : ''}" data-id="${i.id}" data-side="${type}" role="button" tabindex="0" aria-pressed="${String(selected) === String(i.id) ? 'true' : 'false'}" onclick="BankingApp.selectItem('${type}','${i.id}',this)">
                     <div class="reconcile-item-top">
                         <span class="reconcile-item-desc">${this.esc(i.description || i.order_id || '-')}</span>

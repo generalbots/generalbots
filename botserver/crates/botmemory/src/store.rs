@@ -409,9 +409,8 @@ pub(crate) fn fetch_recent_visible(
         .map_err(|e| format!("memory recall fetch failed: {e}"))
 }
 
-/// Loads one live memory visible to the caller: an owned row, or a
-/// branch-shared row whose branch claim matches. Used by the review panel to
-/// re-check that the selected item still exists before handing it to Chat.
+/// Loads one live memory visible to the caller: owned, or branch-shared with a
+/// matching branch claim. The review panel re-checks it before a Chat handoff.
 pub fn get_visible(
     conn: &mut PgConnection,
     memory_id: Uuid,

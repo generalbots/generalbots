@@ -7,21 +7,44 @@
         C.historyIndex = C.history.length - 1;
     }
 
+    function restoreHistory(index) {
+        var selectedIds = [];
+        if (C.selectedList) selectedIds = C.selectedList().map(function (el) { return String(el.id); });
+        else if (C.selectedElements) selectedIds = Array.from(C.selectedElements).map(function (el) { return String(el.id); });
+        var primaryId = C.selectedElement && C.selectedElement.id !== undefined
+            ? String(C.selectedElement.id) : "";
+        C.historyIndex = index;
+        C.elements = JSON.parse(C.history[index]);
+        if (C.ensureElementLayers) C.ensureElementLayers();
+        var lookup = {};
+        C.elements.forEach(function (el) {
+            if (el && el.id !== undefined) lookup[String(el.id)] = el;
+        });
+        var next = new Set();
+        selectedIds.forEach(function (id) {
+            if (lookup[id]) next.add(lookup[id]);
+        });
+        C.selectedElements = next;
+        C.selectedElement = primaryId && lookup[primaryId]
+            ? lookup[primaryId]
+            : (Array.from(next)[0] || null);
+        C.dragSnapshot = null;
+        C.dragCancelled = false;
+        C.snapGuides = [];
+        C.gapHints = [];
+        C.redraw();
+        if (C.updateSelectionToolbar) C.updateSelectionToolbar();
+        if (C.renderLayers) C.renderLayers();
+        if (C.selectedElement && C.showElementProperties) C.showElementProperties(C.selectedElement);
+        else if (C.hideElementProperties) C.hideElementProperties();
+    }
+
     C.undo = function undo() {
-        if (C.historyIndex > 0) {
-            C.historyIndex--;
-            C.elements = JSON.parse(C.history[C.historyIndex]);
-            C.selectedElement = null;
-            C.redraw();
-        }
+        if (C.historyIndex > 0) restoreHistory(C.historyIndex - 1);
     }
 
     C.redo = function redo() {
-        if (C.historyIndex < C.history.length - 1) {
-            C.historyIndex++;
-            C.elements = JSON.parse(C.history[C.historyIndex]);
-            C.redraw();
-        }
+        if (C.historyIndex < C.history.length - 1) restoreHistory(C.historyIndex + 1);
     }
 
     C.setStrokeColor = function setStrokeColor(color) {

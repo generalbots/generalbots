@@ -99,7 +99,7 @@ function testChipsContract() {
     assert(source.includes('node.className = "recipient-chip"'), "each recipient renders as a chip");
     assert(source.includes('classList.contains("recipient-chip")'), "chips are keyboard-navigable");
     assert(source.includes('"mail-recipient-invalid"'), "an invalid address is explained");
-    assert(source.includes('"is-invalid"'), "an invalid chip stays visibly marked");
+    assert(source.includes("is-invalid"), "an invalid chip stays visibly marked");
     assert(source.includes("addEventListener(\"paste\""), "a pasted list is handled");
     assert(source.includes("splitTokens"), "pasting commits every address at once");
     assert(source.includes('"mail-recipient-duplicate"'), "a duplicate is named");

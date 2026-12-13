@@ -172,6 +172,13 @@ All five answer `{ "success": true, "message": "..." }`; a missing primary key o
 an unknown row is a `400`. An insert with an empty object is refused
 (`insert_row.rs:3-63`, `add_column.rs:54-195`).
 
+The Database app's row editor stages a typed diff: each column shows its
+previous value and a type-appropriate control (checkbox, number, JSON area,
+NULL toggle). Save sends one `PUT /api/database/table/:name/row` with every
+changed column, so an invalid number or a rejected write leaves the stored row
+untouched; Cancel discards the staged values after confirmation
+(`botui/ui/suite/database/modules/05b_row_editor_save.js`).
+
 ## Row API for generated apps — `/api/db`
 
 Generated HTMX apps render and edit their own tables through this smaller

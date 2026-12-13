@@ -250,21 +250,40 @@
     }
 
     C.drawSelection = function drawSelection(el) {
+        var zoom = C.zoom > 0 ? C.zoom : 1;
+        var box = C.elementBox ? C.elementBox(el) : { x: el.x, y: el.y, w: el.width || 0, h: el.height || 0 };
+        var pad = 5 / zoom;
         C.ctx.strokeStyle = "var(--palette-0a84ff)";
-        C.ctx.lineWidth = 1;
-        C.ctx.setLineDash([5, 5]);
-        C.ctx.strokeRect(el.x - 5, el.y - 5, el.width + 10, el.height + 10);
+        C.ctx.lineWidth = 1 / zoom;
+        C.ctx.setLineDash([5 / zoom, 5 / zoom]);
+        C.ctx.strokeRect(box.x - pad, box.y - pad, box.w + pad * 2, box.h + pad * 2);
         C.ctx.setLineDash([]);
     }
 
+    C.drawSelectionFrame = function drawSelectionFrame(bounds) {
+        if (!bounds) return;
+        var zoom = C.zoom > 0 ? C.zoom : 1;
+        var pad = 7 / zoom;
+        C.ctx.save();
+        C.ctx.strokeStyle = "var(--id-accent)";
+        C.ctx.lineWidth = 1.5 / zoom;
+        C.ctx.setLineDash([7 / zoom, 5 / zoom]);
+        C.ctx.strokeRect(bounds.x - pad, bounds.y - pad, bounds.w + pad * 2, bounds.h + pad * 2);
+        C.ctx.restore();
+    }
+
     C.findElementAt = function findElementAt(x, y) {
+        var pad = 5 / (C.zoom > 0 ? C.zoom : 1);
         for (let i = C.elements.length - 1; i >= 0; i--) {
             const el = C.elements[i];
+            if (el.x == null && el.x1 == null) continue;
+            if (C.isElementVisible && !C.isElementVisible(el)) continue;
+            var box = C.elementBox ? C.elementBox(el) : { x: el.x, y: el.y, w: el.width || 0, h: el.height || 0 };
             if (
-                x >= el.x - 5 &&
-                x <= el.x + el.width + 5 &&
-                y >= el.y - 5 &&
-                y <= el.y + el.height + 5
+                x >= box.x - pad &&
+                x <= box.x + box.w + pad &&
+                y >= box.y - pad &&
+                y <= box.y + box.h + pad
             ) {
                 return el;
             }

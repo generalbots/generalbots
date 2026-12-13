@@ -98,6 +98,9 @@
             state.connectedStatus = "ready";
             namespace.renderConnected(root);
             if (state.catalogStatus === "ready") namespace.renderExplore(root);
+            if (state.selectedProviderId && typeof namespace.renderDetails === "function") {
+                namespace.renderDetails(root);
+            }
             openAfterOauth(root, state);
         } catch (error) {
             if (requestId === state.connectedRequest) {
