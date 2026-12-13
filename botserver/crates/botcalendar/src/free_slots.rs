@@ -68,11 +68,17 @@ fn default_duration() -> i64 {
     30
 }
 
-fn default_day_start() -> i64 { 0 }
+fn default_day_start() -> i64 {
+    0
+}
 
-fn default_day_end() -> i64 { MINUTES_PER_DAY }
+fn default_day_end() -> i64 {
+    MINUTES_PER_DAY
+}
 
-fn default_max_slots() -> usize { 20 }
+fn default_max_slots() -> usize {
+    20
+}
 
 /// Request with every unbounded field clamped to a value the interval search can
 /// finish with. `None` means the window itself is unusable (empty, inverted).
@@ -96,7 +102,9 @@ pub(crate) fn normalize(request: &FreeSlotRequest) -> Option<FreeSlotQuery> {
         .window_end
         .min(window_start + Duration::days(MAX_WINDOW_DAYS));
     let day_start_minute = request.day_start_minute.clamp(0, MINUTES_PER_DAY - 1);
-    let day_end_minute = request.day_end_minute.clamp(day_start_minute + 1, MINUTES_PER_DAY);
+    let day_end_minute = request
+        .day_end_minute
+        .clamp(day_start_minute + 1, MINUTES_PER_DAY);
     Some(FreeSlotQuery {
         window_start,
         window_end,
@@ -170,7 +178,13 @@ pub(crate) fn compute_free_slots(
                     break;
                 }
                 if *start > cursor {
-                    push_gap(&mut slots, cursor, (*start).min(to), duration, query.max_slots);
+                    push_gap(
+                        &mut slots,
+                        cursor,
+                        (*start).min(to),
+                        duration,
+                        query.max_slots,
+                    );
                 }
                 if *end > cursor {
                     cursor = *end;
@@ -279,7 +293,12 @@ pub async fn find_free_slots_api(
 
         let intervals: Vec<(DateTime<Utc>, DateTime<Utc>)> = records
             .iter()
-            .map(|record| (record.start_time + zone_offset, record.end_time + zone_offset))
+            .map(|record| {
+                (
+                    record.start_time + zone_offset,
+                    record.end_time + zone_offset,
+                )
+            })
             .collect();
         let windows = compute_free_slots(&query, &intervals)
             .into_iter()

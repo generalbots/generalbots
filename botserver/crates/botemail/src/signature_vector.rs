@@ -87,6 +87,15 @@ const FORBIDDEN_TOKENS: &[&str] = &[
     "<?xml-stylesheet",
 ];
 
+/// A link a delivered signature may carry: navigation only, never a resource.
+pub(crate) fn safe_link(href: &str) -> bool {
+    let lower = href.trim().to_ascii_lowercase();
+    lower.starts_with("https://")
+        || lower.starts_with("http://")
+        || lower.starts_with("mailto:")
+        || lower.starts_with("tel:")
+}
+
 fn contains_event_handler(lowercase: &str) -> bool {
     let bytes = lowercase.as_bytes();
     let mut index = 1usize;

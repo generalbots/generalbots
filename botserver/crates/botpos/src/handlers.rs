@@ -182,6 +182,34 @@ fn find_order_by_reference(
     Ok(row.map(order_from_row))
 }
 
+/// Accepts an idempotent retry only when it carries the same money as the
+/// recorded order. A reused key with a different total is a client bug, not a
+/// sale to replay, and is refused instead of returning the wrong receipt.
+fn existing_order_with_total(
+    conn: &mut diesel::PgConnection,
+    branch: Uuid,
+    reference: &str,
+    total: Decimal,
+) -> Result<Option<Order>, (StatusCode, String)> {
+    let existing = match find_order_by_reference(conn, branch, reference)? {
+        Some(order) => order,
+        None => return Ok(None),
+    };
+    let stored = Decimal::from_str(&existing.total).map_err(|error| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Stored order total is invalid: {error}"),
+        )
+    })?;
+    if stored != total {
+        return Err((
+            StatusCode::CONFLICT,
+            "client_reference already used for a different order".to_string(),
+        ));
+    }
+    Ok(Some(existing))
+}
+
 /// Decodes the `items` JSONB column into order lines. Rows written by an older
 /// schema may miss a field: a line without a usable `product_id` is dropped
 /// (it cannot be joined back to a product) while a missing quantity or price
@@ -307,7 +335,7 @@ pub async fn create_order(headers: HeaderMap, Json(req): Json<NewOrder>) -> Resu
     // recorded, not insert a second one. The unique index covers the race
     // between this lookup and the insert.
     if let Some(reference) = reference.as_deref() {
-        if let Some(existing) = find_order_by_reference(&mut conn, branch, reference)? {
+        if let Some(existing) = existing_order_with_total(&mut conn, branch, reference, total)? {
             return Ok(Json(existing));
         }
     }
@@ -330,7 +358,7 @@ pub async fn create_order(headers: HeaderMap, Json(req): Json<NewOrder>) -> Resu
     .execute(&mut conn);
     if let Err(error) = inserted {
         if let Some(reference) = reference.as_deref() {
-            if let Some(existing) = find_order_by_reference(&mut conn, branch, reference)? {
+            if let Some(existing) = existing_order_with_total(&mut conn, branch, reference, total)? {
                 return Ok(Json(existing));
             }
         }

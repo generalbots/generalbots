@@ -253,7 +253,8 @@
     // without asking the reviewer to press Refresh.
     if (kind === "approve" && A.revision && typeof A.revision.refresh === "function") {
       return A.revision.refresh().then(function () {
-        return deliverDecision(kind, null, record);
+        var fresh = document.querySelector('#apprActions [data-action="approve"]');
+        return deliverDecision(kind, fresh, record);
       });
     }
     return deliverDecision(kind, button, record);

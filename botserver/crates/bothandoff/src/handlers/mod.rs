@@ -309,6 +309,7 @@ pub(crate) struct QueueEntry {
     pub agent_id: Option<Uuid>,
     pub agent_name: Option<String>,
     pub agent_status: Option<String>,
+    #[serde(default)]
     pub owned_by_me: bool,
     pub topic: String,
     pub reason: Option<String>,

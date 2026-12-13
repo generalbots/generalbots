@@ -233,4 +233,4 @@
     app.stopwatch = stopwatch;
     app.timer = timer;
     app.formatStopwatch = formatStopwatch;
-})(window.GBClockApp);
+})(window.GBClockApp = window.GBClockApp || {});

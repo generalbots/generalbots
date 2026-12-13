@@ -167,6 +167,8 @@
 .jukebox-tune:focus-visible { box-shadow: var(--id-focus); }
 
 .jukebox-transport { margin-top: var(--id-space-2); display: grid; grid-template-columns: 1fr 1fr 54px; gap: var(--id-space-2); }
+.jukebox-play { grid-column: 1; grid-row: 1; }
+.jukebox-stop { grid-column: 2; grid-row: 1; }
 .jukebox-play, .jukebox-stop {
     height: 45px;
     border: 1px solid var(--id-line); border-radius: var(--id-radius-control);

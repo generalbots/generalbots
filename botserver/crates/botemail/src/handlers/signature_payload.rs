@@ -1,6 +1,7 @@
 //! Turns editor payloads into the three representations a signature keeps
 //! (#3484): editable source, guided design and delivered output.
 
+use axum::{http::StatusCode, Json};
 use serde_json::{json, Map, Value};
 
 use crate::signature_design::{
@@ -8,6 +9,27 @@ use crate::signature_design::{
     PreparedImage,
 };
 use crate::signature_vector::sanitize_output_html;
+
+/// One error shape for every signature handler: a stable code the editor
+/// translates plus a readable fallback.
+pub fn design_error(error: &DesignError) -> (StatusCode, Json<Value>) {
+    let code = error.0.clone();
+    let fallback = if code.starts_with("signature-image-") {
+        "The signature image could not be accepted."
+    } else if code.starts_with("signature-source-") {
+        "The signature source contains unsupported or external content."
+    } else {
+        "The signature design is not valid."
+    };
+    (
+        StatusCode::BAD_REQUEST,
+        Json(json!({
+            "success": false,
+            "error_code": code,
+            "error": fallback,
+        })),
+    )
+}
 
 /// Validated signature content ready for INSERT/UPDATE.
 #[derive(Debug, Clone)]

@@ -77,7 +77,19 @@
   }
 
   function tours() {
-    return window.GBPaletteCatalog ? window.GBPaletteCatalog.tours(tr) : [];
+    var ids = (window.GBTour && typeof window.GBTour.definitionIds === "function")
+      ? window.GBTour.definitionIds()
+      : [];
+    return ids.map(function (id) {
+      var app = (window.APPS_REGISTRY || []).filter(function (entry) { return entry.id === id; })[0] ||
+        { id: id, title: id };
+      return {
+        id: id,
+        title: tr("palette-show-tour", "Show tour: {app}", { app: app.title || id }),
+        appTitle: app.title || id,
+        summary: tr("palette-show-tour-hint", "Replay the guided tour"),
+      };
+    });
   }
 
   function computeResults(query) {
@@ -325,40 +337,7 @@
       })(0);
       return;
     }
-    sendToChat(r.command);
-  }
-
-  function sendToChat(cmd) {
-    var input = document.getElementById("messageInput");
-    if (!input) {
-      if (window.GBEntityChat && typeof window.GBEntityChat.open === "function") {
-        window.GBEntityChat.open({
-          app: "palette",
-          entity: { type: "command", id: cmd.name || "", label: cmd.label || cmd.name || "" },
-          facts: [{ label: tr("palette-kind-action", "Action"), value: cmd.summary || "" }],
-          question: tr("palette-use-command", "Use the {command} command to {summary}.", {
-            command: cmd.name || "command",
-            summary: cmd.summary || cmd.label || "",
-          }),
-        });
-      }
-      return;
-    }
-    var text;
-    if (cmd.method && cmd.path) {
-      text = tr("palette-execute", "Execute {method} {path} and summarize the result.", {
-        method: cmd.method,
-        path: cmd.path,
-      });
-    } else {
-      text = tr("palette-use-command", "Use the {command} command to {summary}.", {
-        command: cmd.name || "command",
-        summary: cmd.summary || cmd.label || "",
-      });
-    }
-    input.value = text;
-    input.dispatchEvent(new Event("input"));
-    if (typeof input.focus === "function") input.focus();
+    if (window.GBPaletteChat) window.GBPaletteChat.send(r.command, tr);
   }
 
   function openPalette() {

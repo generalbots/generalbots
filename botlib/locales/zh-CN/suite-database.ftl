@@ -17,3 +17,9 @@ db-context-line = 数据库字段 {table}.{column} · 类型 {type} · {nullabil
 db-chat-field-q = 解释此字段类型及其接受的值。
 db-discard-changes = 放弃此行的未保存更改？
 db-discard-title = 未保存的更改
+
+db-required-field = {column} 为必填项。
+db-invalid-number = {column} 必须是数字。
+db-invalid-integer = {column} 必须是整数。
+db-invalid-json = {column} 必须是有效的 JSON。
+db-row-missing = 此行已不存在。请刷新表格后重试。

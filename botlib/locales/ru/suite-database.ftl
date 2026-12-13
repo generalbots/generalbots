@@ -17,3 +17,9 @@ db-context-line = Поле базы {table}.{column} · тип {type} · {nullab
 db-chat-field-q = Объясни этот тип поля и какие значения он принимает.
 db-discard-changes = Отменить несохранённые изменения этой строки?
 db-discard-title = Несохранённые изменения
+
+db-required-field = {column} обязательно для заполнения.
+db-invalid-number = {column} должно быть числом.
+db-invalid-integer = {column} должно быть целым числом.
+db-invalid-json = {column} должно быть допустимым JSON.
+db-row-missing = Эта строка больше не существует. Обновите таблицу и повторите попытку.

@@ -207,8 +207,11 @@
         clear();
         if (typeof window.openCompose === "function") window.openCompose();
         var request = window.mailFetch || window.fetch;
+        var headers = window.GBMailDraftsServer
+            ? window.GBMailDraftsServer.headers()
+            : { "Content-Type": "application/json" };
         request("/api/email/draft/" + encodeURIComponent(draftId), {
-            headers: draftHeaders(),
+            headers: headers,
             credentials: "same-origin"
         }).then(function (response) {
             if (!response.ok) throw { status: response.status };
@@ -222,8 +225,19 @@
                 body: row.body || "",
                 inReplyTo: "",
                 draftId: row.id || draftId,
-                attachments: []
+                attachments: Array.isArray(row.attachments) ? row.attachments : []
             });
+            // The draft belongs to a mailbox; send/save must use that one even
+            // when another account was selected after the list was rendered.
+            var account = String(row.account_id || "");
+            function selectAccount() {
+                var select = field("compose-account");
+                if (select && account) select.value = account;
+            }
+            selectAccount();
+            if (account && typeof window.loadMailAccounts === "function") {
+                window.loadMailAccounts().then(selectAccount);
+            }
             var ccRow = document.querySelector("#compose-form .cc-bcc");
             if (ccRow && (row.cc || row.bcc)) ccRow.style.display = "flex";
         }).catch(function (error) {

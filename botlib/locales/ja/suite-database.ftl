@@ -17,3 +17,9 @@ db-context-line = データベースフィールド {table}.{column} · 型 {typ
 db-chat-field-q = このフィールド型と受け付ける値の種類を説明してください。
 db-discard-changes = この行の未保存の変更を破棄しますか？
 db-discard-title = 未保存の変更
+
+db-required-field = {column} は必須です。
+db-invalid-number = {column} は数値でなければなりません。
+db-invalid-integer = {column} は整数でなければなりません。
+db-invalid-json = {column} は有効な JSON でなければなりません。
+db-row-missing = この行はもう存在しません。テーブルを更新して再試行してください。

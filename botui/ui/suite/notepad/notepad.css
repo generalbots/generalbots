@@ -60,7 +60,7 @@
   padding: var(--id-space-2);
   border: 1px solid var(--id-line);
   border-radius: var(--id-radius-sm);
-  background: var(--id-surface-2);
+  background: var(--id-surface-2, var(--id-fill));
 }
 
 .gb-notepad-review[hidden] {
@@ -120,7 +120,7 @@
 .gb-notepad-rewrite {
   padding: var(--id-space-2);
   border-top: 1px solid var(--id-line);
-  background: var(--id-surface-2);
+  background: var(--id-surface-2, var(--id-fill));
 }
 
 .gb-notepad-rewrite[hidden] {

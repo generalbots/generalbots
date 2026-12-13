@@ -139,15 +139,16 @@ check(/function setMembersPanel/.test(workspaceJs) && /aria-expanded/.test(works
 check(/content\.inert\s*=\s*!open/.test(workspaceJs), "focus order follows the collapsed state");
 
 /* ── #3597 browser and terminal close vs activate ───────────────────────── */
-const browser = suite("browser/browser-inline.js");
-check(/data-close=/.test(browser) && /aria-label=/.test(browser), "browser tab close is a named control");
-check(/event\.stopPropagation\(\)/.test(browser), "closing a browser tab does not also activate it");
-check(/if \(index < state\.activePage\) state\.activePage -= 1/.test(browser), "closing a background tab keeps the active tab");
-check(/focusTab\(Math\.min\(index/.test(browser), "focus follows the tab nearest the closed position");
+const browserTabs = suite("browser/browser-tabs.js");
+const browser = suite("browser/browser-inline.js") + "\n" + browserTabs;
+check(/data-close=/.test(browserTabs) && /aria-label=/.test(browserTabs), "browser tab close is a named control");
+check(/event\.stopPropagation\(\)/.test(browserTabs), "closing a browser tab does not also activate it");
+check(/if \(index < state\.activePage\) state\.activePage -= 1/.test(browserTabs), "closing a background tab keeps the active tab");
+check(/focusTab\(Math\.min\(index/.test(browserTabs), "focus follows the tab nearest the closed position");
 const terminal = suite("js/terminal.js");
 check(/terminal-close-tab-confirm/.test(terminal) && /end its shell session/.test(terminal), "terminal close says it ends the shell session");
 check(/if \(index < this\.active\) this\.active -= 1/.test(terminal), "closing a background terminal keeps the active tab");
-check(/botcoder-term-tab-add/.test(terminal) && /focus\(\)/.test(terminal), "terminal focus is restored after a close");
+check(/this\.switchTab\(this\.active\)/.test(terminal) && /tab\.term\.focus\(\)/.test(terminal), "terminal focus is restored after a close");
 
 /* ── #3600 KYC signing without a pointer ──────────────────────────────── */
 const kyc = suite("kyc/kyc.html");

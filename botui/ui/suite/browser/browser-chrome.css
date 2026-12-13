@@ -1,0 +1,121 @@
+/* #3497 — readable Browser chrome: labelled frequent commands, tab scrolling
+   and touch alternatives to a horizontal drag. Tokens only. */
+.browser-nav-btn {
+    width: auto;
+    min-width: 30px;
+    gap: 5px;
+    padding: 0 7px;
+}
+
+.browser-nav-icon,
+.browser-tool-icon {
+    flex: 0 0 auto;
+    font-size: 15px;
+    line-height: 1;
+}
+
+.browser-nav-icon {
+    font-size: 16px;
+}
+
+.browser-nav-text,
+.browser-tool-text {
+    font-size: var(--id-text-xs, 12px);
+    white-space: nowrap;
+}
+
+.browser-nav-btn.is-stop .browser-nav-text {
+    color: var(--id-danger-text, var(--id-danger));
+}
+
+.browser-toolbar-right .browser-nav-btn {
+    padding: 0 8px;
+}
+
+.browser-url-bar {
+    min-width: 150px;
+}
+
+.browser-tabs-strip {
+    display: flex;
+    align-items: stretch;
+    flex-shrink: 0;
+    background: var(--b-toolbar);
+    border-bottom: 1px solid var(--b-border);
+}
+
+.browser-tabs-strip .browser-tabs-bar {
+    flex: 1;
+    min-width: 0;
+    border-bottom: 0;
+}
+
+.browser-tabs-scroll {
+    flex: 0 0 auto;
+    width: 26px;
+    min-height: 30px;
+    border: 0;
+    border-radius: var(--id-radius-sm);
+    background: transparent;
+    color: var(--b-dim);
+    font: inherit;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.browser-tabs-scroll:hover {
+    background: color-mix(in srgb, var(--b-dim) 8%, transparent);
+    color: var(--b-text);
+}
+
+.browser-tabs-scroll:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
+/* The start-page quick links are buttons so they are reachable with Tab. */
+button.browser-quick-link {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+}
+
+@media (max-width: 980px) {
+    .browser-tool-text {
+        display: none;
+    }
+    .browser-toolbar-right .browser-nav-btn {
+        padding: 0;
+    }
+}
+
+@media (max-width: 720px) {
+    .browser-nav-text {
+        display: none;
+    }
+    .browser-nav-btn {
+        padding: 0;
+    }
+    .browser-url-bar {
+        min-width: 104px;
+    }
+}
+
+@media (max-width: 520px) {
+    .browser-toolbar {
+        gap: 4px;
+        padding: 5px 6px;
+    }
+    .browser-nav-group,
+    .browser-toolbar-right {
+        gap: 0;
+    }
+    .browser-go-btn {
+        padding: 5px 10px;
+    }
+    .browser-tabs-scroll {
+        width: 22px;
+    }
+}

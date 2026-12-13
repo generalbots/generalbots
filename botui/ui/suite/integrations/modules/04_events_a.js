@@ -98,6 +98,7 @@
             state.connectedStatus = "ready";
             namespace.renderConnected(root);
             if (state.catalogStatus === "ready") namespace.renderExplore(root);
+            openAfterOauth(root, state);
         } catch (error) {
             if (requestId === state.connectedRequest) {
                 state.connectors = [];
@@ -239,11 +240,7 @@
             }
             namespace.renderExplore(root);
             announce(root, "Integration catalog loaded");
-            if (state.oauthProvider && typeof namespace.openDetails === "function") {
-                var oauthProvider = state.oauthProvider;
-                state.oauthProvider = "";
-                namespace.openDetails(root, oauthProvider);
-            }
+            openAfterOauth(root, state);
         } catch (error) {
             if (requestId === state.catalogRequest) {
                 state.catalogStatus = "error";

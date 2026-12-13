@@ -152,4 +152,4 @@ assert.strictEqual(month.end.getFullYear(), 2027);
 const label = freeSlots.formatSlot({ start: "2026-12-16T09:00:00Z", end: "2026-12-16T10:00:00Z" });
 assert(label.includes("–"), "a slot is rendered as a time range:" + label);
 
-console.log("PASS calendar-free-slots: 22 assertions");
+console.log("PASS calendar-free-slots");

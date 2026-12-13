@@ -29,13 +29,20 @@
     return rows;
   }
 
+  function usableEmail(email) {
+    var value = String(email || "").trim();
+    var parts = value.split("@");
+    return parts.length === 2 && parts[0].length > 0 && parts[1].length > 0 &&
+      !/[\s,;<>]/.test(value) && !/[\u0000-\u001f\u007f]/.test(value);
+  }
+
   function previewImport(rows, listId, known) {
     var seen = {};
     var valid = [];
     var duplicates = [];
     var invalid = [];
     rows.forEach(function (row) {
-      if (!row.email || row.email.indexOf("@") < 1) { invalid.push(row); return; }
+      if (!usableEmail(row.email)) { invalid.push(row); return; }
       if (seen[row.email]) { duplicates.push(Object.assign({ reason: "file" }, row)); return; }
       if (known[row.email]) { duplicates.push(Object.assign({ reason: "list" }, row)); return; }
       seen[row.email] = true;
@@ -143,6 +150,14 @@
           });
           M.load(state.listId);
         });
+    }).catch(function (error) {
+      var host = document.getElementById("import-preview");
+      if (host) {
+        host.textContent = t("lists-members-load-failed",
+          "Could not load this audience: {reason}", {
+            reason: error && error.message ? error.message : String(error),
+          });
+      }
     });
   }
 

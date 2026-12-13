@@ -307,6 +307,7 @@ function searchStock(q){
 async function apiPost(url, body){
     return apiCall(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
 }
+
 function openModal(id){ return kit.showModal(id); }
 function closeModal(id){ return kit.hideModal(id); }
 
@@ -315,10 +316,11 @@ function showCreatePromo(){state.editingPromoId=null;['promoName','promoType','p
 function showCreateSupplier(){['supplierCnpj','supplierName','supplierContact','supplierEmail','supplierLead','supplierRating'].forEach(function(i){var e=document.getElementById(i);if(e)e.value='';});openModal('retailSupplierModal');}
 
 async function editBranch(id){
-    var data=await apiCall('/api/retail/branches');
+    var result=await apiCall('/api/retail/branches');
+    var data=result.ok?result.data:null;
     var list=Array.isArray(data)?data:(data&&data.items)||[];
     var b=list.find(function(x){return x.id===id;});
-    if(!b){showFeedback('Branch not found','error');return;}
+    if(!b){showFeedback(result.ok?'Branch not found':'Branch unavailable','error');return;}
     state.editingBranchId=id;
     var set=function(i,v){var e=document.getElementById(i);if(e)e.value=v||'';};
     set('branchCode',b.code);set('branchName',b.name);set('branchAddress',b.address);set('branchManager',b.manager);
@@ -333,8 +335,8 @@ async function submitBranch(e){
     var payload={code:document.getElementById('branchCode').value.trim(),name:name,address:document.getElementById('branchAddress').value.trim(),manager:document.getElementById('branchManager').value.trim(),status:document.getElementById('branchStatus').value,stock_value:document.getElementById('branchStock').value};
     var url=state.editingBranchId?('/api/retail/branches/'+state.editingBranchId):'/api/retail/branches';
     var method=state.editingBranchId?'PUT':'POST';
-    var saved = await apiCall(url, {method:method, headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
-    if(!saved) return;
+    var result = await apiCall(url, {method:method, headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+    if(!result.ok) return;
     closeModal('retailBranchModal');showFeedback('Branch saved','success');loadBranches();
 }
 
@@ -344,7 +346,7 @@ async function submitPromo(e){
     if(!name){showFeedback('Name is required','error');return;}
     var payload={name:name,type:document.getElementById('promoType').value,discount:document.getElementById('promoDiscount').value,valid_from:document.getElementById('promoFrom').value||null,valid_to:document.getElementById('promoTo').value||null,status:document.getElementById('promoStatus').value};
     var res=await apiPost('/api/retail/promotions',payload);
-    if(res){closeModal('retailPromoModal');showFeedback('Promotion created','success');loadPromos();}
+    if(res.ok){closeModal('retailPromoModal');showFeedback('Promotion created','success');loadPromos();}
 }
 
 async function submitSupplier(e){
@@ -353,7 +355,7 @@ async function submitSupplier(e){
     if(!name){showFeedback('Name is required','error');return;}
     var payload={cnpj:document.getElementById('supplierCnpj').value.trim(),name:name,contact:document.getElementById('supplierContact').value.trim(),email:document.getElementById('supplierEmail').value.trim(),lead_time_days:parseInt(document.getElementById('supplierLead').value||'0',10),rating:parseFloat(document.getElementById('supplierRating').value||'0')};
     var res=await apiPost('/api/retail/suppliers',payload);
-    if(res){closeModal('retailSupplierModal');showFeedback('Supplier created','success');loadSuppliers();}
+    if(res.ok){closeModal('retailSupplierModal');showFeedback('Supplier created','success');loadSuppliers();}
 }
 
 function bindDelegated(){

@@ -144,6 +144,25 @@
   display: none;
 }
 
+.db-diff-errors {
+  margin-bottom: var(--id-space-2, 8px);
+  padding: var(--id-space-2, 8px) var(--id-space-3, 12px);
+  border: 1px solid var(--id-danger-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-danger-soft);
+  color: var(--id-danger-text);
+  font-size: var(--id-text-xs, 12px);
+}
+
+.db-diff-errors[hidden] {
+  display: none;
+}
+
+.db-diff-row[data-invalid="1"] input,
+.db-diff-row[data-invalid="1"] textarea {
+  border-color: var(--id-danger-icon);
+}
+
 .db-diff-hint {
   margin: 0 0 var(--id-space-2, 8px);
   color: var(--id-muted);

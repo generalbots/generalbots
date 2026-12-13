@@ -166,12 +166,12 @@ pub(super) fn dashboard_markup(q: &PunchQuery) -> Result<String, (StatusCode, St
 {actions}
 <section class="tc-today-events" hx-get="/suite/timeclock/fragments/today" hx-trigger="load, every 30s" hx-swap="innerHTML" hx-include="#tc-punch-employee, #tc-punch-employee-manual">
 <h3 data-i18n="timeclock-timeline-title">Workday timeline</h3>
-{timeline}
+{timeline_html}
 </section>
 </section>"##,
         kpis = render_kpis(&timeline),
         actions = render_actions(employee_id, &timeline),
-        timeline = render_timeline(&timeline),
+        timeline_html = render_timeline(&timeline),
     ))
 }
 
@@ -182,7 +182,7 @@ pub(super) fn today_markup(q: &PunchQuery) -> Result<String, (StatusCode, String
     };
     let timeline = timeline_for(employee_id)?;
     Ok(format!(
-        r#"<h3 data-i18n="timeclock-timeline-title">Workday timeline</h3>{timeline}"#,
-        timeline = render_timeline(&timeline),
+        r#"<h3 data-i18n="timeclock-timeline-title">Workday timeline</h3>{timeline_html}"#,
+        timeline_html = render_timeline(&timeline),
     ))
 }

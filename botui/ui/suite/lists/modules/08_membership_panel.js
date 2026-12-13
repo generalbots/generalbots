@@ -159,6 +159,7 @@
     var selector = options && options.focus;
     if (selector) target = content.querySelector(selector);
     if (!target && activeId) target = document.getElementById(activeId);
+    if (target && target.disabled) target = content.querySelector("#lm-search");
     if (!target || (!hadFocus && !selector)) return;
     target.focus({ preventScroll: true });
     if (caret && typeof target.setSelectionRange === "function") {

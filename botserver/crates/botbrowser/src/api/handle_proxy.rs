@@ -74,7 +74,29 @@ pub(super) async fn handle_proxy(
         "content": html,
         "status": status,
         "content_type": content_type,
+        // #3497 — the Browser renders HTML and text itself; other media keeps
+        // its own viewer. The category is a safe constant, never a URL.
+        "embed_kind": embed_kind(&content_type),
     })))
+}
+
+/// Safe category for the Browser embed policy.
+///
+/// `html` is rendered as a document, `text` is escaped into a preformatted
+/// document, and anything else is offered through the user-initiated external
+/// open action instead of being forced into the sandboxed iframe.
+pub(super) fn embed_kind(content_type: &str) -> &'static str {
+    let content_type = content_type.to_ascii_lowercase();
+    if content_type.contains("html") {
+        "html"
+    } else if content_type.starts_with("text/")
+        || content_type.contains("json")
+        || content_type.contains("xml")
+    {
+        "text"
+    } else {
+        "unsupported"
+    }
 }
 
 /// Injects one `<base href="{final_url}">` into the document head.

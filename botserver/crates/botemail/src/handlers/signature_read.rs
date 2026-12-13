@@ -22,47 +22,6 @@ const SIGNATURE_SELECT: &str =
     "SELECT id, user_id, bot_id, name, content_html, content_plain, is_default, is_active, \
      created_at, updated_at, source_svg, design_json, account_scope, image_cid, image_alt, image_jpeg";
 
-fn strip_html_tags(html: &str) -> String {
-    let text = html
-        .replace("&nbsp;", " ")
-        .replace("&amp;", "&")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&#39;", "'");
-    let text = text
-        .replace("<br>", "\n")
-        .replace("<br/>", "\n")
-        .replace("<br />", "\n")
-        .replace("</p>", "\n")
-        .replace("</div>", "\n")
-        .replace("</li>", "\n");
-    let mut result = String::with_capacity(text.len());
-    let mut in_tag = false;
-    for character in text.chars() {
-        match character {
-            '<' => in_tag = true,
-            '>' => in_tag = false,
-            _ if !in_tag => result.push(character),
-            _ => {}
-        }
-    }
-    let mut cleaned = String::new();
-    let mut prev_newline = false;
-    for character in result.chars() {
-        if character == '\n' {
-            if !prev_newline {
-                cleaned.push(character);
-            }
-            prev_newline = true;
-        } else {
-            cleaned.push(character);
-            prev_newline = false;
-        }
-    }
-    cleaned.trim().to_string()
-}
-
 fn row_json(row: &EmailSignatureRow) -> Value {
     json!({
         "id": row.id,

@@ -34,6 +34,51 @@
   color: var(--id-muted);
 }
 
+.browser-embed-notice-detail {
+  max-width: 46ch;
+  margin: 0;
+  color: var(--id-ink);
+  font-size: var(--id-text-sm, 13px);
+}
+
+.browser-embed-guidance {
+  max-width: 46ch;
+  margin: 0;
+  color: var(--id-muted);
+  font-size: var(--id-text-xs, 12px);
+}
+
+.browser-embed-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--id-space-2, 8px);
+}
+
+.browser-embed-secondary {
+  min-height: 36px;
+  padding: 0 var(--id-space-4, 16px);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  background: var(--id-paper);
+  color: var(--id-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.browser-embed-secondary:hover,
+.browser-embed-secondary:focus-visible {
+  border-color: var(--id-accent);
+  box-shadow: var(--id-focus);
+  outline: none;
+}
+
+.browser-embed-notice[data-kind="blocked"] .browser-embed-notice-title,
+.browser-embed-notice[data-kind="restricted"] .browser-embed-notice-title,
+.browser-embed-notice[data-kind="unsupported"] .browser-embed-notice-title {
+  color: var(--id-warn-text, var(--id-warn));
+}
+
 .browser-embed-open {
   min-height: 36px;
   padding: 0 var(--id-space-4, 16px);

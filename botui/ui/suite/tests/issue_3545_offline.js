@@ -72,8 +72,11 @@ test("the change summary separates new, changed, cleared, skipped and unresolved
   run.M.mapping.ingest(payload());
   var rows = run.M.mapping.rows();
   rows[0].target = "a2@target.example";
+  rows[0].action = "map";
   rows[1].target = "";
+  rows[1].action = "map";
   rows[2].target = "c@target.example";
+  rows[2].action = "map";
   rows[3].target = "";
   rows[3].action = "skip";
   rows[3].reason = "former staff";

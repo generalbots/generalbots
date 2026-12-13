@@ -17,3 +17,9 @@ db-context-line = Database field {table}.{column} · type {type} · {nullability
 db-chat-field-q = Explain this field type and what values it accepts.
 db-discard-changes = Discard the unsaved changes to this row?
 db-discard-title = Unsaved changes
+
+db-required-field = {column} is required.
+db-invalid-number = {column} must be a number.
+db-invalid-integer = {column} must be a whole number.
+db-invalid-json = {column} must be valid JSON.
+db-row-missing = This row no longer exists. Refresh the table and try again.

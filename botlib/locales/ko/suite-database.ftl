@@ -17,3 +17,9 @@ db-context-line = 데이터베이스 필드 {table}.{column} · 유형 {type} ·
 db-chat-field-q = 이 필드 유형과 허용되는 값의 종류를 설명하세요.
 db-discard-changes = 이 행의 저장되지 않은 변경 사항을 버리시겠습니까?
 db-discard-title = 저장되지 않은 변경 사항
+
+db-required-field = {column}은(는) 필수입니다.
+db-invalid-number = {column}은(는) 숫자여야 합니다.
+db-invalid-integer = {column}은(는) 정수여야 합니다.
+db-invalid-json = {column}은(는) 유효한 JSON이어야 합니다.
+db-row-missing = 이 행은 더 이상 존재하지 않습니다. 테이블을 새로 고친 후 다시 시도하세요.

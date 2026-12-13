@@ -99,10 +99,19 @@
         input.scrollTop = input.scrollHeight;
     }
 
+    function chatAvailable() {
+        if (!window.WindowManager) return false;
+        const apps = window.APPS_REGISTRY || [];
+        return !apps.length || apps.some(app => app.id === "chat");
+    }
+
     function open(record) {
         const ref = makeReference(record);
         const wm = window.WindowManager;
-        if (!ref || !wm) return unavailable();
+        if (!ref || !wm) {
+            unavailable();
+            return false;
+        }
         reset();
         pending = { ref, timer: setTimeout(unavailable, 15000) };
         const chat = wm.openWindows?.find(w => w.id === "chat");
@@ -122,6 +131,7 @@
             else unavailable();
         };
         wait();
+        return true;
     }
 
     function chatInput() {
@@ -295,12 +305,16 @@
                     return;
                 }
             }
-            open({
+            const started = open({
                 type: entity.type || "app", id: entity.id, name: entity.name,
-                question: draft, context: config.context || ""
+                question: draft, context: config.context || "",
+                noMention: config.noMention === true
             });
-            status.textContent = t("entity-chat-handed-off",
-                "Added to Chat as a draft. Nothing is sent from here.");
+            status.textContent = started === false
+                ? (config.unavailable || t("entity-chat-context-unavailable",
+                    "This selection is no longer available. Choose it again to ask about it."))
+                : t("entity-chat-handed-off",
+                    "Added to Chat as a draft. Nothing is sent from here.");
         });
 
         host.append(chip, label, question, ask, status);

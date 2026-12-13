@@ -17,3 +17,9 @@ db-context-line = Datenbankfeld {table}.{column} · Typ {type} · {nullability}
 db-chat-field-q = Erkläre diesen Feldtyp und welche Werte er akzeptiert.
 db-discard-changes = Nicht gespeicherte Änderungen an dieser Zeile verwerfen?
 db-discard-title = Nicht gespeicherte Änderungen
+
+db-required-field = {column} ist erforderlich.
+db-invalid-number = {column} muss eine Zahl sein.
+db-invalid-integer = {column} muss eine ganze Zahl sein.
+db-invalid-json = {column} muss gültiges JSON sein.
+db-row-missing = Diese Zeile existiert nicht mehr. Tabelle aktualisieren und erneut versuchen.

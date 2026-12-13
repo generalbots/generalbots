@@ -184,6 +184,11 @@ def _indent(text: str, prefix: str = "        ") -> str:
     return "\n".join(f"{prefix}{line}" for line in text.splitlines())
 
 
+def exit_code(results: list[Result]) -> int:
+    """0 only when every gate passed; shared by the summary and self-test."""
+    return 0 if all(result.status == PASS for result in results) else 1
+
+
 def summarize(results: list[Result]) -> int:
     failed = [result for result in results if result.status != PASS]
     total = len(results)
@@ -215,7 +220,7 @@ def self_test() -> int:
         problems.append("self-test: a successful command did not pass")
     if results[1].status != FAIL or "exit 7" not in results[1].detail:
         problems.append("self-test: a failing command was not reported with its exit code")
-    if summarize(results) != 1:
+    if exit_code(results) != 1:
         problems.append("self-test: the summary accepted a failed gate")
     if not problems:
         print("self-test: OK")

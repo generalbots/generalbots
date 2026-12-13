@@ -52,8 +52,6 @@ struct SegmentJobRow {
     glossary_ids: String,
     #[diesel(sql_type = Text)]
     source: String,
-    #[diesel(sql_type = Text)]
-    target: String,
 }
 
 #[derive(QueryableByName)]
@@ -234,7 +232,6 @@ pub struct SegmentJob {
     pub job_id: String,
     pub glossary_ids: Vec<String>,
     pub source: String,
-    pub target: String,
 }
 
 /// The draft a segment belongs to, or `None` when the caller owns neither.
@@ -248,8 +245,7 @@ pub fn segment_job(
         Err(_) => return Ok(None),
     };
     let row = diesel::sql_query(
-        "SELECT j.id::text AS id, j.glossary_ids, s.source_text AS source, \
-                s.target_text AS target \
+        "SELECT j.id::text AS id, j.glossary_ids, s.source_text AS source \
          FROM translation_segments s JOIN translation_jobs j ON j.id = s.job_id \
          WHERE s.id = $1 AND j.owner_id = $2",
     )
@@ -261,7 +257,6 @@ pub fn segment_job(
         job_id: row.id,
         glossary_ids: split_ids(&row.glossary_ids),
         source: row.source,
-        target: row.target,
     }))
 }
 

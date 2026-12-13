@@ -59,7 +59,7 @@ pub fn sanitize_design(input: &Value) -> Result<Value, DesignError> {
     );
     for key in ["accent", "background", "logo_alt"] {
         let value = trimmed(object.get(key), MAX_LINE_CHARS)?;
-        if key != "logo_alt" && !value.is_empty() && !parse_hex_color(&value).is_some() {
+        if key != "logo_alt" && !value.is_empty() && parse_hex_color(&value).is_none() {
             return reject("signature-design-invalid");
         }
         out.insert(key.to_string(), json!(value));
@@ -168,9 +168,15 @@ pub fn design_html(design: &Value, content_id: Option<&str>) -> String {
     };
     let mut html = String::from("<div class=\"gb-signature\" style=\"margin-top:16px;padding-top:12px;border-top:1px solid #d1d5db;font-family:system-ui,sans-serif;font-size:13px;line-height:1.5;color:#111827;\">");
     if let Some(cid) = content_id {
-        let alt = escape_html(&text("logo_alt"));
+        let described = text("logo_alt");
+        let alt = if described.trim().is_empty() {
+            "Signature".to_string()
+        } else {
+            described
+        };
         html.push_str(&format!(
-            "<img src=\"cid:{cid}\" alt=\"{alt}\" width=\"320\" style=\"display:block;max-width:320px;height:auto;margin:0 0 8px 0;\" />"
+            "<img src=\"cid:{cid}\" alt=\"{}\" width=\"320\" style=\"display:block;max-width:320px;height:auto;margin:0 0 8px 0;\" />",
+            escape_html(&alt)
         ));
     }
     html.push_str(&format!("<div style=\"display:{layout};\">"));

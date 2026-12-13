@@ -17,3 +17,9 @@ db-context-line = Campo database {table}.{column} · tipo {type} · {nullability
 db-chat-field-q = Spiega questo tipo di campo e quali valori accetta.
 db-discard-changes = Ignorare le modifiche non salvate di questa riga?
 db-discard-title = Modifiche non salvate
+
+db-required-field = {column} è obbligatorio.
+db-invalid-number = {column} deve essere un numero.
+db-invalid-integer = {column} deve essere un numero intero.
+db-invalid-json = {column} deve essere un JSON valido.
+db-row-missing = Questa riga non esiste più. Aggiorna la tabella e riprova.

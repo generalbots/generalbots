@@ -173,34 +173,45 @@
             ? '<a class="integrations-button integrations-button-subtle" href="/drive" target="_blank" rel="noopener">' +
                 namespace.escapeHtml(t('integrations-open-destination', 'Open destination in Drive')) + '</a>'
             : '';
-
-        return '<section class="integrations-detail-section integrations-setup-guide" data-setup-guide>' +
-            '<div class="integrations-detail-section-head"><h4>' + namespace.escapeHtml(t('integrations-setup-title',
-                'Connection setup')) + '</h4><span>1 → 4</span></div>' +
-            '<ol class="integrations-guide-steps">' +
-            '<li class="' + stepState(reviewed ? 'done' : 'action').trim() + '"><strong>1. ' +
-                namespace.escapeHtml(t('integrations-setup-permissions', 'Required permissions')) + '</strong>' +
-                '<p class="integrations-guide-badges">' + badge(reviewed
-                    ? t('integrations-permissions-reviewed', 'Permissions reviewed') : t('integrations-permissions-review',
-                        'Review required'), reviewed ? 'is-must' : '') + '</p>' + permissionsHtml + grantedHtml + reviewAction + '</li>' +
-            '<li class="' + stepState(target ? 'done' : 'action').trim() + '"><strong>2. ' +
-                namespace.escapeHtml(t('integrations-setup-target', 'Target location')) + '</strong>' + targetHtml + targetAction + '</li>' +
-            '<li class="' + stepState(testPassed ? 'done' : (String(tested || '').toLowerCase() === 'failed' ? 'failed' : 'action')).trim() +
-                '"><strong>3. ' + namespace.escapeHtml(t('integrations-setup-test', 'Test connection')) + '</strong>' +
-                '<p class="integrations-guide-badges">' + badge(testPassed
-                    ? t('integrations-test-signin', 'Credentials verified') : t('integrations-test-not-run', 'Not tested yet'),
-                    testPassed ? 'is-must' : '') + ' ' + badge(syncVerified
-                    ? t('integrations-test-import', 'Import verified') : t('integrations-import-not-run', 'Import has not run yet'),
-                    syncVerified ? 'is-must' : '') + '</p>' + testAction +
-                '<p class="integrations-readonly-note">' + namespace.escapeHtml(t('integrations-test-proves',
-                    'The test proves the credential envelope is usable. The first sync proves provider access and the target.')) +
-                '</p></li>' +
-            '<li class="' + stepState(syncVerified ? 'done' : (syncPartial ? 'failed' : 'action')).trim() +
+        // #3523 — a connector with no file surface must not show a destination
+        // or preview step. The server removes both from `steps`; the pane
+        // follows the same shape and renumbers the credential test.
+        var supportsSync = sync ? sync.state !== 'not_applicable'
+            : namespace.providerSupportsFirstSync(provider.id);
+        var testNumber = supportsSync ? 3 : 2;
+        var permissionStep = '<li class="' + stepState(reviewed ? 'done' : 'action').trim() + '"><strong>1. ' +
+            namespace.escapeHtml(t('integrations-setup-permissions', 'Required permissions')) + '</strong>' +
+            '<p class="integrations-guide-badges">' + badge(reviewed
+                ? t('integrations-permissions-reviewed', 'Permissions reviewed') : t('integrations-permissions-review',
+                    'Review required'), reviewed ? 'is-must' : '') + '</p>' + permissionsHtml + grantedHtml + reviewAction + '</li>';
+        var targetStep = supportsSync
+            ? '<li class="' + stepState(target ? 'done' : 'action').trim() + '"><strong>2. ' +
+                namespace.escapeHtml(t('integrations-setup-target', 'Target location')) + '</strong>' + targetHtml + targetAction + '</li>'
+            : '';
+        var testStep = '<li class="' + stepState(testPassed ? 'done' : (String(tested || '').toLowerCase() === 'failed' ? 'failed' : 'action')).trim() +
+            '"><strong>' + testNumber + '. ' + namespace.escapeHtml(t('integrations-setup-test', 'Test connection')) + '</strong>' +
+            '<p class="integrations-guide-badges">' + badge(testPassed
+                ? t('integrations-test-signin', 'Credentials verified') : t('integrations-test-not-run', 'Not tested yet'),
+                testPassed ? 'is-must' : '') + ' ' + badge(syncVerified
+                ? t('integrations-test-import', 'Import verified') : t('integrations-import-not-run', 'Import has not run yet'),
+                syncVerified ? 'is-must' : '') + '</p>' + testAction +
+            '<p class="integrations-readonly-note">' + namespace.escapeHtml(t('integrations-test-proves',
+                'The test proves the credential envelope is usable. The first sync proves provider access and the target.')) +
+            '</p></li>';
+        var syncStep = supportsSync
+            ? '<li class="' + stepState(syncVerified ? 'done' : (syncPartial ? 'failed' : 'action')).trim() +
                 '"><strong>4. ' + namespace.escapeHtml(t('integrations-setup-preview', 'Preview first sync')) + '</strong>' +
                 '<p class="integrations-readonly-note">' + namespace.escapeHtml(t('integrations-preview-desc',
                     'This is a preview only. Nothing is written until you start the import.')) + '</p>' +
                 '<p class="integrations-first-sync-preview" data-first-sync-preview role="status" aria-live="polite">' +
-                namespace.escapeHtml(firstSyncText(status, state, target)) + '</p>' + syncAction + openAction + '</li>' +
+                namespace.escapeHtml(firstSyncText(status, state, target)) + '</p>' + syncAction + openAction + '</li>'
+            : '';
+
+        return '<section class="integrations-detail-section integrations-setup-guide" data-setup-guide>' +
+            '<div class="integrations-detail-section-head"><h4>' + namespace.escapeHtml(t('integrations-setup-title',
+                'Connection setup')) + '</h4><span>1 → ' + (supportsSync ? 4 : 2) + '</span></div>' +
+            '<ol class="integrations-guide-steps">' +
+            permissionStep + targetStep + testStep + syncStep +
             '</ol>' +
             (latestError ? '<div class="integrations-inline-warning" role="alert"><strong>' +
                 namespace.escapeHtml(t('integrations-latest-error', 'Latest error')) + '</strong><p>' +
