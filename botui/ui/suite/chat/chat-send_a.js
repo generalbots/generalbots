@@ -113,7 +113,12 @@ function sendMessage(messageContent, extra) {
   if (content && fileNames) display += "\n\n📎 " + fileNames;
 
   var selectedMentions = Array.isArray(ChatState.selectedMentions) ? ChatState.selectedMentions : [];
-  ChatState.selectedMentions = [];
+  // Keep record ids tied to the visible draft. A background send, or
+  // deleting a reference from the composer, must not forward its metadata.
+  ChatState.selectedMentions = messageContent ? selectedMentions.filter(function (m) { return m.marker; }) : [];
+  selectedMentions = selectedMentions.filter(function (m) {
+    return !m.marker || (!messageContent && content.includes(m.marker));
+  });
 
   var driveFiles = [];
   try {
@@ -175,7 +180,7 @@ function sendMessage(messageContent, extra) {
   var projectMention = selectedMentions.find(function (mention) {
     return mention.kind === "project" && mention.id;
   });
-  if (!projectMention && Array.isArray(ChatState.projectCatalog)) {
+  if (!projectMention && !selectedMentions.some(function (m) { return m.marker; }) && Array.isArray(ChatState.projectCatalog)) {
     var directMatch = content.match(/(?:^|\s)@([A-Za-z0-9][A-Za-z0-9_.-]*)/);
     if (directMatch) {
       var directName = directMatch[1].toLowerCase();

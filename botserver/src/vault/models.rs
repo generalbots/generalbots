@@ -30,7 +30,9 @@ pub const CATEGORIES: &[&str] = &[
     "other",
 ];
 
-pub const STATUSES: &[&str] = &["active", "archived", "expired"];
+pub const STATUSES: &[&str] = &[
+    "active", "archived", "expired", "needs_review", "needs_secret_reentry",
+];
 pub const SHARE_ROLES: &[&str] = &["viewer", "revealer"];
 
 pub fn error(status: StatusCode, code: &str) -> ApiError {
@@ -250,7 +252,7 @@ impl VaultItem {
                 .into_iter()
                 .flatten()
                 .collect(),
-            metadata: self.metadata.clone(),
+            metadata: normalize_metadata(Some(self.metadata.clone())),
             secret_present: self.secret_present,
             owner_user_id: self.owner_user_id,
             owner_username: self.owner_username.clone(),
@@ -281,8 +283,9 @@ impl SecretFields {
             ("notes", &self.notes),
             ("api_key", &self.api_key),
         ] {
-            if let Some(value) = normalize_optional(value.clone()) {
-                fields.insert(key.to_string(), value);
+            // Spaces around passwords and keys are part of the stored value.
+            if let Some(value) = value.as_deref().filter(|text| !text.trim().is_empty()) {
+                fields.insert(key.to_string(), value.to_string());
             }
         }
         if fields.is_empty() {
@@ -309,6 +312,8 @@ pub struct CreateItemRequest {
 
 #[derive(Debug, Deserialize)]
 pub struct UpdateItemRequest {
+    #[serde(default)]
+    pub clear_expiry: bool,
     pub name: Option<String>,
     pub category: Option<String>,
     pub environment: Option<String>,

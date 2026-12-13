@@ -11,7 +11,7 @@ pub async fn get_team(
         .get()
         .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
-    let branch_id = tenant_branch(&state, &headers, &mut conn);
+    let branch_id = tenant_branch(&headers, &mut conn)?;
 
     let team: Team = scoped_team(id, branch_id)
         .first(&mut conn)
@@ -62,7 +62,7 @@ pub async fn add_team_member(
         .get()
         .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
-    let branch_id = tenant_branch(&state, &headers, &mut conn);
+    let branch_id = tenant_branch(&headers, &mut conn)?;
 
     // Both ends of the membership must belong to the caller's branch.
     if scoped_team(team_id, branch_id)
@@ -116,7 +116,7 @@ pub async fn remove_team_member(
         .get()
         .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
-    let branch_id = tenant_branch(&state, &headers, &mut conn);
+    let branch_id = tenant_branch(&headers, &mut conn)?;
 
     if scoped_team(team_id, branch_id)
         .first::<Team>(&mut conn)
@@ -150,7 +150,7 @@ pub async fn delete_team(
         .get()
         .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
-    let branch_id = tenant_branch(&state, &headers, &mut conn);
+    let branch_id = tenant_branch(&headers, &mut conn)?;
 
     let deleted = diesel::delete(scoped_team(id, branch_id))
         .execute(&mut conn)
@@ -177,7 +177,24 @@ pub async fn create_department(
         .get()
         .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
-    let branch_id = tenant_branch(&state, &headers, &mut conn);
+    let branch_id = tenant_branch(&headers, &mut conn)?;
+    if let Some(link) = req.head_id {
+        if scoped_person(link, branch_id).select(people::id)
+            .first::<Uuid>(&mut conn).optional()
+            .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?.is_none()
+        {
+            return Err(api_error(&locale, StatusCode::FORBIDDEN, "auth-error-unauthorized"));
+        }
+    }
+    if let Some(link) = req.parent_id {
+        if people_departments::table.filter(people_departments::branch_id.eq(branch_id))
+            .filter(people_departments::id.eq(link)).select(people_departments::id)
+            .first::<Uuid>(&mut conn).optional()
+            .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?.is_none()
+        {
+            return Err(api_error(&locale, StatusCode::FORBIDDEN, "auth-error-unauthorized"));
+        }
+    }
     let id = Uuid::new_v4();
     let now = Utc::now();
 
@@ -215,7 +232,7 @@ pub async fn list_departments(
         .get()
         .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
-    let branch_id = tenant_branch(&state, &headers, &mut conn);
+    let branch_id = tenant_branch(&headers, &mut conn)?;
 
     let depts: Vec<Department> = people_departments::table
         .filter(people_departments::branch_id.eq(branch_id))
@@ -236,7 +253,7 @@ pub async fn list_skills(
         .get()
         .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
-    let branch_id = tenant_branch(&state, &headers, &mut conn);
+    let branch_id = tenant_branch(&headers, &mut conn)?;
 
     let skills: Vec<Skill> = people_skills::table
         .filter(people_skills::branch_id.eq(branch_id))
@@ -258,7 +275,7 @@ pub async fn create_skill(
         .get()
         .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
-    let branch_id = tenant_branch(&state, &headers, &mut conn);
+    let branch_id = tenant_branch(&headers, &mut conn)?;
     let id = Uuid::new_v4();
     let now = Utc::now();
 
@@ -294,7 +311,7 @@ pub async fn add_person_skill(
         .get()
         .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
-    let branch_id = tenant_branch(&state, &headers, &mut conn);
+    let branch_id = tenant_branch(&headers, &mut conn)?;
 
     // A skill may only be attached to a person of the caller's branch.
     if scoped_person(person_id, branch_id)
@@ -308,6 +325,13 @@ pub async fn add_person_skill(
         ));
     }
 
+    if people_skills::table.filter(people_skills::branch_id.eq(branch_id))
+        .filter(people_skills::id.eq(req.skill_id)).select(people_skills::id)
+        .first::<Uuid>(&mut conn).optional()
+        .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?.is_none()
+    {
+        return Err(api_error(&locale, StatusCode::FORBIDDEN, "auth-error-unauthorized"));
+    }
     let id = Uuid::new_v4();
     let now = Utc::now();
 
@@ -340,7 +364,7 @@ pub async fn create_time_off(
         .get()
         .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
-    let branch_id = tenant_branch(&state, &headers, &mut conn);
+    let branch_id = tenant_branch(&headers, &mut conn)?;
     let id = Uuid::new_v4();
     let now = Utc::now();
 

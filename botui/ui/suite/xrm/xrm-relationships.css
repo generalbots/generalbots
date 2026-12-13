@@ -199,3 +199,9 @@
     .xr-grid, .xr-list button.xr-row { grid-template-columns: 1fr; }
     .xr-head { display: none; }
 }
+.xr-jump:not([hidden]), .xr-jump label { display: inline-flex; align-items: center; gap: 6px; }
+.xr-jump label { font-size: inherit; margin: 0; }
+.xr-meta .xr-jump input[type=number] { width: 6em; min-height: 28px; padding: 4px 6px; }
+.xr-meta .xr-jump { margin: 0; }
+.xr-dialog footer { flex-wrap: wrap; gap: 8px; display: flex; }
+.xr-lane h3 span { white-space: nowrap; }

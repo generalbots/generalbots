@@ -89,46 +89,165 @@ pub fn caller_visibility(conn: &mut PgConnection, headers: &HeaderMap) -> Visibi
     }
 }
 
-/// `Ok(())` only for an admin (or a service caller with no resolvable
-/// identity). Used by the category/pipeline editors (#3328): the field schema
-/// and the stage order are branch-wide settings, not record data.
-pub fn require_admin(
-    conn: &mut diesel::PgConnection,
+pub type Principal = Option<axum::Extension<botsecurity_auth::auth::AuthenticatedUser>>;
+type Denial = (StatusCode, String);
+
+fn unauthenticated() -> Denial {
+    (
+        StatusCode::UNAUTHORIZED,
+        "Verified XRM identity required".into(),
+    )
+}
+
+// Never trust a header as proof of service identity. These extensions are
+// created by the shared middleware after authentication or desktop startup.
+fn trusted_local(principal: &Principal) -> bool {
+    principal.as_ref().is_some_and(|axum::Extension(user)| {
+        user.is_service() && user.username == "service:internal"
+            || user.user_id.is_nil()
+                && user.username == "local"
+                && user
+                    .metadata
+                    .get("desktop_local")
+                    .is_some_and(|v| v == "true")
+    })
+}
+
+pub(crate) struct Workspace {
+    pub branch_id: Uuid,
+    pub org_id: Uuid,
+    visibility: Visibility,
+}
+
+impl Workspace {
+    pub fn require_admin(&self) -> Result<(), Denial> {
+        if self.visibility.is_admin {
+            return Ok(());
+        }
+        Err((
+            StatusCode::FORBIDDEN,
+            "Only an admin may edit categories or pipelines".into(),
+        ))
+    }
+
+    pub fn modify(&self, owner: Option<Uuid>) -> Result<(), Denial> {
+        can_modify(self.visibility, owner)
+    }
+}
+
+#[derive(QueryableByName)]
+struct WorkspaceRow {
+    #[diesel(sql_type = diesel::sql_types::Uuid)]
+    org_id: Uuid,
+}
+
+/// Imported contacts are address-book entries, not evidence of membership.
+/// Prefer the signed branch claim. Opaque suite sessions use the verified
+/// directory binding. Never grant a missing identity the first bot's branch.
+pub(crate) fn workspace(
+    state: &crate::CrateState,
+    conn: &mut PgConnection,
     headers: &HeaderMap,
-) -> Result<(), (StatusCode, String)> {
-    let visibility = caller_visibility(conn, headers);
-    if visibility.is_admin || visibility.user_id.is_none() {
+    principal: &Principal,
+) -> Result<Workspace, Denial> {
+    let local = trusted_local(principal);
+    let visibility = if local {
+        Visibility {
+            is_admin: true,
+            user_id: None,
+        }
+    } else {
+        caller_visibility(conn, headers)
+    };
+    if !local && visibility.user_id.is_none() {
+        return Err(unauthenticated());
+    }
+    let branch = if local {
+        Some(state.get_bot_context())
+    } else {
+        crate::scope::branch_from_claim(headers).or_else(|| {
+            let email = email_from_jwt(headers).or_else(|| email_from_session(headers))?;
+            botsecurity_core::tenant::branch_from_user_binding(conn, &email)
+        })
+    };
+    let denied = || (StatusCode::FORBIDDEN, "No active XRM workspace".to_string());
+    let branch_id = branch.filter(|id| !id.is_nil()).ok_or_else(denied)?;
+    let row = diesel::sql_query("SELECT org_id FROM branches WHERE id = $1 AND is_active = true")
+        .bind::<diesel::sql_types::Uuid, _>(branch_id)
+        .get_result::<WorkspaceRow>(conn)
+        .map_err(|_| denied())?;
+    if principal
+        .as_ref()
+        .and_then(|p| p.organization_id)
+        .is_some_and(|org| !org.is_nil() && org != row.org_id)
+    {
+        return Err(denied());
+    }
+    Ok(Workspace {
+        org_id: row.org_id,
+        branch_id,
+        visibility,
+    })
+}
+
+fn can_modify(actor: Visibility, owner: Option<Uuid>) -> Result<(), Denial> {
+    if actor.is_admin {
+        return Ok(());
+    }
+    let id = actor.user_id.ok_or_else(unauthenticated)?;
+    if owner.is_none() || owner == Some(id) {
         return Ok(());
     }
     Err((
         StatusCode::FORBIDDEN,
-        "only an admin may edit XRM categories or pipelines".to_string(),
+        "Only the owner or an admin may modify this record".into(),
     ))
 }
 
-/// `Ok(())` when the caller may modify `record_owner`; `403` otherwise.
-///
-/// `record_owner = None` means the record is unowned: any authenticated member
-/// of the branch may act on it (the pre-#1441 behaviour, preserved).
+/// Legacy destructive handlers still use this narrower owner check.
 pub fn ensure_can_modify(
     conn: &mut diesel::PgConnection,
     headers: &HeaderMap,
     record_owner: Option<Uuid>,
-) -> Result<(), (StatusCode, String)> {
-    let Some(row) = actor(conn, headers) else {
-        // No resolvable identity (service/loopback callers): keep the
-        // branch-scope checks as the only gate.
-        return Ok(());
-    };
-    if row.is_admin || is_group_admin(conn, row.id) {
-        return Ok(());
+) -> Result<(), Denial> {
+    can_modify(caller_visibility(conn, headers), record_owner)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use botsecurity_auth::auth::AuthenticatedUser;
+
+    #[test]
+    fn only_trusted_middleware_principals_get_the_local_context() {
+        let trusted = |user| trusted_local(&Some(axum::Extension(user)));
+        assert!(!trusted_local(&None));
+        assert!(!trusted(AuthenticatedUser::anonymous()));
+        assert!(!trusted(AuthenticatedUser::service("unrelated")));
+        assert!(trusted(AuthenticatedUser::service("internal")));
+        assert!(trusted(AuthenticatedUser::desktop_local()));
     }
-    match record_owner {
-        None => Ok(()),
-        Some(owner) if owner == row.id => Ok(()),
-        Some(_) => Err((
-            StatusCode::FORBIDDEN,
-            "only the record owner or an admin may perform this action".to_string(),
-        )),
+
+    #[test]
+    fn unresolved_callers_cannot_edit_or_administer() {
+        let mut scope = Workspace {
+            branch_id: Uuid::new_v4(),
+            org_id: Uuid::new_v4(),
+            visibility: Visibility {
+                is_admin: false,
+                user_id: None,
+            },
+        };
+        let id = Uuid::new_v4();
+        assert!(scope.require_admin().is_err());
+        assert!(scope.modify(None).is_err());
+        assert!(scope.modify(Some(id)).is_err());
+        scope.visibility.user_id = Some(id);
+        assert!(scope.modify(None).is_ok());
+        assert!(scope.modify(Some(id)).is_ok());
+        assert!(scope.modify(Some(Uuid::new_v4())).is_err());
+        assert!(scope.require_admin().is_err());
+        scope.visibility.is_admin = true;
+        assert!(scope.require_admin().is_ok());
     }
 }

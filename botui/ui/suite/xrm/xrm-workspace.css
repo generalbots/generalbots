@@ -129,3 +129,42 @@
     .xrm-container .xrm-header-right button { padding: 8px; }
     .xrm-container :is(.xrm-list-header, .pipeline-toolbar) { padding: 10px; }
 }
+#record-detail-panel.xrm-detail-panel {
+    width: min(100%, 480px);
+    box-sizing: border-box;
+    padding: 0;
+    height: 100%;
+    color: var(--id-ink);
+    background: var(--id-surface-solid);
+    box-shadow: var(--id-shadow-float);
+}
+#record-detail-panel:not(.open) { visibility: hidden; pointer-events: none; }
+#record-detail-panel .record-detail-head { overflow-wrap: anywhere; flex-wrap: wrap; }
+#record-detail-panel .record-detail-head strong { min-width: 120px; }
+#record-detail-panel .record-detail-fields { overflow-wrap: anywhere; }
+.xrm-record-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 12px 16px;
+    background: var(--id-paper);
+    border-bottom: 1px solid var(--id-line);
+}
+.xrm-record-actions button { font-size: var(--id-text-sm); min-height: 36px; }
+@container xrm (max-width: 640px) {
+    .xrm-container .xr-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .xr-tools > :is(input[type=search], .xr-switch, [data-action=campaign]) { grid-column: 1 / -1; }
+    .xr-tools > .xr-switch button { flex: 1; }
+    .xrm-container .xr-tools select { width: 100%; }
+    .xrm-container .xr-wrap { min-height: min-content; }
+    .xrm-container .xr-results { min-height: 45dvh; scroll-snap-type: x proximity; }
+    .xr-results .xr-board .xr-lane { scroll-snap-align: start; flex-basis: min(82cqi, 320px); }
+    .xrm-container .pipeline-container { scroll-snap-type: x proximity; padding: 10px; }
+    .xrm-container .pipeline-column { scroll-snap-align: start; flex: 0 0 min(82cqi, 320px); }
+    .xrm-container :is(.xrm-list-header, .list-filters, .pipeline-toolbar) { max-width: 100%; box-sizing: border-box; }
+    .xrm-container .list-filters > :is(select,input) { flex: 1 1 135px; min-width: 0; }
+    .xrm-container .xrm-view > .xrm-table { display: block; overflow-x: auto; flex-shrink: 0; }
+    .xrm-container .xrm-table td { white-space: normal; overflow-wrap: anywhere; min-width: 7rem; }
+    .xrm-container .xrm-table td:first-child:has(input[type=checkbox]) { min-width: 44px; }
+    .xrm-container .xrm-table .pager-row td { white-space: normal; }
+}

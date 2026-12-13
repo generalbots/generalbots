@@ -1,0 +1,22 @@
+button.gb-entity-chat {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 32px;
+    height: 30px;
+    margin-inline-end: 6px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--id-radius-control);
+    color: var(--id-muted);
+    background: transparent;
+    cursor: pointer;
+}
+button.gb-entity-chat:is(:hover, :focus-visible) {
+    background: var(--id-accent-soft);
+    color: var(--id-accent-text);
+}
+@media (pointer: coarse) {
+    button.gb-entity-chat { width: 44px; height: 44px; }
+}

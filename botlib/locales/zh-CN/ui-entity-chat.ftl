@@ -1,0 +1,9 @@
+entity-chat-open = 在聊天中打开
+entity-chat-outreach = 起草跟进消息
+entity-chat-change = 在聊天中更新
+entity-chat-followup = 起草一条跟进消息供我审核。请勿发送。
+entity-chat-update = 帮我更新这条记录。保存前先询问需要更改哪些字段。
+hr-queue-applications = 申请记录
+hr-queue-review = 待审核的导入记录
+hr-queue-description = 此处仅显示明确的申请。请单独审核未分类的导入记录。
+hr-queue-restricted = 需要人力资源管理员权限

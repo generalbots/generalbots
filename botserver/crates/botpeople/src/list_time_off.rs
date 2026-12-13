@@ -11,7 +11,7 @@ pub async fn list_time_off(
         .get()
         .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
-    let branch_id = tenant_branch(&state, &headers, &mut conn);
+    let branch_id = tenant_branch(&headers, &mut conn)?;
     let limit = query.limit.unwrap_or(50);
     let offset = query.offset.unwrap_or(0);
 
@@ -37,7 +37,7 @@ pub async fn approve_time_off(
         .get()
         .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
-    let branch_id = tenant_branch(&state, &headers, &mut conn);
+    let branch_id = tenant_branch(&headers, &mut conn)?;
 
     let now = Utc::now();
     let status = if req.approved { "approved" } else { "rejected" };
@@ -76,7 +76,7 @@ pub async fn get_people_stats(
         .get()
         .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
-    let branch_id = tenant_branch(&state, &headers, &mut conn);
+    let branch_id = tenant_branch(&headers, &mut conn)?;
 
     let total_people: i64 = people::table
         .filter(people::branch_id.eq(branch_id))
@@ -194,4 +194,5 @@ pub fn configure_people_routes() -> Router<Arc<PeopleState>> {
         .route("/api/people/skills", get(list_skills).post(create_skill))
         .route("/api/people/time-off", get(list_time_off).post(create_time_off))
         .route("/api/people/time-off/:id/approve", put(approve_time_off))
+        .route_layer(axum::middleware::from_fn(crate::access::people_access))
 }

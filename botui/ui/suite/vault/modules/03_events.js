@@ -6,14 +6,10 @@
 
   Vault.dialog = { type: "", item: null };
 
-  function byId(id) {
-    var node = document.getElementById(id);
-    return node ? String(node.value || "").trim() : "";
-  }
-
   function formValue(name) {
     var node = document.querySelector('#vault-dialog-form [name="' + name + '"]');
-    return node ? String(node.value || "").trim() : "";
+    if (!node) return "";
+    return name.startsWith("secret_") ? node.value : node.value.trim();
   }
 
   function toIsoDate(value) {
@@ -29,27 +25,48 @@
   }
 
   Vault.refresh = async function (silent) {
-    Vault.state.loading = true;
-    if (!silent) Vault.renderList();
+    var state = Vault.state;
+    var request = ++state.requestId;
+    var failure = document.getElementById("vault-list-error");
+    state.loading = true;
+    state.failed = false;
+    state.hasNext = false;
+    state.items = [];
+    if (!silent) state.selectedId = null;
+    Vault.clearReveal();
+    failure.hidden = true;
+    Vault.renderList();
     try {
       var results = await Promise.all([
-        Vault.loadHealth().catch(function (error) { return { state: "unreachable", message: error.message }; }),
+        Vault.loadHealth().catch(function () { return { state: "unreachable" }; }),
         Vault.loadItems(Vault.filterValues())
       ]);
-      Vault.renderHealth(results[0]);
-      Vault.state.items = Array.isArray(results[1].items) ? results[1].items : [];
-      if (Vault.state.selectedId && !Vault.state.items.some(function (item) {
-        return item.id === Vault.state.selectedId;
-      })) {
-        Vault.state.selectedId = null;
-        Vault.state.revealed = null;
+      if (request !== state.requestId || !failure.isConnected) return;
+      var page = results[1];
+      if (!Array.isArray(page.items)) throw new Error("invalid_page");
+      if (!page.items.length && state.offset) {
+        state.offset = Math.max(0, state.offset - state.pageSize);
+        return Vault.refresh();
       }
+      Vault.renderHealth(results[0]);
+      state.canImport = page.can_import === true;
+      state.hasNext = page.items.length > state.pageSize;
+      state.items = page.items.slice(0, state.pageSize);
+      if (!currentItem(state.selectedId)) state.selectedId = null;
     } catch (error) {
-      Vault.notify(Vault.t("vault-error-load", "Could not load Vault items."), "error");
+      if (request !== state.requestId || !failure.isConnected) return;
+      state.failed = true;
+      state.canImport = state.healthy = false;
+      state.selectedId = state.stepUp = null;
+      failure.textContent = Vault.t("vault-error-load", "Could not load Vault items.");
+      failure.hidden = false;
     } finally {
-      Vault.state.loading = false;
-      Vault.renderList();
-      Vault.renderDrawer();
+      if (request === state.requestId && failure.isConnected) {
+        state.loading = false;
+        Vault.renderList();
+        Vault.renderDrawer();
+        document.querySelector(".vault-table-wrap").scrollTop = 0;
+      }
     }
   };
 
@@ -61,9 +78,13 @@
         Vault.state.hideTimer = null;
       }
     }
+    Vault.state.revealId++;
     Vault.state.selectedId = id;
     Vault.renderList();
     Vault.renderDrawer();
+    var drawer = document.getElementById("vault-drawer");
+    drawer.scrollTop = 0;
+    drawer.focus();
   };
 
   function currentItem(id) {
@@ -88,60 +109,6 @@
   Vault.openImport = function () {
     Vault.dialog = { type: "import", item: null };
     Vault.openDialog(Vault.buildImportForm());
-  };
-
-  Vault.promptStepUp = function () {
-    return new Promise(function (resolve) {
-      var message = Vault.t("vault-stepup-password", "Confirm your password to continue");
-      if (window.GBModal && typeof window.GBModal.prompt === "function") {
-        window.GBModal.prompt(message, "", Vault.t("vault-stepup-title", "Confirm it is you"), function (value) {
-          resolve(value || "");
-        });
-        return;
-      }
-      resolve(String(window.prompt(message) || ""));
-    });
-  };
-
-  Vault.ensureStepUp = async function () {
-    var current = Vault.state.stepUp;
-    if (current && current.token && current.expiresAt > Date.now() + 5000) {
-      return current.token;
-    }
-    var password = await Vault.promptStepUp();
-    if (!password) {
-      var cancelled = new Error("step_up_cancelled");
-      cancelled.code = "step_up_cancelled";
-      throw cancelled;
-    }
-    var grant = await Vault.stepUp(password);
-    Vault.state.stepUp = {
-      token: grant.token,
-      expiresAt: Date.parse(grant.expires_at) || (Date.now() + 240000)
-    };
-    return grant.token;
-  };
-
-  Vault.revealItem = async function (item) {
-    try {
-      var token = await Vault.ensureStepUp();
-      var result = await Vault.reveal(item.id, token);
-      Vault.state.revealed = {
-        itemId: item.id,
-        fields: result.fields || {},
-        version: result.version || item.credential_version || 1
-      };
-      Vault.renderDrawer();
-      if (Vault.state.hideTimer) clearTimeout(Vault.state.hideTimer);
-      Vault.state.hideTimer = setTimeout(function () {
-        Vault.clearReveal();
-        Vault.notify(Vault.t("vault-reveal-hidden", "Revealed values were hidden."), "info");
-      }, 30000);
-      Vault.notify(Vault.t("vault-toast-revealed", "Secret revealed. It hides in 30 seconds."), "info");
-    } catch (error) {
-      if (error.code === "step_up_cancelled") return;
-      Vault.notify(Vault.t("vault-error-reveal", "Could not reveal this credential."), "error");
-    }
   };
 
   Vault.deleteItem = function (item) {
@@ -199,9 +166,11 @@
       expires_at: toIsoDate(formValue("expires_at"))
     };
     var metadata = buildMetadata();
-    if (metadata) payload.metadata = metadata;
+    if (metadata) payload.metadata = Object.assign({}, editing && editing.metadata, metadata);
     if (editing) {
-      payload.status = formValue("status") || editing.status || "active";
+      payload.clear_expiry = Boolean(editing.expires_at && !payload.expires_at);
+      if (formValue("status") !== editing.status) payload.status = formValue("status");
+      if (payload.category === editing.category) delete payload.category;
       await Vault.update(editing.id, payload);
       Vault.notify(Vault.t("vault-toast-updated", "Credential metadata updated."), "info");
     } else {
@@ -233,8 +202,10 @@
       Vault.setDialogError(Vault.t("vault-rotate-secret-required", "Enter at least one new secret value."));
       return;
     }
+    var item = Vault.dialog.item;
     var token = await Vault.ensureStepUp();
-    await Vault.rotate(Vault.dialog.item.id, token, secret);
+    if (!item || item !== Vault.dialog.item || !item.can_manage || !Vault.state.healthy) return;
+    await Vault.rotate(item.id, token, secret);
     Vault.state.revealed = null;
     Vault.notify(Vault.t("vault-toast-rotated", "Secret rotated. The version was incremented."), "info");
     Vault.closeDialog();
@@ -278,14 +249,21 @@
   };
 
   function onDialogSubmit() {
+    var form = document.getElementById("vault-dialog-form");
+    var submit = form.querySelector("[data-vault-dialog-submit]");
+    if (!submit || submit.disabled || !form.reportValidity()) return;
+    submit.disabled = true;
+    var cancel = form.querySelector("[data-vault-dialog-cancel]");
+    cancel.disabled = true;
     var handler = Vault.dialog.type === "share" ? Vault.submitShareForm
       : Vault.dialog.type === "rotate" ? Vault.submitRotateForm
         : Vault.dialog.type === "import" ? Vault.submitImportForm
           : Vault.submitItemForm;
     Promise.resolve(handler()).catch(function (error) {
       if (error && error.code === "step_up_cancelled") return;
-      Vault.setDialogError((error && error.message) || Vault.t("vault-error-save", "Could not save this change."));
-    });
+      if (error.status === 401) Vault.state.stepUp = null;
+      Vault.setDialogError(Vault.t("vault-error-save", "Could not save this change."));
+    }).finally(function () { cancel.disabled = submit.disabled = false; });
   }
 
   Vault.bind = function () {
@@ -296,15 +274,47 @@
     var importButton = document.getElementById("vault-import-open");
     if (importButton) importButton.addEventListener("click", Vault.openImport);
 
+    var searchTimer;
+    function restart() {
+      clearTimeout(searchTimer);
+      Vault.state.offset = 0;
+      Vault.refresh();
+    }
+    document.querySelectorAll("[data-vault-filter]").forEach(function (button) {
+      button.onclick = function () {
+        document.getElementById("vault-status").value = button.dataset.vaultFilter;
+        restart();
+      };
+    });
+    document.getElementById("vault-previous").onclick = function () {
+      Vault.state.offset = Math.max(0, Vault.state.offset - Vault.state.pageSize);
+      Vault.refresh();
+    };
+    document.getElementById("vault-next").onclick = function () {
+      Vault.state.offset += Vault.state.pageSize;
+      Vault.refresh();
+    };
     ["vault-search", "vault-category", "vault-status", "vault-environment"].forEach(function (id) {
       var node = document.getElementById(id);
       if (node) node.addEventListener(id === "vault-search" ? "input" : "change", function () {
-        Vault.refresh();
+        if (id !== "vault-search") return restart();
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(restart, 250);
       });
     });
 
     var categorySelect = document.getElementById("vault-dialog-form");
     if (categorySelect) {
+      categorySelect.onsubmit = function (event) { event.preventDefault(); onDialogSubmit(); };
+      var dialog = document.getElementById("vault-dialog");
+      dialog.oncancel = function (event) {
+        if (categorySelect.querySelector("[data-vault-dialog-submit]:disabled")) event.preventDefault();
+      };
+      dialog.onclose = function () {
+        if (dialog.open) return;
+        categorySelect.replaceChildren();
+        Vault.dialog = { type: "", item: null };
+      };
       categorySelect.addEventListener("change", function (event) {
         if (event.target && event.target.name === "category") {
           var llm = document.querySelector(".vault-llm-fields");
@@ -319,6 +329,13 @@
       });
     }
 
+    if (Vault.events) Vault.events.abort();
+    Vault.events = new AbortController();
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) return;
+      Vault.state.stepUp = null;
+      Vault.clearReveal();
+    }, { signal: Vault.events.signal });
     var list = document.getElementById("vault-list-body");
     if (list) {
       list.addEventListener("click", function (event) {
@@ -340,12 +357,11 @@
       drawer.addEventListener("click", function (event) {
         var copy = event.target.closest ? event.target.closest("[data-copy-key]") : null;
         if (copy) {
-          var key = copy.getAttribute("data-copy-key");
-          var value = drawer.querySelector('[data-secret-key="' + key.replace(/"/g, '\\"') + '"]');
+          var value = copy.closest(".vault-secret-row").querySelector(".vault-secret-value");
           if (value && navigator.clipboard) {
             navigator.clipboard.writeText(value.textContent || "").then(function () {
               Vault.notify(Vault.t("vault-copied", "Copied to the clipboard."), "info");
-            });
+            }).catch(function () { value.focus(); });
           }
           return;
         }
@@ -354,11 +370,15 @@
         var id = action.getAttribute("data-id");
         var item = currentItem(id);
         var kind = action.getAttribute("data-vault-action");
-        if (kind === "close") {
+        if (kind === "hide") {
+          Vault.clearReveal();
+        } else if (kind === "close") {
+          var returnId = Vault.state.selectedId;
           Vault.state.selectedId = null;
           Vault.clearReveal();
           Vault.renderList();
-          Vault.renderDrawer();
+          var row = list.querySelector('tr[data-id="' + CSS.escape(returnId) + '"]');
+          if (row) row.focus();
         } else if (kind === "reveal" && item) {
           Vault.revealItem(item);
         } else if (kind === "edit" && item) {

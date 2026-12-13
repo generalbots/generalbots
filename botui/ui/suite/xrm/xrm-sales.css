@@ -1,0 +1,109 @@
+#xrm-quotes-view {
+    padding: 16px 20px;
+    color: var(--id-ink);
+    gap: 12px;
+}
+#xrm-quotes-view > * { flex-shrink: 0; }
+#xrm-quotes-view :is(.list-filters, .xs-toolbar) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+#xrm-quotes-view .xs-toolbar input { flex: 1 1 280px; }
+#xrm-quotes-view .xs-toolbar select { width: auto; max-width: 100%; }
+#xrm-quotes-view .xrm-list-header {
+    padding: 4px 0;
+    border-bottom: none;
+    gap: 8px;
+}
+#xrm-quotes-view .xrm-list-header strong {
+    font: 600 var(--id-text-lg) var(--id-font-heading);
+}
+#xrm-quotes-view :is(.xs-count, .xs-empty, small) {
+    font-size: var(--id-text-sm);
+    color: var(--id-muted);
+}
+#xrm-quotes-view small { display: block; margin-top: 6px; }
+#xrm-quotes-view .xs-scroll {
+    overflow: auto;
+    max-height: 55vh;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-card);
+    background: var(--id-surface-solid);
+}
+#xrm-quotes-view th {
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+    background: var(--id-fill);
+    white-space: nowrap;
+}
+#xrm-quotes-view :is(td, th) { padding: 12px 14px; border-color: var(--id-line); }
+#xrm-quotes-view td { font-size: var(--id-text-sm); overflow-wrap: anywhere; min-width: 84px; }
+#xrm-quotes-view :is(.xs-amount, .xs-count) { font-variant-numeric: tabular-nums; white-space: nowrap; }
+#xrm-quotes-view .xs-empty { padding: 24px; text-align: center; }
+#xrm-quotes-view tbody tr:last-child td { border-bottom: 0; }
+#xrm-quotes-view :is(.xrm-approve, .xs-chat) {
+    display: block;
+    padding: 4px 8px;
+    margin-top: 6px;
+    white-space: nowrap;
+}
+#xrm-quotes-view .xs-chat {
+    font: inherit;
+    color: var(--id-accent-text);
+    background: transparent;
+    border: none;
+    padding-inline: 0;
+    cursor: pointer;
+}
+#xrm-quotes-view .xs-chat:hover { text-decoration: underline; }
+#xrm-quotes-view .xs-status {
+    display: inline-block;
+    background: var(--id-fill);
+    border-radius: var(--id-radius-control);
+    padding: 4px 8px;
+    font-weight: 600;
+    font-size: var(--id-text-xs);
+}
+#xrm-quotes-view .xs-approved {
+    color: var(--id-success-text);
+    background: color-mix(in srgb, var(--id-success) 12%, transparent);
+}
+#xrm-quotes-view .xs-message { margin: 0; color: var(--id-success-text); }
+#xrm-quotes-view :is(.xs-message, .xrm-form-error):empty,
+#xrm-quotes-view [hidden] { display: none; }
+#xrm-quotes-view dialog {
+    background: var(--id-surface-solid);
+    color: var(--id-ink);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-card);
+    box-shadow: var(--id-shadow-float);
+    width: min(640px, 92vw);
+    max-height: 88vh;
+    overflow: auto;
+    padding: 22px;
+}
+#xrm-quotes-view .xs-approval { max-width: min(460px, 92vw); overflow-wrap: anywhere; }
+#xrm-quotes-view dialog::backdrop { background: color-mix(in srgb, var(--id-ink) 34%, transparent); }
+#xrm-quotes-view dialog :is(h2,h3) { margin: 0 0 16px; font: 600 var(--id-text-lg) var(--id-font-heading); }
+#xrm-quotes-view .xs-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(235px, 100%), 1fr));
+    gap: 14px;
+}
+#xrm-quotes-view .xs-fields .xrm-form-group { min-width: 0; margin: 0; }
+#xrm-quotes-view .xs-fields .xrm-form-label { font-size: var(--id-text-sm); color: var(--id-ink); }
+#xrm-quotes-view .xs-fields select { margin-top: 6px; }
+#xrm-quotes-view :is(input, select) {
+    box-sizing: border-box;
+    min-width: 0;
+    color: var(--id-ink);
+    background-color: var(--id-surface-solid);
+    border-color: var(--id-line);
+}
+#xrm-quotes-view :is(input, select, button):focus-visible { outline: 2px solid var(--id-accent); outline-offset: 1px; }
+@container xrm (max-width: 640px) {
+    #xrm-quotes-view { padding: 12px; }
+    #xrm-quotes-view .xs-toolbar select { flex: 1; }
+}

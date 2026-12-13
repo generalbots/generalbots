@@ -80,3 +80,48 @@
     transition: none !important;
   }
 }
+
+/* Desktop window positioning is inline. On phones, fit business apps inside
+   the shell, including the safe area, without interfering with minimize. */
+@media (max-width: 768px) {
+    html[data-shell-mode="compact"] :is(#window-xrm, #window-people, #window-hr, #window-vault, #window-settings, #window-admin, #window-chat) {
+        inset: 0 auto auto 0 !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        min-height: 0 !important;
+        height: calc(100dvh - var(--gb-chrome-bottom, var(--taskbar-h, 30px)) - env(safe-area-inset-bottom, 0px)) !important;
+        max-width: 100% !important;
+        box-sizing: border-box;
+    }
+    :is(#window-xrm, #window-people, #window-hr, #window-vault, #window-settings, #window-admin)
+        :is(.window-body-glass, .gb-window-content) {
+        min-width: 0;
+        min-height: 0;
+        max-width: 100%;
+    }
+    :is(.hr-app, .people-container, .vault-app, .xrm-container, .ad-table, .ad-heading, .ad-pager, .ad-dialog, #xrm-modal, #record-detail-panel)
+        :is(button, select, input:not([type=checkbox],[type=radio],[type=hidden])) {
+        min-height: 44px;
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+    :is(.hr-app, .people-container, .vault-app, .xrm-container, .ad-dialog, #xrm-modal)
+        :is(input, textarea, select) { font-size: max(16px, 1rem); }
+    :is(.hr-app, .people-container, .vault-app, .xrm-container) dialog,
+    .ad-dialog, #xrm-modal .xrm-modal-content {
+        box-sizing: border-box;
+        max-width: calc(100vw - 16px);
+        max-height: calc(100dvh - 24px - env(safe-area-inset-bottom, 0px));
+        overflow: auto;
+        overscroll-behavior: contain;
+    }
+    .hr-section-heading, .ad-heading, .ad-pager, .vault-header { flex-wrap: wrap; }
+    .hr-section-heading :is(select,input) { min-width: 0; flex: 1 1 160px; }
+    .hr-app .hr-tabs, .people-container .pp-tabs {
+        display: flex;
+        overflow-x: auto;
+        flex-wrap: nowrap;
+        max-width: 100%;
+    }
+    :is(.hr-tabs, .pp-tabs) button { flex: none; }
+}

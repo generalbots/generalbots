@@ -184,6 +184,44 @@ pub async fn append_integration_mention_blocks(
     }
 }
 
+/// Keep the stable record reference on the user turn. A mention is never
+/// authorization to read a row or act on it. Tools must resolve it in scope.
+/// Never interpolate client-controlled names into system messages.
+pub(super) fn record_context(text: &str, mentions: &[MentionRef]) -> String {
+    let mut refs = Vec::new();
+    for item in mentions.iter().take(16) {
+        let kind = item.kind.as_str();
+        if !matches!(kind, "account" | "contact" | "lead" | "deal" | "opportunity"
+            | "employee" | "person" | "quote" | "order" | "campaign") {
+            continue;
+        }
+        let Ok(id) = uuid::Uuid::parse_str(&item.id) else { continue };
+        let Some(label) = item.label.as_deref().filter(|s| !s.is_empty()) else { continue };
+        if !text.contains(&format!("@{kind}:{label}")) { continue; }
+        let reference = format!("{kind}/{id}");
+        if !refs.contains(&reference) { refs.push(reference); }
+    }
+    if refs.is_empty() { return text.to_owned(); }
+    format!("{text}\n[Record references in mention order: {}]", refs.join(", "))
+}
+
+#[cfg(test)]
+mod record_tests {
+    use super::*;
+    #[test]
+    fn only_typed_record_ids_reach_the_user_turn() {
+        let id = uuid::Uuid::new_v4();
+        let items = parse_lenient_mentions(&serde_json::json!({"mentions":[
+            {"kind":"account", "id": id, "label":"Example"},
+            {"kind":"vault", "id": id, "label":"Example"},
+            {"kind":"person", "id":"bad", "label":"Example"}
+        ]}));
+        assert_eq!(record_context("different draft", &items), "different draft");
+        let text = "@account:Example @vault:Example @person:Example";
+        assert_eq!(record_context(text, &items), format!("{text}\n[Record references in mention order: account/{id}]"));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1,7 +1,6 @@
-<!-- #2015 — the "Sales" app duplicated the XRM surface (its own page titled
-     itself "Sales XRM" and carried the same tabs). It is gone: the only
-     content XRM lacked, the quotes and orders lists, is now the
-     "Quotes & Orders" tab inside XRM. Old links land there. -->
-<meta http-equiv="refresh" content="0; url=/suite/xrm/xrm.html?view=quotes" />
-<script>window.location.replace("/suite/xrm/xrm.html?view=quotes");</script>
-<p>Sales has moved into <a href="/suite/xrm/xrm.html?view=quotes" data-i18n="sales-moved-to-xrm-quotes-orders">XRM → Quotes &amp; Orders</a>.</p>
+<!-- Historical Sales links now open the XRM document workspace inside GB Desktop. -->
+<a href="/xrm?view=quotes" data-i18n="sales-moved-to-xrm-quotes-orders">XRM → Quotes &amp; Orders</a>
+<script>
+    if (typeof window.openDeepLink === "function") window.openDeepLink("xrm", { view: "quotes" });
+    else window.location.replace("/xrm?view=quotes");
+</script>

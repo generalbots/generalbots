@@ -123,7 +123,7 @@ fn run_export(
         .get()
         .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
-    let branch_id = tenant_branch(state, headers, &mut conn);
+    let branch_id = tenant_branch(headers, &mut conn)?;
     let bound = filter.bound();
     let total = directory::count_rows(&mut conn, branch_id, &bound)
         .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;

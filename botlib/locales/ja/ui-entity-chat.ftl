@@ -1,0 +1,9 @@
+entity-chat-open = チャットで開く
+entity-chat-outreach = フォロー文を作成
+entity-chat-change = チャットで更新
+entity-chat-followup = 確認用のフォロー文を作成してください。送信はしないでください。
+entity-chat-update = このレコードの更新を手伝ってください。保存前に変更する項目を尋ねてください。
+hr-queue-applications = 応募記録
+hr-queue-review = 要確認のインポート
+hr-queue-description = 明示的な応募のみを表示します。未分類のデータは別途確認してください。
+hr-queue-restricted = 人事管理者権限が必要です

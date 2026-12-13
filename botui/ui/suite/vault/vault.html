@@ -1,5 +1,5 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/vault/vault.css" />
+<link rel="stylesheet" href="/suite/vault/vault.css?v=2" />
 <div class="gb-app vault-app" data-gb-app="vault">
   <header class="vault-header">
     <div class="vault-heading">
@@ -13,7 +13,7 @@
         <span id="vault-health-text" data-i18n="vault-health-checking">Checking Vault</span>
       </span>
       <button type="button" class="vault-btn vault-btn-ghost" id="vault-refresh" data-i18n="vault-refresh">Refresh</button>
-      <button type="button" class="vault-btn vault-btn-ghost" id="vault-import-open" data-admin-only data-i18n="vault-import">Import</button>
+      <button type="button" class="vault-btn vault-btn-ghost" id="vault-import-open" data-admin-only hidden data-i18n="vault-import">Import</button>
       <button type="button" class="vault-btn vault-btn-primary" id="vault-new" data-i18n="vault-new">New credential</button>
     </div>
   </header>
@@ -41,6 +41,19 @@
     </label>
   </div>
 
+  <div class="vault-queue">
+    <div class="vault-queue-tabs" role="group" data-i18n-aria-label="vault-filter-status">
+      <button type="button" class="vault-btn" data-vault-filter="" aria-pressed="true" data-i18n="vault-filter-all">All</button>
+      <button type="button" class="vault-btn" data-vault-filter="needs_review" aria-pressed="false" data-i18n="vault-review">Needs review</button>
+      <button type="button" class="vault-btn" data-vault-filter="needs_secret_reentry" aria-pressed="false" data-i18n="vault-reentry">Needs secret re-entry</button>
+    </div>
+    <div class="vault-pages">
+      <span id="vault-range" role="status" aria-live="polite"></span>
+      <button type="button" class="vault-btn" id="vault-previous" disabled data-i18n="action-previous">Previous</button>
+      <button type="button" class="vault-btn" id="vault-next" disabled data-i18n="action-next">Next</button>
+    </div>
+  </div>
+  <div class="vault-banner" id="vault-list-error" role="alert" hidden></div>
   <main class="vault-main">
     <div class="vault-table-wrap">
       <table class="vault-table">
@@ -62,17 +75,31 @@
       <p class="vault-empty" id="vault-empty" role="status" aria-live="polite" data-i18n="vault-empty" hidden>No credentials match these filters.</p>
       <p class="vault-loading" id="vault-loading" role="status" aria-live="polite" data-i18n="vault-loading">Loading credentials…</p>
     </div>
-    <aside class="vault-drawer" id="vault-drawer" aria-live="polite" hidden></aside>
+    <aside class="vault-drawer" id="vault-drawer" tabindex="-1" aria-labelledby="vault-item-name" hidden></aside>
   </main>
 
+  <dialog class="vault-dialog" id="vault-stepup" aria-labelledby="vault-stepup-title">
+    <form class="vault-dialog-form" method="dialog" autocomplete="off">
+      <h2 id="vault-stepup-title" data-i18n="vault-stepup-title">Confirm it is you</h2>
+      <label class="vault-field">
+        <span class="vault-label" data-i18n="vault-stepup-password">Confirm your password to continue</span>
+        <input type="password" autocomplete="current-password" required autofocus />
+      </label>
+      <div class="vault-dialog-actions">
+        <button type="button" class="vault-btn" data-i18n="vault-cancel">Cancel</button>
+        <button type="submit" value="confirm" class="vault-btn vault-btn-primary" data-i18n="action-continue">Continue</button>
+      </div>
+    </form>
+  </dialog>
   <dialog class="vault-dialog" id="vault-dialog">
     <form method="dialog" id="vault-dialog-form" class="vault-dialog-form"></form>
   </dialog>
 
-  <div class="sr-only" id="vault-status" role="status" aria-live="polite" aria-atomic="true"></div>
+  <div class="sr-only" id="vault-notice" role="status" aria-live="polite" aria-atomic="true"></div>
   <div class="sr-only" id="vault-alert" role="alert" aria-live="assertive" aria-atomic="true"></div>
 </div>
-<script src="/suite/vault/modules/01_state.js"></script>
-<script src="/suite/vault/modules/02_render.js"></script>
-<script src="/suite/vault/modules/03_events.js"></script>
-<script src="/suite/vault/modules/99_init.js"></script>
+<script src="/suite/vault/modules/01_state.js?v=2"></script>
+<script src="/suite/vault/modules/02_render.js?v=2"></script>
+<script src="/suite/vault/modules/03_events.js?v=2"></script>
+<script src="/suite/vault/modules/04_secret_access.js?v=2"></script>
+<script src="/suite/vault/modules/99_init.js?v=2"></script>

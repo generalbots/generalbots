@@ -1,4 +1,6 @@
 use super::*;
+use axum::extract::Extension;
+use botsecurity::auth::AuthenticatedUser;
 
 pub async fn group_detail(
     State(state): State<Arc<DirectoryApiState>>,
@@ -59,6 +61,8 @@ pub async fn group_detail(
     }
 }
 pub async fn create_user(
+    headers: axum::http::HeaderMap,
+    Extension(actor): Extension<AuthenticatedUser>,
     State(state): State<Arc<DirectoryApiState>>,
     axum::extract::Form(form): axum::extract::Form<std::collections::HashMap<String, String>>,
 ) -> impl IntoResponse {
@@ -77,6 +81,16 @@ pub async fn create_user(
         );
     }
 
+    // Resolve authorization before making any external identity changes.
+    let org = {
+        let Some(mut conn) = get_conn(&state) else {
+            return (StatusCode::SERVICE_UNAVAILABLE, Html("Directory unavailable".to_string()));
+        };
+        match crate::ui_api::workspace::organization(&mut conn, &actor) {
+            Ok(id) => id,
+            Err((status, message)) => return (status, Html(message)),
+        }
+    };
     // #3154 — provision the identity-provider user first. The local row used to
     // be written on its own, which produced a "created" account that Zitadel
     // had never heard of and a login that always answered "Invalid email or
@@ -143,8 +157,12 @@ pub async fn create_user(
     let is_active = status != "inactive";
 
     let result = diesel::sql_query(
-        "INSERT INTO users (id, username, email, password_hash, is_active, is_admin, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())",
+        "WITH created AS (
+           INSERT INTO users (id, username, email, password_hash, is_active, is_admin, created_at, updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW()) RETURNING id
+         )
+         INSERT INTO user_organizations (user_id, org_id, role, is_default, joined_at)
+         SELECT id, $7, 'user', TRUE, NOW() FROM created",
     )
     .bind::<diesel::sql_types::Uuid, _>(user_id)
     .bind::<diesel::sql_types::Text, _>(&username)
@@ -152,11 +170,14 @@ pub async fn create_user(
     .bind::<diesel::sql_types::Text, _>(&password_hash)
     .bind::<diesel::sql_types::Bool, _>(is_active)
     .bind::<diesel::sql_types::Bool, _>(is_admin)
+    .bind::<diesel::sql_types::Uuid, _>(org)
     .execute(&mut conn);
 
     match result {
         Ok(_) => {
-            botlog::safe_info!("User {username} created in the directory and via admin UI");
+            if headers.get("prefer").is_some_and(|h| h == "return=minimal") {
+                return (StatusCode::NO_CONTENT, Html(String::new()));
+            }
             (
                 StatusCode::OK,
                 Html(load_users_rows(
@@ -172,6 +193,7 @@ pub async fn create_user(
     }
 }
 pub async fn update_user(
+    Extension(actor): Extension<AuthenticatedUser>,
     State(state): State<Arc<DirectoryApiState>>,
     Path(id): Path<uuid::Uuid>,
     axum::extract::Form(form): axum::extract::Form<std::collections::HashMap<String, String>>,
@@ -194,6 +216,9 @@ pub async fn update_user(
     let is_admin = role == "admin";
     let is_active = status != "inactive";
 
+    if let Err((status, message)) = crate::ui_api::workspace::check_user(&mut conn, &actor, id) {
+        return (status, Html(message));
+    }
     // #1943 — `users.email` is UNIQUE: skip the write when another row already
     // owns the address instead of emitting a raw `users_email_key` violation.
     let result = diesel::sql_query(

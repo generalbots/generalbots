@@ -1,0 +1,92 @@
+/* A window-local handoff. Never put names, ids or a draft in the desktop
+   deep-link query, URL history, storage or the app's global params. */
+(function () {
+    "use strict";
+    const types = new Set(["app", "account", "contact", "lead", "deal", "opportunity",
+        "person", "employee", "quote", "order", "campaign"]);
+    const excluded = new Set(["chat", "vault", "login", "auth", "terminal", "browser"]);
+    const t = (key, fallback) => window.gbT?.(key, fallback) || fallback;
+    let pending;
+    function reset() {
+        if (pending) clearTimeout(pending.timer);
+        pending = null;
+    }
+    function unavailable() {
+        reset();
+        window.GBToasts?.show(t("chat-title", "Chat"), t("app-service-unavailable", "Service unavailable"), "error");
+    }
+
+    function makeReference(record) {
+        const { type, name, intent } = record;
+        const id = String(record.id ?? "");
+        if (!types.has(type) || !/^[a-z0-9_.-]{1,100}$/i.test(id)) return null;
+        if (type === "app" && excluded.has(id)) return null;
+        // Only a short display label is readable by the composer. Don't
+        // turn embedded mentions or line breaks in a name into commands.
+        const label = String(name || id).replace(/[\u0000-\u001f\u007f@<>\u202a-\u202e\u2066-\u2069]/g, " ")
+            .replace(/\s+/g, " ").trim().slice(0, 100) || id;
+        const marker = "@" + type + ":" + label;
+        let prompt = "";
+        if (intent === "followup") prompt = t("entity-chat-followup", "Draft a follow-up for my review. Do not send it.");
+        if (intent === "update") prompt = t("entity-chat-update", "Help me update this record. Ask me which fields to change before saving.");
+        return { kind: type, id, name: label, marker, prompt };
+    }
+
+    function ready(input) {
+        if (!pending || !input || !input.isConnected || !window.ChatState ||
+            input !== document.querySelector("#window-body-chat #messageInput")) return;
+        const ref = pending.ref;
+        reset();
+        const mentions = window.ChatState.selectedMentions || [];
+        const previous = input.value;
+        const same = mentions.find(item => item.kind === ref.kind && item.id === ref.id &&
+            item.marker && previous.includes(item.marker));
+        if (!same) {
+            // Two records with the same display name must stay distinguishable.
+            if (previous.includes(ref.marker)) ref.marker += " [" + ref.id + "]";
+            const separator = previous && !/\s$/.test(previous) ? "\n" : "";
+            const draft = previous + separator + ref.marker + " " + ref.prompt;
+            input.value = draft;
+            window.ChatState.selectedMentions = mentions.concat({
+                kind: ref.kind, id: ref.id, name: ref.name, marker: ref.marker
+            });
+            input.setSelectionRange(draft.length - ref.prompt.length, draft.length);
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+        input.focus({ preventScroll: true });
+        input.scrollTop = input.scrollHeight;
+    }
+
+    function open(record) {
+        const ref = makeReference(record);
+        const wm = window.WindowManager;
+        if (!ref || !wm) return unavailable();
+        reset();
+        pending = { ref, timer: setTimeout(unavailable, 15000) };
+        const chat = wm.openWindows?.find(w => w.id === "chat");
+        if (chat?.isMinimized) wm.toggleMinimize("chat");
+        else if (chat) wm.focus("chat");
+        else wm.openDeepLink("chat", {});
+        const input = document.querySelector("#window-body-chat #messageInput");
+        if (input?.dataset.entityChatReady) ready(input);
+    }
+
+    // Only enabled app identifiers from the suite registry become mentions.
+    function header(id) {
+        if (excluded.has(id) || !/^[a-z0-9_-]+$/i.test(id)) return "";
+        if (!window.APPS_REGISTRY?.some(app => app.id === id)) return "";
+        return '<button type="button" class="gb-entity-chat" data-chat-app="' + id +
+            '" data-i18n-title="entity-chat-open" data-i18n-aria-label="entity-chat-open" ' +
+            'title="Open in Chat" aria-label="Open in Chat">' +
+            '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+            'stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">' +
+            '<path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2ZM8 9h8m-8 4h5"/></svg></button>';
+    }
+    document.addEventListener("click", event => {
+        const button = event.target.closest?.("button[data-chat-app]");
+        if (!button) return;
+        const app = window.APPS_REGISTRY?.find(a => a.id === button.dataset.chatApp);
+        if (app) open({ type: "app", id: app.id, name: window.gbAppTitle?.(app) || app.title });
+    });
+    window.GBEntityChat = { open, header, ready };
+})();

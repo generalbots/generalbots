@@ -86,6 +86,7 @@ fn count_and_page_share_the_same_where_clause() {
     let count = count_sql();
     let page = page_sql();
 
+    assert!(count.contains("concat_ws(' ', first_name, last_name) ILIKE $2"));
     assert!(count.contains(WHERE_SQL));
     assert!(page.contains(WHERE_SQL));
     assert_eq!(max_placeholder(&count), 9, "filters bind $1..$9");

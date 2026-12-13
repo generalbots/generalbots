@@ -38,6 +38,7 @@ pub struct XrmContact {
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub branch_id: Uuid,
+    #[serde(skip_serializing)]
     pub pass_hash: Option<String>,
     /// #3328 — category taxonomy slug (`investor_fund`, `partner`, …).
     pub category_slug: Option<String>,

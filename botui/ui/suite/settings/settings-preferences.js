@@ -11,23 +11,24 @@
     (function () {
         var params = new URLSearchParams(window.location.search);
         var appParams = window.__gbAppParams__ || {};
+        // The generic admin shortcut belongs to Users, even when model
+        // settings appear earlier in the navigation. Reuse open windows.
+        function openAdminView() {
+            var target = document.querySelector('.settings-nav .nav-item[href="#users"]');
+            if (target && target.style.display !== "none") target.click();
+        }
         if (params.get('view') === 'admin' || appParams.view === 'admin') {
-            var openAdminView = function () {
-                var adminNav = Array.prototype.filter.call(
-                    document.querySelectorAll('.nav-item[data-admin-only="true"]'),
-                    function (n) { return n.offsetParent !== null; });
-                var target = adminNav[0]
-                    || document.querySelector('.nav-item[href="#profile"]');
-                if (target) target.click();
-            };
             if (document.readyState === 'loading') {
-                document.addEventListener('DOMContentLoaded', function () {
-                    setTimeout(openAdminView, 0);
-                });
+                document.addEventListener('DOMContentLoaded', openAdminView, {once: true});
             } else {
                 setTimeout(openAdminView, 0);
             }
         }
+        window.gbAdminNav?.abort();
+        window.gbAdminNav = new AbortController();
+        document.addEventListener('gb:deep-link', function (event) {
+            if (event.detail?.appId === 'settings' && event.detail.params?.view === 'admin') openAdminView();
+        }, {signal: window.gbAdminNav.signal});
     })();
 
     document.querySelectorAll('.theme-card').forEach(card => {

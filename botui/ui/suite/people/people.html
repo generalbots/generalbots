@@ -1,443 +1,88 @@
-<link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/people/people-layout.css?v=1" />
-<link rel="stylesheet" href="/suite/people/people-detail-forms.css?v=1" />
+<link rel="stylesheet" href="/suite/css/palette-tokens.css">
+<link rel="stylesheet" href="/suite/people/people-layout.css?v=2">
+<link rel="stylesheet" href="/suite/people/people-detail-forms.css?v=2">
 
-<div class="people-container gb-app" data-gb-app="people">
-    <!-- Header -->
-    <header class="people-header">
-        <div class="header-left">
-            <h1 data-i18n="people-title">People</h1>
-            <p class="header-subtitle" data-i18n="people-subtitle">
-                Contacts, Groups & Directory
-            </p>
-        </div>
-        <div class="header-actions">
-            <div class="search-box">
-                <svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                >
-                    <circle cx="11" cy="11" r="8"></circle>
-                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                </svg>
-                <input
-                    type="text"
-                    data-i18n-placeholder="people-search"
-                    id="people-search"
-                />
-            </div>
-            <button class="btn btn-primary" onclick="openAddContact()">
-                <svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                >
-                    <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                    <circle cx="8.5" cy="7" r="4" />
-                    <line x1="20" y1="8" x2="20" y2="14" />
-                    <line x1="23" y1="11" x2="17" y2="11" />
-                </svg>
-                <span data-i18n="people-add">Add Contact</span>
-            </button>
-        </div>
+<section class="people-container gb-app" data-gb-app="people">
+    <header class="pp-heading">
+        <h1 data-i18n="people-title">People</h1>
+        <nav class="pp-tabs" aria-label="People" data-i18n-aria-label="people-title">
+            <button data-view="directory" aria-pressed="true" data-i18n="people-tab-directory">Directory</button>
+            <button data-view="groups" aria-pressed="false" data-i18n="people-tab-groups">Groups</button>
+            <button data-view="recent" aria-pressed="false" data-i18n="people-tab-recent">Recent</button>
+            <button data-view="contacts" aria-pressed="false" data-i18n="people-tab-contacts">Contacts</button>
+        </nav>
+        <button class="btn-primary" hidden data-action="add" data-i18n="people-workspace-add">Add person</button>
     </header>
-
-    <!-- Tab Navigation -->
-    <nav class="tab-nav" role="tablist">
-        <button
-            class="tab-btn active"
-            role="tab"
-            aria-selected="true"
-            onclick="showTab('contacts', this)"
-        >
-            <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-            >
-                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                <circle cx="9" cy="7" r="4" />
+    <div class="pp-tools">
+        <label class="pp-search">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"></circle><path d="m17 17 5 5"/>
             </svg>
-            <span data-i18n="people-tab-contacts">Contacts</span>
-        </button>
-        <button
-            class="tab-btn"
-            role="tab"
-            aria-selected="false"
-            onclick="showTab('groups', this)"
-        >
-            <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-            >
-                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                <circle cx="9" cy="7" r="4" />
-                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-            </svg>
-            <span data-i18n="people-tab-groups">Groups</span>
-        </button>
-        <button
-            class="tab-btn"
-            role="tab"
-            aria-selected="false"
-            onclick="showTab('directory', this)"
-        >
-            <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-            >
-                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-                <path
-                    d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"
-                />
-            </svg>
-            <span data-i18n="people-tab-directory">Directory</span>
-        </button>
-        <button
-            class="tab-btn"
-            role="tab"
-            aria-selected="false"
-            onclick="showTab('recent', this)"
-        >
-            <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-            >
-                <circle cx="12" cy="12" r="10" />
-                <polyline points="12 6 12 12 16 14" />
-            </svg>
-            <span data-i18n="people-tab-recent">Recent</span>
-        </button>
-    </nav>
-
-    <!-- Main Content -->
-    <div class="people-content">
-        <!-- Contacts Tab -->
-        <div id="contacts-tab" class="tab-content active">
-            <!-- Alphabet Filter -->
-            <div class="alphabet-filter">
-                <button
-                    class="alpha-btn active"
-                    onclick="filterByLetter('all', this)"
-                >
-                    All
-                </button>
-                <button class="alpha-btn" onclick="filterByLetter('A', this)">
-                    A
-                </button>
-                <button class="alpha-btn" onclick="filterByLetter('B', this)">
-                    B
-                </button>
-                <button class="alpha-btn" onclick="filterByLetter('C', this)">
-                    C
-                </button>
-                <button class="alpha-btn" onclick="filterByLetter('D', this)">
-                    D
-                </button>
-                <button class="alpha-btn" onclick="filterByLetter('E', this)">
-                    E
-                </button>
-                <button class="alpha-btn" onclick="filterByLetter('F', this)">
-                    F
-                </button>
-                <button class="alpha-btn" onclick="filterByLetter('G', this)">
-                    G
-                </button>
-                <button class="alpha-btn" onclick="filterByLetter('H', this)">
-                    H
-                </button>
-                <button class="alpha-btn" onclick="filterByLetter('I', this)">
-                    I
-                </button>
-                <button class="alpha-btn" onclick="filterByLetter('J', this)">
-                    J
-                </button>
-                <button class="alpha-btn" onclick="filterByLetter('K', this)">
-                    K
-                </button>
-                <button class="alpha-btn" onclick="filterByLetter('L', this)">
-                    L
-                </button>
-                <button class="alpha-btn" onclick="filterByLetter('M', this)">
-                    M
-                </button>
-                <button class="alpha-btn" onclick="filterByLetter('N', this)">
-                    N
-                </button>
-                <button class="alpha-btn" onclick="filterByLetter('O', this)">
-                    O
-                </button>
-                <button class="alpha-btn" onclick="filterByLetter('P', this)">
-                    P
-                </button>
-                <button class="alpha-btn" onclick="filterByLetter('Q', this)">
-                    Q
-                </button>
-                <button class="alpha-btn" onclick="filterByLetter('R', this)">
-                    R
-                </button>
-                <button class="alpha-btn" onclick="filterByLetter('S', this)">
-                    S
-                </button>
-                <button class="alpha-btn" onclick="filterByLetter('T', this)">
-                    T
-                </button>
-                <button class="alpha-btn" onclick="filterByLetter('U', this)">
-                    U
-                </button>
-                <button class="alpha-btn" onclick="filterByLetter('V', this)">
-                    V
-                </button>
-                <button class="alpha-btn" onclick="filterByLetter('W', this)">
-                    W
-                </button>
-                <button class="alpha-btn" onclick="filterByLetter('X', this)">
-                    X
-                </button>
-                <button class="alpha-btn" onclick="filterByLetter('Y', this)">
-                    Y
-                </button>
-                <button class="alpha-btn" onclick="filterByLetter('Z', this)">
-                    Z
-                </button>
-            </div>
-
-            <!-- Filters + export (#3118): the grid and the download read the
-                 same filter state, so what is filtered on screen is exactly
-                 what the CSV/ZIP contains. -->
-            <form class="adv-search-form people-filters" id="people-filters" onsubmit="return false;">
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="adv-search-name" data-i18n="people-search-name-contains">Name contains</label>
-                        <input type="text" id="adv-search-name" data-i18n-placeholder="people-search-name-placeholder" />
-                    </div>
-                    <div class="form-group">
-                        <label for="adv-search-email" data-i18n="attendant-channel-email">Email</label>
-                        <input type="email" id="adv-search-email" data-i18n-placeholder="people-search-email-placeholder" />
-                    </div>
-                    <div class="form-group">
-                        <label for="adv-search-company" data-i18n="xrm-company">Company</label>
-                        <input type="text" id="adv-search-company" />
-                    </div>
-                </div>
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="adv-search-title" data-i18n="people-search-job-title">Job title</label>
-                        <input type="text" id="adv-search-title" />
-                    </div>
-                    <div class="form-group">
-                        <label for="adv-search-tags" data-i18n="people-search-tags">Tags (comma separated)</label>
-                        <input type="text" id="adv-search-tags" data-i18n-placeholder="people-search-tags-placeholder" />
-                    </div>
-                    <div class="form-group">
-                        <label for="adv-search-source" data-i18n="attendant-source">Source</label>
-                        <select id="adv-search-source">
-                            <option value="" data-i18n="contacts-filter-all">All</option>
-                            <option value="manual" data-i18n="people-source-manual">Manual</option>
-                            <option value="linkedin" data-i18n="xrm-source-linkedin">LinkedIn</option>
-                            <option value="import" data-i18n="people-source-csv-import">CSV import</option>
-                            <option value="xrm" data-i18n="people-source-xrm-sync">XRM sync</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="form-actions">
-                    <button type="button" id="adv-search-run" class="btn btn-primary" data-i18n="action-search">Search</button>
-                    <button type="reset" class="btn btn-secondary" data-i18n="action-clear">Clear</button>
-                    <button type="button" class="btn btn-secondary" id="adv-search-export-csv" data-i18n="people-export-csv">Export CSV</button>
-                    <button type="button" class="btn btn-secondary" id="adv-search-export-pack" data-i18n="people-export-pack">Export pack (ZIP)</button>
-                    <button type="button" class="btn btn-secondary" id="adv-search-import-csv" data-i18n="people-import-csv">Import CSV</button>
-                    <input type="file" id="adv-search-import-input" accept=".csv" hidden />
-                </div>
-            </form>
-
-            <!-- Contacts List -->
-            <div class="contacts-list" id="contacts-list" role="region" aria-label="Contacts" data-i18n-aria-label="contacts-title" aria-live="polite">
-                <!-- Contacts will be loaded here -->
-                <div class="loading-state" role="status">
-                    <div class="spinner" aria-hidden="true"></div>
-                    <p data-i18n="people-loading">Loading contacts...</p>
-                </div>
-            </div>
-        </div>
-
-        <!-- Groups Tab -->
-        <div id="groups-tab" class="tab-content">
-            <div class="groups-grid" id="groups-list" role="region" aria-label="Groups" data-i18n-aria-label="settings-groups" aria-live="polite">
-                <!-- Groups will be loaded here -->
-            </div>
-        </div>
-
-        <!-- Directory Tab -->
-        <div id="directory-tab" class="tab-content">
-            <div class="directory-tree" id="directory-tree" role="region" aria-label="Directory" data-i18n-aria-label="people-tab-directory" aria-live="polite">
-                <!-- Organization directory will be loaded here -->
-            </div>
-        </div>
-
-        <!-- Recent Tab -->
-        <div id="recent-tab" class="tab-content">
-            <div class="recent-list" id="recent-list" role="region" aria-label="Recent contacts" data-i18n-aria-label="bot-suggest-recent-contacts" aria-live="polite">
-                <!-- Recent contacts will be loaded here -->
-            </div>
-        </div>
+            <input type="search" id="people-search" data-i18n-aria-label="action-search" aria-label="Search" autocomplete="off" maxlength="160">
+        </label>
+        <select id="people-status" aria-label="Status" data-i18n-aria-label="label-status">
+            <option value="" data-i18n="label-all">All</option>
+            <option value="true" data-i18n="label-active">Active</option>
+            <option value="false" data-i18n="label-inactive">Inactive</option>
+        </select>
+        <button data-action="filter" data-i18n="action-filter" aria-controls="people-filters" aria-expanded="false" hidden>Filter</button>
+        <button data-action="reload" data-i18n="action-refresh">Refresh</button>
     </div>
-
-    <!-- Contact Detail Panel (slides in from right) -->
-    <div class="contact-panel" id="contact-panel">
-        <div class="panel-header">
-            <button class="close-btn" onclick="closeContactPanel()" data-i18n-aria-label="action-close" data-i18n-title="action-close">
-                <svg
-                    width="20"
-                    height="20"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                >
-                    <line x1="18" y1="6" x2="6" y2="18" />
-                    <line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-            </button>
-            <div class="panel-actions">
-                <button class="icon-btn" title="Edit" data-i18n-title="action-edit" onclick="editContact()" aria-label="Edit" data-i18n-aria-label="action-edit">
-                    <svg
-                        width="18"
-                        height="18"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                    >
-                        <path
-                            d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"
-                        />
-                        <path
-                            d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"
-                        />
-                    </svg>
-                </button>
-                <button
-                    class="icon-btn"
-                    title="Delete"
-                    data-i18n-title="action-delete"
-                    onclick="deleteContact()"
-                    aria-label="Delete"
-                    data-i18n-aria-label="action-delete">
-                    <svg
-                        width="18"
-                        height="18"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                    >
-                        <polyline points="3 6 5 6 21 6" />
-                        <path
-                            d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"
-                        />
-                    </svg>
-                </button>
+    <form id="people-filters" hidden>
+        <label><span data-i18n="people-email">Email</span><input name="email"></label>
+        <label><span data-i18n="people-company">Company</span><input name="company"></label>
+        <label><span data-i18n="people-search-job-title">Job title</span><input name="title"></label>
+        <label><span data-i18n="people-search-tags">Tags (comma separated)</span><input name="tags"></label>
+        <label>
+            <span data-i18n="attendant-source">Source</span>
+            <select name="source">
+                <option value="" data-i18n="label-all">All</option>
+                <option value="manual" data-i18n="people-source-manual">Manual</option>
+                <option value="linkedin" data-i18n="xrm-source-linkedin">LinkedIn</option>
+                <option value="import" data-i18n="people-source-csv-import">CSV import</option>
+                <option value="xrm" data-i18n="people-source-xrm-sync">XRM sync</option>
+            </select>
+        </label>
+        <label><span data-i18n="people-last-name">Last name</span><select name="letter">
+            <option value="" data-i18n="label-all">All</option>
+        </select></label>
+        <div class="pp-buttons">
+            <button type="submit" class="btn-primary" data-i18n="action-search">Search</button>
+            <button type="reset" data-i18n="action-clear">Clear</button>
+            <button type="button" hidden data-export="csv" id="adv-search-export-csv" data-i18n="people-export-csv">Export CSV</button>
+            <button type="button" hidden data-export="zip" id="adv-search-export-pack" data-i18n="people-export-pack">Export pack (ZIP)</button>
+            <button type="button" data-action="import" id="adv-search-import-csv" data-i18n="people-import-csv">Import CSV</button>
+            <input type="file" id="adv-search-import-input" accept=".csv" hidden>
+        </div>
+    </form>
+    <div class="pp-content">
+        <div class="pp-main">
+            <div class="pp-list" id="contacts-list" role="region" aria-label="People" data-i18n-aria-label="people-title"></div>
+            <div class="pp-pager">
+                <span class="pp-notice" role="status" aria-live="polite"></span>
+                <span class="pp-count" role="status" aria-live="polite"></span>
+                <button data-action="prev" data-i18n="pagination-previous" disabled>Previous</button>
+                <button data-action="next" data-i18n="pagination-next" disabled>Next</button>
             </div>
         </div>
-        <div class="panel-content" id="contact-detail">
-            <!-- Contact details will be loaded here -->
-        </div>
+        <aside class="pp-detail" id="contact-panel" aria-label="Details" data-i18n-aria-label="label-details" hidden>
+            <button data-action="close" data-i18n-aria-label="action-close" aria-label="Close">×</button>
+            <div id="contact-detail" role="status" aria-live="polite"></div>
+        </aside>
     </div>
-</div>
-
-<!-- Add/Edit Contact Modal -->
-<dialog id="contact-modal" class="modal">
-    <div class="modal-content">
-        <div class="modal-header">
-            <h2 id="modal-title" data-i18n="people-add-contact">Add Contact</h2>
-            <button class="close-btn" onclick="closeModal()" data-i18n-aria-label="action-close" data-i18n-title="action-close">
-                <svg
-                    width="20"
-                    height="20"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                >
-                    <line x1="18" y1="6" x2="6" y2="18" />
-                    <line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-            </button>
-        </div>
-        <form id="contact-form" onsubmit="saveContact(event)">
-            <div class="form-row">
-                <div class="form-group">
-                    <label data-i18n="people-first-name">First Name</label>
-                    <input type="text" name="firstName" required />
-                </div>
-                <div class="form-group">
-                    <label data-i18n="people-last-name">Last Name</label>
-                    <input type="text" name="lastName" required />
-                </div>
-            </div>
-            <div class="form-group">
-                <label data-i18n="people-email">Email</label>
-                <input type="email" name="email" />
-            </div>
-            <div class="form-group">
-                <label data-i18n="people-phone">Phone</label>
-                <input type="tel" name="phone" />
-            </div>
-            <div class="form-group">
-                <label data-i18n="people-company">Company</label>
-                <input type="text" name="company" />
-            </div>
-            <div class="form-group">
-                <label data-i18n="people-title">Title</label>
-                <input type="text" name="title" />
-            </div>
-            <div class="form-group">
-                <label data-i18n="people-notes">Notes</label>
-                <textarea name="notes" rows="3"></textarea>
-            </div>
-            <div class="form-actions">
-                <button
-                    type="button"
-                    class="btn btn-secondary"
-                    onclick="closeModal()"
-                    data-i18n="cancel"
-                >
-                    Cancel
-                </button>
-                <button type="submit" class="btn btn-primary" data-i18n="save">
-                    Save
-                </button>
+    <dialog class="pp-modal" id="contact-modal" aria-labelledby="pp-form-title">
+        <form id="contact-form">
+            <h2 id="pp-form-title"></h2>
+            <div class="pp-fields"></div>
+            <div class="pp-error" role="alert" aria-live="assertive"></div>
+            <div class="pp-buttons">
+                <button type="button" data-action="cancel" data-i18n="action-cancel">Cancel</button>
+                <button type="submit" class="btn-primary" data-i18n="action-save">Save</button>
             </div>
         </form>
-    </div>
-</dialog>
-
-<div class="gb-state gb-state-loading" role="status" aria-live="polite" aria-atomic="true"><span class="gb-state-msg" data-i18n="status-loading">Loading…</span></div>
-<div class="gb-state gb-state-error" role="alert" aria-live="assertive" aria-atomic="true"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
-<script src="/suite/people/modules/people-state/01_state_helpers.js?v=1"></script>
-<script src="/suite/people/modules/people-state/02_contacts.js?v=1"></script>
-<script src="/suite/people/modules/people-state/03_directory_boot.js?v=1"></script>
-<script src="/suite/people/modules/people-io.js?v=1"></script>
+    </dialog>
+</section>
+<script src="/suite/people/modules/people-state/01_state_helpers.js?v=2"></script>
+<script src="/suite/people/modules/people-state/02_contacts.js?v=2"></script>
+<script src="/suite/people/modules/people-io.js?v=2"></script>
+<script src="/suite/people/modules/people-state/03_directory_boot.js?v=2"></script>

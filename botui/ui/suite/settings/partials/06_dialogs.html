@@ -23,19 +23,14 @@
                 <input type="email" name="email" required data-i18n-placeholder="admin-placeholder-email" autocomplete="email">
             </div>
             <div class="form-group">
-                <label data-i18n="settings-display-name">Display Name</label>
-                <input type="text" name="display_name" data-i18n-placeholder="admin-placeholder-display-name" autocomplete="name">
-            </div>
-            <div class="form-group">
                 <label data-i18n="dashboards-password">Password</label>
-                <input type="password" name="password" required data-i18n-placeholder="admin-placeholder-password" autocomplete="new-password">
+                <input type="password" name="password" minlength="8" required data-i18n-placeholder="admin-placeholder-password" autocomplete="new-password">
             </div>
             <div class="form-group">
                 <label data-i18n="label-role">Role</label>
                 <select name="role">
                     <option value="user" data-i18n="start-menu-user">User</option>
                     <option value="admin" data-i18n="nav-admin">Admin</option>
-                    <option value="viewer" data-i18n="settings-role-viewer">Viewer</option>
                 </select>
             </div>
             <!-- #2307 — inline, null-safe feedback instead of a native alert. -->

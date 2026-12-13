@@ -1,21 +1,19 @@
-//! Branch scope for every XRM by-id query (#2138).
-//!
-//! People, team and time-off endpoints used to filter on the primary key
-//! alone, so any authenticated caller holding a UUID from another tenant could
-//! read, rewrite or delete it. Every query now resolves its branch here — the
-//! verified JWT/session binding when the caller has one, the crate default bot
-//! branch otherwise — and addresses a single row through `scoped_*`, which
-//! always carries both `id` and `branch_id`, so a foreign id is "not found".
+//! Every People query is scoped to a verified workspace. A CRM contact
+//! with a matching email is not proof of membership in a tenant.
 
 use super::*;
 
-/// Branch that owns this caller's people data.
 pub(super) fn tenant_branch(
-    state: &PeopleState,
     headers: &HeaderMap,
     conn: &mut diesel::PgConnection,
-) -> Uuid {
-    crate::scope::branch_from_jwt(headers, conn).unwrap_or_else(|| get_bot_context(state))
+) -> Result<Uuid, ApiError> {
+    let branch = scope::branch_from_claim(headers).or_else(|| {
+        let email = scope::email_from_jwt(headers).or_else(|| scope::email_from_session(headers))?;
+        botsecurity_core::tenant::branch_from_user_binding(conn, &email)
+    });
+    branch.filter(|id| !id.is_nil()).ok_or_else(|| {
+        api_error(&locale_from_headers(headers), StatusCode::FORBIDDEN, "auth-error-unauthorized")
+    })
 }
 
 /// `people` addressed by primary key *and* tenant branch.

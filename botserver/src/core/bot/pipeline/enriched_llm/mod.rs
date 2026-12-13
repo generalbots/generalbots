@@ -199,9 +199,13 @@ pub(super) async fn build_and_stream(
     }
 
     if let Some(arr) = messages_val.as_array_mut() {
+        #[cfg(feature = "integrations")]
+        let turn = super::mentions::record_context(&user_query, mentions);
+        #[cfg(not(feature = "integrations"))]
+        let turn = user_text;
         arr.push(serde_json::json!({
             "role": "user",
-            "content": user_text
+            "content": turn
         }));
     }
 

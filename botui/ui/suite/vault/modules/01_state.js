@@ -10,6 +10,14 @@
     revealed: null,
     stepUp: null,
     loading: false,
+    offset: 0,
+    pageSize: 50,
+    hasNext: false,
+    failed: false,
+    healthy: false,
+    canImport: false,
+    requestId: 0,
+    revealId: 0,
     hideTimer: null
   };
 
@@ -70,13 +78,15 @@
     var response = await sender(url, {
       method: method,
       credentials: "same-origin",
+      cache: "no-store",
+      redirect: "error",
       headers: headers,
       body: config.body === undefined ? undefined : JSON.stringify(config.body)
     });
     var payload = null;
     try { payload = await response.json(); } catch (ignore) { payload = null; }
-    if (!response.ok) {
-      var failure = new Error((payload && (payload.message || payload.error)) || ("HTTP " + response.status));
+    if (!response.ok || (!payload && response.status !== 204)) {
+      var failure = new Error("HTTP " + response.status);
       failure.status = response.status;
       failure.code = payload && payload.code ? payload.code : "";
       throw failure;
@@ -155,14 +165,6 @@
     });
   };
 
-  Vault.isAdmin = function () {
-    try {
-      return localStorage.getItem("management_is_admin") === "true";
-    } catch (ignore) {
-      return false;
-    }
-  };
-
   Vault.formatDate = function (value) {
     if (!value) return Vault.t("vault-never", "Never");
     var date = new Date(value);
@@ -179,6 +181,8 @@
   };
 
   Vault.statusLabel = function (value) {
+    if (value === "needs_review") return Vault.t("vault-review", "Needs review");
+    if (value === "needs_secret_reentry") return Vault.t("vault-reentry", "Needs secret re-entry");
     return Vault.t("vault-status-" + value, value);
   };
 
@@ -187,11 +191,12 @@
   };
 
   Vault.statusClass = function (value) {
+    if (value === "needs_review" || value === "needs_secret_reentry") return "is-pending";
     return value === "active" ? "is-active" : value === "expired" ? "is-expired" : "is-archived";
   };
 
   Vault.notify = function (message, kind) {
-    var status = document.getElementById(kind === "error" ? "vault-alert" : "vault-status");
+    var status = document.getElementById(kind === "error" ? "vault-alert" : "vault-notice");
     if (status) status.textContent = message;
     try {
       if (window.GBToasts && typeof window.GBToasts.show === "function") {
@@ -199,11 +204,11 @@
         return;
       }
     } catch (ignore) { /* fall back below */ }
-    if (kind === "error") console.error("Vault:", message);
-    else console.info("Vault:", message);
+    if (status) status.classList.remove("sr-only");
   };
 
   Vault.clearReveal = function () {
+    Vault.state.revealId++;
     Vault.state.revealed = null;
     if (Vault.state.hideTimer) {
       clearTimeout(Vault.state.hideTimer);

@@ -26,10 +26,9 @@
     };
 
     function authHeaders(extra) {
-        var token = localStorage.getItem('gb-access-token')
-            || (typeof window.getGBAccessToken === 'function' ? window.getGBAccessToken() : '')
-            || '';
-        var headers = token ? { 'Authorization': 'Bearer ' + token } : {};
+        var headers = {};
+        var csrf = window.GBSecurity?.getCsrfToken?.();
+        if (csrf) headers["X-CSRF-Token"] = csrf;
         return Object.assign(headers, extra || {});
     }
     window.authHeaders = authHeaders;

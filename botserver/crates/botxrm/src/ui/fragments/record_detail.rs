@@ -17,7 +17,7 @@ use uuid::Uuid;
 
 use super::custom_fields_view::custom_fields_html_scoped;
 use super::lists::full_name;
-use super::{branch_ctx, format_money};
+use super::{format_money};
 use crate::models::{html_escape, XrmAccount, XrmActivity, XrmContact, XrmDeal};
 use crate::schema::{xrm_accounts, xrm_activities, xrm_contacts, xrm_deals};
 use crate::CrateState;
@@ -51,20 +51,22 @@ fn not_found(entity: &str) -> Html<String> {
 pub async fn handle_record_detail(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
+    principal: crate::authz::Principal,
     Path((entity, id)): Path<(String, Uuid)>,
 ) -> Html<String> {
     let Ok(mut conn) = state.db_pool.get() else {
         return Html(r#"<div class="xrm-detail-empty">Service unavailable</div>"#.to_string());
     };
-    let branch_id = branch_ctx(&state, &headers, &mut conn);
+    let Ok(scope) = crate::authz::workspace(&state, &mut conn, &headers, &principal) else {
+        return Html(r#"<span data-i18n="app-service-unavailable">Service unavailable</span>"#.to_owned());
+    };
+    let branch_id = scope.branch_id;
 
     match entity.as_str() {
         "contact" => contact_detail(&mut conn, branch_id, id),
         "account" => account_detail(&mut conn, branch_id, id),
         "deal" | "lead" | "opportunity" => deal_detail(&mut conn, branch_id, id, &entity),
-        other => Html(format!(
-            r#"<div class="xrm-detail-empty">Unknown record type "{other}"</div>"#
-        )),
+        _ => Html(String::new()),
     }
 }
 

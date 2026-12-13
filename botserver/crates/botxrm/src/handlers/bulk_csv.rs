@@ -171,6 +171,7 @@ pub async fn bulk_leads(
 pub async fn bulk_contacts(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
+    principal: crate::authz::Principal,
     Json(req): Json<LeadBulkActionRequest>,
 ) -> Result<Json<LeadBulkActionResult>, (StatusCode, String)> {
     if req.ids.is_empty() {
@@ -187,7 +188,8 @@ pub async fn bulk_contacts(
     }
 
     let mut conn = state.db_pool.get().map_err(db_err)?;
-    let branch_id = branch_from_jwt(&headers, &mut conn).unwrap_or_else(|| get_bot_context(&state));
+    let workspace = crate::authz::workspace(&state, &mut conn, &headers, &principal)?;
+    let branch_id = workspace.branch_id;
 
     let before_rows: Vec<XrmContact> = xrm_contacts::table
         .filter(xrm_contacts::branch_id.eq(branch_id))
@@ -201,9 +203,14 @@ pub async fn bulk_contacts(
         .copied()
         .collect();
 
+    for row in &before_rows {
+        workspace.modify(row.owner_id)?;
+    }
     let result = match req.action.as_str() {
         "owner" => {
-            let owner = crate::value_or_default(req.owner_id);
+            let owner = req.owner_id.filter(|id| !id.is_nil()).ok_or_else(|| {
+                (StatusCode::BAD_REQUEST, "owner_id is required".to_string())
+            })?;
             let updated = diesel::update(
                 xrm_contacts::table
                     .filter(xrm_contacts::branch_id.eq(branch_id))
@@ -233,10 +240,6 @@ pub async fn bulk_contacts(
             LeadBulkActionResult { updated, deleted: 0, failed }
         }
         _ => {
-            // #1441 C5 — bulk delete honours the same owner/admin rule.
-            for row in &before_rows {
-                crate::authz::ensure_can_modify(&mut conn, &headers, row.owner_id)?;
-            }
             let deleted = diesel::delete(
                 xrm_contacts::table
                     .filter(xrm_contacts::branch_id.eq(branch_id))

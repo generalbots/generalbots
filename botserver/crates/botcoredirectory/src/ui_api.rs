@@ -12,6 +12,7 @@ use uuid::Uuid;
 use crate::api::DirectoryApiState;
 
 mod group_handlers;
+pub(crate) mod workspace;
 use group_handlers::{
     add_group_member_json, delete_group_json, get_group_members_json,
     remove_group_member_json, send_group_invite_json, update_group_json,
@@ -29,6 +30,7 @@ fn get_conn(state: &Arc<DirectoryApiState>) -> Option<diesel::r2d2::PooledConnec
 
 pub fn configure_directory_api_routes() -> Router<Arc<DirectoryApiState>> {
     Router::new()
+        .route("/api/directory/workspace/:kind", get(workspace::list))
         .route("/api/directory/users/:user_id/update", put(update_user_json))
         .route("/api/directory/users/:user_id/roles", get(get_user_roles_json))
         .route("/api/directory/organizations/list", get(list_organizations_json))
@@ -66,11 +68,13 @@ pub struct UserResponse {
 async fn update_user_json(
     State(state): State<Arc<DirectoryApiState>>,
     Path(user_id): Path<Uuid>,
+    axum::extract::Extension(user): axum::extract::Extension<botsecurity::auth::AuthenticatedUser>,
     Json(payload): Json<UserUpdateRequest>,
 ) -> Result<Json<UserResponse>, (StatusCode, String)> {
     let mut conn = get_conn(&state)
         .ok_or_else(|| (StatusCode::INTERNAL_SERVER_ERROR, "database unavailable".to_string()))?;
 
+    workspace::check_user(&mut conn, &user, user_id)?;
     if let Some(username) = &payload.username {
         diesel::sql_query("UPDATE users SET username = $1, updated_at = NOW() WHERE id = $2")
             .bind::<diesel::sql_types::Text, _>(username)

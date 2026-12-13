@@ -85,6 +85,7 @@ fn db_err<E: std::fmt::Display>(e: E) -> (StatusCode, String) {
 /// or `422` when the category does not exist.
 pub fn validate_category(
     conn: &mut diesel::PgConnection,
+    branch_id: Uuid,
     raw: &str,
 ) -> Result<String, (StatusCode, String)> {
     let candidate = canonical_slug(raw).unwrap_or(raw.trim());
@@ -96,6 +97,7 @@ pub fn validate_category(
     }
     let exists: i64 = xrm_categories::table
         .filter(xrm_categories::slug.eq(candidate))
+        .filter(xrm_categories::branch_id.eq_any([branch_id, Uuid::nil()]))
         .filter(xrm_categories::is_active.eq(true))
         .count()
         .get_result(conn)
@@ -112,10 +114,11 @@ pub fn validate_category(
 /// Resolves an optional request category to its canonical slug.
 pub fn resolve_category(
     conn: &mut diesel::PgConnection,
+    branch_id: Uuid,
     raw: Option<&str>,
 ) -> Result<Option<String>, (StatusCode, String)> {
     match raw.map(str::trim).filter(|v| !v.is_empty()) {
-        Some(value) => validate_category(conn, value).map(Some),
+        Some(value) => validate_category(conn, branch_id, value).map(Some),
         None => Ok(None),
     }
 }
@@ -185,10 +188,11 @@ pub fn first_stage_key(
 pub async fn list_categories(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
+    principal: crate::authz::Principal,
 ) -> Result<Json<Vec<XrmCategory>>, (StatusCode, String)> {
     let mut conn = state.db_pool.get().map_err(db_err)?;
-    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
-        .unwrap_or_else(|| state.get_bot_context());
+    let workspace = crate::authz::workspace(&state, &mut conn, &headers, &principal)?;
+    let branch_id = workspace.branch_id;
 
     let rows: Vec<XrmCategory> = xrm_categories::table
         .filter(
@@ -227,11 +231,12 @@ pub async fn list_categories(
 pub async fn get_category(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
+    principal: crate::authz::Principal,
     Path(slug): Path<String>,
 ) -> Result<Json<XrmCategory>, (StatusCode, String)> {
     let mut conn = state.db_pool.get().map_err(db_err)?;
-    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
-        .unwrap_or_else(|| state.get_bot_context());
+    let workspace = crate::authz::workspace(&state, &mut conn, &headers, &principal)?;
+    let branch_id = workspace.branch_id;
     let row = xrm_categories::table
         .filter(xrm_categories::slug.eq(&slug))
         .filter(
@@ -261,27 +266,25 @@ pub struct UpdateCategoryRequest {
 pub async fn update_category(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
+    principal: crate::authz::Principal,
     Path(slug): Path<String>,
     Json(req): Json<UpdateCategoryRequest>,
 ) -> Result<Json<XrmCategory>, (StatusCode, String)> {
     let mut conn = state.db_pool.get().map_err(db_err)?;
-    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
-        .unwrap_or_else(|| state.get_bot_context());
-    crate::authz::require_admin(&mut conn, &headers)?;
+    let workspace = crate::authz::workspace(&state, &mut conn, &headers, &principal)?;
+    let branch_id = workspace.branch_id;
+    workspace.require_admin()?;
 
+    // Catalogue rows use a global slug and are shared by every tenant.
     let target = xrm_categories::table
         .filter(xrm_categories::slug.eq(&slug))
-        .filter(
-            xrm_categories::branch_id
-                .eq(branch_id)
-                .or(xrm_categories::branch_id.eq(Uuid::nil())),
-        )
-        .order(xrm_categories::branch_id.desc())
+        .filter(xrm_categories::branch_id.eq(branch_id))
         .select(xrm_categories::id)
         .first::<Uuid>(&mut conn)
         .map_err(|_| (StatusCode::NOT_FOUND, format!("category '{slug}' not found")))?;
 
-    diesel::update(xrm_categories::table.filter(xrm_categories::id.eq(target)))
+    diesel::update(xrm_categories::table.filter(xrm_categories::id.eq(target))
+        .filter(xrm_categories::branch_id.eq(branch_id)))
         .set((
             req.label.map(|v| xrm_categories::label.eq(v)),
             req.color.map(|v| xrm_categories::color.eq(v)),
@@ -296,7 +299,8 @@ pub async fn update_category(
         .execute(&mut conn)
         .map_err(db_err)?;
 
-    get_category(State(state), headers, Path(slug)).await
+    drop(conn);
+    get_category(State(state), headers, principal, Path(slug)).await
 }
 
 #[cfg(test)]

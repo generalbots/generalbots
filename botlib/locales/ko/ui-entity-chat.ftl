@@ -1,0 +1,9 @@
+entity-chat-open = 채팅에서 열기
+entity-chat-outreach = 후속 연락 초안
+entity-chat-change = 채팅에서 수정
+entity-chat-followup = 검토할 후속 메시지 초안을 작성하세요. 보내지 마세요.
+entity-chat-update = 이 기록의 수정을 도와주세요. 저장 전 변경할 필드를 물어보세요.
+hr-queue-applications = 지원 기록
+hr-queue-review = 검토할 가져오기 항목
+hr-queue-description = 명시적으로 지원한 기록만 표시합니다. 미분류 항목은 따로 검토하세요.
+hr-queue-restricted = 인사 관리자 권한이 필요합니다

@@ -1,62 +1,49 @@
-
 (function (app) {
-'use strict';
-const { fetchApi, esc } = app;
+    'use strict';
+    const {fetchApi, get, t, esc, empty, list, badge, live} = app;
+    const currency = new Intl.NumberFormat(document.documentElement.lang || undefined, {style:'currency', currency:'BRL'});
+    const money = amount => amount == null ? '—' : esc(currency.format(Number(amount)));
 
-async function loadPayroll() {
-  const data = await fetchApi('/payroll');
-  const items = data.items || [];
-  const fmt = n => gbFormatCurrency(parseFloat(n) || 0, 'BRL');
-  document.getElementById('payrollBody').innerHTML = items.length ? items.map(r => `
-    <tr>
-      <td>${esc(r.period_label)}</td>
-      <td>${r.employee_count || 0}</td>
-      <td>${fmt(r.gross)}</td>
-      <td>${fmt(r.net)}</td>
-      <td>${fmt(r.taxes)}</td>
-      <td><span class="badge badge-success">${esc(r.status)}</span></td>
-      <td><button class="btn-sm btn-export">Export</button></td>
-    </tr>`).join('') : '<tr><td colspan="7" class="o365-empty">No payroll runs yet</td></tr>';
-}
+    function rows(id, items, render) {
+        get(id).innerHTML = items.map(row => '<tr>' + render(row).map(text => '<td>' + text + '</td>').join('') + '</tr>').join('') ||
+            '<tr><td colspan="6">' + empty() + '</td></tr>';
+    }
 
-async function loadBenefits() {
-  const data = await fetchApi('/benefits');
-  const items = data.items || [];
-  const fmt = n => gbFormatCurrency(parseFloat(n) || 0, 'BRL');
-  document.getElementById('benefitsBody').innerHTML = items.length ? items.map(b => `
-    <tr>
-      <td>${esc(b.plan)}</td>
-      <td>${esc(b.provider)}</td>
-      <td>${esc(b.type)}</td>
-      <td>${b.enrolled || 0}</td>
-      <td>${fmt(b.monthly_cost)}</td>
-      <td><span class="badge badge-${b.status === 'active' ? 'success' : 'neutral'}">${esc(b.status)}</span></td>
-    </tr>`).join('') : '<tr><td colspan="6" class="o365-empty">No benefits enrolled</td></tr>';
-}
+    async function loadPayroll(version) {
+        const data = await fetchApi('payroll');
+        if (!live(version)) return;
+        rows('payrollBody', list(data.items), row => [
+            esc(row.period_label), esc(row.employee_count),
+            ...[row.gross, row.net, row.taxes].map(value => row.status === 'draft' ? '—' : money(value)),
+            badge(row.status)
+        ]);
+    }
 
-async function loadTraining() {
-  const data = await fetchApi('/training');
-  const items = data.items || [];
-  document.getElementById('trainingBody').innerHTML = items.length ? items.map(c => `
-    <tr>
-      <td>${esc(c.course)}</td>
-      <td>${esc(c.provider)}</td>
-      <td>${esc(c.duration)}</td>
-      <td>${c.assigned || 0}</td>
-      <td>${c.completed || 0}</td>
-      <td><span class="badge badge-${c.status === 'open' ? 'info' : 'success'}">${esc(c.status)}</span></td>
-    </tr>`).join('') : '<tr><td colspan="6" class="o365-empty">No training courses</td></tr>';
-}
+    async function loadBenefits(version) {
+        const data = await fetchApi('benefits');
+        if (!live(version)) return;
+        rows('benefitsBody', list(data.items), row => [
+            esc(row.plan), esc(row.provider), esc(row.type), esc(row.enrolled), money(row.monthly_cost), badge(row.status)
+        ]);
+    }
 
-async function loadReports() {
-  const data = await fetchApi('/reports');
-  const fmtPct = n => (parseFloat(n) || 0).toFixed(1) + '%';
-  const dept = (data.departments || []).map(d => `${esc(d.department)}: ${d.count}`).join('<br>') || 'No data';
-  document.getElementById('hrReportDept').innerHTML = dept;
-  document.getElementById('hrReportAttrition').textContent = data.attrition_rate ? fmtPct(data.attrition_rate) : '0.0%';
-  document.getElementById('hrReportTimeToHire').textContent = data.avg_time_to_hire_days ? data.avg_time_to_hire_days + ' days' : '0.0 days';
-  document.getElementById('hrReportComp').innerHTML = `Active: ${data.active || 0}<br>Terminated: ${data.terminated || 0}<br>Total: ${data.total || 0}`;
-}
+    async function loadTraining(version) {
+        const data = await fetchApi('training');
+        if (!live(version)) return;
+        rows('trainingBody', list(data.items), row => [
+            esc(row.course), esc(row.provider), esc(row.duration), esc(row.assigned), esc(row.completed), badge(row.status)
+        ]);
+    }
 
-Object.assign(app, { loadPayroll, loadBenefits, loadTraining, loadReports });
+    function reports(data, version) {
+        if (!live(version)) return;
+        get('hrReportDept').innerHTML = list(data.departments).map(row =>
+            '<p>' + esc(row.department || '—') + ' · ' + esc(row.count) + '</p>' +
+            '<progress max="' + esc(data.total) + '" value="' + esc(row.count) + '"></progress>').join('') || empty();
+        get('hrReportAttrition').textContent = data.terminated;
+        get('hrReportTimeToHire').textContent = data.vacancies ? data.avg_open_days.toFixed(1) : '—';
+        get('hrReportComp').textContent = t('label-active','Active') + ' · ' + data.active + ' / ' +
+            t('hr-status-on-leave','On leave') + ' · ' + data.on_leave;
+    }
+    Object.assign(app, {loadPayroll, loadBenefits, loadTraining, reports});
 })(window.__gbHr);

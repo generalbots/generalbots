@@ -13,12 +13,7 @@ use crate::custom_fields::merge_custom_fields;
 use crate::models::*;
 use crate::requests::*;
 use crate::schema::xrm_contacts;
-use crate::scope::branch_from_jwt;
 use crate::CrateState;
-
-fn get_bot_context(state: &CrateState) -> Uuid {
-    state.get_bot_context()
-}
 
 fn db_err<E: std::fmt::Display>(e: E) -> (StatusCode, String) {
     (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
@@ -27,6 +22,7 @@ fn db_err<E: std::fmt::Display>(e: E) -> (StatusCode, String) {
 pub async fn create_contact(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
+    principal: crate::authz::Principal,
     Json(req): Json<CreateContactRequest>,
 ) -> Result<Json<XrmContact>, (StatusCode, String)> {
     let mut conn = state
@@ -34,7 +30,8 @@ pub async fn create_contact(
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
-    let branch_id = branch_from_jwt(&headers, &mut conn).unwrap_or_else(|| get_bot_context(&state));
+    let workspace = crate::authz::workspace(&state, &mut conn, &headers, &principal)?;
+    let branch_id = workspace.branch_id;
 
     // #1441 A2 — email is the dedupe key inside the branch: creating a second
     // row for the same person silently split their pipeline in two.
@@ -65,7 +62,7 @@ pub async fn create_contact(
     }
 
     // #3328 — validate the category and inherit its default pipeline/stage.
-    let category_slug = crate::categories::resolve_category(&mut conn, req.category.as_deref())?;
+    let category_slug = crate::categories::resolve_category(&mut conn, branch_id, req.category.as_deref())?;
     let (pipeline_id, stage_key) =
         crate::categories::inherit_pipeline(&mut conn, category_slug.as_deref(), branch_id);
     let id = Uuid::new_v4();
@@ -81,7 +78,7 @@ pub async fn create_contact(
 
     let contact = XrmContact {
         id,
-        org_id: branch_id,
+        org_id: workspace.org_id,
         bot_id: state.bot_for_branch(branch_id),
         branch_id,
         first_name: req.first_name,
@@ -145,7 +142,7 @@ async fn find_by_email(
 ) -> Option<XrmContact> {
     xrm_contacts::table
         .filter(xrm_contacts::branch_id.eq(branch_id))
-        .filter(xrm_contacts::email.ilike(email))
+        .filter(xrm_contacts::email.ilike(super::portfolio::escaped(email)))
         .first::<XrmContact>(conn)
         .ok()
 }
@@ -153,69 +150,60 @@ async fn find_by_email(
 pub async fn list_contacts(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
+    principal: crate::authz::Principal,
     Query(query): Query<ListQuery>,
 ) -> Result<axum::response::Response, (StatusCode, String)> {
-    use axum::response::IntoResponse;
     let mut conn = state
         .db_pool
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
-    let branch_id = branch_from_jwt(&headers, &mut conn).unwrap_or_else(|| get_bot_context(&state));
-    let limit = query.limit.unwrap_or(50);
-    let offset = query.offset.unwrap_or(0);
+    let workspace = crate::authz::workspace(&state, &mut conn, &headers, &principal)?;
+    let branch_id = workspace.branch_id;
+    let limit = query.limit.unwrap_or(50).clamp(1, 1000);
+    let offset = query.offset.unwrap_or(0).max(0);
 
-    // Built twice (count + page) because boxed diesel queries are consumed
-    // on execution; the closure keeps the filter list in one place (#1441 P2).
-    let make_q = || {
-        let mut q = xrm_contacts::table
-            .filter(xrm_contacts::branch_id.eq(branch_id))
-            .into_boxed();
-        if let Some(status) = &query.status {
-            q = q.filter(xrm_contacts::status.eq(status.clone()));
-        }
-        if let Some(search) = &query.search {
-            let pattern = format!("%{search}%");
-            q = q.filter(
-                xrm_contacts::first_name
-                    .ilike(pattern.clone())
-                    .or(xrm_contacts::last_name.ilike(pattern.clone()))
-                    .or(xrm_contacts::email.ilike(pattern.clone()))
-                    .or(xrm_contacts::company.ilike(pattern)),
-            );
-        }
-        if let Some(category) = query.category.as_deref().filter(|c| !c.is_empty()) {
-            q = q.filter(xrm_contacts::category_slug.eq(category.to_string()));
-        }
-        q
-    };
-
-    // #1441 P2 — X-Total-Count lets the UI paginate without a second probe.
-    let total: i64 = make_q().count().get_result(&mut conn).map_err(|e| {
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Count error: {e}"),
-        )
-    })?;
-
-    let contacts: Vec<XrmContact> = make_q()
-        .order(xrm_contacts::created_at.desc())
+    macro_rules! matching {
+        ($source:expr) => {{
+            let mut q = $source.filter(xrm_contacts::branch_id.eq(branch_id)).into_boxed();
+            if let Some(status) = &query.status {
+                q = q.filter(xrm_contacts::status.eq(status.clone()));
+            }
+            if let Some(value) = query.search.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+                let pattern = format!("%{}%", super::portfolio::escaped(value));
+                q = q.filter(
+                    xrm_contacts::first_name.ilike(pattern.clone())
+                        .or(xrm_contacts::last_name.ilike(pattern.clone()))
+                        .or(xrm_contacts::email.ilike(pattern.clone()))
+                        .or(xrm_contacts::phone.ilike(pattern.clone()))
+                        .or(xrm_contacts::mobile.ilike(pattern.clone()))
+                        .or(xrm_contacts::company.ilike(pattern.clone()))
+                        .or(xrm_contacts::job_title.ilike(pattern.clone()))
+                        .or(diesel::dsl::sql::<diesel::sql_types::Text>(
+                            "concat_ws(' ', first_name, last_name)"
+                        ).ilike(pattern)),
+                );
+            }
+            if let Some(category) = query.category.as_deref().map(str::trim).filter(|c| !c.is_empty()) {
+                q = q.filter(xrm_contacts::category_slug.eq(category.to_string()));
+            }
+            q
+        }};
+    }
+    let (groups, total) = super::portfolio::board_totals!(xrm_contacts, matching, headers, conn);
+    let contacts = matching!(xrm_contacts::table)
+        .order((xrm_contacts::created_at.desc(), xrm_contacts::id.desc()))
         .limit(limit)
         .offset(offset)
-        .load(&mut conn)
-        .map_err(|e| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                format!("Query error: {e}"),
-            )
-        })?;
-
-    Ok(([("X-Total-Count", total.to_string())], Json(contacts)).into_response())
+        .load::<XrmContact>(&mut conn)
+        .map_err(db_err)?;
+    Ok(super::portfolio::page(contacts, groups, total))
 }
 
 pub async fn get_contact(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
+    principal: crate::authz::Principal,
     Path(id): Path<Uuid>,
 ) -> Result<Json<XrmContact>, (StatusCode, String)> {
     let mut conn = state
@@ -223,8 +211,8 @@ pub async fn get_contact(
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
-    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
-        .unwrap_or_else(|| get_bot_context(&state));
+    let workspace = crate::authz::workspace(&state, &mut conn, &headers, &principal)?;
+    let branch_id = workspace.branch_id;
 
     let contact: XrmContact = xrm_contacts::table
         .filter(xrm_contacts::id.eq(id))
@@ -241,12 +229,13 @@ pub async fn get_contact(
 pub async fn update_contact(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
+    principal: crate::authz::Principal,
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateContactRequest>,
 ) -> Result<Json<XrmContact>, (StatusCode, String)> {
     let mut conn = state.db_pool.get().map_err(db_err)?;
-    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
-        .unwrap_or_else(|| get_bot_context(&state));
+    let workspace = crate::authz::workspace(&state, &mut conn, &headers, &principal)?;
+    let branch_id = workspace.branch_id;
 
     let before: XrmContact = xrm_contacts::table
         .filter(xrm_contacts::id.eq(id))
@@ -258,6 +247,8 @@ pub async fn update_contact(
     // value is a real opt-out and must not be dropped by the optional fields
     // pattern used for the other columns. #3317 merges the typed editor's
     // custom fields first so unknown legacy keys survive.
+    workspace.modify(before.owner_id)?;
+    super::portfolio::check_revision(&headers, before.updated_at)?;
     let mut custom_fields = merge_custom_fields(
         "contact",
         before.custom_fields.as_ref(),
@@ -274,10 +265,11 @@ pub async fn update_contact(
         }
     }
 
-    diesel::update(
+    let changed = diesel::update(
         xrm_contacts::table
             .filter(xrm_contacts::id.eq(id))
-            .filter(xrm_contacts::branch_id.eq(branch_id)),
+            .filter(xrm_contacts::branch_id.eq(branch_id))
+            .filter(xrm_contacts::updated_at.eq(before.updated_at)),
     )
     .set((
         req.first_name
@@ -297,7 +289,7 @@ pub async fn update_contact(
             .as_deref()
             .map(str::trim)
             .filter(|c| !c.is_empty())
-            .map(|c| crate::categories::validate_category(&mut conn, c))
+            .map(|c| crate::categories::validate_category(&mut conn, branch_id, c))
             .transpose()?
             .map(|c| xrm_contacts::category_slug.eq(c)),
         xrm_contacts::custom_fields.eq(Some(custom_fields)),
@@ -305,6 +297,9 @@ pub async fn update_contact(
     ))
     .execute(&mut conn)
     .map_err(db_err)?;
+    if changed == 0 {
+        return Err(super::portfolio::conflict());
+    }
 
     (state.trigger_contact_change)(&mut conn, id, "updated", branch_id);
 
@@ -336,11 +331,12 @@ pub async fn update_contact(
 pub async fn delete_contact(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
+    principal: crate::authz::Principal,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, (StatusCode, String)> {
     let mut conn = state.db_pool.get().map_err(db_err)?;
-    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
-        .unwrap_or_else(|| get_bot_context(&state));
+    let workspace = crate::authz::workspace(&state, &mut conn, &headers, &principal)?;
+    let branch_id = workspace.branch_id;
 
     let before: Option<XrmContact> = xrm_contacts::table
         .filter(xrm_contacts::id.eq(id))
@@ -349,11 +345,7 @@ pub async fn delete_contact(
         .ok();
 
     // #1441 C5 — destructive action restricted to the record owner or an admin.
-    crate::authz::ensure_can_modify(
-        &mut conn,
-        &headers,
-        before.as_ref().and_then(|c| c.owner_id),
-    )?;
+    workspace.modify(before.as_ref().and_then(|c| c.owner_id))?;
 
     diesel::delete(
         xrm_contacts::table

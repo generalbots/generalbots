@@ -1,7 +1,9 @@
-<!-- #1295 — Admin Panel unified into Settings. Kept as a redirect stub so
-     bookmarks and cached deep-links land in the unified app instead of 404.
-     The WindowManager also retargets id "admin" to the Settings window. -->
-<meta http-equiv="refresh" content="0; url=/suite/settings/index.html?view=admin" />
+<!-- Admin is a Settings section. Restore the desktop shell for bookmarks. -->
 <script>
-    window.location.replace("/suite/settings/index.html?view=admin");
+    if (typeof window.openDeepLink === "function") {
+        window.openDeepLink("settings", {view: "admin"});
+    } else {
+        window.location.replace("/suite/desktop.html?app=settings&view=admin");
+    }
 </script>
+<noscript><a href="/suite/desktop.html?app=settings&amp;view=admin" data-i18n="nav-admin">Admin</a></noscript>

@@ -94,7 +94,7 @@ fn zip_contains_csv_and_ndjson_in_a_fixed_order() {
             archive
                 .by_index(index)
                 .ok()
-                .map(|file| file.name().to_string())
+                .and_then(|file| file.name().ok().map(|name| name.into_owned()))
         })
         .collect();
     assert_eq!(names, vec!["contacts.csv", "people.json"]);

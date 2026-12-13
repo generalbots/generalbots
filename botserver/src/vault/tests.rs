@@ -23,7 +23,7 @@ fn categories_and_statuses_are_allowlisted() {
         assert!(valid_category(category), "{category} should be allowed");
     }
     assert!(!valid_category("secret"));
-    for status in ["active", "archived", "expired"] {
+    for status in ["active", "archived", "expired", "needs_review", "needs_secret_reentry"] {
         assert!(valid_status(status), "{status} should be allowed");
     }
     assert!(!valid_status("deleted"));
@@ -134,4 +134,22 @@ fn owner_share_and_admin_are_separate_permissions() {
     other.roles.push(Role::Admin);
     let admin = super::acl::evaluate(&item, &other, None);
     assert!(admin.can_view && admin.can_reveal && admin.can_manage);
+}
+
+#[test]
+fn secret_whitespace_is_preserved_and_legacy_metadata_is_scrubbed() {
+    let secret = SecretFields {
+        username: None,
+        password: Some(" example ".into()),
+        notes: None,
+        api_key: None,
+    };
+    let fields = secret.to_fields().unwrap_or_default();
+    assert_eq!(fields.get("password").map(String::as_str), Some(" example "));
+
+    let mut item = sample_item(Uuid::new_v4());
+    item.metadata = json!({"nested": {"api_key": "example", "origin": "legacy"}});
+    let response = item.to_response(false, false);
+    assert_eq!(response.metadata, json!({"nested": {"origin": "legacy"}}));
+    assert!(!response.can_reveal && !response.can_manage);
 }

@@ -6,7 +6,7 @@ use diesel::prelude::*;
 use std::sync::Arc;
 
 use super::lists::full_name;
-use super::{branch_ctx, format_money, TermQuery};
+use super::{format_money, TermQuery};
 use crate::models::{html_escape, XrmDeal};
 use crate::schema::{xrm_accounts, xrm_contacts, xrm_deals};
 use crate::CrateState;
@@ -15,12 +15,16 @@ use crate::CrateState;
 pub async fn handle_xrm_search(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
+    principal: crate::authz::Principal,
     Query(query): Query<TermQuery>,
 ) -> Html<String> {
     let Ok(mut conn) = state.db_pool.get() else {
         return Html(r#"<div class="search-empty"><p>Search unavailable</p></div>"#.to_string());
     };
-    let branch_id = branch_ctx(&state, &headers, &mut conn);
+    let Ok(scope) = crate::authz::workspace(&state, &mut conn, &headers, &principal) else {
+        return Html(r#"<span data-i18n="app-service-unavailable">Service unavailable</span>"#.to_owned());
+    };
+    let branch_id = scope.branch_id;
     let q = crate::value_or_default(query.q).trim().to_lowercase();
     if q.is_empty() {
         return Html(
@@ -128,12 +132,16 @@ fn result_link(entity: &str, id: uuid::Uuid, name: &str, meta: &str) -> String {
 pub async fn handle_xrm_accounts_search(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
+    principal: crate::authz::Principal,
     Query(query): Query<TermQuery>,
 ) -> Html<String> {
     let Ok(mut conn) = state.db_pool.get() else {
         return Html(r#"<option value="">No accounts</option>"#.to_string());
     };
-    let branch_id = branch_ctx(&state, &headers, &mut conn);
+    let Ok(scope) = crate::authz::workspace(&state, &mut conn, &headers, &principal) else {
+        return Html(r#"<span data-i18n="app-service-unavailable">Service unavailable</span>"#.to_owned());
+    };
+    let branch_id = scope.branch_id;
 
     let mut accounts: Vec<crate::models::XrmAccount> = crate::default_on_error(
         xrm_accounts::table
@@ -167,12 +175,16 @@ pub async fn handle_xrm_accounts_search(
 pub async fn handle_xrm_contacts_search(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
+    principal: crate::authz::Principal,
     Query(query): Query<TermQuery>,
 ) -> Html<String> {
     let Ok(mut conn) = state.db_pool.get() else {
         return Html(r#"<option value="">No contacts</option>"#.to_string());
     };
-    let branch_id = branch_ctx(&state, &headers, &mut conn);
+    let Ok(scope) = crate::authz::workspace(&state, &mut conn, &headers, &principal) else {
+        return Html(r#"<span data-i18n="app-service-unavailable">Service unavailable</span>"#.to_owned());
+    };
+    let branch_id = scope.branch_id;
 
     let mut contacts: Vec<crate::models::XrmContact> = crate::default_on_error(
         xrm_contacts::table
@@ -215,12 +227,16 @@ pub async fn handle_xrm_contacts_search(
 pub async fn handle_xrm_opportunities_search(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
+    principal: crate::authz::Principal,
     Query(query): Query<TermQuery>,
 ) -> Html<String> {
     let Ok(mut conn) = state.db_pool.get() else {
         return Html(r#"<option value="">No opportunities</option>"#.to_string());
     };
-    let branch_id = branch_ctx(&state, &headers, &mut conn);
+    let Ok(scope) = crate::authz::workspace(&state, &mut conn, &headers, &principal) else {
+        return Html(r#"<span data-i18n="app-service-unavailable">Service unavailable</span>"#.to_owned());
+    };
+    let branch_id = scope.branch_id;
 
     let mut opportunities: Vec<XrmDeal> = crate::default_on_error(
         xrm_deals::table

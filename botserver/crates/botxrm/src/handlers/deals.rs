@@ -209,7 +209,7 @@ async fn create_lead_form_scoped(
         None => None,
     };
 
-    let category_slug = crate::categories::resolve_category(&mut conn, req.category.as_deref())?;
+    let category_slug = crate::categories::resolve_category(&mut conn, effective_branch_id, req.category.as_deref())?;
     let (pipeline_id, stage_key) =
         crate::categories::inherit_pipeline(&mut conn, category_slug.as_deref(), effective_branch_id);
     let mut custom_fields = merge_custom_fields("lead", None, req.custom_fields.as_ref())
@@ -296,7 +296,7 @@ pub async fn create_lead(
 
     let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
         .unwrap_or_else(|| get_bot_context(&state));
-    let category_slug = crate::categories::resolve_category(&mut conn, req.category.as_deref())?;
+    let category_slug = crate::categories::resolve_category(&mut conn, branch_id, req.category.as_deref())?;
     let (pipeline_id, stage_key) =
         crate::categories::inherit_pipeline(&mut conn, category_slug.as_deref(), branch_id);
     let mut custom_fields = serde_json::json!({});

@@ -1,258 +1,173 @@
-
 (function (app) {
-'use strict';
-const { fetchApi, nameParts, esc, openModal, closeModal, showFeedback } = app;
+    'use strict';
+    const { root, get, t, esc, empty, list, badge, edit, fetchApi, feedback } = app;
+    const pageSize = 24;
+    let page = 0;
+    let employees = [];
+    let matches = [];
+    let current = 'employees';
+    let generation = 0;
 
-let currentTab = 'employees';
-let employeesData = [];
+    function chat(context) {
+        if (window.GBEntityChat?.open) return window.GBEntityChat.open(context);
+        else feedback(t('app-service-unavailable', 'Service unavailable'), true);
+    }
 
-const loadPayroll = (...args) => app.loadPayroll(...args);
-const loadBenefits = (...args) => app.loadBenefits(...args);
-const loadTraining = (...args) => app.loadTraining(...args);
-const loadReports = (...args) => app.loadReports(...args);
-const loadRecruitment = (...args) => app.loadRecruitment(...args);
-const postJob = (...args) => app.postJob(...args);
-const exportEmployees = (...args) => app.exportEmployees(...args);
-const runPayroll = (...args) => app.runPayroll(...args);
-const startReview = (...args) => app.startReview(...args);
-const addCourse = (...args) => app.addCourse(...args);
-const viewJob = (...args) => app.viewJob(...args);
-const loadAttendance = (...args) => app.loadAttendance(...args);
-const loadPerformance = (...args) => app.loadPerformance(...args);
+    function showPage() {
+        const grid = get('employeeGrid');
+        const start = page * pageSize;
+        const rows = matches.slice(start, start + pageSize);
+        grid.innerHTML = rows.map((emp, index) => {
+            const initials = emp.name.trim().split(/\s+/).slice(0, 2).map(part => part.slice(0,1)).join('');
+            return '<article class="hr-person" data-index="' + index + '">' +
+                '<div class="hr-avatar" aria-hidden="true">' + esc(initials) + '</div>' +
+                '<div><strong>' + esc(emp.name) + '</strong><small>' + esc(emp.email) + '</small></div>' +
+                '<div><strong>' + esc(emp.role) + '</strong><small>' + esc(emp.department) + '</small></div>' +
+                badge(emp.status) + '<div class="hr-actions">' +
+                '<button class="btn-secondary" data-open-chat>' + esc(t('entity-chat-open', 'Open in Chat')) + '</button>' +
+                '<button class="btn-secondary" data-edit>' + esc(t('action-edit', 'Edit')) + '</button>' +
+                '</div></article>';
+        }).join('') || empty();
+        grid.onclick = event => {
+            const row = event.target.closest('[data-index]');
+            if (!row) return;
+            const emp = rows[Number(row.dataset.index)];
+            if (event.target.closest('[data-open-chat]')) chat({type:'employee', id:emp.id, name:emp.name});
+            if (event.target.closest('[data-edit]')) editEmployee(emp);
+        };
+        get('hrRange').textContent = matches.length ? (start + 1) + '–' + (start + rows.length) + ' / ' + matches.length : '0';
+        get('hrPrev').disabled = !page;
+        get('hrNext').disabled = start + rows.length >= matches.length;
+        get('exportEmployeesBtn').disabled = !matches.length;
+        root.querySelector('.hr-content').scrollTop = 0;
+    }
 
-function bootHr() {
-initTabs();
-initEvents();
-setupDelegation();
-loadStats();
-loadTab(currentTab);
-}
+    function filter() {
+        const fold = value => String(value || '').normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase();
+        const needle = fold(get('empSearch').value.trim());
+        const dept = get('empDeptFilter').value;
+        const status = get('empStatusFilter').value;
+        matches = employees.filter(emp => (!dept || emp.department === dept) && (!status || emp.status === status) &&
+            (!needle || [emp.name, emp.role, emp.department, emp.email].some(value => fold(value).includes(needle))));
+        page = 0;
+        showPage();
+    }
 
-function setupDelegation() {
-if (document.body.dataset.hrDelegated === '1') return;
-document.body.dataset.hrDelegated = '1';
-document.addEventListener('click', (ev) => {
-const el = ev.target && ev.target.closest ? ev.target : null;
-if (!el) return;
-const edit = el.closest('.btn-edit');
-if (edit && edit.dataset.id) { editEmployee(edit.dataset.id); return; }
-const term = el.closest('.btn-terminate');
-if (term && term.dataset.id) { terminateEmployee(term.dataset.id); return; }
-const view = el.closest('.btn-view');
-if (view && view.dataset.id) { viewJob(view.dataset.id); return; }
-const exp = el.closest('.btn-export');
-if (exp) { showFeedback('Payslip export not available', 'error'); return; }
-});
-}
+    function editEmployee(emp) {
+        const fields = [
+            ['name', t('hr-col-employee', 'Employee'), emp?.name],
+            ['email', t('attendant-channel-email', 'Email'), emp?.email, 'email'],
+            ['role', t('label-role', 'Role'), emp?.role],
+            ['department', t('contacts-field-department', 'Department'), emp?.department],
+            ['hired_at', t('hr-field-hire-date', 'Hire date'), emp?.hired_at?.slice(0, 10), 'date']
+        ];
+        if (emp) fields.push(['status', t('label-status', 'Status'), emp.status, [
+            ['active', t('label-active', 'Active')], ['on_leave', t('hr-status-on-leave', 'On leave')],
+            ['terminated', t('hr-status-terminated', 'Terminated')]
+        ]]);
+        edit(emp ? t('action-edit', 'Edit') + ' · ' + emp.name : t('hr-add-employee', 'Add Employee'), fields, async data => {
+            if (emp) {
+                if (data.hired_at === emp.hired_at?.slice(0, 10)) delete data.hired_at;
+                if (data.status === emp.status) delete data.status;
+                await fetchApi('employees/' + encodeURIComponent(emp.id), data, 'PUT');
+            } else {
+                await fetchApi('employees', data);
+                get('empSearch').value = get('empDeptFilter').value = get('empStatusFilter').value = '';
+            }
+        });
+    }
 
-function initTabs() {
-document.querySelectorAll('.tab').forEach(tab => {
-tab.addEventListener('click', () => {
-document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-tab.classList.add('active');
-const tabName = tab.dataset.tab;
-document.getElementById('panel-' + tabName).classList.add('active');
-currentTab = tabName;
-loadTab(tabName);
-});
-});
-}
+    async function loadDirectory(version) {
+        const result = [];
+        const seen = new Set();
+        for (;;) {
+            const data = await fetchApi('employees?offset=' + result.length);
+            if (generation !== version) return;
+            const rows = list(data.items);
+            for (const row of rows) {
+                if (seen.has(row.id)) throw new Error('Directory changed during pagination');
+                seen.add(row.id);
+                result.push(row);
+            }
+            if (rows.length < 500) break;
+        }
+        employees = result;
+        const select = get('empDeptFilter');
+        const previous = select.value;
+        select.length = 1;
+        const departments = [...new Set(employees.map(e => e.department).filter(Boolean))].sort((a,b) => a.localeCompare(b));
+        departments.forEach(value => select.add(new Option(value, value)));
+        if (departments.includes(previous)) select.value = previous;
+        filter();
+    }
 
-function initEvents() {
-document.getElementById('refreshBtn').addEventListener('click', () => loadTab(currentTab));
-document.getElementById('addEmployeeBtn').addEventListener('click', () => {
-document.getElementById('empModalTitle').textContent = 'Add Employee';
-document.getElementById('empForm').reset();
-openModal('empModal');
-});
-document.getElementById('closeEmpModal').addEventListener('click', () => closeModal('empModal'));
-document.getElementById('cancelEmpBtn').addEventListener('click', () => closeModal('empModal'));
-document.getElementById('empForm').addEventListener('submit', handleEmpSubmit);
-document.getElementById('empSearch').addEventListener('input', filterEmployees);
-document.getElementById('empDeptFilter').addEventListener('change', filterEmployees);
-document.getElementById('empStatusFilter').addEventListener('change', filterEmployees);
-document.getElementById('postJobBtn').addEventListener('click', postJob);
-document.getElementById('exportEmployeesBtn').addEventListener('click', exportEmployees);
-document.getElementById('runPayrollBtn').addEventListener('click', runPayroll);
-document.getElementById('startReviewBtn').addEventListener('click', startReview);
-document.getElementById('addCourseBtn').addEventListener('click', addCourse);
-}
+    function exportDirectory() {
+        const fields = ['name', 'email', 'role', 'department', 'status', 'hired_at'];
+        const csvCell = value => {
+            const text = String(value ?? '');
+            return '"' + (/^\s*[=+@-]/.test(text) ? "'" : '') + text.replace(/"/g, '""') + '"';
+        };
+        const csv = [fields, ...matches.map(emp => fields.map(key => emp[key]))]
+            .map(row => row.map(csvCell).join(',')).join('\r\n');
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}));
+        link.download = 'employees.csv';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    }
 
-async function loadStats() {
-  try {
-    const [emp, rec, perf] = await Promise.allSettled([
-      fetchApi('/employees'), fetchApi('/recruitment'), fetchApi('/performance')
-    ]);
-    const emps = emp.status === 'fulfilled' ? (emp.value.items || []) : [];
-    const recs = rec.status === 'fulfilled' ? (rec.value.items || []) : [];
-    const cycles = perf.status === 'fulfilled' ? (perf.value.review_cycles || []) : [];
-    const openReqs = recs.filter(r => (r.status || '') === 'open').length;
-    const onLeave = emps.filter(e => (e.status || '') === 'on_leave').length;
-    const pendingReviews = cycles.filter(c => (c.status || '') === 'active').reduce((s, c) => s + ((c.total || 0) - (c.completed || 0)), 0);
-    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-    set('hr-stat-headcount', emps.length);
-    set('hr-stat-leave', onLeave);
-    set('hr-stat-reqs', openReqs);
-    set('hr-stat-reviews', pendingReviews);
-    set('hr-stat-turnover', emps.length ? ((emps.filter(e => (e.status || '') === 'terminated').length / emps.length) * 100).toFixed(0) + '%' : '0%');
-    set('hrOpenPositions', openReqs);
-    set('hrUpdated', gbFormatDateTime(new Date()));
-  } catch (e) {   }
-}
+    async function reload(message = '') {
+        const version = ++generation;
+        const tab = current;
+        const panel = get('hr-panel-' + tab);
+        root.querySelectorAll('.hr-panel').forEach(node => node.classList.remove('active'));
+        root.querySelectorAll('.hr-tab').forEach(node => {
+            const selected = node.dataset.tab === tab;
+            node.classList.toggle('active', selected);
+            node.setAttribute('aria-pressed', String(selected));
+        });
+        const ids = ['headcount','leave','reqs','reviews'];
+        const stats = values => ids.forEach((key,i) => { get('hr-stat-' + key).textContent = values[i] ?? '—'; });
+        stats([]);
+        feedback(t('xrm-loading', 'Loading…'));
+        const summary = fetchApi('reports').then(data => {
+            if (generation === version) stats([data.active + data.on_leave, data.on_leave, data.vacancies, data.pending_reviews]);
+            return data;
+        });
+        const loaders = {
+            employees:loadDirectory, recruitment:app.loadRecruitment, attendance:app.loadAttendance,
+            performance:app.loadPerformance, payroll:app.loadPayroll, benefits:app.loadBenefits,
+            training:app.loadTraining, reports:() => summary.then(data => app.reports(data, version))
+        };
+        const [detail, totals] = await Promise.allSettled([loaders[tab](version), summary]);
+        if (generation !== version || !root.isConnected) return;
+        if (detail.status === 'fulfilled') panel.classList.add('active');
+        if (detail.status === 'rejected' || totals.status === 'rejected') {
+            feedback([message,t('hr-load-failed', 'Some HR data could not be loaded. Refresh to retry.')].join(' '), true);
+        } else feedback(message);
+    }
 
-async function loadTab(tab) {
-try {
-switch (tab) {
-case 'employees': await loadEmployees(); break;
-case 'recruitment': await loadRecruitment(); break;
-case 'attendance': await loadAttendance(); break;
-case 'performance': await loadPerformance(); break;
-case 'payroll': await loadPayroll(); break;
-case 'benefits': await loadBenefits(); break;
-case 'training': await loadTraining(); break;
-case 'reports': await loadReports(); break;
-}
-} catch (e) {
-console.error('Failed to load ' + tab, e);
-}
-}
+    function bootHr() {
+        root.querySelectorAll('.hr-tab').forEach(tab => {
+            tab.onclick = () => { current = tab.dataset.tab; reload(); };
+        });
+        get('hrRefresh').onclick = () => reload();
+        get('hrChat').onclick = () => chat({type:'app',id:'hr',name:t('app-hr-name','HR')});
+        get('empSearch').oninput = filter;
+        get('empDeptFilter').onchange = get('empStatusFilter').onchange = filter;
+        get('hrPrev').onclick = () => { page--; showPage(); };
+        get('hrNext').onclick = () => { page++; showPage(); };
+        get('addEmployeeBtn').onclick = () => editEmployee();
+        get('exportEmployeesBtn').onclick = exportDirectory;
+        get('postJobBtn').onclick = app.postJob;
+        get('runPayrollBtn').onclick = app.runPayroll;
+        get('startReviewBtn').onclick = app.startReview;
+        get('addCourseBtn').onclick = app.addCourse;
+        const now = new Date();
+        get('hrAttendanceDate').value = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0,10);
+        get('hrAttendanceDate').onchange = () => reload();
+        reload();
+    }
 
-async function loadEmployees() {
-const data = await fetchApi('/employees');
-employeesData = data.items || [];
-renderEmployees(employeesData);
-}
-
-function renderEmployees(employees) {
-const grid = document.getElementById('employeeGrid');
-grid.innerHTML = employees.map((e, i) => {
-const np = nameParts(e.name);
-return `
-<div class="employee-card">
-<div class="avatar avatar-${(i % 5) + 1}">${getInitials(np.first, np.last)}</div>
-<div class="emp-info">
-<div class="emp-name">${esc(e.name)}</div>
-<div class="emp-role">${esc(e.role)}</div>
-<div class="emp-dept">${esc(e.department)}</div>
-<span class="badge ${empStatusBadge(e.status)}">${esc(e.status)}</span>
-</div>
-<div class="emp-actions">
-<button class="btn-sm btn-edit" data-id="${esc(e.id)}">Edit</button>
-<button class="btn-sm btn-terminate" data-id="${esc(e.id)}">Terminate</button>
-</div>
-</div>
-`;
-}).join('');
-}
-
-function getInitials(first, last) {
-return ((first || '')[0] || '') + ((last || '')[0] || '');
-}
-
-function empStatusBadge(s) {
-const map = { active: 'badge-success', on_leave: 'badge-warning', terminated: 'badge-danger', interview: 'badge-info' };
-return map[(s || '').toLowerCase()] || 'badge-neutral';
-}
-
-function filterEmployees() {
-const q = document.getElementById('empSearch').value.toLowerCase();
-const dept = document.getElementById('empDeptFilter').value;
-const status = document.getElementById('empStatusFilter').value;
-let filtered = employeesData;
-if (q) filtered = filtered.filter(e => (e.name || '').toLowerCase().includes(q) || (e.role || '').toLowerCase().includes(q));
-if (dept) filtered = filtered.filter(e => e.department === dept);
-if (status) filtered = filtered.filter(e => e.status === status);
-renderEmployees(filtered);
-}
-
-function editEmployee(id) {
-const emp = employeesData.find(e => e.id === id);
-if (!emp) return;
-const np = nameParts(emp.name);
-document.getElementById('empModalTitle').textContent = 'Edit Employee';
-document.getElementById('empFirstName').value = np.first;
-document.getElementById('empLastName').value = np.last;
-document.getElementById('empEmail').value = emp.email || '';
-document.getElementById('empRole').value = emp.role || '';
-document.getElementById('empDept').value = emp.department || '';
-document.getElementById('empHireDate').value = (emp.hired_at || '').slice(0, 10);
-document.getElementById('empForm').dataset.editId = id;
-openModal('empModal');
-}
-
-async function handleEmpSubmit(e) {
-e.preventDefault();
-const editId = e.target.dataset.editId;
-const first = document.getElementById('empFirstName').value;
-const last = document.getElementById('empLastName').value;
-const payload = {
-name: (first + ' ' + last).trim(),
-email: document.getElementById('empEmail').value,
-role: document.getElementById('empRole').value,
-department: document.getElementById('empDept').value
-};
-try {
-if (editId) {
-payload.status = 'active';
-await fetchApi('/employees/' + editId, {
-method: 'PUT',
-headers: { 'Content-Type': 'application/json' },
-body: JSON.stringify(payload)
-});
-delete e.target.dataset.editId;
-} else {
-await fetchApi('/employees', {
-method: 'POST',
-headers: { 'Content-Type': 'application/json' },
-body: JSON.stringify(payload)
-});
-}
-closeModal('empModal');
-e.target.reset();
-loadEmployees();
-} catch (err) {
-console.error('Save failed', err);
-}
-}
-
-function terminateEmployee(id) {
-GBModal.confirm('Are you sure you want to terminate this employee?', async function () {
-const emp = employeesData.find(e => e.id === id);
-if (!emp) return;
-try {
-await fetchApi('/employees/' + id, {
-method: 'PUT',
-headers: { 'Content-Type': 'application/json' },
-body: JSON.stringify({
-name: emp.name,
-email: emp.email || '',
-role: emp.role || '',
-department: emp.department || '',
-status: 'terminated'
-})
-});
-loadEmployees();
-} catch (e) {
-console.error('Terminate failed', e);
-}
-});
-}
-
-Object.assign(app, {
-  bootHr,
-  setupDelegation,
-  initTabs,
-  initEvents,
-  loadStats,
-  loadTab,
-  loadEmployees,
-  renderEmployees,
-  getInitials,
-  empStatusBadge,
-  filterEmployees,
-  editEmployee,
-  handleEmpSubmit,
-  terminateEmployee,
-});
+    Object.assign(app, { bootHr, reload, live: version => generation === version && root.isConnected });
 })(window.__gbHr);

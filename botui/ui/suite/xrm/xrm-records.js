@@ -1,5 +1,8 @@
 "use strict";
 (function() {
+    const request = window.GBSession?.fetch?.bind(window.GBSession) || window.fetch.bind(window);
+    const translate = (key, fallback) => window.gbT?.(key, fallback) || fallback;
+    let detailRevision = 0;
     var FORM_PARTIALS = {
         lead: '/suite/xrm/partials/lead-form.html',
         contact: '/suite/xrm/partials/contact-form.html',
@@ -126,7 +129,7 @@
     function fillStageOptions(current) {
         var select = document.getElementById('xrm-stage');
         if (!select || select.dataset.filled === '1') return;
-        fetch('/api/xrm/pipeline/stages', { headers: headers() })
+        request('/api/xrm/pipeline/stages', { headers: headers() })
             .then(function(r) { return r.ok ? r.json() : []; })
             .then(function(stages) {
                 var names = (stages.length ? stages : [{ name: 'new' }, { name: 'qualified' }])
@@ -171,7 +174,7 @@
         var consent = record.custom_fields || {};
         var consentCheckbox = document.getElementById('xrm-consent-email');
         if (consentCheckbox && entity === 'contact') {
-            consentCheckbox.checked = consent.consent_email !== false;
+            consentCheckbox.checked = consent.consent_email === true;
         }
         if (window.xrmCustomFields) window.xrmCustomFields.render(entity, consent);
         fillStageOptions(record.stage);
@@ -184,7 +187,7 @@
     function openForm(entity, record) {
         var partial = FORM_PARTIALS[entity];
         if (!partial) return;
-        fetch(partial, { headers: headers() })
+        request(partial, { headers: headers() })
             .then(function(r) { return r.text(); })
             .then(function(html) {
                 var content = document.getElementById('xrm-modal-content');
@@ -271,7 +274,7 @@
             payload.title = title;
         }
 
-        fetch(url, {
+        request(url, {
             method: method,
             headers: headers(true),
             body: JSON.stringify(payload)
@@ -304,24 +307,33 @@
     function openRecordDetail(entity, id) {
         var panel = document.getElementById('record-detail-panel');
         if (!panel) return;
+        const revision = ++detailRevision;
         panel.classList.add('open');
         panel.setAttribute('role', 'region');
         panel.setAttribute('aria-live', 'polite');
-        panel.innerHTML = '<div class="xrm-detail-empty">Loading…</div>';
-        fetch('/api/ui/xrm/records/' + entity + '/' + id, { headers: headers() })
+        panel.textContent = translate('xrm-loading', 'Loading…');
+        request('/api/ui/xrm/records/' + entity + '/' + id, { headers: headers() })
             .then(function(r) { return r.ok ? r.text() : Promise.reject(r.status); })
             .then(function(html) {
                 panel.setAttribute('aria-live', 'polite');
+                if (revision !== detailRevision) return;
                 panel.innerHTML = html;
+                panel.scrollTop = 0;
+                window.renderXrmRecordActions?.(panel, entity, String(id));
                 if (window.i18n && window.i18n.translatePage) window.i18n.translatePage();
                 document.dispatchEvent(new CustomEvent('xrm:record-opened', {
                     detail: { entity: entity, id: id }
                 }));
             })
-            .catch(function(status) {
+            .catch(function() {
+                if (revision !== detailRevision) return;
                 panel.setAttribute('role', 'alert');
                 panel.setAttribute('aria-live', 'assertive');
-                panel.innerHTML = '<div class="xrm-detail-empty">Record unavailable (' + status + ')</div>';
+                panel.textContent = translate("app-service-unavailable", "Service unavailable");
+                const close = document.createElement("button");
+                close.className = "record-detail-close";
+                close.textContent = translate("action-close", "Close");
+                panel.append(close);
             });
     }
     window.openXrmRecordDetail = openRecordDetail;
@@ -329,6 +341,7 @@
     document.addEventListener('click', function(e) {
         var close = e.target.closest('.record-detail-close');
         if (close) {
+            detailRevision++;
             document.getElementById('record-detail-panel').classList.remove('open');
             return;
         }
@@ -349,7 +362,7 @@
         else if (entity === 'opportunity') payload.opportunity_id = id;
         else payload.lead_id = id;
 
-        fetch('/api/xrm/activities', {
+        request('/api/xrm/activities', {
             method: 'POST', headers: headers(true), body: JSON.stringify(payload)
         }).then(function(resp) {
             if (!resp.ok) { notice('Activity failed (' + resp.status + ')'); return; }
@@ -366,13 +379,14 @@
     function fetchRecord(entity, id) {
         var base = ENDPOINTS[entity];
         if (!base) return Promise.resolve(null);
-        return fetch(base + '/' + id, { headers: headers() })
+        return request(base + '/' + id, { headers: headers() })
             .then(function(r) { return r.ok ? r.json() : null; })
             .catch(function() { return null; });
     }
 
     document.addEventListener('click', function(e) {
         var btn = e.target.closest('[data-action]');
+        if (!btn?.closest('.xrm-container, #record-detail-panel')) return;
         if (!btn) return;
         var action = btn.dataset.action;
         var entity = btn.dataset.entity;
@@ -386,7 +400,10 @@
             e.preventDefault();
             if (!FORM_PARTIALS[entity]) return;
             fetchRecord(entity, id).then(function(record) {
-                if (record) openForm(entity === 'lead' ? 'deal' : entity, record);
+                if (record) {
+                    if (btn.closest('.xrm-record-actions')) document.getElementById('record-detail-panel').classList.remove('open');
+                    openForm(entity === 'lead' ? 'deal' : entity, record);
+                }
                 else notice('Record unavailable');
             });
         } else if (action === 'delete') {
@@ -395,7 +412,7 @@
                 window.GBModal.confirm('Delete this ' + entity + '? The action is recorded in the audit trail.', 'Confirm', function() {
                     var base = ENDPOINTS[entity];
                     if (!base) return;
-                    fetch(base + '/' + id, { method: 'DELETE', headers: headers() })
+                    request(base + '/' + id, { method: 'DELETE', headers: headers() })
                         .then(function(resp) {
                             notice(resp.ok ? entity + ' deleted' : 'Delete failed (' + resp.status + ')');
                             if (resp.ok) refreshEntity(entity);

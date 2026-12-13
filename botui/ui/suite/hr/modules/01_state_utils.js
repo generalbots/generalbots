@@ -1,55 +1,114 @@
+(function () {
+    'use strict';
+    if (window.GBAppLifecycle) GBAppLifecycle.begin('hr');
+    const root = document.querySelector('.hr-app:not([data-bound])');
+    if (!root) return;
+    root.dataset.bound = 'true';
+    const get = id => root.querySelector('#' + id);
+    const t = (key, fallback) => window.gbT?.(key, fallback) || fallback;
+    const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[c]);
+    const empty = () => '<div class="hr-empty">' + esc(t('hr-none', 'No matching records')) + '</div>';
+    const list = data => {
+        if (!Array.isArray(data)) throw new Error('Invalid HR response');
+        return data;
+    };
 
-(function (app) {
-'use strict';
-if (window.GBAppLifecycle) GBAppLifecycle.begin("hr");
-const API_BASE = '/api/hr';
+    function badge(value) {
+        const names = {
+            active: t('label-active', 'Active'),
+            on_leave: t('hr-status-on-leave', 'On leave'),
+            terminated: t('hr-status-terminated', 'Terminated'),
+            open: t('hr-open', 'Open'),
+            completed: t('learn-completed', 'Completed'),
+            draft: t('hr-draft', 'Draft'),
+            present: t('hr-present', 'Present')
+        };
+        return '<span class="hr-badge" data-status="' + esc(value) + '">' +
+            esc(Object.hasOwn(names, value) ? names[value] : value || '—') + '</span>';
+    }
 
-async function fetchApi(url, options) {
-const res = await fetch(API_BASE + url, options);
-if (res.status === 401) {
-let tok = null;
-try {
-tok = (window.getGBAccessToken ? window.getGBAccessToken() : null) ||
-localStorage.getItem('gb-access-token') || localStorage.getItem('management_token');
-} catch (e) { tok = null; }
-if (!tok) {
-const loginUrl = window.GB_LOGIN_URL || '/login';
-window.location.href = loginUrl + '?redirect=' + encodeURIComponent(window.location.href);
-throw new Error('Not authenticated');
-}
-}
-if (!res.ok) throw new Error('API error: ' + res.status);
-return res.json();
-}
+    function feedback(text, error = false) {
+        const el = get('hrFeedback');
+        el.textContent = text;
+        el.classList.toggle('hr-problem', error);
+    }
 
-function nameParts(name) {
-const parts = (name || '').trim().split(/\s+/);
-return { first: parts[0] || '', last: parts.slice(1).join(' ') };
-}
+    async function fetchApi(path, payload, method = 'POST') {
+        const headers = { Accept: 'application/json' };
+        const opts = { credentials: 'same-origin', headers, cache: 'no-store' };
+        if (payload) {
+            opts.method = method;
+            opts.body = JSON.stringify(payload);
+            headers['Content-Type'] = 'application/json';
+            const token = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]+)/);
+            if (token) headers['X-CSRF-Token'] = decodeURIComponent(token[1]);
+        }
+        const request = window.GBSession?.fetch?.bind(window.GBSession) || fetch;
+        const response = await request('/api/hr/' + path, opts);
+        if (!response.ok || response.redirected) throw Object.assign(new Error(), {status:response.status});
+        return response.json();
+    }
 
-function showFeedback(msg, type) {
-  let el = document.getElementById('hr-feedback');
-  if (!el) { el = document.createElement('div'); el.id = 'hr-feedback'; el.style.cssText = 'position:fixed;top:16px;right:16px;padding:10px 16px;border-radius: var(--id-radius-sm);font-size: var(--id-text-xs);z-index:var(--z-system);color:var(--id-surface-solid);transition:opacity .3s'; document.body.appendChild(el); }
-  el.textContent = msg;
-  el.style.background = type === 'error' ? 'var(--id-danger-icon)' : 'var(--id-success)';
-  el.style.opacity = '1';
-  setTimeout(() => { el.style.opacity = '0'; }, 3000);
-}
+    function edit(title, fields, save, {description, confirm} = {}) {
+        const dialog = root.querySelector('.hr-dialog');
+        const form = get('hrForm');
+        const inputs = form.querySelector('.hr-fields');
+        const warning = form.querySelector('.hr-problem');
+        const submit = form.querySelector('[type=submit]');
+        const cancel = get('hrCancel');
+        get('hrDialogTitle').textContent = title;
+        inputs.replaceChildren();
+        if (description) {
+            const p = document.createElement('p');
+            p.textContent = description;
+            inputs.append(p);
+        }
+        warning.textContent = '';
+        submit.textContent = confirm || t('action-save', 'Save');
+        cancel.onclick = () => dialog.close();
+        dialog.oncancel = event => { if (submit.disabled) event.preventDefault(); };
+        for (const [name, caption, value = '', type = 'text', optional = false] of fields) {
+            const label = document.createElement('label');
+            label.textContent = caption;
+            const input = document.createElement(Array.isArray(type) ? 'select' : 'input');
+            if (Array.isArray(type)) {
+                for (const [key, text] of type) input.add(new Option(text, key));
+            } else {
+                input.type = type;
+                if (type === 'text' && !optional) input.pattern = '.*\\S.*';
+                if (name === 'role' || name === 'department') input.maxLength = 100;
+            }
+            input.value = value;
+            input.name = name;
+            input.required = !optional;
+            label.append(input);
+            inputs.append(label);
+        }
+        form.onsubmit = async event => {
+            event.preventDefault();
+            if (submit.disabled) return;
+            const data = Object.fromEntries([...new FormData(form)].map(([key, value]) => [key, value.trim()]));
+            if (data.end_date < data.start_date) {
+                warning.textContent = t('hr-check-dates', 'End date cannot precede start date');
+                return;
+            }
+            submit.disabled = cancel.disabled = true;
+            try {
+                await save(data);
+                dialog.close();
+                await app.reload(t('hr-saved', 'Saved'));
+            } catch (error) {
+                warning.textContent = error.status === 409 ? t('hr-duplicate', 'This period already exists') :
+                    t('hr-save-failed', 'Could not save. Check the fields and try again.');
+            } finally {
+                submit.disabled = cancel.disabled = false;
+            }
+        };
+        dialog.showModal();
+    }
 
-function openModal(id) {
-document.getElementById(id).classList.add('open');
-}
-
-function closeModal(id) {
-document.getElementById(id).classList.remove('open');
-}
-
-function esc(str) {
-if (str === null || str === undefined) return '';
-const div = document.createElement('div');
-div.textContent = String(str);
-return div.innerHTML;
-}
-
-Object.assign(app, { fetchApi, nameParts, showFeedback, openModal, closeModal, esc });
-})(window.__gbHr = window.__gbHr || {});
+    const app = { root, get, t, esc, empty, list, badge, feedback, fetchApi, edit };
+    window.__gbHr = app;
+})();

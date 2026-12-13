@@ -16,13 +16,9 @@ use crate::audit;
 use crate::models::XrmContact;
 use crate::requests::CsvImportReport;
 use crate::schema::xrm_contacts;
-use crate::scope::{branch_from_jwt, email_from_jwt};
+use crate::scope::email_from_jwt;
 use crate::CrateState;
 use botsecurity_core::upload_policy::{self, UploadClass};
-
-fn get_bot_context(state: &CrateState) -> Uuid {
-    state.get_bot_context()
-}
 
 fn db_err<E: std::fmt::Display>(e: E) -> (StatusCode, String) {
     (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
@@ -52,9 +48,11 @@ fn custom_field_text(contact: &XrmContact, key: &str) -> String {
 pub async fn export_contacts_csv(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
+    principal: crate::authz::Principal,
 ) -> Result<impl IntoResponse, (StatusCode, String)> {
     let mut conn = state.db_pool.get().map_err(db_err)?;
-    let branch_id = branch_from_jwt(&headers, &mut conn).unwrap_or_else(|| get_bot_context(&state));
+    let workspace = crate::authz::workspace(&state, &mut conn, &headers, &principal)?;
+    let branch_id = workspace.branch_id;
 
     let rows: Vec<XrmContact> = xrm_contacts::table
         .filter(xrm_contacts::branch_id.eq(branch_id))
@@ -120,11 +118,13 @@ pub async fn export_contacts_csv(
 pub async fn import_contacts_csv(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
+    principal: crate::authz::Principal,
     Query(query): Query<ImportQuery>,
     body: String,
 ) -> Result<Json<CsvImportReport>, (StatusCode, String)> {
     let mut conn = state.db_pool.get().map_err(db_err)?;
-    let branch_id = branch_from_jwt(&headers, &mut conn).unwrap_or_else(|| get_bot_context(&state));
+    let workspace = crate::authz::workspace(&state, &mut conn, &headers, &principal)?;
+    let branch_id = workspace.branch_id;
     let actor = email_from_jwt(&headers);
 
     let content_type = headers
@@ -204,7 +204,7 @@ pub async fn import_contacts_csv(
 
         let contact = XrmContact {
             id: Uuid::new_v4(),
-            org_id: branch_id,
+            org_id: workspace.org_id,
             bot_id: state.bot_for_branch(branch_id),
             branch_id,
             first_name: row.first_name.clone(),

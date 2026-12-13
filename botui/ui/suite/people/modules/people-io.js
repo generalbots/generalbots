@@ -1,210 +1,69 @@
-"use strict";
-
-(function () {
-    const scope = window.__peopleScope || {};
-    const state = scope.state;
-    const API_BASE = scope.API_BASE;
-    const loadContacts = scope.loadContacts;
-    const showContact = scope.showContact;
-    const openAddContact = scope.openAddContact;
-    const editContact = scope.editContact;
-    const closeContactPanel = scope.closeContactPanel;
-    const closeModal = scope.closeModal;
-    const saveContact = scope.saveContact;
-    const deleteContact = scope.deleteContact;
-    const startChat = scope.startChat;
-    const sendEmail = scope.sendEmail;
-    const scheduleMeeting = scope.scheduleMeeting;
-    const apiFetch = scope.apiFetch;
-    const toSnakeBody = scope.toSnakeBody;
-    const contactsQuery = scope.contactsQuery;
-
-    function peopleT(key, fallback, params) {
-        return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
-    }
-
-    function exportParameters() {
-        const params = contactsQuery ? contactsQuery() : new URLSearchParams();
-        if (state.activeLetter && state.activeLetter !== "all") {
-            params.set("letter", state.activeLetter);
-        }
-        return params.toString();
-    }
-
-    function exportFileName(format, headers) {
-        const disposition = headers.get("Content-Disposition") || "";
-        const match = /filename="([^"]+)"/.exec(disposition);
-        if (match) return match[1];
-        return format === "zip" ? "contacts.zip" : "contacts.csv";
-    }
-
-    async function downloadPeopleExport(format, button) {
-        if (button) button.disabled = true;
+(() => {
+    "use strict";
+    const scope = window.__peopleScope;
+    const { root, find, t, request, api, notice, contactsQuery } = scope;
+    async function download(format, button) {
+        button.disabled = true;
         try {
-            const url = `/api/people/export.${format}?${exportParameters()}`;
-            const response = await fetch(url, { headers: scope.authHeaders({}) });
-            if (!response.ok) {
-                showPeopleIoNotice(peopleT("people-export-failed", "Export failed (HTTP {status})", { status: response.status }), "error");
-                return;
-            }
-            const total = response.headers.get("X-Total-Count") || "0";
-            const blob = await response.blob();
-            const objectUrl = URL.createObjectURL(blob);
+            const response = await request("/api/people/export." + format + "?" + contactsQuery());
+            if (!response.ok || response.redirected || /text\/html/.test(response.headers.get("Content-Type"))) throw new Error();
+            const url = URL.createObjectURL(await response.blob());
             const link = document.createElement("a");
-            link.href = objectUrl;
-            link.download = exportFileName(format, response.headers);
-            document.body.appendChild(link);
+            link.href = url;
+            link.download = "contacts." + format;
+            root.append(link);
             link.click();
             link.remove();
-            URL.revokeObjectURL(objectUrl);
-            showPeopleIoNotice(peopleT("people-export-done", "Exported {count} contacts", { count: total }), "success");
-        } catch (error) {
-            console.error("People export failed", error);
-            showPeopleIoNotice(peopleT("people-export-failed", "Export failed (HTTP {status})", { status: "?" }), "error");
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            notice(t("contacts-success-exported", "Contacts exported successfully"));
+        } catch {
+            notice(t("contacts-error-export", "Failed to export contacts"));
         } finally {
-            if (button) button.disabled = false;
+            button.disabled = false;
         }
     }
-
-    window.exportCsv = function(button) {
-        return downloadPeopleExport("csv", button || document.getElementById("adv-search-export-csv"));
+    for (const button of root.querySelectorAll("[data-export]")) {
+        button.onclick = () => download(button.dataset.export, button);
     }
-
-    window.exportPack = function(button) {
-        return downloadPeopleExport("zip", button || document.getElementById("adv-search-export-pack"));
-    }
-
-        function showPeopleIoNotice(message, kind) {
-            if (window.GBToasts && typeof window.GBToasts.show === "function") {
-                window.GBToasts.show("People", message, kind || "info");
-            } else if (typeof showToast === "function") {
-                showToast(message, kind || "info");
-            } else {
-                console[kind === "error" ? "error" : "info"](message);
+    const input = find("#adv-search-import-input");
+    const trigger = find('[data-action="import"]');
+    trigger.onclick = () => input.click();
+    input.onchange = async () => {
+        const file = input.files[0];
+        if (!file) return;
+        input.value = "";
+        trigger.disabled = true;
+        try {
+            // Keep the former People CSV header aliases. The server parses all
+            // record data, including quoted commas and multiline values.
+            const aliases = { firstname: "first_name", lastname: "last_name", title: "job_title", jobtitle: "job_title" };
+            const body = (await file.text()).replace(/^[^\r\n]*/, line =>
+                line.replace(/(^|,)\s*"?([a-z ]+)"?\s*(?=,|$)/gi, (original, separator, header) => {
+                    const key = header.toLowerCase().replace(/\s/g, "");
+                    return Object.hasOwn(aliases, key) ? separator + aliases[key] : original;
+                }));
+            const send = dryRun => api("/api/xrm/contacts/import?dry_run=" + dryRun,
+                { method: "POST", body, headers: { "Content-Type": "text/csv" } });
+            const summary = data => [
+                t("people-workspace-import", "New contacts") + " · " + data.imported,
+                t("people-workspace-skipped", "Duplicates") + " · " + data.skipped_duplicates,
+                t("people-workspace-errors", "Errors") + " · " + data.errors.length
+            ].join(" / ");
+            const { data } = await send(true);
+            if (!data.imported || !window.GBModal?.confirm) {
+                notice(summary(data));
+                return;
             }
+            const ok = await new Promise(resolve => window.GBModal.confirm(summary(data),
+                t("contacts-import-preview", "Preview"), () => resolve(true), () => resolve(false)));
+            if (!ok || !root.isConnected) return;
+            const report = await send(false);
+            notice(summary(report.data));
+            if (scope.isContacts()) scope.load(true);
+        } catch {
+            notice(t("contacts-error-import", "Failed to import contacts"));
+        } finally {
+            trigger.disabled = false;
         }
-
-        function confirmPeopleIoAction(message, title) {
-            if (window.GBModal && typeof window.GBModal.confirm === "function") {
-                return new Promise((resolve) => {
-                    try {
-                        window.GBModal.confirm(message, title || "Confirm", () => resolve(true), () => resolve(false));
-                    } catch (e) {
-                        console.error("GBModal.confirm failed", e);
-                        resolve(false);
-                    }
-                });
-            }
-            return Promise.resolve(false);
-        }
-
-        window.importCsv = async function(event) {
-            const file = event.target.files && event.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = async (e) => {
-                const text = String(e.target.result || "");
-                const lines = text.split(/\r?\n/).filter((l) => l.trim());
-                if (lines.length < 2) return;
-                const headers = parseCsvLine(lines[0]).map((h) => h.toLowerCase().trim());
-                let imported = 0;
-                for (let i = 1; i < lines.length; i++) {
-                    const cols = parseCsvLine(lines[i]);
-                    const row = {};
-                    headers.forEach((h, idx) => {
-                        row[h] = cols[idx];
-                    });
-                    const data = {
-                        firstName: row["first name"] || row["firstname"] || row["first_name"] || "",
-                        lastName: row["last name"] || row["lastname"] || row["last_name"] || "",
-                        email: row["email"] || "",
-                        phone: row["phone"] || "",
-                        company: row["company"] || "",
-                        title: row["title"] || row["job title"] || "",
-                    };
-                    if (!data.firstName && !data.email) continue;
-                    try {
-                        await apiFetch("", {
-                            method: "POST",
-                            body: JSON.stringify(toSnakeBody(data)),
-                        });
-                        imported++;
-                    } catch (err) {
-                        console.error("CSV import row failed", err);
-                    }
-                }
-                showPeopleIoNotice(`Imported ${imported} contacts`, "success");
-                await loadContacts();
-            };
-            reader.readAsText(file);
-        }
-
-        window.parseCsvLine = function(line) {
-            const out = [];
-            let cur = "";
-            let inQ = false;
-            for (let i = 0; i < line.length; i++) {
-                const ch = line[i];
-                if (inQ) {
-                    if (ch === '"' && line[i + 1] === '"') {
-                        cur += '"';
-                        i++;
-                    } else if (ch === '"') {
-                        inQ = false;
-                    } else {
-                        cur += ch;
-                    }
-                } else if (ch === '"') {
-                    inQ = true;
-                } else if (ch === ",") {
-                    out.push(cur);
-                    cur = "";
-                } else {
-                    cur += ch;
-                }
-            }
-            out.push(cur);
-            return out;
-        }
-
-        window.advancedSearch = function() {
-            const f = state.filters;
-            const q = (document.getElementById("people-search") || {}).value || "";
-            f.name = q.toLowerCase();
-            loadContacts();
-        }
-
-        window.mergeContacts = async function(id1, id2) {
-            const confirmed = await confirmPeopleIoAction("Merge these contacts? The first contact will be kept.", "Confirm");
-            if (!confirmed) return;
-            try {
-                await apiFetch(`/${id1}`, {
-                    method: "PUT",
-                    body: JSON.stringify(toSnakeBody({
-                        mergeInto: id2,
-                        mergedAt: new Date().toISOString(),
-                    })),
-                });
-                await loadContacts();
-            } catch (err) {
-                console.error("Merge failed", err);
-                showPeopleIoNotice("Merge failed: " + err.message, "error");
-            }
-        }
-
-        window.showContact = showContact;
-        window.openAddContact = openAddContact;
-        window.editContact = editContact;
-        window.closeContactPanel = closeContactPanel;
-        window.closeModal = closeModal;
-        window.saveContact = saveContact;
-        window.deleteContact = deleteContact;
-        window.startChat = startChat;
-        window.sendEmail = sendEmail;
-        window.scheduleMeeting = scheduleMeeting;
-        window.advancedSearch = advancedSearch;
-        window.exportCsv = exportCsv;
-        window.exportPack = exportPack;
-        window.importCsv = importCsv;
-        window.mergeContacts = mergeContacts;
+    };
 })();

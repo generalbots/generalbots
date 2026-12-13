@@ -17,9 +17,11 @@
         partner: label("partners", "Partners"), customer: label("customers", "Customers")
     });
 
-    async function api(path, body) {
+    async function api(path, body, revision) {
         const headers = { Accept: "application/json" };
         const init = { credentials: "same-origin", headers };
+        if (path.includes("?") && !path.startsWith("pipelines")) headers.Prefer = "count=stages";
+        if (revision) headers["If-Match"] = JSON.stringify(revision);
         if (body) {
             init.method = path.includes("/") ? "PUT" : "POST";
             init.body = JSON.stringify(body);
@@ -31,6 +33,9 @@
         const response = await (window.GBSession?.fetch ? window.GBSession.fetch(url, init) : fetch(url, init));
         if (!response.ok) throw new Error(String(response.status));
         const data = await response.json();
+        if (Array.isArray(data?.rows) && Array.isArray(data.stage_counts)) {
+            return { data: data.rows, groups: data.stage_counts, total: data.total };
+        }
         return { data, total: Number(response.headers.get("X-Total-Count") ?? data.length) };
     }
 
@@ -68,8 +73,11 @@
             </div>
             <div class="xr-meta">
                 <span class="xr-status" role="status" aria-live="polite">${waiting}</span>
-                <span class="xr-count"></span>
+                <span class="xr-count" role="status" aria-live="polite"></span>
                 <button data-action="previous" disabled>${label("previous", "Previous")}</button>
+                <form class="xr-jump" hidden><label>${esc(window.gbT?.("pagination-go-to-page", "Go to page") || "Go to page")}
+                    <input type="number" min="1" required><span></span></label>
+                    <button type="submit" aria-label="${esc(window.gbT?.("pagination-go-to-page", "Go to page") || "Go to page")}">→</button></form>
                 <button data-action="next" disabled>${label("next", "Next")}</button>
             </div>
             <div class="xr-results"></div>
@@ -83,6 +91,13 @@
         const create = find('[data-action="new"]');
         const previous = find('[data-action="previous"]');
         const next = find('[data-action="next"]');
+        const jump = find(".xr-jump");
+        const page = jump.querySelector("input");
+        jump.onsubmit = event => {
+            event.preventDefault();
+            state.offset = (page.valueAsNumber - 1) * pageSize;
+            load();
+        };
         find(".xr-category").onchange = event => window.loadXrmRelationships(event.target.value);
         const defaultView = () => state.views.find(view => view.pipeline.id === state.meta.default_pipeline_id)
             || state.views.find(view => view.pipeline.is_default) || state.views[0];
@@ -127,6 +142,8 @@
 
         function render() {
             if (!state.rows) return;
+            status.innerHTML = state.message || (state.total > pageSize && state.mode === "board" ?
+                state.groups ? label("counts", "Stage counts show this page / all matches") : label("page-only", "Stage counts show this page") : "");
             const rows = state.rows;
             if (state.mode === "list" && rows.length) {
                 results.innerHTML = `<div class="xr-list">
@@ -138,13 +155,18 @@
             const columns = state.views.flatMap(view => view.stages.map(stage => ({ view, stage,
                 rows: rows.filter(row => stageFor(row) === stage) })));
             const loose = rows.filter(row => !stageFor(row));
-            if (loose.length) columns.unshift({ rows: loose });
+            const totals = new Map();
+            for (const [pipeline_id, stage, count] of state.groups || []) {
+                const key = stageFor({ custom_fields: { pipeline_id, stage } });
+                totals.set(key, (totals.get(key) || 0) + count);
+            }
+            if (loose.length || totals.has(undefined)) columns.unshift({ rows: loose });
             const empty = !rows.length ? `<p class="xr-empty">${label("empty", "No matching records")}</p>` : "";
             results.innerHTML = empty + (state.mode === "list" ? "" : `<div class="xr-board">${columns.map(({ stage, view, rows }) =>
                 `<section class="xr-lane ${stage?.is_won ? "xr-won" : stage?.is_lost ? "xr-lost" : ""}"
                     data-pipeline="${esc(view?.pipeline.id)}" data-stage="${stage ? esc(keyOf(stage)) : ""}">
                     ${view && state.views.length > 1 ? `<small>${esc(view.pipeline.name)}</small>` : ""}
-                    <h3>${stage ? esc(stage.label || stage.name) : unassigned}<span>${rows.length}</span></h3>
+                    <h3>${stage ? esc(stage.label || stage.name) : unassigned}<span>${rows.length}${state.groups && state.total > pageSize ? " / " + (totals.get(stage) || 0) : ""}</span></h3>
                     ${rows.map(record).join("")}
                 </section>`).join("") || label("incomplete", "No stages configured")}</div>`);
         }
@@ -153,7 +175,7 @@
             if (!live()) return;
             const version = ++state.version;
             state.rows = null;
-            previous.disabled = next.disabled = true;
+            jump.hidden = previous.disabled = next.disabled = true;
             results.replaceChildren();
             find(".xr-count").textContent = "";
             status.innerHTML = waiting;
@@ -162,10 +184,17 @@
             const query = new URLSearchParams({ category, limit: pageSize, offset: state.offset });
             if (state.search) query.set("search", state.search);
             try {
-                const { data, total } = await api(kind.value + "?" + query);
+                const { data, groups, total } = await api(kind.value + "?" + query);
                 if (!live() || version !== state.version) return;
-                state.rows = data;
-                status.innerHTML = message;
+                if (!data.length && state.offset && state.offset >= total) {
+                    state.offset = Math.max(0, Math.ceil(total / pageSize) - 1) * pageSize;
+                    return load(message);
+                }
+                Object.assign(state, { rows: data, total, groups, message });
+                jump.hidden = total <= pageSize;
+                page.max = Math.ceil(total / pageSize);
+                page.value = state.offset / pageSize + 1;
+                jump.querySelector("span").textContent = " / " + page.max;
                 find(".xr-count").textContent = total ? `${state.offset + 1}–${state.offset + data.length} / ${total}` : "0";
                 previous.disabled = !state.offset;
                 next.disabled = state.offset + data.length >= total;
@@ -178,6 +207,11 @@
         const open = (id, lane) => {
             const row = state.rows?.find(item => item.id === id);
             if (id && !row) return;
+            if (id && dialog.resume === id && !lane) {
+                dialog.resume = null;
+                return dialog.showModal();
+            }
+            dialog.resume = null;
             editor({ dialog, row, lane, views: state.views, meta: state.meta, kind: kind.value,
                 view: row ? viewFor(row) : defaultView(), stage: row && stageFor(row), category,
                 onSaved(message) {
@@ -209,6 +243,7 @@
                 if (button.dataset.portfolio !== category) window.loadXrmRelationships(button.dataset.portfolio);
                 return;
             }
+            if (jump.contains(button)) return;
             const { action, record } = button.dataset;
             if (record || action === "new") return open(record);
             if (action === "retry") return state.meta ? load() : window.loadXrmRelationships(category);
@@ -218,6 +253,7 @@
                 state.offset += action === "previous" ? -pageSize : pageSize;
                 return load();
             }
+            if (!["list", "board"].includes(action)) return;
             state.mode = action;
             find(".xr-switch").querySelectorAll("button").forEach(item =>
                 item.setAttribute("aria-pressed", String(item === button)));
@@ -301,6 +337,7 @@
             </div>
             <footer><span role="status" aria-live="polite"></span>
                 <button type="button">${label("cancel", "Cancel")}</button>
+                ${row && window.GBEntityChat?.open ? `<button type="button" class="xr-chat">${esc(window.gbT?.("entity-chat-open", "Open in Chat") || "Open in Chat")}</button>` : ""}
                 <button type="submit" class="xr-primary">${label("save", "Save")}</button>
             </footer>
         </form>`;
@@ -310,6 +347,14 @@
         const notice = form.querySelector("footer span");
         const submit = form.querySelector('[type="submit"]');
         const cancel = form.querySelector('[type="button"]');
+        const chat = form.querySelector(".xr-chat");
+        if (row && chat) chat.onclick = () => {
+            if (cancel.disabled) return;
+            dialog.close();
+            dialog.resume = row.id;
+            window.GBEntityChat.open({ type: account ? "account" : "contact", id: row.id,
+                name: account ? row.name : [row.first_name, row.last_name].filter(Boolean).join(" ") });
+        };
         const selected = () => views.find(item => item.pipeline.id === pipeline.value);
         const moved = () => !!row && (pipeline.value !== (view?.pipeline.id || "") || phase.value !== (stage ? keyOf(stage) : ""));
         function unassignedOption() { return label("unassigned", "Unassigned"); }
@@ -369,7 +414,7 @@
                     notice.innerHTML = label("changed", "This record changed. Reopen it before saving.");
                     return;
                 }
-                const { data: saved } = await api(path, data);
+                const { data: saved } = await api(path, data, row?.updated_at);
                 if (!row && Object.entries(data).some(([key, value]) => {
                     if (key === "category") return saved.category_slug !== category;
                     if (key === "custom_fields") return Object.entries(value).some(([k, v]) => saved.custom_fields?.[k] !== v);
@@ -380,8 +425,10 @@
                 }
                 dialog.close();
                 onSaved(label("saved", "Record saved"));
-            } catch {
-                notice.innerHTML = label("write-failed", "Could not save the record. Check the fields and try again.");
+            } catch (error) {
+                if (error.message === "412") notice.innerHTML = label("changed", "This record changed. Reopen it before saving.");
+                else if (error.message === "403") notice.innerHTML = label("denied", "You do not have permission to edit this record.");
+                else notice.innerHTML = label("write-failed", "Could not save the record. Check the fields and try again.");
             } finally {
                 submit.disabled = cancel.disabled = false;
             }

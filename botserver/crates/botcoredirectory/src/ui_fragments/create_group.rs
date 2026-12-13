@@ -6,6 +6,7 @@ use axum::extract::Extension;
 use botsecurity::auth::AuthenticatedUser;
 
 pub async fn create_group(
+    headers: axum::http::HeaderMap,
     State(state): State<Arc<DirectoryApiState>>,
     Extension(user): Extension<AuthenticatedUser>,
     axum::extract::Form(form): axum::extract::Form<std::collections::HashMap<String, String>>,
@@ -44,7 +45,7 @@ pub async fn create_group(
     let group_id = uuid::Uuid::new_v4();
     let result = diesel::sql_query(
         "INSERT INTO rbac_groups (id, name, display_name, description, is_active, created_by, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, true, NULL, NOW(), NOW())",
+         VALUES ($1, $2, $3, $4, true, $5, NOW(), NOW())",
     )
     .bind::<diesel::sql_types::Uuid, _>(group_id)
     .bind::<diesel::sql_types::Text, _>(&name)
@@ -52,9 +53,12 @@ pub async fn create_group(
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(
         form.get("description").cloned(),
     )
+    .bind::<diesel::sql_types::Uuid, _>(user.user_id)
     .execute(&mut conn);
 
     match result {
+        Ok(_) if headers.get("prefer").is_some_and(|h| h == "return=minimal") =>
+            (StatusCode::NO_CONTENT, Html(String::new())),
         Ok(_) => (StatusCode::OK, Html(load_groups_rows(&state, None))),
         Err(e) => {
             log::error!("Failed to create group: {}", e);
@@ -269,6 +273,8 @@ pub async fn user_edit_form(
     }
 }
 pub async fn delete_user(
+    headers: axum::http::HeaderMap,
+    Extension(user): Extension<AuthenticatedUser>,
     State(state): State<Arc<DirectoryApiState>>,
     Path(id): Path<uuid::Uuid>,
 ) -> impl IntoResponse {
@@ -282,11 +288,20 @@ pub async fn delete_user(
         }
     };
 
+    if let Err((status, message)) = crate::ui_api::workspace::check_user(&mut conn, &user, id) {
+        return (status, Html(message));
+    }
+    if id == user.user_id {
+        return (StatusCode::FORBIDDEN, Html("Cannot delete current user".to_string()));
+    }
     let result = diesel::sql_query("DELETE FROM users WHERE id = $1")
         .bind::<diesel::sql_types::Uuid, _>(id)
         .execute(&mut conn);
 
     match result {
+        Ok(0) => (StatusCode::NOT_FOUND, Html("User not found".to_string())),
+        Ok(_) if headers.get("prefer").is_some_and(|h| h == "return=minimal") =>
+            (StatusCode::NO_CONTENT, Html(String::new())),
         Ok(_) => (
             StatusCode::OK,
             Html(load_users_rows(&state, &SearchQuery { q: None, role: None, status: None, page: None })),
