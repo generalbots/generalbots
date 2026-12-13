@@ -219,18 +219,53 @@ function autoBuildCron() {
     }
 }
 
+const AUTO_FIELD_RANGES = [
+    [0, 59, "Minute"],
+    [0, 23, "Hour"],
+    [1, 31, "Day"],
+    [1, 12, "Month"],
+    [0, 7, "Weekday"],
+];
+
+function autoCronRangeError(expr) {
+    const fields = String(expr || "").trim().split(/\s+/);
+    if (fields.length !== 5) return "A cron expression needs exactly 5 fields.";
+    for (let i = 0; i < 5; i++) {
+        const [min, max, label] = AUTO_FIELD_RANGES[i];
+        for (const raw of fields[i].split(",")) {
+            let part = raw;
+            const slash = part.indexOf("/");
+            if (slash !== -1) {
+                const step = parseInt(part.slice(slash + 1), 10);
+                if (!Number.isFinite(step) || step < 1) {
+                    return label + " step must be 1 or greater.";
+                }
+                part = part.slice(0, slash);
+            }
+            if (part === "*") continue;
+            const dash = part.indexOf("-");
+            const lo = parseInt(dash === -1 ? part : part.slice(0, dash), 10);
+            const hi = parseInt(dash === -1 ? part : part.slice(dash + 1), 10);
+            if (!Number.isFinite(lo) || !Number.isFinite(hi)) {
+                return label + " must be a number.";
+            }
+            if (lo < min || hi > max || lo > hi) {
+                return label + " must be " + min + "–" + max + ".";
+            }
+        }
+    }
+    return "";
+}
+
 function autoValidationMessage(preset, cron) {
     if (!cron) {
         if (preset === "minutes") return "Every N minutes needs a value between 1 and 59.";
         if (preset === "monthly" || preset === "yearly") return "Day must be between 1 and 31.";
         return "Choose a repeat option.";
     }
+    const rangeError = autoCronRangeError(cron);
+    if (rangeError) return rangeError;
     if (!autoCronValues(cron)) {
-        if (preset === "custom") {
-            const fields = cron.trim().split(/\s+/);
-            if (fields.length !== 5) return "A cron expression needs exactly 5 fields.";
-            return "A cron field is out of range or incomplete.";
-        }
         return "The schedule is invalid.";
     }
     return "";
