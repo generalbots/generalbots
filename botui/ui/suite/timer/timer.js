@@ -115,10 +115,8 @@
 
   function formatDuration(seconds) {
     var value = Math.max(0, Math.floor(seconds));
-    return String(Math.floor(value / 60)).padStart(2, "0") + ":" +
-      String(value % 60).padStart(2, "0");
+    return String(Math.floor(value / 60)).padStart(2, "0") + ":" + String(value % 60).padStart(2, "0");
   }
-
   function applyMode(min) {
     var mins = parseInt(min, 10) || 25;
     currentModeMin = mins;
@@ -136,8 +134,7 @@
 
   function setMode(min) {
     var mins = parseInt(min, 10) || 25;
-    // #3547 — tapping another mode must not discard a running session. Ask
-    // inline and keep it until the owner explicitly switches.
+    // Tapping another mode keeps a running session until an explicit switch.
     if ((running || (remaining > 0 && remaining < totalSeconds)) && mins !== currentModeMin) {
       pendingModeMin = mins;
       var prompt = document.getElementById("timerModePrompt");
@@ -271,8 +268,6 @@
     endsAt = null;
     if (interval) { clearInterval(interval); interval = null; }
     if (completed) {
-      // #3547 — a suspended tab (or a reopened window) may observe the same
-      // deadline more than once; count and notify only for a new deadline.
       var key = finishedAt || Date.now();
       if (completedKey === key) {
         updateChrome();
@@ -285,8 +280,7 @@
       if (window.GBToasts) {
         window.GBToasts.show("Timer", t("timer-time-up", "Time's up! Take a break."), "success");
       }
-      var label = getLabelForMin(currentModeMin);
-      notifyBot(timerMessage(label, Math.round(totalSeconds / 60)));
+      notifyBot(timerMessage(getLabelForMin(currentModeMin), Math.round(totalSeconds / 60)));
       var notifAllowed = typeof window.gbDesktopNotificationsEnabled === "function"
         ? window.gbDesktopNotificationsEnabled()
         : localStorage.getItem("gb-desktop-notifications") !== "false";
@@ -315,7 +309,6 @@
   }
 
   function skip() {
-    // Skip the current interval without counting it, then preview the next one.
     var wasRunning = running;
     var next = nextModeMin(currentModeMin);
     running = false;
@@ -431,8 +424,7 @@
     }
     restoreState();
     updateChrome();
-    // #3547 — a suspended tab can cross the deadline; reconcile the end time
-    // when the page becomes visible again instead of trusting the interval.
+    // Reconcile a suspended tab that crossed the deadline on return.
     document.addEventListener("visibilitychange", function () {
       if (document.hidden) return;
       if (!running || !endsAt) return;

@@ -47,8 +47,8 @@ pub async fn handle_get_soa(
     .await
     .map_err(|e| ComplianceError::Internal(e.to_string()))??;
 
-    let value = serde_json::to_value(&statement)
-        .map_err(|e| ComplianceError::Internal(e.to_string()))?;
+    let value =
+        serde_json::to_value(&statement).map_err(|e| ComplianceError::Internal(e.to_string()))?;
     Ok(Json(value))
 }
 

@@ -1,4 +1,3 @@
-
 use super::*;
 use crate::assurance::risk_register::{RiskLifecycle, RiskRecord, TreatmentStrategy};
 use chrono::{Duration, NaiveDate};
@@ -63,12 +62,10 @@ fn a_mandatory_control_is_applicable_without_a_risk() {
     let entry = &soa.entries[0];
     assert_eq!(entry.applicability, SoaApplicability::Applicable);
     assert!(entry.justification.contains("Mandatory"));
-    assert!(
-        entry
-            .gaps
-            .iter()
-            .any(|gap| gap.contains("no risk register entry"))
-    );
+    assert!(entry
+        .gaps
+        .iter()
+        .any(|gap| gap.contains("no risk register entry")));
 }
 
 #[test]
@@ -88,12 +85,10 @@ fn an_unselected_non_mandatory_control_is_undetermined_not_excluded() {
     let soa = build(&[control("A.8.99", false, "active")], &[]);
     let entry = &soa.entries[0];
     assert_eq!(entry.applicability, SoaApplicability::Undetermined);
-    assert!(
-        entry
-            .gaps
-            .iter()
-            .any(|gap| gap == "applicability undecided")
-    );
+    assert!(entry
+        .gaps
+        .iter()
+        .any(|gap| gap == "applicability undecided"));
     assert_eq!(soa.summary.undetermined, 1);
 }
 
@@ -111,12 +106,10 @@ fn an_explicit_exclusion_uses_the_recorded_reason() {
 #[test]
 fn an_exclusion_without_a_reason_is_a_gap() {
     let soa = build(&[control("A.7.1", false, "excluded")], &[]);
-    assert!(
-        soa.entries[0]
-            .gaps
-            .iter()
-            .any(|gap| gap.contains("lacks a recorded justification"))
-    );
+    assert!(soa.entries[0]
+        .gaps
+        .iter()
+        .any(|gap| gap.contains("lacks a recorded justification")));
 }
 
 #[test]
@@ -153,12 +146,10 @@ fn an_accepted_risk_with_a_non_operating_control_is_a_gap() {
     let mut accepted = risk("R-009", &["A.5.19"], TreatmentStrategy::Accept);
     accepted.lifecycle = RiskLifecycle::Accepted;
     let soa = build(&[control("A.5.19", false, "active")], &[accepted]);
-    assert!(
-        soa.entries[0]
-            .gaps
-            .iter()
-            .any(|gap| gap.contains("accepted but the control is not operating"))
-    );
+    assert!(soa.entries[0]
+        .gaps
+        .iter()
+        .any(|gap| gap.contains("accepted but the control is not operating")));
 }
 
 #[test]

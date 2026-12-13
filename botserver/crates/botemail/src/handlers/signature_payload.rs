@@ -97,7 +97,7 @@ fn prepare_with_design(
         _ if design != Value::Null && design.as_object().map(|map| !map.is_empty()).unwrap_or(false) => {
             design_html(&design, content_id.as_deref())
         }
-        _ => return Err(DesignError("signature.design.required".to_string())),
+        _ => return Err(DesignError("signature-design-required".to_string())),
     };
     let plain = match payload.content_plain {
         Some(plain) if !plain.trim().is_empty() => plain.trim().to_string(),

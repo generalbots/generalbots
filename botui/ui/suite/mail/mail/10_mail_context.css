@@ -1,0 +1,252 @@
+/* #3486 — contextual assistant and related records. Tokens only. */
+.mail-thread-context {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-3);
+    margin-top: var(--id-space-4);
+    padding-top: var(--id-space-3);
+    border-top: 1px solid var(--id-line);
+    color: var(--id-text);
+}
+
+.mail-context-head,
+.mail-assist-launcher-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--id-space-2);
+}
+
+.mail-context-head h3,
+.mail-assist-launcher-head h4 {
+    margin: 0;
+    font-family: var(--id-font-heading);
+    font-size: var(--id-text-sm);
+    color: var(--id-ink);
+}
+
+.mail-context-note,
+.mail-assist-scope-note {
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+.mail-context-links,
+.mail-context-results-list,
+.mail-assist-scope {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.mail-context-link,
+.mail-context-results-list li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--id-space-2);
+    padding: var(--id-space-1) 0;
+}
+
+.mail-context-kind {
+    font-weight: 600;
+    color: var(--id-accent);
+    font-size: var(--id-text-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.mail-context-title {
+    color: var(--id-ink);
+}
+
+.mail-context-subtitle,
+.mail-context-hint,
+.mail-context-empty,
+.mail-context-audit {
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+.mail-context-open {
+    color: inherit;
+    text-decoration: none;
+}
+
+.mail-context-open:hover .mail-context-title {
+    text-decoration: underline;
+}
+
+.mail-context-unlink,
+.mail-context-link-btn {
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: transparent;
+    color: var(--id-muted);
+    font: inherit;
+    padding: 0 var(--id-space-2);
+    cursor: pointer;
+}
+
+.mail-context-unlink:hover,
+.mail-context-link-btn:hover {
+    color: var(--id-accent);
+    border-color: var(--id-accent);
+}
+
+.mail-context-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--id-space-1);
+}
+
+.mail-context-tab {
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-control);
+    background: transparent;
+    color: var(--id-muted);
+    font: inherit;
+    font-size: var(--id-text-xs);
+    padding: var(--id-space-1) var(--id-space-2);
+    cursor: pointer;
+}
+
+.mail-context-tab.is-active,
+.mail-context-tab:hover {
+    border-color: var(--id-accent);
+    color: var(--id-accent);
+    background: var(--id-accent-soft);
+}
+
+.mail-context-query,
+.mail-assist-reference,
+.mail-assist-intent {
+    width: 100%;
+    box-sizing: border-box;
+    padding: var(--id-space-2);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-control);
+    background: var(--id-surface-solid);
+    color: var(--id-text);
+    font: inherit;
+}
+
+.mail-assist-launcher,
+.mail-followup-launcher {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-2);
+    padding: var(--id-space-3);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface);
+}
+
+.mail-followup-launcher {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.mail-assist-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-1);
+    color: var(--id-ink);
+    font-size: var(--id-text-sm);
+}
+
+.mail-assist-scope {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-1);
+    border: 0;
+    padding: 0;
+}
+
+.mail-assist-scope legend {
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+.mail-assist-scope-item {
+    display: flex;
+    gap: var(--id-space-2);
+    align-items: baseline;
+    font-size: var(--id-text-xs);
+    color: var(--id-text);
+}
+
+.mail-assist-launcher-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--id-space-2);
+}
+
+.mail-assist-card,
+.mail-followup-card {
+    margin-top: var(--id-space-2);
+    padding: var(--id-space-3);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
+}
+
+.mail-assist-head,
+.mail-followup-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--id-space-2);
+    align-items: baseline;
+}
+
+.mail-assist-source,
+.mail-assist-disclaimer,
+.mail-followup-status,
+.mail-followup-note {
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+.mail-assist-intent,
+.mail-assist-reference,
+.mail-assist-disclaimer,
+.mail-followup-note {
+    margin: var(--id-space-1) 0;
+}
+
+.mail-assist-body {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    color: var(--id-text);
+}
+
+.mail-assist-actions,
+.mail-followup-actions {
+    display: flex;
+    gap: var(--id-space-2);
+    margin-top: var(--id-space-2);
+}
+
+.mail-followup-meta {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: var(--id-space-1) var(--id-space-3);
+    margin: var(--id-space-2) 0;
+    font-size: var(--id-text-xs);
+}
+
+.mail-followup-meta dt {
+    color: var(--id-muted);
+}
+
+.mail-followup-meta dd {
+    margin: 0;
+    color: var(--id-text);
+    overflow-wrap: anywhere;
+}
+
+.mail-followup-attachments {
+    margin: 0;
+    padding-left: var(--id-space-3);
+}

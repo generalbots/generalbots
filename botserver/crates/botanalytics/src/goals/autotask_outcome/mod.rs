@@ -50,9 +50,9 @@ pub(crate) fn marker(run_id: &str, slot: i64) -> String {
 
 /// Whether the applied check-ins already carry this ledger slot's marker.
 ///
-/// A note is `goal-run:<run>:<slot> reviewed …` (or the auto variant), never
-/// the bare marker, so the comparison has to be a substring match — exactly
-/// what `marker_exists` does in SQL (#3375).
+/// A note starts with `goal-run:<run>:<slot>` and continues with prose, so the
+/// comparison uses the first whitespace-delimited token. An exact token also
+/// keeps slot `3` from matching slot `30` (#3375).
 fn note_has_marker(notes: &[String], run_id: &str, slot: i64) -> bool {
     let marker_text = marker(run_id, slot);
     notes

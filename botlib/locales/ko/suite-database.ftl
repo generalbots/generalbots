@@ -1,0 +1,13 @@
+db-generated = 생성됨
+db-null = NULL
+db-explain-type = 이 필드 유형 설명
+db-field = 필드
+db-type = 유형
+db-before = 변경 전
+db-new-value = 새 값
+db-stale-row = 이 행은 연 이후 변경되었습니다. 현재 값은 변경 전에 표시되며 편집 내용은 검토를 위해 유지됩니다.
+db-save-failed = 행을 저장하지 못했습니다:
+db-nullable = NULL 허용
+db-new-row-hint = 기본 키와 생성 열은 데이터베이스가 채웁니다.
+db-select-field = 먼저 필드를 선택하세요.
+db-explain-type-hint = 테이블, 열, 유형만 공유됩니다. 쿼리, 행 내용, 키는 절대 전송되지 않습니다.

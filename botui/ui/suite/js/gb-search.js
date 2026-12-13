@@ -284,26 +284,26 @@
     if (node && typeof node.scrollIntoView === "function") node.scrollIntoView({ block: "nearest" });
   }
 
-  function openResult(result) {
-    if (!result) return;
-    state.openedId = result.id;
+  function openResult(r) {
+    if (!r) return;
+    state.openedId = r.id;
     state.scrollTop = panel ? panel.scrollTop : 0;
     hidePanel();
     state.hiddenByOpen = true;
     if (
-      (result.type === "person" || result.type === "contact") &&
-      result.id &&
+      (r.type === "person" || r.type === "contact") &&
+      r.id &&
       window.WindowManager &&
       typeof window.WindowManager.openDeepLink === "function"
     ) {
-      window.WindowManager.openDeepLink(result.app, { person_id: result.id }, { ownerId: "search" });
+      window.WindowManager.openDeepLink(r.app, { person_id: r.id }, { ownerId: "search" });
       return;
     }
     if (window.GBUiOrchestrator) {
-      window.GBUiOrchestrator.focusEntity(result);
+      window.GBUiOrchestrator.focusEntity(r);
       return;
     }
-    var w = window.open(result.url, "_blank", "noopener,noreferrer");
+    var w = window.open(r.url, "_blank", "noopener,noreferrer");
     if (w) {
       try { w.opener = null; } catch (e) {
         if (window.gbLogError) window.gbLogError(e, "search"); else console.error("search open", e);

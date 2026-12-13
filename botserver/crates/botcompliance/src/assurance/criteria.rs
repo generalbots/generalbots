@@ -46,7 +46,8 @@ pub const LIKELIHOOD_SCALE: [ScaleCriterion; 5] = [
     ScaleCriterion {
         score: 1,
         label: "rare",
-        description: "No credible path in the next five years; would need several independent failures.",
+        description:
+            "No credible path in the next five years; would need several independent failures.",
     },
     ScaleCriterion {
         score: 2,

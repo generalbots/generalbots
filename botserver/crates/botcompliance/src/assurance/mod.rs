@@ -32,18 +32,18 @@ pub mod trace;
 pub mod treatment;
 
 pub use criteria::{
-    AcceptanceAuthority, AcceptanceDefect, BandRule, RiskBand, ScaleCriterion, band_rules,
-    check_acceptance, check_scores, impact_criterion, likelihood_criterion, risk_score,
+    band_rules, check_acceptance, check_scores, impact_criterion, likelihood_criterion, risk_score,
+    AcceptanceAuthority, AcceptanceDefect, BandRule, RiskBand, ScaleCriterion,
 };
 pub use evidence::{
-    AssurancePolicy, AssuranceStage, ControlAssurance, EvidenceItem, EvidenceKind, classify_control,
+    classify_control, AssurancePolicy, AssuranceStage, ControlAssurance, EvidenceItem, EvidenceKind,
 };
 pub use risk_register::{
     RiskLifecycle, RiskRecord, RiskRegister, RiskRegisterDefect, TreatmentStrategy,
 };
 pub use soa::{
-    ControlRecord, LinkedRisk, MissingControl, SoaApplicability, SoaEntry, SoaSummary,
-    StatementOfApplicability, statement_of_applicability,
+    statement_of_applicability, ControlRecord, LinkedRisk, MissingControl, SoaApplicability,
+    SoaEntry, SoaSummary, StatementOfApplicability,
 };
 pub use supplier::{
     ContractCommitments, DataClassification, OffboardingDecision, OffboardingExercise,
@@ -51,8 +51,8 @@ pub use supplier::{
     SupplierDefect, SupplierRecord, SupplierRegister, SupplierRegisterSummary, SupplierStatus,
 };
 pub use trace::{
-    ControlTrace, ControlTraceLink, EvidenceRequest, LinkedRiskTrace, RiskTrace,
-    RiskTreatmentTrace, TraceStatus, TraceSummary, trace_register,
+    trace_register, ControlTrace, ControlTraceLink, EvidenceRequest, LinkedRiskTrace, RiskTrace,
+    RiskTreatmentTrace, TraceStatus, TraceSummary,
 };
 pub use treatment::{
     ControlLink, MissingRecord, RiskTreatment, RiskTreatmentRegister, TreatmentDefect,
@@ -79,11 +79,9 @@ mod tests {
             parsed["$schema"], "https://json-schema.org/draft/2020-12/schema",
             "schemas must use JSON Schema 2020-12"
         );
-        assert!(
-            parsed["title"]
-                .as_str()
-                .is_some_and(|title| !title.is_empty())
-        );
+        assert!(parsed["title"]
+            .as_str()
+            .is_some_and(|title| !title.is_empty()));
     }
 
     #[test]

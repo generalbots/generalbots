@@ -174,14 +174,14 @@ fn assurance_expires_and_becomes_a_renewal_gap_at_its_review_date() {
         )
         .expect("the review is filed");
 
-    assert!(!ledger.is_renewal_due("mail", date(2020, 12, 31)));
+    assert!(!ledger.is_renewal_due("mail", date(2020, 12, 30)));
     assert_eq!(
-        ledger.status_for("mail", date(2020, 12, 31)),
+        ledger.status_for("mail", date(2020, 12, 30)),
         AssuranceStatus::Attested
     );
-    assert!(ledger.is_renewal_due("mail", date(2021, 1, 1)));
+    assert!(ledger.is_renewal_due("mail", date(2020, 12, 31)));
     assert_eq!(
-        ledger.status_for("mail", date(2021, 1, 1)),
+        ledger.status_for("mail", date(2020, 12, 31)),
         AssuranceStatus::Expired
     );
 

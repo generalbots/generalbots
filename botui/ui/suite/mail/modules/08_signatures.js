@@ -154,7 +154,7 @@
             var label = String((row.querySelector(".sig-link-label") || {}).value || "").trim();
             if (!href) return;
             if (!/^(https?:|mailto:|tel:)/i.test(href)) {
-                throw new Error("signature.design.invalid_link");
+                throw new Error("signature-design-invalid-link");
             }
             links.push({ label: label, href: href });
         });
@@ -198,7 +198,7 @@
         try {
             design = buildDesign(true);
         } catch (error) {
-            status(mailT("signature.design.invalid_link", "A link must start with https://, mailto: or tel:"), "error");
+            status(mailT("signature-design-invalid-link", "A link must start with https://, mailto: or tel:"), "error");
             return;
         }
         pane.classList.remove("is-desktop", "is-narrow", "is-plain", "is-dark");
@@ -380,7 +380,7 @@
             var file = event.target.files && event.target.files[0];
             if (!file) return;
             if (!/svg/i.test(file.type) && !/\.svg$/i.test(file.name)) {
-                status(mailT("signature.source.not_svg", "Choose an SVG logo."), "error");
+                status(mailT("signature-source-not-svg", "Choose an SVG logo."), "error");
                 return;
             }
             var reader = new FileReader();

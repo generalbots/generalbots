@@ -67,11 +67,9 @@ fn invalid_and_inflated_residual_scores_are_rejected() {
     }
 
     let inflated = check_scores(2, 3, Some((5, 5)));
-    assert!(
-        inflated
-            .iter()
-            .any(|defect| defect.field == "residual_risk_score")
-    );
+    assert!(inflated
+        .iter()
+        .any(|defect| defect.field == "residual_risk_score"));
 }
 
 #[test]
@@ -98,12 +96,9 @@ fn acceptance_escalates_with_the_band() {
     assert!(critical.iter().any(
         |defect| defect.field == "accepting_authority" && defect.message.contains("executive")
     ));
-    assert!(
-        critical
-            .iter()
-            .any(|defect| defect.field == "next_review"
-                && defect.message.contains("at most 30 days"))
-    );
+    assert!(critical
+        .iter()
+        .any(|defect| defect.field == "next_review" && defect.message.contains("at most 30 days")));
 }
 
 #[test]

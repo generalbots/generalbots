@@ -113,3 +113,55 @@ pub(crate) fn render_element_svg(element: &DbCanvasElement) -> String {
         ),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chrono::Utc;
+
+    fn row(element_type: i16, properties: serde_json::Value) -> DbCanvasElement {
+        DbCanvasElement {
+            id: Uuid::nil(),
+            canvas_id: Uuid::nil(),
+            element_type,
+            x: 1.0,
+            y: 2.0,
+            width: 30.0,
+            height: 40.0,
+            rotation: 0.0,
+            z_index: 0,
+            locked: false,
+            properties,
+            created_by: Uuid::nil(),
+            created_at: Utc::now(),
+            updated_at: Utc::now(),
+        }
+    }
+
+    #[test]
+    fn compact_properties_and_the_type_code_render_the_same_svg() {
+        let compact = row(
+            ElementType::Sticky.code(),
+            serde_json::json!({ "$f": "#fde68a", "$t": "note" }),
+        );
+        let legacy = row(
+            ElementType::Sticky.code(),
+            serde_json::json!({ "fill_color": "#fde68a", "text": "note" }),
+        );
+        let compact_svg = render_element_svg(&compact);
+        assert_eq!(compact_svg, render_element_svg(&legacy));
+        assert!(compact_svg.contains("sticky-note"));
+        assert!(compact_svg.contains("#fde68a"));
+        assert!(compact_svg.contains("note"));
+    }
+
+    #[test]
+    fn a_rectangle_keeps_its_corner_radius_from_a_compact_key() {
+        let element = row(
+            ElementType::Rectangle.code(),
+            serde_json::json!({ "$f": "#fff", "$r": 4.0 }),
+        );
+        let svg = render_element_svg(&element);
+        assert!(svg.contains(r#"rx="4""#), "{svg}");
+    }
+}

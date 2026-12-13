@@ -218,7 +218,7 @@
   }
 
   function bindRestore() {
-    if (bindRestore.bound) return;
+    if (bindRestore.bound || typeof window.addEventListener !== "function") return;
     bindRestore.bound = true;
     window.addEventListener("focus", function () {
       restoreForUser();

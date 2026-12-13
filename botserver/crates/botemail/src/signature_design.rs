@@ -252,7 +252,7 @@ fn check_tags(source: &str) -> Result<(), DesignError> {
             break;
         }
         if bytes[cursor] == b'!' || bytes[cursor] == b'?' {
-            return reject("signature.source.active_content");
+            return reject("signature-source-active-content");
         }
         let name_start = cursor;
         while cursor < bytes.len()
@@ -267,7 +267,7 @@ fn check_tags(source: &str) -> Result<(), DesignError> {
         let name = lowercase.get(name_start..cursor).unwrap_or_default();
         let name = name.rsplit(':').next().unwrap_or(name);
         if !ALLOWED_TAGS.contains(&name) {
-            return reject("signature.source.active_content");
+            return reject("signature-source-active-content");
         }
         index = cursor;
     }
@@ -277,7 +277,7 @@ fn check_tags(source: &str) -> Result<(), DesignError> {
 fn check_attributes(source: &str) -> Result<(), DesignError> {
     let lowercase = source.to_ascii_lowercase();
     if contains_event_handler(&lowercase) {
-        return reject("signature.source.active_content");
+        return reject("signature-source-active-content");
     }
     for attribute in [
         "href",
@@ -305,10 +305,10 @@ fn check_attributes(source: &str) -> Result<(), DesignError> {
                         || value.starts_with("mailto:")
                         || value.starts_with("tel:"))
                     {
-                        return reject("signature.source.external_resource");
+                        return reject("signature-source-external-resource");
                     }
                 } else {
-                    return reject("signature.source.external_resource");
+                    return reject("signature-source-external-resource");
                 }
             }
             cursor = start + end + 1;
@@ -320,15 +320,15 @@ fn check_attributes(source: &str) -> Result<(), DesignError> {
 /// Sanitises an editable vector source and returns its bounded geometry.
 pub fn sanitize_svg(source: &str) -> Result<SanitisedVector, DesignError> {
     if source.trim().is_empty() {
-        return reject("signature.source.empty");
+        return reject("signature-source-empty");
     }
     if source.len() > MAX_SOURCE_BYTES {
-        return reject("signature.source.too_large");
+        return reject("signature-source-too-large");
     }
     let lowercase = source.to_ascii_lowercase();
     for token in FORBIDDEN_TOKENS {
         if lowercase.contains(token) {
-            return reject("signature.source.active_content");
+            return reject("signature-source-active-content");
         }
     }
     check_attributes(source)?;
@@ -349,13 +349,13 @@ pub fn sanitize_svg(source: &str) -> Result<SanitisedVector, DesignError> {
         let start = lowercase
             .find(needle)
             .map(|index| index + needle.len())
-            .ok_or_else(|| DesignError("signature.source.dimensions".to_string()))?;
+            .ok_or_else(|| DesignError("signature-source-dimensions".to_string()))?;
         let rest = lowercase
             .get(start..)
-            .ok_or_else(|| DesignError("signature.source.dimensions".to_string()))?;
+            .ok_or_else(|| DesignError("signature-source-dimensions".to_string()))?;
         let end = rest
             .find('"')
-            .ok_or_else(|| DesignError("signature.source.dimensions".to_string()))?;
+            .ok_or_else(|| DesignError("signature-source-dimensions".to_string()))?;
         let parts: Vec<u32> = rest
             .get(..end)
             .unwrap_or_default()
@@ -363,7 +363,7 @@ pub fn sanitize_svg(source: &str) -> Result<SanitisedVector, DesignError> {
             .filter_map(|part| part.parse::<u32>().ok())
             .collect();
         if parts.len() != 4 {
-            return reject("signature.source.dimensions");
+            return reject("signature-source-dimensions");
         }
         (parts[2], parts[3])
     };
@@ -372,7 +372,7 @@ pub fn sanitize_svg(source: &str) -> Result<SanitisedVector, DesignError> {
         || width > MAX_SOURCE_DIMENSION
         || height > MAX_SOURCE_DIMENSION
     {
-        return reject("signature.source.dimensions");
+        return reject("signature-source-dimensions");
     }
 
     Ok(SanitisedVector {
@@ -387,10 +387,10 @@ fn trimmed(value: Option<&Value>, limit: usize) -> Result<String, DesignError> {
     let text = match value {
         Some(Value::String(text)) => text.trim().to_string(),
         Some(Value::Null) | None => String::new(),
-        _ => return reject("signature.design.invalid"),
+        _ => return reject("signature-design-invalid"),
     };
     if text.chars().count() > limit {
-        return reject("signature.design.too_long");
+        return reject("signature-design-too-long");
     }
     Ok(text)
 }
@@ -408,10 +408,10 @@ pub fn sanitize_design(input: &Value) -> Result<Value, DesignError> {
     let object = match input {
         Value::Object(map) => map,
         Value::Null => return Ok(json!({})),
-        _ => return reject("signature.design.invalid"),
+        _ => return reject("signature-design-invalid"),
     };
     if object.len() > 64 {
-        return reject("signature.design.invalid");
+        return reject("signature-design-invalid");
     }
     let mut out = Map::new();
     let layout = trimmed(object.get("layout"), 16)?;
@@ -422,7 +422,7 @@ pub fn sanitize_design(input: &Value) -> Result<Value, DesignError> {
     for key in ["accent", "background", "logo_alt"] {
         let value = trimmed(object.get(key), MAX_LINE_CHARS)?;
         if key != "logo_alt" && !value.is_empty() && !parse_hex_color(&value).is_some() {
-            return reject("signature.design.invalid");
+            return reject("signature-design-invalid");
         }
         out.insert(key.to_string(), json!(value));
     }
@@ -438,13 +438,13 @@ pub fn sanitize_design(input: &Value) -> Result<Value, DesignError> {
     let mut links = Vec::new();
     if let Some(Value::Array(items)) = object.get("links") {
         if items.len() > 8 {
-            return reject("signature.design.invalid");
+            return reject("signature-design-invalid");
         }
         for item in items {
             let label = trimmed(item.get("label"), MAX_LINE_CHARS)?;
             let href = trimmed(item.get("href"), 512)?;
             if href.is_empty() || !safe_link(&href) {
-                return reject("signature.design.invalid_link");
+                return reject("signature-design-invalid-link");
             }
             links.push(json!({ "label": label, "href": href }));
         }
@@ -454,7 +454,7 @@ pub fn sanitize_design(input: &Value) -> Result<Value, DesignError> {
     let mut accounts = Vec::new();
     if let Some(Value::Array(items)) = object.get("accounts") {
         if items.len() > 32 {
-            return reject("signature.design.invalid");
+            return reject("signature-design-invalid");
         }
         for item in items {
             let id = trimmed(Some(item), 64)?;
@@ -482,7 +482,7 @@ pub fn sanitize_design(input: &Value) -> Result<Value, DesignError> {
                 json!(sanitised.markup)
             }
             Value::Null => Value::Null,
-            _ => return reject("signature.design.invalid"),
+            _ => return reject("signature-design-invalid"),
         };
         out.insert("logo_svg".to_string(), logo);
     }
@@ -503,16 +503,16 @@ fn escape_html(text: &str) -> String {
 /// stylesheet and no image other than a `cid:` inline part produced here.
 pub fn sanitize_output_html(html: &str) -> Result<String, DesignError> {
     if html.len() > MAX_SOURCE_BYTES {
-        return reject("signature.source.too_large");
+        return reject("signature-source-too-large");
     }
     let lowercase = html.to_ascii_lowercase();
     for token in FORBIDDEN_TOKENS {
         if lowercase.contains(token) {
-            return reject("signature.source.active_content");
+            return reject("signature-source-active-content");
         }
     }
     if contains_event_handler(&lowercase) || lowercase.contains("javascript:") {
-        return reject("signature.source.active_content");
+        return reject("signature-source-active-content");
     }
     let mut cleaned = html.to_string();
     for tag in ["script", "style", "iframe", "object", "embed", "link", "meta", "image"] {
@@ -537,7 +537,7 @@ pub fn sanitize_output_html(html: &str) -> Result<String, DesignError> {
                     || safe_link(value)
             };
             if !allowed {
-                return reject("signature.source.external_resource");
+                return reject("signature-source-external-resource");
             }
             cursor = start + end + 1;
         }
@@ -677,31 +677,31 @@ pub fn prepare_jpeg(
         None => payload,
     };
     if payload.is_empty() {
-        return reject("signature.image.missing");
+        return reject("signature-image-missing");
     }
     let bytes = STANDARD
         .decode(payload)
-        .map_err(|_| DesignError("signature.image.invalid".to_string()))?;
+        .map_err(|_| DesignError("signature-image-invalid".to_string()))?;
     if bytes.len() > MAX_JPEG_BYTES {
-        return reject("signature.image.too_large");
+        return reject("signature-image-too-large");
     }
     if bytes.len() < 4 || bytes.get(0..2) != Some(&[0xFF, 0xD8]) {
-        return reject("signature.image.not_jpeg");
+        return reject("signature-image-not-jpeg");
     }
     let reader = ImageReader::with_format(std::io::Cursor::new(&bytes), ImageFormat::Jpeg);
     let (width, height) = reader
         .into_dimensions()
-        .map_err(|_| DesignError("signature.image.invalid".to_string()))?;
+        .map_err(|_| DesignError("signature-image-invalid".to_string()))?;
     if width < MIN_JPEG_DIMENSION
         || height < MIN_JPEG_DIMENSION
         || width > MAX_SOURCE_DIMENSION
         || height > MAX_SOURCE_DIMENSION
     {
-        return reject("signature.image.dimensions");
+        return reject("signature-image-dimensions");
     }
 
     let decoded = image::load_from_memory_with_format(&bytes, ImageFormat::Jpeg)
-        .map_err(|_| DesignError("signature.image.invalid".to_string()))?;
+        .map_err(|_| DesignError("signature-image-invalid".to_string()))?;
     let rgb = parse_hex_color(background).unwrap_or([255, 255, 255]);
     let mut canvas = RgbaImage::from_pixel(width, height, Rgba([rgb[0], rgb[1], rgb[2], 255]));
     image::imageops::overlay(&mut canvas, &decoded.to_rgba8(), 0, 0);
@@ -729,7 +729,7 @@ pub fn prepare_jpeg(
     let mut jpeg = Vec::new();
     JpegEncoder::new_with_quality(&mut jpeg, 88)
         .encode_image(&final_image.to_rgb8())
-        .map_err(|_| DesignError("signature.image.encode_failed".to_string()))?;
+        .map_err(|_| DesignError("signature-image-encode-failed".to_string()))?;
     let alt = alt.trim();
     let alt = if alt.is_empty() {
         "Signature".to_string()
@@ -747,7 +747,7 @@ pub fn prepare_jpeg(
         })
         .collect::<String>();
     if content_id.is_empty() || !content_id.contains('@') {
-        return reject("signature.image.content_id");
+        return reject("signature-image-content-id");
     }
     Ok(PreparedImage {
         jpeg,

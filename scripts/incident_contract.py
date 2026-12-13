@@ -110,7 +110,7 @@ def status_variants(mod_text: str) -> list[str]:
     match = re.search(r"pub enum IncidentStatus\s*\{(?P<body>.*?)\n\}", mod_text, re.DOTALL)
     if not match:
         return []
-    return re.findall(r"^\s{4}([A-Z][A-Za-z]+),", match.group("body"), re.MULTILINE)
+    return re.findall(r"^\s+([A-Z][A-Za-z]+),", match.group("body"), re.MULTILINE)
 
 
 def status_chain(status_text: str) -> list[str]:

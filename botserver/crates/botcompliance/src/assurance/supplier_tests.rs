@@ -54,96 +54,78 @@ fn every_required_category_needs_a_representative() {
         .suppliers
         .retain(|supplier| supplier.category != SupplierCategory::Identity);
     let defects = register.validate();
-    assert!(
-        defects
-            .iter()
-            .any(|defect| { defect.field == "suppliers" && defect.message.contains("identity") })
-    );
+    assert!(defects
+        .iter()
+        .any(|defect| { defect.field == "suppliers" && defect.message.contains("identity") }));
 }
 
 #[test]
 fn a_blank_purpose_is_rejected() {
     let mut register = example();
     first_mut(&mut register).purpose = "   ".to_string();
-    assert!(
-        register
-            .validate()
-            .iter()
-            .any(|defect| defect.field == "purpose")
-    );
+    assert!(register
+        .validate()
+        .iter()
+        .any(|defect| defect.field == "purpose"));
 }
 
 #[test]
 fn allowed_data_must_be_declared_and_non_blank() {
     let mut register = example();
     first_mut(&mut register).allowed_data.clear();
-    assert!(
-        register
-            .validate()
-            .iter()
-            .any(|defect| defect.field == "allowed_data")
-    );
+    assert!(register
+        .validate()
+        .iter()
+        .any(|defect| defect.field == "allowed_data"));
 
     let mut register = example();
     first_mut(&mut register).allowed_data = vec!["  ".to_string()];
-    assert!(
-        register
-            .validate()
-            .iter()
-            .any(|defect| defect.field == "allowed_data")
-    );
+    assert!(register
+        .validate()
+        .iter()
+        .any(|defect| defect.field == "allowed_data"));
 }
 
 #[test]
 fn subprocessor_review_needs_a_date_and_evidence() {
     let mut register = example();
     first_mut(&mut register).subprocessor_review.reviewed = false;
-    assert!(
-        register
-            .validate()
-            .iter()
-            .any(|defect| { defect.field == "subprocessor_review.reviewed" })
-    );
+    assert!(register
+        .validate()
+        .iter()
+        .any(|defect| { defect.field == "subprocessor_review.reviewed" }));
 
     let mut register = example();
     first_mut(&mut register).subprocessor_review.reviewed_on = None;
-    assert!(
-        register
-            .validate()
-            .iter()
-            .any(|defect| defect.field == "subprocessor_review.reviewed_on")
-    );
+    assert!(register
+        .validate()
+        .iter()
+        .any(|defect| defect.field == "subprocessor_review.reviewed_on"));
 
     let mut register = example();
     first_mut(&mut register).subprocessor_review.evidence_ref = None;
-    assert!(
-        register
-            .validate()
-            .iter()
-            .any(|defect| { defect.field == "subprocessor_review.evidence_ref" })
-    );
+    assert!(register
+        .validate()
+        .iter()
+        .any(|defect| { defect.field == "subprocessor_review.evidence_ref" }));
 }
 
 #[test]
 fn assurance_dates_must_be_present_and_ordered() {
     let mut register = example();
     first_mut(&mut register).assurance.expires_on = None;
-    assert!(
-        register
-            .validate()
-            .iter()
-            .any(|defect| defect.field == "assurance.expires_on")
-    );
+    assert!(register
+        .validate()
+        .iter()
+        .any(|defect| defect.field == "assurance.expires_on"));
 
     let mut register = example();
     first_mut(&mut register).assurance.expires_on = Some(date(2026, 1, 1));
     first_mut(&mut register).assurance.assured_on = Some(date(2026, 12, 1));
-    assert!(
-        register
-            .validate()
-            .iter()
-            .any(|defect| defect.field == "assurance.expires_on")
-    );
+    assert!(register
+        .validate()
+        .iter()
+        .any(|defect| defect.field == "assurance.expires_on"));
 }
 
 #[test]
@@ -155,24 +137,20 @@ fn duplicate_aliases_are_rejected() {
         .expect("example has a supplier")
         .clone();
     register.suppliers.push(duplicate);
-    assert!(
-        register
-            .validate()
-            .iter()
-            .any(|defect| defect.field == "id" && defect.message.contains("unique"))
-    );
+    assert!(register
+        .validate()
+        .iter()
+        .any(|defect| defect.field == "id" && defect.message.contains("unique")));
 }
 
 #[test]
 fn supplier_ids_must_be_internal_aliases() {
     let mut register = example();
     first_mut(&mut register).id = "Acme Corp".to_string();
-    assert!(
-        register
-            .validate()
-            .iter()
-            .any(|defect| defect.field == "id" && defect.message.contains("alias"))
-    );
+    assert!(register
+        .validate()
+        .iter()
+        .any(|defect| defect.field == "id" && defect.message.contains("alias")));
 }
 
 #[test]
@@ -180,24 +158,20 @@ fn an_approved_register_records_its_last_review_date() {
     let mut register = example();
     register.status = RegisterStatus::Approved;
     register.last_reviewed_on = None;
-    assert!(
-        register
-            .validate()
-            .iter()
-            .any(|defect| defect.field == "last_reviewed_on")
-    );
+    assert!(register
+        .validate()
+        .iter()
+        .any(|defect| defect.field == "last_reviewed_on"));
 }
 
 #[test]
 fn the_review_period_is_bounded() {
     let mut register = example();
     register.review_period_days = 10;
-    assert!(
-        register
-            .validate()
-            .iter()
-            .any(|defect| defect.field == "review_period_days")
-    );
+    assert!(register
+        .validate()
+        .iter()
+        .any(|defect| defect.field == "review_period_days"));
 }
 
 #[test]

@@ -102,3 +102,19 @@ body:has(> .container[data-gb-app="plugins"]) { background: var(--id-paper); col
 .container[data-gb-app="plugins"] .plugin-runtime summary { cursor: pointer; font-size: var(--id-text-sm); font-weight: 600; color: var(--pm-text); }
 .container[data-gb-app="plugins"] .runtime-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: var(--text-2xs); color: var(--pm-text-secondary); }
 .container[data-gb-app="plugins"] .runtime-list code { font-family: var(--id-font-mono); overflow-wrap: anywhere; }
+
+/* #3525 — capability drawer and manifest preview. */
+.container[data-gb-app="plugins"] .plugin-detail{position:fixed;inset-block:0;inset-inline-end:0;z-index:var(--z-overlay,1600);width:min(420px,92vw);overflow:auto;background:var(--pm-surface);border-left:1px solid var(--pm-border);box-shadow:var(--id-shadow-float);padding:18px}
+.container[data-gb-app="plugins"] .plugin-detail[hidden]{display:none}
+.container[data-gb-app="plugins"] .plugin-detail-head,.container[data-gb-app="plugins"] .plugin-preview-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.container[data-gb-app="plugins"] .plugin-detail-head h2,.container[data-gb-app="plugins"] .plugin-preview-head h2{margin:0;font-size:var(--id-text-md)}
+.container[data-gb-app="plugins"] .plugin-detail-list,.container[data-gb-app="plugins"] .plugin-preview-list{display:grid;gap:10px;margin:12px 0}
+.container[data-gb-app="plugins"] .plugin-detail-list dt,.container[data-gb-app="plugins"] .plugin-preview-list dt{font-size:var(--text-2xs);text-transform:uppercase;letter-spacing:.4px;color:var(--pm-text-secondary)}
+.container[data-gb-app="plugins"] .plugin-detail-list dd,.container[data-gb-app="plugins"] .plugin-preview-list dd{margin:3px 0 0;font-size:var(--id-text-sm);overflow-wrap:anywhere}
+.container[data-gb-app="plugins"] .plugin-preview{position:fixed;inset:0;z-index:calc(var(--z-overlay,1600) + 1);display:grid;place-items:center;background:var(--id-overlay);padding:20px}
+.container[data-gb-app="plugins"] .plugin-preview[hidden]{display:none}
+.container[data-gb-app="plugins"] .plugin-preview-dialog{width:min(620px,94vw);max-height:90vh;overflow:auto;background:var(--pm-surface);border:1px solid var(--pm-border);border-radius:var(--id-radius-panel);box-shadow:var(--id-shadow-float);padding:20px}
+.container[data-gb-app="plugins"] .plugin-preview-body h3{margin:0 0 6px;font-size:var(--id-text-lg)}
+.container[data-gb-app="plugins"] .plugin-preview-foot{display:flex;justify-content:flex-end;gap:8px;border-top:1px solid var(--id-line-soft);padding-top:12px}
+.container[data-gb-app="plugins"] .plugins-preview-note{color:var(--pm-text-secondary);font-size:var(--text-2xs)}
+.container[data-gb-app="plugins"] .plugins-chat-host{margin-top:16px}

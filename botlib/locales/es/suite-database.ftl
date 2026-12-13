@@ -1,0 +1,13 @@
+db-generated = generado
+db-null = NULL
+db-explain-type = Explicar este tipo de campo
+db-field = Campo
+db-type = Tipo
+db-before = Antes
+db-new-value = Valor nuevo
+db-stale-row = Esta fila cambió desde que la abriste. Los valores actuales se muestran en Antes; tus ediciones se conservaron para revisión.
+db-save-failed = No se pudo guardar la fila:
+db-nullable = admite nulo
+db-new-row-hint = Las claves primarias y columnas generadas las llena la base de datos.
+db-select-field = Selecciona un campo primero.
+db-explain-type-hint = Solo se comparten tabla, columna y tipo. Nunca se envían consultas, contenido de filas ni claves.

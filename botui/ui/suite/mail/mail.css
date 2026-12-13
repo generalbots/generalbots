@@ -7,3 +7,6 @@
 @import url("mail/06_template_controls.css?v=2");
 @import url("mail/07_thread.css?v=2");
 @import url("mail/08_mail_list_viewer.css?v=1");
+@import url("mail/09_mail_triage.css?v=1");
+@import url("mail/09_recipients.css?v=1");
+@import url("mail/10_signatures.css?v=1");

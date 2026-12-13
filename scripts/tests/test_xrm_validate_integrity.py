@@ -21,6 +21,7 @@ import unittest
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parents[1]
+ROOT = SCRIPTS.parent
 sys.path.insert(0, str(SCRIPTS))
 
 from xrm import import_entities as imp  # noqa: E402
@@ -121,6 +122,19 @@ class CatalogueContractTest(unittest.TestCase):
         text = script.read_text(encoding="utf-8")
         for category in integrity.PORTFOLIO_CATEGORIES:
             self.assertIn(f"{category}:", text)
+
+    def test_catalogue_agrees_with_the_rust_seeds(self) -> None:
+        rust = (ROOT / "botserver" / "crates" / "botxrm" / "src" / "pipeline_defaults.rs")
+        text = rust.read_text(encoding="utf-8")
+        for category, phases in pipeline_integrity.DEFAULT_PIPELINES.items():
+            with self.subTest(category=category):
+                self.assertIn(f'"{category}"', text)
+                for phase in phases:
+                    self.assertIn(f'"{phase.key}"', text)
+        stages = (ROOT / "botserver" / "crates" / "botxrm" / "src" / "stages.rs")
+        stage_text = stages.read_text(encoding="utf-8")
+        for phase in pipeline_integrity.GLOBAL_STAGES:
+            self.assertIn(f'("{phase.key}",', stage_text)
 
 
 class PortfolioIntegrityTest(unittest.TestCase):

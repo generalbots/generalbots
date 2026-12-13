@@ -62,6 +62,13 @@
         });
     }
 
+    function askConfirmation(message) {
+        if (window.GBModal && typeof window.GBModal.confirm === "function") {
+            return window.GBModal.confirm(message, { destructive: false });
+        }
+        return Promise.resolve(false);
+    }
+
     function recordRunOutcome(task, submitted, extraEvidence) {
         var runId = runIdOf(task);
         if (!runId) {
@@ -94,9 +101,7 @@
         var message = submitted
             ? t("xrm-task-confirm-submit", "Mark this form as submitted?")
             : t("xrm-task-confirm-failed", "Mark this form as not submitted?");
-        var asked = (window.GBModal && typeof window.GBModal.confirm === "function")
-            ? window.GBModal.confirm(message, { destructive: false })
-            : Promise.resolve(false);
+        var asked = askConfirmation(message);
         return asked.then(function (confirmed) {
             if (!confirmed) return null;
             return recordRunOutcome(task, submitted, {});
@@ -129,22 +134,25 @@
                     throw new Error(t("xrm-task-submit-blocked", "This form is not ready to submit") +
                         (reasons ? ": " + reasons : ""));
                 }
-                if (!window.confirm(t("xrm-task-submit-confirm",
-                        "Fill the page and submit it in the Browser? Check consent first."))) {
-                    return { plan: plan, submitted: false, cancelled: true };
-                }
-                if (!plan.submit_selector) {
-                    throw new Error(t("xrm-task-no-submit-control", "Could not find the submit button"));
-                }
-                return clickSubmit(sessionId, opts.capability, plan.submit_selector)
-                    .then(function() {
-                        return recordRunOutcome(task, true, {
-                            submitted_in: "browser",
-                            submit_selector: plan.submit_selector
-                        });
-                    })
-                    .then(function(result) {
-                        return { plan: plan, submitted: true, result: result };
+                return askConfirmation(t("xrm-task-submit-confirm",
+                        "Fill the page and submit it in the Browser? Check consent first."))
+                    .then(function (confirmed) {
+                        if (!confirmed) {
+                            return { plan: plan, submitted: false, cancelled: true };
+                        }
+                        if (!plan.submit_selector) {
+                            throw new Error(t("xrm-task-no-submit-control", "Could not find the submit button"));
+                        }
+                        return clickSubmit(sessionId, opts.capability, plan.submit_selector)
+                            .then(function() {
+                                return recordRunOutcome(task, true, {
+                                    submitted_in: "browser",
+                                    submit_selector: plan.submit_selector
+                                });
+                            })
+                            .then(function(result) {
+                                return { plan: plan, submitted: true, result: result };
+                            });
                     });
             });
     };

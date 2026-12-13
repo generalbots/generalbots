@@ -186,12 +186,8 @@ function bootPlugins(signing) {
     document.register("fileInput", new Element("input"));
     document.register("plugins-status", new Element("div"));
     document.querySelector = (selector) => selector === ".container" ? new Element("div") : null;
-    const html = source("plugins/plugins.html");
-    const inline = /<script>\s*([\s\S]*?)<\/script>/.exec(html);
-    assert(inline, "plugins.html carries its inline manager");
-    vm.runInNewContext(inline[1], sandbox, { filename: "plugins/plugins.html" });
-    (document._listeners.DOMContentLoaded || []).forEach((handler) => handler());
-    timers.forEach((handler) => handler());
+    const context = vm.createContext(sandbox);
+    vm.runInContext(source("plugins/plugins-workflow.js"), context, { filename: "plugins/plugins-workflow.js" });
     return { button };
 }
 

@@ -1,4 +1,3 @@
-
 use super::*;
 use chrono::Duration;
 
@@ -83,12 +82,10 @@ fn stale_operating_evidence_stops_being_operating() {
     assert!(!result.operating);
     assert_eq!(result.stage, AssuranceStage::Tested);
     assert_eq!(result.expired_count, 1);
-    assert!(
-        result
-            .gaps
-            .iter()
-            .any(|gap| gap.contains("outside the validity window"))
-    );
+    assert!(result
+        .gaps
+        .iter()
+        .any(|gap| gap.contains("outside the validity window")));
 }
 
 #[test]
@@ -136,10 +133,8 @@ fn an_unclassified_approved_item_is_surfaced_not_guessed() {
     let result = classify(&[item("artifact", "approved", 1)]);
     assert_eq!(result.stage, AssuranceStage::None);
     assert_eq!(result.unclassified_count, 1);
-    assert!(
-        result
-            .gaps
-            .iter()
-            .any(|gap| gap.contains("unrecognised type"))
-    );
+    assert!(result
+        .gaps
+        .iter()
+        .any(|gap| gap.contains("unrecognised type")));
 }

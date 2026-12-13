@@ -1,0 +1,144 @@
+/* #3484 — signature designer: guided fields, previews, tabs. Identity tokens. */
+
+.signature-editor .modal-content,
+.signature-editor {
+    max-width: 960px;
+}
+
+.signature-editor-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: var(--id-gutter);
+}
+
+.signature-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    padding: var(--id-gutter);
+    border: var(--id-stroke) solid var(--id-line);
+    border-radius: var(--id-radius-panel);
+}
+
+.signature-fields legend {
+    padding: 0 4px;
+    font-size: var(--id-text-sm);
+    color: var(--id-muted);
+}
+
+.signature-fields input,
+.signature-fields select {
+    padding: 6px 8px;
+    font: inherit;
+    color: var(--id-ink);
+    background: var(--id-surface-solid);
+    border: var(--id-stroke) solid var(--id-line);
+    border-radius: var(--id-radius-control);
+}
+
+.signature-fields input[type="color"] {
+    width: 100%;
+    height: 34px;
+    padding: 2px;
+}
+
+.signature-link-row {
+    display: grid;
+    grid-template-columns: 1fr 1.4fr auto;
+    gap: 4px;
+    margin-bottom: 4px;
+}
+
+.signature-preview {
+    margin-top: var(--id-gutter);
+    padding: var(--id-gutter);
+    border: var(--id-stroke) solid var(--id-line);
+    border-radius: var(--id-radius-panel);
+}
+
+.signature-preview-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 6px;
+}
+
+.signature-preview-tabs [role="tab"] {
+    padding: 4px 10px;
+    font: inherit;
+    color: var(--id-muted);
+    background: transparent;
+    border: var(--id-stroke) solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    cursor: pointer;
+}
+
+.signature-preview-tabs [role="tab"][aria-selected="true"] {
+    color: var(--id-ink);
+    background: var(--id-accent-soft);
+    border-color: var(--id-accent);
+}
+
+.signature-preview-note {
+    margin: 0 0 8px;
+    font-size: var(--id-text-xs);
+    color: var(--id-muted);
+}
+
+.signature-preview-pane {
+    overflow: auto;
+    padding: 8px;
+    background: var(--id-paper);
+    border-radius: var(--id-radius-sm);
+    transition: background var(--id-dur-fast) var(--id-ease);
+}
+
+.signature-preview-pane.is-dark {
+    background: var(--id-ink);
+}
+
+.signature-preview-card {
+    display: flex;
+    gap: var(--id-gutter);
+    align-items: flex-start;
+    max-width: 560px;
+    padding: var(--id-gutter);
+    font-family: var(--id-font);
+    font-size: var(--id-text-base);
+    line-height: 1.5;
+    color: var(--id-ink);
+    border-top: 2px solid var(--id-accent);
+    border-radius: var(--id-radius-sm);
+}
+
+.signature-preview-pane.is-narrow .signature-preview-card {
+    max-width: 320px;
+    font-size: var(--id-text-sm);
+}
+
+.signature-preview-card.is-stacked {
+    flex-direction: column;
+}
+
+.signature-preview-logo {
+    max-width: 120px;
+    max-height: 60px;
+    object-fit: contain;
+}
+
+.signature-preview-lines strong {
+    display: block;
+    font-size: var(--id-text-lg);
+}
+
+.signature-preview-plain {
+    margin: 0;
+    padding: 8px;
+    font-family: var(--id-font-mono);
+    font-size: var(--id-text-sm);
+    white-space: pre-wrap;
+    color: var(--id-ink);
+    background: var(--id-surface-solid);
+    border-radius: var(--id-radius-sm);
+}

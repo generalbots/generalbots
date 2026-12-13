@@ -287,7 +287,7 @@ apps-menu-aria-close = Chiudi menu app
 # --- #2921 missing keys added to every locale catalogue ---
 palette-kind-tour = Tour
 palette-show-tour = Mostra tour
-palette-show-tour-hint = tour: { $app } Mostra il tour del prodotto
+palette-show-tour-hint = Mostra il tour del prodotto
 palette-resume-tour = Riprendi tour: { $app }
 palette-restart-tour = Riavvia tour: { $app }
 palette-skip-tour = Salta

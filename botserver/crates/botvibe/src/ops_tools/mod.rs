@@ -110,18 +110,26 @@ async fn do_rollback(pool: DbPool, args: Value) -> Result<Value, String> {
         .and_then(|v| v.as_str())
         .unwrap_or("")
         .to_string();
-    let _redeploy = crate::publish::do_publish(
-        json!({
-            "project_id": pid.to_string(),
-            "env": env.clone(),
-            "domain": domain,
-            // #3588 — roll back to the exact revision the deploy record
-            // names, not to whatever the checkout happens to point at now.
-            "deploy_rev": target.get("deploy_rev").and_then(Value::as_str).unwrap_or(""),
-        }),
-        pool.clone(),
-    )
-    .await?;
+    let mut publish_args = json!({
+        "project_id": pid.to_string(),
+        "env": env.clone(),
+        "domain": domain,
+        // #3588 — roll back to the exact revision the deploy record
+        // names, not to whatever the checkout happens to point at now.
+        "deploy_rev": target.get("deploy_rev").and_then(Value::as_str).unwrap_or(""),
+    });
+    // #3588 — an operator rollback of production is an approved production
+    // change (same server-side stamp as the HTTP route); the recorded deploy
+    // must not look unapproved afterwards.
+    if env == "production" {
+        if let Some(obj) = publish_args.as_object_mut() {
+            obj.insert(
+                crate::publish::PUBLISH_PRODUCTION_STAMP.to_string(),
+                Value::Bool(true),
+            );
+        }
+    }
+    let _redeploy = crate::publish::do_publish(publish_args, pool.clone()).await?;
     let note = crate::change_trace::rollback_record(&env, target, index);
     registry
         .append_deployment(pid, &note)

@@ -76,9 +76,10 @@ def check_request_provenance() -> str:
         f"{ENTRY} does not record whether production was approved",
     )
     require(
-        line_of(entry, r'"requested_env":\s*env\.clone\(\)') > 0,
+        line_of(entry, r'"requested_env":\s*env\.clone\(\)') > 0
+        and line_of(entry, r'"approved":\s*approved') > 0,
         assertion,
-        f"{ENTRY} does not write requested_env into history",
+        f"{ENTRY} does not write requested_env/approval into history",
     )
     require(
         line_of(entry, r"deploy_revision\(&project,\s*deploy_rev\.as_deref\(\)\)") > 0,

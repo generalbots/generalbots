@@ -371,7 +371,7 @@ def run(argv: list[str]) -> int:
             if not selected:
                 print(
                     "recovery_objectives: nothing to probe without a token "
-                    "(/api/healthy is public, /api/ready and /api/ops are authenticated)",
+                    "(/api/health is public, /api/ready and /api/ops are authenticated)",
                     file=sys.stderr,
                 )
                 return 2

@@ -37,6 +37,10 @@ Campaigns is the marketing campaign manager in General Bots Suite. Create, sched
 
 ### Templates
 
+The channel message-template catalog is the **Templates tab inside Campaigns**;
+there is no standalone Templates app. Each row is a `marketing_templates`
+record with a name, channel, subject, body and optional AI prompt.
+
 | Action | Description |
 |--------|-------------|
 | Design | Visual drag-and-drop editor |

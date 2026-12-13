@@ -330,14 +330,16 @@ window.GBNotepad = window.GBNotepad || {};
       });
       // Another tab can sign in as a different account while this window stays
       // open. Re-read the scope before the user types over the old draft.
-      window.addEventListener("storage", function (e) {
-        var key = e && e.key;
-        if (key !== "gb-user-data" && key !== "gb-local-identity") return;
-        if (scopeGuard()) {
-          renderList(null);
-          focusEditor();
-        }
-      });
+      if (typeof window.addEventListener === "function") {
+        window.addEventListener("storage", function (e) {
+          var key = e && e.key;
+          if (key !== "gb-user-data" && key !== "gb-local-identity") return;
+          if (scopeGuard()) {
+            renderList(null);
+            focusEditor();
+          }
+        });
+      }
     }
   };
 })(window.GBNotepad);

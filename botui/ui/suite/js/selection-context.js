@@ -325,7 +325,14 @@
     var present = document.getElementById("chat-app") !== null;
     var manager = window.WindowManager;
     if (present) {
-      if (manager && typeof manager.focus === "function") manager.focus("chat");
+      var chat = manager && Array.isArray(manager.openWindows)
+        ? manager.openWindows.filter(function (win) { return win && win.id === "chat"; })[0]
+        : null;
+      if (chat && chat.isMinimized && typeof manager.toggleMinimize === "function") {
+        manager.toggleMinimize("chat");
+      } else if (manager && typeof manager.focus === "function") {
+        manager.focus("chat");
+      }
       return true;
     }
     if (manager && typeof manager.openDeepLink === "function") {

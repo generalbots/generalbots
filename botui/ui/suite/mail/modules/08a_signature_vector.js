@@ -16,13 +16,13 @@
     /** Pure: rejects active content, external loads and excessive geometry. */
     function sanitize(source) {
         var text = String(source == null ? "" : source);
-        if (!text.trim()) throw new Error("signature.source.empty");
-        if (text.length > MAX_SOURCE_CHARS) throw new Error("signature.source.too_large");
+        if (!text.trim()) throw new Error("signature-source-empty");
+        if (text.length > MAX_SOURCE_CHARS) throw new Error("signature-source-too-large");
         var lower = text.toLowerCase();
         FORBIDDEN.forEach(function (token) {
-            if (lower.indexOf(token) >= 0) throw new Error("signature.source.active_content");
+            if (lower.indexOf(token) >= 0) throw new Error("signature-source-active-content");
         });
-        if (/(^|[\s"'<])on[a-z]+\s*=/.test(lower)) throw new Error("signature.source.active_content");
+        if (/(^|[\s"'<])on[a-z]+\s*=/.test(lower)) throw new Error("signature-source-active-content");
         var cleaned = text;
         ["script", "foreignobject", "iframe", "object", "embed", "style", "image"].forEach(function (tag) {
             var open = "<" + tag;
@@ -40,13 +40,13 @@
         var tags = cleaned.match(/<\s*\/?\s*([a-z][\w:-]*)/gi) || [];
         tags.forEach(function (match) {
             var name = match.replace(/[<\s/]/g, "").split(":")[0].toLowerCase();
-            if (ALLOWED.indexOf(name) < 0) throw new Error("signature.source.active_content");
+            if (ALLOWED.indexOf(name) < 0) throw new Error("signature-source-active-content");
         });
         var geometry = /viewbox\s*=\s*"([^"]+)"/i.exec(cleaned);
         if (geometry) {
             var numbers = geometry[1].split(/[\s,]+/).map(function (part) { return parseInt(part, 10); });
             if (numbers.length === 4 && (numbers[2] > MAX_DIMENSION || numbers[3] > MAX_DIMENSION)) {
-                throw new Error("signature.source.dimensions");
+                throw new Error("signature-source-dimensions");
             }
         }
         var href = /(?:href|src)\s*=\s*"([^"]*)"/gi;
@@ -54,7 +54,7 @@
         while ((match = href.exec(cleaned)) !== null) {
             var url = match[1].trim().toLowerCase();
             if (url && url.indexOf("#") !== 0 && !/^(https?:|mailto:|tel:)/.test(url)) {
-                throw new Error("signature.source.external_resource");
+                throw new Error("signature-source-external-resource");
             }
         }
         return cleaned;
@@ -68,7 +68,7 @@
         return new Promise(function (resolve, reject) {
             var image = new Image();
             image.onload = function () { resolve(image); };
-            image.onerror = function () { reject(new Error("signature.image.invalid")); };
+            image.onerror = function () { reject(new Error("signature-image-invalid")); };
             image.src = url;
         });
     }
@@ -99,7 +99,7 @@
         canvas.width = width;
         canvas.height = height;
         var context = canvas.getContext("2d");
-        if (!context) return Promise.reject(new Error("signature.image.encode_failed"));
+        if (!context) return Promise.reject(new Error("signature-image-encode-failed"));
         context.fillStyle = design.background || "#ffffff";
         context.fillRect(0, 0, width, height);
         var textLeft = margin;
@@ -145,7 +145,7 @@
                 });
             });
             if (height > MAX_JPEG_DIMENSION || width > MAX_JPEG_DIMENSION) {
-                throw new Error("signature.image.dimensions");
+                throw new Error("signature-image-dimensions");
             }
             return canvas.toDataURL("image/jpeg", 0.9);
         });

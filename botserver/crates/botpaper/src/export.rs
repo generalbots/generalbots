@@ -56,6 +56,18 @@ fn failure(status: StatusCode, message: &str) -> Response {
     (status, axum::Json(json!({ "error": message }))).into_response()
 }
 
+fn header_name(name: &str) -> String {
+    name.chars()
+        .map(|ch| {
+            if ch.is_ascii() && ch != '"' && ch != '\\' && !ch.is_control() {
+                ch
+            } else {
+                '_'
+            }
+        })
+        .collect()
+}
+
 fn download(file: ExportFile) -> Response {
     let mut response = Response::new(Body::from(file.bytes));
     *response.status_mut() = StatusCode::OK;
@@ -63,7 +75,7 @@ fn download(file: ExportFile) -> Response {
     if let Ok(value) = HeaderValue::from_str(file.content_type) {
         headers.insert(header::CONTENT_TYPE, value);
     }
-    let disposition = format!("attachment; filename=\"{}\"", file.name);
+    let disposition = format!("attachment; filename=\"{}\"", header_name(&file.name));
     if let Ok(value) = HeaderValue::from_str(&disposition) {
         headers.insert(header::CONTENT_DISPOSITION, value);
     }

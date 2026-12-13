@@ -83,7 +83,7 @@ pub(super) async fn tile<S: MonitoringState>(
         .metrics
         .iter()
         .chain(snapshot.services.iter())
-        .find(|sample| sample.id == id)
+        .find(|sample| sample.id == id.as_str())
         .cloned();
 
     let mut readings = tile_history::recent(&id);

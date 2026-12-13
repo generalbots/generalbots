@@ -263,9 +263,15 @@ def self_test() -> int:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(body, encoding="utf-8")
 
+        deny = (
+            '[advisories]\nignore = [{id = "RUSTSEC-2020-0001", reason = '
+            '"unmaintained owner=@security-team expires=2027-01-01"}]\n'
+        )
+
         def expect(label: str, body: str, needle: str | None, today: str = "2026-12-13") -> None:
             write("scripts/osv_allowlist.txt", body)
             write("scripts/osv_allowlist_npm.txt", "")
+            write("deny.toml", deny)
             write(
                 "scripts/advisory_waivers.toml",
                 '[[waiver]]\nid = "RUSTSEC-2024-0001"\nreason = "r"\n'
@@ -327,6 +333,20 @@ def self_test() -> int:
             "",
             None,
         )
+
+        # deny.toml entries are checked through their free-text reason.
+        write("deny.toml", '[advisories]\nignore = [{id = "RUSTSEC-2020-0002", reason = "unmaintained"}]\n')
+        _, deny_errors = check(root, date.fromisoformat("2026-12-13"))
+        if not any("reason has no owner" in error for error in deny_errors):
+            raise AssertionError(f"deny ignore without owner should fail: {deny_errors}")
+        write(
+            "deny.toml",
+            '[advisories]\nignore = [{id = "RUSTSEC-2020-0003", reason = '
+            '"unmaintained owner=@security-team expires=2026-01-01"}]\n',
+        )
+        _, expired_errors = check(root, date.fromisoformat("2026-12-13"))
+        if not any("expired on 2026-01-01" in error for error in expired_errors):
+            raise AssertionError(f"expired deny ignore should fail: {expired_errors}")
 
     print("check_security_exceptions: self-test ok")
     return 0

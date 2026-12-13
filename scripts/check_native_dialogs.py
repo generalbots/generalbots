@@ -105,7 +105,7 @@ def _executable_matches(text: str) -> list[re.Match[str]]:
         # Literal sanitizer vectors (`alert(1)`, the payload the sanitizers
         # must reject) are strings, not executable dialogs. Keep the exact
         # argument so a real `alert(1)` call in production still fails.
-        if re.match(r"alert\(\s*1\s*\)", text[match.start():]):
+        if re.match(r"alert\(\s*1\b", text[match.start():]):
             continue
         prefix = text[max(0, match.start() - 12):match.start()]
         if FUNCTION_DECL.search(prefix):

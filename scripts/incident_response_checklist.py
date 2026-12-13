@@ -227,6 +227,12 @@ def run(argv: list[str]) -> int:
         if args.wait_seconds < 0:
             print("incident_response_checklist: --wait-seconds cannot be negative", file=sys.stderr)
             return 2
+        if not args.token:
+            print(
+                "incident_response_checklist: warning — no --token/GB_TOKEN; "
+                "dependency signals from /api/ready are not read",
+                file=sys.stderr,
+            )
         deadline = time.monotonic() + args.wait_seconds
         while True:
             detection = detect(args.base_url, args.token or None)

@@ -5,10 +5,10 @@
 use chrono::{Duration, Utc};
 
 use crate::assurance::evidence::EvidenceItem;
-use crate::assurance::soa::{ControlRecord, statement_of_applicability};
+use crate::assurance::soa::{statement_of_applicability, ControlRecord};
 use crate::assurance::{
-    AssurancePolicy, RiskBand, RiskRecord, RiskTreatmentRegister, SoaApplicability, TraceStatus,
-    trace_register,
+    trace_register, AssurancePolicy, RiskBand, RiskRecord, RiskTreatmentRegister, SoaApplicability,
+    TraceStatus,
 };
 
 const EXAMPLE: &str = include_str!("../../schemas/risk-treatment.example.json");
@@ -105,12 +105,10 @@ fn all_three_samples_trace_forward_and_back() {
         change.procedure.as_deref(),
         Some(".github/workflows/release.yml")
     );
-    assert!(
-        change
-            .evidence_reference
-            .as_deref()
-            .is_some_and(|reference| reference.starts_with("evidence://restricted/"))
-    );
+    assert!(change
+        .evidence_reference
+        .as_deref()
+        .is_some_and(|reference| reference.starts_with("evidence://restricted/")));
 
     let reverse = trace
         .controls
@@ -134,11 +132,10 @@ fn the_organization_specific_control_is_visible_in_both_directions() {
         .iter()
         .find(|risk| risk.risk_id == "R-DH-01")
         .expect("data handling sample");
-    assert!(
-        data.controls
-            .iter()
-            .any(|control| control.control_id == "ORG-AI-01" && control.organization_specific)
-    );
+    assert!(data
+        .controls
+        .iter()
+        .any(|control| control.control_id == "ORG-AI-01" && control.organization_specific));
 
     let reverse = trace
         .controls
@@ -228,12 +225,10 @@ fn a_selected_control_missing_from_the_catalog_is_requested_not_invented() {
     assert!(software.evidence_requests.iter().any(|request| {
         request.control_id.as_deref() == Some("A.8.32") && request.field.ends_with(".catalog")
     }));
-    assert!(
-        !software
-            .controls
-            .iter()
-            .any(|control| control.control_id == "A.8.32")
-    );
+    assert!(!software
+        .controls
+        .iter()
+        .any(|control| control.control_id == "A.8.32"));
     assert!(trace.is_consistent());
 }
 
@@ -256,10 +251,8 @@ fn an_undetermined_control_stays_an_open_decision() {
         .find(|control| control.control_id == "A.5.33")
         .expect("records control in reverse trace");
     assert_eq!(reverse.status, TraceStatus::EvidenceRequested);
-    assert!(
-        reverse
-            .evidence_requests
-            .iter()
-            .any(|request| request.field.ends_with("applicability"))
-    );
+    assert!(reverse
+        .evidence_requests
+        .iter()
+        .any(|request| request.field.ends_with("applicability")));
 }

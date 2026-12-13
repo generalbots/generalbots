@@ -116,6 +116,7 @@ fn render_card(manifest: &PluginManifest, ctx: &ListContext<'_>) -> String {
     let toggle_label = if enabled { "Disable" } else { "Enable" };
     let toggle_disabled = if ctx.signing_configured { "" } else { " disabled" };
     let usage = render_usage(manifest, ctx);
+    let permissions_attr = manifest.permissions.join(", ");
 
     format!(
         concat!(
@@ -136,6 +137,8 @@ fn render_card(manifest: &PluginManifest, ctx: &ListContext<'_>) -> String {
             "{usage}",
             "{funcs_html}",
             r##"<div class="plugin-actions">"##,
+            r##"<button class="btn btn-sm btn-outline" type="button" data-plugin-details>"##,
+            r##"<span data-i18n="plugins-action-details">Details</span></button>"##,
             r##"<button class="btn btn-sm btn-outline" type="button""##,
             r##" hx-post="/api/ui/plugins/{id}/toggle""##,
             r##" hx-target="#plugin-list" hx-swap="outerHTML"{toggle_disabled}>"##,
@@ -156,6 +159,7 @@ fn render_card(manifest: &PluginManifest, ctx: &ListContext<'_>) -> String {
         auth = html_escape(manifest.auth_type.as_str()),
         funcs = manifest.functions.len(),
         perms = manifest.permissions.len(),
+        perms_attr = html_escape(&permissions_attr),
         usage = usage,
         funcs_html = render_functions(&manifest.functions),
         id = manifest.id,

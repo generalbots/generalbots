@@ -62,9 +62,7 @@ have no `register_custom_syntax`, `register_fn`, directive or rewrite behind
 them. A name in that list is not proof of implementation; this table is the
 drift report, not a feature list.
 
-| Name | `.bas` files with a statement |
-|---|---|
-| `url` | 3 |
+None: every advertised name has a registration.
 
 ## Unavailable (not registered)
 

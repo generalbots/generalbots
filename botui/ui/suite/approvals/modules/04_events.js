@@ -42,6 +42,7 @@
         A.state.selectedId = target;
         A.state.record = detail.approval;
         A.render.renderAll();
+        if (A.revision) A.revision.load(detail.approval);
         return detail.approval;
       }).catch(function (err) {
         // The list answered; only the detail read failed. Keep the list usable
@@ -72,6 +73,7 @@
       A.state.selectedId = id;
       A.state.record = payload.approval;
       A.render.renderAll();
+      if (A.revision) A.revision.load(payload.approval);
     }).catch(function (err) { A.setStatus(err.message, true); });
   }
 
@@ -157,9 +159,31 @@
     });
   }
 
+  function snapshotDraft() {
+    return {
+      actor: value("apprActor"),
+      reason: value("apprReason"),
+      comment: value("apprComment"),
+      hash: value("apprHash")
+    };
+  }
+
+  function restoreDraft(draft) {
+    if (!draft) return;
+    var fields = { apprActor: draft.actor, apprReason: draft.reason,
+      apprComment: draft.comment, apprHash: draft.hash };
+    Object.keys(fields).forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el && fields[id] !== undefined) el.value = fields[id];
+    });
+  }
+
   function reportFailure(err) {
+    // A denied or failed decision must not erase what the reviewer typed.
+    var draft = snapshotDraft();
     unlock();
     A.render.renderAll();
+    restoreDraft(draft);
     var denied = err && (err.status === 401 || err.status === 403);
     var template = denied
       ? A.format("approvals-status-denied", { error: err.message })
@@ -168,9 +192,18 @@
     return null;
   }
 
+  function staleBlocked() {
+    return Boolean(A.revision && A.revision.blocked && A.revision.blocked());
+  }
+
   function decide(kind, button) {
     var record = A.state.record;
     if (!record) return Promise.resolve(null);
+    if ((kind === "approve") && staleBlocked()) {
+      A.setStatus(t("approvals-stale-blocked",
+        "The document revision changed. Compare the fresh revision before approving."), true);
+      return Promise.resolve(null);
+    }
     if (!lock(button)) return Promise.resolve(null);
     return api.decide(record.id, {
       actor: value("apprActor"),
@@ -188,6 +221,11 @@
   function sign(button) {
     var record = A.state.record;
     if (!record) return Promise.resolve(null);
+    if (staleBlocked()) {
+      A.setStatus(t("approvals-stale-blocked",
+        "The document revision changed. Compare the fresh revision before signing."), true);
+      return Promise.resolve(null);
+    }
     if (!lock(button)) return Promise.resolve(null);
     return api.sign(record.id, { actor: value("apprActor"), comment: value("apprComment") })
       .then(function () {
@@ -201,6 +239,11 @@
   function publish() {
     var record = A.state.record;
     if (!record) return Promise.resolve(null);
+    if (staleBlocked()) {
+      A.setStatus(t("approvals-stale-blocked",
+        "The document revision changed. Compare the fresh revision before publishing."), true);
+      return Promise.resolve(null);
+    }
     return api.publish(record.id).then(function (payload) {
       A.setStatus(A.format("approvals-msg-published", { entry: payload.artifact.records_entry }));
       return refresh();

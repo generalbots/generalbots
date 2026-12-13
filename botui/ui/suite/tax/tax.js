@@ -281,18 +281,6 @@ async function loadSpedStatus() {
   }
 }
 
-function validateBeforeSubmit(tab) {
-  if (!window.GBTaxValidation) return true;
-  const errors = window.GBTaxValidation.validate(tab);
-  if (!errors.length) {
-    window.GBTaxValidation.clearErrors();
-    return true;
-  }
-  window.GBTaxValidation.showErrors(errors);
-  setSubmitState('');
-  return false;
-}
-
 function setSubmitState(state, detail) {
   if (!window.GBTaxValidation) return;
   TaxValidation.setState(state, detail || '');

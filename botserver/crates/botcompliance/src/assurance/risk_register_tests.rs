@@ -1,4 +1,3 @@
-
 use super::*;
 
 fn date(year: i32, month: u32, day: u32) -> NaiveDate {
@@ -63,11 +62,9 @@ fn an_accepted_risk_needs_a_rationale() {
     risk.lifecycle = RiskLifecycle::Accepted;
     risk.description = Some(String::new());
     let defects = risk.validate();
-    assert!(
-        defects
-            .iter()
-            .any(|d| d.field == "description" && d.message.contains("rationale"))
-    );
+    assert!(defects
+        .iter()
+        .any(|d| d.field == "description" && d.message.contains("rationale")));
 }
 
 #[test]
@@ -83,11 +80,9 @@ fn a_closed_risk_does_not_need_a_live_due_date_or_owner() {
 fn duplicate_ids_are_rejected_at_register_level() {
     let register = register(vec![valid_risk(), valid_risk()]);
     let defects = register.validate();
-    assert!(
-        defects
-            .iter()
-            .any(|d| d.field == "id" && d.message.contains("unique"))
-    );
+    assert!(defects
+        .iter()
+        .any(|d| d.field == "id" && d.message.contains("unique")));
 }
 
 #[test]

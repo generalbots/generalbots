@@ -47,11 +47,10 @@ fn every_treatment_records_asset_consequence_action_residual_and_references() {
         assert!(risk.business_consequence.is_some());
         assert!(risk.action.is_some());
         assert!(risk.residual_score().is_some());
-        assert!(
-            risk.evidence_reference
-                .as_deref()
-                .is_some_and(|reference| { reference.starts_with("evidence://restricted/") })
-        );
+        assert!(risk
+            .evidence_reference
+            .as_deref()
+            .is_some_and(|reference| { reference.starts_with("evidence://restricted/") }));
         assert!(!risk.control_links.is_empty());
     }
 }
@@ -92,11 +91,9 @@ fn an_accepted_risk_needs_an_authority_and_a_review_date() {
         );
     }
     let missing = risk.missing_records();
-    assert!(
-        missing
-            .iter()
-            .any(|record| record.field == "accepting_authority")
-    );
+    assert!(missing
+        .iter()
+        .any(|record| record.field == "accepting_authority"));
 }
 
 #[test]
@@ -124,11 +121,9 @@ fn residual_risk_cannot_exceed_the_inherent_risk() {
     risk.residual_impact_score = Some(5);
 
     let defects = register.validate(date(2026, 12, 13));
-    assert!(
-        defects
-            .iter()
-            .any(|defect| defect.field == "residual_risk_score")
-    );
+    assert!(defects
+        .iter()
+        .any(|defect| defect.field == "residual_risk_score"));
 }
 
 #[test]
@@ -170,10 +165,8 @@ fn an_invalid_authority_label_is_not_guessed() {
     let mut register = register();
     register.risks[2].accepting_authority = Some("Jane Doe".to_string());
     assert!(register.risks[2].authority().is_none());
-    assert!(
-        register
-            .validate(date(2026, 12, 13))
-            .iter()
-            .any(|defect| defect.field == "accepting_authority")
-    );
+    assert!(register
+        .validate(date(2026, 12, 13))
+        .iter()
+        .any(|defect| defect.field == "accepting_authority"));
 }

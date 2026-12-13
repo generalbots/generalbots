@@ -35,7 +35,7 @@ all mounted together by the `compliance` feature
 
 ## Generated reference
 
-[api-compliance](./generated/api-compliance.md) has 61 rows for the 21 route
+[api-compliance](./generated/api-compliance.md) has 47 rows for the 28 route
 entries of the JSON API. The generator enumerates GET/POST/PUT/DELETE for every
 path it finds
 and adds the `:param` spelling for path segments, so most rows do not exist as
@@ -130,10 +130,13 @@ due_date, assigned_to, status}` (`types/mod.rs:130-140`). `severity` is
 `status: "open"` and `org_id`/`bot_id` nil (`handle_list_checks.rs:221-264`).
 
 `PUT` accepts `severity`, `title`, `description`, `remediation`, `due_date`,
-`assigned_to` and `status`. Setting `status: "resolved"` also writes
-`resolved_at`; `resolved_by` is never set, and `resolution_notes` is accepted by
-the request struct but never stored (`handle_list_checks.rs:265-321`). An id
-from another branch answers `404`.
+`assigned_to` and `status`. Setting `status: "resolved"` or `"closed"` writes
+`resolved_at`, binds `resolved_by` to the authenticated principal and stores the
+request's `resolution_notes`; the request cannot choose the verifier. The ISO
+10.2 gate rejects a closure without non-empty resolution notes and rejects a
+verifier who is the issue's assignee (`400`), so an issue cannot be closed by the
+person who owns it. An id from another branch answers `404`
+(`handle_list_checks.rs:271-341`).
 
 ## Audit trail — `/api/compliance/audit` and `/audit-log`
 
@@ -183,6 +186,53 @@ score, passed, completion_date, valid_until, certificate_url}`
 `completion_date` is always the server clock — there is no `completed_at` input
 (`handle_list_audit_logs.rs:192-244`). There is no update or delete route, and
 no link from a record to a course, an enrollment or an assignee email.
+
+## ISO readiness — `/api/compliance/iso/*`
+
+The ISO records reuse the existing tables instead of adding a disconnected
+store: internal audits and management reviews are `compliance_checks` rows with
+`check_type = iso_internal_audit` or `iso_management_review`, and corrective
+actions are the `compliance_issues` rows. The branch scope and the audit trail
+therefore stay identical to the rest of the compliance API.
+
+| Method | Path | Input | Answer |
+|---|---|---|---|
+| GET | `/api/compliance/iso/audits` | — | Array of `InternalAudit` |
+| POST | `/api/compliance/iso/audits` | `{title, scope, auditor_id, auditee_owner_id, planned_date}` | The created audit |
+| POST | `/api/compliance/iso/audits/:audit_id/complete` | `{conclusion, performed_at?}` | The completed audit |
+| GET | `/api/compliance/iso/reviews` | — | Array of `ManagementReview` |
+| POST | `/api/compliance/iso/reviews` | `{planned_date, chair_id}` | The planned review |
+| POST | `/api/compliance/iso/reviews/:review_id/complete` | `{inputs, decisions, held_at?}` | The completed review |
+| GET | `/api/compliance/iso/readiness` | — | `ReadinessReport` |
+| GET | `/api/compliance/iso/competence/:user_id` | UUID | `CompetenceReport` |
+| POST | `/api/compliance/iso/handover/check` | `HandoverRequest` | `HandoverDecision` |
+
+An audit completes only when the auditor is not the owner of the audited area
+and a conclusion is supplied. A management review completes only with a chair,
+all five ISO 9.3 inputs (`audit_results`, `corrective_action_status`,
+`risk_status`, `objectives`, `interested_parties`) and at least one decision.
+Audit and review creation is restricted to administrators; completion is also
+allowed for the named auditor or chair.
+
+`GET /readiness` aggregates the recorded audits, reviews and corrective actions:
+overdue audits and reviews, open findings, overdue actions and actions still
+waiting for verification become `blockers`, so an empty programme is reported as
+not ready rather than as 100%.
+
+`GET /competence/:user_id` resolves the user's **real RBAC roles** from
+`rbac_user_roles` plus the roles inherited through `rbac_user_groups` →
+`rbac_group_roles` → `rbac_roles`, then compares the seeded role matrix against
+the branch's `compliance_training_records`. A user may read only their own
+report; administrators may read anyone's. Custom roles receive the baseline
+awareness plus role-specific requirement instead of being treated as
+`standard_user`.
+
+`POST /handover/check` is a check, not a stored handover: the role must exist in
+`rbac_roles`, the incoming owner must accept (`accepted_by`), every handover
+item must be done (access, credential rotation, open actions, pending corrective
+actions, documentation, contacts) and both people must be current for the role.
+The response lists the blocking items and missing training; authorized callers
+are the two people involved or an administrator.
 
 ## Risks — `/api/compliance/risks`
 

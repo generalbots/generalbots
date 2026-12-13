@@ -3,7 +3,7 @@
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 
-use super::defect::{SupplierDefect, has_text, require_text};
+use super::defect::{has_text, require_text, SupplierDefect};
 
 /// External service categories that must have a representative in the register.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]

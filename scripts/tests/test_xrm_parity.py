@@ -35,7 +35,7 @@ TUPLE_RE = re.compile(
     r'\(\s*"([a-z_]+)"\s*,\s*"([a-z_.]+)"\s*,\s*(?:Some\("([a-z_]+)"\)|None)\s*\)'
 )
 PAIR_RE = re.compile(r'\(\s*"([a-z_.]+)"\s*,\s*"(/api/[^"]+)"\s*\)')
-GAP_RE = re.compile(r'\(\s*"([a-z_.]+)"\s*,\s*"([^"]+)"\s*\)')
+GAP_RE = re.compile(r'\(\s*"([a-z_.]+)"\s*,\s*"([^"]+)"\s*,?\s*\)')
 ROUTE_RE = re.compile(r'"(/api/[A-Za-z0-9_/{}\.\-]+)"')
 ROUTE_CALL_RE = re.compile(r'\.route\(\s*"(/api/[^"]+)"')
 

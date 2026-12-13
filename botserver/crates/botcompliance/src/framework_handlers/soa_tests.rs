@@ -61,7 +61,10 @@ fn a_db_risk_is_normalized_into_the_register_shape() {
     assert_eq!(risk.inherent_score(), 20);
     assert_eq!(risk.inherent_level(), "critical");
     assert_eq!(risk.current_controls.len(), 2);
-    assert!(risk.validate().iter().all(|defect| defect.field != "likelihood_score"));
+    assert!(risk
+        .validate()
+        .iter()
+        .all(|defect| defect.field != "likelihood_score"));
 }
 
 #[test]

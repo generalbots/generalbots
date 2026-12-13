@@ -22,9 +22,13 @@
   var permissionState = null;
 
   function t(key, fallback, params) {
-    return typeof window.gbT === "function"
-      ? window.gbT(key, fallback, params)
-      : fallback;
+    if (typeof window.gbT === "function") return window.gbT(key, fallback, params);
+    if (!params) return fallback;
+    return String(fallback).replace(/\{\s*\$?([^{}]+?)\s*\}/g, function (token, name) {
+      return Object.prototype.hasOwnProperty.call(params, name)
+        ? String(params[name])
+        : token;
+    });
   }
 
   function notify(message, kind) {

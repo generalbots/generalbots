@@ -1,0 +1,103 @@
+/* #3485 — reviewable tone edits. Tokens only (DESIGN-SYSTEM.md). */
+.compose-tone {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--id-space-2);
+    padding: var(--id-space-2) var(--id-space-3);
+    border-top: 1px solid var(--id-line);
+    background: var(--id-surface);
+    font-size: var(--id-text-sm);
+    color: var(--id-text);
+}
+
+.compose-tone[hidden] {
+    display: none;
+}
+
+.compose-tone label {
+    font-weight: 600;
+    color: var(--id-ink);
+}
+
+.compose-tone-select {
+    padding: var(--id-space-1) var(--id-space-2);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-control);
+    background: var(--id-surface-solid);
+    color: var(--id-text);
+    font: inherit;
+}
+
+.compose-tone-hint {
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+.tone-review-note,
+.tone-review-protected,
+.tone-review-source,
+.tone-review-notice {
+    margin: var(--id-space-2) 0;
+    color: var(--id-muted);
+    font-size: var(--id-text-sm);
+}
+
+.tone-review-notice:not(:empty) {
+    padding: var(--id-space-2) var(--id-space-3);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-accent-soft);
+    color: var(--id-accent-text);
+}
+
+.tone-review-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: var(--id-space-3);
+}
+
+.tone-review-grid h3 {
+    margin: 0 0 var(--id-space-2);
+    font-family: var(--id-font-heading);
+    font-size: var(--id-text-sm);
+    color: var(--id-ink);
+}
+
+.tone-review-text {
+    max-height: 40vh;
+    overflow: auto;
+    padding: var(--id-space-3);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
+    color: var(--id-text);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.tone-review-text ins {
+    background: var(--id-accent-soft);
+    color: var(--id-accent-text);
+    text-decoration: none;
+}
+
+.tone-review-text del {
+    background: var(--id-danger-soft);
+    color: var(--id-danger-text);
+}
+
+.tone-review-confirm {
+    display: flex;
+    gap: var(--id-space-2);
+    align-items: flex-start;
+    padding: var(--id-space-2) var(--id-space-3);
+    border: 1px solid var(--id-warn);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-warn-soft);
+    color: var(--id-text);
+    font-size: var(--id-text-sm);
+}
+
+.tone-review-confirm[hidden] {
+    display: none;
+}
