@@ -369,6 +369,18 @@
         }) || null;
     };
 
+    // The first sync is verified by the same external-drive surface that the
+    // server maps in `setup::transfer_provider`; keep both lists aligned so a
+    // connector without a file sync never shows a destination step.
+    namespace.firstSyncProviders = [
+        "drive", "gdrive", "google_drive", "google-drive",
+        "onedrive", "microsoft_drive", "microsoft-drive", "sharepoint"
+    ];
+    namespace.providerSupportsFirstSync = function (provider) {
+        var id = String(provider && (provider.id || provider) || "").trim().toLowerCase();
+        return namespace.firstSyncProviders.indexOf(id) !== -1;
+    };
+
     // Concurrent callers (the Files tab and the page bootstrap) share one
     // request: returning `context` while it was still loading made a caller
     // proceed with an empty bot name and resolve the wrong Drive bucket.

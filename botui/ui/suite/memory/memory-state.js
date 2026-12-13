@@ -1,23 +1,23 @@
 "use strict";
 
-const MemState = {
-    items: [],
-    kinds: [],
-    kindFilter: "",
-    sourceFilter: "",
-    dateFilter: "",
-    query: "",
-    searchTimer: null,
-    offset: 0,
-    limit: 100,
-    hasMore: false,
-    loading: false,
-    loadFailed: false,
-    selectedId: null,
-    draft: "",
-    forgetOpen: false,
-    saving: false
+/* #3493 — memory list/state. The module is re-executed when the app window is
+ * reopened, so state is preserved on window.GBMemory and every DOM binding is
+ * idempotent. The detail panel lives in memory-review.js. */
+
+var MEM_KINDS = ["fact", "preference", "goal", "event"];
+var MEM_SELECTION_KEY = "gb-memory-selected-id";
+var MEM_STATE_DEFAULTS = {
+    items: [], kinds: [], kindFilter: "", sourceFilter: "", dateFilter: "",
+    query: "", searchTimer: null, offset: 0, limit: 100, hasMore: false,
+    loading: false, loadFailed: false, selectedId: null, pendingSelection: "",
+    draft: "", forgetOpen: false, saving: false, forgetting: false, pinning: false,
+    lastFocus: null
 };
+var MemState = window.GBMemory && window.GBMemory.state;
+if (!MemState) MemState = {};
+Object.keys(MEM_STATE_DEFAULTS).forEach(function (key) {
+    if (!(key in MemState)) MemState[key] = MEM_STATE_DEFAULTS[key];
+});
 
 function memToken() {
     return localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") || "";
@@ -55,8 +55,6 @@ function memSetState(message, isError) {
     el.classList.toggle("error", !!isError);
 }
 
-const MEM_KINDS = ["fact", "preference", "goal", "event"];
-
 function memDate(value) {
     const date = new Date(value || 0);
     if (!date || Number.isNaN(date.getTime())) return "";
@@ -75,6 +73,17 @@ function memDateInFilter(item, filter) {
     if (filter === "today") return created.toDateString() === now.toDateString();
     const days = filter === "7d" ? 7 : 30;
     return now.getTime() - created.getTime() <= days * 86400000;
+}
+
+function memStoredSelection() {
+    try { return sessionStorage.getItem(MEM_SELECTION_KEY) || ""; } catch (e) { return ""; }
+}
+
+function memStoreSelection(id) {
+    try {
+        if (id) sessionStorage.setItem(MEM_SELECTION_KEY, String(id));
+        else sessionStorage.removeItem(MEM_SELECTION_KEY);
+    } catch (e) { /* private mode */ }
 }
 
 function filteredItems() {
@@ -97,9 +106,7 @@ function renderSourceOptions() {
     const select = document.getElementById("mem-source-filter");
     if (!select) return;
     const sources = [...new Set(MemState.items.map(i => String(i.source || "")).filter(Boolean))].sort();
-    const current = MemState.sourceFilter && sources.indexOf(MemState.sourceFilter) !== -1
-        ? MemState.sourceFilter : "";
-    if (current !== MemState.sourceFilter) MemState.sourceFilter = current;
+    const current = MemState.sourceFilter;
     let html = '<option value="">' + memEsc(memT("memory-filter-all-sources", "All sources")) + "</option>";
     sources.forEach(function (source) {
         html += '<option value="' + memEsc(source) + '"' + (source === current ? " selected" : "") + ">" +
@@ -146,14 +153,20 @@ function renderList() {
     if (count) count.textContent = MemState.items.length + " " + memT("memory-count-label", "memories");
     renderSourceOptions();
     renderKindChips();
+    list.setAttribute("aria-busy", MemState.loading ? "true" : "false");
     if (MemState.loadFailed && !MemState.items.length) {
-        list.innerHTML = '<div class="mem-empty error">' +
+        list.innerHTML = '<div class="mem-empty error" role="status">' +
             memEsc(memT("memory-load-failed", "Could not load memories. This is not an empty list; try again.")) + "</div>";
         return;
     }
-    list.innerHTML = items.length
-        ? items.map(memRowHtml).join("")
-        : '<div class="mem-empty">' + memEsc(memT("memory-empty-filtered", "No memories match these filters.")) + "</div>";
+    if (!items.length) {
+        const message = MemState.items.length
+            ? memT("memory-empty-filtered", "No memories match these filters.")
+            : memT("memory-empty", "Nothing remembered yet. The assistant adds facts as you chat; search or filter above.");
+        list.innerHTML = '<div class="mem-empty" role="status">' + memEsc(message) + "</div>";
+        return;
+    }
+    list.innerHTML = items.map(memRowHtml).join("");
     if (MemState.hasMore) {
         const more = document.createElement("button");
         more.type = "button";
@@ -164,67 +177,33 @@ function renderList() {
     }
 }
 
-function updateCompare() {
-    const compare = document.getElementById("mem-compare");
-    if (!compare) return;
-    const item = MemState.items.find(i => i.id === MemState.selectedId);
-    if (!item) return;
-    const original = String(item.content || "");
-    const draft = String(MemState.draft || "");
-    compare.hidden = original === draft;
-    const before = compare.querySelector("[data-mem-before]");
-    const after = compare.querySelector("[data-mem-after]");
-    if (before) before.textContent = original;
-    if (after) after.textContent = draft;
-}
-
-function renderDetail() {
-    const detail = document.getElementById("mem-detail");
-    if (!detail) return;
-    const item = MemState.items.find(i => i.id === MemState.selectedId);
-    if (!item) {
-        detail.innerHTML = '<div class="mem-detail-empty">' +
-            memEsc(memT("memory-detail-empty", "Select a memory to review it.")) + "</div>";
-        return;
-    }
-    detail.innerHTML =
-        '<header class="mem-detail-head">' +
-        '<span class="mem-kind-badge">' + memEsc(item.kind || "fact") + "</span>" +
-        '<span class="mem-detail-meta">' + memEsc(item.source || "") + " · " +
-        memEsc(memDate(item.updated_at || item.created_at)) + "</span>" +
-        '<button type="button" class="mem-pin-btn' + (item.pinned ? " pinned" : "") +
-        '" data-mem-pin="' + memEsc(item.id) + '" aria-pressed="' + (!!item.pinned) +
-        '" aria-label="' + memEsc(memT(item.pinned ? "memory-unpin" : "memory-pin", item.pinned ? "Unpin memory" : "Pin memory")) + '">' +
-        (item.pinned ? "★" : "☆") + "</button></header>" +
-        '<label class="mem-detail-field"><span>' + memEsc(memT("dashboards-content", "Content")) + "</span>" +
-        '<textarea id="mem-detail-text" rows="5" aria-label="' + memEsc(memT("memory-detail-content-label", "Memory content")) + '">' +
-        memEsc(String(MemState.draft || "")) + "</textarea></label>" +
-        '<div class="mem-compare" id="mem-compare" hidden>' +
-        '<div class="mem-compare-col"><span>' + memEsc(memT("memory-before", "Before")) + "</span><pre data-mem-before></pre></div>" +
-        '<div class="mem-compare-col"><span>' + memEsc(memT("memory-after", "After")) + "</span><pre data-mem-after></pre></div></div>" +
-        '<div class="mem-detail-actions">' +
-        '<button type="button" class="mem-btn ghost" data-mem-cancel>' + memEsc(memT("action-cancel", "Cancel")) + "</button>" +
-        '<button type="button" class="mem-btn primary" data-mem-save>' + memEsc(memT("action-save", "Save")) + "</button>" +
-        '<span class="mem-spacer"></span>' +
-        '<button type="button" class="mem-btn danger" data-mem-forget>' + memEsc(memT("memory-forget", "Forget")) + "</button></div>" +
-        '<div class="mem-forget-confirm" data-mem-forget-box hidden>' +
-        '<p>' + memEsc(memT("memory-forget-explain", "Forget removes this memory permanently. Other memories and your files are not affected.")) + "</p>" +
-        '<div class="mem-detail-actions"><button type="button" class="mem-btn ghost" data-mem-forget-cancel>' +
-        memEsc(memT("action-cancel", "Cancel")) + "</button>" +
-        '<button type="button" class="mem-btn danger" data-mem-forget-confirm>' +
-        memEsc(memT("memory-forget-confirm", "Forget this memory")) + "</button></div></div>";
-    const forgotBox = detail.querySelector("[data-mem-forget-box]");
-    if (forgotBox) forgotBox.hidden = !MemState.forgetOpen;
-    updateCompare();
-    if (window.GBAppAssist && MemState.memAssist) {
-        MemState.memAssist.setContext(String(item.kind || "fact") + ": " +
-            String(item.content || "").replace(/\s+/g, " ").slice(0, 100));
-    }
-}
-
 function renderAll() {
     renderList();
-    renderDetail();
+    if (window.GBMemoryReview && typeof window.GBMemoryReview.render === "function") {
+        window.GBMemoryReview.render();
+    }
+}
+
+/* Chooses the current row without dropping a meaningful selection when a
+ * refresh, a reopen or a Chat return lands on a page that still contains it. */
+function memResolveSelection(items, current, preferred) {
+    const has = function (id) { return items.some(function (item) { return item.id === id; }); };
+    if (current && has(current)) return current;
+    if (preferred && has(preferred)) return preferred;
+    return items.length ? items[0].id : null;
+}
+
+function memAssistContext(item) {
+    return item
+        ? String(item.kind || "fact") + ": " + String(item.content || "").replace(/\s+/g, " ").slice(0, 100)
+        : "";
+}
+
+function memRecheck() {
+    if (!MemState.selectedId) return Promise.resolve(false);
+    return memApi("/api/memory/items/" + encodeURIComponent(MemState.selectedId))
+        .then(function (data) { return !!(data && data.memory); })
+        .catch(function () { return false; });
 }
 
 async function loadItems(reset) {
@@ -245,13 +224,14 @@ async function loadItems(reset) {
         MemState.offset = offset + page.length;
         MemState.hasMore = page.length > 0 && page.length >= MemState.limit;
         MemState.kinds = [...new Set(MemState.items.map(i => i.kind).filter(Boolean))];
-        MemState.loadFailed = false;
-        if (MemState.selectedId && !MemState.items.some(i => i.id === MemState.selectedId)) {
-            MemState.selectedId = MemState.items.length ? MemState.items[0].id : null;
-        }
-        if (!MemState.selectedId && MemState.items.length) MemState.selectedId = MemState.items[0].id;
+        const preferred = MemState.pendingSelection || memStoredSelection();
+        MemState.selectedId = memResolveSelection(MemState.items, MemState.selectedId, preferred);
+        MemState.pendingSelection = MemState.selectedId === preferred ? "" : MemState.pendingSelection;
+        memStoreSelection(MemState.selectedId);
         const selected = MemState.items.find(i => i.id === MemState.selectedId);
         MemState.draft = selected ? String(selected.content || "") : "";
+        if (selected && window.GBMemoryReview) window.GBMemoryReview.rememberReturn(selected);
+        MemState.loadFailed = false;
         memSetState("");
         renderAll();
     } catch (err) {
@@ -268,106 +248,44 @@ function loadMoreItems() {
     loadItems(false);
 }
 
-function memSelect(id) {
-    const item = MemState.items.find(i => i.id === id);
-    if (!item) return;
-    MemState.selectedId = id;
-    MemState.draft = String(item.content || "");
-    MemState.forgetOpen = false;
-    renderAll();
-    const text = document.getElementById("mem-detail-text");
-    if (text) text.focus();
-}
-
-async function memSaveDraft() {
-    const item = MemState.items.find(i => i.id === MemState.selectedId);
-    if (!item || MemState.saving) return;
-    const next = String(MemState.draft || "").trim();
-    if (!next) {
-        memSetState(memT("memory-content-required", "Content is required."), true);
-        return;
-    }
-    MemState.saving = true;
-    try {
-        await memApi("/api/memory/items/" + encodeURIComponent(item.id), {
-            method: "PUT",
-            body: JSON.stringify({ content: next })
-        });
-        item.content = next;
-        MemState.draft = next;
-        memSetState(memT("memory-saved", "Memory saved."), false);
-    } catch (err) {
-        memSetState(memT("memory-save-failed", "Save failed: {error}", { error: err.message }), true);
-        MemState.saving = false;
-        renderDetail();
-        return;
-    }
-    MemState.saving = false;
-    renderAll();
-}
-
-async function memForgetSelected() {
-    const item = MemState.items.find(i => i.id === MemState.selectedId);
-    if (!item) return;
-    try {
-        await memApi("/api/memory/items/" + encodeURIComponent(item.id), { method: "DELETE" });
-        MemState.items = MemState.items.filter(i => i.id !== item.id);
-        MemState.selectedId = MemState.items.length ? MemState.items[0].id : null;
-        const next = MemState.items.find(i => i.id === MemState.selectedId);
-        MemState.draft = next ? String(next.content || "") : "";
-        MemState.forgetOpen = false;
-        memSetState(memT("memory-forgotten", "Memory forgotten."), false);
-        renderAll();
-    } catch (err) {
-        memSetState(memT("memory-forget-failed", "Could not forget this memory: {error}", { error: err.message }), true);
-        MemState.forgetOpen = true;
-        renderDetail();
-    }
-}
-
-async function togglePin(itemId) {
-    const item = MemState.items.find(i => i.id === itemId);
-    if (!item) return;
-    try {
-        await memApi("/api/memory/items/" + encodeURIComponent(itemId), {
-            method: "PUT",
-            body: JSON.stringify({ pinned: !item.pinned })
-        });
-        item.pinned = !item.pinned;
-        renderAll();
-    } catch (err) {
-        memSetState(memT("memory-pin-failed", "Pin failed: {error}", { error: err.message }), true);
-    }
-}
-
 function openAddModal() {
     const modal = document.getElementById("mem-modal");
-    document.getElementById("mem-form").reset();
+    if (!modal) return;
+    MemState.lastFocus = document.activeElement;
+    const form = document.getElementById("mem-form");
+    if (form && typeof form.reset === "function") form.reset();
     modal.classList.add("open");
-    document.getElementById("mem-f-content").focus();
+    const content = document.getElementById("mem-f-content");
+    if (content && typeof content.focus === "function") content.focus();
 }
 
 async function saveNewItem() {
-    const content = document.getElementById("mem-f-content").value.trim();
-    const kind = document.getElementById("mem-f-kind").value;
+    const contentEl = document.getElementById("mem-f-content");
+    const kindEl = document.getElementById("mem-f-kind");
+    const content = contentEl ? contentEl.value.trim() : "";
+    const kind = kindEl ? kindEl.value : "fact";
     if (!content) {
         memSetState(memT("memory-content-required", "Content is required."), true);
+        if (contentEl && contentEl.focus) contentEl.focus();
         return;
     }
     try {
-        await memApi("/api/memory/items", { method: "POST", body: JSON.stringify({ kind: kind, content: content }) });
-        document.getElementById("mem-modal").classList.remove("open");
+        const data = await memApi("/api/memory/items", {
+            method: "POST",
+            body: JSON.stringify({ kind: kind, content: content })
+        });
+        const modal = document.getElementById("mem-modal");
+        if (modal) modal.classList.remove("open");
+        const created = data && data.memory;
+        if (created && created.id) {
+            MemState.selectedId = created.id;
+            MemState.pendingSelection = created.id;
+        }
         await loadItems();
     } catch (err) {
         memSetState(memT("memory-save-failed", "Save failed: {error}", { error: err.message }), true);
+        if (contentEl && contentEl.focus) contentEl.focus();
     }
-}
-
-function memRecheck() {
-    if (!MemState.selectedId) return Promise.resolve(false);
-    return memApi("/api/memory/items?limit=100").then(function (data) {
-        return (data.items || []).some(function (item) { return item.id === MemState.selectedId; });
-    }).catch(function () { return false; });
 }
 
 function memMountAssistant() {
@@ -375,28 +293,65 @@ function memMountAssistant() {
     const root = document.getElementById("memory-app");
     const button = document.getElementById("mem-ask");
     if (!root || !button) return;
+    if (root.querySelector && root.querySelector(".gb-assist-panel")) return;
     const selected = MemState.items.find(i => i.id === MemState.selectedId);
     MemState.memAssist = window.GBAppAssist.mount(root, {
         app: "memory",
         appName: memT("app-memory-name", "Memory"),
         button: button,
-        context: selected ? String(selected.kind || "fact") + ": " +
-            String(selected.content || "").replace(/\s+/g, " ").slice(0, 100) : "",
+        context: memAssistContext(selected),
         question: memT("memory-ask-question", "What can I do with the memory controls?"),
         optIn: true,
         optInLabel: memT("memory-use-item-context", "Use the selected memory as context"),
-        recheck: memRecheck
+        recheck: memRecheck,
+        onOpen: function () {
+            if (window.GBMemoryReview) window.GBMemoryReview.rememberReturn();
+        }
     });
 }
 
-(function initMemoryApp() {
+function memApplyIcons(root) {
+    if (!root || !root.querySelectorAll) return;
+    root.querySelectorAll("[data-mem-icon]").forEach(function (el) {
+        if (el.getAttribute("data-mem-icon-done")) return;
+        const name = el.getAttribute("data-mem-icon");
+        if (window.GBIcons && typeof window.GBIcons.html === "function") {
+            el.innerHTML = window.GBIcons.html(name, 15);
+        }
+        el.setAttribute("data-mem-icon-done", "1");
+    });
+}
+
+function memBind(el, type, handler) {
+    if (!el || !el.addEventListener) return;
+    const flag = "memBound" + type;
+    if (el[flag]) return;
+    el[flag] = true;
+    el.addEventListener(type, handler);
+}
+
+function memDocumentClick(event) {
+    const target = event && event.target;
+    if (!target || typeof target.closest !== "function") return;
+    const review = window.GBMemoryReview;
+    if (!review) return;
+    const row = target.closest("[data-mem-row]");
+    if (row) { review.select(row.getAttribute("data-mem-row")); return; }
+    if (target.closest("[data-mem-save]")) { review.save(); return; }
+    if (target.closest("[data-mem-cancel]")) { review.cancel(); return; }
+    if (target.closest("[data-mem-forget-confirm]")) { review.forget(); return; }
+    if (target.closest("[data-mem-forget]")) { review.openForget(); return; }
+    if (target.closest("[data-mem-forget-cancel]")) { review.cancelForget(); }
+}
+
+function memAttach() {
     const root = document.getElementById("memory-app");
     if (!root) return;
-    if (window.GBAppAssist) memMountAssistant();
-    document.getElementById("mem-add").addEventListener("click", openAddModal);
-    document.getElementById("mem-save-item").addEventListener("click", saveNewItem);
+    memApplyIcons(root);
+    memBind(document.getElementById("mem-add"), "click", openAddModal);
+    memBind(document.getElementById("mem-save-item"), "click", saveNewItem);
     const search = document.getElementById("mem-search");
-    search.addEventListener("input", function () {
+    memBind(search, "input", function () {
         clearTimeout(MemState.searchTimer);
         MemState.searchTimer = setTimeout(function () {
             MemState.query = search.value.trim();
@@ -404,42 +359,45 @@ function memMountAssistant() {
         }, 350);
     });
     const source = document.getElementById("mem-source-filter");
-    source.addEventListener("change", function () {
+    memBind(source, "change", function () {
         MemState.sourceFilter = source.value;
         renderAll();
     });
     const date = document.getElementById("mem-date-filter");
-    date.addEventListener("change", function () {
+    memBind(date, "change", function () {
         MemState.dateFilter = date.value;
         renderAll();
     });
-    document.addEventListener("click", function (event) {
-        const row = event.target.closest("[data-mem-row]");
-        if (row) { memSelect(row.getAttribute("data-mem-row")); return; }
-        if (event.target.closest("[data-mem-save]")) { memSaveDraft(); return; }
-        if (event.target.closest("[data-mem-cancel]")) {
-            const item = MemState.items.find(i => i.id === MemState.selectedId);
-            MemState.draft = item ? String(item.content || "") : "";
-            memSetState("");
-            renderDetail();
-            return;
-        }
-        if (event.target.closest("[data-mem-forget-confirm]")) { memForgetSelected(); return; }
-        if (event.target.closest("[data-mem-forget]")) {
-            MemState.forgetOpen = true;
-            renderDetail();
-            return;
-        }
-        if (event.target.closest("[data-mem-forget-cancel]")) {
-            MemState.forgetOpen = false;
-            renderDetail();
-        }
-    });
-    document.addEventListener("input", function (event) {
-        if (event.target && event.target.id === "mem-detail-text") {
-            MemState.draft = event.target.value;
-            updateCompare();
-        }
-    });
+    if (window.GBMemoryModals) window.GBMemoryModals.attach();
+    if (window.GBMemoryReview) window.GBMemoryReview.attach();
+    if (window.GBAppAssist) memMountAssistant();
     loadItems();
-})();
+}
+
+window.GBMemory = {
+    version: 3493,
+    state: MemState,
+    api: memApi,
+    esc: memEsc,
+    t: memT,
+    setState: memSetState,
+    render: renderAll,
+    renderList: renderList,
+    load: loadItems,
+    filteredItems: filteredItems,
+    dateInFilter: memDateInFilter,
+    rowHtml: memRowHtml,
+    resolveSelection: memResolveSelection,
+    assistContext: memAssistContext,
+    recheck: memRecheck,
+    storedSelection: memStoredSelection,
+    storeSelection: memStoreSelection,
+    attach: memAttach
+};
+
+if (!window.__GBMemoryClickBound) {
+    window.__GBMemoryClickBound = true;
+    document.addEventListener("click", function (event) { memDocumentClick(event); });
+}
+
+memAttach();

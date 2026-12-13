@@ -84,7 +84,7 @@
     C.applySelectionMove = function applySelectionMove(dx, dy) {
         (C.dragSnapshot || []).forEach(function (snap) {
             var el = snap.el;
-            if (el.locked) return;
+            if (C.isElementLocked ? C.isElementLocked(el) : el.locked) return;
             el.x = snap.x + dx;
             el.y = snap.y + dy;
             if (snap.points && el.points) {
@@ -101,10 +101,34 @@
             if (snap.points) snap.el.points = snap.points.map(function (p) { return { x: p.x, y: p.y }; });
         });
         C.dragSnapshot = null;
+        C.dragMoved = false;
+        C.dragCancelled = true;
+        C.isDrawing = false;
         C.snapGuides = [];
         C.gapHints = [];
+        C.setSelectionNote(t("canvas-drag-cancelled", "Move cancelled"));
         C.redraw();
         C.updateSelectionToolbar();
+    };
+
+    C.nudgeSelection = function nudgeSelection(dx, dy) {
+        var list = editableList();
+        if (!list.length) {
+            C.setSelectionNote(t("canvas-selection-locked", "The layer or element is locked. Unlock it to move or delete."));
+            return false;
+        }
+        list.forEach(function (el) {
+            el.x = (el.x || 0) + dx;
+            el.y = (el.y || 0) + dy;
+            if (el.points) {
+                el.points = el.points.map(function (p) { return { x: p.x + dx, y: p.y + dy }; });
+            }
+        });
+        C.saveHistory();
+        C.redraw();
+        C.updateSelectionToolbar();
+        if (C.selectedElement) C.showElementProperties(C.selectedElement);
+        return true;
     };
 
     function boxOf(el) {

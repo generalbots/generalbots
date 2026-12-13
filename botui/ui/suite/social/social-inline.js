@@ -271,6 +271,7 @@
       });
       var entity = { type: "app", id: "social", name: excerpt(text, 60) || communityName() };
       assistHost.hidden = false;
+      refine.setAttribute("aria-expanded", "true");
       if (assist) {
         assist.update({
           entity: entity,

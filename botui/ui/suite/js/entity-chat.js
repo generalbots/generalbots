@@ -250,12 +250,13 @@
         ask.type = "button";
         ask.className = "gb-entity-ask";
         ask.setAttribute("aria-keyshortcuts", "Alt+C");
-        ask.textContent = t("entity-chat-ask", "Ask in Chat");
+        ask.textContent = config.actionLabel || t("entity-chat-ask", "Ask in Chat");
 
         const status = document.createElement("p");
         status.className = "gb-entity-chat-status";
         status.setAttribute("role", "status");
         status.setAttribute("aria-live", "polite");
+        if (config.note) status.textContent = config.note;
 
         function renderChip() {
             chip.hidden = !state.context;

@@ -145,4 +145,10 @@
   ].join("\n");
 
   inject("mailTplSlot4", guide);
+
+  /* #3606 — the layout is built on open; start the tour once the rail and the
+   * list exist. The definition is preloaded by the desktop shell. */
+  if (window.GBTour && typeof window.GBTour.autoStartIfOpen === "function") {
+    window.GBTour.autoStartIfOpen("mail");
+  }
 })();

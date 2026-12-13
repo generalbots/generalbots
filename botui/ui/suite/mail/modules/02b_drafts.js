@@ -234,47 +234,9 @@
     }
 
     function saveServer(data) {
-        var headers = draftHeaders();
-        var payload = {
-            account_id: data.accountId,
-            to: data.to,
-            cc: data.cc || undefined,
-            bcc: data.bcc || undefined,
-            subject: data.subject,
-            body_html: data.body,
-            attachments: (data.attachments || []).map(function (item) {
-                return { name: item.name, type: item.type, size: item.size };
-            })
-        };
-        if (data.draftId) payload.draft_id = data.draftId;
-        function post(body) {
-            return fetch("/api/email/draft/auto", {
-                method: "POST",
-                headers: headers,
-                credentials: "same-origin",
-                body: JSON.stringify(body)
-            });
-        }
-        return post(payload).then(function (response) {
-            if (response.status === 404 || response.status === 409) {
-                var copy = Object.assign({}, payload);
-                delete copy.draft_id;
-                return post(copy).then(function (retry) {
-                    if (!retry.ok) throw { status: retry.status, conflict: true };
-                    return retry.json().then(function (row) {
-                        return { row: row, copied: true };
-                    });
-                });
-            }
-            if (!response.ok) throw { status: response.status };
-            return response.json().then(function (row) { return { row: row, copied: false }; });
-        }).then(function (result) {
-            var row = result.row || {};
-            var id = row.id || row.draft_id;
-            var current = form();
-            if (id && current) current.setAttribute("data-draft-id", id);
-            return result;
-        });
+        return window.GBMailDraftsServer
+            ? window.GBMailDraftsServer.save(data)
+            : Promise.reject({ status: 0 });
     }
 
     function save(explicit) {

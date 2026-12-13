@@ -310,10 +310,12 @@
     }
 
     function history(id) {
-        var host = document.querySelector('[data-kyc-history-host]');
-        if (!host) return select(id);
         var target = id || selectedId;
-        if (target) loadHistory(target);
+        if (!target) return;
+        if (String(target) !== String(selectedId)) return select(target);
+        var host = document.querySelector('[data-kyc-history-host]');
+        if (host) loadHistory(target);
+        else select(target);
     }
 
     function bind() {

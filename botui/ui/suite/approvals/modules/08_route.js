@@ -96,6 +96,21 @@
     publish: "Alt+P"
   };
 
+  var lastAction = null;
+  document.addEventListener("focusin", function (event) {
+    var button = event.target && event.target.closest
+      ? event.target.closest("#apprActions [data-action]") : null;
+    if (button) lastAction = button.getAttribute("data-action");
+  });
+
+  function restoreFocus() {
+    if (!lastAction) return;
+    var current = document.activeElement;
+    if (current && current.closest && current.closest("#apprActions")) return;
+    var button = document.querySelector('#apprActions [data-action="' + lastAction + '"]');
+    if (button && !button.disabled) button.focus({ preventScroll: true });
+  }
+
   function decorateActions() {
     var impact = t("approvals-impact");
     document.querySelectorAll("#apprActions [data-action]").forEach(function (button) {
@@ -108,6 +123,7 @@
     if (delegate) delegate.title = impact;
     var delegateTo = document.getElementById("apprDelegateTo");
     if (delegateTo) delegateTo.setAttribute("aria-keyshortcuts", "Alt+D");
+    restoreFocus();
   }
 
   function isTyping(target) {

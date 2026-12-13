@@ -307,7 +307,6 @@ function searchStock(q){
 async function apiPost(url, body){
     return apiCall(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
 }
-
 function openModal(id){ return kit.showModal(id); }
 function closeModal(id){ return kit.hideModal(id); }
 

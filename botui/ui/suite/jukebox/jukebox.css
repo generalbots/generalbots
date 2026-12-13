@@ -246,6 +246,8 @@
 /* #3520 — highlighted station vs the stream actually playing. */
 #jukeboxNowPlaying { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 55%; }
 .jukebox-buffer { color: var(--id-warn-text) !important; }
+.jukebox-app.is-tuning .jukebox-station { border-color: var(--id-warn); }
+.jukebox-app.is-tuning #jukeboxTrackTitle { color: var(--id-warn-text); }
 .jukebox-retry {
     grid-column: 1 / -1;
     height: 32px;

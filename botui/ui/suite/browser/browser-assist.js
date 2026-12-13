@@ -32,13 +32,14 @@
     });
 
     api.setAssistHandle(handle);
-    api.openAssist = function () { handle.open(); };
+    function openAssist() { handle.open(); }
+    api.openAssist = openAssist;
 
-    if (button) button.addEventListener("click", function () { handle.open(); });
+    if (button) button.addEventListener("click", openAssist);
 
     if (typeof api.onDispose === "function") {
         api.onDispose(function () {
-            if (button) button.removeEventListener("click", handle.open);
+            if (button) button.removeEventListener("click", openAssist);
             handle.close();
             api.setAssistHandle(null);
         });

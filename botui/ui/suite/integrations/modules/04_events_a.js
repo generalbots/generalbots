@@ -9,6 +9,23 @@
         return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
     }
 
+    // #3523 — after an OAuth return the setup guide is the next step, but the
+    // detail panel can only show the connected four-step guide once both the
+    // catalog and the connection list have arrived. Whichever request finishes
+    // last consumes the pending provider, so the panel never renders the
+    // disconnected guide for an account that is already connected.
+    function openAfterOauth(root, state) {
+        if (!state || !state.oauthProvider || state.catalogStatus !== "ready" ||
+            state.connectedStatus !== "ready") {
+            return;
+        }
+        var provider = state.oauthProvider;
+        state.oauthProvider = "";
+        if (typeof namespace.openDetails === "function") {
+            namespace.openDetails(root, provider);
+        }
+    }
+
     function syncStatusButtons(root, state) {
         root.querySelectorAll("[data-status]").forEach(function (button) {
             button.setAttribute("aria-pressed", String(button.dataset.status === state.statusFilter));

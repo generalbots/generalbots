@@ -11,13 +11,16 @@ use image::imageops::FilterType;
 use image::{DynamicImage, ImageFormat, ImageReader, Rgba, RgbaImage};
 use serde_json::{json, Map, Value};
 
-use crate::signature_vector::{reject, sanitize_svg, DesignError, MAX_SOURCE_DIMENSION};
+pub use crate::signature_vector::{sanitize_svg, DesignError};
+use crate::signature_vector::{reject, safe_link, MAX_SOURCE_DIMENSION};
 
 /// Delivered JPEG bounds (high resolution, still bounded).
 pub const MAX_JPEG_DIMENSION: u32 = 1600;
 pub const MIN_JPEG_DIMENSION: u32 = 32;
 /// Largest uploaded raster accepted before decoding.
 pub const MAX_JPEG_BYTES: usize = 3 * 1024 * 1024;
+/// JSON body budget that fits a base64 JPEG at `MAX_JPEG_BYTES`.
+pub const MAX_UPLOAD_BODY_BYTES: usize = 6 * 1024 * 1024;
 /// Longest alternative text carried by the inline part.
 pub const MAX_ALT_CHARS: usize = 200;
 /// Longest guided-design text line.
@@ -33,14 +36,6 @@ fn trimmed(value: Option<&Value>, limit: usize) -> Result<String, DesignError> {
         return reject("signature-design-too-long");
     }
     Ok(text)
-}
-
-fn safe_link(href: &str) -> bool {
-    let lower = href.trim().to_ascii_lowercase();
-    lower.starts_with("https://")
-        || lower.starts_with("http://")
-        || lower.starts_with("mailto:")
-        || lower.starts_with("tel:")
 }
 
 pub fn sanitize_design(input: &Value) -> Result<Value, DesignError> {

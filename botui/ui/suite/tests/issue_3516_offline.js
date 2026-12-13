@@ -68,6 +68,7 @@ assert(inline.includes("selectedText()"), "the handoff reads the reviewed select
 assert(inline.includes("value.slice(start, end)"), "only the selection becomes the chat context");
 assert(inline.includes("recheck: recheckPosting"), "access is rechecked when resolving the reference");
 assert(inline.includes("social-refine-private"), "the panel explains that the revision is private");
+assert(inline.includes('aria-controls="socialInlineAssist"'), "the refine action is programmatically tied to its panel");
 assert(inline.includes("event.ctrlKey || event.metaKey"), "publish has a keyboard equivalent");
 assert(inline.includes('event.key === "Escape"'), "Escape closes the chat panel and restores focus");
 assert(inline.includes("content.focus()"), "focus returns to the editor after the panel closes");

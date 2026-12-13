@@ -4,7 +4,6 @@
 (function (app) {
     "use strict";
     if (!app) return;
-
     function root() {
         return document.getElementById("gb-clock-root") ||
             (document.currentScript ? document.currentScript.closest(".gb-clock") : null);
