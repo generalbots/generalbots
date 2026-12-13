@@ -84,6 +84,10 @@ pub async fn catalog_handler(headers: axum::http::HeaderMap) -> Json<serde_json:
             let core = CORE_APPS.contains(&id);
             let compiled = core || is_app_compiled(id);
             let available = registry::is_available(a.requires, provisioned.as_ref());
+            // #3541 — one launch verdict for the launcher and the App Store:
+            // whether a window can actually load this app, and the first reason
+            // it cannot (a missing build, a missing component or no route).
+            let open_blocker = registry::launch_blocker(compiled, available, &a.url);
             let is_hidden = hidden.contains(id) || !available;
             let always = a.is_always_visible();
             // #3377/#3378/#3436 — internal and admin entries stay enabled (a

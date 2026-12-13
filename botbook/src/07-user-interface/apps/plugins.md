@@ -64,8 +64,9 @@ sidebar, then open **Plugins** from the app menu.
 
 - A manifest only takes effect when the signed plugin feature is present in the
   build and its tools are enabled.
-- The manager does not author or sign manifests; produce them with the
-  documented manifest format.
+- The manager does not author manifests: upload a JSON file in the documented
+  format. The server signs every accepted upload with `GB_PLUGIN_SIGNING_KEY`
+  and refuses the upload when that key is unset.
 - Only manifests under the server's plugin prefix are listed.
 
 ## See Also

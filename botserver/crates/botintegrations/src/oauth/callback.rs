@@ -314,7 +314,22 @@ async fn callback_inner(
         .map(str::to_string);
     let granted_scopes = body.get("scope").cloned().unwrap_or(Value::Null);
 
-    let connection_id = Uuid::now_v7();
+    // Resume an interrupted setup: if this operator already has an active
+    // connection for the provider, refresh that grant instead of creating a
+    // second connection (and a second Vault entry) for the same provider.
+    let existing = {
+        let mut conn = state.pool.get().map_err(|_| {
+            error_response(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                IntegrationError::VaultUnavailable,
+            )
+        })?;
+        repository::find_active_owned_by_provider(&mut conn, &scope, &provider)?
+    };
+    let connection_id = existing.unwrap_or_else(Uuid::now_v7);
+    let expires_at = expires_in.and_then(|seconds| {
+        chrono::Duration::try_seconds(seconds).map(|duration| chrono::Utc::now() + duration)
+    });
     let mut envelope = json!({ "token": access_token });
     if let Some(refresh) = &refresh_token {
         envelope["refresh_token"] = Value::String(refresh.clone());
@@ -336,34 +351,49 @@ async fn callback_inner(
             IntegrationError::VaultUnavailable,
         )
     })?;
-    repository::insert(
-        &mut conn,
-        &scope,
-        &repository::NewConnectionInsert {
+    let resumed = existing.is_some();
+    if resumed {
+        let updated = repository::update_oauth_grant(
+            &mut conn,
+            &scope,
             connection_id,
-            provider_slug: &provider,
-            display_name: &format!("{provider} via oauth"),
-            auth_kind: "oauth2",
-            vault_path: &stored_path,
-            granted_scopes: &granted_scopes,
-            visibility: "private",
-            configuration: &json!({"via": "authorization-code"}),
-            expires_at: expires_in.and_then(|seconds| {
-                chrono::Duration::try_seconds(seconds).map(|duration| chrono::Utc::now() + duration)
-            }),
-        },
-    )
-    .map_err(|error| {
-        log::error!("oauth connection insert failed for {provider}: {error:?}");
-        error_response(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            IntegrationError::VaultUnavailable,
+            &granted_scopes,
+            expires_at,
+        )?;
+        if !updated {
+            return Err(error_response(
+                StatusCode::NOT_FOUND,
+                IntegrationError::NotFound,
+            ));
+        }
+    } else {
+        repository::insert(
+            &mut conn,
+            &scope,
+            &repository::NewConnectionInsert {
+                connection_id,
+                provider_slug: &provider,
+                display_name: &format!("{provider} via oauth"),
+                auth_kind: "oauth2",
+                vault_path: &stored_path,
+                granted_scopes: &granted_scopes,
+                visibility: "private",
+                configuration: &json!({"via": "authorization-code"}),
+                expires_at,
+            },
         )
-    })?;
+        .map_err(|error| {
+            log::error!("oauth connection insert failed for {provider}: {error:?}");
+            error_response(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                IntegrationError::VaultUnavailable,
+            )
+        })?;
+    }
     let event = repository::NewConnectionEvent {
         connection_id: Some(connection_id),
         actor_user_id: user_id,
-        event_type: "connect",
+        event_type: if resumed { "connection.resumed" } else { "connect" },
         outcome: "success",
         risk_level: "medium",
         metadata: &json!({"method": "oauth2"}),
@@ -371,11 +401,32 @@ async fn callback_inner(
     repository::record_event(&mut conn, &scope, &event).ok();
     drop(conn);
 
-    let return_to = payload
-        .get("r")
-        .and_then(Value::as_str)
-        .filter(|value| value.starts_with('/'))
-        .unwrap_or("/integrations")
-        .to_string();
-    Ok(Redirect::to(&return_to).into_response())
+    Ok(redirect_to_catalog(
+        &base,
+        &return_to,
+        "connected",
+        &provider,
+        resumed,
+    ))
+}
+
+/// Return to the catalog with a sanitized outcome. The query carries a status
+/// token and the provider slug only — never the code, state or token (#3523).
+fn redirect_to_catalog(
+    base: &str,
+    return_to: &str,
+    outcome: &str,
+    provider: &str,
+    resumed: bool,
+) -> Response {
+    let separator = if return_to.contains('?') { '&' } else { '?' };
+    let mut target = format!(
+        "{base}{return_to}{separator}integration={}&oauth_provider={}",
+        urlencoding::encode(outcome),
+        urlencoding::encode(provider)
+    );
+    if resumed {
+        target.push_str("&resumed=1");
+    }
+    Redirect::to(&target).into_response()
 }

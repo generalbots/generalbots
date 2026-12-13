@@ -26,12 +26,28 @@
         <button type="button" class="gb-notepad-btn" id="gb-notepad-replace-undo" data-i18n="action-undo" hidden>Undo</button>
         <button type="button" class="gb-notepad-btn" id="gb-notepad-find-close" data-i18n="action-close" aria-keyshortcuts="Escape">Close</button>
     </div>
+    <!-- #3540 — review every match before the draft is changed. -->
+    <div class="gb-notepad-review" id="gb-notepad-replace-review" role="region" aria-live="polite" hidden>
+        <div class="gb-notepad-review-head">
+            <span id="gb-notepad-review-title" class="gb-notepad-review-title"></span>
+            <button type="button" class="gb-notepad-btn" id="gb-notepad-review-apply" data-i18n="action-apply">Apply</button>
+            <button type="button" class="gb-notepad-btn" id="gb-notepad-review-cancel" data-i18n="action-cancel">Cancel</button>
+        </div>
+        <ul id="gb-notepad-review-list" class="gb-notepad-review-list"></ul>
+    </div>
+    <!-- #3540 — the shared Chat handoff shows a reviewed excerpt and an editable question. -->
+    <div class="gb-notepad-rewrite" id="gb-notepad-rewrite-panel" hidden>
+        <p id="gb-notepad-rewrite-excerpt" class="gb-notepad-rewrite-excerpt"></p>
+        <div id="gb-notepad-rewrite-host"></div>
+        <button type="button" class="gb-notepad-btn" id="gb-notepad-rewrite-close" data-i18n="action-close">Close</button>
+    </div>
     <textarea id="gb-notepad-text" class="gb-notepad-text" spellcheck="false" data-gb-field="text" placeholder="Plain notes, saved locally…" data-i18n-placeholder="notepad-placeholder"></textarea>
     <div class="gb-notepad-foot">
         <span id="gb-notepad-status" role="status" aria-live="polite" aria-atomic="true" data-i18n="canvas-saved">Saved</span>
         <button type="button" class="gb-notepad-btn" id="gb-notepad-retry" data-i18n="notepad-retry" hidden>Retry</button>
     </div>
 </div>
-<script src="/suite/notepad/modules/20_find.js?v=1"></script>
-<script src="/suite/notepad/notepad.js?v=4"></script>
+<script src="/suite/js/entity-chat.js?v=1"></script>
+<script src="/suite/notepad/modules/20_find.js?v=2"></script>
+<script src="/suite/notepad/notepad.js?v=5"></script>
 <script src="/suite/notepad/modules/13_delta.js?v=4"></script>

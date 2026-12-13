@@ -85,7 +85,7 @@ function sandbox(response) {
         reset: function () { calls.reset += 1; },
     };
     const context = {
-        console: console,
+        console: { log: console.log, error: function () {} },
         Promise: Promise,
         JSON: JSON,
         Object: Object,

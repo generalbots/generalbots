@@ -98,6 +98,8 @@ window.GBApprovals = (function () {
     "approvals-chat-question": "Summarize changes and outstanding conditions.",
     "approvals-chat-context": "Approval {title} ({id}), document {doc}, revision {revision}, status {status}. Authority to sign or decide stays in the app.",
     "approvals-impact": "Approve advances the route; Request changes returns it to the owner; Delegate reassigns the current step. Every decision is signed.",
+    "approvals-route-title": "Approval route",
+    "approvals-route-empty": "This approval has no route yet.",
     "approvals-review-title": "Private review workspace",
     "approvals-review-subtitle": "Keep your unfinished reasoning separate from the decision reason and the outward message. A private note is never sent to anyone.",
     "approvals-review-audience-private": "Private note · only you",

@@ -51,6 +51,18 @@ pub struct AttachmentInfo {
     pub size_bytes: i64,
 }
 
+/// One entry of a course outline. Lesson ids are derived from the course id
+/// (UUIDv5) so a resume target stays stable while the process is running.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LessonOutline {
+    pub id: Uuid,
+    pub course_id: Uuid,
+    pub title: String,
+    pub content: String,
+    pub lesson_order: i32,
+    pub duration_minutes: i32,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LessonResponse {
     pub id: Uuid,

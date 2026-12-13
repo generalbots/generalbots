@@ -14,9 +14,7 @@ use axum::{
 };
 use base64::Engine;
 use botcore::WorkClass;
-use botdrive::document_import::{
-    DocumentImportKind, ImportGuard, cleanup_partial_write,
-};
+use botdrive::document_import::{DocumentImportKind, ImportGuard};
 use botsecurity_core::upload_hostile::{macro_strip, password as password_guard};
 use botsecurity_core::upload_policy::{self, UploadClass};
 use std::sync::Arc;
@@ -424,11 +422,14 @@ pub async fn handle_import_sheet(
             // #3576 — a failed save must not leave a half-written workbook.
             if let Some(drive) = state.drive.as_ref() {
                 let base = crate::state::get_user_sheets_path(&user_id);
-                let keys = [
+                for key in [
                     format!("{}/{}.json", base, sheet.id),
                     format!("{}/{}.meta.json", base, sheet.id),
-                ];
-                cleanup_partial_write(drive.as_ref(), "gbo", &keys).await;
+                ] {
+                    if let Err(cleanup) = drive.delete_object("gbo", &key).await {
+                        log::warn!("botsheet::import: could not remove partial {key}: {cleanup}");
+                    }
+                }
             }
             return Err((
                 StatusCode::INTERNAL_SERVER_ERROR,

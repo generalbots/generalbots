@@ -249,6 +249,7 @@ pub fn all_apps() -> Vec<AppDefinition> {
 
 mod entries;
 mod entries_extra;
+mod launch;
 mod ownership;
 mod requires;
 

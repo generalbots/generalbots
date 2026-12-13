@@ -120,6 +120,11 @@ function load() {
       try { return JSON.parse(raw); } catch (error) { return fallback; }
     },
     gbFormatDateTime: function () { return "now"; },
+    gbStoreGet: function (key, fallback) {
+      const raw = localStorage.getItem(key);
+      if (raw == null) return fallback;
+      try { return JSON.parse(raw); } catch (error) { return fallback; }
+    },
     fetch: function () { return Promise.reject(new Error("offline test")); },
     console: console,
     Math: Math,
