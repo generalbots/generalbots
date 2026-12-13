@@ -67,3 +67,4 @@ browser-nothing-to-load = まだ読み込むものがありません。
 browser-nothing-to-reload = まだ再読み込みするものがありません。
 browser-retry = 再試行
 browser-tab-limit = 最大 {count} 個のタブを開いたままにできます。
+browser-assist-question = このブラウザのコントロールまたはエラーと、次にできることを説明してください。

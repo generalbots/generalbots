@@ -16,3 +16,5 @@ canvas-lock-title = Auswahl sperren oder entsperren
 canvas-context-none = Kein Element ausgewählt
 canvas-context-line = Canvas {target} · Revision {rev} · {count} Element(e): {types}
 canvas-chat-group-q = Erkläre diese Gruppe und wie sie zusammengestellt wurde.
+canvas-drag-cancelled = Verschieben abgebrochen
+canvas-selection-locked = Die Ebene oder das Element ist gesperrt. Entsperre es zum Verschieben oder Löschen.

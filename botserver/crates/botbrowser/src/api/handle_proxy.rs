@@ -193,4 +193,15 @@ mod rewrite_tests {
         let out = rewrite_html("<p>hi</p>", "https://vendor.example/");
         assert!(out.starts_with(r#"<base href="https://vendor.example/">"#));
     }
+
+    #[test]
+    fn the_embed_policy_separates_documents_text_and_files() {
+        assert_eq!(embed_kind("text/html; charset=utf-8"), "html");
+        assert_eq!(embed_kind("application/xhtml+xml"), "html");
+        assert_eq!(embed_kind("text/plain"), "text");
+        assert_eq!(embed_kind("application/json"), "text");
+        assert_eq!(embed_kind("application/pdf"), "unsupported");
+        assert_eq!(embed_kind("image/png"), "unsupported");
+        assert_eq!(embed_kind("application/octet-stream"), "unsupported");
+    }
 }

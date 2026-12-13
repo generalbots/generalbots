@@ -209,7 +209,7 @@ h.test("a successful list save announces once and reloads the rows", () => {
     app.setApi((pathname, options) => Promise.resolve(options.method === "POST" ? {} : []));
     return app.sandbox.saveList().then(() => {
         h.assert(count(app.calls, "POST") === 1, "one save mutation");
-        h.assert(count(app.calls, "GET") === 1, "the list reloads");
+        h.assert(app.calls.filter((call) => call.path === "/api/xrm/lists").length === 1, "the list reloads");
         h.assert(app.ids["list-modal"].style.display === "none", "the modal closes");
         h.assert(/created/i.test(app.ids["lists-status"].textContent), "the result is announced");
     });

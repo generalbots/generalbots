@@ -109,9 +109,7 @@
                     );
                     return;
                 }
-                if (typeof window.confirm === 'function' && window.confirm(question)) {
-                    discard();
-                }
+                window.gbLogError ? window.gbLogError(new Error('GBModal unavailable'), 'database:discard') : null;
                 return;
             }
         }

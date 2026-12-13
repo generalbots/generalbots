@@ -67,3 +67,4 @@ browser-nothing-to-load = Noch nichts zu laden.
 browser-nothing-to-reload = Noch nichts neu zu laden.
 browser-retry = Erneut versuchen
 browser-tab-limit = Du kannst bis zu {count} Tabs offen halten.
+browser-assist-question = Erkläre dieses Browser-Steuerelement oder diesen Fehler und was ich als Nächstes tun kann.

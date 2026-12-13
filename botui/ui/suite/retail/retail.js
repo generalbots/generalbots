@@ -155,8 +155,8 @@ function renderStock(){
         return;
     }
     tbody.innerHTML=filtered.map(function(s){
-        var avail = Number(s.available||0), min = Number(s.min||0);
-        var status=avail<=0?'out':avail<=min?'low':'in';
+        var avail = metricFinite(s.available), min = metricFinite(s.min);
+        var status=avail===null?'unknown':avail<=0?'out':(min!==null&&avail<=min)?'low':'in';
         var subject = s.product_id || s.sku || s.id || '';
         return '<tr data-retail-sku="'+escapeHtml(String(s.sku||''))+'" data-retail-key="'+escapeHtml(stockSku(s))+'" data-retail-product="'+escapeHtml(String(s.product||''))+'" data-retail-branch="'+escapeHtml(stockBranch(s))+'">'
             +'<td>'+escapeHtml(s.sku||'')+'</td>'

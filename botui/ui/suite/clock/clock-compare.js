@@ -185,7 +185,7 @@
         const zones = chatZones();
         if (!zones) return "";
         return t('clock-chat-context', 'Timezone comparison') + ' · ' + zones +
-            ' · ' + formatLocal(state.instant);
+            ' · ' + Shared.formatLocalInput(state.instant).replace('T', ' ');
     }
 
     function chatQuestion() {
@@ -212,6 +212,11 @@
             if (!window.GBEntityChat || typeof window.GBEntityChat.attach !== 'function') {
                 showStatus(t('clock-chat-unavailable',
                     'Chat is not available here. Open Chat from the desktop to ask about time zones.'));
+                return;
+            }
+            if (!chatContext()) {
+                showStatus(t('clock-pin-empty',
+                    'Pin a time zone to compare the same instant.'));
                 return;
             }
             if (state.chat && typeof state.chat.update === 'function') {

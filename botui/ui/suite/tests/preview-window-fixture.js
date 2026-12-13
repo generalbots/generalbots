@@ -253,7 +253,6 @@ function makeDocument() {
     document.activeElement = document.body;
     return document;
 }
-
 function makeEnv(params) {
     const document = makeDocument();
     const byId = document._byId;
@@ -270,7 +269,6 @@ function makeEnv(params) {
             wm.activeWindowId = "chat";
         },
     };
-
     function add(tag, id, className, parent) {
         const el = new El(tag, document);
         if (id) {
@@ -281,7 +279,6 @@ function makeEnv(params) {
         (parent || document.body).appendChild(el);
         return el;
     }
-
     const windowBody = add("div", "window-body-preview", "window-element");
     const preview = add("div", "gbPreview", "gb-preview", windowBody);
     add("span", "gbPreviewName", "gb-preview-name", preview);
@@ -295,7 +292,6 @@ function makeEnv(params) {
         add("button", id, "gb-preview-btn", preview);
     });
     const messages = add("div", "messages", "", document.body);
-
     const context = {
         console,
         Promise,
@@ -372,7 +368,6 @@ function makeEnv(params) {
         document.dispatchEvent(Object.assign({ type }, event));
     };
     vm.createContext(context);
-
     return {
         context,
         document,
@@ -405,7 +400,6 @@ function makeEnv(params) {
         },
     };
 }
-
 function respond(entry, bytes) {
     const data = new Uint8Array(bytes || [1, 2, 3]);
     entry.resolve({
@@ -424,13 +418,11 @@ function respond(entry, bytes) {
         },
     });
 }
-
 async function resolveAll(env, bytes) {
     const waiting = env.pending.splice(0);
     waiting.forEach((entry) => respond(entry, bytes));
     await flush();
 }
-
 function load(env) {
     MODULES.forEach((file) => {
         vm.runInContext(read(file), env.context, { filename: file });
@@ -441,11 +433,9 @@ function load(env) {
     });
     return { N: env.N, GBPreview: env.context.GBPreview };
 }
-
 function pathsJoin(list) {
     return Array.prototype.join.call(list, "|");
 }
-
 module.exports = {
     ROOT,
     read,

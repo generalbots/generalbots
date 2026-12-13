@@ -16,10 +16,10 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 use uuid::Uuid;
 
-use super::signature_payload::{prepare, sanitize_scope, SignaturePayload};
+use super::signature_payload::{design_error, prepare, sanitize_scope, SignaturePayload};
 use crate::models::{extract_user_from_session, AppState};
 use crate::signature_delivery::clear_other_defaults;
-use crate::signature_design::{prepare_jpeg, sanitize_design, sanitize_svg, DesignError};
+use crate::signature_design::{prepare_jpeg, sanitize_design, sanitize_svg};
 use crate::types::{CreateSignatureRequest, RenderSignatureRequest, UpdateSignatureRequest};
 
 fn strip_html_tags(html: &str) -> String {

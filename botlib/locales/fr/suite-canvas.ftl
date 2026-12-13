@@ -16,3 +16,5 @@ canvas-lock-title = Verrouiller ou déverrouiller la sélection
 canvas-context-none = Aucun élément sélectionné
 canvas-context-line = Canevas {target} · révision {rev} · {count} élément(s) : {types}
 canvas-chat-group-q = Expliquez ce groupe et comment il a été assemblé.
+canvas-drag-cancelled = Déplacement annulé
+canvas-selection-locked = Le calque ou l’élément est verrouillé. Déverrouillez-le pour le déplacer ou le supprimer.

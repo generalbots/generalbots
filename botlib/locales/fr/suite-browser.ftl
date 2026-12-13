@@ -67,3 +67,4 @@ browser-nothing-to-load = Rien à charger pour l’instant.
 browser-nothing-to-reload = Rien à recharger pour l’instant.
 browser-retry = Réessayer
 browser-tab-limit = Vous pouvez garder jusqu’à {count} onglets ouverts.
+browser-assist-question = Expliquez ce contrôle ou cette erreur du Navigateur et la suite à donner.

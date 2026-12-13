@@ -16,3 +16,5 @@ canvas-lock-title = Lock or unlock selection
 canvas-context-none = No element selected
 canvas-context-line = Canvas {target} · revision {rev} · {count} element(s): {types}
 canvas-chat-group-q = Explain this group and how it was assembled.
+canvas-drag-cancelled = Move cancelled
+canvas-selection-locked = The layer or element is locked. Unlock it to move or delete.

@@ -67,3 +67,4 @@ browser-nothing-to-load = Пока нечего загружать.
 browser-nothing-to-reload = Пока нечего перезагружать.
 browser-retry = Повторить
 browser-tab-limit = Можно держать открытыми до {count} вкладок.
+browser-assist-question = Объясни этот элемент или ошибку Браузера и что делать дальше.

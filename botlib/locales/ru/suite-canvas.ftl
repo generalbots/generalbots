@@ -16,3 +16,5 @@ canvas-lock-title = Заблокировать или разблокироват
 canvas-context-none = Элемент не выбран
 canvas-context-line = Холст {target} · ревизия {rev} · {count} элемент(ов): {types}
 canvas-chat-group-q = Объясни эту группу и как она была собрана.
+canvas-drag-cancelled = Перемещение отменено
+canvas-selection-locked = Слой или элемент заблокирован. Разблокируйте, чтобы переместить или удалить.

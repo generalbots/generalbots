@@ -67,3 +67,4 @@ browser-nothing-to-load = Aún no hay nada que cargar.
 browser-nothing-to-reload = Aún no hay nada que recargar.
 browser-retry = Intentar de nuevo
 browser-tab-limit = Puedes mantener hasta {count} pestañas abiertas.
+browser-assist-question = Explica este control o error del Navegador y qué puedo hacer después.

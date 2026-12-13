@@ -190,4 +190,91 @@
 
   var initial = document.getElementById("notesBoard");
   if (initial) attach(initial);
+
+  // ---- compact arrangement, list view, hide/recover and keyboard moves ----
+  function arrange(board) {
+    var notes = window.GBNotes.list ? window.GBNotes.list() : [];
+    var cols = 3;
+    var cellW = 240;
+    var cellH = 168;
+    notes.forEach(function (note, index) {
+      var key = window.GBNotes.keyOf ? window.GBNotes.keyOf(note) : note.id;
+      var x = (index % cols) * cellW + 8;
+      var y = Math.floor(index / cols) * cellH + 8;
+      window.GBNotes.move(key, x, y);
+    });
+  }
+
+  function bindControls(board) {
+    if (!board || board.dataset.notesControls === "1") return;
+    board.dataset.notesControls = "1";
+    var arrangeBtn = document.getElementById("notesArrange");
+    if (arrangeBtn) arrangeBtn.addEventListener("click", function () { arrange(board); });
+    var listBtn = document.getElementById("notesListView");
+    if (listBtn) {
+      listBtn.addEventListener("click", function () {
+        var on = !board.classList.contains("is-list-view");
+        board.classList.toggle("is-list-view", on);
+        listBtn.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+    }
+    var hideBtn = document.getElementById("notesHideBoard");
+    var hiddenNote = document.getElementById("notesHiddenNote");
+    function paintHidden(hidden) {
+      board.hidden = hidden;
+      if (hideBtn) hideBtn.textContent = hidden
+        ? t("notes-show-board", "Show board")
+        : t("notes-hide-board", "Hide board");
+      if (hiddenNote) {
+        hiddenNote.hidden = !hidden;
+        hiddenNote.textContent = hidden
+          ? t("notes-board-hidden", "The board is hidden. Your notes are still saved.")
+          : "";
+      }
+    }
+    var hidden = false;
+    try { hidden = window.localStorage.getItem("gb-sticky-notes-hidden") === "1"; } catch (_) { hidden = false; }
+    paintHidden(hidden);
+    if (hideBtn) hideBtn.addEventListener("click", function () {
+      paintHidden(!board.hidden);
+      try { window.localStorage.setItem("gb-sticky-notes-hidden", board.hidden ? "1" : "0"); } catch (_) { /* storage disabled */ }
+    });
+    board.addEventListener("keydown", function (event) {
+      if (!event.altKey) return;
+      var textarea = event.target.closest ? event.target.closest("textarea[data-key]") : null;
+      if (!textarea) return;
+      var card = textarea.closest(".note-card");
+      var key = card ? card.getAttribute("data-key") : "";
+      if (!card || !key) return;
+      var note = (window.GBNotes.list ? window.GBNotes.list() : []).filter(function (item) {
+        return String(window.GBNotes.keyOf ? window.GBNotes.keyOf(item) : item.id) === String(key);
+      })[0];
+      if (!note) return;
+      var step = event.shiftKey ? 1 : 20;
+      var x = Number(note.x) || 0;
+      var y = Number(note.y) || 0;
+      if (event.key === "ArrowLeft") x -= step;
+      else if (event.key === "ArrowRight") x += step;
+      else if (event.key === "ArrowUp") y -= step;
+      else if (event.key === "ArrowDown") y += step;
+      else return;
+      event.preventDefault();
+      window.GBNotes.move(key, Math.max(0, x), Math.max(0, y));
+    });
+    board.addEventListener("focusin", function (event) {
+      var card = event.target.closest ? event.target.closest(".note-card") : null;
+      if (card) card.style.zIndex = "var(--z-dropdown)";
+    });
+    board.addEventListener("focusout", function (event) {
+      var card = event.target.closest ? event.target.closest(".note-card") : null;
+      if (card) card.style.zIndex = "";
+    });
+  }
+
+  bindControls(initial);
+  if (window.MutationObserver) {
+    var observer = new MutationObserver(function () { bindControls(document.getElementById("notesBoard")); });
+    var host = document.getElementById("gb-notes");
+    if (host) observer.observe(host, { childList: true });
+  }
 })();

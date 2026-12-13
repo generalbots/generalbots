@@ -129,14 +129,14 @@ pub struct EmailSignatureRow {
     pub content_html: String,
     #[diesel(sql_type = Text)]
     pub content_plain: String,
-    #[diesel(sql_type = Bool)]
-    pub is_default: bool,
-    #[diesel(sql_type = Bool)]
-    pub is_active: bool,
-    #[diesel(sql_type = Timestamptz)]
-    pub created_at: DateTime<Utc>,
-    #[diesel(sql_type = Timestamptz)]
-    pub updated_at: DateTime<Utc>,
+    #[diesel(sql_type = Nullable<Bool>)]
+    pub is_default: Option<bool>,
+    #[diesel(sql_type = Nullable<Bool>)]
+    pub is_active: Option<bool>,
+    #[diesel(sql_type = Nullable<Timestamptz>)]
+    pub created_at: Option<DateTime<Utc>>,
+    #[diesel(sql_type = Nullable<Timestamptz>)]
+    pub updated_at: Option<DateTime<Utc>>,
     /// #3484 — editable source stays separate from the delivered output.
     #[diesel(sql_type = Text)]
     pub source_svg: String,

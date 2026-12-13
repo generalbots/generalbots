@@ -177,8 +177,8 @@
       var node = S.nodes.get(id);
       if (!node || node.locked) return;
       var box = G.clamp({ x: node.x + dx, y: node.y + dy, w: guide.measure(node).w, h: guide.measure(node).h }, size());
-      node.x = box.x;
-      node.y = box.y;
+      node.x = Math.round(box.x);
+      node.y = Math.round(box.y);
       var el = guide.nodeEl(id);
       if (el) {
         el.style.left = node.x + "px";

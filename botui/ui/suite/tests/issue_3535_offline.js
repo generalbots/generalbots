@@ -84,6 +84,23 @@ function makeDocument() {
         querySelectorAll() { return []; },
         addEventListener(type, handler) { (document._listeners[type] = document._listeners[type] || []).push(handler); },
         register(id, element) { element.id = id; element.setAttribute("id", id); ids[id] = element; return element; },
+        find(id) {
+            const roots = Object.keys(ids).map((key) => ids[key]);
+            const visit = (node) => {
+                if (!node) return null;
+                if (node.id === id) return node;
+                for (const child of node.children || []) {
+                    const found = visit(child);
+                    if (found) return found;
+                }
+                return null;
+            };
+            for (const root of roots) {
+                const found = visit(root);
+                if (found) return found;
+            }
+            return null;
+        },
     };
     return document;
 }
@@ -180,7 +197,7 @@ function boot(options) {
 }
 
 function textOf(document, id) {
-    const node = document.getElementById(id);
+    const node = document.getElementById(id) || (document.find ? document.find(id) : null);
     return node ? String(node.textContent || "") : "";
 }
 

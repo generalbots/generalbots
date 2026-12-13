@@ -67,3 +67,4 @@ browser-nothing-to-load = 아직 불러올 내용이 없습니다.
 browser-nothing-to-reload = 아직 새로고침할 내용이 없습니다.
 browser-retry = 다시 시도
 browser-tab-limit = 최대 {count}개의 탭을 열어 둘 수 있습니다.
+browser-assist-question = 이 브라우저 컨트롤이나 오류와 다음에 할 일을 설명하세요.

@@ -452,5 +452,7 @@
         const app = window.APPS_REGISTRY?.find(a => a.id === button.dataset.chatApp);
         if (app) open({ type: "app", id: app.id, name: window.gbAppTitle?.(app) || app.title });
     });
-    window.GBEntityChat = { open, header, ready, attach, mount, closeMount, handoff };
+    window.GBEntityChat = {
+        open, header, ready, attach, mount, closeMount, handoff, planGoal, attachGoal
+    };
 })();

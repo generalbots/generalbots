@@ -292,7 +292,8 @@
         }).catch(function (error) {
             namespace.setupRequests[connectionId] = false;
             cache[connectionId] = {
-                error: error && error.message ? error.message : 'setup status unavailable'
+                error: error && error.message ? error.message
+                    : t('integrations-setup-status-unavailable', 'Setup status is unavailable.')
             };
             if (root && root.isConnected !== false) namespace.renderDetails(root);
         });
@@ -333,7 +334,8 @@
             namespace.announce(root, t('integrations-permissions-reviewed',
                 'Permissions reviewed. The next step is the credential test.'));
         } catch (error) {
-            namespace.announce(root, error && error.message ? error.message : 'Permission review could not be saved');
+            namespace.announce(root, error && error.message ? error.message
+                : t('integrations-review-save-failed', 'Permission review could not be saved.'));
         } finally {
             button.disabled = false;
             namespace.renderDetails(root);
@@ -350,7 +352,8 @@
             namespace.announce(root, t('integrations-retry-started',
                 'Retry started. Items already imported are skipped by the import ledger.'));
         } catch (error) {
-            namespace.announce(root, error && error.message ? error.message : 'Retry could not be started');
+            namespace.announce(root, error && error.message ? error.message
+                : t('integrations-retry-start-failed', 'Retry could not be started.'));
         } finally {
             button.disabled = false;
             var id = button.getAttribute('data-connection-id');

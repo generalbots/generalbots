@@ -55,6 +55,8 @@ test("Chat context carries only the manual zones and the shared time", function 
   assert(line.indexOf("Asia/Tokyo") !== -1, "manual zone is named");
   assert(line.indexOf("2026-11-12T") === -1, "time is human formatted");
   assert(line.indexOf("Calendar") === -1, "calendar content is excluded");
+  var detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  assert(!detected || line.indexOf(detected) === -1, "detected location is excluded");
 });
 
 test("the compact widget view has no compare timer or strip", function () {

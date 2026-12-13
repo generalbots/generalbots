@@ -67,3 +67,4 @@ browser-nothing-to-load = Nulla da caricare ancora.
 browser-nothing-to-reload = Nulla da ricaricare ancora.
 browser-retry = Riprova
 browser-tab-limit = Puoi tenere aperte fino a {count} schede.
+browser-assist-question = Spiega questo controllo o errore del Browser e cosa posso fare dopo.

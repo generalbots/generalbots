@@ -67,3 +67,4 @@ browser-nothing-to-load = Nothing to load yet.
 browser-nothing-to-reload = Nothing to reload yet.
 browser-retry = Try again
 browser-tab-limit = You can keep up to {count} tabs open.
+browser-assist-question = Explain this Browser control or error, and what I can do next.

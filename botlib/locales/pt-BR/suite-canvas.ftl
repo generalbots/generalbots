@@ -16,3 +16,5 @@ canvas-lock-title = Bloquear ou desbloquear seleção
 canvas-context-none = Nenhum elemento selecionado
 canvas-context-line = Tela {target} · revisão {rev} · {count} elemento(s): {types}
 canvas-chat-group-q = Explique este grupo e como ele foi montado.
+canvas-drag-cancelled = Movimento cancelado
+canvas-selection-locked = A camada ou o elemento está bloqueado. Desbloqueie para mover ou excluir.

@@ -22,10 +22,16 @@ function check(condition, label) {
 }
 
 const html = read("botui/ui/suite/lists/lists.html");
+const shell = read("botui/ui/suite/lists/lists.js");
 const core = read("botui/ui/suite/lists/modules/07_membership.js");
 const panel = read("botui/ui/suite/lists/modules/08_membership_panel.js");
 const importer = read("botui/ui/suite/lists/modules/09_membership_import.js");
 const server = read("botserver/crates/botmarketing/src/list_members.rs");
+
+// The card renderer must reach the module that replaced the read-only panel.
+check(/window\.showMembersModal \|\| showMembersModal/.test(shell),
+  "shell: card open delegates to the editable membership panel");
+check(/window\.allLists = allLists/.test(shell), "shell: list names are available to the panel");
 
 // Every module stays reviewable and loads in order.
 for (const [name, source] of [["07_membership", core], ["08_membership_panel", panel],

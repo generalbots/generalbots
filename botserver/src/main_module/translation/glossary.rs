@@ -307,7 +307,11 @@ pub fn enforce(source: &str, target: &str, terms: &[GlossaryTerm]) -> (String, E
 /// derived from the two texts, never persisted, so editing a segment or a
 /// glossary immediately changes what the reviewer sees.
 #[must_use]
-pub fn differences(source: &str, target: &str, terms: &[GlossaryTerm]) -> Vec<GlossaryDifference> {
+pub fn differences(
+    source: &str,
+    target: &str,
+    terms: &[GlossaryTerm],
+) -> Vec<GlossaryDifference> {
     let mut out: Vec<GlossaryDifference> = Vec::new();
     for term in terms {
         if !contains_ignore_case(source, &term.source, term.case_sensitive) {

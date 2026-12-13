@@ -13,13 +13,12 @@ pub struct PunchQuery {
     pub employee_id: Option<String>,
 }
 
-fn parse_employee(q: &PunchQuery) -> Result<Option<Uuid>, (StatusCode, String)> {
-    match q.employee_id.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
-        None => Ok(None),
-        Some(raw) => Uuid::parse_str(raw)
-            .map(Some)
-            .map_err(|_| (StatusCode::BAD_REQUEST, "Invalid employee id".to_string())),
-    }
+fn parse_employee(q: &PunchQuery) -> Option<Uuid> {
+    q.employee_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .and_then(|raw| Uuid::parse_str(raw).ok())
 }
 
 fn timeline_for(employee_id: Uuid) -> Result<WorkdayTimeline, (StatusCode, String)> {
@@ -156,7 +155,7 @@ fn no_employee() -> String {
 
 /// Full dashboard body: totals, the next valid punch and the day timeline.
 pub(super) fn dashboard_markup(q: &PunchQuery) -> Result<String, (StatusCode, String)> {
-    let Some(employee_id) = parse_employee(q)? else {
+    let Some(employee_id) = parse_employee(q) else {
         return Ok(no_employee());
     };
     let timeline = timeline_for(employee_id)?;
@@ -177,7 +176,7 @@ pub(super) fn dashboard_markup(q: &PunchQuery) -> Result<String, (StatusCode, St
 
 /// The reconciled timeline on its own, for the auto-refreshing region.
 pub(super) fn today_markup(q: &PunchQuery) -> Result<String, (StatusCode, String)> {
-    let Some(employee_id) = parse_employee(q)? else {
+    let Some(employee_id) = parse_employee(q) else {
         return Ok(no_employee());
     };
     let timeline = timeline_for(employee_id)?;

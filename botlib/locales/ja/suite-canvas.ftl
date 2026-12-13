@@ -16,3 +16,5 @@ canvas-lock-title = 選択範囲をロック/解除
 canvas-context-none = 要素が選択されていません
 canvas-context-line = キャンバス {target} · リビジョン {rev} · {count} 要素: {types}
 canvas-chat-group-q = このグループとその構成方法を説明してください。
+canvas-drag-cancelled = 移動をキャンセルしました
+canvas-selection-locked = レイヤーまたは要素がロックされています。移動または削除するにはロックを解除してください。

@@ -67,3 +67,4 @@ browser-nothing-to-load = 尚无可加载的内容。
 browser-nothing-to-reload = 尚无可重新加载的内容。
 browser-retry = 重试
 browser-tab-limit = 最多可保持 {count} 个标签页打开。
+browser-assist-question = 解释此浏览器控件或错误，以及接下来可以做什么。

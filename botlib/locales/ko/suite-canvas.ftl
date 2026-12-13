@@ -16,3 +16,5 @@ canvas-lock-title = 선택 항목 잠금 또는 해제
 canvas-context-none = 선택된 요소가 없습니다
 canvas-context-line = 캔버스 {target} · 리비전 {rev} · {count}개 요소: {types}
 canvas-chat-group-q = 이 그룹과 조립 방법을 설명하세요.
+canvas-drag-cancelled = 이동 취소됨
+canvas-selection-locked = 레이어나 요소가 잠겨 있습니다. 이동하거나 삭제하려면 잠금을 해제하세요.
