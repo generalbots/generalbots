@@ -319,105 +319,15 @@
       indexAt(undo.start);
     }
 
-    function selectionExcerpt() {
-      var start = typeof ta.selectionStart === "number" ? ta.selectionStart : 0;
-      var end = typeof ta.selectionEnd === "number" ? ta.selectionEnd : 0;
-      if (end <= start) return "";
-      return ta.value.slice(start, end);
-    }
-
-    function previewText(text) {
-      return text.length > 400 ? text.slice(0, 400) + "\u2026" : text;
-    }
-
-    function chatContext() {
-      return state.chatRef
-        ? tpl("notepad-rewrite-context", "Selection: {text}", { text: previewText(state.chatRef.text) })
-        : "";
-    }
-
-    function chatAllowed() {
-      var ref = state.chatRef;
-      if (!ref || !root.isConnected) return { allowed: false };
-      if (scopeOf() !== ref.scope || noteOf() !== ref.note) return { allowed: false };
-      if (selectionExcerpt() !== ref.text) return { allowed: false };
-      return { allowed: true };
-    }
-
-    function updateChatContext() {
-      if (!state.chat) return;
-      var ref = state.chatRef;
-      var current = selectionExcerpt();
-      var allowed = !!(ref && current === ref.text);
-      state.chat.update({
-        entity: { type: "app", id: "notepad", name: "Notepad" },
-        context: allowed ? chatContext() : "",
-      });
-      if (rewriteExcerpt) {
-        rewriteExcerpt.textContent = allowed
-          ? chatContext()
-          : t("entity-chat-context-unavailable",
-            "This selection is no longer available. Choose it again to ask about it.");
-      }
-    }
-
-    function openRewrite() {
-      var excerpt = selectionExcerpt();
-      if (!excerpt) return;
-      if (!window.GBEntityChat || typeof window.GBEntityChat.attach !== "function") {
-        status.textContent = t("notepad-chat-unavailable",
-          "Chat is not available here. Open Chat from the desktop to rewrite a selection.");
-        return;
-      }
-      state.chatRef = { text: excerpt, scope: scopeOf(), note: noteOf() };
-      if (rewriteExcerpt) {
-        rewriteExcerpt.textContent = tpl("notepad-rewrite-context", "Selection: {text}", {
-          text: previewText(excerpt),
-        });
-      }
-      if (rewritePanel) rewritePanel.hidden = false;
-      if (!state.chat) {
-        state.chat = window.GBEntityChat.attach(rewriteHost, {
-          id: "notepad",
-          entity: { type: "app", id: "notepad", name: "Notepad" },
-          context: chatContext(),
-          question: t("notepad-rewrite-question",
-            "Please rewrite this selection more clearly, keeping its meaning."),
-          recheck: chatAllowed,
-        });
-      } else {
-        state.chat.update({
-          entity: { type: "app", id: "notepad", name: "Notepad" },
-          context: chatContext(),
-        });
-      }
-    }
-
-    function closeChat(restore) {
-      if (rewritePanel) rewritePanel.hidden = true;
-      state.chatRef = null;
-      if (restore !== false) restoreRange(state.savedRange);
-    }
-
-    function updateRewriteState() {
-      if (rewriteBtn) rewriteBtn.disabled = !selectionExcerpt();
-      updateChatContext();
-    }
-
     function reset() {
       hideReview();
-      closeChat(false);
       state.positions = [];
       state.index = -1;
       state.savedRange = null;
       state.undo = null;
-      state.chat = null;
-      state.chatRef = null;
       if (findUndo) findUndo.hidden = true;
       if (findCount) findCount.textContent = "";
       if (findStrip) findStrip.hidden = true;
-      if (rewriteHost) rewriteHost.textContent = "";
-      if (rewriteExcerpt) rewriteExcerpt.textContent = "";
     }
 
     var findOpen = root.querySelector("#gb-notepad-find-open");
@@ -463,11 +373,6 @@
         });
       }
     }
-    if (rewriteBtn) rewriteBtn.addEventListener("click", openRewrite);
-    if (rewriteClose) rewriteClose.addEventListener("click", function () { closeChat(true); });
-    ["select", "keyup", "mouseup"].forEach(function (name) {
-      ta.addEventListener(name, updateRewriteState);
-    });
     document.addEventListener("keydown", function (e) {
       var active = document.activeElement;
       var inside = !!(active && root.contains && root.contains(active));
@@ -483,25 +388,16 @@
         if (!inside) return;
         e.preventDefault();
         if (state.positions.length) selectMatch(state.index + (e.shiftKey ? -1 : 1));
-      } else if (e.key === "Escape") {
-        if (rewritePanel && !rewritePanel.hidden &&
-            (inside || (rewritePanel.contains && rewritePanel.contains(active)))) {
-          e.preventDefault();
-          closeChat(true);
-        } else if (findStrip && !findStrip.hidden) {
-          e.preventDefault();
-          closeFind(true);
-        }
+      } else if (e.key === "Escape" && findStrip && !findStrip.hidden) {
+        e.preventDefault();
+        closeFind(true);
       }
     });
-    updateRewriteState();
 
     return {
       open: openFind,
       close: closeFind,
-      updateSelection: updateRewriteState,
       reset: reset,
-      noteChanged: reset,
       reviewAll: reviewAll,
       applyReview: applyReview,
     };

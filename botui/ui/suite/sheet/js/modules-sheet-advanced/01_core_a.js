@@ -16,7 +16,6 @@
   let tabBar = null;
   let multiRanges = [];
   let multiBoxes = [];
-
   function colName(idx) {
     let n = idx + 1;
     let s = "";
@@ -27,7 +26,6 @@
     }
     return s;
   }
-
   function tr(key, fallback, params) {
     if (typeof window.gbT !== "function") return fallback;
     var text = window.gbT(key, fallback, params || {});
@@ -150,7 +148,6 @@
     if (rangeBox) rangeBox.style.display = "none";
     if (fillHandle) fillHandle.style.display = "none";
   }
-
   function clearMultiSelection() {
     multiRanges = [];
     if (multiBoxes) {
@@ -163,7 +160,6 @@
     clearSelectionOnly();
     clearMultiSelection();
   }
-
 
   window.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && multiRanges.length > 0 && !e.ctrlKey && !e.metaKey) {

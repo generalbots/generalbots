@@ -21,7 +21,7 @@
         placement: "below",
       },
       {
-        target: ".feature-matrix",
+        target: '[data-tour="about.features"]',
         titleKey: "tour-about-features-title",
         title: "What is enabled",
         bodyKey: "tour-about-features-body",

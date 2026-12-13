@@ -240,11 +240,49 @@
         }
     };
 
+    function oauthReturn(root, state) {
+        var params;
+        try {
+            params = new URLSearchParams(window.location.search || "");
+        } catch (ignore) {
+            return;
+        }
+        var outcome = params.get("integration");
+        if (!outcome) return;
+        var provider = params.get("oauth_provider") || "";
+        var resumed = params.get("resumed") === "1";
+        var notice = root.querySelector("[data-oauth-notice]");
+        var message = outcome === "connected"
+            ? (resumed
+                ? t("integrations-oauth-resumed", "Authorization succeeded and the existing connection was updated; no duplicate was created.")
+                : t("integrations-oauth-connected", "Authorization succeeded. Test the connection before the first import."))
+            : outcome === "denied"
+                ? t("integrations-oauth-cancelled", "Authorization was cancelled. No connection was added.")
+                : t("integrations-oauth-failed", "Authorization did not complete. The catalog was left unchanged.");
+        if (notice) {
+            notice.hidden = false;
+            notice.textContent = message;
+            notice.classList.toggle("is-error", outcome === "denied" || outcome === "failed");
+        }
+        namespace.announce(root, message);
+        if (outcome === "connected" && provider) {
+            state.oauthProvider = provider;
+        }
+        ["integration", "oauth_provider", "resumed"].forEach(function (key) {
+            params.delete(key);
+        });
+        try {
+            var query = params.toString();
+            window.history.replaceState({}, "", window.location.pathname + (query ? "?" + query : ""));
+        } catch (ignore) { /* no history API */ }
+    }
+
     function start(root) {
         var state = namespace.createState(root);
         state.connectedStatus = "idle";
         state.rotateTarget = null;
         state.statusFilter = "all";
+        oauthReturn(root, state);
         namespace.syncStatusButtons(root, state);
         window.addEventListener("gb-preview-changed", function () {
             var next = namespace.preferredStatusFilter(state.providers);

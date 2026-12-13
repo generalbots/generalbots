@@ -521,8 +521,8 @@
                 else if (action === "lock") C.toggleLockSelected();
                 else if (action === "chat") {
                     var host = document.getElementById("canvas-chat-mount");
-                    var api = host && host.__gbEntityChat;
-                    if (api) api.open();
+                    var input = host && host.querySelector(".gb-entity-question");
+                    if (input) input.focus();
                 }
             });
         }

@@ -298,7 +298,7 @@ struct IdRow {
     id: Uuid,
 }
 
-fn parse_id(raw: &str) -> Result<Uuid, ApiError> {
+pub(super) fn parse_id(raw: &str) -> Result<Uuid, ApiError> {
     Uuid::parse_str(raw).map_err(|_| {
         api_error(
             StatusCode::BAD_REQUEST,

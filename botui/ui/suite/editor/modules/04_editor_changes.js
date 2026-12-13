@@ -317,6 +317,17 @@
             '<div class="editor-diff" data-editor-compare-body></div>';
         panesEl.appendChild(compareEl);
         compareEl.querySelector("[data-editor-compare-close]").addEventListener("click", toggleCompare);
+        var compareBody = compareEl.querySelector("[data-editor-compare-body]");
+        compareBody.addEventListener("click", function (event) {
+            var row = event.target && event.target.closest
+                ? event.target.closest(".editor-diff-line") : null;
+            if (!row) return;
+            var line = parseInt(row.getAttribute("data-line"), 10);
+            var buffer = buffers[activePath];
+            if (!line || !buffer) return;
+            compareEl.hidden = true;
+            if (window.GBEditorChanges.gotoLine) window.GBEditorChanges.gotoLine(buffer, line);
+        });
 
         conflictEl = document.createElement("div");
         conflictEl.className = "editor-conflict";

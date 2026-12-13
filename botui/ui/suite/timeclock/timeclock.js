@@ -96,8 +96,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("timeclock");
     function t(key, fallback, params) {
         return window.gbT ? window.gbT(key, fallback, params) : fallback;
     }
-    function setStatus(message, isError) {
-        var el = document.getElementById("tc-status");
+    function setStatus(message, isError, statusId) {
+        var el = document.getElementById(statusId || "tc-status");
         if (!el) return;
         el.textContent = message || "";
         el.classList.toggle("tc-status-error", !!isError);
@@ -111,22 +111,23 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("timeclock");
         var m = document.getElementById("tc-ot-modal");
         if (m && !m.hidden) closeOtModal();
     });
-    async function loadEmployees() {
-        var select = document.getElementById("tc-employee");
-        var manual = document.getElementById("tc-employee-manual");
-        if (!select) return;
-        function useManual(message) {
-            select.hidden = true;
-            select.disabled = true;
-            select.removeAttribute("name");
-            if (manual) {
-                manual.hidden = false;
-                manual.disabled = false;
-                manual.focus();
-            }
-            setStatus(message, true);
-            if (manual) manual.setAttribute("aria-describedby", "tc-status");
+    function useManualSelect(select, manual, message, statusId, focusManual) {
+        select.hidden = true;
+        select.disabled = true;
+        select.removeAttribute("name");
+        if (manual) {
+            manual.hidden = false;
+            manual.disabled = false;
+            manual.focus && focusManual && manual.focus();
         }
+        setStatus(message, true, statusId);
+        if (manual) manual.setAttribute("aria-describedby", statusId || "tc-status");
+    }
+    async function fillEmployeeSelect(selectId, manualId, statusId, focusManual) {
+        var select = document.getElementById(selectId);
+        var manual = document.getElementById(manualId);
+        if (!select) return false;
+        var message = t("timeclock-employees-failed", "Could not load employees. Enter an employee id instead.");
         try {
             var resp = await fetch("/api/hr/employees", { credentials: "same-origin" });
             if (!resp.ok) throw new Error("HTTP " + resp.status);
@@ -142,8 +143,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("timeclock");
                 select.appendChild(option);
             });
             if (!list.length) {
-                useManual(t("timeclock-employees-failed", "Could not load employees. Enter an employee id instead."));
-                return;
+                useManualSelect(select, manual, message, statusId, focusManual);
+                return false;
             }
             select.hidden = false;
             select.disabled = false;
@@ -153,9 +154,27 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("timeclock");
                 manual.disabled = true;
             }
             if (current) select.value = current;
+            setStatus("", false, statusId);
+            return true;
         } catch (err) {
-            useManual(t("timeclock-employees-failed", "Could not load employees. Enter an employee id instead."));
+            useManualSelect(select, manual, message, statusId, focusManual);
+            return false;
         }
+    }
+    function loadEmployees() {
+        return fillEmployeeSelect("tc-employee", "tc-employee-manual", "tc-status", true);
+    }
+    function dispatchPunchChanged() {
+        if (!document.body || typeof CustomEvent === "undefined") return;
+        document.body.dispatchEvent(new CustomEvent("tc-punch-changed"));
+    }
+    function loadPunchEmployees() {
+        return fillEmployeeSelect("tc-punch-employee", "tc-punch-employee-manual", "tc-punch-status", false)
+            .then(function (loaded) {
+                var select = document.getElementById("tc-punch-employee");
+                if (loaded && select && select.value) dispatchPunchChanged();
+                return loaded;
+            });
     }
 
     var openBtn = document.getElementById("tc-ot-open");

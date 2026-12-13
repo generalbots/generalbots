@@ -224,7 +224,7 @@ function main() {
       });
       return;
     }
-    entries.push(runOne(record, baseDir, record.category === "browser" ? BROWSER_TIMEOUT : opts.timeout));
+    entries.push(runOne(record, baseDir, opts.timeout || (record.category === "browser" ? BROWSER_TIMEOUT : DEFAULT_TIMEOUT)));
   });
   if (opts.withAppContract) entries.push(runAppContract(opts.timeout, baseDir));
 

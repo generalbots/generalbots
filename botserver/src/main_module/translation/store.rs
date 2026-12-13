@@ -52,6 +52,8 @@ struct SegmentJobRow {
     glossary_ids: String,
     #[diesel(sql_type = Text)]
     source: String,
+    #[diesel(sql_type = Text)]
+    target: String,
 }
 
 #[derive(QueryableByName)]
@@ -163,6 +165,7 @@ pub fn load_segments(
             target: row.target,
             status: row.status,
             glossary_hits: split_stored_hits(&row.glossary_hits),
+            glossary_differences: Vec::new(),
         })
         .collect())
 }
@@ -231,6 +234,7 @@ pub struct SegmentJob {
     pub job_id: String,
     pub glossary_ids: Vec<String>,
     pub source: String,
+    pub target: String,
 }
 
 /// The draft a segment belongs to, or `None` when the caller owns neither.

@@ -458,5 +458,5 @@
     bootStore();
   }
 
-  window.GBAppStore = { loadCatalog: loadCatalog, render: render, install: install, uninstall: uninstall, isInstalled: isInstalled };
+  window.GBAppStore = { loadCatalog: loadCatalog, render: render, install: install, uninstall: uninstall, isInstalled: isInstalled, openability: openVerdict };
 })();
