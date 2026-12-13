@@ -27,10 +27,9 @@
         var container = document.getElementById("blocks-container");
         if (!container) return;
         container.innerHTML = "";
-        currentBlocks = Array.isArray(blocks) ? blocks : [];
+        currentBlocks = Array.isArray(blocks) ? blocks.slice() : [];
         if (currentBlocks.length === 0) {
-            showEmptyBlocks();
-            return;
+            currentBlocks.push({ type: "text", content: "" });
         }
         var list = document.createElement("div");
         list.className = "blocks";
@@ -40,6 +39,7 @@
             item.className = "block block-" + type;
             item.dataset.blockIndex = String(index);
             item.setAttribute("contenteditable", "true");
+            item.setAttribute("data-placeholder", "Start typing…");
             item.textContent = (block && block.content) || "";
             list.appendChild(item);
         });

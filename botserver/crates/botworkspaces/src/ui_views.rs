@@ -168,7 +168,7 @@ pub async fn ui_workspace_pages(
         items.push_str(&render_page_item(page, child_count));
     }
 
-    if query.parent_id.is_some() {
+    if query.parent_id.is_some() || matches!(filter, "recent" | "favorites") {
         Html(items)
     } else {
         Html(format!(

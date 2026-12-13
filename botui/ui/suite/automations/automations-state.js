@@ -404,7 +404,10 @@ async function saveSchedule(event) {
                 body: JSON.stringify(payload)
             });
         } else {
-            await autoApi("/api/automations/schedules", { method: "POST", body: JSON.stringify(payload) });
+            let createUrl = "/api/automations/schedules";
+            const botId = (window.__GB_SESSION__ || {}).bot_id || window.gbBotId;
+            if (botId) createUrl += "?bot_id=" + encodeURIComponent(botId);
+            await autoApi(createUrl, { method: "POST", body: JSON.stringify(payload) });
         }
         closeScheduleModal();
         await loadSchedulesAndRender();
