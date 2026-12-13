@@ -251,6 +251,40 @@
         }
 
         function startChat(contactId) {
+            const person = (state.contacts || []).concat(state.directory || [])
+                .find((item) => item.id === contactId);
+            const name = person
+                ? `${person.firstName || person.first_name || ""} ${person.lastName || person.last_name || ""}`.trim()
+                : "";
+            const draftKey = `gb-chat-draft:person:${contactId}`;
+
+            function seedDraft() {
+                const input = document.getElementById("messageInput");
+                if (!input) return false;
+                // Existing text belongs to another draft; never overwrite it.
+                if (!input.value.trim()) {
+                    const stored = sessionStorage.getItem(draftKey) || "";
+                    input.value = stored || (name ? `About ${name}: ` : "");
+                    input.focus();
+                }
+                if (!input.dataset.personDraftBound) {
+                    input.dataset.personDraftBound = "1";
+                    input.addEventListener("input", () => {
+                        sessionStorage.setItem(draftKey, input.value);
+                    });
+                }
+                return true;
+            }
+
+            if (window.WindowManager && typeof window.WindowManager.openDeepLink === "function") {
+                window.WindowManager.openDeepLink("chat", { contact: contactId });
+                let tries = 0;
+                const timer = setInterval(() => {
+                    tries += 1;
+                    if (seedDraft() || tries > 20) clearInterval(timer);
+                }, 250);
+                return;
+            }
             window.location.href = `/#chat?contact=${contactId}`;
         }
 

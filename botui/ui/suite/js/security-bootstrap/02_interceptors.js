@@ -240,6 +240,13 @@
         if (sessionId && sameOrigin) {
           event.detail.headers["X-Session-ID"] = sessionId;
         }
+        // Cookie-only sessions still need the CSRF double-submit header on
+        // HTMX requests; the server rejects every state-changing request
+        // without it (#3354).
+        var csrf = self.getCsrfToken && self.getCsrfToken();
+        if (csrf && sameOrigin && !event.detail.headers["X-CSRF-Token"]) {
+          event.detail.headers["X-CSRF-Token"] = csrf;
+        }
       });
 
       document.addEventListener("htmx:responseError", function (event) {

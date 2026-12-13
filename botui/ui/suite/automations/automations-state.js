@@ -116,7 +116,7 @@ function autoDescribeCron(expr) {
         if (i === 4) return v.map(d => (d === 0 ? 7 : d)).sort((a, b) => a - b);
         return v;
     });
-    const dowNames = [...new Set(dows)].map(d => AUTO_DOW_NAMES[d - 1]).join(", ");
+    const dowNames = [...new Set(dows)].map(d => AUTO_DOW_NAMES[d === 0 ? 6 : d - 1]).join(", ");
     const timeText = hours.length === 1 && mins.length === 1
         ? "at " + autoPad2(hours[0]) + ":" + autoPad2(mins[0])
         : "at minute " + mins.join(", ") + " past hour " + hours.join(", ");
@@ -257,6 +257,8 @@ function updateCronPreview() {
     const error = document.getElementById("auto-cron-error");
     const next = document.getElementById("auto-next-runs");
     const message = autoValidationMessage(preset, cron);
+    const save = document.getElementById("auto-save");
+    if (save) save.disabled = Boolean(message) || !document.getElementById("auto-f-title").value.trim() || !document.getElementById("auto-f-goal").value.trim();
     if (message) {
         preview.textContent = "";
         error.textContent = message;
