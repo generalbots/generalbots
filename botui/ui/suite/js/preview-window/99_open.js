@@ -19,7 +19,6 @@
   var focusAttachment = N.focusAttachment;
   var focusPreview = N.focusPreview;
   var previewOwnsFocus = N.previewOwnsFocus;
-  var applyView = N.applyView;
   var setZoom = N.setZoom;
   var assistRef = null;
   var closeObserver = null;

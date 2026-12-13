@@ -121,7 +121,11 @@
                 return { value: null, error: required(col) };
             }
             try {
-                return { value: JSON.parse(raw), error: null };
+                var parsed = JSON.parse(raw);
+                return {
+                    value: parsed === null || typeof parsed === 'string' ? JSON.stringify(parsed) : parsed,
+                    error: null
+                };
             } catch (e) {
                 return {
                     value: text,

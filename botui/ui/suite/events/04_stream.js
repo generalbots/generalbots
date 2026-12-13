@@ -312,7 +312,7 @@
       }
       renderInspector();
       renderTimeline();
-      focusInspectorAction();
+      if (NS.streamView) NS.streamView.focusInspectorAction();
       if (NS.admin && typeof NS.admin.render === "function") NS.admin.render();
     }).catch(function (error) {
       if (status) {
@@ -330,7 +330,7 @@
     state.selected = event;
     renderTimeline();
     renderInspector();
-    focusTimelineEvent(event.id);
+    if (NS.streamView) NS.streamView.focusTimelineEvent(event.id);
   }
 
   function onEnvelope(envelope) {

@@ -327,6 +327,15 @@
         }
         return;
       }
+      if (action === "plan-explain") {
+        var unresolved = M.mapping && typeof M.mapping.changes === "function"
+          ? M.mapping.changes().unresolved.length
+          : 0;
+        if (M.mappingReview && typeof M.mappingReview.openExplain === "function") {
+          M.mappingReview.openExplain("mapping", unresolved ? "warning" : "info");
+        }
+        return;
+      }
       if (action === "import-map") {
         if (state.source === "preview") {
           M.status(M.t("migration-preview-write-blocked", "Preview mode: writes are disabled."), "error");

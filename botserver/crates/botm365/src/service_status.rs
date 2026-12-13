@@ -101,7 +101,6 @@ pub async fn services(
             last_sync: connection.and_then(|row| row.last_sync),
             last_item_at,
             items,
-            last_error: connection.and_then(|row| row.last_error.clone()),
             sync_minutes: connection.map(|row| row.sync_minutes),
         });
     }

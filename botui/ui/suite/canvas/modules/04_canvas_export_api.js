@@ -64,6 +64,7 @@
 
     C.visibleElements = function visibleElements() {
         return C.elements.filter(function (el) {
+            if (C.isElementVisible) return C.isElementVisible(el);
             var layer = C.layers.filter(function (l) { return l.id === el.layer; })[0];
             return !layer || !layer.hidden;
         });

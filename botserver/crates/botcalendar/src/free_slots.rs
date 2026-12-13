@@ -129,16 +129,21 @@ fn busy_interval(
     record: &CalendarEventRecord,
     zone_offset: Duration,
 ) -> (DateTime<Utc>, DateTime<Utc>) {
-    if record.all_day {
-        if let Some(midnight) = record.start_time.date_naive().and_hms_opt(0, 0, 0) {
+    let all_day_start = if record.all_day {
+        record.start_time.date_naive().and_hms_opt(0, 0, 0)
+    } else {
+        None
+    };
+    match all_day_start {
+        Some(midnight) => {
             let start = Utc.from_utc_datetime(&midnight);
-            return (start, start + Duration::days(1));
+            (start, start + Duration::days(1))
         }
+        None => (
+            record.start_time + zone_offset,
+            record.end_time + zone_offset,
+        ),
     }
-    (
-        record.start_time + zone_offset,
-        record.end_time + zone_offset,
-    )
 }
 
 /// Merges busy intervals after expanding them by the buffer. Touching blocks

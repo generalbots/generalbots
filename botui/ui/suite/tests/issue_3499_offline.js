@@ -335,6 +335,22 @@ async function testWholeNumberAndJsonValidation() {
     assert.ok(env.dom.body.querySelector("#db-diff-errors").textContent.indexOf("valid JSON") !== -1);
 }
 
+async function testJsonScalarsKeepJsonMeaning() {
+    const env = makeEnv();
+    env.reset(COLUMNS, Object.assign({}, ROW, { meta: "null" }));
+    env.DBApp.openRowEditor(0);
+    await env.DBApp.saveRowEdit();
+    assert.strictEqual(env.calls.filter((call) => call.opts && call.opts.method === "PUT").length, 0,
+        "an untouched JSON null must not become SQL NULL");
+
+    env.field("meta").value = '"hello"';
+    await env.DBApp.saveRowEdit();
+    const writes = env.calls.filter((call) => call.opts && call.opts.method === "PUT");
+    assert.strictEqual(writes.length, 1);
+    assert.strictEqual(JSON.parse(writes[0].opts.body).data.meta, '"hello"',
+        "a JSON string scalar must be sent as JSON text");
+}
+
 async function testStaleRowIsNotOverwritten() {
     const env = makeEnv();
     env.reset(COLUMNS, ROW);

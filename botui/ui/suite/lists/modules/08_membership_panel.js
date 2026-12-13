@@ -12,6 +12,8 @@
 (function (window, document) {
   var M = window.GBListMembership;
   if (!M) return;
+  if (M.panelReady) return;
+  M.panelReady = true;
 
   var pickerResults = [];
   var pickerSelected = {};

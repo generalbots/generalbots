@@ -118,19 +118,19 @@ function servicesPayload() {
             {
                 service: "calendar", label: "Calendar", state: "not_synced",
                 configured: true, sync_mode: "none", account: "user@example.org",
-                last_sync: null, last_item_at: null, items: 3, last_error: null,
+                last_sync: null, last_item_at: null, items: 3,
                 sync_minutes: null,
             },
             {
                 service: "onedrive", label: "OneDrive", state: "connected",
                 configured: true, sync_mode: "change_feed", account: "user@example.org",
                 last_sync: "2026-12-13T10:00:00Z", last_item_at: "2026-12-13T09:59:00Z",
-                items: 42, last_error: null, sync_minutes: 30,
+                items: 42, sync_minutes: 30,
             },
             {
                 service: "teams", label: "Teams", state: "not_connected",
                 configured: true, sync_mode: "none", account: null,
-                last_sync: null, last_item_at: null, items: 0, last_error: null,
+                last_sync: null, last_item_at: null, items: 0,
                 sync_minutes: null,
             },
         ],

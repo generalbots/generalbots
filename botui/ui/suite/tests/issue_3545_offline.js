@@ -141,6 +141,7 @@ test("the mapping panel joins source inventory and destination mapping", functio
   assert(html.indexOf("data-plan-changes") !== -1, "change summary node");
   assert(html.indexOf("data-plan-validation") !== -1, "validation state node");
   assert(html.indexOf("data-action=\"review-changes\"") !== -1, "review command");
+  assert(html.indexOf("data-action=\"plan-explain\"") !== -1, "mapping warning explain command");
   assert(html.indexOf("aria-keyshortcuts=\"R\"") !== -1, "keyboard equivalent");
   assert(html.indexOf("04c_mapping_review.js") !== -1, "review module loaded");
 });

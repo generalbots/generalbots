@@ -187,20 +187,23 @@ function testLocaleCatalogs() {
         "mail-recipient-fix-invalid", "mail-recipient-required", "mail-recipient-move",
         "mail-recipient-remove",
     ];
-    const draftKeys = [
+    const emailDraftKeys = [
         "mail-draft-unsent", "mail-draft-restore-action", "mail-draft-restored",
+        "mail-draft-local-failed", "mail-draft-kept", "mail-draft-attachment-missing",
+        "mail-compose-minimize",
+    ];
+    const productivityDraftKeys = [
         "mail-draft-saved", "mail-draft-saved-copy", "mail-draft-conflict",
-        "mail-draft-offline", "mail-draft-not-saved", "mail-draft-local-failed",
-        "mail-draft-kept", "mail-draft-attachment-missing", "mail-draft-attachment-reattach",
-        "mail-discard", "mail-to", "mail-cc", "mail-bcc", "mail-compose-minimize",
+        "mail-draft-offline", "mail-draft-not-saved", "mail-draft-attachment-reattach",
+        "mail-discard", "mail-to", "mail-cc", "mail-bcc",
     ];
     for (const locale of LOCALES) {
         const email = read(`botlib/locales/${locale}/email.ftl`);
-        for (const key of keys) {
+        for (const key of keys.concat(emailDraftKeys)) {
             assert(email.includes(`${key} =`), `${locale} carries ${key}`);
         }
         const productivity = read(`botlib/locales/${locale}/ui-productivity.ftl`);
-        for (const key of draftKeys) {
+        for (const key of productivityDraftKeys) {
             assert(productivity.includes(`${key} =`), `${locale} carries ${key}`);
         }
     }
