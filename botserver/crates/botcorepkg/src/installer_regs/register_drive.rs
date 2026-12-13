@@ -92,7 +92,13 @@ pub fn register_tables(components: &mut HashMap<String, ComponentConfig>) {
                 "echo \"ssl_ca_file = '{{CONF_PATH}}/system/certificates/ca/ca.crt'\" >> {{CONF_PATH}}/postgresql.conf".to_string(),
                 "echo \"log_directory = '{{LOGS_PATH}}'\" >> {{CONF_PATH}}/postgresql.conf".to_string(),
                 "echo \"logging_collector = on\" >> {{CONF_PATH}}/postgresql.conf".to_string(),
-                "if [ \"${GB_ROOTLESS_LOCAL:-0}\" = \"1\" ]; then echo \"unix_socket_directories = ''\" >> {{CONF_PATH}}/postgresql.conf; fi".to_string(),
+                // pg_ctl -D reads the cluster's config, including on later restarts.
+                // Resolve the option here because SafeCommand clears inherited env.
+                if std::env::var("GB_ROOTLESS_LOCAL").as_deref() == Ok("1") {
+                    "if ! grep -Fxq \"unix_socket_directories = ''\" \"{{DATA_PATH}}/pgdata/postgresql.conf\"; then echo \"unix_socket_directories = ''\" >> \"{{DATA_PATH}}/pgdata/postgresql.conf\"; fi".to_string()
+                } else {
+                    "true".to_string()
+                },
                 "echo \"hostssl all all all scram-sha-256\" > {{CONF_PATH}}/pg_hba.conf".to_string(),
                 "touch {{CONF_PATH}}/pg_ident.conf".to_string(),
                 "{{BIN_PATH}}/pgwrap.sh \"cd {{BIN_PATH}} && ./bin/pg_ctl -D {{DATA_PATH}}/pgdata -l {{LOGS_PATH}}/postgres.log start -w -t 30\"".to_string(),

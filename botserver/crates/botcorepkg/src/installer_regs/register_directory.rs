@@ -1,6 +1,13 @@
 use super::*;
 
 pub fn register_directory(components: &mut HashMap<String, ComponentConfig>) {
+    // A single-node rootless stack can identify itself by hostname when the
+    // runner prohibits enumerating network interfaces.
+    let machine_identification = if std::env::var("GB_ROOTLESS_LOCAL").as_deref() == Ok("1") {
+        "export ZITADEL_MACHINE_IDENTIFICATION_PRIVATEIP_ENABLED=false ZITADEL_MACHINE_IDENTIFICATION_WEBHOOK_ENABLED=false ZITADEL_MACHINE_IDENTIFICATION_HOSTNAME_ENABLED=true; "
+    } else {
+        ""
+    };
     components.insert(
         "directory".to_string(),
         ComponentConfig {
@@ -50,6 +57,7 @@ pub fn register_directory(components: &mut HashMap<String, ComponentConfig>) {
                 "PGPASSWORD='{{DB_PASSWORD}}' {{STACK_PATH}}/bin/tables/bin/psql -h localhost -p 5432 -U gbuser -d postgres -c \"CREATE DATABASE zitadel WITH OWNER zitadel\" 2>&1 | grep -v 'already exists' || true".to_string(),
                 "PGPASSWORD='{{DB_PASSWORD}}' {{STACK_PATH}}/bin/tables/bin/psql -h localhost -p 5432 -U gbuser -d postgres -c \"GRANT ALL PRIVILEGES ON DATABASE zitadel TO zitadel\" 2>&1 || true".to_string(),
                 concat!(
+                    "{{MACHINE_IDENTIFICATION}}",
                     "ZITADEL_PORT=8300 ",
                     "ZITADEL_DATABASE_POSTGRES_HOST=localhost ",
                     "ZITADEL_DATABASE_POSTGRES_PORT=5432 ",
@@ -69,7 +77,7 @@ pub fn register_directory(components: &mut HashMap<String, ComponentConfig>) {
                     "--tlsMode disabled ",
                     "--steps {{CONF_PATH}}/directory/zitadel-init-steps.yaml ",
                     "> {{LOGS_PATH}}/zitadel.log 2>&1 &",
-                ).to_string(),
+                ).replace("{{MACHINE_IDENTIFICATION}}", machine_identification),
                 "for i in $(seq 1 120); do curl -sf http://localhost:8300/debug/healthz && echo 'Zitadel is ready!' && break || sleep 2; done".to_string(),
                 "echo 'Waiting for PAT token in logs...'; for i in $(seq 1 30); do sync; if grep -q -E '^[A-Za-z0-9_-]{40,}$' {{LOGS_PATH}}/zitadel.log 2>/dev/null; then echo \"PAT token found in logs after $((i*2)) seconds\"; break; fi; sleep 2; done".to_string(),
                 "if [ ! -f '{{CONF_PATH}}/directory/admin-pat.txt' ]; then grep -E '^[A-Za-z0-9_-]{40,}$' {{LOGS_PATH}}/zitadel.log 2>/dev/null | head -1 > {{CONF_PATH}}/directory/admin-pat.txt && echo 'PAT extracted from logs' || echo 'Could not extract PAT from logs'; fi".to_string(),
@@ -130,6 +138,7 @@ pub fn register_directory(components: &mut HashMap<String, ComponentConfig>) {
             ]),
             data_download_list: Vec::new(),
             exec_cmd: concat!(
+                "{{MACHINE_IDENTIFICATION}}",
                 "if [ -f {{CONF_PATH}}/directory/admin-pat.txt ]; then ",
                 "nohup {{BIN_PATH}}/zitadel start ",
                 "--masterkey MasterkeyNeedsToHave32Characters ",
@@ -156,7 +165,7 @@ pub fn register_directory(components: &mut HashMap<String, ComponentConfig>) {
                 "--steps {{CONF_PATH}}/directory/zitadel-init-steps.yaml ",
                 "> {{LOGS_PATH}}/zitadel.log 2>&1 & ",
                 "fi",
-            ).to_string(),
+            ).replace("{{MACHINE_IDENTIFICATION}}", machine_identification),
             check_cmd: "curl -f --connect-timeout 2 -m 5 http://localhost:8300/debug/healthz >/dev/null 2>&1".to_string(),
             exec_cmd_windows: Some("if not exist {{CONF_PATH}}\\directory\\admin-pat.txt (start /B {{BIN_PATH}}\\zitadel.exe start-from-init --masterkey MasterkeyNeedsToHave32Characters --tlsMode disabled --steps {{CONF_PATH}}\\directory\\zitadel-init-steps.yaml > {{LOGS_PATH}}\\zitadel.log 2>&1) else (start /B {{BIN_PATH}}\\zitadel.exe start --masterkey MasterkeyNeedsToHave32Characters --tlsMode disabled > {{LOGS_PATH}}\\zitadel.log 2>&1)".to_string()),
             check_cmd_windows: Some("curl -f --connect-timeout 2 -m 5 http://localhost:8300/debug/healthz >NUL 2>&1".to_string()),
