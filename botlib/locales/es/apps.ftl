@@ -118,6 +118,11 @@ timer-mode-focus = Enfoque
 timer-mode-short-break = Descanso corto
 timer-mode-long-break = Descanso largo
 
+# Timer transitions (#3547)
+timer-transition-complete = {from} completado — siguiente etapa: {to}
+timer-transition-away = {from} terminó mientras estabas fuera — siguiente etapa: {to}
+timer-ready-hint = Pulsa Iniciar cuando estés listo.
+
 # Calculator modes (#2542)
 calculator-mode-scientific = Científica
 
@@ -1704,7 +1709,7 @@ memory-use-item-context = Usar la memoria seleccionada como contexto
 memory-list-label = Lista de memorias
 memory-detail-label = Detalle de la memoria
 memory-privacy-body = las memorias pertenecen a la rama de tu espacio de trabajo. Los elementos privados solo los ves tú; los compartidos los ven los miembros del mismo espacio.
-memory-import-file-label = Archivo JSON (matriz de objetos {kind, content})
+memory-import-file-label = Archivo JSON (matriz de objetos con kind y content)
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
@@ -1754,6 +1759,11 @@ store-request-hint = Esta aplicación está disponible bajo solicitud. Pide a un
 store-unavailable-hint = Esta aplicación no puede ejecutarse en la implementación actual.
 store-detail-category = Categoría
 store-detail-state = Estado
+store-detail-openable = Se puede abrir
+store-action-preview = Vista previa
+store-open-not-compiled = Esta compilación no incluye la aplicación.
+store-open-missing-component = Esta instalación no incluye un componente necesario para la aplicación.
+store-preview-opening = Abriendo la vista previa de {name}…
 store-detail-requires = Requiere: {name}
 store-detail-commands = Comandos disponibles
 store-detail-no-commands = No hay comandos publicados para esta aplicación.

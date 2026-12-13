@@ -158,8 +158,17 @@ window.GBNotepad = window.GBNotepad || {};
         logError: logError, scope: userScope, note: current,
       })
       : null;
+    var rewriter = window.GBNotepadRewrite
+      ? window.GBNotepadRewrite.init({
+        root: root, ta: ta, status: status, t: t, logError: logError,
+        scope: userScope, note: current,
+      })
+      : null;
 
-    function resetFinder() { if (finder) finder.reset(); }
+    function resetFinder() {
+      if (finder) finder.reset();
+      if (rewriter) rewriter.reset();
+    }
 
     function persistCaret() {
       if (scopeGuard()) return;
@@ -170,6 +179,7 @@ window.GBNotepad = window.GBNotepad || {};
         map[note] = {
           start: typeof ta.selectionStart === "number" ? ta.selectionStart : 0,
           end: typeof ta.selectionEnd === "number" ? ta.selectionEnd : 0,
+          scrollTop: typeof ta.scrollTop === "number" ? ta.scrollTop : 0,
         };
         saveCarets(map);
       } catch (e) { logError(e, "notepad-caret"); }
@@ -186,6 +196,7 @@ window.GBNotepad = window.GBNotepad || {};
       try {
         if (typeof ta.setSelectionRange === "function") ta.setSelectionRange(start, end);
       } catch (e) { logError(e, "notepad-caret"); }
+      if (saved && typeof saved.scrollTop === "number") ta.scrollTop = saved.scrollTop;
     }
 
     function focusEditor() {
@@ -263,7 +274,7 @@ window.GBNotepad = window.GBNotepad || {};
       restoreCaret(current());
       try { localStorage.setItem(lastKey(), sel.value); } catch (e) { logError(e, "notepad-last"); }
       focusEditor();
-      if (finder) finder.updateSelection();
+      if (rewriter) rewriter.updateSelection();
     });
 
     newBtn.addEventListener("click", function () {

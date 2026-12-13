@@ -117,6 +117,17 @@
     color: var(--id-warn-text);
 }
 
+.tpl-full-preview-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-2);
+    padding: var(--id-space-4);
+}
+
+.tpl-full-preview-wrap .tpl-full-preview {
+    margin: 0;
+}
+
 .tpl-form-group textarea.is-drop-target,
 .tpl-edit-col textarea.is-drop-target {
     border-color: var(--id-accent);

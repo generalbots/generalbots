@@ -46,9 +46,11 @@
   function describe(direction, mode) {
     var view = preview(direction, mode);
     if (!view) return t("sheet-fill-empty", "Select a range first.");
-    var label = mode === "copy" ? t("sheet-fill-copy", "Copy") : t("sheet-fill-series", "Series");
+    var base = window.SheetClipboard && window.SheetClipboard.describeFillPreview
+      ? window.SheetClipboard.describeFillPreview(mode, view)
+      : t("sheet-fill-preview", "{mode} to {range}", { mode: mode, range: view.range });
     var parts = [
-      t("sheet-fill-preview", "{mode} to {range}", { mode: label, range: view.range }),
+      base,
       t("sheet-fill-cells", "{count} cells", { count: view.count })
     ];
     if (view.skipped.length) {

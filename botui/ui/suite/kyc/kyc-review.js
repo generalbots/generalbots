@@ -31,6 +31,7 @@
     }
 
     function allowed(roles) {
+        if (accessAllowed === false) return false;
         var current = role();
         if (!current) return accessAllowed === true;
         return roles.indexOf(current) !== -1;

@@ -342,9 +342,12 @@ test("anonymous public list is stable and excludes discovery-only entries", func
 test("discovery surfaces route through the resolver", function () {
   var store = src("store/store.js");
   var spotlight = src("js/spotlight.js");
+  var opener = store;
+  var openabilityPath = path.join(ROOT, "botui/ui/suite/store/openability.js");
+  if (fs.existsSync(openabilityPath)) opener += fs.readFileSync(openabilityPath, "utf8");
   assert(store.indexOf("a.discoverable === false") !== -1, "store honours the server verdict");
   assert(store.indexOf("launcher_visibility === \"internal\"") !== -1, "store hides internal entries");
-  assert(store.indexOf("openDeepLink(app.id") !== -1, "store opens through the resolver");
+  assert(opener.indexOf("openDeepLink(app.id") !== -1, "store opens through the resolver");
   assert(spotlight.indexOf("openDeepLink(r.id") !== -1, "search opens through the resolver");
   var ui = repo("botui/src/ui_server/mod.rs");
   assert(ui.indexOf("/suite/widgets/clock.html") !== -1, "retired widget URL is routed");

@@ -125,6 +125,8 @@
         return page;
     }
 
+    /* #3597 — selection and closing are separate buttons: the close control
+     * names its tab and never activates a background tab first. */
     function tabCloseLabel(index) {
         return t("browser-close-tab", "Close tab") + " " + (index + 1);
     }
@@ -143,7 +145,7 @@
             var cls = selected ? " active" : "";
             var title = state.pages[i].title || t("browser-new-tab", "New Tab");
             var closeLabel = sanitizeHtml(tabCloseLabel(i));
-            html += '<div class="browser-tab' + cls + '" data-idx="' + i + '">' +
+            html += '<div class="browser-tab' + cls + '" role="presentation" data-idx="' + i + '">' +
                 '<button type="button" class="browser-tab-select" role="tab" data-select="' + i +
                 '" aria-selected="' + selected + '" tabindex="' + (selected ? 0 : -1) +
                 '" title="' + sanitizeHtml(title) + '">' +
@@ -606,32 +608,11 @@
         });
     }
 
-    function mountChat() {
-        if (!window.GBEntityChat || !window.GBEntityChat.attach) return;
-        var host = q("browser-chat-mount");
-        if (!host || host.__gbChatBound) return;
-        host.__gbChatBound = true;
-        host.innerHTML = "";
-        var wrap = document.createElement("div");
-        wrap.className = "browser-chat-inline";
-        var actions = document.createElement("div");
-        actions.className = "browser-chat-actions";
-        var controls = document.createElement("button");
-        controls.type = "button";
-        controls.textContent = t("browser-chat-controls", "Explain these navigation controls");
-        var error = document.createElement("button");
-        error.type = "button";
-        error.textContent = t("browser-chat-error", "Explain this error");
-        actions.appendChild(controls);
-        actions.appendChild(error);
-        var target = document.createElement("div");
-        wrap.appendChild(actions);
-        wrap.appendChild(target);
-        host.appendChild(wrap);
+    function chatConfig(question) {
         var config = {
             id: "browser-" + winId,
             entity: { type: "app", id: "browser-ui", name: "Browser navigation" },
-            question: t("browser-chat-controls-q", "Explain the Back, Forward and Reload controls and their keyboard shortcuts."),
+            question: question || t("browser-chat-controls-q", "Explain the Back, Forward and Reload controls and their keyboard shortcuts."),
             recheck: function () { return { allowed: true }; }
         };
         Object.defineProperty(config, "context", {
@@ -640,19 +621,32 @@
                 return label + (state.contextDetail ? " · " + state.contextDetail : "");
             }
         });
-        var handle = window.GBEntityChat.attach(target, config);
-        state.chatHandle = handle;
-        function setQuestion(text) {
-            if (handle && handle.update) handle.update({ question: text, context: "control" });
-            var input = target.querySelector(".gb-entity-question");
-            if (input) input.focus();
-        }
-        controls.addEventListener("click", function () {
-            setQuestion(t("browser-chat-controls-q", "Explain the Back, Forward and Reload controls and their keyboard shortcuts."));
+        return config;
+    }
+
+    function openChat(question) {
+        if (!window.GBEntityChat || !window.GBEntityChat.mount) return;
+        state.chatHandle = window.GBEntityChat.mount(chatConfig(question));
+    }
+
+    function mountChat() {
+        if (!window.GBEntityChat || !window.GBEntityChat.mount) return;
+        var host = q("browser-chat-mount");
+        if (!host || host.__gbChatBound) return;
+        host.__gbChatBound = true;
+        host.innerHTML = "";
+        var button = document.createElement("button");
+        button.type = "button";
+        button.className = "browser-nav-btn browser-chat-btn";
+        button.innerHTML = '<span aria-hidden="true">\u2728</span>';
+        button.setAttribute("aria-label", t("entity-chat-open", "Open in Chat"));
+        button.title = t("entity-chat-open", "Open in Chat");
+        button.addEventListener("click", function () {
+            var isError = state.contextDetail.indexOf("blocked") !== -1;
+            openChat(isError ? t("browser-chat-error-q", "Explain this embedding error and what I can do next, without sending the address or page text.") : undefined);
         });
-        error.addEventListener("click", function () {
-            setQuestion(t("browser-chat-error-q", "Explain this embedding error and what I can do next, without sending the address or page text."));
-        });
+        host.appendChild(button);
+        state.openChat = openChat;
     }
 
     function deepLinkUrl() {

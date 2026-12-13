@@ -307,7 +307,7 @@ pub(super) fn parse_id(raw: &str) -> Result<Uuid, ApiError> {
     })
 }
 
-fn open_row(
+pub(super) fn open_row(
     conn: &mut diesel::PgConnection,
     branch: Uuid,
     id: Uuid,

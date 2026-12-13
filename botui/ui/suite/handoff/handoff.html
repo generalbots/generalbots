@@ -1,6 +1,6 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css" />
-<link rel="stylesheet" href="/suite/handoff/handoff.css?v=3">
+<link rel="stylesheet" href="/suite/handoff/handoff.css?v=4">
 <div class="handoff-container gb-app" data-gb-app="handoff">
     <header class="handoff-header">
         <div class="handoff-header-left">
@@ -202,6 +202,7 @@
                 <dl>
                     <div><dt data-i18n="handoff-preview-recipient">Recipient</dt><dd id="transfer-preview-recipient">—</dd></div>
                     <div><dt data-i18n="handoff-preview-channel">Channel</dt><dd id="transfer-preview-channel">—</dd></div>
+                    <div><dt data-i18n="handoff-availability">Availability</dt><dd id="transfer-preview-availability">—</dd></div>
                     <div><dt data-i18n="handoff-preview-reason">Reason</dt><dd id="transfer-preview-reason">—</dd></div>
                     <div><dt data-i18n="label-status">Status</dt><dd id="transfer-preview-state" data-state="proposed">
                         <span data-i18n="handoff-state-proposed">Proposed</span></dd></div>
@@ -211,7 +212,7 @@
         </div>
         <footer class="handoff-modal-footer">
             <button class="btn-secondary" onclick="HandoffApp.closeTransferModal()" data-i18n="action-cancel">Cancel</button>
-            <button class="btn-primary" onclick="HandoffApp.confirmTransfer()" data-i18n="attendant-transfer">Transfer</button>
+            <button class="btn-primary" id="handoff-transfer-confirm" onclick="HandoffApp.confirmTransfer()" data-i18n="attendant-transfer">Transfer</button>
         </footer>
     </div>
 </div>
@@ -275,8 +276,9 @@
 <script src="/suite/js/entity-chat.js"></script>
 <script src="/suite/js/data-table.js?v=1"></script>
 <script src="/suite/handoff/modules/01_core.js?v=2"></script>
-<script src="/suite/handoff/modules/02_queue_agents.js?v=3"></script>
-<script src="/suite/handoff/modules/03_sla_transcripts.js?v=3"></script>
+<script src="/suite/handoff/modules/02_queue_agents.js?v=4"></script>
+<script src="/suite/handoff/modules/03_sla_transcripts.js?v=4"></script>
 <script src="/suite/handoff/modules/04_analytics_channels.js?v=3"></script>
 <script src="/suite/handoff/modules/05_helpers_boot.js?v=2"></script>
-<script src="/suite/handoff/modules/06_ownership_transfer.js?v=1"></script>
+<script src="/suite/handoff/modules/06_ownership_transfer.js?v=2"></script>
+<script src="/suite/handoff/modules/07_chat_handoff.js?v=1"></script>

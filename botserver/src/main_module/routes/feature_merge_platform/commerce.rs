@@ -1,30 +1,23 @@
 //! Fraud, inventory, GL, retail, banking, M365, weba, directory, social,
 //! learn, meet, billing, SaaS and Office event-stream router merges.
 
-use axum::extract::ws::{Message, WebSocket};
-use axum::extract::{Query, State, WebSocketUpgrade};
-use axum::http::{header, HeaderMap, StatusCode};
-use axum::response::sse::{Event as SseEvent, KeepAlive, Sse};
+use axum::extract::State;
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::IntoResponse;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use botcore::shared::state::AppState;
 use botevents::office::runtime::runtime;
-use botevents::{DomainEvent, NativeEnvelope, OfficeEventType, ReplayError};
+use botevents::{DomainEvent, OfficeEventType, ReplayError};
 use serde::Deserialize;
 use serde_json::json;
-use std::convert::Infallible;
-use std::pin::Pin;
 use std::sync::Arc;
-use std::time::Duration;
 
 #[cfg(all(test, feature = "fraud"))]
 #[path = "fraud_route_contract_tests.rs"]
 mod fraud_route_contract_tests;
 
 use super::events_scope::caller_scope;
-
-type NativeEventStream = Pin<Box<dyn futures::Stream<Item = Result<SseEvent, Infallible>> + Send>>;
 
 /// The issue text uses a singular alias; the taxonomy publishes the plural
 /// wire name. Both resolve to the same canonical event type.
@@ -34,40 +27,6 @@ fn canonical_type(name: &str) -> &str {
     } else {
         name
     }
-}
-
-fn parse_types(raw: Option<&str>) -> Vec<String> {
-    raw.map_or_else(Vec::new, |value| {
-        value
-            .split(',')
-            .map(str::trim)
-            .filter(|item| !item.is_empty())
-            .map(canonical_type)
-            .map(str::to_string)
-            .collect()
-    })
-}
-
-fn cookie_value(headers: &HeaderMap, name: &str) -> Option<String> {
-    headers
-        .get(header::COOKIE)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|cookies| {
-            cookies.split(';').find_map(|pair| {
-                let mut parts = pair.trim().splitn(2, '=');
-                if parts.next() == Some(name) {
-                    parts.next().map(str::to_string)
-                } else {
-                    None
-                }
-            })
-        })
-}
-
-fn token_authenticated(token: Option<&str>) -> bool {
-    token
-        .and_then(crate::main_module::routes::anonymous_auth::resolve_token_user)
-        .is_some()
 }
 
 fn error_json(status: StatusCode, code: &str) -> axum::response::Response {
@@ -90,14 +49,6 @@ struct PublishRequest {
     actor_id: Option<String>,
     #[serde(default)]
     webhook_url: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct StreamQuery {
-    #[serde(default)]
-    types: Option<String>,
-    #[serde(default)]
-    access_token: Option<String>,
 }
 
 /// `GET /api/events/dead-letters` — privacy-safe DLQ summary for the admin UI.
@@ -194,107 +145,8 @@ async fn publish_event(
         .into_response()
 }
 
-/// `GET /ws/events/stream` — server-sent events for the native queue. It lives
-/// under the anonymous-allowed `/ws` prefix so `EventSource` (which cannot set
-/// an Authorization header) can authenticate with the `access_token` query
-/// parameter, exactly like the chat socket.
-async fn stream_events(
-    Query(params): Query<StreamQuery>,
-    headers: HeaderMap,
-) -> Result<Sse<NativeEventStream>, axum::response::Response> {
-    let token = params
-        .access_token
-        .clone()
-        .or_else(|| cookie_value(&headers, "gb-access-token"));
-    if !token_authenticated(token.as_deref()) {
-        return Err(error_json(
-            StatusCode::UNAUTHORIZED,
-            "authentication_required",
-        ));
-    }
-    let types = parse_types(params.types.as_deref());
-    let cursor = runtime().stream().len();
-    let stream = futures::stream::unfold(
-        (cursor, types, Vec::<NativeEnvelope>::new()),
-        move |(mut cursor, types, mut pending)| async move {
-            loop {
-                if pending.is_empty() {
-                    let fresh = runtime().stream().since(cursor);
-                    if fresh.is_empty() {
-                        tokio::time::sleep(Duration::from_millis(400)).await;
-                        continue;
-                    }
-                    cursor += fresh.len();
-                    pending = fresh.into_iter().rev().collect();
-                }
-                let envelope = match pending.pop() {
-                    Some(envelope) => envelope,
-                    None => continue,
-                };
-                if !types.is_empty() && !types.iter().any(|name| name == &envelope.event_type) {
-                    continue;
-                }
-                let data = serde_json::to_string(&envelope).unwrap_or_else(|_| "{}".to_string());
-                let event = SseEvent::default().event("native").data(data);
-                return Some((Ok(event), (cursor, types, pending)));
-            }
-        },
-    );
-    let boxed: NativeEventStream = Box::pin(stream);
-    Ok(Sse::new(boxed).keep_alive(KeepAlive::default()))
-}
-
-/// `GET /ws/events` — the same native stream over a WebSocket, for browsers
-/// that cannot use `EventSource` (and for the suite's push automation).
-async fn events_ws(
-    ws: WebSocketUpgrade,
-    Query(params): Query<StreamQuery>,
-    headers: HeaderMap,
-) -> axum::response::Response {
-    let token = params
-        .access_token
-        .clone()
-        .or_else(|| cookie_value(&headers, "gb-access-token"));
-    if !token_authenticated(token.as_deref()) {
-        return error_json(StatusCode::UNAUTHORIZED, "authentication_required");
-    }
-    let types = parse_types(params.types.as_deref());
-    let cursor = runtime().stream().len();
-    ws.on_upgrade(move |socket| serve_events_ws(socket, types, cursor))
-}
-
-async fn serve_events_ws(mut socket: WebSocket, types: Vec<String>, mut cursor: usize) {
-    let mut ticker = tokio::time::interval(Duration::from_millis(400));
-    loop {
-        tokio::select! {
-            _ = ticker.tick() => {
-                let fresh = runtime().stream().since(cursor);
-                for envelope in fresh {
-                    cursor += 1;
-                    if !types.is_empty()
-                        && !types.iter().any(|name| name == &envelope.event_type)
-                    {
-                        continue;
-                    }
-                    let text =
-                        serde_json::to_string(&envelope).unwrap_or_else(|_| "{}".to_string());
-                    if socket.send(Message::Text(text)).await.is_err() {
-                        return;
-                    }
-                }
-            }
-            incoming = socket.recv() => {
-                match incoming {
-                    Some(Ok(_)) => continue,
-                    _ => return,
-                }
-            }
-        }
-    }
-}
-
 /// Mounts the Office event surface (authenticated JSON endpoints plus the
-/// push stream) on the botserver API router.
+/// administrative push stream) on the botserver API router.
 fn merge_events_router(api_router: &mut Router<Arc<AppState>>) {
     let require_auth = axum::middleware::from_fn(
         crate::security::botsecurity_auth::auth_api::middleware::require_auth_middleware,
@@ -317,11 +169,7 @@ fn merge_events_router(api_router: &mut Router<Arc<AppState>>) {
             .route("/api/events/publish", post(publish_event))
             .layer(require_auth),
     );
-    *api_router = api_router.clone().merge(
-        Router::new()
-            .route("/ws/events/stream", get(stream_events))
-            .route("/ws/events", get(events_ws)),
-    );
+    super::events_stream::merge_events_stream(api_router);
 }
 
 pub(super) async fn merge_commerce(

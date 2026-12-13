@@ -120,6 +120,11 @@ timer-mode-focus = 集中
 timer-mode-short-break = 短い休憩
 timer-mode-long-break = 長い休憩
 
+# Timer transitions (#3547)
+timer-transition-complete = {from} が完了しました — {to} の準備ができました
+timer-transition-away = {from} は離席中に終了しました — {to} の準備ができました
+timer-ready-hint = 準備ができたら「開始」を押してください。
+
 # Calculator modes (#2542)
 calculator-mode-scientific = 関数電卓
 
@@ -1706,7 +1711,7 @@ memory-use-item-context = 選択したメモリーをコンテキストとして
 memory-list-label = メモリー一覧
 memory-detail-label = メモリー詳細
 memory-privacy-body = メモリーはワークスペースのブランチに属します。非公開は本人のみ、共有は同じワークスペースのメンバーに表示されます。
-memory-import-file-label = JSON ファイル ({kind, content} オブジェクトの配列)
+memory-import-file-label = JSON ファイル（kind と content を持つオブジェクトの配列）
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
@@ -1756,6 +1761,11 @@ store-request-hint = このアプリはリクエストに応じて利用でき�
 store-unavailable-hint = このアプリは現在の配備では実行できません。
 store-detail-category = カテゴリ
 store-detail-state = 状態
+store-detail-openable = 開けるか
+store-action-preview = プレビュー
+store-open-not-compiled = このビルドにはアプリが含まれていません。
+store-open-missing-component = この配備にはアプリに必要なコンポーネントが含まれていません。
+store-preview-opening = {name} のプレビューを開いています…
 store-detail-requires = 必要: {name}
 store-detail-commands = 利用可能なコマンド
 store-detail-no-commands = このアプリには公開されたコマンドがありません。

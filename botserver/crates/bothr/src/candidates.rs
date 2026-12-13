@@ -95,7 +95,8 @@ pub async fn review_candidate(
         .ok_or_else(|| {
             (
                 StatusCode::BAD_REQUEST,
-                "Disposition must be advance, hold, reject or unrelated.".to_string(),
+                "Disposition must be advance, hold, request_info, link, reject or unrelated."
+                    .to_string(),
             )
         })?;
     let reason = clean_reason(item.get("reason").and_then(|v| v.as_str()))

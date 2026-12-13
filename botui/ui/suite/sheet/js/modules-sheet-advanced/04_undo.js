@@ -74,7 +74,8 @@
     if (!g || !g.cells) return;
     const text = value == null ? "" : String(value);
     const isFormula = text.charAt(0) === "=";
-    g.cells.set(key, { value: isFormula ? "" : text, formula: isFormula ? text : undefined });
+    const next = Object.assign({}, g.cells.get(key) || {}, { value: isFormula ? "" : text, formula: isFormula ? text : undefined });
+    g.cells.set(key, next);
     const parts = String(key).split(",");
     const node = g.bodyInner
       ? g.bodyInner.querySelector('[data-row="' + parts[0] + '"][data-col="' + parts[1] + '"]')
@@ -230,13 +231,12 @@
   function applySnapshot(snap) {
     const g = grid();
     for (const k in snap) {
-      if (snap[k] === null) {
-        g.cells.set(k, { value: "" });
-      } else {
-        const cur = g.cells.get(k) || {};
-        g.cells.set(k, { value: snap[k].value, formula: snap[k].formula || undefined });
-        if (!cur.value && !cur.formula && snap[k].value) g.cells.set(k, { value: snap[k].value, formula: snap[k].formula || undefined });
-      }
+      const cell = snap[k];
+      const parts = String(k).split(",");
+      const write = window.SheetClipboard && window.SheetClipboard.writeCell;
+      const value = cell === null ? "" : (cell.formula || cell.value);
+      if (write) write(g, parseInt(parts[0], 10), parseInt(parts[1], 10), value, !!(cell && cell.formula));
+      else g.cells.set(k, { value: value, formula: cell && cell.formula ? cell.formula : undefined });
     }
     g.lastRenderedRange = null;
     g.requestRange();

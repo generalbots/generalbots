@@ -39,6 +39,21 @@
   outline: none;
 }
 
+.designer-align-toolbar[data-active="false"] .designer-align-label {
+  opacity: 0.7;
+}
+
+.designer-align-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.designer-align-btn:disabled:hover {
+  border-color: transparent;
+  background: transparent;
+}
+
 .designer-guides {
   position: absolute;
   inset: 0;
@@ -74,6 +89,7 @@
   color: var(--id-ink);
   font-size: var(--id-text-xs, 12px);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   pointer-events: none;
   box-shadow: var(--id-shadow-card);
 }
@@ -160,6 +176,10 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+.property-field-grid .property-input {
+  font-variant-numeric: tabular-nums;
 }
 
 .property-lock {

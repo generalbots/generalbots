@@ -49,6 +49,12 @@
                 throw new Error("signature-source-dimensions");
             }
         }
+        var width = /(?:^|[\s"'])width\s*=\s*"(\d+)"/i.exec(cleaned);
+        var height = /(?:^|[\s"'])height\s*=\s*"(\d+)"/i.exec(cleaned);
+        if ((width && parseInt(width[1], 10) > MAX_DIMENSION)
+            || (height && parseInt(height[1], 10) > MAX_DIMENSION)) {
+            throw new Error("signature-source-dimensions");
+        }
         var href = /(?:href|src)\s*=\s*"([^"]*)"/gi;
         var match;
         while ((match = href.exec(cleaned)) !== null) {

@@ -183,6 +183,14 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("timeclock");
     if (openBtn) openBtn.addEventListener("click", function () { loadEmployees(); openOtModal(); });
     if (cancelBtn) cancelBtn.addEventListener("click", closeOtModal);
 
+    var punchSelect = document.getElementById("tc-punch-employee");
+    var punchManual = document.getElementById("tc-punch-employee-manual");
+    if (punchSelect) {
+        punchSelect.addEventListener("change", dispatchPunchChanged);
+        loadPunchEmployees();
+    }
+    if (punchManual) punchManual.addEventListener("change", dispatchPunchChanged);
+
     function submitOtForm(event) {
         if (event) event.preventDefault();
         var form = event.target;

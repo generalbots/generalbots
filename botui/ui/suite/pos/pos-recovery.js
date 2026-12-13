@@ -293,6 +293,36 @@
         }
     };
 
+    app.toggleSampleMode = function () {
+        var button = document.getElementById('pos-sample-toggle');
+        var banner = document.getElementById('pos-sample-banner');
+        var state = document.getElementById('pos-sample-state');
+        if (!this.state.sampleMode) {
+            this.state.sampleBackup = this.state.products.slice();
+            this.state.sampleMode = true;
+            this.state.products = [
+                { id: 'sample-1', sku: 'SAMPLE-1', name: t('pos-sample-example', 'Sample product') + ' 1', price: 9.9, stock: 10, category: 'sample' },
+                { id: 'sample-2', sku: 'SAMPLE-2', name: t('pos-sample-example', 'Sample product') + ' 2', price: 4.5, stock: 5, category: 'sample' }
+            ];
+            this.buildCategories();
+            this.renderProducts();
+            if (button) button.textContent = t('pos-sample-clear', 'Exit sample mode');
+            if (banner) banner.hidden = false;
+            if (state) state.textContent = t('pos-sample-on', 'Sample mode');
+        } else {
+            this.state.sampleMode = false;
+            this.state.products = this.state.sampleBackup || [];
+            this.state.sampleBackup = null;
+            this.state.cart = [];
+            this.buildCategories();
+            this.renderCart();
+            this.renderProducts();
+            if (button) button.textContent = t('pos-sample-on', 'Load sample products');
+            if (banner) banner.hidden = true;
+            if (state) state.textContent = '';
+        }
+    };
+
     app.persistCart = function () {
         try {
             if (!this.state.cart.length && !this.state.pendingOrder) {
@@ -344,4 +374,13 @@
             this.announce(t('pos-cart-restored', 'Restored the cart from this window.'), 'status');
         }
     };
+
+    // pos.js runs `init()` as soon as it executes, before this module loads in
+    // the HTMX fragment. Run the hooks it could not see yet; when init is
+    // deferred, the flag is false and init calls them itself.
+    if (app.initialized) {
+        app.bindSearch();
+        app.bindChat();
+        app.restoreCart();
+    }
 })();

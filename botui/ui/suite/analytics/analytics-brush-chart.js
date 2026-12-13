@@ -181,6 +181,56 @@
     host.appendChild(table);
   }
 
+  function exportCsv(model) {
+    var series = model.series;
+    var from = Math.min(model.selection.from, model.selection.to);
+    var to = Math.max(model.selection.from, model.selection.to);
+    var buckets = slice(series, from, to);
+    var rows = [["interval", series.metric, "unit", "aggregate"]];
+    buckets.forEach(function (bucket) {
+      rows.push([bucket.label, bucket.value, series.unit, series.aggregate]);
+    });
+    rows.push(["total", aggregate(series, buckets), series.unit, series.aggregate]);
+    var csv = rows.map(function (row) {
+      return row.map(function (cell) {
+        var value = String(cell == null ? "" : cell);
+        if (/^[=+\-@\t\r]/.test(value)) value = "'" + value;
+        return '"' + value.replace(/"/g, '""') + '"';
+      }).join(",");
+    }).join("\n");
+    var blob = new Blob([csv], { type: "text/csv" });
+    var link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = (series.metric || "metric") + "-" + from + "-" + to + ".csv";
+    link.click();
+    URL.revokeObjectURL(link.href);
+  }
+
+  function exportCsv(series, from, to) {
+    var start = Math.min(from, to);
+    var end = Math.max(from, to);
+    var buckets = slice(series, start, end);
+    var rows = [["interval", series.metric, "unit", "aggregate"]];
+    buckets.forEach(function (bucket) {
+      rows.push([bucket.label, bucket.value, series.unit, series.aggregate]);
+    });
+    rows.push(["total", aggregate(series, buckets), series.unit, series.aggregate]);
+    var csv = rows.map(function (row) {
+      return row.map(function (cell) {
+        var value = String(cell == null ? "" : cell);
+        // Spreadsheet formula injection guard.
+        if (/^[=+\-@\t\r]/.test(value)) value = "'" + value;
+        return '"' + value.replace(/"/g, '""') + '"';
+      }).join(",");
+    }).join("\n");
+    var blob = new Blob([csv], { type: "text/csv" });
+    var link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = (series.metric || "metric") + "-" + start + "-" + end + ".csv";
+    link.click();
+    URL.revokeObjectURL(link.href);
+  }
+
   window.GBBrushChart = {
     parseSeries: parseSeries,
     unitLabel: unitLabel,
@@ -194,5 +244,6 @@
     recordsUrl: recordsUrl,
     drawPlot: drawPlot,
     renderTable: renderTable,
+    exportCsv: exportCsv,
   };
 })(window, document);

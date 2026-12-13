@@ -103,6 +103,8 @@
             buffer_minutes: clamp(source.buffer, 0, 24 * 60),
             day_start_minute: dayStart,
             day_end_minute: dayEnd,
+            // The server slices the window into days in the caller's clock.
+            timezone_offset_minutes: -new Date(range.start).getTimezoneOffset(),
             max_slots: 20
         };
     }
@@ -126,7 +128,10 @@
     function useSlot(slot) {
         var start = new Date(slot.start);
         var end = new Date(slot.end);
-        var minutes = Math.max(15, Math.round((end.getTime() - start.getTime()) / 60000));
+        var available = Math.round((end.getTime() - start.getTime()) / 60000);
+        var field = document.getElementById("free-slot-duration");
+        var wanted = Math.max(15, Math.round(Number(field ? field.value : 30) || 30));
+        var minutes = Math.max(15, Math.min(wanted, available));
         var startMinutes = start.getHours() * 60 + start.getMinutes();
         close();
         if (window.CalendarDirect && typeof window.CalendarDirect.openQuickCreate === "function") {

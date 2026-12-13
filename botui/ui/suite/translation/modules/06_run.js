@@ -16,6 +16,7 @@
       if (dirty === undefined) segment.target = frame.target;
       segment.status = frame.status;
       segment.glossary_hits = frame.glossary_hits || [];
+      segment.glossary_differences = frame.glossary_differences || [];
       found = segment;
     });
     if (!found) {
@@ -35,6 +36,10 @@
     if (card) card.textContent = A.statusLabel(frame.status, A.SEGMENT_STATUS);
     var terms = row.querySelector('[data-role="terms"]');
     if (terms) terms.textContent = (frame.glossary_hits || []).join(" · ");
+    var differences = row.querySelector('[data-role="diffs"]');
+    if (differences && typeof A.render.differences === "function") {
+      differences.innerHTML = A.render.differences(found);
+    }
   }
 
   function restoreDirty() {

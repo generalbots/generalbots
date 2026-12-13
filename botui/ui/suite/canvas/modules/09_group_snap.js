@@ -447,28 +447,11 @@
         });
     }
 
-    function mountChat() {
-        if (!window.GBEntityChat || !window.GBEntityChat.attach) return;
-        var host = document.getElementById("canvas-chat-mount");
-        if (!host || host.__gbChatBound) return;
-        host.__gbChatBound = true;
-        host.innerHTML = "";
-        var wrap = document.createElement("div");
-        wrap.className = "canvas-chat-inline";
-        var actions = document.createElement("div");
-        actions.className = "canvas-chat-actions";
-        var explain = document.createElement("button");
-        explain.type = "button";
-        explain.textContent = t("canvas-explain-group", "Explain this group");
-        actions.appendChild(explain);
-        var target = document.createElement("div");
-        wrap.appendChild(actions);
-        wrap.appendChild(target);
-        host.appendChild(wrap);
+    function chatConfig(question) {
         var config = {
             id: "canvas",
             entity: { type: "app", id: "canvas", name: "Canvas" },
-            question: t("canvas-chat-group-q", "Explain this group and how it was assembled."),
+            question: question || t("canvas-chat-group-q", "Explain this group and how it was assembled."),
             recheck: function () {
                 if (!selectedList().length) {
                     return { allowed: false, message: t("canvas-select-group", "Select a group or element first.") };
@@ -477,17 +460,16 @@
             }
         };
         Object.defineProperty(config, "context", { get: contextForChat });
-        C.chatHandle = window.GBEntityChat.attach(target, config);
-        explain.addEventListener("click", function () {
-            if (!C.chatHandle) return;
-            C.chatHandle.update({
-                entity: { name: selectedList().length ? t("canvas-group", "Group") : "Canvas" },
-                context: "selection",
-                question: t("canvas-chat-group-q", "Explain this group and how it was assembled.")
-            });
-            var input = target.querySelector(".gb-entity-question");
-            if (input) input.focus();
-        });
+        return config;
+    }
+
+    function openChat(question) {
+        if (!window.GBEntityChat || !window.GBEntityChat.mount) return;
+        C.chatHandle = window.GBEntityChat.mount(chatConfig(question));
+    }
+
+    function mountChat() {
+        C.openChat = openChat;
     }
 
     function updateChat() {
@@ -520,9 +502,7 @@
                 else if (action === "back") C.sendToBack();
                 else if (action === "lock") C.toggleLockSelected();
                 else if (action === "chat") {
-                    var host = document.getElementById("canvas-chat-mount");
-                    var input = host && host.querySelector(".gb-entity-question");
-                    if (input) input.focus();
+                    if (C.openChat) C.openChat(t("canvas-chat-group-q", "Explain this group and how it was assembled."));
                 }
             });
         }

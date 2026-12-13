@@ -116,15 +116,75 @@
   color: var(--id-accent-text);
 }
 
+/* Source and target share one grid, so every row reads as the same aligned
+   pair instead of two independent paragraphs (#3544). */
+.gb-tr-seg-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--id-space-2);
+  align-items: start;
+}
+
+.gb-tr-seg-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-1);
+  min-width: 0;
+}
+
+.gb-tr-seg-label {
+  font-size: var(--id-text-xs);
+  color: var(--id-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
 .gb-tr-seg-foot {
   display: flex;
-  align-items: flex-end;
+  justify-content: flex-end;
   gap: var(--id-space-2);
 }
 
-.gb-tr-seg-foot textarea {
-  flex: 1 1 auto;
-  min-height: var(--id-space-10);
+.gb-tr-seg-diffs:empty {
+  display: none;
+}
+
+.gb-tr-diffs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-1);
+  padding-top: var(--id-space-1);
+  border-top: var(--id-stroke) dashed var(--id-line);
+}
+
+.gb-tr-diff-label {
+  font-size: var(--id-text-xs);
+  color: var(--id-warn-text);
+}
+
+.gb-tr-diff {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--id-space-2);
+  flex-wrap: wrap;
+  padding: var(--id-space-1) var(--id-space-2);
+  border: var(--id-stroke) solid var(--id-warn);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-warn-soft);
+  font-size: var(--id-text-xs);
+  color: var(--id-warn-text);
+}
+
+.gb-tr-diff-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 720px) {
+  .gb-tr-seg-body {
+    grid-template-columns: 1fr;
+  }
 }
 
 .gb-tr-footer {

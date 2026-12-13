@@ -51,6 +51,28 @@ whose content hash no longer matches is refused, which is why editing content
 invalidates the approval instead of silently keeping a stale signature. A
 failed decision keeps the typed actor, reason, comment and hash in the form.
 
+## Private review workspace
+
+The review point keeps three kinds of text apart:
+
+| Text | Audience | Stored where |
+|---|---|---|
+| **Private working note** | The signed-in reviewer only | `reviewer` state keyed by tenant, case and actor |
+| **Decision reason** | The signed trail, requester and auditors | Inside the signed decision |
+| **Outward message** | Requester and anyone allowed to read the trail | Inside the signed decision |
+
+The private note has its own audience badge, the case revision it was written
+against and the actions the caller may take. It is not sent to Chat, not copied
+into the decision, and cannot be read through another case or another reviewer.
+A session refresh restores it for the same case; switching cases clears the
+visible text immediately.
+
+When a peer acts or the document changes, the note is preserved and the panel
+shows the note revision beside the current revision and the peer's signed
+decisions. Consequential actions stay blocked until the reviewer acknowledges
+the current revision. The panel also states whether the work is merely saved or
+the reviewer's decision was accepted and signed.
+
 ## Routes
 
 The app uses `POST/GET /api/approvals`, the exact revision at

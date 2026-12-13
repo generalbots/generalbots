@@ -2,7 +2,6 @@
 
 (function () {
   if (window.GBTimer) return;
-
   var STORAGE_KEY = "gb-timer-state-v1";
   var NOTIFY_KEY = "gb-timer-notify-chat";
   var totalSeconds = 25 * 60;
@@ -14,30 +13,23 @@
   var currentModeMin = 25;
   var pendingModeMin = null;
   var completedKey = null;
-  // #3547 — the phase that just ended and the one now armed. Persisted so a
-  // wake or reopen explains the transition instead of showing a stale 00:00.
   var transition = null;
-
-  // #3426 — a detached Timer window must not keep ticking. The state is
-  // persisted first, so reopening restores the same remaining time.
+  // #3426 — a detached window must not keep ticking; state is saved first.
   if (window.GBAppLifecycle) {
     window.GBAppLifecycle.begin("timer");
     if (typeof window.GBAppLifecycle.onCleanup === "function") {
       window.GBAppLifecycle.onCleanup("timer", function () { destroy(); });
     }
   }
-
   function t(key, fallback, params) {
     if (!window.gbT) return fallback;
     var value = window.gbT(key, fallback, params || {});
     return value == null ? fallback : String(value);
   }
-
   function log(error, where) {
     if (window.gbLogError) window.gbLogError(error, where);
     else console.error(where, error);
   }
-
   function loadState() {
     try {
       var raw = localStorage.getItem(STORAGE_KEY);
@@ -45,7 +37,6 @@
       return JSON.parse(raw);
     } catch (e) { return null; }
   }
-
   function saveState() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
@@ -59,7 +50,6 @@
       }));
     } catch (e) {   }
   }
-
   function getLabelForMin(min) {
     var btn = document.querySelector('.timer-mode[data-min="' + String(min) + '"]');
     if (btn) {
@@ -71,13 +61,11 @@
     if (min === 15) return (window.gbT ? window.gbT('timer-mode-long-break', 'Long Break') : 'Long Break');
     return (window.gbT ? window.gbT('timer-mode-focus', 'Focus') : 'Focus');
   }
-
   function nextModeMin(min) {
     if (min === 25) return 5;
     if (min === 5) return 15;
     return 25;
   }
-
   function formatClock(ts) {
     if (!ts) return "";
     try {
@@ -86,12 +74,10 @@
       return "";
     }
   }
-
   function formatDuration(seconds) {
     var value = Math.max(0, Math.floor(seconds));
     return String(Math.floor(value / 60)).padStart(2, "0") + ":" + String(value % 60).padStart(2, "0");
   }
-
   function transitionText(item) {
     var fallback = item.away
       ? "{from} finished while you were away — {to} is ready"
@@ -101,20 +87,18 @@
       to: getLabelForMin(item.toMin)
     });
   }
-
   function readTransition(raw) {
     if (!raw || typeof raw !== "object") return null;
     var fromMin = parseInt(raw.fromMin, 10);
     var toMin = parseInt(raw.toMin, 10);
+    if (fromMin !== 5 && fromMin !== 15 && fromMin !== 25) return null;
     if (nextModeMin(fromMin) !== toMin) return null;
     return { fromMin: fromMin, toMin: toMin, at: parseInt(raw.at, 10) || 0, away: raw.away === true };
   }
-
   function syncSessions() {
     var el = document.getElementById("timerSessions");
     if (el && sessions > 0) el.textContent = sessions + " session" + (sessions === 1 ? "" : "s") + " completed";
   }
-
   function updateChrome() {
     var labelEl = document.getElementById("timerLabel");
     if (labelEl) labelEl.textContent = getLabelForMin(currentModeMin);
@@ -126,15 +110,10 @@
     }
     var ends = document.getElementById("timerEnds");
     if (ends) {
-      if (transition) {
-        ends.textContent = t("timer-ready-hint", "Tap Start when you are ready.");
-      } else if (running && endsAt) {
-        ends.textContent = t("timer-expected-finish", "Expected to finish at {time}", { time: formatClock(endsAt) });
-      } else {
-        ends.textContent = remaining > 0 && remaining < totalSeconds
-          ? t("timer-paused-at", "Paused with {time} left", { time: formatDuration(remaining) })
-          : "";
-      }
+      if (transition) ends.textContent = t("timer-ready-hint", "Tap Start when you are ready.");
+      else if (running && endsAt) ends.textContent = t("timer-expected-finish", "Expected to finish at {time}", { time: formatClock(endsAt) });
+      else if (remaining > 0 && remaining < totalSeconds) ends.textContent = t("timer-paused-at", "Paused with {time} left", { time: formatDuration(remaining) });
+      else ends.textContent = "";
     }
     var next = document.getElementById("timerNext");
     if (next) {
@@ -144,9 +123,7 @@
         minutes: upcoming
       });
     }
-    var startBtn = document.getElementById("timerStart");
-    var pauseBtn = document.getElementById("timerPause");
-    var resumeBtn = document.getElementById("timerResume");
+    var startBtn = document.getElementById("timerStart"), pauseBtn = document.getElementById("timerPause"), resumeBtn = document.getElementById("timerResume");
     var paused = !running && remaining > 0 && remaining < totalSeconds;
     if (startBtn) startBtn.hidden = running || paused;
     if (pauseBtn) pauseBtn.hidden = !running;
@@ -155,7 +132,6 @@
       m.classList.toggle("active", parseInt(m.dataset.min, 10) === currentModeMin);
     });
   }
-
   function applyMode(min) {
     var mins = parseInt(min, 10) || 25;
     currentModeMin = mins;
@@ -171,7 +147,6 @@
     updateChrome();
     saveState();
   }
-
   function setMode(min) {
     var mins = parseInt(min, 10) || 25;
     // Tapping another mode keeps a running session until an explicit switch.
@@ -192,7 +167,6 @@
     applyMode(mins);
     return true;
   }
-
   function updateDisplay() {
     var el = document.getElementById("timerDisplay");
     if (!el) return;
@@ -202,10 +176,8 @@
       try { document.title = el.textContent + " - Timer"; } catch (e) { log(e, "updateDisplay"); }
     }
   }
-
   // #3547 — a completed interval arms the next phase without auto-starting it,
-  // so the transition is visible before the user commits to the break (or back
-  // to focus) and survives a sleep or a reopen.
+  // so the transition is visible and survives sleep or a reopen.
   function enterReady(fromMin, at, away) {
     var toMin = nextModeMin(fromMin);
     currentModeMin = toMin;
@@ -219,16 +191,13 @@
     updateChrome();
     saveState();
   }
-
   function timerMessage(label, minutes) {
     return "[Timer] " + label + " finished (" + minutes + " min). " +
       "Please confirm the session is over and suggest the next step.";
   }
-
   function chatComposerReady() {
     return typeof window.sendMessage === "function" && !!document.getElementById("messageInput");
   }
-
   function chatNotifyEnabled() {
     try {
       return localStorage.getItem(NOTIFY_KEY) === "true";
@@ -236,7 +205,6 @@
       return false;
     }
   }
-
   function notifyBot(text) {
     var delivered = false;
     if (!chatNotifyEnabled()) {
@@ -257,8 +225,7 @@
       try {
         if (typeof window.openDeepLink === "function") window.openDeepLink("chat", {});
       } catch (e) { log(e, "notifyBot"); }
-      var attempts = 0;
-      var retry = setInterval(function () {
+      var attempts = 0, retry = setInterval(function () {
         attempts += 1;
         if (chatComposerReady()) {
           clearInterval(retry);
@@ -275,7 +242,6 @@
     } catch (e) { log(e, "notifyBot"); }
     return delivered;
   }
-
   function completePhase(finishedAt, away) {
     var key = finishedAt || endsAt || Date.now();
     if (completedKey === key) return;
@@ -296,13 +262,9 @@
       try { new Notification("Timer", { body: text }); } catch (e) { log(e, "completePhase"); }
     }
   }
-
   function tick() {
-    if (running && endsAt) {
-      remaining = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
-    } else {
-      remaining -= 1;
-    }
+    if (running && endsAt) remaining = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+    else remaining -= 1;
     if (remaining <= 0) {
       remaining = 0;
       updateDisplay();
@@ -313,7 +275,6 @@
     updateChrome();
     saveState();
   }
-
   function start() {
     if (running) return;
     transition = null;
@@ -326,23 +287,18 @@
     updateChrome();
     saveState();
   }
-
   function pause() {
     running = false;
-    if (endsAt && remaining > 0) {
-      remaining = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
-    }
+    if (endsAt && remaining > 0) remaining = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
     endsAt = null;
     if (interval) { clearInterval(interval); interval = null; }
     updateChrome();
     saveState();
   }
-
   function destroy() {
     saveState();
     if (interval) { clearInterval(interval); interval = null; }
   }
-
   function reset() {
     remaining = totalSeconds;
     running = false;
@@ -354,7 +310,6 @@
     updateChrome();
     saveState();
   }
-
   function skip() {
     var wasRunning = running;
     var next = nextModeMin(currentModeMin);
@@ -371,7 +326,6 @@
       });
     }
   }
-
   function restoreState() {
     var st = loadState();
     if (!st || typeof st !== 'object') {
@@ -399,11 +353,8 @@
         interval = setInterval(tick, 1000);
         return;
       }
-      // #3547 — the tab slept (or was closed) across the deadline. Complete
-      // the interval exactly once, then arm the next phase for a clear handoff.
-      remaining = 0;
-      running = false;
-      endsAt = deadline;
+      // #3547 — slept or closed across the deadline: complete exactly once.
+      remaining = 0; running = false; endsAt = deadline;
       updateDisplay();
       completePhase(deadline, true);
       return;
@@ -413,17 +364,16 @@
     remaining = parseInt(st.remaining, 10);
     if (isNaN(remaining) || remaining < 0) remaining = totalSeconds;
     if (transition) {
+      totalSeconds = currentModeMin * 60;
       remaining = totalSeconds;
     } else if (remaining === 0) {
-      // #3547 — legacy state saved at 00:00 by the previous completion path:
-      // show the next phase instead of a stale, unexplained zero.
+      // #3547 — legacy 00:00 state: show the next phase, not a stale zero.
       enterReady(currentModeMin, Date.now(), false);
       return;
     }
     updateDisplay();
     updateChrome();
   }
-
   function openPlan() {
     var opened = window.GBTimerPlan && window.GBTimerPlan.open({
       mode: getLabelForMin(currentModeMin),
@@ -437,23 +387,20 @@
         "Chat is not available here. Open Chat from the desktop to plan a focus block.");
     }
   }
-
   function boot() {
+    var actions = {
+      timerStart: start, timerPause: pause, timerResume: start,
+      timerSkip: skip, timerReset: reset, timerPlan: openPlan
+    };
+    Object.keys(actions).forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.addEventListener("click", actions[id]);
+    });
     document.querySelectorAll(".timer-mode").forEach(function (m) {
       m.addEventListener("click", function () {
         setMode(parseInt(m.dataset.min, 10), m.dataset.label);
       });
     });
-    var startBtn = document.getElementById("timerStart");
-    if (startBtn) startBtn.addEventListener("click", start);
-    var pauseBtn = document.getElementById("timerPause");
-    if (pauseBtn) pauseBtn.addEventListener("click", pause);
-    var resumeBtn = document.getElementById("timerResume");
-    if (resumeBtn) resumeBtn.addEventListener("click", start);
-    var skipBtn = document.getElementById("timerSkip");
-    if (skipBtn) skipBtn.addEventListener("click", skip);
-    var resetBtn = document.getElementById("timerReset");
-    if (resetBtn) resetBtn.addEventListener("click", reset);
     var keepBtn = document.getElementById("timerModeKeep");
     if (keepBtn) keepBtn.addEventListener("click", function () {
       pendingModeMin = null;
@@ -467,8 +414,6 @@
       if (prompt) prompt.hidden = true;
       if (next != null) applyMode(next);
     });
-    var planBtn = document.getElementById("timerPlan");
-    if (planBtn) planBtn.addEventListener("click", openPlan);
     var notifyToggle = document.getElementById("timerNotifyChat");
     if (notifyToggle) {
       notifyToggle.checked = chatNotifyEnabled();
@@ -496,12 +441,10 @@
       completePhase(endsAt, true);
     });
   }
-
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", boot, { once: true });
   } else {
     boot();
   }
-
   window.GBTimer = { start: start, pause: pause, reset: reset, setMode: setMode, notify: notifyBot, destroy: destroy };
 })();

@@ -21,6 +21,13 @@
     else console.error(where, err);
   }
 
+  function newLineCount(text) {
+    var value = text == null ? "" : String(text);
+    if (!value) return 0;
+    var breaks = value.split("\n").length - 1;
+    return breaks > 0 ? breaks : 1;
+  }
+
   var termApp = {
     tabs: [],
     active: -1,
@@ -54,8 +61,7 @@
         this.panes.innerHTML = '<div class="botcoder-error">' + t("terminal-library-missing", "Terminal library not found.") + "</div>";
         return;
       }
-      this.bindToolbar();
-      this.bindKeyboard();
+      if (window.GBTerminalToolbar) window.GBTerminalToolbar.bind(this);
       this.addTab();
       window.addEventListener("resize", function () {
         termApp.activeTab() && termApp.activeTab().fit.fit();
@@ -160,6 +166,15 @@
       this.updateStatus();
     },
 
+    switchRelativeTab: function (delta) {
+      if (!this.tabs.length) return;
+      var next = (this.active + delta) % this.tabs.length;
+      if (next < 0) next += this.tabs.length;
+      this.switchTab(next);
+    },
+
+    /* #3597 — closing an active session is guarded; cancel keeps the tab,
+     * its scrollback and focus untouched. Disconnect remains a separate action. */
     closeTab: function (index, options) {
       var tab = this.tabs[index];
       if (!tab) return;
@@ -214,7 +229,7 @@
       var atBottom = buffer.viewportY >= buffer.baseY;
       tab.term.write(text == null ? "" : String(text));
       if (!atBottom) {
-        tab.pending += 1;
+        tab.pending += newLineCount(text);
         this.updateLive();
       } else if (tab.pending) {
         tab.pending = 0;
@@ -258,58 +273,6 @@
       var state = document.getElementById("termConnectionState");
       var tab = this.activeTab();
       if (state && tab) state.textContent = this.stateText(tab.state);
-    },
-
-    bindToolbar: function () {
-      var self = this;
-      var findBtn = document.getElementById("termFindToggle");
-      if (findBtn) findBtn.addEventListener("click", function () { self.openFind(); });
-      var prev = document.getElementById("termFindPrev");
-      var next = document.getElementById("termFindNext");
-      var close = document.getElementById("termFindClose");
-      if (prev) prev.addEventListener("click", function () { self.stepMatch(-1); });
-      if (next) next.addEventListener("click", function () { self.stepMatch(1); });
-      if (close) close.addEventListener("click", function () { self.closeFind(); });
-      if (this.findInput) {
-        this.findInput.addEventListener("input", function () { self.runSearch(); });
-        this.findInput.addEventListener("keydown", function (event) {
-          if (event.key === "Enter") {
-            event.preventDefault();
-            self.stepMatch(event.shiftKey ? -1 : 1);
-          } else if (event.key === "Escape") {
-            event.preventDefault();
-            self.closeFind();
-          }
-        });
-      }
-      if (this.liveBtn) this.liveBtn.addEventListener("click", function () { self.returnToLive(); });
-      if (this.disconnectBtn) this.disconnectBtn.addEventListener("click", function () { self.disconnect(); });
-      if (this.reconnectBtn) this.reconnectBtn.addEventListener("click", function () { self.reconnect(); });
-      var clear = document.getElementById("termClear");
-      if (clear) clear.addEventListener("click", function () { self.clear(); });
-    },
-
-    bindKeyboard: function () {
-      var self = this;
-      this.root.addEventListener("keydown", function (event) {
-        var mod = event.ctrlKey || event.metaKey;
-        if (mod && !event.shiftKey && (event.key === "f" || event.key === "F")) {
-          event.preventDefault();
-          self.openFind();
-        } else if (mod && !event.shiftKey && (event.key === "t" || event.key === "T")) {
-          event.preventDefault();
-          self.addTab();
-        } else if (mod && !event.shiftKey && (event.key === "w" || event.key === "W")) {
-          event.preventDefault();
-          self.closeTab(self.active);
-        } else if (mod && event.shiftKey && (event.key === "d" || event.key === "D")) {
-          event.preventDefault();
-          self.disconnect();
-        } else if (event.key === "F3") {
-          event.preventDefault();
-          self.stepMatch(event.shiftKey ? -1 : 1);
-        }
-      });
     },
 
     openFind: function () {
@@ -369,6 +332,9 @@
       tab.term.write("\x1b[33m" + t("terminal-disconnected-hint", "Disconnected. Input is disabled; choose Reconnect to start a new shell.") + "\x1b[0m\r\n");
       this.renderTabs();
       this.updateToolbar();
+      if (tab === this.activeTab() && this.reconnectBtn && !this.reconnectBtn.hidden) {
+        this.reconnectBtn.focus();
+      }
     },
 
     reconnect: function () {
@@ -385,7 +351,9 @@
 
     clear: function () {
       var tab = this.activeTab();
-      if (tab) tab.term.clear();
+      if (!tab) return;
+      tab.term.clear();
+      tab.term.focus();
     }
   };
 

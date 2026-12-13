@@ -1,5 +1,6 @@
 "use strict";
-/* Session tab bar with connection state (#3491), split from terminal.js. */
+/* Session tab bar with connection state (#3491), split from terminal.js.
+ * #3597 — the tab selector and its close button are siblings, never nested. */
 (function (window) {
     if (window.GBTerminalTabsView) return;
 
@@ -22,6 +23,7 @@
         app.tabs.forEach(function (tab, index) {
             var node = document.createElement("div");
             node.className = "botcoder-term-tab" + (index === app.active ? " active" : "") + " state-" + tab.state;
+            node.setAttribute("role", "presentation");
             node.dataset.tab = String(index);
             var select = document.createElement("button");
             select.type = "button";
@@ -30,6 +32,7 @@
             select.setAttribute("aria-selected", index === app.active ? "true" : "false");
             select.tabIndex = index === app.active ? 0 : -1;
             select.dataset.select = String(index);
+            select.setAttribute("aria-keyshortcuts", "ArrowLeft ArrowRight Home End");
             select.title = tab.label + " — " + stateText(tab.state);
             var dot = document.createElement("span");
             dot.className = "botcoder-term-state-dot";
@@ -56,6 +59,7 @@
             close.type = "button";
             close.className = "botcoder-term-tab-close";
             close.textContent = "\u00d7";
+            close.setAttribute("aria-keyshortcuts", "Control+W");
             close.setAttribute("aria-label",
                 t("terminal-end-session", "End session and close tab") + " " + (index + 1));
             close.title = t("terminal-end-session", "End session and close tab") + " " + (index + 1);
@@ -74,6 +78,7 @@
             add.title = t("terminal-new-tab-shortcut", "New terminal (Ctrl+T)");
             add.setAttribute("aria-label", t("terminal-new-tab", "New tab"));
             add.setAttribute("data-i18n-aria-label", "terminal-new-tab");
+            add.setAttribute("aria-keyshortcuts", "Control+T");
             add.textContent = "+";
             add.addEventListener("click", function () { app.addTab(); });
             tabsEl.appendChild(add);

@@ -90,7 +90,10 @@ pub async fn get_draft(
     let draft = store::load_draft(&mut conn, &owner, &job_id)
         .map_err(|error| internal(error, "translation draft read"))?;
     match draft {
-        Some(draft) => Ok(Json(json!({ "draft": draft }))),
+        Some(mut draft) => {
+            store::annotate_draft(&mut conn, &owner, &mut draft, &[]);
+            Ok(Json(json!({ "draft": draft })))
+        }
         None => Err(not_found()),
     }
 }
@@ -128,10 +131,24 @@ pub async fn get_version(
         .conn
         .get()
         .map_err(|error| internal(error, "translation version read: pool"))?;
+    let Some(owned) = store::load_draft(&mut conn, &owner, &job_id)
+        .map_err(|error| internal(error, "translation version read: draft read"))?
+    else {
+        return Err(not_found());
+    };
     let detail = store_versions::load_version_detail(&mut conn, &owner, &job_id, version)
         .map_err(|error| internal(error, "translation version read"))?;
     match detail {
-        Some(detail) => Ok(Json(json!({ "version": detail }))),
+        Some(mut detail) => {
+            store::annotate_segments(
+                &mut conn,
+                &owner,
+                &owned.glossary_ids,
+                &mut detail.segments,
+                &[],
+            );
+            Ok(Json(json!({ "version": detail })))
+        }
         None => Err(not_found()),
     }
 }

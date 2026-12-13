@@ -4,11 +4,8 @@
 //! shared by the dashboard and the standalone `today` endpoint.
 
 use super::*;
-use axum::http::{HeaderMap, StatusCode};
 use botclock::punch::PunchKind;
 use botclock::workday::WorkdayTimeline;
-use bottimeclock::handlers as timeclock;
-use uuid::Uuid;
 
 /// Query parameters shared by the dashboard and today fragments.
 #[derive(Debug, Default, Deserialize)]
@@ -26,7 +23,7 @@ fn parse_employee(q: &PunchQuery) -> Result<Option<Uuid>, (StatusCode, String)> 
 }
 
 fn timeline_for(employee_id: Uuid) -> Result<WorkdayTimeline, (StatusCode, String)> {
-    timeclock::timeline_for_day(HeaderMap::new(), employee_id, Utc::now().date_naive())
+    bottimeclock::timeline_for_day(Uuid::nil(), employee_id, Utc::now().date_naive())
 }
 
 fn format_minutes(minutes: i64) -> String {
@@ -69,7 +66,7 @@ fn action_button(employee_id: Uuid, kind: PunchKind, primary: bool) -> String {
         "tc-btn"
     };
     format!(
-        r#"<button type="button" class="{class}" hx-post="{route}" hx-vals='{{"employee_id":"{employee}"}}' hx-target="#tc-punch-status" hx-swap="innerHTML" hx-on::after-request="document.body.dispatchEvent(new CustomEvent('tc-punch-changed'))" data-i18n="{key}">{fallback}</button>"#,
+        r##"<button type="button" class="{class}" hx-post="{route}" hx-vals='{{"employee_id":"{employee}"}}' hx-target="#tc-punch-status" hx-swap="innerHTML" hx-on::after-request="document.body.dispatchEvent(new CustomEvent('tc-punch-changed'))" data-i18n="{key}">{fallback}</button>"##,
         class = class,
         route = punch_route(kind),
         employee = employee_id,
@@ -164,14 +161,14 @@ pub(super) fn dashboard_markup(q: &PunchQuery) -> Result<String, (StatusCode, St
     };
     let timeline = timeline_for(employee_id)?;
     Ok(format!(
-        r#"<section class="tc-dashboard" hx-get="/suite/timeclock/fragments/dashboard" hx-trigger="every 30s, tc-punch-changed from:body" hx-swap="outerHTML" hx-include="#tc-punch-employee, #tc-punch-employee-manual">
+        r##"<section class="tc-dashboard" hx-get="/suite/timeclock/fragments/dashboard" hx-trigger="every 30s, tc-punch-changed from:body" hx-swap="outerHTML" hx-include="#tc-punch-employee, #tc-punch-employee-manual">
 {kpis}
 {actions}
 <section class="tc-today-events" hx-get="/suite/timeclock/fragments/today" hx-trigger="load, every 30s" hx-swap="innerHTML" hx-include="#tc-punch-employee, #tc-punch-employee-manual">
 <h3 data-i18n="timeclock-timeline-title">Workday timeline</h3>
 {timeline}
 </section>
-</section>"#,
+</section>"##,
         kpis = render_kpis(&timeline),
         actions = render_actions(employee_id, &timeline),
         timeline = render_timeline(&timeline),

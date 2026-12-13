@@ -31,6 +31,11 @@ pub(crate) const ROUTES: &[ApiEndpoint] = &[
     },
     ApiEndpoint {
         method: "GET",
+        path: "/api/ui/analytics/drilldown",
+        summary: "registered in crates/botanalytics/src/routes.rs; #3477 records behind a brushed interval",
+    },
+    ApiEndpoint {
+        method: "GET",
         path: "/api/ui/analytics/errors/count",
         summary: "registered in crates/botanalytics/src/routes.rs",
     },

@@ -120,18 +120,9 @@
     });
   }
 
-  // #3541 — a preview answers "would this open?" from the catalog contract,
-  // with a local fallback for a server that predates `openable`.
-  function openVerdict(app) {
-    if (window.GBStoreOpenability) return window.GBStoreOpenability.verdict(app);
-    return { openable: !!(app.compiled && app.available && app.url), blocker: "" };
-  }
-
-  function blockerLabel(app, verdict) {
-    if (window.GBStoreOpenability) return window.GBStoreOpenability.label(app, verdict);
-    return app.unavailable_reason || t("store-unavailable-hint",
-      "This app cannot run in the current deployment.");
-  }
+  // #3541 — a preview answers "would this open?" from the catalog contract.
+  function openVerdict(app) { return window.GBStoreOpenability.verdict(app); }
+  function blockerLabel(app, verdict) { return window.GBStoreOpenability.label(app, verdict); }
 
   // Launch the surface itself. Installation is a launcher concern, so a
   // preview can open an app without pinning it first.

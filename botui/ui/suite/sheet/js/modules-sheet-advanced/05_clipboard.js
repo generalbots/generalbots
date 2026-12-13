@@ -74,10 +74,10 @@
   // One description for the drag tooltip and the Fill menu: mode, destination
   // range and the first values the series would produce (the live preview).
   function describeFillPreview(mode, plan) {
-    if (!plan) return "";
     const label = mode === "copy"
       ? tr("sheet-fill-copy", "Copy")
       : tr("sheet-fill-series", "Series");
+    if (!plan) return label;
     const parts = [label + " · " + plan.range];
     const sample = (plan.sample || []).map(function (cell) { return shorten(cell.value); })
       .filter(function (text) { return text !== ""; });

@@ -82,10 +82,10 @@ const events = [
 ];
 
 const hit = conflicts.findLocal(events, "2026-12-16T09:30:00", "2026-12-16T10:30:00", null);
-assert.deepStrictEqual(hit.map((evt) => evt.id), ["a", "b"], "both touching events are previewed");
+assert.strictEqual(hit.map((evt) => evt.id).join(","), "a,b", "both touching events are previewed");
 
 const moved = conflicts.findLocal(events, "2026-12-16T09:30:00", "2026-12-16T10:30:00", "a");
-assert.deepStrictEqual(moved.map((evt) => evt.id), ["b"], "the event being moved never conflicts with itself");
+assert.strictEqual(moved.map((evt) => evt.id).join(","), "b", "the event being moved never conflicts with itself");
 
 assert.strictEqual(conflicts.findLocal(events, "2026-12-16T11:00:00", "2026-12-16T12:00:00", null).length, 0,
   "back-to-back events are not a conflict");
@@ -109,8 +109,10 @@ assert.strictEqual(request.duration_minutes, 1, "duration is clamped to at least
 assert.strictEqual(request.day_start_minute, 1439, "the earliest minute stays inside the day");
 assert.strictEqual(request.day_end_minute, 1440, "an inverted work window is repaired");
 assert.strictEqual(request.buffer_minutes, 1440, "the buffer is capped to a day");
-assert.deepStrictEqual(request.calendar_ids, ["one", "two"], "selected calendars are forwarded");
+assert.strictEqual(request.calendar_ids.join(","), "one,two", "selected calendars are forwarded");
 assert.strictEqual(request.window_start, "2026-12-13T00:00:00.000Z", "the window is sent as an instant");
+assert.strictEqual(request.timezone_offset_minutes, -new Date("2026-12-13T00:00:00Z").getTimezoneOffset(),
+  "the caller's clock offset travels with the window");
 assert.strictEqual(request.max_slots, 20, "the server never receives an unbounded slot count");
 
 const wide = freeSlots.buildRequest(
@@ -118,7 +120,7 @@ const wide = freeSlots.buildRequest(
   { duration: 9000, dayStart: 540, dayEnd: 1080 }
 );
 assert.strictEqual(wide.duration_minutes, 1440, "duration is clamped to a day");
-assert.deepStrictEqual(wide.calendar_ids, [], "no selection means every calendar in scope");
+assert.strictEqual(wide.calendar_ids.length, 0, "no selection means every calendar in scope");
 
 assert.strictEqual(freeSlots.minutesFromInput("09:30"), 570);
 assert.strictEqual(freeSlots.minutesFromInput("18:00"), 1080);

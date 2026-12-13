@@ -10,6 +10,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
     });
 
     const __dl = window.__gbAppParams__ || {};
+    let selectedTicketId = null;
     if (__dl.ticket_id) {
         const __target = __dl.ticket_id;
         let __tries = 0;
@@ -44,6 +45,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
     };
 
     window.selectTicket = function (ticketId) {
+        selectedTicketId = ticketId;
         document.querySelectorAll(".ticket-card").forEach(function(item) {
             item.classList.remove("selected");
             item.removeAttribute("aria-current");
@@ -107,6 +109,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
             }).then(function(r) {
                 if (!r.ok) GBModal.alert("Could not assign ticket. Use an existing user email.");
                 htmx.ajax("GET", "/api/ui/tickets/" + ticketId, "#ticket-detail");
+                refreshTicketsList();
             })
               .catch(function (fetchError) {
                 window.gbLogError ? gbLogError(fetchError, "assignTicket")
@@ -242,6 +245,17 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
 
     document.addEventListener("keydown", function (e) {
         if (e.key === "Escape") closeTicketsModal();
+    });
+
+    // #3515 — a list refresh must keep the focused case anchored.
+    document.body.addEventListener("htmx:afterSwap", function (event) {
+        var target = event && event.detail && event.detail.target;
+        if (!target || target.id !== "tickets-list-body" || !selectedTicketId) return;
+        var card = document.querySelector('.ticket-card[data-id="' + selectedTicketId + '"]');
+        if (card) {
+            card.classList.add("selected");
+            card.setAttribute("aria-current", "true");
+        }
     });
 
     if (window.GBTicketsPane && typeof window.GBTicketsPane.mount === "function") {

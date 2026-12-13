@@ -271,11 +271,21 @@ pub(super) static FILES_USER_AND_COMMERCE: &[ApiEndpoint] = &[
         ApiEndpoint {
             method: "POST",
             path: "/api/bots/:bot_id/integration-connections/:connection_id/test",
-            summary: "Validate stored credentials shape (no outbound call); outcome is recorded as unverified",
+            summary: "Validate the stored credential envelope (no outbound call); outcome is recorded as ready, never as an import",
         },
         ApiEndpoint {
             method: "POST",
             path: "/api/bots/:bot_id/integration-connections/:connection_id/rotate",
             summary: "Rotate connection credentials in Vault and increment credential_version",
+        },
+        ApiEndpoint {
+            method: "GET",
+            path: "/api/bots/:bot_id/integration-connections/:connection_id/setup",
+            summary: "Connection setup status: permission review, target, credential test and verified first-sync counts",
+        },
+        ApiEndpoint {
+            method: "POST",
+            path: "/api/bots/:bot_id/integration-connections/:connection_id/setup",
+            summary: "Record the operator's permission review acknowledgement; grants are not changed",
         },
 ];

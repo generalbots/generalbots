@@ -33,6 +33,10 @@ pub struct FreeSlotRequest {
     pub day_start_minute: i64,
     #[serde(default = "default_day_end")]
     pub day_end_minute: i64,
+    /// Minutes ahead of UTC for the caller (`-getTimezoneOffset()` in JS). The
+    /// window is sliced into days in the caller's local time, not UTC.
+    #[serde(default)]
+    pub timezone_offset_minutes: i64,
     #[serde(default = "default_max_slots")]
     pub max_slots: usize,
 }
@@ -221,9 +225,16 @@ pub async fn find_free_slots_api(
     headers: axum::http::HeaderMap,
     Json(request): Json<FreeSlotRequest>,
 ) -> Result<Json<FreeSlotResponse>, StatusCode> {
-    let Some(query) = normalize(&request) else {
+    let Some(mut query) = normalize(&request) else {
         return Err(StatusCode::BAD_REQUEST);
     };
+    // Slicing days in the caller's local time: shift the window by the same
+    // offset as every busy interval, then shift the answer back.
+    let zone_offset = Duration::minutes(request.timezone_offset_minutes.clamp(-14 * 60, 14 * 60));
+    let window_start = query.window_start;
+    let window_end = query.window_end;
+    query.window_start += zone_offset;
+    query.window_end += zone_offset;
     let requested = request.calendar_ids;
     let exclude_event_id = request.exclude_event_id;
     let pool = state.clone();
@@ -250,8 +261,8 @@ pub async fn find_free_slots_api(
         let calendar_ids: Vec<Uuid> = selected.iter().map(|calendar| calendar.id).collect();
         if calendar_ids.is_empty() {
             return Ok::<_, StatusCode>(FreeSlotResponse {
-                window_start: query.window_start,
-                window_end: query.window_end,
+                window_start,
+                window_end,
                 duration_minutes: query.duration_minutes,
                 searched_calendars: 0,
                 free_slots: Vec::new(),
@@ -279,9 +290,16 @@ pub async fn find_free_slots_api(
 
         let intervals: Vec<(DateTime<Utc>, DateTime<Utc>)> = records
             .iter()
-            .map(|record| (record.start_time, record.end_time))
+            .map(|record| (record.start_time + zone_offset, record.end_time + zone_offset))
             .collect();
-        let windows = compute_free_slots(&query, &intervals);
+        let windows = compute_free_slots(&query, &intervals)
+            .into_iter()
+            .map(|mut slot| {
+                slot.start -= zone_offset;
+                slot.end -= zone_offset;
+                slot
+            })
+            .collect();
         let busy = records
             .iter()
             .map(|record| BusyBlock {
@@ -297,8 +315,8 @@ pub async fn find_free_slots_api(
             .collect();
 
         Ok(FreeSlotResponse {
-            window_start: query.window_start,
-            window_end: query.window_end,
+            window_start,
+            window_end,
             duration_minutes: query.duration_minutes,
             searched_calendars: calendar_ids.len(),
             free_slots: windows,
@@ -343,6 +361,7 @@ mod free_slot_tests {
             exclude_event_id: None,
             day_start_minute: 0,
             day_end_minute: MINUTES_PER_DAY,
+            timezone_offset_minutes: 0,
             max_slots: 20,
         }
     }

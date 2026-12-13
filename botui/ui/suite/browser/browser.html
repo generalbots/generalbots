@@ -18,6 +18,7 @@
             <button class="browser-go-btn" id="btn-go" data-i18n="browser-go">Go</button>
         </div>
         <div class="browser-toolbar-right">
+            <div id="browser-chat-mount"></div>
             <button class="browser-nav-btn" id="btn-screenshot" title="Screenshot" data-i18n-title="browser-action-screenshot" aria-label="Screenshot" data-i18n-aria-label="browser-action-screenshot">&#128247;</button>
             <button class="browser-nav-btn" id="btn-bookmark" title="Bookmark">&#9734;</button>
             <button class="browser-nav-btn" id="btn-agentic" title="Agentic panel (memory, cited answers, browser driver)">&#129302;</button>
@@ -40,7 +41,7 @@
 
     <div class="browser-tabs-bar" id="browser-tabs-bar" role="tablist"
          aria-label="Browser tabs" data-i18n-aria-label="browser-tabs-label">
-        <div class="browser-tab active" data-idx="0">
+        <div class="browser-tab active" role="presentation" data-idx="0">
             <button type="button" class="browser-tab-select" role="tab" data-select="0"
                     aria-selected="true" tabindex="0" title="New Tab">
                 <span class="browser-tab-title" data-i18n="browser-new-tab">New Tab</span>
@@ -85,8 +86,6 @@
             </div>
         </div>
     </div>
-
-    <div id="browser-chat-mount" class="browser-chat-dock"></div>
 
     <div class="browser-statusbar">
         <span id="browser-status-text" data-i18n="status-ready">Ready</span>

@@ -169,6 +169,16 @@ pub static APP_DEEP_LINKS_EXTRA: &[(&str, &[DeepLinkParam])] = &[
                 description: "optional Drive bucket for a saved file",
                 example: "default.gbai",
             },
+            DeepLinkParam {
+                key: "files",
+                description: "comma-separated sibling paths from the host selection",
+                example: "output/a.pdf,output/b.pdf",
+            },
+            DeepLinkParam {
+                key: "siblings",
+                description: "legacy alias for the host selection file list",
+                example: "output/a.pdf,output/b.pdf",
+            },
         ],
     ),
 ];

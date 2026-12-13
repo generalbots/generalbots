@@ -135,6 +135,26 @@ Object.assign(app, {
                         <span class="handoff-message-time">${this.esc((m.created_at || '').slice(11, 16))}</span>
                     </div>`).join('');
             }
+            const events = (Array.isArray(row.events) ? row.events : []).filter(function (event) {
+                return event && (event.kind === 'transferred' ||
+                    (event.kind === 'assigned' && event.payload &&
+                        Object.prototype.hasOwnProperty.call(event.payload, 'from_agent_id')));
+            });
+            events.forEach(function (event) {
+                const payload = event.payload || {};
+                const line = document.createElement('div');
+                line.className = 'handoff-message handoff-timeline-event';
+                line.setAttribute('data-transfer-event', String(event.id || ''));
+                line.innerHTML = '<span class="handoff-message-author">' +
+                    this.esc(t('handoff-timeline-transfer', 'Transfer event')) + '</span>' +
+                    '<div class="handoff-message-body">' + this.esc(t('handoff-state-accepted', 'Accepted')) +
+                    ' · ' + this.esc(payload.agent_name || payload.agent_id || '—') +
+                    ' · ' + this.esc(row.channel || '') +
+                    (payload.reason ? ' · ' + this.esc(payload.reason) : '') + '</div>' +
+                    '<span class="handoff-message-time">' +
+                    this.esc((event.created_at || '').slice(11, 16)) + '</span>';
+                if (thread) thread.appendChild(line);
+            }, this);
             if (row.notes) {
                 const notes = document.createElement('p');
                 notes.className = 'transcript-notes';

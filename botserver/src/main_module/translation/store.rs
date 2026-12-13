@@ -248,7 +248,8 @@ pub fn segment_job(
         Err(_) => return Ok(None),
     };
     let row = diesel::sql_query(
-        "SELECT j.id::text AS id, j.glossary_ids, s.source_text AS source \
+        "SELECT j.id::text AS id, j.glossary_ids, s.source_text AS source, \
+                s.target_text AS target \
          FROM translation_segments s JOIN translation_jobs j ON j.id = s.job_id \
          WHERE s.id = $1 AND j.owner_id = $2",
     )
@@ -260,6 +261,7 @@ pub fn segment_job(
         job_id: row.id,
         glossary_ids: split_ids(&row.glossary_ids),
         source: row.source,
+        target: row.target,
     }))
 }
 
@@ -325,6 +327,40 @@ pub fn add_job_cost(
     .bind::<BigInt, _>(cost_micro.max(0))
     .execute(conn)?;
     Ok(())
+}
+
+/// Fills each segment's glossary differences from the draft's own glossaries.
+/// A seamless review panel needs the per-segment requirements with the segment,
+/// so this runs wherever a draft travels to the client. Reading the terms is
+/// best-effort: a glossary that cannot be read must not hide the draft itself.
+pub fn annotate_draft(
+    conn: &mut PgConnection,
+    owner_id: &str,
+    draft: &mut Draft,
+    overrides: &[super::glossary::GlossaryTerm],
+) {
+    annotate_segments(
+        conn,
+        owner_id,
+        &draft.glossary_ids,
+        &mut draft.segments,
+        overrides,
+    );
+}
+
+/// Same annotation for a list of segments that belongs to `glossary_ids`: an
+/// approved version and the result endpoint read segments without a [`Draft`].
+pub fn annotate_segments(
+    conn: &mut PgConnection,
+    owner_id: &str,
+    glossary_ids: &[String],
+    segments: &mut [Segment],
+    overrides: &[super::glossary::GlossaryTerm],
+) {
+    match super::store_glossary::load_job_terms(conn, owner_id, glossary_ids, overrides) {
+        Ok(terms) => super::glossary::annotate(segments, &terms),
+        Err(error) => log::warn!("translation: glossary terms unavailable: {error}"),
+    }
 }
 
 /// `None` when the id is not a UUID: a caller cannot reach another row by

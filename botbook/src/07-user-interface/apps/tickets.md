@@ -94,6 +94,50 @@ Real-time support metrics:
 
 ---
 
+## SLA Triage Queue
+
+The **SLA** button opens the triage queue, not a policy editor
+(`botui/ui/suite/tickets/partials/sla.html`, `tickets-queue.js`). Cases are
+ordered by the first deadline still outstanding: the first-response target while
+no one has replied, then the resolution target. A manual `due_date` overrides the
+policy-derived resolution target. Each row carries one state:
+
+| State | Meaning |
+|-------|---------|
+| **Breached** | The deadline has passed |
+| **At risk** | The deadline is within four hours |
+| **On track** | The deadline is further out |
+
+The filters (`All`, `Breached`, `At risk`, `On track`) hide rows locally and
+show the count per state. Opening a row selects the case in the focused pane and
+loads its detail. The queue is rendered by `sla_queue.rs` at
+`GET /api/ui/tickets/sla/queue`; it falls back to priority defaults
+(urgent 1 h/4 h, high 4 h/24 h, medium 8 h/72 h, low 24 h/120 h) when the
+branch has no active `ticket_sla_policies` row.
+
+---
+
+## Focused Case Pane
+
+`tickets-pane.js` pins priority, owner, next due and state above the case body.
+The same strip offers **Summarize this case for handoff**, which opens Chat with
+a prepared question; nothing is sent automatically.
+
+Above the editor an audience banner distinguishes the two destinations:
+
+| Mode | Behaviour |
+|------|-----------|
+| **Reply to requester** | Visible to the requester; sets `first_response_at` when it was empty |
+| **Internal note** | Never shown to the requester |
+
+The pane posts to `POST /api/tickets/:id/comments` and reloads the rendered case
+from `GET /api/ui/tickets/:id`, so the editor never swaps raw comment JSON into
+the pane. The server form keeps a non-JavaScript fallback at
+`POST /api/ui/tickets/:id/comments`, which accepts the checkbox as a string and
+returns the same rendered case.
+
+---
+
 ## API Endpoints
 
 | Endpoint | Method | Description |
@@ -102,15 +146,19 @@ Real-time support metrics:
 | `/api/tickets` | POST | Create new case |
 | `/api/tickets/:id` | GET | Get case details |
 | `/api/tickets/:id` | PUT | Update case |
-| `/api/tickets/:id/resolve` | POST | Mark case as resolved |
-| `/api/tickets/:id/close` | POST | Close case |
-| `/api/tickets/:id/reopen` | POST | Reopen closed case |
-| `/api/tickets/:id/assign` | POST | Assign to agent |
+| `/api/tickets/:id/resolve` | PUT | Mark case as resolved |
+| `/api/tickets/:id/close` | PUT | Close case |
+| `/api/tickets/:id/reopen` | PUT | Reopen closed case |
+| `/api/tickets/:id/assign` | PUT | Assign to agent |
 | `/api/tickets/:id/activities` | GET | Get case activities |
 | `/api/tickets/:id/activities` | POST | Add activity to case |
 | `/api/tickets/:id/ai-suggest` | GET | Get AI resolution suggestions |
 | `/api/tickets/search` | GET | Search cases |
 | `/api/tickets/stats/*` | GET | Get support statistics |
+| `/api/tickets/sla` | GET | List active SLA policies |
+| `/api/ui/tickets/sla/queue` | GET | Render the SLA triage queue |
+| `/api/ui/tickets/:id` | GET | Render one case in the focused pane |
+| `/api/ui/tickets/:id/comments` | POST | Save a reply or internal note and return the rendered case |
 
 ---
 
@@ -201,8 +249,9 @@ Tickets integrates with your CRM data:
 ### SLA Management
 
 1. **Define SLAs** - Set response and resolution time targets
-2. **Monitor compliance** - Track SLA performance
-3. **Escalate proactively** - Flag cases approaching SLA breach
+2. **Triage the queue** - Work breached and at-risk cases first; open one from the SLA queue
+3. **Monitor compliance** - Track SLA performance
+4. **Escalate proactively** - Flag cases approaching SLA breach
 
 ---
 

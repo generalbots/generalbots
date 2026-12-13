@@ -1,9 +1,12 @@
 (function () {
   "use strict";
 
+  var G = window.GBDesignerGeometry;
   var S = window.GBDesignerState;
-  var mount = null;
-  var guides = null;
+  if (!G || !S) return;
+
+  var THRESHOLD = 6;
+  var layer = null;
   var readout = null;
   var drag = null;
 
@@ -20,29 +23,33 @@
   }
 
   function measure(node) {
+    if (!node) return { x: 0, y: 0, w: 180, h: 90 };
     var el = nodeEl(node.id);
-    var w = node.w || (el ? el.offsetWidth : 160);
-    var h = node.h || (el ? el.offsetHeight : 90);
-    return { x: node.x, y: node.y, w: w, h: h };
+    return G.box({
+      x: node.x,
+      y: node.y,
+      w: node.w || (el ? el.offsetWidth : 180),
+      h: node.h || (el ? el.offsetHeight : 90)
+    });
   }
 
   function canvasSize() {
     var inner = document.getElementById("canvas-inner");
-    return { w: inner ? inner.offsetWidth : 2000, h: inner ? inner.offsetHeight : 2000 };
+    return { w: inner ? inner.offsetWidth : 3000, h: inner ? inner.offsetHeight : 2000 };
   }
 
   function ensureLayer() {
     var inner = document.getElementById("canvas-inner");
     if (!inner) return null;
-    var svg = document.getElementById("designer-guides");
-    if (!svg) {
-      svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      svg.setAttribute("id", "designer-guides");
-      svg.setAttribute("class", "designer-guides");
-      svg.setAttribute("aria-hidden", "true");
-      inner.appendChild(svg);
+    layer = document.getElementById("designer-guides");
+    if (!layer || !layer.isConnected) {
+      layer = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      layer.setAttribute("id", "designer-guides");
+      layer.setAttribute("class", "designer-guides");
+      layer.setAttribute("aria-hidden", "true");
+      inner.appendChild(layer);
     }
-    return svg;
+    return layer;
   }
 
   function ensureReadout() {
@@ -77,7 +84,8 @@
   }
 
   function clearGuides() {
-    if (guides) guides.innerHTML = "";
+    var svg = document.getElementById("designer-guides");
+    if (svg) svg.innerHTML = "";
     if (readout) readout.hidden = true;
   }
 
@@ -91,79 +99,69 @@
 
   function drawSize(node) {
     var el = ensureReadout();
-    if (!el) return;
+    if (!el || !node) return;
     var box = measure(node);
     el.textContent = Math.round(box.w) + " × " + Math.round(box.h);
     el.hidden = false;
     var nodeDom = nodeEl(node.id);
-    if (nodeDom) {
-      var rect = nodeDom.getBoundingClientRect();
-      var host = document.getElementById("canvas");
-      if (host) {
-        var hostRect = host.getBoundingClientRect();
-        el.style.left = Math.max(4, rect.left - hostRect.left) + "px";
-        el.style.top = Math.max(4, rect.top - hostRect.top - 28) + "px";
-      }
-    }
+    var host = document.getElementById("canvas");
+    if (!nodeDom || !host) return;
+    var rect = nodeDom.getBoundingClientRect();
+    var hostRect = host.getBoundingClientRect();
+    el.style.left = Math.max(4, rect.left - hostRect.left + host.scrollLeft) + "px";
+    el.style.top = Math.max(4, rect.top - hostRect.top + host.scrollTop - 28) + "px";
+  }
+
+  function targetsFor(exclude, size) {
+    var targets = [{ x: 0, y: 0, w: size.w, h: size.h, canvas: true }];
+    S.nodes.forEach(function (node) {
+      if (exclude.indexOf(node.id) === -1) targets.push(measure(node));
+    });
+    return targets;
   }
 
   function alignmentFor(node, moving) {
     var box = measure(node);
     var size = canvasSize();
-    var candidates = [];
-    var self = { l: box.x, c: box.x + box.w / 2, r: box.x + box.w, t: box.y, m: box.y + box.h / 2, b: box.y + box.h };
-    var others = [];
-    S.nodes.forEach(function (other) {
-      if (moving.indexOf(other.id) !== -1) return;
-      others.push(measure(other));
-    });
-    var targets = [{ l: 0, c: size.w / 2, r: size.w, t: 0, m: size.h / 2, b: size.h, canvas: true }];
-    others.forEach(function (o) {
-      targets.push({ l: o.x, c: o.x + o.w / 2, r: o.x + o.w, t: o.y, m: o.y + o.h / 2, b: o.y + o.h });
-    });
-    var bestX = null;
-    var bestY = null;
-    targets.forEach(function (target) {
-      ["l", "c", "r"].forEach(function (key) {
-        var delta = target[key] - self[key];
-        if (Math.abs(delta) <= 6 && (!bestX || Math.abs(delta) < Math.abs(bestX.delta))) {
-          bestX = { delta: delta, at: target[key], canvas: target.canvas };
-        }
-      });
-      ["t", "m", "b"].forEach(function (key) {
-        var delta = target[key] - self[key];
-        if (Math.abs(delta) <= 6 && (!bestY || Math.abs(delta) < Math.abs(bestY.delta))) {
-          bestY = { delta: delta, at: target[key], canvas: target.canvas };
-        }
-      });
-    });
-    return { x: bestX, y: bestY, box: box, size: size };
+    var hit = G.snap(box, targetsFor(moving, size), THRESHOLD);
+    return { x: hit.x, y: hit.y, box: box, size: size };
   }
 
   function drawAlignment(info) {
     var svg = ensureLayer();
     if (!svg) return;
     clearGuides();
-    var box = info.box;
+    svg = ensureLayer();
+    if (!svg) return;
     if (info.x) {
-      setLine(svg, "gx", info.x.at, 0, info.x.at, info.size.h, info.x.canvas ? "designer-guide-line is-canvas" : "designer-guide-line");
+      setLine(svg, "gx", info.x.at, 0, info.x.at, info.size.h,
+        info.x.canvas ? "designer-guide-line is-canvas" : "designer-guide-line");
     }
     if (info.y) {
-      setLine(svg, "gy", 0, info.y.at, info.size.w, info.y.at, info.y.canvas ? "designer-guide-line is-canvas" : "designer-guide-line");
+      setLine(svg, "gy", 0, info.y.at, info.size.w, info.y.at,
+        info.y.canvas ? "designer-guide-line is-canvas" : "designer-guide-line");
     }
     if (info.x && info.y) {
-      var dot = svg.querySelector("#gdot");
-      if (!dot) {
-        dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-        dot.setAttribute("id", "gdot");
-        dot.setAttribute("r", "3");
-        dot.setAttribute("class", "designer-guide-dot");
-        svg.appendChild(dot);
-      }
+      var dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      dot.setAttribute("id", "gdot");
+      dot.setAttribute("r", "3");
+      dot.setAttribute("class", "designer-guide-dot");
       dot.setAttribute("cx", info.x.at);
       dot.setAttribute("cy", info.y.at);
+      svg.appendChild(dot);
     }
-    drawSize(S.nodes.get(primary()));
+    var node = S.nodes.get(primary());
+    if (node) drawSize(node);
+  }
+
+  function refreshProperties() {
+    if (window.GBDesignerProperties && window.GBDesignerProperties.refresh) {
+      window.GBDesignerProperties.refresh();
+    }
+  }
+
+  function persistLayout() {
+    if (window.GBDesignerChat && window.GBDesignerChat.saveLayout) window.GBDesignerChat.saveLayout();
   }
 
   function applyPositions(map) {
@@ -171,12 +169,25 @@
       var node = S.nodes.get(id);
       var el = nodeEl(id);
       if (!node || !el) return;
-      node.x = map[id].x;
-      node.y = map[id].y;
+      node.x = Math.round(map[id].x);
+      node.y = Math.round(map[id].y);
       el.style.left = node.x + "px";
       el.style.top = node.y + "px";
     });
     updateConnections();
+    refreshProperties();
+  }
+
+  function groupBounds(ids, dx, dy) {
+    var entries = [];
+    ids.forEach(function (id) {
+      var origin = drag.origins[id];
+      var node = S.nodes.get(id);
+      if (!origin || !node) return;
+      var box = measure(node);
+      entries.push({ x: origin.x + dx, y: origin.y + dy, w: box.w, h: box.h });
+    });
+    return G.union(entries);
   }
 
   function begin(node) {
@@ -184,56 +195,58 @@
     if (ids.indexOf(node.id) === -1) ids = [node.id];
     var origins = {};
     ids.forEach(function (id) {
-      var n = S.nodes.get(id);
-      if (n && !n.locked) origins[id] = { x: n.x, y: n.y };
+      var selected = S.nodes.get(id);
+      if (selected && !selected.locked) origins[id] = { x: selected.x, y: selected.y };
     });
-    drag = { ids: Object.keys(origins), origins: origins, node: node, saved: false };
+    var box = measure(node);
+    drag = { ids: Object.keys(origins), origins: origins, node: node.id, w: box.w, h: box.h, moved: false };
     document.addEventListener("keydown", onDragKey, true);
     return drag;
   }
 
-  function move(dx, dy) {
+  function move(dx, dy, snapEnabled) {
     if (!drag) return;
-    var base = drag.origins[drag.node.id];
+    var base = drag.origins[drag.node];
     if (!base) return;
-    var probe = { id: drag.node.id, x: base.x + dx, y: base.y + dy, w: drag.node.w, h: drag.node.h };
-    var info = alignmentFor(probe, drag.ids);
-    var finalDx = dx;
-    var finalDy = dy;
-    if (info.x) finalDx += info.x.delta;
-    if (info.y) finalDy += info.y.delta;
+    var probe = { id: drag.node, x: base.x + dx, y: base.y + dy, w: drag.w, h: drag.h };
+    var info = snapEnabled === false ? { x: null, y: null } : alignmentFor(probe, drag.ids);
+    var finalDx = dx + (info.x ? info.x.delta : 0);
+    var finalDy = dy + (info.y ? info.y.delta : 0);
+    var bounds = groupBounds(drag.ids, finalDx, finalDy);
+    var size = canvasSize();
+    if (bounds.x < 0) finalDx -= bounds.x;
+    else if (bounds.x + bounds.w > size.w) finalDx -= bounds.x + bounds.w - size.w;
+    if (bounds.y < 0) finalDy -= bounds.y;
+    else if (bounds.y + bounds.h > size.h) finalDy -= bounds.y + bounds.h - size.h;
     var map = {};
     drag.ids.forEach(function (id) {
       map[id] = { x: drag.origins[id].x + finalDx, y: drag.origins[id].y + finalDy };
     });
     applyPositions(map);
-    info.box = { x: probe.x + (finalDx - dx), y: probe.y + (finalDy - dy), w: probe.w, h: probe.h };
+    drag.moved = true;
+    info.box = { x: base.x + finalDx, y: base.y + finalDy, w: drag.w, h: drag.h };
     drawAlignment(info);
   }
 
-  function onDragKey(e) {
-    if (!drag || e.key !== "Escape") return;
-    e.preventDefault();
-    e.stopPropagation();
+  function onDragKey(event) {
+    if (!drag || event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
     cancel();
   }
 
   function finish() {
     if (!drag) return;
-    var map = {};
-    drag.ids.forEach(function (id) {
-      var n = S.nodes.get(id);
-      if (n) map[id] = { x: n.x, y: n.y };
-    });
+    var moved = drag.moved;
     drag = null;
     document.removeEventListener("keydown", onDragKey, true);
     clearGuides();
-    Object.keys(map).forEach(function (id) {
-      var n = S.nodes.get(id);
-      if (n) { n.x = map[id].x; n.y = map[id].y; }
-    });
-    saveToHistory();
+    if (moved) {
+      saveToHistory();
+      persistLayout();
+    }
     renderHierarchy();
+    refreshProperties();
     if (window.GBDesignerChat) window.GBDesignerChat.update();
   }
 
@@ -245,6 +258,7 @@
     applyPositions(origins);
     clearGuides();
     renderHierarchy();
+    refreshProperties();
   }
 
   function align(mode) {
@@ -253,27 +267,26 @@
       status(t("designer-align-needs-selection", "Select at least two components to align"));
       return;
     }
-    var boxes = ids.map(function (id) { return measure(S.nodes.get(id)); });
-    var left = Math.min.apply(null, boxes.map(function (b) { return b.x; }));
-    var right = Math.max.apply(null, boxes.map(function (b) { return b.x + b.w; }));
-    var top = Math.min.apply(null, boxes.map(function (b) { return b.y; }));
-    var bottom = Math.max.apply(null, boxes.map(function (b) { return b.y + b.h; }));
-    ids.forEach(function (id) {
+    var entries = ids.map(function (id) {
       var node = S.nodes.get(id);
-      if (!node || node.locked) return;
-      var b = measure(node);
-      if (mode === "left") node.x = left;
-      else if (mode === "right") node.x = right - b.w;
-      else if (mode === "center") node.x = left + (right - left - b.w) / 2;
-      else if (mode === "top") node.y = top;
-      else if (mode === "bottom") node.y = bottom - b.h;
-      else if (mode === "middle") node.y = top + (bottom - top - b.h) / 2;
+      return { box: measure(node), locked: Boolean(node && node.locked) };
+    });
+    var positions = G.align(entries, mode);
+    ids.forEach(function (id, index) {
+      var node = S.nodes.get(id);
       var el = nodeEl(id);
-      if (el) { el.style.left = node.x + "px"; el.style.top = node.y + "px"; }
+      if (!node || !positions[index]) return;
+      node.x = positions[index].x;
+      node.y = positions[index].y;
+      if (el) {
+        el.style.left = node.x + "px";
+        el.style.top = node.y + "px";
+      }
     });
     updateConnections();
     saveToHistory();
-    updatePropertiesPanel();
+    persistLayout();
+    refreshProperties();
     renderHierarchy();
   }
 
@@ -282,9 +295,21 @@
     if (el) el.textContent = message;
   }
 
+  function syncToolbar() {
+    var toolbar = document.getElementById("designer-align-toolbar");
+    if (!toolbar) return;
+    var active = selectedIds().length >= 2;
+    toolbar.setAttribute("data-active", active ? "true" : "false");
+    Array.prototype.forEach.call(toolbar.querySelectorAll(".designer-align-btn"), function (button) {
+      button.disabled = !active;
+      button.setAttribute("aria-disabled", active ? "false" : "true");
+    });
+  }
+
   function renderHierarchy() {
     var list = document.getElementById("designer-hierarchy");
     if (!list) return;
+    syncToolbar();
     var nodes = Array.from(S.nodes.values()).sort(function (a, b) {
       return (a.y - b.y) || (a.x - b.x) || a.id.localeCompare(b.id);
     });
@@ -297,17 +322,18 @@
       return;
     }
     nodes.forEach(function (node) {
+      var selected = selectedIds().indexOf(node.id) !== -1;
       var row = document.createElement("button");
       row.type = "button";
-      row.className = "designer-hierarchy-row" + (selectedIds().indexOf(node.id) !== -1 ? " is-selected" : "");
+      row.className = "designer-hierarchy-row" + (selected ? " is-selected" : "");
       row.setAttribute("data-node-id", node.id);
+      row.setAttribute("aria-pressed", selected ? "true" : "false");
       row.innerHTML = '<span class="designer-hierarchy-type"></span><span class="designer-hierarchy-id"></span><span class="designer-hierarchy-lock" aria-hidden="true"></span>';
       row.querySelector(".designer-hierarchy-type").textContent = node.type;
       row.querySelector(".designer-hierarchy-id").textContent = node.id;
       row.querySelector(".designer-hierarchy-lock").textContent = node.locked ? "🔒" : "";
-      row.setAttribute("aria-pressed", selectedIds().indexOf(node.id) !== -1 ? "true" : "false");
-      row.addEventListener("click", function (e) {
-        selectNode(node.id, e.ctrlKey || e.metaKey || e.shiftKey);
+      row.addEventListener("click", function (event) {
+        selectNode(node.id, event.ctrlKey || event.metaKey || event.shiftKey);
       });
       list.appendChild(row);
     });
@@ -316,13 +342,14 @@
   function applyAlignPreview(alignment) {
     var node = S.nodes.get(primary());
     if (!node || !alignment) return;
-    if (alignment.x) node.x += alignment.x.delta;
-    if (alignment.y) node.y += alignment.y.delta;
+    if (alignment.x) node.x = Math.round(node.x + alignment.x.delta);
+    if (alignment.y) node.y = Math.round(node.y + alignment.y.delta);
     var el = nodeEl(node.id);
     if (el) { el.style.left = node.x + "px"; el.style.top = node.y + "px"; }
     updateConnections();
     saveToHistory();
-    updatePropertiesPanel();
+    persistLayout();
+    refreshProperties();
     renderHierarchy();
   }
 
@@ -347,22 +374,20 @@
       onDiscard: function () { clearGuides(); api.showPreview(null); }
     });
   }
+
   function selectNode(id, additive) {
     if (!S.selectedNodes) S.selectedNodes = new Set();
+    var selected = S.selectedNodes.has(id);
     if (additive) {
-      if (S.selectedNodes.has(id)) S.selectedNodes.delete(id);
+      if (selected) S.selectedNodes.delete(id);
       else S.selectedNodes.add(id);
-    } else {
+    } else if (!selected) {
       S.selectedNodes.clear();
       S.selectedNodes.add(id);
     }
-    if (!S.selectedNodes.size) {
-      S.selectedNode = null;
-    } else if (S.selectedNodes.has(id)) {
-      S.selectedNode = id;
-    } else {
-      S.selectedNode = Array.from(S.selectedNodes)[S.selectedNodes.size - 1];
-    }
+    if (!S.selectedNodes.size) S.selectedNode = null;
+    else if (S.selectedNodes.has(id)) S.selectedNode = id;
+    else S.selectedNode = Array.from(S.selectedNodes)[S.selectedNodes.size - 1];
     S.nodes.forEach(function (node) {
       var el = nodeEl(node.id);
       if (el) el.classList.toggle("selected", S.selectedNodes.has(node.id));
@@ -372,37 +397,35 @@
     if (window.GBDesignerChat) window.GBDesignerChat.update();
   }
 
-  function startNodeDrag(e, node, el) {
+  function startNodeDrag(event, node, el) {
     var nodeDom = el || nodeEl(node.id);
-    if (!nodeDom || node.locked) {
-      if (node.locked) status(t("designer-locked", "Locked elements cannot be moved"));
+    if (!nodeDom) return;
+    if (node.locked) {
+      status(t("designer-locked", "Locked elements cannot be moved"));
       return;
     }
     if (!S.selectedNodes || !S.selectedNodes.has(node.id)) selectNode(node.id, false);
-    var box = measure(node);
-    var dragState = begin(node);
-    dragState.node.w = box.w;
-    dragState.node.h = box.h;
-    var pointerId = e.pointerId;
-    var startX = e.clientX;
-    var startY = e.clientY;
-    var dom = nodeDom;
-    if (window.gbCapturePointer) window.gbCapturePointer(dom, pointerId);
+    else S.selectedNode = node.id;
+    var pointerId = event.pointerId;
+    var startX = event.clientX;
+    var startY = event.clientY;
+    begin(node);
+    if (window.gbCapturePointer) window.gbCapturePointer(nodeDom, pointerId);
     function onMove(ev) {
       if (ev.pointerId !== pointerId || !drag) return;
-      move((ev.clientX - startX) / S.zoom, (ev.clientY - startY) / S.zoom);
+      move((ev.clientX - startX) / S.zoom, (ev.clientY - startY) / S.zoom, !ev.altKey);
     }
     function onUp(ev) {
       if (ev.pointerId !== pointerId) return;
-      dom.removeEventListener("pointermove", onMove);
-      dom.removeEventListener("pointerup", onUp);
-      dom.removeEventListener("pointercancel", onUp);
-      if (window.gbReleasePointer) window.gbReleasePointer(dom, pointerId);
+      nodeDom.removeEventListener("pointermove", onMove);
+      nodeDom.removeEventListener("pointerup", onUp);
+      nodeDom.removeEventListener("pointercancel", onUp);
+      if (window.gbReleasePointer) window.gbReleasePointer(nodeDom, pointerId);
       finish();
     }
-    dom.addEventListener("pointermove", onMove);
-    dom.addEventListener("pointerup", onUp);
-    dom.addEventListener("pointercancel", onUp);
+    nodeDom.addEventListener("pointermove", onMove);
+    nodeDom.addEventListener("pointerup", onUp);
+    nodeDom.addEventListener("pointercancel", onUp);
     drawSize(node);
   }
 
@@ -413,17 +436,21 @@
     if (window.GBDesignerChat) window.GBDesignerChat.mount();
     if (!window.__designerGuidesBound) {
       window.__designerGuidesBound = true;
-      document.addEventListener("keydown", function (e) {
-        if (e.altKey || e.ctrlKey || e.metaKey) return;
-        var target = e.target;
+      document.addEventListener("keydown", function (event) {
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        var target = event.target;
         if (target && (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable)) return;
-        var step = e.shiftKey ? 10 : 1;
-        if (e.key === "ArrowLeft") { e.preventDefault(); if (window.GBDesignerGuides.nudge) window.GBDesignerGuides.nudge(-step, 0); }
-        else if (e.key === "ArrowRight") { e.preventDefault(); if (window.GBDesignerGuides.nudge) window.GBDesignerGuides.nudge(step, 0); }
-        else if (e.key === "ArrowUp") { e.preventDefault(); if (window.GBDesignerGuides.nudge) window.GBDesignerGuides.nudge(0, -step); }
-        else if (e.key === "ArrowDown") { e.preventDefault(); if (window.GBDesignerGuides.nudge) window.GBDesignerGuides.nudge(0, step); }
+        var step = event.shiftKey ? 10 : 1;
+        if (event.key === "ArrowLeft") { event.preventDefault(); nudge(-step, 0); }
+        else if (event.key === "ArrowRight") { event.preventDefault(); nudge(step, 0); }
+        else if (event.key === "ArrowUp") { event.preventDefault(); nudge(0, -step); }
+        else if (event.key === "ArrowDown") { event.preventDefault(); nudge(0, step); }
       });
     }
+  }
+
+  function nudge(dx, dy) {
+    if (window.GBDesignerProperties && window.GBDesignerProperties.nudge) window.GBDesignerProperties.nudge(dx, dy);
   }
 
   window.GBDesignerGuides = {
@@ -434,6 +461,7 @@
     measure: measure,
     nodeEl: nodeEl,
     primary: primary,
+    syncToolbar: syncToolbar,
     init: init
   };
 

@@ -2,7 +2,7 @@
 
 # API / approvals
 
-12 routes in the `approvals` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+17 routes in the `approvals` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -16,6 +16,11 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/approvals/:param/decide` | schema not modeled | no | `botserver/crates/botconsent/src/approvals/api.rs` |
 | POST | `/api/approvals/:param/delegate` | schema not modeled | no | `botserver/crates/botconsent/src/approvals/api.rs` |
 | POST | `/api/approvals/:param/publish` | schema not modeled | no | `botserver/crates/botconsent/src/approvals/api.rs` |
+| GET | `/api/approvals/:param/review` | schema not modeled | no | `botserver/crates/botconsent/src/approvals/api.rs` |
+| POST | `/api/approvals/:param/review/acknowledge` | schema not modeled | no | `botserver/crates/botconsent/src/approvals/api.rs` |
+| DELETE | `/api/approvals/:param/review/note` | schema not modeled | no | `botserver/crates/botconsent/src/approvals/api.rs` |
+| PUT | `/api/approvals/:param/review/note` | schema not modeled | no | `botserver/crates/botconsent/src/approvals/api.rs` |
+| GET | `/api/approvals/:param/revision` | schema not modeled | no | `botserver/crates/botconsent/src/approvals/api.rs` |
 | POST | `/api/approvals/:param/route` | schema not modeled | no | `botserver/crates/botconsent/src/approvals/api.rs` |
 | POST | `/api/approvals/:param/sign` | schema not modeled | no | `botserver/crates/botconsent/src/approvals/api.rs` |
 | POST | `/api/approvals/:param/update-content` | schema not modeled | no | `botserver/crates/botconsent/src/approvals/api.rs` |

@@ -40,6 +40,8 @@
             nodeEl.id = node.id;
             nodeEl.style.left = node.x + 'px';
             nodeEl.style.top = node.y + 'px';
+            if (node.w) { nodeEl.style.width = node.w + 'px'; nodeEl.style.maxWidth = 'none'; }
+            if (node.h) { nodeEl.style.height = node.h + 'px'; }
             nodeEl.innerHTML = `<div class="node-header ${typeClass}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">${getNodeIcon(node.type)}</svg>${node.type}${overflowBtn}</div><div class="node-body">${fieldsHtml}</div>${portsHtml}`;
 
             nodeEl.style.touchAction = 'none';
@@ -363,6 +365,8 @@
             GBDesignerState.connections = [...snapshot.connections];
             updateConnections();
             updateStatusBar();
+            updatePropertiesPanel();
+            if (window.GBDesignerGuides) window.GBDesignerGuides.renderHierarchy();
         }
 
         function initKeyboardShortcuts() {

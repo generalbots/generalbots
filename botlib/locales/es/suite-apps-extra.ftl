@@ -552,3 +552,38 @@ lists-import-result-title = Resultado de la importación
 lists-import-result = {imported} importados · {failed} fallidos · {unique} miembros únicos
 lists-import-retry = Reintentar filas fallidas
 lists-import-read-failed = No se pudo leer el archivo.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+minutes-live-notes = Notas en vivo
+minutes-live-notes-placeholder = Escribe notas de esta reunión. Selecciona una línea para convertirla en decisión o seguimiento.
+minutes-to-decision = Convertir selección en decisión
+minutes-to-followup = Convertir selección en seguimiento
+minutes-draft-followups = Redactar seguimientos en Chat
+minutes-draft-followups-question = Redacta acciones de seguimiento a partir de esta parte seleccionada del acta. Requiere mi aprobación antes de crear tareas o enviar algo.
+minutes-followups-context = Selección del acta: {text}
+minutes-notes-saved = Borrador guardado en este dispositivo.
+minutes-notes-storage = No se pudo guardar el borrador en este dispositivo.
+minutes-select-line = Selecciona primero una línea en las notas en vivo.
+minutes-convert-unavailable = El formulario de decisión no está disponible aquí.
+minutes-converted-decision = Selección copiada al borrador de decisión. Revísala antes de registrarla.
+minutes-converted-followup = Selección copiada al borrador de seguimiento. Revisa responsable y fecha antes de asignarlo.
+minutes-chat-unavailable = El Chat no está disponible aquí. Abre Chat desde el escritorio para redactar seguimientos.
+
+# --- #3520 JukeBox transport labels ---
+jukebox-chat-unavailable = Chat is unavailable right now. Open Chat from the desktop and try again.
+jukebox-play = PLAY
+jukebox-play-toggle-label = Play or pause the instrumental station
+jukebox-queue-count = {count} READY
+jukebox-queue-playing = PLAY
+jukebox-queue-queued = QUEUE
+jukebox-queue-ready = READY
+jukebox-queue-rendering = RENDER
+jukebox-status-offline = OFFLINE
+jukebox-status-online = ACE READY
+jukebox-stop = STOP
+jukebox-stop-label = Stop the instrumental station
+jukebox-tune = TUNE {station}
+jukebox-volume-down = Lower volume
+jukebox-volume-up = Raise volume

@@ -11,6 +11,7 @@ Timer is a countdown and focus timer that lives in the suite, so a session timer
 |---|---|
 | **Countdown** | Set a duration and run it down |
 | **Focus sessions** | Built for work intervals rather than one-off alarms |
+| **Clear phase handoff** | A finished focus interval arms the break (and a finished break arms the next focus) and says which phase is ready, including after the window slept or was reopened |
 | **Desktop presence** | Runs as a window in the desktop shell, alongside the work it times |
 
 ## Choosing between the time apps

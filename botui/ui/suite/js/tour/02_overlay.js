@@ -221,6 +221,15 @@
     }
   }
 
+  function nextAllowedIndex(from) {
+    if (!R.state) return -1;
+    var steps = R.state.def.steps;
+    for (var i = from + 1; i < steps.length; i += 1) {
+      if (typeof T.stepPermitted !== "function" || T.stepPermitted(steps[i])) return i;
+    }
+    return -1;
+  }
+
   function buildLayer(step) {
     clearLayer();
     var root = makeElement("div", "gb-tour-layer");
@@ -265,7 +274,7 @@
     back.disabled = R.state.index === 0;
     navigation.appendChild(back);
 
-    var last = R.state.index === R.state.def.steps.length - 1;
+    var last = nextAllowedIndex(R.state.index) < 0;
     navigation.appendChild(makeButton("next", last ? "tour-done" : "tour-next", last ? "Done" : "Next", "primary"));
     footer.appendChild(navigation);
     callout.appendChild(footer);
@@ -289,7 +298,7 @@
 
   function next() {
     if (!R.state) return;
-    if (R.state.index >= R.state.def.steps.length - 1) {
+    if (nextAllowedIndex(R.state.index) < 0) {
       finish();
       return;
     }

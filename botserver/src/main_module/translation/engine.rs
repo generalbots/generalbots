@@ -53,6 +53,9 @@ pub struct TranslatedSegment {
     pub glossary_hits: Vec<String>,
     /// Terms the model still misses, so the reviewer sees the gap.
     pub glossary_misses: Vec<String>,
+    /// The same gaps with the exact target form the glossary requires, so the
+    /// review panel can resolve each one in place (#3544).
+    pub glossary_differences: Vec<glossary::GlossaryDifference>,
 }
 
 /// Everything one run needs.
@@ -227,6 +230,7 @@ pub(super) async fn finish(
             }
         }
     }
+    let differences = glossary::differences(&segment.source, &target, &plan.terms);
     Ok(TranslatedSegment {
         id: segment.id.clone(),
         position: segment.position,
@@ -234,6 +238,7 @@ pub(super) async fn finish(
         status: status::TRANSLATED.to_string(),
         glossary_hits: report.applied,
         glossary_misses: report.misses,
+        glossary_differences: differences,
     })
 }
 
@@ -246,6 +251,7 @@ fn unanswered(segment: &PendingSegment) -> TranslatedSegment {
         status: status::PENDING.to_string(),
         glossary_hits: Vec::new(),
         glossary_misses: Vec::new(),
+        glossary_differences: Vec::new(),
     }
 }
 

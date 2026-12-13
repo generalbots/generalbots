@@ -18,6 +18,7 @@
         var modal = null;
         var previewModal = null;
         var current = null;
+        var insertTarget = null;
 
         function el(tag, className, text) {
             var node = document.createElement(tag);
@@ -45,6 +46,7 @@
             });
             var subjectRow = modal.querySelector('[data-role="subject"]');
             if (subjectRow) subjectRow.hidden = value !== "email";
+            if (value !== "email") insertTarget = field("body");
             renderLivePreview();
         }
 
@@ -116,18 +118,11 @@
                 tab.addEventListener("click", function () { setChannel(tab.getAttribute("data-channel")); });
             });
             var body = field("body");
-            body.addEventListener("input", renderLivePreview);
-            field("subject").addEventListener("input", renderLivePreview);
-            body.addEventListener("dragover", function (event) {
-                event.preventDefault();
-                body.classList.add("is-drop-target");
-            });
-            body.addEventListener("dragleave", function () { body.classList.remove("is-drop-target"); });
-            body.addEventListener("drop", function (event) {
-                event.preventDefault();
-                body.classList.remove("is-drop-target");
-                var name = event.dataTransfer && event.dataTransfer.getData("text/plain");
-                if (name) insertVariable(name.replace(/[{}]/g, "").trim());
+            var subject = field("subject");
+            [body, subject].forEach(function (input) {
+                input.addEventListener("input", renderLivePreview);
+                input.addEventListener("focus", function () { insertTarget = input; });
+                bindDrop(input);
             });
             modal.querySelector("form").addEventListener("submit", function (event) {
                 event.preventDefault();
@@ -157,13 +152,17 @@
         function renderLivePreview() {
             var api = window.GBTemplatesPreview;
             if (!modal || !api) return;
-            var bodyPreview = api.render(field("body").value);
-            var subjectPreview = api.render(field("subject").value);
+            var bodyPreview = api.render(field("body").value, deps.variables);
+            var subjectPreview = api.render(field("subject").value, deps.variables);
             var bodyNode = modal.querySelector('[data-role="preview-body"]');
             var subjectNode = modal.querySelector('[data-role="preview-subject"]');
+            var email = channel() === "email";
             if (bodyNode) bodyNode.innerHTML = bodyPreview.html || esc(t("templates-preview-empty", "Nothing to preview yet."));
-            if (subjectNode) subjectNode.innerHTML = subjectPreview.html;
-            var missing = bodyPreview.missing.concat(subjectPreview.missing).filter(function (name, index, all) {
+            if (subjectNode) {
+                subjectNode.hidden = !email;
+                subjectNode.innerHTML = subjectPreview.html;
+            }
+            var missing = bodyPreview.missing.concat(email ? subjectPreview.missing : []).filter(function (name, index, all) {
                 return all.indexOf(name) === index;
             });
             var unresolved = modal.querySelector('[data-role="unresolved"]');
@@ -245,6 +244,7 @@
             field("subject").value = row ? (row.subject || "") : "";
             field("body").value = row ? (row.body || "") : "";
             field("ai").value = row ? (row.ai_prompt || "") : "";
+            insertTarget = field("body");
             modal.querySelector("h2").textContent = row
                 ? t("templates-edit", "Edit Template")
                 : t("templates-create", "Create Template");
@@ -263,14 +263,32 @@
             if (modal) modal.style.display = "none";
         }
 
+        function bindDrop(input) {
+            if (!input) return;
+            input.addEventListener("dragover", function (event) {
+                event.preventDefault();
+                input.classList.add("is-drop-target");
+            });
+            input.addEventListener("dragleave", function () { input.classList.remove("is-drop-target"); });
+            input.addEventListener("drop", function (event) {
+                event.preventDefault();
+                input.classList.remove("is-drop-target");
+                var name = event.dataTransfer && event.dataTransfer.getData("text/plain");
+                if (!name) return;
+                insertTarget = input;
+                insertVariable(name.replace(/[{}]/g, "").trim());
+            });
+        }
+
         function insertVariable(name) {
-            var body = field("body");
-            var start = body.selectionStart == null ? body.value.length : body.selectionStart;
-            var end = body.selectionEnd == null ? start : body.selectionEnd;
+            var target = insertTarget || field("body");
+            var start = target.selectionStart == null ? target.value.length : target.selectionStart;
+            var end = target.selectionEnd == null ? start : target.selectionEnd;
             var token = "{{" + name + "}}";
-            body.value = body.value.substring(0, start) + token + body.value.substring(end);
-            body.focus();
-            body.selectionStart = body.selectionEnd = start + token.length;
+            target.value = target.value.substring(0, start) + token + target.value.substring(end);
+            target.focus();
+            insertTarget = target;
+            target.selectionStart = target.selectionEnd = start + token.length;
             renderLivePreview();
         }
 
@@ -291,7 +309,10 @@
                 '<button type="button" class="xrm-modal-close" aria-label="' + esc(t("action-close", "Close")) + '">' +
                 '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">' +
                 '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>' +
-                '<div class="tpl-full-preview"></div></div>';
+                '<div class="tpl-full-preview-wrap">' +
+                '<p class="tpl-preview-subject" data-role="full-subject"></p>' +
+                '<div class="tpl-full-preview"></div>' +
+                '<p class="tpl-unresolved" data-role="full-unresolved" role="status"></p></div></div>';
             root.appendChild(previewModal);
             previewModal.querySelector(".xrm-modal-overlay").addEventListener("click", closePreview);
             previewModal.querySelector(".xrm-modal-close").addEventListener("click", closePreview);
@@ -305,7 +326,30 @@
 
         function preview(row) {
             if (!previewModal) buildPreviewModal();
-            previewModal.querySelector(".tpl-full-preview").textContent = deps.renderBody(row.body, true);
+            var api = window.GBTemplatesPreview;
+            var subjectNode = previewModal.querySelector('[data-role="full-subject"]');
+            var bodyNode = previewModal.querySelector(".tpl-full-preview");
+            var unresolved = previewModal.querySelector('[data-role="full-unresolved"]');
+            var email = String(row.channel || "email") === "email";
+            if (api) {
+                var subject = api.render(row.subject || "", deps.variables);
+                var body = api.render(row.body || "", deps.variables);
+                var missing = body.missing.concat(email ? subject.missing : []).filter(function (name, index, all) {
+                    return all.indexOf(name) === index;
+                });
+                if (subjectNode) { subjectNode.hidden = !email; subjectNode.innerHTML = subject.html; }
+                if (bodyNode) bodyNode.innerHTML = body.html || esc(t("templates-preview-empty", "Nothing to preview yet."));
+                if (unresolved) {
+                    unresolved.textContent = missing.length
+                        ? t("templates-unresolved", "Unresolved fields: {fields}", { fields: missing.join(", ") })
+                        : "";
+                    unresolved.classList.toggle("is-error", missing.length > 0);
+                }
+            } else {
+                if (subjectNode) { subjectNode.hidden = !email; subjectNode.textContent = row.subject || ""; }
+                if (bodyNode) bodyNode.textContent = deps.renderBody(row.body, true);
+                if (unresolved) unresolved.textContent = "";
+            }
             previewModal.style.display = "flex";
         }
 

@@ -560,3 +560,38 @@ lists-import-result-title = 가져오기 결과
 lists-import-result = {imported}개 가져옴 · 실패 {failed}개 · 고유 멤버 {unique}명
 lists-import-retry = 실패한 행 재시도
 lists-import-read-failed = 해당 파일을 읽을 수 없습니다.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+minutes-live-notes = 실시간 노트
+minutes-live-notes-placeholder = 이 회의의 노트를 작성하세요. 줄을 선택하면 결정 사항이나 후속 조치로 바꿀 수 있습니다.
+minutes-to-decision = 선택 항목을 결정 사항으로
+minutes-to-followup = 선택 항목을 후속 조치로
+minutes-draft-followups = 채팅에서 후속 조치 초안 작성
+minutes-draft-followups-question = 선택한 회의록 부분에서 후속 조치를 작성하세요. 작업을 만들거나 전송하기 전에 내 승인을 받으세요.
+minutes-followups-context = 회의록 선택 항목: {text}
+minutes-notes-saved = 이 기기에 초안이 저장되었습니다.
+minutes-notes-storage = 이 기기에 초안을 저장할 수 없습니다.
+minutes-select-line = 먼저 실시간 노트에서 줄을 선택하세요.
+minutes-convert-unavailable = 여기서는 결정 양식을 사용할 수 없습니다.
+minutes-converted-decision = 선택 항목이 결정 초안에 복사되었습니다. 기록하기 전에 검토하세요.
+minutes-converted-followup = 선택 항목이 후속 조치 초안에 복사되었습니다. 할당하기 전에 담당자와 기한을 검토하세요.
+minutes-chat-unavailable = 여기서는 채팅을 사용할 수 없습니다. 데스크톱에서 채팅을 열어 후속 조치 초안을 작성하세요.
+
+# --- #3520 JukeBox transport labels ---
+jukebox-chat-unavailable = Chat is unavailable right now. Open Chat from the desktop and try again.
+jukebox-play = PLAY
+jukebox-play-toggle-label = Play or pause the instrumental station
+jukebox-queue-count = {count} READY
+jukebox-queue-playing = PLAY
+jukebox-queue-queued = QUEUE
+jukebox-queue-ready = READY
+jukebox-queue-rendering = RENDER
+jukebox-status-offline = OFFLINE
+jukebox-status-online = ACE READY
+jukebox-stop = STOP
+jukebox-stop-label = Stop the instrumental station
+jukebox-tune = TUNE {station}
+jukebox-volume-down = Lower volume
+jukebox-volume-up = Raise volume

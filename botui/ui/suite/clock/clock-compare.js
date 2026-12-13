@@ -1,10 +1,28 @@
-/* #3532 — a shared instant across pinned zones, explicit day boundaries and a
- * reviewed calendar draft. Selecting Stopwatch never moves the comparison. */
+/* #3532 — a shared instant across pinned zones, a 24-hour day strip, explicit
+ * day boundaries and a reviewed calendar draft. Selecting Stopwatch never
+ * moves the comparison. #3533 keeps this compare surface inside the single
+ * Clock app; the compact widget view returns before any timer starts. */
 (function (window) {
     'use strict';
-    var state = { instant: new Date(), zones: [], manual: [], timer: null };
+    var Shared = window.GBClockShared;
     var box = document.getElementById('gb-clock-root');
-    if (!box) return;
+    if (!box || !Shared) return;
+
+    var widgetView = false;
+    try {
+        widgetView = new URLSearchParams(window.location.search).get('widget') === '1';
+    } catch (error) {
+        widgetView = /[?&]widget=1(?:[&#]|$)/.test(window.location.search || '');
+    }
+    if (widgetView) return;
+
+    var state = {
+        instant: new Date(),
+        zones: [],
+        manual: [],
+        timer: null,
+        chat: null,
+    };
 
     function t(key, fallback, params) {
         var text = fallback;
@@ -16,69 +34,51 @@
     }
 
     function el(id) { return document.getElementById(id); }
+    function attr(value) {
+        return String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+            .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
 
     function localZone() {
         try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; }
         catch (error) { return 'UTC'; }
     }
 
-    function offsetMinutes(zone, at) {
-        if (window.GBClockApp && typeof window.GBClockApp.zoneOffsetMinutes === 'function') {
-            return window.GBClockApp.zoneOffsetMinutes(zone, at);
-        }
-        return null;
+    function dayMarker(delta) {
+        var key = Shared.dayMarkerKey(delta);
+        if (!key) return '';
+        var fallback = delta < 0 ? 'Previous day' : 'Next day';
+        return '<span class="gb-clock-day-marker" data-day-delta="' + delta + '">' +
+            t(key, fallback) + '</span>';
     }
 
-    function offsetLabel(minutes) {
-        if (minutes == null) return '';
-        var abs = Math.abs(minutes);
-        return 'GMT' + (minutes < 0 ? '-' : '+') + Math.floor(abs / 60) +
-            (abs % 60 ? ':' + String(abs % 60).padStart(2, '0') : '');
+    function stripHtml(row) {
+        var cells = row.cells.map(function (cell) {
+            return '<span class="gb-clock-strip-hour' + (cell.active ? ' active' : '') +
+                '" data-hour="' + cell.hour + '"></span>';
+        }).join('');
+        return '<div class="gb-clock-strip" role="img" aria-label="' +
+            attr(t('clock-strip-label', 'Day and hour strip') + ' ' + row.date + ' ' + row.time) +
+            '" data-active-hour="' + row.active + '" data-day="' + attr(row.date) + '">' +
+            cells + '</div>';
     }
 
-    function parts(zone) {
-        var fields = {};
-        new Intl.DateTimeFormat('en-US', {
-            timeZone: zone, hour12: false, year: 'numeric', month: '2-digit',
-            day: '2-digit', hour: '2-digit', minute: '2-digit', weekday: 'short'
-        }).formatToParts(state.instant).forEach(function (part) { fields[part.type] = part.value; });
-        return fields;
-    }
-
-    function localDayKey() {
-        var date = state.instant;
-        return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' +
-            String(date.getDate()).padStart(2, '0');
-    }
-
-    function dayDelta(fields) {
-        var zoneDay = Date.UTC(Number(fields.year), Number(fields.month) - 1, Number(fields.day));
-        var local = state.instant;
-        var localDay = Date.UTC(local.getFullYear(), local.getMonth(), local.getDate());
-        return Math.round((zoneDay - localDay) / 86400000);
-    }
-
-    function dayMarker(fields) {
-        var delta = dayDelta(fields);
-        if (delta < 0) return '<span class="gb-clock-day-marker">' + t('clock-day-previous', 'Previous day') + '</span>';
-        if (delta > 0) return '<span class="gb-clock-day-marker">' + t('clock-day-next', 'Next day') + '</span>';
-        return '';
-    }
-
-    function renderZones() {
+    function renderZones(focusSelector) {
         var host = el('gb-clock-zones');
         var empty = el('gb-clock-pin-empty');
         if (!host) return;
         host.innerHTML = state.zones.map(function (zone) {
-            var fields = parts(zone.id);
-            var offset = offsetLabel(offsetMinutes(zone.id, state.instant));
-            return '<div class="gb-clock-zone" role="listitem" data-zone="' + zone.id.replace(/"/g, '') + '">' +
-                '<div class="gb-clock-zone-head"><strong>' + zone.id + '</strong>' +
-                '<button type="button" class="gb-clock-zone-remove" data-unpin="' + zone.id.replace(/"/g, '') + '"' +
-                ' aria-label="' + t('clock-unpin-zone', 'Unpin time zone') + '">&times;</button></div>' +
-                '<div class="gb-clock-zone-time">' + fields.hour + ':' + fields.minute + ' ' + dayMarker(fields) + '</div>' +
-                '<div class="gb-clock-zone-meta">' + fields.weekday + ', ' + fields.month + '/' + fields.day +
-                ' · ' + offset + '</div></div>';
+            var row = Shared.strip(zone.id, state.instant);
+            var label = ' data-zone="' + attr(zone.id) + '"';
+            return '<div class="gb-clock-zone" role="listitem"' + label + '>' +
+                '<div class="gb-clock-zone-head"><strong>' + attr(zone.id) + '</strong>' +
+                '<button type="button" class="gb-clock-zone-remove" data-unpin="' +
+                attr(zone.id) + '" aria-label="' + attr(t('clock-unpin-zone', 'Unpin time zone')) +
+                '">&times;</button></div>' +
+                '<div class="gb-clock-zone-time">' + row.time + ' ' + dayMarker(row.delta) + '</div>' +
+                stripHtml(row) +
+                '<div class="gb-clock-zone-meta">' + row.fields.weekday + ', ' +
+                row.fields.month + '/' + row.fields.day + ' · ' + row.offset + '</div></div>';
         }).join('');
         if (empty) empty.hidden = state.zones.length > 0;
         host.querySelectorAll('[data-unpin]').forEach(function (button) {
@@ -86,25 +86,31 @@
                 var id = button.getAttribute('data-unpin');
                 state.zones = state.zones.filter(function (zone) { return zone.id !== id; });
                 state.manual = state.manual.filter(function (zone) { return zone !== id; });
-                renderZones();
+                renderZones('[data-unpin]');
+                updateChat();
             });
         });
-    }
-
-    function formatLocalInput(date) {
-        return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' +
-            String(date.getDate()).padStart(2, '0') + 'T' +
-            String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0');
+        if (focusSelector) {
+            var next = host.querySelector(focusSelector) || el('gb-clock-pin');
+            if (next) next.focus();
+        }
     }
 
     function syncInputs() {
         var cursor = el('gb-clock-cursor');
         var exact = el('gb-clock-exact');
+        var span = Shared.dayMinutes(state.instant);
+        var minutes = Math.min(Shared.minutesSinceMidnight(state.instant), span - 1);
         if (cursor) {
-            var midnight = new Date(state.instant.getFullYear(), state.instant.getMonth(), state.instant.getDate());
-            cursor.value = String(Math.round((state.instant - midnight) / 60000));
+            cursor.max = String(span - 1);
+            cursor.value = String(minutes);
         }
-        if (exact) exact.value = formatLocalInput(state.instant);
+        if (exact) exact.value = Shared.formatLocalInput(state.instant);
+        var range = el('gb-clock-strip-range');
+        if (range) {
+            range.textContent = Shared.formatLocalInput(state.instant).replace('T', ' ') +
+                ' · ' + Shared.offsetLabel(Shared.offsetMinutes(localZone(), state.instant));
+        }
     }
 
     function render() {
@@ -121,14 +127,16 @@
             state.manual.push(zone);
         }
         renderZones();
+        updateChat();
+        var status = el('gb-clock-compare-status');
+        if (status) status.textContent = '';
     }
 
     function setInstant(next) {
         if (!(next instanceof Date) || isNaN(next.getTime())) return;
         state.instant = next;
         render();
-        var draft = el('gb-clock-calendar-draft');
-        if (draft) draft.hidden = true;
+        updateChat();
     }
 
     function now() {
@@ -137,16 +145,21 @@
         if (status) status.textContent = '';
     }
 
+    function formatLocal(instant) {
+        return Shared.formatLocalInput(instant).replace('T', ' ') +
+            ' (' + localZone() + ')';
+    }
+
     function draftText() {
-        var local = formatLocalInput(state.instant).replace('T', ' ');
-        var lines = [t('clock-calendar-draft-title', 'Calendar event draft') + ': ' + local +
-            ' (' + localZone() + ')'];
-        state.manual.forEach(function (zone) {
-            var fields = parts(zone);
-            lines.push(zone + ': ' + fields.year + '-' + fields.month + '-' + fields.day + ' ' +
-                fields.hour + ':' + fields.minute + ' ' + offsetLabel(offsetMinutes(zone, state.instant)));
+        var lines = [t('clock-calendar-draft-title', 'Calendar event draft') + ': ' +
+            formatLocal(state.instant)];
+        var zones = state.manual.length ? state.manual.slice() : [localZone()];
+        zones.forEach(function (zone) {
+            var row = Shared.strip(zone, state.instant);
+            lines.push(zone + ': ' + row.date + ' ' + row.time + ' ' + row.offset);
         });
-        lines.push(t('clock-calendar-draft-hint', 'Review and edit the draft. Opening Calendar does not send invitations.'));
+        lines.push(t('clock-calendar-draft-hint',
+            'Review and edit the draft. Opening Calendar does not send invitations.'));
         return lines.join('\n');
     }
 
@@ -159,29 +172,91 @@
         text.focus();
     }
 
+    function chatZones() {
+        return state.manual.length ? state.manual.join(', ') : localZone();
+    }
+
+    function chatContext() {
+        return t('clock-chat-context', 'Timezone comparison') + ' · ' + chatZones() +
+            ' · ' + formatLocal(state.instant);
+    }
+
+    function chatQuestion() {
+        return t('clock-chat-question', 'Find a good meeting time for these zones.');
+    }
+
+    function showStatus(text) {
+        var status = el('gb-clock-compare-status');
+        if (!status) return;
+        status.textContent = text;
+    }
+
+    function updateChat() {
+        if (state.chat && typeof state.chat.update === 'function') {
+            state.chat.update({ context: chatContext() });
+        }
+    }
+
     function bindChat() {
         var button = el('gb-clock-find');
         var host = el('gb-clock-chat-host');
-        if (!button || !host || !window.GBEntityChat || typeof window.GBEntityChat.attach !== 'function') return;
+        if (!button || !host || !window.GBEntityChat ||
+            typeof window.GBEntityChat.attach !== 'function') return;
         button.addEventListener('click', function () {
-            var zones = state.manual.join(', ');
-            window.GBEntityChat.attach(host, {
-                id: 'clock',
-                entity: { type: 'app', id: 'clock', name: t('clock-chat-context', 'Timezone comparison') },
-                context: zones ? t('clock-chat-context', 'Timezone comparison') + ' · ' + zones : '',
-                question: t('clock-chat-question', 'Find a good meeting time for these zones.'),
-                recheck: function () {
-                    return fetch('/api/auth', { credentials: 'same-origin' })
-                        .then(function (response) { return response.ok; }).catch(function () { return false; });
-                }
-            });
+            if (state.chat && typeof state.chat.update === 'function') {
+                // Preserve an edited question; only the shared selection moves.
+                state.chat.update({ context: chatContext() });
+            } else {
+                state.chat = window.GBEntityChat.attach(host, {
+                    id: 'clock',
+                    entity: {
+                        type: 'app',
+                        id: 'clock',
+                        name: t('clock-chat-context', 'Timezone comparison'),
+                    },
+                    context: chatContext(),
+                    question: chatQuestion(),
+                    recheck: function () {
+                        return fetch('/api/auth', { credentials: 'same-origin' })
+                            .then(function (response) { return response.ok; })
+                            .catch(function () { return false; });
+                    },
+                });
+            }
             var field = host.querySelector('.gb-entity-question');
             if (field) field.focus();
+            showStatus(t('clock-chat-context-note',
+                'Only the selected zones and the shared time leave this app. Nothing is sent automatically.'));
         });
     }
 
+    function copyDraft() {
+        var text = el('gb-clock-draft-text');
+        if (!text) return;
+        if (!navigator.clipboard) {
+            showStatus(t('clock-copy-failed', 'The draft could not be copied.'));
+            return;
+        }
+        navigator.clipboard.writeText(text.value).then(function () {
+            showStatus(t('clock-draft-copied', 'Draft copied.'));
+        }).catch(function () {
+            showStatus(t('clock-copy-failed', 'The draft could not be copied.'));
+        });
+    }
+
+    function openCalendar() {
+        if (window.WindowManager && typeof window.WindowManager.openDeepLink === 'function') {
+            window.WindowManager.openDeepLink('calendar', {});
+            showStatus(t('clock-calendar-opened',
+                'Calendar opened with the draft kept here. No invitation was sent.'));
+        } else {
+            showStatus(t('clock-calendar-unavailable',
+                'Calendar is not available in this window.'));
+        }
+    }
+
     function boot() {
-        state.zones = [{ id: localZone(), manual: false }];
+        state.zones = [];
         state.manual = [];
         var pin = el('gb-clock-pin');
         var back = el('gb-clock-now');
@@ -193,7 +268,8 @@
         if (pin) pin.addEventListener('click', pinZone);
         if (back) back.addEventListener('click', now);
         if (cursor) cursor.addEventListener('input', function () {
-            var midnight = new Date(state.instant.getFullYear(), state.instant.getMonth(), state.instant.getDate());
+            var midnight = new Date(state.instant.getFullYear(), state.instant.getMonth(),
+                state.instant.getDate());
             setInstant(new Date(midnight.getTime() + Number(cursor.value) * 60000));
         });
         if (exact) exact.addEventListener('change', function () {
@@ -201,33 +277,23 @@
             if (!isNaN(next.getTime())) setInstant(next);
         });
         if (calendar) calendar.addEventListener('click', openDraft);
-        if (copy) copy.addEventListener('click', function () {
-            var text = el('gb-clock-draft-text');
-            var status = el('gb-clock-compare-status');
-            if (!text) return;
-            if (navigator.clipboard) {
-                navigator.clipboard.writeText(text.value).then(function () {
-                    if (status) status.textContent = t('clock-draft-copied', 'Draft copied.');
-                }).catch(function () { if (status) status.textContent = t('clock-copy-failed', 'The draft could not be copied.'); });
-            }
-        });
-        if (open) open.addEventListener('click', function () {
-            var status = el('gb-clock-compare-status');
-            if (window.WindowManager && typeof window.WindowManager.openDeepLink === 'function') {
-                window.WindowManager.openDeepLink('calendar', {});
-                if (status) status.textContent = t('clock-calendar-opened',
-                    'Calendar opened with the draft kept here. No invitation was sent.');
-            } else if (status) {
-                status.textContent = t('clock-calendar-unavailable', 'Calendar is not available in this window.');
-            }
-        });
+        if (copy) copy.addEventListener('click', copyDraft);
+        if (open) open.addEventListener('click', openCalendar);
         bindChat();
         render();
         state.timer = window.setInterval(function () {
             if (document.hidden) return;
             renderZones();
+            syncInputs();
         }, 60000);
     }
+
+    window.GBClockCompare = {
+        draftText: draftText,
+        chatContext: chatContext,
+        setInstant: setInstant,
+        get state() { return state; },
+    };
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
     else boot();

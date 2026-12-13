@@ -48,14 +48,19 @@
 
   /**
    * render(text, knownVariables) -> { html, missing }
-   * `knownVariables` is the catalog the editor offers; a token outside it is
-   * highlighted as unresolved.
+   * `knownVariables` is the catalog the editor offers. When it is supplied it
+   * is an allowlist: a token outside it is unresolved even if a sample exists,
+   * because the server may not know that field. Without a catalog every token
+   * with a shared sample resolves, which keeps the module usable on its own.
    */
-  function render(text) {
+  function render(text, knownVariables) {
+    var catalog = Array.isArray(knownVariables) ? knownVariables : null;
+    var known = {};
+    if (catalog) catalog.forEach(function (name) { known[name] = true; });
     var missing = [];
     var html = esc(text).replace(/\{\{\s*([\w.]+)\s*\}\}/g, function (match, name) {
       var value = sample(name);
-      if (value != null) return esc(value);
+      if (value != null && (!catalog || known[name] === true)) return esc(value);
       if (missing.indexOf(name) < 0) missing.push(name);
       return '<mark class="tpl-missing" data-token="' + esc(name) + '">' + esc(match) + "</mark>";
     });

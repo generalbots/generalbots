@@ -337,40 +337,14 @@
         var col = column(name);
         if (!col) return;
         DB.chatContext = { column: name };
-        if (DB.chatHandle) {
-            DB.chatHandle.update({
-                entity: { name: DB.currentTable + '.' + name },
-                context: 'field',
-                question: t('db-chat-field-q', 'Explain this field type and what values it accepts.')
-            });
-        }
-        var host = document.getElementById('db-chat-mount');
-        var input = host && host.querySelector('.gb-entity-question');
-        if (input) input.focus();
+        openChat(t('db-chat-field-q', 'Explain this field type and what values it accepts.'));
     };
 
-    function mountChat() {
-        if (!window.GBEntityChat || !window.GBEntityChat.attach) return;
-        var host = document.getElementById('db-chat-mount');
-        if (!host || host.__gbChatBound) return;
-        host.__gbChatBound = true;
-        host.innerHTML = '';
-        var wrap = document.createElement('div');
-        wrap.className = 'db-chat-inline';
-        var actions = document.createElement('div');
-        actions.className = 'db-chat-actions';
-        var explain = document.createElement('button');
-        explain.type = 'button';
-        explain.textContent = t('db-explain-type', 'Explain this field type');
-        actions.appendChild(explain);
-        var target = document.createElement('div');
-        wrap.appendChild(actions);
-        wrap.appendChild(target);
-        host.appendChild(wrap);
+    function chatConfig(question) {
         var config = {
             id: 'database',
             entity: { type: 'app', id: 'database', name: 'Database' },
-            question: t('db-chat-field-q', 'Explain this field type and what values it accepts.'),
+            question: question || t('db-chat-field-q', 'Explain this field type and what values it accepts.'),
             recheck: function () {
                 if (!DB.chatContext || !column(DB.chatContext.column)) {
                     return { allowed: false, message: t('db-select-field', 'Select a field first.') };
@@ -379,11 +353,31 @@
             }
         };
         Object.defineProperty(config, 'context', { get: contextForChat });
-        DB.chatHandle = window.GBEntityChat.attach(target, config);
-        explain.addEventListener('click', function () {
+        return config;
+    }
+
+    function openChat(question) {
+        if (!window.GBEntityChat || !window.GBEntityChat.mount) return;
+        DB.chatHandle = window.GBEntityChat.mount(chatConfig(question));
+    }
+
+    function mountChat() {
+        if (!window.GBEntityChat || !window.GBEntityChat.mount) return;
+        var host = document.getElementById('db-chat-mount');
+        if (!host || host.__gbChatBound) return;
+        host.__gbChatBound = true;
+        host.innerHTML = '';
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'db-btn db-chat-btn';
+        button.textContent = t('db-explain-type', 'Explain this field type');
+        button.addEventListener('click', function () {
             var name = DB.chatContext ? DB.chatContext.column : (DB.activeCell ? DB.activeCell.col : null);
             if (name) DBApp.explainField(name);
+            else openChat();
         });
+        host.appendChild(button);
+        DB.openChat = openChat;
     }
 
     if (document.readyState !== 'loading') mountChat();

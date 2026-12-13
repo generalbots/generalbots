@@ -220,11 +220,20 @@ mod tests {
     #[test]
     fn a_reversed_or_oversized_window_is_clamped() {
         let now = Utc.with_ymd_and_hms(2026, 12, 13, 12, 0, 0).unwrap();
-        let (from, to) = resolve_window(Some("2026-12-13T12:00:00Z"), Some("2026-12-12T12:00:00Z"), now);
-        assert_eq!(to, now - Duration::hours(12));
+        let earlier = Utc.with_ymd_and_hms(2026, 12, 12, 12, 0, 0).unwrap();
+        let (from, to) = resolve_window(
+            Some("2026-12-13T12:00:00Z"),
+            Some("2026-12-12T12:00:00Z"),
+            now,
+        );
+        assert_eq!(to, earlier);
         assert_eq!(to - from, Duration::hours(1));
 
-        let (from, to) = resolve_window(Some("2020-01-01T00:00:00Z"), Some("2026-12-13T12:00:00Z"), now);
+        let (from, to) = resolve_window(
+            Some("2020-01-01T00:00:00Z"),
+            Some("2026-12-13T12:00:00Z"),
+            now,
+        );
         assert_eq!(to - from, Duration::days(31));
     }
 

@@ -560,3 +560,38 @@ lists-import-result-title = Risultato importazione
 lists-import-result = {imported} importati · {failed} falliti · {unique} membri unici
 lists-import-retry = Riprova righe fallite
 lists-import-read-failed = Impossibile leggere il file.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+minutes-live-notes = Note dal vivo
+minutes-live-notes-placeholder = Scrivi note per questa riunione. Seleziona una riga per trasformarla in una decisione o un follow-up.
+minutes-to-decision = Trasforma la selezione in decisione
+minutes-to-followup = Trasforma la selezione in follow-up
+minutes-draft-followups = Bozza i follow-up in Chat
+minutes-draft-followups-question = Bozza azioni di follow-up da questa parte selezionata del verbale. Richiedi la mia approvazione prima di creare attività o inviare qualsiasi cosa.
+minutes-followups-context = Selezione del verbale: {text}
+minutes-notes-saved = Bozza salvata su questo dispositivo.
+minutes-notes-storage = Impossibile salvare la bozza su questo dispositivo.
+minutes-select-line = Seleziona prima una riga nelle note dal vivo.
+minutes-convert-unavailable = Il modulo della decisione non è disponibile qui.
+minutes-converted-decision = Selezione copiata nella bozza di decisione. Rivedila prima di registrarla.
+minutes-converted-followup = Selezione copiata nella bozza di follow-up. Rivedi responsabile e scadenza prima di assegnare.
+minutes-chat-unavailable = Chat non è disponibile qui. Apri Chat dal desktop per redigere i follow-up.
+
+# --- #3520 JukeBox transport labels ---
+jukebox-chat-unavailable = Chat is unavailable right now. Open Chat from the desktop and try again.
+jukebox-play = PLAY
+jukebox-play-toggle-label = Play or pause the instrumental station
+jukebox-queue-count = {count} READY
+jukebox-queue-playing = PLAY
+jukebox-queue-queued = QUEUE
+jukebox-queue-ready = READY
+jukebox-queue-rendering = RENDER
+jukebox-status-offline = OFFLINE
+jukebox-status-online = ACE READY
+jukebox-stop = STOP
+jukebox-stop-label = Stop the instrumental station
+jukebox-tune = TUNE {station}
+jukebox-volume-down = Lower volume
+jukebox-volume-up = Raise volume

@@ -165,6 +165,7 @@ module.exports = {
   verifyChromium,
   launchChromium,
   classifyFailure,
+  formatFailure,
   runContract,
   tail,
 };

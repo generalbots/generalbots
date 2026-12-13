@@ -33,6 +33,10 @@
                     <button type="button" class="gb-clock-btn" id="gb-clock-find" data-i18n="clock-ask-chat">Find a good meeting time</button>
                 </span>
             </header>
+            <p class="gb-clock-strip-caption">
+                <span data-i18n="clock-strip-label">Day and hour strip</span>
+                <span id="gb-clock-strip-range"></span>
+            </p>
             <label class="gb-clock-cursor"><span data-i18n="clock-compare-cursor">Shared time cursor</span>
                 <input type="range" id="gb-clock-cursor" min="0" max="1439" step="15" value="0">
             </label>
@@ -86,6 +90,8 @@
 </div>
 
 <script src="/suite/js/entity-chat.js"></script>
-<script src="/suite/clock/clock.js?v=3"></script>
-<script src="/suite/clock/clock-compare.js?v=1"></script>
+<script src="/suite/clock/clock-shared.js"></script>
+<script src="/suite/clock/clock-modes.js"></script>
+<script src="/suite/clock/clock.js?v=4"></script>
+<script src="/suite/clock/clock-compare.js?v=2"></script>
 <div id="gb-clock-chat-host" class="gb-clock-chat-host" aria-live="polite"></div>

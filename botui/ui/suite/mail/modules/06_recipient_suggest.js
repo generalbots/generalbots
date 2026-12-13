@@ -280,6 +280,7 @@
         input.setAttribute("aria-controls", "compose-recipient-suggestions");
         var timer = null;
         input.addEventListener("input", function () {
+            requestId += 1;
             if (timer) clearTimeout(timer);
             if (fieldOf(input) === "bcc") return;
             timer = setTimeout(function () { fetchSuggestions(input); }, 180);
@@ -303,6 +304,14 @@
             var input = document.getElementById(id);
             if (input) attach(input);
         });
+        var account = document.getElementById("compose-account");
+        if (account && account.dataset.suggestScopeBound !== "1") {
+            account.dataset.suggestScopeBound = "1";
+            account.addEventListener("change", function () {
+                requestId += 1;
+                close();
+            });
+        }
     }
 
     window.GBMailRecipientSuggest = { init: init, close: close, selfTest: function () { return true; } };

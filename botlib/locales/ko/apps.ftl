@@ -120,6 +120,11 @@ timer-mode-focus = 집중
 timer-mode-short-break = 짧은 휴식
 timer-mode-long-break = 긴 휴식
 
+# Timer transitions (#3547)
+timer-transition-complete = {from} 완료 — {to} 준비됨
+timer-transition-away = {from}은(는) 자리를 비운 동안 끝났습니다 — {to} 준비됨
+timer-ready-hint = 준비되면 시작을 누르세요.
+
 # Calculator modes (#2542)
 calculator-mode-scientific = 공학용
 
@@ -1709,7 +1714,7 @@ memory-use-item-context = 선택한 기억을 컨텍스트로 사용
 memory-list-label = 기억 목록
 memory-detail-label = 기억 세부정보
 memory-privacy-body = 기억은 워크스페이스 브랜치 범위입니다. 비공개 항목은 본인만, 공유 항목은 같은 워크스페이스 멤버가 볼 수 있습니다.
-memory-import-file-label = JSON 파일 ({kind, content} 객체 배열)
+memory-import-file-label = JSON 파일 (kind와 content가 있는 객체 배열)
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
@@ -1759,6 +1764,11 @@ store-request-hint = 이 앱은 요청 시 사용할 수 있습니다. 관리자
 store-unavailable-hint = 이 앱은 현재 배포 환경에서 실행할 수 없습니다.
 store-detail-category = 카테고리
 store-detail-state = 상태
+store-detail-openable = 열 수 있음
+store-action-preview = 미리보기
+store-open-not-compiled = 이 빌드에는 앱이 포함되어 있지 않습니다.
+store-open-missing-component = 이 배포에는 앱에 필요한 구성 요소가 포함되어 있지 않습니다.
+store-preview-opening = {name} 미리보기를 여는 중…
 store-detail-requires = 필요: {name}
 store-detail-commands = 사용 가능한 명령
 store-detail-no-commands = 이 앱에 공개된 명령이 없습니다.

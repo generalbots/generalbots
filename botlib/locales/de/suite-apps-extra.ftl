@@ -552,3 +552,38 @@ lists-import-result-title = Importergebnis
 lists-import-result = {imported} importiert · {failed} fehlgeschlagen · {unique} eindeutige Mitglieder
 lists-import-retry = Fehlgeschlagene Zeilen wiederholen
 lists-import-read-failed = Die Datei konnte nicht gelesen werden.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+minutes-live-notes = Live-Notizen
+minutes-live-notes-placeholder = Notizen für dieses Meeting. Wählen Sie eine Zeile, um sie in eine Entscheidung oder Nachverfolgung umzuwandeln.
+minutes-to-decision = Auswahl in Entscheidung umwandeln
+minutes-to-followup = Auswahl in Nachverfolgung umwandeln
+minutes-draft-followups = Nachverfolgungen im Chat entwerfen
+minutes-draft-followups-question = Entwerfen Sie Nachverfolgungen aus diesem ausgewählten Teil des Protokolls. Verlangen Sie meine Zustimmung, bevor Aufgaben erstellt oder etwas gesendet wird.
+minutes-followups-context = Protokollauswahl: {text}
+minutes-notes-saved = Entwurf auf diesem Gerät gespeichert.
+minutes-notes-storage = Der Entwurf konnte auf diesem Gerät nicht gespeichert werden.
+minutes-select-line = Wählen Sie zuerst eine Zeile in den Live-Notizen.
+minutes-convert-unavailable = Das Entscheidungsformular ist hier nicht verfügbar.
+minutes-converted-decision = Auswahl in den Entscheidungsentwurf kopiert. Prüfen Sie sie vor dem Speichern.
+minutes-converted-followup = Auswahl in den Nachverfolgungsentwurf kopiert. Prüfen Sie Verantwortlichen und Frist vor dem Zuweisen.
+minutes-chat-unavailable = Chat ist hier nicht verfügbar. Öffnen Sie Chat vom Desktop aus, um Nachverfolgungen zu entwerfen.
+
+# --- #3520 JukeBox transport labels ---
+jukebox-chat-unavailable = Chat is unavailable right now. Open Chat from the desktop and try again.
+jukebox-play = PLAY
+jukebox-play-toggle-label = Play or pause the instrumental station
+jukebox-queue-count = {count} READY
+jukebox-queue-playing = PLAY
+jukebox-queue-queued = QUEUE
+jukebox-queue-ready = READY
+jukebox-queue-rendering = RENDER
+jukebox-status-offline = OFFLINE
+jukebox-status-online = ACE READY
+jukebox-stop = STOP
+jukebox-stop-label = Stop the instrumental station
+jukebox-tune = TUNE {station}
+jukebox-volume-down = Lower volume
+jukebox-volume-up = Raise volume

@@ -37,10 +37,12 @@
     };
   }
 
-  // #3424 — stored layouts that still reference the removed duplicate clock
-  // widget move to the single Clock id, so no slot is left empty.
+  // #3424/#3533 — stored layouts that still reference the removed duplicate
+  // clock widget move to the single Clock id, so no slot is left empty. A
+  // layout carrying both ids collapses to one instance (and one timer).
   function migrate(instances) {
     var changed = false;
+    var seen = {};
     var migrated = (Array.isArray(instances) ? instances : []).map(function (inst) {
       if (!inst || typeof inst !== "object") return inst;
       if (inst.appId === "clock-widget") {
@@ -56,6 +58,14 @@
         changed = true;
       }
       return inst;
+    }).filter(function (inst) {
+      if (!inst || !inst.id) return true;
+      if (seen[inst.id]) {
+        changed = true;
+        return false;
+      }
+      seen[inst.id] = true;
+      return true;
     });
     if (changed) {
       try {

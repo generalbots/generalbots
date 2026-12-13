@@ -57,7 +57,7 @@
         var value = String(email == null ? "" : email).trim();
         if (!value || value.length > 254) return false;
         if (/\s/.test(value)) return false;
-        return /^[^\s@,;<>]+@[^\s@,;<>]+$/.test(value);
+        return /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(value);
     }
 
     /** Pure: splits pasted text into address tokens. */

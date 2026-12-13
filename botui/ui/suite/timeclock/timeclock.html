@@ -23,10 +23,10 @@
     <section class="tc-punch-employee">
         <label class="tc-field">
             <span data-i18n="timeclock-employee">Employee</span>
-            <select id="tc-punch-employee" data-i18n-aria-label="timeclock-employee">
+            <select id="tc-punch-employee" name="employee_id" data-i18n-aria-label="timeclock-employee">
                 <option value="" data-i18n="timeclock-employee-choose">Choose an employee…</option>
             </select>
-            <input type="text" id="tc-punch-employee-manual" hidden disabled data-i18n-placeholder="timeclock-employee-placeholder" data-i18n-aria-label="timeclock-employee">
+            <input type="text" id="tc-punch-employee-manual" name="employee_id" hidden disabled data-i18n-placeholder="timeclock-employee-placeholder" data-i18n-aria-label="timeclock-employee">
         </label>
         <p class="tc-status" id="tc-punch-status" role="status" aria-live="polite"></p>
     </section>

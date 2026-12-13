@@ -209,6 +209,23 @@ def parse_registrations() -> list[dict]:
                 "docs": doc_page(name, existing),
                 "block": "$block$" in parts,
             })
+        # Same registration through the shared body-request helper: the runtime
+        # array's first element is a parameter, so the scanner reads the literal
+        # keyword from the call instead (`register_body_request(engine, "POST", …)`).
+        for m in re.finditer(r'register_body_request\(\s*engine\s*,\s*"(?P<kw>[A-Z]+)"\s*,', text):
+            parts = [m.group("kw"), "$expr$", ",", "$expr$"]
+            name, signature = form_name(parts)
+            idx = text[:m.start()].count("\n")
+            purpose = first_sentence(enclosing_doc(lines, idx) or mod_doc)
+            found.append({
+                "name": name, "signature": signature, "parts": parts,
+                "crate": next((p.removeprefix("botbasic_") for p in path.parts if p.startswith("botbasic_")), "botserver"),
+                "category": categorize(path),
+                "source": path.relative_to(REPO).as_posix(),
+                "line": idx + 1, "purpose": purpose,
+                "docs": doc_page(name, existing),
+                "block": False,
+            })
     return found
 
 

@@ -107,6 +107,23 @@ pub async fn clock_in_out(headers: HeaderMap, Json(req): Json<NewClockEvent>) ->
             format!("Invalid punch kind '{}'", req.kind),
         )
     })?;
+    // #3534 — recheck the server before retrying a punch, so a repeated
+    // submission (or a lost response) never creates two punches.
+    if let Ok(events) = reconcile::events_for_day(branch, req.employee_id, Utc::now().date_naive()) {
+        if let Some(last) = events.last() {
+            let duplicate = last.kind == kind
+                && Utc::now().signed_duration_since(last.at) <= chrono::Duration::seconds(120);
+            if duplicate {
+                return Ok(Json(ClockEvent {
+                    id: last.id,
+                    employee_id: req.employee_id,
+                    kind: last.kind.as_str().to_string(),
+                    timestamp: last.at,
+                    notes: last.notes.clone(),
+                }));
+            }
+        }
+    }
     reconcile::ensure_next_punch(branch, req.employee_id, kind)?;
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;

@@ -120,6 +120,11 @@ timer-mode-focus = Сфокусировать
 timer-mode-short-break = Короткий перерыв
 timer-mode-long-break = Долгий перерыв
 
+# Timer transitions (#3547)
+timer-transition-complete = {from} завершён — {to} готов
+timer-transition-away = {from} завершился, пока вас не было — {to} готов
+timer-ready-hint = Нажмите «Старт», когда будете готовы.
+
 # Calculator modes (#2542)
 calculator-mode-scientific = Научные
 
@@ -1709,7 +1714,7 @@ memory-use-item-context = Использовать выбранное воспо
 memory-list-label = Список воспоминаний
 memory-detail-label = Детали воспоминания
 memory-privacy-body = воспоминания относятся к ветке рабочего пространства. Личные элементы видите только вы; общие — участники пространства.
-memory-import-file-label = JSON-файл (массив объектов {kind, content})
+memory-import-file-label = JSON-файл (массив объектов с kind и content)
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
@@ -1759,6 +1764,11 @@ store-request-hint = Это приложение доступно по запр�
 store-unavailable-hint = Это приложение не может работать в текущей конфигурации.
 store-detail-category = Категория
 store-detail-state = Состояние
+store-detail-openable = Можно открыть
+store-action-preview = Предпросмотр
+store-open-not-compiled = Эта сборка не включает приложение.
+store-open-missing-component = Эта установка не содержит компонент, необходимый приложению.
+store-preview-opening = Открытие предпросмотра {name}…
 store-detail-requires = Требуется: {name}
 store-detail-commands = Доступные команды
 store-detail-no-commands = Для этого приложения не опубликовано команд.

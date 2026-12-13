@@ -119,7 +119,7 @@
 
     var exportBtn = el("button", "ab-btn", t("analytics-brush-export", "Export CSV"));
     exportBtn.type = "button";
-    exportBtn.addEventListener("click", function () { exportCsv(model); });
+    exportBtn.addEventListener("click", function () { api.exportCsv(model); });
     actions.appendChild(exportBtn);
 
     var resetBtn = el("button", "ab-btn", t("analytics-brush-reset", "Reset selection"));
@@ -336,33 +336,6 @@
       ui.__table.textContent = "";
       if (records && ui.__records) records.clear(ui.__records);
     }
-  }
-
-  function exportCsv(model) {
-    var api = chart();
-    if (!api) return;
-    var series = model.series;
-    var from = Math.min(model.selection.from, model.selection.to);
-    var to = Math.max(model.selection.from, model.selection.to);
-    var buckets = api.slice(series, from, to);
-    var rows = [["interval", series.metric, "unit", "aggregate"]];
-    buckets.forEach(function (bucket) {
-      rows.push([bucket.label, bucket.value, series.unit, series.aggregate]);
-    });
-    rows.push(["total", api.aggregate(series, buckets), series.unit, series.aggregate]);
-    var csv = rows.map(function (row) {
-      return row.map(function (cell) {
-        var value = String(cell == null ? "" : cell);
-        if (/^[=+\-@\t\r]/.test(value)) value = "'" + value;
-        return '"' + value.replace(/"/g, '""') + '"';
-      }).join(",");
-    }).join("\n");
-    var blob = new Blob([csv], { type: "text/csv" });
-    var link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = (series.metric || "metric") + "-" + from + "-" + to + ".csv";
-    link.click();
-    URL.revokeObjectURL(link.href);
   }
 
   function askInChat(model) {

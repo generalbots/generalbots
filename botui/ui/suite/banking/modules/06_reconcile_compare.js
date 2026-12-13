@@ -36,9 +36,7 @@
         var plat = rowOf(app.state.selectedPlat);
         return bank && plat ? { bank: bank, plat: plat } : null;
     }
-    function currencyOf(row) {
-        return String((row && row.currency) || 'BRL').toUpperCase();
-    }
+    function currencyOf(row) { return String((row && row.currency) || 'BRL').toUpperCase(); }
     function amountOf(row) {
         if (!row || row.amount === null || row.amount === undefined || row.amount === '') return null;
         var n = Number(row.amount);
@@ -191,6 +189,7 @@
         } finally {
             app._matchSaving = false;
             if (confirm) confirm.disabled = !!blockReason(pair());
+            if (!pair()) { var first = document.querySelector('.reconcile-item'); if (first) focusAgain(first); }
         }
     };
     function orderBelongs(order, platform, id, trustMissing) {
@@ -262,7 +261,7 @@
         panel.setAttribute('aria-busy', 'false');
         panel.innerHTML =
             '<div class="banking-platform-orders-head">' +
-                '<h4>' + esc(t('banking-order-scope', 'Orders for this platform')) + '</h4>' +
+                '<h4>' + esc(name + t('banking-order-scope', 'Orders for this platform')) + '</h4>' +
                 '<button type="button" class="banking-orders-close" data-orders-close aria-label="' +
                     esc(t('action-close', 'Close')) + '">×</button>' +
             '</div>' +
@@ -286,7 +285,8 @@
             (app.state.platformOrders && Array.isArray(app.state.platformOrders[id]))));
         if (!items.length && !hasLocalSource && ordersSupported(platform)) {
             try {
-                var response = await fetch('/api/banking/platforms/' + encodeURIComponent(id) + '/orders', {
+                var endpoint = platform && platform.orders_endpoint ? platform.orders_endpoint : '/api/banking/platforms/' + encodeURIComponent(id) + '/orders';
+                var response = await fetch(endpoint, {
                     credentials: 'same-origin',
                     headers: headers()
                 });
@@ -307,6 +307,8 @@
         var ready = items.length > 0 || hasLocalSource || ordersSupported(platform);
         renderOrders(panel, platform, items, ready ? 'ready' : 'unavailable');
     };
+    app.viewPlatformOrders = function (id) { return app.openPlatformOrders(id); };
+
     app.closePlatformOrders = function () {
         var panel = element('banking-platform-orders');
         if (panel) {
@@ -371,6 +373,11 @@
         window.setTimeout(function () { app.renderCompare(); }, 0);
     });
     document.addEventListener('keydown', function (event) {
+        var orders = element('banking-platform-orders');
+        if (event.key === 'Escape' && orders && !orders.hidden) {
+            app.closePlatformOrders();
+            return;
+        }
         var item = event.target.closest && event.target.closest('.reconcile-item');
         if (item && (event.key === 'Enter' || event.key === ' ')) {
             event.preventDefault();
@@ -384,10 +391,8 @@
         if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
             event.preventDefault();
             app.manualMatch();
-        } else if (event.key === 'Escape') {
-            var orders = element('banking-platform-orders');
-            if (orders && !orders.hidden) app.closePlatformOrders();
-            else if (pair()) app.rejectMatch();
+        } else if (event.key === 'Escape' && pair()) {
+            app.rejectMatch();
         }
     });
     function chatContext() {

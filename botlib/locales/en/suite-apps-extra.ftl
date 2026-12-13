@@ -560,3 +560,38 @@ lists-import-result-title = Import result
 lists-import-result = {imported} imported · {failed} failed · {unique} unique members
 lists-import-retry = Retry failed rows
 lists-import-read-failed = Could not read that file.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+minutes-live-notes = Live notes
+minutes-live-notes-placeholder = Write notes for this meeting. Select a line to turn it into a decision or follow-up.
+minutes-to-decision = Turn selection into decision
+minutes-to-followup = Turn selection into follow-up
+minutes-draft-followups = Draft follow-ups in Chat
+minutes-draft-followups-question = Draft follow-up actions from this selected portion of the minutes. Require my approval before creating any task or sending anything.
+minutes-followups-context = Minutes selection: {text}
+minutes-notes-saved = Draft saved on this device.
+minutes-notes-storage = Could not save the draft on this device.
+minutes-select-line = Select a line in the live notes first.
+minutes-convert-unavailable = The decision form is not available here.
+minutes-converted-decision = Selection copied into the decision draft. Review it before recording.
+minutes-converted-followup = Selection copied into the follow-up draft. Review owner and due date before assigning.
+minutes-chat-unavailable = Chat is not available here. Open Chat from the desktop to draft follow-ups.
+
+# --- #3520 JukeBox transport labels ---
+jukebox-chat-unavailable = Chat is unavailable right now. Open Chat from the desktop and try again.
+jukebox-play = PLAY
+jukebox-play-toggle-label = Play or pause the instrumental station
+jukebox-queue-count = {count} READY
+jukebox-queue-playing = PLAY
+jukebox-queue-queued = QUEUE
+jukebox-queue-ready = READY
+jukebox-queue-rendering = RENDER
+jukebox-status-offline = OFFLINE
+jukebox-status-online = ACE READY
+jukebox-stop = STOP
+jukebox-stop-label = Stop the instrumental station
+jukebox-tune = TUNE {station}
+jukebox-volume-down = Lower volume
+jukebox-volume-up = Raise volume

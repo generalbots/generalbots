@@ -9,6 +9,14 @@ use serde::{Deserialize, Serialize};
 
 use crate::punch::PunchKind;
 
+fn non_negative(delta: Duration) -> Duration {
+    if delta < Duration::zero() {
+        Duration::zero()
+    } else {
+        delta
+    }
+}
+
 /// A punch placed on a workday timeline.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorkdayPunch {

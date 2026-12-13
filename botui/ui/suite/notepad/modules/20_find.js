@@ -229,6 +229,7 @@
       // changes; every other line ending in the document is left untouched.
       var caret = start + replacement.length;
       ta.setSelectionRange(caret, caret);
+      if (typeof ta.focus === "function") ta.focus();
       persistAndMark();
       recompute();
       indexAt(caret);
@@ -301,6 +302,7 @@
       hideReview();
       ta.setSelectionRange(clamp(start, length), clamp(end, length));
       ta.scrollTop = range.scrollTop;
+      if (typeof ta.focus === "function") ta.focus();
       persistAndMark();
       recompute();
       indexAt(start);
@@ -351,7 +353,10 @@
       if (reviewApply) reviewApply.addEventListener("click", applyReview);
       if (reviewCancel) reviewCancel.addEventListener("click", function () {
         hideReview();
-        if (findInput) search(true);
+        if (findInput) {
+          if (typeof findInput.focus === "function") findInput.focus();
+          search(true);
+        }
       });
       if (findInput) findInput.addEventListener("input", function () { search(true); });
       if (findInput) {
@@ -389,6 +394,7 @@
         e.preventDefault();
         if (state.positions.length) selectMatch(state.index + (e.shiftKey ? -1 : 1));
       } else if (e.key === "Escape" && findStrip && !findStrip.hidden) {
+        if (!inside) return;
         e.preventDefault();
         closeFind(true);
       }

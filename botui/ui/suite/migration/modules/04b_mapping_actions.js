@@ -25,10 +25,8 @@
       row.target = suggestion;
       row.action = "map";
     });
-    state.mapping.dirty = true;
-    mapping.renderVersion();
+    mapping.markDirty("map");
     mapping.render();
-    M.dryRun.invalidate("map");
     if (missing) {
       M.status(M.t("migration-mapping-bulk-partial",
         "{mapped} identities mapped, {missing} had no suggestion to apply.", {
@@ -60,10 +58,8 @@
       row.action = "skip";
       row.reason = reason;
     });
-    state.mapping.dirty = true;
-    mapping.renderVersion();
+    mapping.markDirty("map");
     mapping.render();
-    M.dryRun.invalidate("map");
     M.status(M.t("migration-mapping-skipped", "{count} identities skipped with a reason.", {
       count: M.fmtInt(chosen.length)
     }), "ok");
@@ -87,10 +83,14 @@
       state.mapping.savedVersion = version;
       mapping.rows().forEach(function (row) {
         row.savedTarget = row.target || "";
+        row.savedAction = row.action || "";
+        row.savedReason = row.reason || "";
       });
       state.mapping.dirty = false;
+      state.mapping.savedVersion = version;
       mapping.renderVersion();
       mapping.renderTable();
+      if (M.mappingReview && typeof M.mappingReview.render === "function") M.mappingReview.render();
       M.dryRun.invalidate("map");
       M.status(M.t("migration-mapping-saved", "Map saved as version {version}. The dry run is now stale.", {
         version: version === null ? "—" : String(version)
@@ -239,10 +239,8 @@
         update.row.target = update.target;
         update.row.action = update.target ? "map" : "unmatched";
       });
-      state.mapping.dirty = true;
-      mapping.renderVersion();
+      mapping.markDirty("map");
       mapping.render();
-      M.dryRun.invalidate("map");
     };
     reader.onerror = function () {
       M.status(M.t("migration-import-read-failed", "The CSV file could not be read."), "error");

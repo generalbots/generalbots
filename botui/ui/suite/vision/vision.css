@@ -5,6 +5,11 @@
   box-sizing: border-box;
 }
 
+[data-gb-app="vision"] [hidden] {
+  /* `.btn` sets an author display value, so the UA `[hidden]` rule needs help. */
+  display: none !important;
+}
+
 [data-gb-app="vision"] {
   display: block;
   height: 100%;

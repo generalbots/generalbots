@@ -156,6 +156,16 @@ function flush() {
   assert.strictEqual(allowed.app.candidateActions.canDecide(), true,
     "the administrator may decide");
 
+  // A card rendered without the decision form means the review read was
+  // denied; the detail stays restricted even for an administrator.
+  const originalQuery = allowed.card.querySelector;
+  allowed.card.querySelector = (selector) =>
+    selector === ".hr-review-panel" ? null : originalQuery.call(allowed.card, selector);
+  allowed.app.candidateActions.renderDetail(allowed.card);
+  assert.ok(allowed.detail.innerHTML.includes("Restricted candidate profile"),
+    "a denied review read keeps the profile restricted");
+  allowed.card.querySelector = originalQuery;
+
   // A missing role fails closed until /api/auth answers.
   const unknown = makeSandbox("", "");
   await flush();

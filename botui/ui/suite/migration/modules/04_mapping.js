@@ -12,12 +12,20 @@
     return state.mapping.rows || [];
   }
 
+  function isCompleteAction(action) {
+    return action === "archive" || action === "skip";
+  }
+
   function isUnmatched(row) {
+    if (isCompleteAction(row.action)) return false;
+    if (row.action === "unmatched" || row.action === "reject") return true;
     return !row.target;
   }
 
   function isDirty(row) {
-    return (row.target || "") !== (row.savedTarget || "");
+    return (row.target || "") !== (row.savedTarget || "") ||
+      (row.action || "") !== (row.savedAction || "") ||
+      (row.reason || "") !== (row.savedReason || "");
   }
 
   function suggestionFor(row) {
@@ -25,32 +33,81 @@
     return list.length ? list[0] : "";
   }
 
+  /* Any edit path funnels through here so the plan revision, the change
+   * summary and the prior dry run can never disagree with the visible rows. */
+  function markDirty(reason) {
+    state.mapping.dirty = true;
+    state.mapping.dirtyReason = reason || "map";
+    renderVersion();
+    if (M.mappingReview && typeof M.mappingReview.render === "function") M.mappingReview.render();
+    if (M.dryRun && typeof M.dryRun.invalidate === "function") M.dryRun.invalidate("map");
+  }
+
+  /* Reviewable difference between the saved map and what the operator has
+   * edited. It is computed from the same rows the table renders, so the
+   * summary before a dry run can never claim a change that is not visible. */
+  function changes() {
+    var summary = { added: [], changed: [], cleared: [], skipped: [], unresolved: [], total: 0 };
+    rows().forEach(function (row) {
+      var before = row.savedTarget || "";
+      var after = row.target || "";
+      var wasAction = row.savedAction || "";
+      var nowAction = row.action || "";
+      if (after && !before) summary.added.push(row);
+      else if (after && before && after !== before) summary.changed.push(row);
+      else if (!after && before) summary.cleared.push(row);
+      if (nowAction === "skip" && (wasAction !== "skip" || before !== after)) summary.skipped.push(row);
+      if (isUnmatched(row)) summary.unresolved.push(row);
+    });
+    summary.total = summary.added.length + summary.changed.length +
+      summary.cleared.length + summary.skipped.length;
+    return summary;
+  }
+
   function ingest(payload) {
-    var job = payload && typeof payload === "object" ? payload : {};
-    var map = M.pick(job, ["map", "mapping"], {}) || {};
-    var sourceRows = M.pick(map, ["rows", "identities", "users"], []) || [];
+    var envelope = payload && typeof payload === "object" ? payload : {};
+    var job = envelope.job && typeof envelope.job === "object" ? envelope.job : envelope;
+    var map = M.pick(job, ["map", "mapping"], null);
+    if (!map && Array.isArray(job.entries)) {
+      map = { version: M.pick(job, ["version", "map_version"], null), entries: job.entries };
+    }
+    map = map && typeof map === "object" ? map : {};
+    var sourceRows = M.pick(map, ["rows", "identities", "users", "entries"], []) || [];
     state.mapping.rows = sourceRows.map(function (row) {
+      var table = M.pick(row, ["table"], "") || "";
       var target = M.pick(row, ["target", "target_address", "targetAddress"], "") || "";
+      var action = M.pick(row, ["action", "decision"], target ? "map" : "unmatched");
+      var reason = M.pick(row, ["reason", "transform"], "") || "";
       return {
-        id: row.id || row.source_id || row.address,
-        name: M.pick(row, ["name", "display_name"], ""),
-        address: M.pick(row, ["address", "primary_address", "email"], ""),
+        id: row.id || row.source_id || table || row.address,
+        name: M.pick(row, ["name", "display_name"], table),
+        address: M.pick(row, ["address", "primary_address", "email"], table),
         aliases: M.pick(row, ["aliases"], []) || [],
-        type: M.pick(row, ["type", "kind"], "user"),
+        type: M.pick(row, ["type", "kind"], table ? "table" : "user"),
         match: M.pick(row, ["match", "match_kind"], "none"),
         suggestions: M.pick(row, ["suggestions", "matches"], []) || [],
         target: target,
         savedTarget: target,
-        action: M.pick(row, ["action"], target ? "map" : "unmatched"),
-        reason: M.pick(row, ["reason"], "")
+        action: action,
+        savedAction: action,
+        reason: reason,
+        savedReason: reason,
+        archiveOnly: Boolean(M.pick(row, ["archive_only", "archiveOnly"], false)),
+        transform: M.pick(row, ["transform"], "")
       };
     });
-    state.mapping.version = M.pick(map, ["version", "map_version"], null);
+    state.mapping.version = M.pick(map, ["version", "map_version"], M.pick(job, ["map_version"], null));
     state.mapping.savedVersion = state.mapping.version;
     state.mapping.availableTargets = M.pick(job, ["targets", "target_users"], []) || [];
+    state.mapping.scope = {
+      jobId: state.jobId || M.pick(job, ["id"], null),
+      target: M.pick(job, ["target_org", "target", "target_org_id"], ""),
+      source: M.pick(job, ["source", "source_kind", "provider"], "")
+    };
     state.mapping.selected = {};
     state.mapping.dirty = false;
     render();
+    if (M.mappingReview && typeof M.mappingReview.render === "function") M.mappingReview.render();
   }
 
   function renderVersion() {
@@ -113,9 +170,11 @@
   }
 
   function rowNode(row) {
+    var unresolved = isUnmatched(row);
     var node = M.el("div", "gb-mig-row gb-mig-map-row");
     node.setAttribute("role", "row");
     node.setAttribute("data-selected", String(Boolean(state.mapping.selected[row.id])));
+    node.setAttribute("data-unresolved", String(unresolved));
 
     var check = document.createElement("input");
     check.type = "checkbox";
@@ -142,26 +201,40 @@
     select.setAttribute("aria-label", M.t("migration-mapping-target", "Target user for {name}", { name: row.name || row.address }));
     targetOptions(row, select);
     select.value = row.target || "";
-    select.setAttribute("data-state", row.match === "duplicate" ? "duplicate" : isUnmatched(row) ? "unmatched" : "matched");
-    select.addEventListener("change", function () {
-      row.target = select.value;
-      row.action = select.value ? "map" : "unmatched";
-      state.mapping.dirty = true;
-      renderVersion();
-      M.dryRun.invalidate("map");
-    });
-    node.appendChild(select);
-
+    select.setAttribute("data-state", row.match === "duplicate" ? "duplicate" : unresolved ? "unmatched" : "matched");
+    select.setAttribute("aria-invalid", String(unresolved));
+    if (unresolved) {
+      select.setAttribute("title", M.t("migration-mapping-unresolved-field",
+        "This field has no decision. Map it or skip it with a reason."));
+    }
     var badge = M.el(
       "span",
       "gb-mig-pill",
       row.match === "duplicate"
         ? M.t("migration-mapping-duplicate", "Duplicate target")
-        : isUnmatched(row)
+        : unresolved
           ? M.t("migration-mapping-unmatched", "Unmatched")
           : M.t("migration-mapping-matched", "Matched")
     );
-    badge.setAttribute("data-state", row.match === "duplicate" ? "blocked" : isUnmatched(row) ? "stale" : "ready");
+    badge.setAttribute("data-state", row.match === "duplicate" ? "blocked" : unresolved ? "stale" : "ready");
+
+    select.addEventListener("change", function () {
+      row.target = select.value;
+      row.action = select.value ? "map" : "unmatched";
+      unresolved = isUnmatched(row);
+      node.setAttribute("data-unresolved", String(unresolved));
+      select.setAttribute("data-state", row.match === "duplicate" ? "duplicate" : unresolved ? "unmatched" : "matched");
+      select.setAttribute("aria-invalid", String(unresolved));
+      badge.textContent = row.match === "duplicate"
+        ? M.t("migration-mapping-duplicate", "Duplicate target")
+        : unresolved
+          ? M.t("migration-mapping-unmatched", "Unmatched")
+          : M.t("migration-mapping-matched", "Matched");
+      badge.setAttribute("data-state", row.match === "duplicate" ? "blocked" : unresolved ? "stale" : "ready");
+      markDirty("map");
+    });
+
+    node.appendChild(select);
     node.appendChild(badge);
     return node;
   }
@@ -212,14 +285,13 @@
         select.setAttribute("aria-label", M.t("migration-mapping-target", "Target user for {name}", { name: row.name || row.address }));
         targetOptions(row, select);
         select.value = row.target || "";
+        select.setAttribute("aria-invalid", String(isUnmatched(row)));
         select.addEventListener("change", function () {
           row.target = select.value;
           row.action = select.value ? "map" : "unmatched";
-          state.mapping.dirty = true;
-          renderVersion();
+          markDirty("map");
           renderUnmatched();
           renderTable();
-          M.dryRun.invalidate("map");
         });
         node.appendChild(select);
         return node;
@@ -231,6 +303,7 @@
     renderVersion();
     renderTable();
     renderUnmatched();
+    if (M.mappingReview && typeof M.mappingReview.render === "function") M.mappingReview.render();
   }
 
   function selectedRows() {
@@ -249,7 +322,10 @@
     renderVersion: renderVersion,
     renderTable: renderTable,
     selectedRows: selectedRows,
+    markDirty: markDirty,
+    changes: changes,
     isDirtyNow: function () { return state.mapping.dirty; },
-    unmatchedCount: function () { return state.mapping.unmatchedCount; }
+    unmatchedCount: function () { return state.mapping.unmatchedCount; },
+    scope: function () { return state.mapping.scope; }
   };
 })(window.GBMigration = window.GBMigration || {});

@@ -560,3 +560,38 @@ lists-import-result-title = Resultado da importação
 lists-import-result = {imported} importados · {failed} falharam · {unique} membros únicos
 lists-import-retry = Repetir linhas com falha
 lists-import-read-failed = Não foi possível ler o arquivo.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+minutes-live-notes = Notas ao vivo
+minutes-live-notes-placeholder = Escreva notas desta reunião. Selecione uma linha para transformá-la em decisão ou follow-up.
+minutes-to-decision = Transformar seleção em decisão
+minutes-to-followup = Transformar seleção em follow-up
+minutes-draft-followups = Redigir follow-ups no Chat
+minutes-draft-followups-question = Redija ações de follow-up a partir desta parte selecionada da ata. Exija minha aprovação antes de criar tarefas ou enviar qualquer coisa.
+minutes-followups-context = Seleção da ata: {text}
+minutes-notes-saved = Rascunho salvo neste dispositivo.
+minutes-notes-storage = Não foi possível salvar o rascunho neste dispositivo.
+minutes-select-line = Selecione uma linha nas notas ao vivo primeiro.
+minutes-convert-unavailable = O formulário de decisão não está disponível aqui.
+minutes-converted-decision = Seleção copiada para o rascunho de decisão. Revise antes de registrar.
+minutes-converted-followup = Seleção copiada para o rascunho de follow-up. Revise responsável e prazo antes de atribuir.
+minutes-chat-unavailable = O Chat não está disponível aqui. Abra o Chat na área de trabalho para redigir follow-ups.
+
+# --- #3520 JukeBox transport labels ---
+jukebox-chat-unavailable = O Chat não está disponível agora. Abra o Chat pela área de trabalho e tente novamente.
+jukebox-play = TOCAR
+jukebox-play-toggle-label = Tocar ou pausar a estação instrumental
+jukebox-queue-count = {count} PRONTO(S)
+jukebox-queue-playing = TOCANDO
+jukebox-queue-queued = NA FILA
+jukebox-queue-ready = PRONTO
+jukebox-queue-rendering = GERANDO
+jukebox-status-offline = OFFLINE
+jukebox-status-online = ACE PRONTO
+jukebox-stop = PARAR
+jukebox-stop-label = Parar a estação instrumental
+jukebox-tune = SINTONIZAR {station}
+jukebox-volume-down = Diminuir volume
+jukebox-volume-up = Aumentar volume

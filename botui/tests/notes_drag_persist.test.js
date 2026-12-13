@@ -120,11 +120,6 @@ function load() {
       try { return JSON.parse(raw); } catch (error) { return fallback; }
     },
     gbFormatDateTime: function () { return "now"; },
-    gbStoreGet: function (key, fallback) {
-      const raw = localStorage.getItem(key);
-      if (raw == null) return fallback;
-      try { return JSON.parse(raw); } catch (error) { return fallback; }
-    },
     fetch: function () { return Promise.reject(new Error("offline test")); },
     console: console,
     Math: Math,
@@ -153,8 +148,6 @@ function pointerEvent(x, y) {
 
 const env = load();
 env.notes.add("buy milk");
-env.notes.render();
-console.log("DEBUG", JSON.stringify(env.store), env.board._html && env.board._html.slice(0, 300), env.cards().length);
 assertTrue(env.cards().length === 1, "the note rendered as a card");
 assertEqual(record(env.store)[0].x, undefined, "a fresh note has no position yet");
 

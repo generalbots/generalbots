@@ -292,6 +292,7 @@
         updateTabs();
     }
 
+    /* #3597 — a close button names its tab and sits beside the tab selector. */
     function tabCloseLabel(index) {
         return t('terminal-close-tab', 'Close tab') + ' ' + (index + 1);
     }
@@ -306,7 +307,7 @@
         for (var i = 0; i < tabs.length; i++) {
             var cls = i === activeTab ? ' active' : '';
             var selected = i === activeTab;
-            html += '<div class="term-tab' + cls + '" data-tab="' + i + '">'
+            html += '<div class="term-tab' + cls + '" role="presentation" data-tab="' + i + '">'
                 + '<button type="button" class="term-tab-select" role="tab" data-select="' + i
                 + '" aria-selected="' + selected + '" tabindex="' + (selected ? 0 : -1) + '">'
                 + '<span class="term-tab-label">' + tabLabel(i + 1) + '</span></button>'

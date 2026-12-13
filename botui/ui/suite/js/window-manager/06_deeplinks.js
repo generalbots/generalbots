@@ -47,7 +47,7 @@
         this._injectBodyContent(appId,
           '<div class="gb-state gb-state-empty" role="status" aria-live="polite"><p>' +
           t(removed.key, removed.fallback) + "</p>" +
-          this._removedActionsHtml(removed) + "</div>");
+          this._removedActionsHtml(removed, t) + "</div>");
         this._bindRemovedActions(appId, removed, opts);
       }
       return;
@@ -152,14 +152,14 @@
 
   // #3555 — a removed app offers a permitted destination (when one exists) and
   // a dismissible explanation. No blank shell, no second request.
-  _removedActionsHtml(removed) {
-    const t = (k, f) => window.gbT ? window.gbT(k, f) : f;
+  _removedActionsHtml(removed, t) {
+    t = t || function (k, f) { return f; };
     const parts = [];
     const target = removed && removed.destination;
     if (target && target.app) {
       const appTitle = t(target.titleKey || "app-chat-name", "Chat");
-      const label = window.gbT
-        ? window.gbT("palette-open-app", "Open {app}", { app: appTitle })
+      const label = window["gbT"]
+        ? window["gbT"]("palette-open-app", "Open {app}", { app: appTitle })
         : "Open " + appTitle;
       parts.push('<button type="button" class="gb-btn gb-btn-primary" data-gb-removed-open="1">' +
         label + "</button>");

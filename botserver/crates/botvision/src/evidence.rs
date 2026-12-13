@@ -151,7 +151,7 @@ fn dimensions(bytes: &[u8], format: &str) -> Option<(u32, u32)> {
 }
 
 fn png_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
-    if bytes.get(12..16)? != b"IHDR" {
+    if bytes.get(12..16)? != &b"IHDR"[..] {
         return None;
     }
     let width = u32::from_be_bytes(bytes.get(16..20)?.try_into().ok()?);
@@ -202,34 +202,33 @@ fn jpeg_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
 }
 
 fn webp_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
-    match bytes.get(12..16)? {
-        b"VP8X" => {
-            let width = 1 + u32::from_le_bytes([0, *bytes.get(24)?, *bytes.get(25)?, *bytes.get(26)?]);
-            let height =
-                1 + u32::from_le_bytes([0, *bytes.get(27)?, *bytes.get(28)?, *bytes.get(29)?]);
-            Some((width, height))
-        }
-        b"VP8 " => {
-            if bytes.get(23..26)? != &[0x9d, 0x01, 0x2a][..] {
-                return None;
-            }
-            let width = (u16::from_le_bytes([*bytes.get(26)?, *bytes.get(27)?]) & 0x3fff) as u32;
-            let height = (u16::from_le_bytes([*bytes.get(28)?, *bytes.get(29)?]) & 0x3fff) as u32;
-            Some((width, height))
-        }
-        b"VP8L" => {
-            if *bytes.get(20)? != 0x2f {
-                return None;
-            }
-            let width = 1 + (((*bytes.get(22)? as u32 & 0x3f) << 8) | *bytes.get(21)? as u32);
-            let height = 1
-                + (((*bytes.get(24)? as u32 & 0x0f) << 10)
-                    | ((*bytes.get(23)? as u32) << 2)
-                    | ((*bytes.get(22)? as u32 & 0xc0) >> 6));
-            Some((width, height))
-        }
-        _ => None,
+    let chunk = bytes.get(12..16)?;
+    if chunk == &b"VP8X"[..] {
+        let width = 1 + u32::from_le_bytes([0, *bytes.get(24)?, *bytes.get(25)?, *bytes.get(26)?]);
+        let height =
+            1 + u32::from_le_bytes([0, *bytes.get(27)?, *bytes.get(28)?, *bytes.get(29)?]);
+        return Some((width, height));
     }
+    if chunk == &b"VP8 "[..] {
+        if bytes.get(23..26)? != &[0x9d, 0x01, 0x2a][..] {
+            return None;
+        }
+        let width = (u16::from_le_bytes([*bytes.get(26)?, *bytes.get(27)?]) & 0x3fff) as u32;
+        let height = (u16::from_le_bytes([*bytes.get(28)?, *bytes.get(29)?]) & 0x3fff) as u32;
+        return Some((width, height));
+    }
+    if chunk == &b"VP8L"[..] {
+        if *bytes.get(20)? != 0x2f {
+            return None;
+        }
+        let width = 1 + (((*bytes.get(22)? as u32 & 0x3f) << 8) | *bytes.get(21)? as u32);
+        let height = 1
+            + (((*bytes.get(24)? as u32 & 0x0f) << 10)
+                | ((*bytes.get(23)? as u32) << 2)
+                | ((*bytes.get(22)? as u32 & 0xc0) >> 6));
+        return Some((width, height));
+    }
+    None
 }
 
 #[cfg(test)]

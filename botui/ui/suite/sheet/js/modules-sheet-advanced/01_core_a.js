@@ -155,7 +155,6 @@
       multiBoxes = [];
     }
   }
-
   function clearSelection() {
     clearSelectionOnly();
     clearMultiSelection();

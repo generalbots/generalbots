@@ -44,6 +44,8 @@
   var PREV_KEY = "gb-wallpaper-previous";
   var fit = false;
   var previewId = "default";
+  var lastPhotoPath = "";
+  var lastPhotoUrl = "";
 
   function t(key, fallback, params) {
     var raw = window.gbT ? window.gbT(key, fallback, params) : fallback;
@@ -109,14 +111,47 @@
   }
 
   function rememberPrevious(previous) {
-    try { localStorage.setItem(PREV_KEY, JSON.stringify(previous || null)); }
-    catch (e) { logError(e, "photos-wallpaper-previous"); }
+    if (!previous) return;
+    previous.owner = userScope();
+    try { localStorage.setItem(PREV_KEY, JSON.stringify(previous)); } catch (e) { logError(e, "photos-wallpaper-previous"); }
+  }
+
+  function readPrevious() {
+    var raw;
+    try { raw = localStorage.getItem(PREV_KEY); } catch (e) { logError(e, "photos-wallpaper-previous"); return null; }
+    try {
+      var previous = raw ? JSON.parse(raw) : null;
+      if (!previous) return null;
+      // #3546 — another account's undo stack must never restore its wallpaper.
+      if (previous.owner && previous.owner !== userScope()) return null;
+      return previous;
+    } catch (e) { logError(e, "photos-wallpaper-previous"); return null; }
+  }
+
+  function clearPrevious() {
+    try { localStorage.removeItem(PREV_KEY); } catch (e) { logError(e, "photos-wallpaper-previous"); }
+  }
+
+  function undoVisible(visible) {
+    ["photosWallpaperUndo", "photosLbUndo"].forEach(function (id) {
+      var button = document.getElementById(id); if (button) button.hidden = !visible;
+    });
+  }
+
+  function cachePhotoUrl(path, url) { lastPhotoPath = String(path || ""); lastPhotoUrl = String(url || ""); }
+
+  function photoUrl(photo) {
+    if (photo && photo.url) return Promise.resolve(photo.url);
+    if (photo && lastPhotoPath === photo.path && lastPhotoUrl) return Promise.resolve(lastPhotoUrl);
+    if (photo && photo.path && window.GBPhotos && typeof window.GBPhotos.blobUrlFor === "function") {
+      return window.GBPhotos.blobUrlFor(photo.path, photo.name);
+    }
+    return Promise.reject(new Error("photo-unavailable"));
   }
 
   function currentPreference() {
     var photo = readPhoto();
-    if (photo) return { kind: "photo", photo: photo };
-    return { kind: "builtin", id: storedWallpaper() };
+    return photo ? { kind: "photo", photo: photo } : { kind: "builtin", id: storedWallpaper() === "photo" ? "default" : storedWallpaper() };
   }
 
   function paintPhoto(photo) {
@@ -138,7 +173,7 @@
 
   function applyWallpaper(id, opts) {
     var item = find(id);
-    if (!authorized()) return false;
+    if (!item || item.id !== id || !authorized()) return false;
     var previous = currentPreference();
     try {
       localStorage.setItem(WALL_KEY, item.id);
@@ -152,6 +187,7 @@
       return false;
     }
     if (!opts || !opts.skipPrevious) rememberPrevious(previous);
+    if (!opts || !(opts.quiet || opts.skipPrevious)) undoVisible(true);
     clearPhotoPaint();
     if (document.body && document.body.setAttribute) document.body.setAttribute("data-wallpaper", item.id);
     try {
@@ -165,9 +201,21 @@
     return true;
   }
 
-  function setPhoto(photo, opts) {
-    if (!photo || !photo.path || !photo.url) return false;
-    if (!authorized()) return false;
+  function writePhotoPreference(stored) {
+    try {
+      localStorage.setItem(photoKey(), JSON.stringify(stored));
+      localStorage.setItem(WALL_KEY, "photo");
+      localStorage.setItem(OWNER_KEY, userScope());
+      localStorage.setItem(userKey(), "photo");
+      return true;
+    } catch (e) {
+      logError(e, "photos-wallpaper-photo-write");
+      return false;
+    }
+  }
+
+  function commitPhoto(photo, opts) {
+    if (!photo || !photo.path || !authorized()) return false;
     var previous = currentPreference();
     var stored = {
       path: String(photo.path),
@@ -176,40 +224,53 @@
       position: String(photo.position || "center"),
       updated_at: new Date().toISOString()
     };
-    try {
-      localStorage.setItem(photoKey(), JSON.stringify(stored));
-      localStorage.setItem(WALL_KEY, "photo");
-      localStorage.setItem(OWNER_KEY, userScope());
-      localStorage.setItem(userKey(), "photo");
-    } catch (e) {
-      logError(e, "photos-wallpaper-photo-write");
+    if (!writePhotoPreference(stored)) {
       if (!opts || !opts.quiet) setStatus(t("photos-wallpaper-storage",
         "Could not save the background preference on this device."), true);
       return false;
     }
     if (!opts || !opts.skipPrevious) rememberPrevious(previous);
-    paintPhoto({
-      url: photo.url,
-      fit: stored.fit,
-      position: stored.position
-    });
+    var url = photo.url || (lastPhotoPath === stored.path ? lastPhotoUrl : "");
+    if (url) {
+      cachePhotoUrl(stored.path, url);
+      paintPhoto({ url: url, fit: stored.fit, position: stored.position });
+    } else {
+      photoUrl(photo).then(function (resolved) {
+        cachePhotoUrl(stored.path, resolved);
+        paintPhoto({ url: resolved, fit: stored.fit, position: stored.position });
+      }).catch(function (e) {
+        logError(e, "photos-wallpaper-photo-restore");
+        setStatus(t("photos-wallpaper-photo-missing",
+          "Your saved photo is unavailable. Choose another image."), true);
+      });
+    }
     try {
       window.dispatchEvent(new CustomEvent("gb-wallpaper-changed", { detail: { name: "photo" } }));
     } catch (e) { logError(e, "photos-wallpaper-event"); }
-    setStatus(t("photos-wallpaper-photo-applied", "Your photo is now the desktop background."));
+    if (!opts || !(opts.quiet || opts.skipPrevious)) undoVisible(true);
+    if (!opts || !opts.quiet) {
+      setStatus(t("photos-wallpaper-photo-applied", "Your photo is now the desktop background."));
+    }
     return true;
   }
 
+  function setPhoto(photo, opts) {
+    if (!photo || !photo.url) return false;
+    return commitPhoto(photo, opts);
+  }
+
   function undoLast() {
-    var previous = null;
-    try { previous = JSON.parse(localStorage.getItem(PREV_KEY) || "null"); }
-    catch (e) { previous = null; }
+    var previous = readPrevious();
     if (!previous) return false;
-    try { localStorage.removeItem(PREV_KEY); } catch (e) { logError(e, "photos-wallpaper-undo"); }
-    if (previous.kind === "photo" && previous.photo) {
-      return setPhoto(previous.photo, { quiet: true, skipPrevious: true });
+    clearPrevious();
+    var ok = previous.kind === "photo" && previous.photo
+      ? commitPhoto(previous.photo, { quiet: true, skipPrevious: true })
+      : applyWallpaper(previous.id || "default", { quiet: true, skipPrevious: true });
+    if (ok) {
+      undoVisible(false);
+      setStatus(t("photos-wallpaper-undone", "The previous background was restored."));
     }
-    return applyWallpaper(previous.id || "default", { quiet: true, skipPrevious: true });
+    return ok;
   }
 
   function setStatus(message, isError) {
@@ -293,17 +354,16 @@
       mine = localStorage.getItem(userKey());
     } catch (e) { logError(e, "photos-wallpaper-restore"); return; }
     if (!mine) {
-      if (owner && owner !== scope) applyWallpaper("default", { quiet: true });
+      // #3546 — never adopt (or offer undo for) another account's background.
+      if (owner && owner !== scope) applyWallpaper("default", { quiet: true, skipPrevious: true });
       return;
     }
-    if (owner === scope) {
-      // #3380 — the per-user record is authoritative. A stale global key (for
-      // example after a storage cleanup) must not override it.
-      if (storedWallpaper() !== mine) applyWallpaper(mine, { quiet: true });
-      return;
-    }
-    if (owner && owner !== scope) {
-      applyWallpaper(mine, { quiet: true });
+    if (owner === scope && storedWallpaper() === mine) return;
+    var photo = mine === "photo" ? readPhoto() : null;
+    var restored = photo
+      ? commitPhoto(photo, { quiet: true, skipPrevious: true })
+      : applyWallpaper(mine === "photo" ? "default" : mine, { quiet: true, skipPrevious: true });
+    if (restored && owner && owner !== scope && mine !== "photo") {
       setStatus(t("photos-wallpaper-restored", "Restored your saved background: { $name }.",
         { name: label(find(mine)) }));
     }
@@ -314,14 +374,14 @@
     bindRestore.bound = true;
     window.addEventListener("focus", function () {
       restoreForUser();
-      previewId = storedWallpaper();
+      previewId = storedWallpaper() === "photo" ? "default" : storedWallpaper();
       updatePreview();
     });
     window.addEventListener("storage", function (event) {
       var key = event && event.key;
       if (key === WALL_KEY || key === OWNER_KEY || (key && key.indexOf(USER_PREFIX) === 0)) {
         restoreForUser();
-        previewId = storedWallpaper();
+        previewId = storedWallpaper() === "photo" ? "default" : storedWallpaper();
         updatePreview();
       }
     });
@@ -332,6 +392,7 @@
     if (!photo || !authorized()) return;
     if (!window.GBPhotos || typeof window.GBPhotos.blobUrlFor !== "function") return;
     window.GBPhotos.blobUrlFor(photo.path, photo.name).then(function (url) {
+      cachePhotoUrl(photo.path, url);
       paintPhoto({ url: url, fit: photo.fit, position: photo.position });
     }).catch(function (e) {
       logError(e, "photos-wallpaper-photo-restore");
@@ -347,8 +408,9 @@
     renderGrid();
     restoreForUser();
     bindRestore();
-    previewId = storedWallpaper();
+    previewId = storedWallpaper() === "photo" ? "default" : storedWallpaper();
     updatePreview();
+    undoVisible(Boolean(readPrevious()));
 
     var crop = document.getElementById("photosWallpaperCrop");
     var fitBtn = document.getElementById("photosWallpaperFit");
@@ -368,7 +430,7 @@
     if (reset) reset.addEventListener("click", function () { applyWallpaper("default"); });
     var undo = document.getElementById("photosWallpaperUndo");
     if (undo) undo.addEventListener("click", function () {
-      if (undoLast()) undo.hidden = true;
+      if (undoLast()) undoVisible(false);
     });
     restorePhoto();
     setStatus(t("photos-wallpaper-selected", "Previewing { $name }.", { name: label(find(previewId)) }));

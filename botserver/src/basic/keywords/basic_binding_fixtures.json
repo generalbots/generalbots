@@ -732,6 +732,19 @@
 "fixture": "ON EVENT \"probe\""
 },
 {
+"name": "PATCH",
+"kind": "syntax",
+"parts": [
+"PATCH",
+"$expr$",
+",",
+"$expr$"
+],
+"target": "PATCH",
+"arity": 2,
+"fixture": "PATCH 1 , 1"
+},
+{
 "name": "PIVOT",
 "kind": "syntax",
 "parts": [
@@ -747,6 +760,19 @@
 "fixture": "PIVOT 1 , 1 , 1"
 },
 {
+"name": "POST",
+"kind": "syntax",
+"parts": [
+"POST",
+"$expr$",
+",",
+"$expr$"
+],
+"target": "POST",
+"arity": 2,
+"fixture": "POST 1 , 1"
+},
+{
 "name": "PRINT",
 "kind": "syntax",
 "parts": [
@@ -756,6 +782,19 @@
 "target": "PRINT",
 "arity": 1,
 "fixture": "PRINT 1"
+},
+{
+"name": "PUT",
+"kind": "syntax",
+"parts": [
+"PUT",
+"$expr$",
+",",
+"$expr$"
+],
+"target": "PUT",
+"arity": 2,
+"fixture": "PUT 1 , 1"
 },
 {
 "name": "READ",

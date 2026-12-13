@@ -28,6 +28,8 @@
             if (part.type !== "literal") fields[part.type] = part.value;
         });
         fields.hour = String(Number(fields.hour || 0) % 24);
+        fields.hour = pad(fields.hour);
+        fields.minute = pad(fields.minute);
         return fields;
     }
 

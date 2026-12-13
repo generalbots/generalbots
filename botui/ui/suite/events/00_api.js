@@ -72,21 +72,32 @@
     return scheme + "//" + host + "/ws/events" + query;
   }
 
-  function openStream(types, onEnvelope) {
+  // #3475 — the administrator inspector reports its own connection state, so
+  // the socket exposes an optional status callback. Filtered consumers
+  // (ApiQueue) keep the #2503 automation-status fallback.
+  function openStream(types, onEnvelope, options) {
+    var opts = options || {};
     var socket;
     try {
       socket = new WebSocket(streamUrl(types));
     } catch (error) {
+      if (typeof opts.onStatus === "function") opts.onStatus("unavailable");
       return function () {};
     }
     var streamFailed = false;
     var intentionalClose = false;
     var fallback = "An unexpected error occurred. Please try again.";
+    function notify(status) {
+      if (intentionalClose) return;
+      if (typeof opts.onStatus === "function") opts.onStatus(status);
+    }
     function reportStreamFailure() {
       if (streamFailed || intentionalClose) return;
       streamFailed = true;
       var app = document.getElementById("events-app");
       if (app) app.dataset.source = "stream-error";
+      notify("unavailable");
+      if (typeof opts.onStatus === "function") return;
       var status = document.getElementById("events-automation-status");
       if (status) {
         status.textContent = typeof window.gbT === "function"
@@ -94,6 +105,7 @@
           : fallback;
       }
     }
+    socket.onopen = function () { notify("live"); };
     socket.onmessage = function (message) {
       var envelope;
       try {
@@ -191,7 +203,9 @@
     publish: publish,
     streamUrl: streamUrl,
     openStream: openStream,
-    openAllStream: function (onEnvelope) { return openStream("", onEnvelope); },
+    openAllStream: function (onEnvelope, onStatus) {
+      return openStream("", onEnvelope, { onStatus: onStatus });
+    },
     ApiDelivery: ApiDelivery,
     ApiQueue: ApiQueue
   };

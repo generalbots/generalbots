@@ -183,39 +183,52 @@
         if (lastFocus && lastFocus.isConnected) lastFocus.focus();
     }
 
-    /* Replace the list with the server fragment while keeping the capability
-     * flags this module relies on (a rejected upload returns a bare panel). */
-    function applyListHtml(html) {
-        var current = el('plugin-list');
+    /* Parse the server fragment without touching the page; the caller decides
+     * whether the outcome is good enough to replace the current list. */
+    function parseListHtml(html) {
         var tpl = document.createElement('template');
         tpl.innerHTML = String(html || '').trim();
         var root = tpl.content.querySelector('#plugin-list') ||
             (tpl.content.firstElementChild && tpl.content.firstElementChild.id === 'plugin-list'
                 ? tpl.content.firstElementChild : null);
-        if (!root) return null;
-        if (current) {
+        return root ? { root: root, current: el('plugin-list') } : null;
+    }
+
+    /* Replace the list with the server fragment while keeping the capability
+     * flags this module relies on (an error panel has no signing attribute). */
+    function commitList(parsed) {
+        var root = parsed.root;
+        if (parsed.current) {
             ['data-signing', 'data-support'].forEach(function (name) {
-                var value = current.getAttribute(name);
+                var value = parsed.current.getAttribute(name);
                 if (value && !root.getAttribute(name)) root.setAttribute(name, value);
             });
-            current.replaceWith(root);
+            parsed.current.replaceWith(root);
         }
         if (window.htmx) htmx.process(document.body);
         syncSigningState();
         return root;
     }
 
-    /* A 200 response is not proof of installation: only the server marker, or
-     * (older server) the exact installed card, counts. */
+    function rootCard(root, name, version) {
+        var cards = root.querySelectorAll('.plugin-card');
+        for (var i = 0; i < cards.length; i += 1) {
+            if (cards[i].getAttribute('data-plugin-name') !== name) continue;
+            if (!version || cards[i].getAttribute('data-plugin-version') === version) return cards[i];
+        }
+        return null;
+    }
+
+    /* A 200 response is not proof of installation: only the server marker plus
+     * the resulting card counts. A legacy server is held to the exact version. */
     function uploadOutcome(root, name, version) {
         var marker = root.getAttribute('data-plugin-upload');
         if (marker === 'denied') return 'denied';
         if (root.getAttribute('data-signing') === 'missing') return 'denied';
         var error = root.querySelector && root.querySelector('.alert-error');
         if (error) return 'denied';
-        var card = cardByName(name);
-        if (marker === 'installed') return card ? 'installed' : 'denied';
-        return card && card.getAttribute('data-plugin-version') === version ? 'installed' : 'denied';
+        if (marker === 'installed') return rootCard(root, name, version) ? 'installed' : 'denied';
+        return marker ? 'denied' : (rootCard(root, name, version) ? 'installed' : 'denied');
     }
 
     function installPending() {
@@ -238,19 +251,23 @@
                 }
                 return response.text();
             }).then(function (html) {
-                var root = applyListHtml(html);
-                if (!root) throw new Error(t('plugins-upload-bad-response', 'Upload response invalid'));
-                if (uploadOutcome(root, name, version) === 'installed') {
+                var parsed = parseListHtml(html);
+                if (!parsed) throw new Error(t('plugins-upload-bad-response', 'Upload response invalid'));
+                if (uploadOutcome(parsed.root, name, version) === 'installed') {
+                    commitList(parsed);
                     closePreview();
                     setStatus(t('plugins-installed', 'Plugin installed. Activation is a separate step.'), 'success');
                     return;
                 }
-                if (signingMissing()) {
+                if (parsed.root.getAttribute('data-signing') === 'missing') {
+                    commitList(parsed);
                     closePreview();
                     setStatus(t('plugins-signing-blocked',
                         'No manifest can be installed until the server has a signing key.'), 'error');
                     return;
                 }
+                /* A rejected manifest keeps the list: only the status region
+                 * changes, so installed capabilities stay visible. */
                 setStatus(t('plugins-upload-denied',
                     'The server did not accept the manifest. Nothing was installed.'), 'error');
                 if (install) install.disabled = false;
@@ -289,7 +306,7 @@
             '<button type="button" class="btn btn-outline" data-plugin-detail-close>' +
             esc(t('action-close', 'Close')) + '</button>';
         drawer.hidden = false;
-        var close = drawer.querySelector('h2');
+        var close = drawer.querySelector('[data-plugin-detail-close]');
         if (close) close.focus();
     }
 

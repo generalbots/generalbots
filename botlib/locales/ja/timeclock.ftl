@@ -28,3 +28,18 @@ timeclock-employee-placeholder = 従業員UUID
 # -----------------------------------------------------------------------------
 timeclock-state-empty-title = まだ記録がありません
 timeclock-state-empty-desc = 打刻すると、このダッシュボードに一日の勤務、残業、承認が表示されます。
+
+# #3534 — next punch and reconciled workday timeline
+timeclock-next-punch = 次の打刻
+timeclock-punch-in = 出勤打刻
+timeclock-punch-out = 退勤打刻
+timeclock-break-start = 休憩開始
+timeclock-break-end = 休憩終了
+timeclock-worked-today = 今日の勤務時間
+timeclock-break-today = 今日の休憩
+timeclock-day-state = 今日の状態
+timeclock-day-open = 勤務中
+timeclock-day-closed = 退勤済み
+timeclock-timeline-title = 一日のタイムライン
+timeclock-timeline-empty = 今日の打刻はまだありません。
+timeclock-select-employee = 次の打刻を表示するには従業員を選択してください。

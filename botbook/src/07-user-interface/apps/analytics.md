@@ -46,6 +46,11 @@ table view is the accessible alternative for every chart, and "Ask why" hands th
 metric definition, interval, range, totals and permitted filter names to Chat as
 an editable draft — it never sends automatically.
 
+Opening Table view also requests `GET /api/ui/analytics/drilldown` for the records
+inside the selected UTC window. The table lists each record's time, role, session,
+latency and model; message text stays encrypted at rest, so it is not rendered in
+the drill-down.
+
 ### Dashboard Overview
 
 Dashboards are collections of widgets that display your data visually.

@@ -120,6 +120,11 @@ timer-mode-focus = Focus
 timer-mode-short-break = Short Break
 timer-mode-long-break = Long Break
 
+# Timer transitions (#3547)
+timer-transition-complete = {from} complete — {to} is ready
+timer-transition-away = {from} finished while you were away — {to} is ready
+timer-ready-hint = Tap Start when you are ready.
+
 # Calculator modes (#2542)
 calculator-mode-scientific = Scientific
 
@@ -1709,7 +1714,7 @@ memory-use-item-context = Use the selected memory as context
 memory-list-label = Memory list
 memory-detail-label = Memory detail
 memory-privacy-body = memories are scoped to your workspace branch. Private items are visible only to you; shared branch items are visible to members of the same workspace.
-memory-import-file-label = JSON file (array of {kind, content} objects)
+memory-import-file-label = JSON file (array of objects with kind and content)
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
@@ -1759,6 +1764,11 @@ store-request-hint = This app is available on request. Ask an administrator to e
 store-unavailable-hint = This app cannot run in the current deployment.
 store-detail-category = Category
 store-detail-state = State
+store-detail-openable = Can open
+store-action-preview = Preview
+store-open-not-compiled = This build does not include the app.
+store-open-missing-component = This deployment installs no component the app needs.
+store-preview-opening = Opening a preview of {name}…
 store-detail-requires = Requires: {name}
 store-detail-commands = Available commands
 store-detail-no-commands = No command is published for this app.

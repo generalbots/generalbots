@@ -277,6 +277,21 @@
   cursor: not-allowed;
 }
 
+/* #3541 — a preview states whether the app can actually be opened. */
+.store-app-blocked {
+  font-size: var(--text-2xs);
+  line-height: 1.4;
+  color: var(--id-danger-text);
+}
+
+.store-detail-openable.is-open {
+  color: var(--id-success-text);
+}
+
+.store-detail-openable.is-blocked {
+  color: var(--id-danger-text);
+}
+
 @media (max-width: 720px) {
   .store-body:has(.store-detail:not([hidden])) {
     grid-template-columns: 1fr;

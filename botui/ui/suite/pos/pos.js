@@ -37,6 +37,9 @@ const PosApp = {
         if (typeof this.bindChat === 'function') this.bindChat();
         if (typeof this.restoreCart === 'function') this.restoreCart();
         this.loadProducts();
+        // Modules loaded after this file (pos-recovery.js) augment `init`'s
+        // hooks; the flag lets them run their pending bind/restore once.
+        this.initialized = true;
     },
 
     t(key, fallback, params) {
@@ -385,36 +388,6 @@ const PosApp = {
         this.announce(this.t('pos-sale-confirmed', 'Sale recorded.'), 'status');
         if (window.GBToasts && typeof window.GBToasts.show === 'function') {
             window.GBToasts.show('POS', this.t('pos-sale-confirmed', 'Sale recorded.'), 'success');
-        }
-    },
-
-    toggleSampleMode() {
-        const button = document.getElementById('pos-sample-toggle');
-        const banner = document.getElementById('pos-sample-banner');
-        const state = document.getElementById('pos-sample-state');
-        if (!this.state.sampleMode) {
-            this.state.sampleBackup = this.state.products.slice();
-            this.state.sampleMode = true;
-            this.state.products = [
-                { id: 'sample-1', sku: 'SAMPLE-1', name: this.t('pos-sample-example', 'Sample product') + ' 1', price: 9.9, stock: 10, category: 'sample' },
-                { id: 'sample-2', sku: 'SAMPLE-2', name: this.t('pos-sample-example', 'Sample product') + ' 2', price: 4.5, stock: 5, category: 'sample' }
-            ];
-            this.buildCategories();
-            this.renderProducts();
-            if (button) button.textContent = this.t('pos-sample-clear', 'Exit sample mode');
-            if (banner) banner.hidden = false;
-            if (state) state.textContent = this.t('pos-sample-on', 'Sample mode');
-        } else {
-            this.state.sampleMode = false;
-            this.state.products = this.state.sampleBackup || [];
-            this.state.sampleBackup = null;
-            this.state.cart = [];
-            this.buildCategories();
-            this.renderCart();
-            this.renderProducts();
-            if (button) button.textContent = this.t('pos-sample-on', 'Load sample products');
-            if (banner) banner.hidden = true;
-            if (state) state.textContent = '';
         }
     },
 

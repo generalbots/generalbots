@@ -32,6 +32,14 @@
             .replace(/\s+/g, " ").trim().slice(0, 240);
     }
 
+    // The question is the person's own sentence. Keep its punctuation, but
+    // drop control and bidi characters so it cannot rewrite what is around it.
+    function questionLine(value) {
+        return String(value || "")
+            .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, " ")
+            .replace(/\s+/g, " ").trim().slice(0, 240);
+    }
+
     function makeReference(record) {
         const { type, name, intent } = record;
         const id = String(record.id ?? "");
@@ -103,6 +111,93 @@
 
     // A removable context chip plus an editable question. Nothing is sent and
     // no decision is taken here: the button only hands the draft to Chat.
+    function chatInput() {
+        return document.querySelector?.("#window-body-chat #messageInput") ||
+            document.getElementById("messageInput");
+    }
+
+    function focusChat() {
+        const wm = window.WindowManager;
+        if (!wm) return false;
+        const chat = wm.openWindows?.find(w => w.id === "chat");
+        if (chat?.isMinimized && typeof wm.toggleMinimize === "function") wm.toggleMinimize("chat");
+        else if (chat && typeof wm.focus === "function") wm.focus("chat");
+        else if (typeof wm.openDeepLink === "function") wm.openDeepLink("chat", {});
+        else return false;
+        return true;
+    }
+
+    /* Hand a record context and a reviewed question to Chat. This is the
+       window-local path: the payload stays in memory, the composer keeps the
+       existing draft and nothing is sent until the person presses Send. */
+    function handoff(source, context, question, options) {
+        const opts = options || {};
+        const payload = {
+            source: String(source || "").slice(0, 120),
+            context: contextLine(context),
+            question: questionLine(question),
+            createdAt: Date.now()
+        };
+        if (!payload.context && !payload.question) {
+            return { ok: false, reason: t("entity-chat-question-required", "Write a question first.") };
+        }
+        if (typeof opts.checkAccess === "function") {
+            let verdict = null;
+            try { verdict = opts.checkAccess(payload); }
+            catch (error) { verdict = false; }
+            if (verdict === false || (verdict && verdict.allowed === false)) {
+                return { ok: false, reason: (verdict && verdict.message) ||
+                    t("entity-chat-context-unavailable",
+                        "This selection is no longer available. Choose it again to ask about it.") };
+            }
+        }
+        if (opts.noNavigate) return { ok: true, payload };
+
+        const deliver = function () {
+            const input = chatInput();
+            if (!input) return false;
+            if (window.GBChatAskAbout && typeof window.CustomEvent === "function") {
+                try {
+                    window.dispatchEvent(new window.CustomEvent("gb:entity-chat-handoff", { detail: payload }));
+                    focusChat();
+                    return true;
+                } catch (error) {
+                    if (window.gbLogError) window.gbLogError(error, "GBEntityChat.handoff");
+                }
+            }
+            // No Chat chip module listening yet: seed the same reviewed draft.
+            const line = payload.context
+                ? t("entity-chat-context", "Context: {context}", { context: payload.context })
+                : "";
+            const text = [line, payload.question].filter(Boolean).join("\n");
+            if (text) {
+                const previous = String(input.value || "");
+                if (previous.indexOf(text) === -1) {
+                    input.value = previous.trim() ? text + "\n" + previous : text;
+                    input.dispatchEvent(new Event("input", { bubbles: true }));
+                }
+            }
+            input.focus({ preventScroll: true });
+            input.scrollTop = input.scrollHeight;
+            focusChat();
+            return true;
+        };
+
+        if (deliver()) return { ok: true, payload };
+        const wm = window.WindowManager;
+        if (!wm && !document.getElementById("chat-app")) {
+            return { ok: false, reason: t("app-service-unavailable", "Service unavailable") };
+        }
+        focusChat();
+        let tries = 0;
+        const wait = function () {
+            if (deliver() || ++tries > 60) return;
+            setTimeout(wait, 250);
+        };
+        setTimeout(wait, 250);
+        return { ok: true, payload };
+    }
+
     function attach(host, config) {
         if (!host || !config) return null;
         const entity = config.entity || {};
@@ -281,5 +376,5 @@
         const app = window.APPS_REGISTRY?.find(a => a.id === button.dataset.chatApp);
         if (app) open({ type: "app", id: app.id, name: window.gbAppTitle?.(app) || app.title });
     });
-    window.GBEntityChat = { open, header, ready, attach, mount, closeMount };
+    window.GBEntityChat = { open, header, ready, attach, mount, closeMount, handoff };
 })();

@@ -16,12 +16,17 @@
     return text == null ? fallback : String(text);
   }
 
+  function hasRoute(url) {
+    var route = String(url == null ? "" : url).trim();
+    return route !== "" && route.charAt(0) !== "#";
+  }
+
   function verdict(app) {
     var blocker = app && app.open_blocker ? String(app.open_blocker) : "";
     if (!blocker && app) {
       if (!app.compiled) blocker = "not_compiled";
       else if (!app.available) blocker = "missing_component";
-      else if (!app.url) blocker = "no_route";
+      else if (!hasRoute(app.url)) blocker = "no_route";
     }
     if (app && app.openable === false && !blocker) blocker = "blocked";
     return {

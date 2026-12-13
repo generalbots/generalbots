@@ -28,3 +28,18 @@ timeclock-employee-placeholder = UUID de l'employé
 # -----------------------------------------------------------------------------
 timeclock-state-empty-title = Aucune entrée pour le moment
 timeclock-state-empty-desc = Pointez et ce tableau de bord montre votre journée, vos heures supplémentaires et les validations.
+
+# #3534 — next punch and reconciled workday timeline
+timeclock-next-punch = Prochain pointage
+timeclock-punch-in = Pointer l'arrivée
+timeclock-punch-out = Pointer la sortie
+timeclock-break-start = Commencer la pause
+timeclock-break-end = Terminer la pause
+timeclock-worked-today = Heures travaillées aujourd'hui
+timeclock-break-today = Pauses aujourd'hui
+timeclock-day-state = État de la journée
+timeclock-day-open = En service
+timeclock-day-closed = Journée terminée
+timeclock-timeline-title = Chronologie de la journée
+timeclock-timeline-empty = Aucun pointage aujourd'hui.
+timeclock-select-employee = Sélectionnez un employé pour voir le prochain pointage.

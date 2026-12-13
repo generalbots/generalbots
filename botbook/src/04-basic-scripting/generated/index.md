@@ -12,7 +12,7 @@ python3 scripts/gen_basic_reference.py --check     # fail on drift
 python3 scripts/gen_basic_reference.py --report    # inventory only
 ```
 
-Composite keyword registrations: **270** (254 distinct forms) · functions: **276** · rewrite aliases: **43** · compiler directives: **5**
+Composite keyword registrations: **273** (257 distinct forms) · functions: **276** · rewrite aliases: **43** · compiler directives: **5**
 
 ## Table of Contents
 
@@ -45,7 +45,7 @@ Composite keyword registrations: **270** (254 distinct forms) · functions: **27
 | `data` | 25 | 8 | [data](./data.md) |
 | `dialog` | 7 | 0 | [dialog](./dialog.md) |
 | `files` | 14 | 1 | [files](./files.md) |
-| `http` | 14 | 0 | [http](./http.md) |
+| `http` | 17 | 0 | [http](./http.md) |
 | `industry` | 45 | 26 | [industry](./industry.md) |
 | `kb` | 9 | 21 | [kb](./kb.md) |
 | `language` | 2 | 142 | [language](./language.md) |
@@ -62,7 +62,7 @@ exists and none is needed: `AS`, `BREAK`, `CATCH`, `CONST`, `CONTINUE`, `DO`, `E
 ## Purpose coverage
 
 The purpose column is filled from a `//!` module comment or the `///` doc
-comment of the owning function. Today it covers **17/275**
+comment of the owning function. Today it covers **17/278**
 keywords and **18/276** functions; `—` means the
 source carries no doc comment, not that the keyword is undocumented here.
 
@@ -73,11 +73,7 @@ have no `register_custom_syntax`, `register_fn`, directive or rewrite behind
 them. A name in that list is not proof of implementation; this table is the
 drift report, not a feature list.
 
-| Name | `.bas` files with a statement |
-|---|---|
-| `PATCH` | 1 |
-| `POST` | 9 |
-| `PUT` | 3 |
+None: every advertised name has a registration.
 
 ## Verified bindings (default build)
 
@@ -156,11 +152,11 @@ match (a name that only starts a longer registration).
 | `ON` | syntax | 2 | `feature = "automation"` | `botserver/crates/botbasic_system/src/keywords/on.rs:19` | `ON probe OF "probe"` | verified |
 | `ON EMAIL` | syntax | 1 | `feature = "mail"` | `botserver/crates/botbasic_comms/src/keywords/on_email/registration.rs:14` | `ON EMAIL "probe"` | verified |
 | `ON EVENT` | alias | 1 | `core` | `botserver/crates/botbasic_compiler/src/syntax_transforms/convert_multiword_keywords.rs` | `ON EVENT "probe"` | verified |
-| `PATCH` | — | — | `core` | `—` | `—` | missing-binding |
+| `PATCH` | syntax | 2 | `core` | `botserver/crates/botbasic_ai/src/keywords/http_operations/register_http_operations.rs:123` | `PATCH 1 , 1` | verified |
 | `PIVOT` | syntax | 3 | `core` | `botserver/crates/botbasic_data/src/keywords/data_operations/register_pivot_keyword.rs:5` | `PIVOT 1 , 1 , 1` | verified |
-| `POST` | — | — | `core` | `—` | `—` | prefix-only (only the longer form "POST TO" is registered) |
+| `POST` | syntax | 2 | `core` | `botserver/crates/botbasic_ai/src/keywords/http_operations/register_http_operations.rs:115` | `POST 1 , 1` | verified |
 | `PRINT` | syntax | 1 | `core` | `botserver/crates/botbasic_core/src/keywords/print.rs:10` | `PRINT 1` | verified |
-| `PUT` | — | — | `core` | `—` | `—` | missing-binding |
+| `PUT` | syntax | 2 | `core` | `botserver/crates/botbasic_ai/src/keywords/http_operations/register_http_operations.rs:119` | `PUT 1 , 1` | verified |
 | `READ` | syntax | 1 | `core` | `botserver/crates/botbasic_system/src/keywords/file_ops/handlers/trap_or_raise.rs:38` | `READ 1` | verified |
 | `READ TEXT` | syntax | 1 | `feature = "multimodal"` | `botserver/crates/botbasic_ai/src/keywords/multimodal/register_multimodal_keywords.rs:98` | `READ TEXT 1` | verified |
 | `RECALL` | syntax | 1 | `feature = "llm"` | `botserver/crates/botbasic_ai/src/keywords/remember.rs:113` | `RECALL 1` | verified |

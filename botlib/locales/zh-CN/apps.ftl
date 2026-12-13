@@ -120,6 +120,11 @@ timer-mode-focus = 专注
 timer-mode-short-break = 短休息
 timer-mode-long-break = 长休息
 
+# Timer transitions (#3547)
+timer-transition-complete = {from} 已完成 — {to} 已就绪
+timer-transition-away = {from} 在您离开期间已结束 — {to} 已就绪
+timer-ready-hint = 准备好后请点击“开始”。
+
 # Calculator modes (#2542)
 calculator-mode-scientific = 科学
 
@@ -1706,7 +1711,7 @@ memory-use-item-context = 将所选记忆用作上下文
 memory-list-label = 记忆列表
 memory-detail-label = 记忆详情
 memory-privacy-body = 记忆属于你的工作区分支。私有项仅你可见；共享项对同一工作区成员可见。
-memory-import-file-label = JSON 文件（{kind, content} 对象数组）
+memory-import-file-label = JSON 文件（包含 kind 和 content 的对象数组）
 
 # ---------------------------------------------------------------------------
 # #3533-#3547 utility app interaction improvements
@@ -1756,6 +1761,11 @@ store-request-hint = 此应用需申请使用。请管理员为此账户启用�
 store-unavailable-hint = 此应用无法在当前部署中运行。
 store-detail-category = 类别
 store-detail-state = 状态
+store-detail-openable = 可否打开
+store-action-preview = 预览
+store-open-not-compiled = 此版本不包含该应用。
+store-open-missing-component = 此部署未安装该应用所需的组件。
+store-preview-opening = 正在打开 {name} 的预览…
 store-detail-requires = 需要：{name}
 store-detail-commands = 可用命令
 store-detail-no-commands = 此应用未发布任何命令。

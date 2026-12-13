@@ -224,7 +224,9 @@
             controls.appendChild(controlButton("jobs-cancel", t("integrations-jobs-cancel", "Cancel")));
         }
         if (job.deadLetter || ["failed", "partial", "conflict"].indexOf(job.status) !== -1) {
-            controls.appendChild(controlButton("jobs-retry", t("integrations-jobs-retry", "Retry")));
+            controls.appendChild(controlButton("jobs-retry", Number(job.failed) > 0
+                ? t("integrations-jobs-retry-unresolved", "Retry unresolved items")
+                : t("integrations-jobs-retry", "Retry")));
         }
         if (["completed", "partial", "failed", "cancelled"].indexOf(job.status) !== -1) {
             controls.appendChild(controlButton("jobs-schedule", t("integrations-jobs-schedule", "Schedule")));

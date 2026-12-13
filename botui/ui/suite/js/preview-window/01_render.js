@@ -37,6 +37,7 @@
   }
 
   function siblingPaths(list) {
+    if (typeof list === "string") list = list.split(",");
     var seen = {};
     var out = [];
     (Array.isArray(list) ? list : []).forEach(function (entry) {
@@ -48,14 +49,109 @@
     return out;
   }
 
-  /* Order and filter come from the calling attachment list (DOM order). */
-  function discoverSiblings(currentPath) {
-    var nodes = document.querySelectorAll("#messages .gb-attachment[data-path]");
-    var list = Array.prototype.map.call(nodes, function (node) {
-      return node.getAttribute("data-path") || "";
-    }).filter(function (path) { return !!path; });
-    if (!list.length && currentPath) list = [currentPath];
-    return siblingPaths(list);
+  function conversationMatches(node, conversation) {
+    if (!conversation) return true;
+    var own = node && node.getAttribute ? (node.getAttribute("data-conversation-id") || "") : "";
+    return !own || own === conversation;
+  }
+
+  function cardIsVisible(node) {
+    if (!node) return false;
+    if (node.hidden) return false;
+    var style = node.style || {};
+    if (style.display === "none" || style.visibility === "hidden") return false;
+    if (typeof node.getBoundingClientRect === "function") {
+      var rect = node.getBoundingClientRect();
+      if (rect && (rect.width <= 0 || rect.height <= 0)) return false;
+    }
+    return true;
+  }
+
+  function attachmentCard(path, conversation) {
+    if (!path || typeof document.querySelectorAll !== "function") return null;
+    var nodes = document.querySelectorAll(
+      "#messages .gb-attachment[data-path], .chat-pane-messages .gb-attachment[data-path]"
+    );
+    var fallback = null;
+    for (var i = 0; i < nodes.length; i += 1) {
+      var node = nodes[i];
+      if ((node.getAttribute("data-path") || "") !== path) continue;
+      if (!conversationMatches(node, conversation)) continue;
+      if (!fallback) fallback = node;
+      if (cardIsVisible(node)) return node;
+    }
+    return fallback;
+  }
+
+  function closestOf(node, selector) {
+    return node && typeof node.closest === "function" ? node.closest(selector) : null;
+  }
+
+  /* The list belongs to the host selection that opened Preview: its output
+   * folder when the card has one, else its message, else the chat pane. */
+  function attachmentScope(path, conversation) {
+    var card = attachmentCard(path, conversation);
+    if (card) {
+      var scope =
+        closestOf(card, ".gb-attachment-folder") ||
+        closestOf(card, ".gb-attachments") ||
+        closestOf(card, ".message") ||
+        closestOf(card, ".chat-pane-messages");
+      if (scope) return scope;
+    }
+    return document.getElementById ? document.getElementById("messages") : null;
+  }
+
+  function pathsIn(scope, conversation) {
+    if (!scope || typeof scope.querySelectorAll !== "function") return [];
+    var nodes = scope.querySelectorAll(".gb-attachment[data-path]");
+    var entries = [];
+    for (var i = 0; i < nodes.length; i += 1) {
+      if (!conversationMatches(nodes[i], conversation)) continue;
+      entries.push(nodes[i].getAttribute("data-path") || "");
+    }
+    return siblingPaths(entries);
+  }
+
+  function discoverSiblings(currentPath, conversation) {
+    var scoped = pathsIn(attachmentScope(currentPath, conversation), conversation);
+    if (scoped.length) return scoped;
+    if (currentPath) return [currentPath];
+    return [];
+  }
+
+  function focusAttachment(path, conversation) {
+    var card = attachmentCard(path, conversation);
+    if (!card) return false;
+    var target = (card.querySelector && card.querySelector(".gb-attachment-name")) || card;
+    if (!target || typeof target.focus !== "function") return false;
+    if (!target.hasAttribute || !target.hasAttribute("tabindex")) {
+      if (target.setAttribute) target.setAttribute("tabindex", "-1");
+    }
+    try {
+      target.focus({ preventScroll: true });
+    } catch (e) {
+      target.focus();
+    }
+    return true;
+  }
+
+  function focusPreview(root) {
+    if (!root || typeof root.focus !== "function") return;
+    if (root.setAttribute && (!root.hasAttribute || !root.hasAttribute("tabindex"))) {
+      root.setAttribute("tabindex", "-1");
+    }
+    try {
+      root.focus({ preventScroll: true });
+    } catch (e) {
+      root.focus();
+    }
+  }
+
+  function previewOwnsFocus(root, active) {
+    if (root && (root === active || (root.contains && root.contains(active)))) return true;
+    var wm = window.WindowManager;
+    return !!(wm && String(wm.activeWindowId || "").indexOf("preview") === 0);
   }
 
   function applyView() {
@@ -125,18 +221,33 @@
         gif: "image/gif",
         webp: "image/webp",
         svg: "image/svg+xml",
+        bmp: "image/bmp",
+        ico: "image/x-icon",
+        avif: "image/avif",
+        tif: "image/tiff",
+        tiff: "image/tiff",
         html: "text/html",
         htm: "text/html",
         csv: "text/csv",
+        tsv: "text/tab-separated-values",
         json: "application/json",
         txt: "text/plain",
+        log: "text/plain",
         md: "text/markdown",
+        markdown: "text/markdown",
+        xml: "text/xml",
+        yaml: "text/yaml",
+        yml: "text/yaml",
         py: "text/plain",
         js: "text/plain",
         sh: "text/plain",
         mp4: "video/mp4",
+        webm: "video/webm",
+        mov: "video/quicktime",
         mp3: "audio/mpeg",
         wav: "audio/wav",
+        ogg: "audio/ogg",
+        m4a: "audio/mp4",
         zip: "application/zip",
         xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         xls: "application/vnd.ms-excel",
@@ -286,12 +397,19 @@
     name.textContent = String(state.path || "").split("/").pop();
     var size = document.createElement("div");
     size.className = "gb-preview-filesize";
-    size.textContent = (bytes.length / 1024).toFixed(1) + " KB · " +
-      label("preview-fallback-open-after-download", "Preview is not available for this type; download or open in an app.");
+    size.textContent = (bytes.length / 1024).toFixed(1) + " KB";
+    var note = document.createElement("div");
+    note.className = "gb-preview-filenote";
+    note.setAttribute("role", "status");
+    note.setAttribute("aria-live", "polite");
+    note.textContent = label(
+      "preview-fallback-open-after-download",
+      "Preview is not available for this type; download or open in an app."
+    );
     var button = document.createElement("button");
     button.type = "button";
     button.className = "gb-preview-btn";
-    button.textContent = "Download";
+    button.textContent = label("action-download", "Download");
     button.onclick = function () {
       var downloadUrl = fileUrl(state.conversation, state.path);
       var downloadName = String(state.path).split("/").pop() || "file";
@@ -315,9 +433,22 @@
     };
     meta.appendChild(name);
     meta.appendChild(size);
+    meta.appendChild(note);
     card.appendChild(icon);
     card.appendChild(meta);
     card.appendChild(button);
+    if (typeof window.vmOpenAttachment === "function") {
+      var openButton = document.createElement("button");
+      openButton.type = "button";
+      openButton.className = "gb-preview-btn";
+      openButton.textContent = label("preview-open-in-app", "Open in app");
+      openButton.onclick = function () {
+        if (window.GBPreview && typeof window.GBPreview.openInApp === "function") {
+          window.GBPreview.openInApp();
+        }
+      };
+      card.appendChild(openButton);
+    }
     body.appendChild(card);
   }
 
@@ -346,7 +477,13 @@
   N.render = render;
   N.signatureOf = signatureOf;
   N.siblingPaths = siblingPaths;
+  N.attachmentCard = attachmentCard;
+  N.attachmentScope = attachmentScope;
+  N.pathsIn = pathsIn;
   N.discoverSiblings = discoverSiblings;
+  N.focusAttachment = focusAttachment;
+  N.focusPreview = focusPreview;
+  N.previewOwnsFocus = previewOwnsFocus;
   N.applyView = applyView;
   N.setZoom = setZoom;
 })(window, document);

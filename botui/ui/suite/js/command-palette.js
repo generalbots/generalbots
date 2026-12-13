@@ -58,96 +58,26 @@
   }
 
   function loadCatalog() {
-    if (state.catalog.length) return Promise.resolve(state.catalog);
-    return fetch("/api/apps/catalog", { credentials: "same-origin" })
-      .then(function (r) { if (!r.ok) throw new Error("catalog"); return r.json(); })
-      .then(function (data) {
-        state.catalog = (data && Array.isArray(data.apps)) ? data.apps : [];
-        return state.catalog;
-      })
-      .catch(function () { return state.catalog; });
+    var catalog = window.GBPaletteCatalog;
+    if (!catalog) return Promise.resolve(state.catalog);
+    return catalog.load().then(function (data) {
+      state.catalog = data;
+      return data;
+    });
   }
 
-  /** Authorized apps only: internal, admin-gated, disabled and compiled-out rows stay out. */
   function authorizedApps() {
-    var WM = window.__GBWindowManager || {};
-    var flags = {};
-    (state.catalog || []).forEach(function (entry) { flags[entry.id] = entry; });
-    var apps = (window.APPS_REGISTRY || []).filter(function (a) {
-      var meta = flags[a.id] || a;
-      if (meta.internal === true || meta.hidden === true || meta.launcher_visibility === "internal") return false;
-      if (meta.admin === true || meta.launcher_visibility === "admin") {
-        return !!(WM.canSeeAdminApps && WM.canSeeAdminApps());
-      }
-      if (meta.enabled === false || meta.compiled === false || a.compiled === false) return false;
-      return !a.toolwindow && String(a.id).indexOf("vibe-") !== 0;
-    });
-    if (!apps.length) {
-      apps = state.catalog.filter(function (a) {
-        if (a.internal === true || a.hidden === true) return false;
-        return a.enabled !== false && a.compiled !== false;
-      });
-    }
-    return apps;
+    return window.GBPaletteCatalog
+      ? window.GBPaletteCatalog.apps(state.catalog)
+      : state.catalog;
   }
 
   function focusedAppId() {
-    var WM = window.WindowManager || {};
-    return String(WM.activeWindowId || window.__GBActiveAppId || "");
+    return window.GBPaletteCatalog ? window.GBPaletteCatalog.focusedAppId() : "";
   }
 
   function tours() {
-    var api = window.GBTour || {};
-    var ids = typeof api.definitionIds === "function" ? api.definitionIds() : [];
-    var rows = [];
-    ids.forEach(function (id) {
-      var app = (window.APPS_REGISTRY || []).filter(function (a) { return a.id === id; })[0] ||
-        { id: id, title: id };
-      var title = app.title || id;
-      var progress = typeof api.progress === "function" ? api.progress(id) : null;
-      var status = progress && progress.status;
-      var availability = typeof api.availability === "function"
-        ? api.availability(id)
-        : { ok: true, reason: "" };
-      var reason = availability.ok ? "" : availability.reason;
-      rows.push({
-        id: id,
-        action: "start",
-        title: tr("palette-show-tour", "Show tour: {app}", { app: title }),
-        appTitle: title,
-        summary: reason || tr("palette-show-tour-hint", "Replay the guided tour"),
-        disabled: !availability.ok,
-      });
-      if (status && status !== "completed") {
-        rows.push({
-          id: id,
-          action: "resume",
-          title: tr("palette-resume-tour", "Resume tour: {app}", { app: title }),
-          appTitle: title,
-          summary: reason,
-          disabled: !availability.ok,
-        });
-      }
-      rows.push({
-        id: id,
-        action: "restart",
-        title: tr("palette-restart-tour", "Restart tour: {app}", { app: title }),
-        appTitle: title,
-        summary: reason,
-        disabled: !availability.ok,
-      });
-      if (status !== "completed") {
-        rows.push({
-          id: id,
-          action: "skip",
-          title: tr("palette-skip-tour", "Skip tour: {app}", { app: title }),
-          appTitle: title,
-          summary: reason,
-          disabled: !availability.ok,
-        });
-      }
-    });
-    return rows;
+    return window.GBPaletteCatalog ? window.GBPaletteCatalog.tours(tr) : [];
   }
 
   function computeResults(query) {
@@ -172,23 +102,14 @@
   }
 
   function appFilterOptions(results) {
-    // The filter only offers apps that currently have a result: choosing one
-    // narrows the list without leaving dead options behind.
-    var present = {};
-    (results || []).forEach(function (row) { present[row.appId] = true; });
-    var apps = authorizedApps().filter(function (app) {
-      if (state.appFilter) return app.id === state.appFilter;
-      return present[app.id];
-    }).sort(function (a, b) {
-      return compareText(a.title || a.id, b.title || b.id);
+    var catalog = window.GBPaletteCatalog;
+    if (!catalog) return "";
+    return catalog.filterOptions(results, {
+      tr: tr,
+      compareText: compareText,
+      catalog: state.catalog,
+      appFilter: state.appFilter,
     });
-    var html = '<option value="">' + escapeHtml(tr("palette-filter-all-apps", "All apps")) + "</option>";
-    apps.forEach(function (app) {
-      var selected = state.appFilter === app.id ? ' selected="selected"' : "";
-      html += '<option value="' + escapeHtml(app.id) + '"' + selected + ">" +
-        escapeHtml(app.title || app.id) + "</option>";
-    });
-    return html;
   }
 
   function rowHtml(r, index) {
@@ -232,13 +153,6 @@
     return html;
   }
 
-  function truncateHint() {
-    if (state.query.trim() || state.appFilter) {
-      return tr("palette-empty", "No matching apps or commands");
-    }
-    return tr("palette-empty-hint", "Start typing an app or command name. Nothing runs until you press Enter.");
-  }
-
   function renderPalette(root) {
     var results = computeResults(state.query);
     state.results = results;
@@ -258,7 +172,10 @@
     html += '<div class="gb-palette-body" id="gb-palette-body" role="listbox" aria-label="' +
       escapeHtml(tr("palette-results-label", "Results")) + '">';
     if (!results.length) {
-      html += '<div class="gb-palette-empty" role="status" aria-live="polite">' + escapeHtml(truncateHint()) + "</div>";
+      var emptyHint = state.query.trim() || state.appFilter
+        ? tr("palette-empty", "No matching apps or commands")
+        : tr("palette-empty-hint", "Start typing an app or command name. Nothing runs until you press Enter.");
+      html += '<div class="gb-palette-empty" role="status" aria-live="polite">' + escapeHtml(emptyHint) + "</div>";
     } else {
       var group = "";
     var groupKeys = [];

@@ -37,6 +37,20 @@ const KEYS = [
     "minutes-inline-saving",
     "minutes-inline-saved",
     "minutes-inline-error",
+    "minutes-live-notes",
+    "minutes-live-notes-placeholder",
+    "minutes-to-decision",
+    "minutes-to-followup",
+    "minutes-draft-followups",
+    "minutes-draft-followups-question",
+    "minutes-followups-context",
+    "minutes-notes-saved",
+    "minutes-notes-storage",
+    "minutes-select-line",
+    "minutes-convert-unavailable",
+    "minutes-converted-decision",
+    "minutes-converted-followup",
+    "minutes-chat-unavailable",
 ];
 
 function repo(rel) {
@@ -123,6 +137,84 @@ function sandbox(response) {
     return { context: context, calls: calls, form: form, status: status, button: button };
 }
 
+function notesSandbox() {
+    const calls = { listeners: {}, stored: [], events: [], prevented: 0 };
+    const notes = {
+        value: "",
+        selectionStart: 0,
+        selectionEnd: 0,
+        addEventListener: function () {},
+    };
+    const status = { textContent: "" };
+    const title = {
+        value: "",
+        focused: false,
+        dispatchEvent: function (event) { calls.events.push(event.type); },
+        focus: function () { this.focused = true; },
+    };
+    const form = {
+        querySelector: function (selector) {
+            return selector === 'input[name="title"]' ? title : null;
+        },
+    };
+    const meeting = {
+        querySelector: function (selector) {
+            return selector === 'form[data-minutes-endpoint="/api/minutes/forms/document"]'
+                ? form
+                : null;
+        },
+    };
+    const box = {
+        dataset: {},
+        getAttribute: function () { return MEETING_ID; },
+        querySelector: function (selector) {
+            if (selector === "[data-minutes-notes-text]") return notes;
+            if (selector === "[data-minutes-notes-status]") return status;
+            return null;
+        },
+        closest: function (selector) {
+            if (selector === "[data-minutes-notes]") return box;
+            return selector === ".min-meeting" ? meeting : null;
+        },
+    };
+    const target = {
+        closest: function (selector) {
+            if (selector === "[data-minutes-notes]") return box;
+            if (selector === "[data-minutes-to-decision]") return {};
+            return null;
+        },
+    };
+    const context = {
+        console: { log: console.log, error: function () {} },
+        Object: Object,
+        Array: Array,
+        String: String,
+        Promise: Promise,
+        localStorage: {
+            getItem: function () { return null; },
+            setItem: function (key, value) { calls.stored.push({ key: key, value: value }); },
+        },
+        gbT: function (key, fallback) { return fallback == null ? key : fallback; },
+        Event: function (type, init) {
+            this.type = type;
+            this.bubbles = Boolean(init && init.bubbles);
+        },
+        document: {
+            readyState: "complete",
+            addEventListener: function (type, handler) { calls.listeners[type] = handler; },
+            querySelectorAll: function (selector) {
+                return selector === "[data-minutes-notes]" ? [box] : [];
+            },
+        },
+    };
+    context.window = context;
+    vm.createContext(context);
+    vm.runInContext(suite("minutes/minutes-inline.js"), context, {
+        filename: "minutes/minutes-inline.js",
+    });
+    return { context: context, calls: calls, notes: notes, status: status, title: title, box: box, target: target };
+}
+
 async function saveDecision(response) {
     const box = sandbox(response);
     assert(typeof box.context.minutesInlineSubmit === "function", "submit handler exposed");
@@ -152,6 +244,11 @@ async function main() {
         "save feedback is an announced status region");
     assert(fragment.includes('data-i18n="minutes-decision-save"'), "decision action is localized");
     assert(fragment.includes('data-i18n="minutes-followup-save"'), "follow-up action is localized");
+    assert(fragment.includes("data-minutes-notes"), "the meeting keeps live notes");
+    assert(fragment.includes("data-minutes-to-decision"), "a selected note line becomes a decision");
+    assert(fragment.includes("data-minutes-to-followup"), "a selected note line becomes a follow-up");
+    assert(fragment.includes("data-minutes-ask"), "the notes can ask Chat for a follow-up draft");
+    assert(fragment.includes("data-minutes-notes-status"), "notes report their state");
 
     assert(suite("minutes/minutes.html").includes("/suite/minutes/minutes-inline.js"),
         "the Minutes app loads the inline form module");
@@ -166,11 +263,15 @@ async function main() {
     assert(inline.includes('swap: "outerHTML"'), "the meeting panel is replaced in place");
     assert(inline.includes('data-minutes-inline-form"') || inline.includes("SELECTOR ="),
         "one delegated handler serves both inline forms");
+    assert(inline.includes("gb-minutes-draft:"), "live notes keep a per-meeting local draft");
+    assert(inline.includes("GBEntityChat"), "the notes can hand a selection to Chat");
+    assert(inline.includes("minutesInlineSubmit"), "the save handler is exposed for the test");
 
     const css = suite("minutes/minutes.css");
     assert(css.includes(".min-inline-form{"), "inline forms are styled");
     assert(css.includes(".min-inline-row"), "inline form rows are styled");
     assert(css.includes('.min-inline-status[data-state="err"]'), "save errors are styled");
+    assert(css.includes(".min-live-notes"), "live notes are styled");
 
     for (const locale of LOCALES) {
         const catalog = repo(`botlib/locales/${locale}/suite-apps-extra.ftl`);
@@ -203,6 +304,22 @@ async function main() {
     assert(failed.status["data-state"] === "err", "a rejected save is announced");
     assert(failed.button.disabled === false, "a rejected save re-enables the action");
     assert(failed.calls.htmx.length === 0, "a rejected save does not reload the meeting");
+
+    const notes = notesSandbox();
+    assert(typeof notes.calls.listeners.click === "function", "notes clicks are delegated");
+    notes.notes.value = "Adopt the Q3 budget\nShip the release";
+    notes.notes.selectionStart = 0;
+    notes.notes.selectionEnd = "Adopt the Q3 budget".length;
+    notes.calls.listeners.click({
+        target: notes.target,
+        preventDefault: function () { notes.calls.prevented += 1; },
+    });
+    assert(notes.calls.prevented === 1, "converting a selection never follows a link");
+    assert(notes.title.value === "Adopt the Q3 budget", "the selected line fills the decision form");
+    assert(notes.title.focused === true, "the decision title takes focus");
+    assert(notes.calls.events.indexOf("input") !== -1, "the filled title notifies the form");
+    assert(notes.status.textContent.indexOf("Selection copied") === 0,
+        "the notes explain where the selection went");
 
     console.log("issue_3537_offline: all checks passed");
 }

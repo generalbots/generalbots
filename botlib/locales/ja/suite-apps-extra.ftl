@@ -552,3 +552,38 @@ lists-import-result-title = インポート結果
 lists-import-result = {imported} 件取り込み · 失敗 {failed} 件 · ユニーク {unique} 人
 lists-import-retry = 失敗した行を再試行
 lists-import-read-failed = そのファイルを読み込めませんでした。
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+minutes-live-notes = ライブノート
+minutes-live-notes-placeholder = この会議のノートを書きます。行を選択すると、決定事項やフォローアップに変換できます。
+minutes-to-decision = 選択範囲を決定事項に変換
+minutes-to-followup = 選択範囲をフォローアップに変換
+minutes-draft-followups = チャットでフォローアップを下書き
+minutes-draft-followups-question = この選択した議事録部分からフォローアップを作成してください。タスクの作成や送信の前に承認を求めてください。
+minutes-followups-context = 議事録の選択範囲: {text}
+minutes-notes-saved = 下書きをこの端末に保存しました。
+minutes-notes-storage = この端末に下書きを保存できませんでした。
+minutes-select-line = 先にライブノートの行を選択してください。
+minutes-convert-unavailable = ここでは決定事項フォームを利用できません。
+minutes-converted-decision = 選択範囲を決定事項の下書きにコピーしました。記録する前に確認してください。
+minutes-converted-followup = 選択範囲をフォローアップの下書きにコピーしました。割り当て前に担当者と期限を確認してください。
+minutes-chat-unavailable = ここではチャットを利用できません。デスクトップからチャットを開いてフォローアップを下書きしてください。
+
+# --- #3520 JukeBox transport labels ---
+jukebox-chat-unavailable = Chat is unavailable right now. Open Chat from the desktop and try again.
+jukebox-play = PLAY
+jukebox-play-toggle-label = Play or pause the instrumental station
+jukebox-queue-count = {count} READY
+jukebox-queue-playing = PLAY
+jukebox-queue-queued = QUEUE
+jukebox-queue-ready = READY
+jukebox-queue-rendering = RENDER
+jukebox-status-offline = OFFLINE
+jukebox-status-online = ACE READY
+jukebox-stop = STOP
+jukebox-stop-label = Stop the instrumental station
+jukebox-tune = TUNE {station}
+jukebox-volume-down = Lower volume
+jukebox-volume-up = Raise volume

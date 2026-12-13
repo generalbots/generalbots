@@ -52,6 +52,7 @@ Edit Text </button>
 <script src="/suite/designer-inline-state.js?v=1"></script> <script src="/suite/designer-inline-nodes.js?v=1"></script>
 <script src="/suite/designer-inline-context-menu.js?v=1"></script> <script src="/suite/designer-inline-search.js?v=1"></script>
 <script src="/suite/js/entity-chat.js?v=1"></script>
+<script src="/suite/designer-inline-geometry.js?v=1"></script>
 <script src="/suite/designer-inline-guides.js?v=1"></script>
 <script src="/suite/designer-inline-properties.js?v=1"></script>
 <script src="/suite/designer-inline-chat.js?v=1"></script>
@@ -171,7 +172,7 @@ Edit Text </button>
 </div> </div>
 </aside> <!-- Canvas Area -->
 <div class="canvas-container" id="canvas-container"> <div class="canvas-grid"></div>
-<div class="designer-align-toolbar" id="designer-align-toolbar" role="toolbar" aria-label="Align selection">
+<div class="designer-align-toolbar" id="designer-align-toolbar" role="toolbar" aria-label="Align selection" data-i18n-aria-label="designer-align-title" data-active="false">
   <span class="designer-align-label" data-i18n="designer-align-title">Align</span>
   <button type="button" class="designer-align-btn" onclick="GBDesignerGuides.align('left')" title="Align left" data-i18n-title="designer-align-left" aria-label="Align left" data-i18n-aria-label="designer-align-left">&#8676;</button>
   <button type="button" class="designer-align-btn" onclick="GBDesignerGuides.align('center')" title="Align center" data-i18n-title="designer-align-center" aria-label="Align center" data-i18n-aria-label="designer-align-center">&#8596;</button>

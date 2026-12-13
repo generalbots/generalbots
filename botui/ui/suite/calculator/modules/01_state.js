@@ -91,8 +91,9 @@ window.GBCalc = window.GBCalc || {};
   app.loadState = function () {
     var history = app.readStore("history", []);
     if (!Array.isArray(history)) history = [];
-    // Older entries stored only the rounded display string. Keep them readable
-    // but never reuse them as full precision input.
+    // Older entries stored only the rounded display string. Keep them readable;
+    // history reuse replays the stored expression when one exists, so a
+    // legacy row is not forced to use its rounded label as input.
     app.history = history.map(function (item) {
       if (item && typeof item === "object") return item;
       return { expr: String(item), result: String(item), value: null, mode: "standard", angle: "deg", ts: 0 };

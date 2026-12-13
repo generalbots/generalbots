@@ -28,3 +28,18 @@ timeclock-employee-placeholder = UUID dipendente
 # -----------------------------------------------------------------------------
 timeclock-state-empty-title = Nessuna voce ancora
 timeclock-state-empty-desc = Effettua l'entrata e questa dashboard mostra la tua giornata, gli straordinari e le approvazioni.
+
+# #3534 — next punch and reconciled workday timeline
+timeclock-next-punch = Prossima timbratura
+timeclock-punch-in = Timbra entrata
+timeclock-punch-out = Timbra uscita
+timeclock-break-start = Inizia pausa
+timeclock-break-end = Termina pausa
+timeclock-worked-today = Ore lavorate oggi
+timeclock-break-today = Pause oggi
+timeclock-day-state = Stato della giornata
+timeclock-day-open = In servizio
+timeclock-day-closed = Giornata completata
+timeclock-timeline-title = Cronologia della giornata
+timeclock-timeline-empty = Nessuna timbratura oggi.
+timeclock-select-employee = Seleziona un dipendente per vedere la prossima timbratura.

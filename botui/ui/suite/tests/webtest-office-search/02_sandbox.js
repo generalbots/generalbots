@@ -3,7 +3,7 @@
 var h = require("./00_harness");
 var dom = require("./01_dom");
 
-var MODULES = ["js/command-palette-rank.js", "js/command-palette.js", "js/gb-search.js"];
+var MODULES = ["js/command-palette-catalog.js", "js/command-palette-rank.js", "js/command-palette.js", "js/gb-search.js"];
 var FIXED_NOW = Date.UTC(2026, 0, 15, 12, 0, 0);
 
 function FixedDate() {}

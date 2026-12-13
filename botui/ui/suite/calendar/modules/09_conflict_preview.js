@@ -16,17 +16,14 @@
         return fallback;
     }
 
-    function esc(value) {
-        var div = document.createElement("div");
-        div.textContent = value == null ? "" : String(value);
-        return div.innerHTML;
-    }
-
+    // An all-day event covers the whole civil day. Anchor it at local midnight
+    // (not the painted chip's noon) so the preview does not bleed into the
+    // neighbouring day at either end.
     function eventStart(evt) {
         if (evt && evt.all_day) {
             var day = String(evt.start_time || "").slice(0, 10).split("-");
             if (day.length === 3) {
-                var local = new Date(Number(day[0]), Number(day[1]) - 1, Number(day[2]), 12, 0, 0, 0);
+                var local = new Date(Number(day[0]), Number(day[1]) - 1, Number(day[2]), 0, 0, 0, 0);
                 if (!isNaN(local.getTime())) return local;
             }
         }
@@ -84,10 +81,10 @@
             node.classList.remove("hidden");
             return;
         }
-        node.innerHTML = esc(t("calendar-conflict-preview", "Conflicts with {count} event(s): {titles}", {
+        node.textContent = t("calendar-conflict-preview", "Conflicts with {count} event(s): {titles}", {
             count: conflicts.length,
             titles: titles.join(", ")
-        }));
+        });
         node.setAttribute("data-tone", "conflict");
         node.classList.remove("hidden");
     }

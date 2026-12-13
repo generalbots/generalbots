@@ -560,3 +560,38 @@ lists-import-result-title = Результат импорта
 lists-import-result = {imported} импортировано · {failed} ошибок · {unique} уникальных участников
 lists-import-retry = Повторить неудачные строки
 lists-import-read-failed = Не удалось прочитать файл.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+minutes-live-notes = Живые заметки
+minutes-live-notes-placeholder = Записывайте заметки по встрече. Выделите строку, чтобы превратить её в решение или поручение.
+minutes-to-decision = Превратить выделенное в решение
+minutes-to-followup = Превратить выделенное в поручение
+minutes-draft-followups = Создать поручения в Чате
+minutes-draft-followups-question = Составьте поручения по выделенному фрагменту протокола. Требуйте моего одобрения перед созданием задач или отправкой.
+minutes-followups-context = Фрагмент протокола: {text}
+minutes-notes-saved = Черновик сохранён на этом устройстве.
+minutes-notes-storage = Не удалось сохранить черновик на этом устройстве.
+minutes-select-line = Сначала выделите строку в живых заметках.
+minutes-convert-unavailable = Форма решения здесь недоступна.
+minutes-converted-decision = Выделенное скопировано в черновик решения. Проверьте перед записью.
+minutes-converted-followup = Выделенное скопировано в черновик поручения. Проверьте исполнителя и срок перед назначением.
+minutes-chat-unavailable = Чат здесь недоступен. Откройте Чат на рабочем столе, чтобы создать поручения.
+
+# --- #3520 JukeBox transport labels ---
+jukebox-chat-unavailable = Chat is unavailable right now. Open Chat from the desktop and try again.
+jukebox-play = PLAY
+jukebox-play-toggle-label = Play or pause the instrumental station
+jukebox-queue-count = {count} READY
+jukebox-queue-playing = PLAY
+jukebox-queue-queued = QUEUE
+jukebox-queue-ready = READY
+jukebox-queue-rendering = RENDER
+jukebox-status-offline = OFFLINE
+jukebox-status-online = ACE READY
+jukebox-stop = STOP
+jukebox-stop-label = Stop the instrumental station
+jukebox-tune = TUNE {station}
+jukebox-volume-down = Lower volume
+jukebox-volume-up = Raise volume

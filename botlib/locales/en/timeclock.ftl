@@ -28,3 +28,18 @@ timeclock-employee-placeholder = Employee UUID
 # -----------------------------------------------------------------------------
 timeclock-state-empty-title = No entries yet
 timeclock-state-empty-desc = Clock in and this dashboard shows your day, overtime and approvals.
+
+# #3534 — next punch and reconciled workday timeline
+timeclock-next-punch = Next punch
+timeclock-punch-in = Clock in
+timeclock-punch-out = Clock out
+timeclock-break-start = Start break
+timeclock-break-end = End break
+timeclock-worked-today = Worked today
+timeclock-break-today = Break today
+timeclock-day-state = Day status
+timeclock-day-open = On the clock
+timeclock-day-closed = Day complete
+timeclock-timeline-title = Workday timeline
+timeclock-timeline-empty = No punches yet today.
+timeclock-select-employee = Select an employee to see the next punch.

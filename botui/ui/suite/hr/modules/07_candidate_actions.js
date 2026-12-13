@@ -127,7 +127,10 @@
             return;
         }
         host.hidden = false;
-        host.innerHTML = canDecide() ? allowedDetail(card) : restrictedProfile(card);
+        // A card rendered without the decision form means the review read was
+        // denied: the same boundary keeps the detail pane restricted.
+        var denied = !canDecide() || !card.querySelector('.hr-review-panel');
+        host.innerHTML = denied ? restrictedProfile(card) : allowedDetail(card);
     }
 
     function selectCard(card) {

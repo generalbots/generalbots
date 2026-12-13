@@ -16,6 +16,9 @@
   var POLL_MS = N.POLL_MS;
   var siblingPaths = N.siblingPaths;
   var discoverSiblings = N.discoverSiblings;
+  var focusAttachment = N.focusAttachment;
+  var focusPreview = N.focusPreview;
+  var previewOwnsFocus = N.previewOwnsFocus;
   var applyView = N.applyView;
   var setZoom = N.setZoom;
   var assistRef = null;
@@ -243,7 +246,8 @@
   }
 
   function open(conversation, path, files) {
-    var list = siblingPaths(files && files.length ? files : discoverSiblings(path));
+    var supplied = files ? siblingPaths(files) : [];
+    var list = supplied.length ? supplied : discoverSiblings(path, conversation);
     if (path && list.indexOf(path) === -1) list.unshift(path);
     if (!path && list.length) path = list[0];
     state.conversation = conversation || "";
@@ -261,6 +265,7 @@
     setName();
     setZoom(1, true);
     refreshAssist();
+    focusPreview(byId("gbPreview"));
     var body = byId("gbPreviewBody");
     if (!state.conversation || !state.path) {
       status("", "");
@@ -295,26 +300,13 @@
     open(state.conversation, state.files[next], state.files);
   }
 
-  function focusCurrentFile() {
-    if (!state.path) return;
-    var escaped = window.CSS && typeof window.CSS.escape === "function"
-      ? window.CSS.escape(state.path)
-      : String(state.path).replace(/["\\]/g, "\\$&");
-    var card = document.querySelector('.gb-attachment[data-path="' + escaped + '"]');
-    var target = card && (card.querySelector(".gb-attachment-name") || card);
-    if (target && typeof target.focus === "function") {
-      if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
-      target.focus();
-    }
-  }
-
   function closePreview() {
     var root = byId("gbPreview");
     var body = root && root.closest('[id^="window-body-"]');
     if (body && body.id && window.WindowManager && typeof window.WindowManager.close === "function") {
       window.WindowManager.close(body.id.replace("window-body-", ""));
     }
-    focusCurrentFile();
+    if (state.path) focusAttachment(state.path, state.conversation);
     release();
   }
 
@@ -371,19 +363,17 @@
     if (zoomOut) zoomOut.addEventListener("click", function () { setZoom(state.fit ? 0.75 : state.zoom - 0.25, false); });
     if (openApp) openApp.addEventListener("click", openInApp);
     document.addEventListener("keydown", function (event) {
-      var root = byId("gbPreview");
-      var active = document.activeElement;
-      var ownsFocus = root && (root === active || root.contains(active));
+      var owned = previewOwnsFocus(byId("gbPreview"), document.activeElement);
       if (event.key === "Escape") {
-        if (!ownsFocus) return;
+        if (!owned) return;
         event.preventDefault();
         closePreview();
       } else if (event.altKey && event.key === "ArrowLeft") {
-        if (!ownsFocus) return;
+        if (!owned) return;
         event.preventDefault();
         navigate(-1);
       } else if (event.altKey && event.key === "ArrowRight") {
-        if (!ownsFocus) return;
+        if (!owned) return;
         event.preventDefault();
         navigate(1);
       }
@@ -416,6 +406,7 @@
     next: function () { navigate(1); },
     previous: function () { navigate(-1); },
     setZoom: setZoom,
+    openInApp: openInApp,
     close: closePreview
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind);

@@ -171,6 +171,14 @@
     color: var(--id-muted);
 }
 
+.gb-preview-filenote {
+    margin-top: 6px;
+    font-size: var(--text-2xs);
+    color: var(--id-muted);
+}
+
+.gb-preview-filecard .gb-preview-btn { margin-inline-start: 6px; }
+
 /* #3492 — sibling navigation, fit/zoom and contextual Chat above the preview. */
 .gb-preview { position: relative; }
 

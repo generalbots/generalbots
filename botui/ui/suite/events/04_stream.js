@@ -10,6 +10,22 @@
     return contract.tr(key, fallback, params);
   }
 
+  // Defensive role lookup, same contract as 99_init.js: a missing helper is
+  // "not an administrator", never a reason to abort the panel.
+  function isAdmin() {
+    try {
+      if (window.AuthService && typeof window.AuthService.isAdmin === "function") {
+        return !!window.AuthService.isAdmin();
+      }
+      if (window.GBAuth && typeof window.GBAuth.isAdmin === "function") {
+        return !!window.GBAuth.isAdmin();
+      }
+    } catch (error) {
+      console.warn("Events: role lookup failed", error);
+    }
+    return document.body.classList.contains("is-admin");
+  }
+
   function node(tag, className, text) {
     var el = document.createElement(tag);
     if (className) el.className = className;
@@ -25,9 +41,29 @@
     selected: null,
     filter: "",
     started: false,
+    status: "idle",
+    statusMessage: "",
     close: null,
-    chat: null
+    chat: null,
+    chatEventId: ""
   };
+
+  function icon(name) {
+    var span = node("span", "events-icon");
+    span.setAttribute("aria-hidden", "true");
+    if (window.GBIcons && typeof window.GBIcons.html === "function" &&
+        window.GBIcons.names.indexOf(name) !== -1) {
+      span.innerHTML = window.GBIcons.html(name, 14);
+    }
+    return span;
+  }
+
+  function setButton(button, iconName, text) {
+    if (!button) return;
+    button.textContent = "";
+    if (iconName) button.appendChild(icon(iconName));
+    button.appendChild(document.createTextNode(text));
+  }
 
   function normalize(envelope) {
     var payload = envelope.payload || {};
@@ -89,10 +125,16 @@
   function renderToolbar() {
     var pause = document.getElementById("events-pause-btn");
     if (pause) {
-      pause.textContent = state.paused
-        ? tr("events-resume", "Resume")
-        : tr("events-pause", "Pause");
+      setButton(pause, state.paused ? "play" : "pause",
+        state.paused ? tr("events-resume", "Resume") : tr("events-pause", "Pause"));
       pause.setAttribute("aria-pressed", state.paused ? "true" : "false");
+    }
+    var retry = document.getElementById("events-stream-retry");
+    if (retry) {
+      retry.hidden = state.status !== "unavailable";
+      setButton(retry, "refresh", tr("events-stream-retry", "Retry"));
+      retry.setAttribute("aria-label", tr("events-stream-retry-aria", "Retry the event stream"));
+      retry.title = tr("events-stream-retry-aria", "Retry the event stream");
     }
     var unread = document.getElementById("events-unread");
     if (unread) {
@@ -100,6 +142,18 @@
         ? tr("events-unread", "{count} new while paused", { count: state.unread })
         : "";
       unread.hidden = state.unread === 0;
+    }
+    var status = document.getElementById("events-stream-status");
+    if (status) {
+      var message = "";
+      if (state.status === "connecting") {
+        message = tr("events-stream-connecting", "Connecting to the event stream…");
+      } else if (state.status === "unavailable") {
+        message = state.statusMessage || tr("events-stream-unavailable",
+          "The event stream is unavailable. Retry or publish an event to reconnect.");
+      }
+      status.textContent = message;
+      status.hidden = !message;
     }
   }
 
@@ -109,9 +163,14 @@
     var visible = state.events.filter(matches);
     list.textContent = "";
     if (!visible.length) {
-      list.appendChild(node("li", "events-timeline-empty",
-        tr("events-timeline-empty",
-          "No events yet. Publish one or wait for a delivery to arrive.")));
+      var empty = state.status === "unavailable"
+        ? tr("events-stream-unavailable",
+          "The event stream is unavailable. Retry or publish an event to reconnect.")
+        : state.status === "connecting"
+          ? tr("events-stream-connecting", "Connecting to the event stream…")
+          : tr("events-timeline-empty",
+            "No events yet. Publish one or wait for a delivery to arrive.");
+      list.appendChild(node("li", "events-timeline-empty", empty));
       return;
     }
     var groups = [];
@@ -189,8 +248,9 @@
       : tr("events-replay-scope-live",
         "This event is not dead-lettered, so there is nothing to replay.")));
     if (letter) {
-      var button = node("button", "events-btn primary", tr("events-replay-now", "Replay this delivery"));
+      var button = node("button", "events-btn primary");
       button.type = "button";
+      setButton(button, "refresh", tr("events-replay-now", "Replay this delivery"));
       button.addEventListener("click", function () { replay(letter, button); });
       scope.appendChild(button);
     }
@@ -212,13 +272,35 @@
         entity: { type: "event", id: "", name: "" },
         context: "",
         question: tr("events-chat-question",
-          "Explain the delivery failure and safe next checks.")
+          "Explain the delivery failure and safe next checks."),
+        // #3475 — authorization is checked again when Chat resolves the
+        // reference. The handoff carries only IDs and status, never a payload,
+        // a header or a webhook address.
+        recheck: function () {
+          if (!isAdmin()) {
+            return {
+              allowed: false,
+              message: tr("events-chat-denied",
+                "Chat needs an administrator session for this event.")
+            };
+          }
+          if (!state.selected || state.selected.id !== state.chatEventId) {
+            return {
+              allowed: false,
+              message: tr("events-chat-gone",
+                "This event is no longer in the timeline. Select it again to ask about it.")
+            };
+          }
+          return { allowed: true };
+        }
       });
     }
     if (!event) {
+      state.chatEventId = "";
       state.chat.update({ context: "", entity: { type: "event", id: "", name: "" } });
       return;
     }
+    state.chatEventId = event.id;
     state.chat.update({
       entity: { type: "event", id: event.id, name: event.type },
       context: tr("events-chat-context",
@@ -252,6 +334,7 @@
       }
       renderInspector();
       renderTimeline();
+      focusInspectorAction();
       if (NS.admin && typeof NS.admin.render === "function") NS.admin.render();
     }).catch(function (error) {
       if (status) {
@@ -261,13 +344,28 @@
             "The replay service did not answer. Nothing was delivered — try again.");
       }
       button.disabled = false;
+      button.focus();
     });
+  }
+
+  function focusTimelineEvent(eventId) {
+    var row = document.querySelector('.events-event[data-event-id="' + eventId + '"]');
+    var button = row ? row.querySelector(".events-event-open") : null;
+    if (button) button.focus({ preventScroll: true });
+    return !!button;
+  }
+
+  function focusInspectorAction() {
+    var button = document.querySelector(".events-inspector .events-btn");
+    if (button) button.focus({ preventScroll: true });
+    return !!button;
   }
 
   function select(event) {
     state.selected = event;
     renderTimeline();
     renderInspector();
+    focusTimelineEvent(event.id);
   }
 
   function onEnvelope(envelope) {
@@ -300,6 +398,7 @@
         var row = document.querySelector('.events-event[data-event-id="' + selected.id + '"]');
         if (row && row.scrollIntoView) row.scrollIntoView({ block: "nearest" });
         renderInspector();
+        focusTimelineEvent(selected.id);
       }
     } else {
       renderToolbar();

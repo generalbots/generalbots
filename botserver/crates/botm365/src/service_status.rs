@@ -66,17 +66,24 @@ pub struct ServicesPayload {
 }
 
 /// `GET /api/o365/services` — per-service connection and sync truth.
-pub async fn services(headers: HeaderMap) -> Result<axum::Json<ServicesPayload>, (StatusCode, String)> {
+pub async fn services(
+    headers: HeaderMap,
+) -> Result<axum::Json<ServicesPayload>, (StatusCode, String)> {
     storage::ensure_schema_sync()?;
     let branch = branch_from_headers(&headers);
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| internal_error(e))?;
-    let connections = external_db::list_connection_status(&mut conn, branch)
-        .map_err(|e| internal_error(e))?;
+    let connections =
+        external_db::list_connection_status(&mut conn, branch).map_err(|e| internal_error(e))?;
 
     let mut services = Vec::with_capacity(4);
     for spec in [
-        ("sharepoint", "SharePoint", Provider::SharePoint, "on_demand"),
+        (
+            "sharepoint",
+            "SharePoint",
+            Provider::SharePoint,
+            "on_demand",
+        ),
         ("calendar", "Calendar", Provider::OneDrive, "none"),
         ("onedrive", "OneDrive", Provider::OneDrive, "change_feed"),
         ("teams", "Teams", Provider::OneDrive, "none"),
@@ -129,10 +136,18 @@ fn connection_state(
     sync_mode: &str,
 ) -> &'static str {
     let Some(row) = connection else {
-        return if configured { "not_connected" } else { "not_configured" };
+        return if configured {
+            "not_connected"
+        } else {
+            "not_configured"
+        };
     };
     if row.status == "disconnected" {
-        return if configured { "not_connected" } else { "not_configured" };
+        return if configured {
+            "not_connected"
+        } else {
+            "not_configured"
+        };
     }
     if row.status == "reauth_required" {
         return "reconnect_required";
@@ -217,11 +232,7 @@ fn internal_error(error: impl std::fmt::Display) -> (StatusCode, String) {
 mod tests {
     use super::*;
 
-    fn row(
-        provider: &str,
-        status: &str,
-        last_error: Option<&str>,
-    ) -> ConnectionStatus {
+    fn row(provider: &str, status: &str, last_error: Option<&str>) -> ConnectionStatus {
         ConnectionStatus {
             provider: provider.to_string(),
             status: status.to_string(),

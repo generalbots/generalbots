@@ -173,6 +173,7 @@ Object.assign(app, {
         const resolve = document.getElementById('conversation-resolve');
         if (resolve) resolve.dataset.queueId = id;
         this._renderResolveForm();
+        this.state.currentEvents = [];
         const thread = document.getElementById('conversation-thread');
         if (thread) thread.innerHTML = '<div class="loading-row">' + this.esc(t('xrm-loading', 'Loading…')) + '</div>';
         const status = document.getElementById('conversation-status');
@@ -180,6 +181,10 @@ Object.assign(app, {
         try {
             const data = await this.api('/api/handoff/queue/' + encodeURIComponent(id) + '/messages');
             this._renderThread(data);
+            this.state.currentEvents = Array.isArray(data && data.events) ? data.events : [];
+            if (typeof this.appendConversationEvents === 'function') {
+                this.appendConversationEvents(this.state.currentEvents);
+            }
         } catch (e) {
             if (thread) thread.innerHTML = '<div class="empty-state" role="alert"><p>' +
                 this.esc(t('handoff-conversation-error', 'The conversation could not be loaded: {error}', { error: e.message })) + '</p></div>';

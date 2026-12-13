@@ -552,3 +552,38 @@ lists-import-result-title = 导入结果
 lists-import-result = 已导入 {imported} 条 · 失败 {failed} 条 · 唯一成员 {unique} 个
 lists-import-retry = 重试失败的行
 lists-import-read-failed = 无法读取该文件。
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+minutes-live-notes = 实时笔记
+minutes-live-notes-placeholder = 为此会议记录笔记。选择一行可转换为决策或后续事项。
+minutes-to-decision = 将所选内容转为决策
+minutes-to-followup = 将所选内容转为后续事项
+minutes-draft-followups = 在聊天中起草后续事项
+minutes-draft-followups-question = 根据所选会议记录部分起草后续事项。在创建任务或发送任何内容前需要我的批准。
+minutes-followups-context = 会议记录所选内容：{text}
+minutes-notes-saved = 草稿已保存到此设备。
+minutes-notes-storage = 无法将草稿保存到此设备。
+minutes-select-line = 请先在实时笔记中选择一行。
+minutes-convert-unavailable = 此处无法使用决策表单。
+minutes-converted-decision = 所选内容已复制到决策草稿。记录前请先审核。
+minutes-converted-followup = 所选内容已复制到后续事项草稿。分配前请审核负责人和截止日期。
+minutes-chat-unavailable = 此处无法使用聊天。请从桌面打开聊天起草后续事项。
+
+# --- #3520 JukeBox transport labels ---
+jukebox-chat-unavailable = Chat is unavailable right now. Open Chat from the desktop and try again.
+jukebox-play = PLAY
+jukebox-play-toggle-label = Play or pause the instrumental station
+jukebox-queue-count = {count} READY
+jukebox-queue-playing = PLAY
+jukebox-queue-queued = QUEUE
+jukebox-queue-ready = READY
+jukebox-queue-rendering = RENDER
+jukebox-status-offline = OFFLINE
+jukebox-status-online = ACE READY
+jukebox-stop = STOP
+jukebox-stop-label = Stop the instrumental station
+jukebox-tune = TUNE {station}
+jukebox-volume-down = Lower volume
+jukebox-volume-up = Raise volume

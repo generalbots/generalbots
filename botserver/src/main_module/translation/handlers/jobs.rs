@@ -241,9 +241,10 @@ pub async fn create_draft(
     };
     let started = store_job::start(&mut conn, &new, &slices)
         .map_err(|error| internal(error, "translation job start"))?;
-    let draft = store::load_draft(&mut conn, &owner, &started.job_id)
+    let mut draft = store::load_draft(&mut conn, &owner, &started.job_id)
         .map_err(|error| internal(error, "translation job start: read back"))?
         .ok_or_else(not_found)?;
+    store::annotate_draft(&mut conn, &owner, &mut draft, &body.overrides);
     let run = store_job::load_run(&mut conn, &owner, &started.job_id)
         .map_err(|error| internal(error, "translation job start: state"))?
         .ok_or_else(not_found)?;
@@ -294,16 +295,20 @@ pub async fn edit_segment(
     let draft = store::load_draft(&mut conn, &owner, &job.job_id)
         .map_err(|error| internal(error, "translation edit: read back"))?;
     match draft {
-        Some(draft) => Ok(Json(json!({
-            "segment": {
-                "id": segment_id,
-                "target": enforced,
-                "status": status::EDITED,
-                "glossary_hits": report.applied,
-                "glossary_misses": report.misses,
-            },
-            "draft": draft,
-        }))),
+        Some(mut draft) => {
+            glossary::annotate(&mut draft.segments, &terms);
+            Ok(Json(json!({
+                "segment": {
+                    "id": segment_id,
+                    "target": enforced,
+                    "status": status::EDITED,
+                    "glossary_hits": report.applied,
+                    "glossary_misses": report.misses,
+                    "glossary_differences": glossary::differences(&source, &enforced, &terms),
+                },
+                "draft": draft,
+            })))
+        }
         None => Err(not_found()),
     }
 }
@@ -334,7 +339,10 @@ pub async fn approve_draft(
     let draft = store::load_draft(&mut conn, &owner, &job_id)
         .map_err(|error| internal(error, "translation approve: read back"))?;
     match draft {
-        Some(draft) => Ok(Json(json!({ "version": version, "draft": draft }))),
+        Some(mut draft) => {
+            store::annotate_draft(&mut conn, &owner, &mut draft, &[]);
+            Ok(Json(json!({ "version": version, "draft": draft })))
+        }
         None => Err(not_found()),
     }
 }
@@ -356,7 +364,10 @@ pub async fn restore_version(
     let draft = store::load_draft(&mut conn, &owner, &job_id)
         .map_err(|error| internal(error, "translation restore: read back"))?;
     match draft {
-        Some(draft) => Ok(Json(json!({ "version": restored, "draft": draft }))),
+        Some(mut draft) => {
+            store::annotate_draft(&mut conn, &owner, &mut draft, &[]);
+            Ok(Json(json!({ "version": restored, "draft": draft })))
+        }
         None => Err(not_found()),
     }
 }

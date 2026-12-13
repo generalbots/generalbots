@@ -367,6 +367,12 @@
 /* #3523 — setup guide keeps sign-in and import as separate states. */
 .integrations-setup-guide .integrations-guide-steps{display:grid;gap:10px;margin:0;padding:0;list-style:none;counter-reset:setup}
 .integrations-setup-guide .integrations-guide-steps>li{padding:8px;border:1px solid var(--id-line-soft);border-radius:var(--id-radius-sm);font-size:var(--id-text-xs)}
+.integrations-setup-guide .integrations-guide-steps>li.is-done{border-color:color-mix(in srgb,var(--id-accent) 35%,var(--id-line-soft))}
+.integrations-setup-guide .integrations-guide-steps>li.is-error{border-color:color-mix(in srgb,var(--id-danger,var(--id-accent)) 55%,var(--id-line-soft))}
+.integrations-setup-guide .integrations-guide-steps>li.is-muted{opacity:.78}
+.integrations-setup-guide .integrations-guide-steps>li>button,.integrations-setup-guide .integrations-guide-steps>li>a{margin-top:6px}
+.integrations-oauth-notice{margin:0 24px 12px;padding:9px 12px;border:1px solid var(--id-line-soft);border-radius:var(--id-radius-sm);background:var(--id-surface-soft,color-mix(in srgb,var(--id-paper) 6%,transparent));font-size:var(--id-text-xs)}
+.integrations-oauth-notice.is-error{border-color:color-mix(in srgb,var(--id-danger,var(--id-accent)) 55%,var(--id-line-soft))}
 .integrations-guide-list{margin:6px 0;padding-inline-start:18px;color:var(--id-muted);font-size:var(--text-2xs)}
 .integrations-guide-badges{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
 .integrations-first-sync-preview{min-height:1.2em;margin-top:6px;font-size:var(--text-2xs);color:var(--id-muted)}

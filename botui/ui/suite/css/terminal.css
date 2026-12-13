@@ -356,6 +356,9 @@
 }
 
 .term-toolbar-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   min-height: 28px;
   padding: 0 var(--id-space-2);
   border: 1px solid var(--id-line);
@@ -366,6 +369,7 @@
   font-size: var(--id-text-xs);
   cursor: pointer;
 }
+.term-toolbar-btn [data-icon] { display: inline-flex; flex: none; }
 .term-toolbar-btn:hover { background: var(--id-hover-bg); border-color: var(--id-accent); }
 .term-toolbar-btn:focus-visible { outline: none; box-shadow: var(--id-focus); }
 .term-toolbar-btn:disabled { opacity: var(--id-disabled-opacity); cursor: default; background: transparent; }
@@ -441,4 +445,12 @@
   #termFindInput { width: 120px; }
   .botcoder-term-tab { max-width: 150px; }
   .botcoder-term-tab-label { overflow: hidden; text-overflow: ellipsis; }
+}
+
+/* Touch alternative to dragging the session bar: every control stays a real
+   button and icon-only controls grow to a comfortable target. */
+@media (pointer: coarse) {
+  .term-toolbar-btn.icon,
+  .botcoder-term-tab-close,
+  .botcoder-term-tab-add { min-width: 36px; min-height: 36px; }
 }

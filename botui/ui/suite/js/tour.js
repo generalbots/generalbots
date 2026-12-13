@@ -5,8 +5,7 @@
 
   var STORAGE_PREFIX = "gb-tour:";
   var DEFAULT_VERSION = 1;
-  /* A walkthrough may read the screen or open a local preview. It may never
-   * send, purchase, change access or publish real content (#3606). */
+  /* Read-only by default: never send, purchase, change access or publish. */
   var SAFE_SAFETY = { "read-only": true, "preview": true };
   var T = (window.__GBTour = window.__GBTour || {});
   var queue = [];
@@ -121,6 +120,8 @@
     }
     if (!target || !document.documentElement.contains(target)) return null;
     if (!root.contains(target)) return null;
+    if (target.hidden === true) return null;
+    if (target.getAttribute && target.getAttribute("hidden") !== null) return null;
     if (target.disabled === true) return null;
     if (target.getAttribute && target.getAttribute("aria-disabled") === "true") return null;
     if (typeof target.getBoundingClientRect === "function") {
@@ -148,7 +149,7 @@
     if (!root) return null;
     for (var i = 0; i < def.steps.length; i += 1) {
       var step = def.steps[i];
-      if (typeof T.stepPermitted === "function" && !T.stepPermitted(step)) continue;
+      if (typeof T.stepPermitted === "function" ? !T.stepPermitted(step) : step.admin === true) continue;
       if (!resolveTarget(step, root)) continue;
       return {
         index: i,

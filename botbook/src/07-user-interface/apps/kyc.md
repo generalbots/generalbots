@@ -34,6 +34,21 @@ Submit and track identity verifications:
 | **Rejected** | Verification failed or documents invalid |
 | **Expired** | Verification window has passed |
 
+### Guided review
+
+The Verifications panel groups the review queue by state and by queue age. Selecting a case opens a review detail beside the queue with a checklist built from the case facts:
+
+- **Identity profile** — whether the legal name and tax id are present.
+- **Document evidence** — one row per document on file, with its state and the requirement to confirm that it belongs to this customer.
+- **Risk signals** — one row per stored reason code behind the risk score.
+- **Decision readiness** — the explicit point at which a decision may be recorded.
+
+Each row shows its state (verified, pending, needs attention, missing, failed or expired) and a short guidance line. A reviewer must confirm every required row before **Approve** is enabled; **Reject** still requires a reason. A closed case is shown read-only.
+
+### Restricted evidence
+
+Evidence is separated from the review card. A reviewer whose role can view evidence sees an opaque reference per document (`restricted://kyc/case/<case>/<n>`) and the document label; the original file stays in the separate documents view. Other authenticated roles see a restriction notice with no document labels, previews or decision controls, and the checklist uses neutral item labels. The decision itself is still appended to the case decision history and the contact timeline.
+
 **Document Types Accepted:**
 
 | Document | Use Case |

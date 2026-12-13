@@ -28,3 +28,18 @@ timeclock-employee-placeholder = УРЛР для работников
 # -----------------------------------------------------------------------------
 timeclock-state-empty-title = Пока нет записей
 timeclock-state-empty-desc = Закрывайся и эта панель показывает твой день, сверхурочные и одобрение.
+
+# #3534 — next punch and reconciled workday timeline
+timeclock-next-punch = Следующая отметка
+timeclock-punch-in = Отметиться на входе
+timeclock-punch-out = Отметиться на выходе
+timeclock-break-start = Начать перерыв
+timeclock-break-end = Завершить перерыв
+timeclock-worked-today = Отработано сегодня
+timeclock-break-today = Перерывы сегодня
+timeclock-day-state = Статус дня
+timeclock-day-open = На смене
+timeclock-day-closed = День завершён
+timeclock-timeline-title = Хронология дня
+timeclock-timeline-empty = Сегодня ещё нет отметок.
+timeclock-select-employee = Выберите сотрудника, чтобы увидеть следующую отметку.

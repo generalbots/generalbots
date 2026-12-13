@@ -175,4 +175,8 @@
 .handoff-timeline-event{border-top:1px dashed var(--id-line);padding-top:8px;margin-top:8px}
 .handoff-timeline-event .handoff-message-body{font-style:italic;color:var(--id-muted)}
 .handoff-chat-host{margin:0 24px 16px}
-@media(max-width:640px){.handoff-chat-host{margin:0 12px 12px}.handoff-conversation-context{gap:4px 10px}}
+.handoff-chat-note{margin:6px 0 0;font-size:var(--text-2xs);color:var(--id-muted)}
+.handoff-chat-suggestions{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.handoff-chat-suggest{font-size:var(--text-2xs)}
+.handoff-modal-footer .btn-primary:disabled{opacity:var(--id-disabled-opacity);cursor:progress}
+@media(max-width:640px){.handoff-chat-host{margin:0 12px 12px}.handoff-conversation-context{gap:4px 10px}.handoff-item{flex-direction:column}.handoff-item-actions{flex-direction:row;flex-wrap:wrap;justify-content:flex-start;align-items:center}}

@@ -303,8 +303,12 @@
             escapeHtml(t("editor-compare", "Compare")) + "</button>" +
             '<span id="editor-change-state" class="editor-change-state" role="status" aria-live="polite"></span>';
         main.insertBefore(barEl, main.firstChild);
-        barEl.querySelector("[data-editor-prev]").addEventListener("click", function () { stepChange(-1); });
-        barEl.querySelector("[data-editor-next]").addEventListener("click", function () { stepChange(1); });
+        barEl.querySelector("[data-editor-prev]").addEventListener("click", function () {
+            if (window.GBEditorChanges.stepChange) window.GBEditorChanges.stepChange(-1);
+        });
+        barEl.querySelector("[data-editor-next]").addEventListener("click", function () {
+            if (window.GBEditorChanges.stepChange) window.GBEditorChanges.stepChange(1);
+        });
         barEl.querySelector("[data-editor-compare]").addEventListener("click", toggleCompare);
 
         compareEl = document.createElement("div");
@@ -395,7 +399,7 @@
         main.insertBefore(panesEl, content);
         buildUi();
         var originalOpen = window.vibeOpenFile;
-        window.vibeOpenFile = function (path) {
+        window.vibeOpenFile = function (path, line) {
             if (!projectId()) {
                 if (typeof originalOpen === "function") return originalOpen.apply(this, arguments);
                 return;
@@ -403,7 +407,7 @@
             tabsEl.hidden = false;
             panesEl.hidden = false;
             content.hidden = true;
-            Promise.resolve(openVibe(path)).catch(function (err) {
+            Promise.resolve(openVibe(path, line)).catch(function (err) {
                 showState(t("editor-file-load-failed", "Could not open {path}.", { path: path }) + " " + (err.message || ""), true);
             });
         };
