@@ -119,18 +119,46 @@ pub async fn get_meeting_token(
     }
 }
 pub async fn send_meeting_invites(
-    State(_state): State<Arc<AppState>>,
+    State(state): State<Arc<AppState>>,
+    Extension(user): Extension<AuthenticatedUser>,
     Json(payload): Json<SendInvitesRequest>,
 ) -> impl IntoResponse {
-    info!("Sending meeting invites for room {}", payload.room_id);
-
-    (
-        StatusCode::OK,
-        Json(serde_json::json!({
-            "status": "invites_sent",
-            "recipients": payload.emails
-        })),
-    )
+    let Ok(room_id) = uuid::Uuid::parse_str(payload.room_id.trim()) else {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": "Invalid room id" })),
+        )
+            .into_response();
+    };
+    let member = match crate::room_handlers::member_for(&state, &user, room_id).await {
+        Ok(member) => member,
+        Err(error) => return error.into_response(),
+    };
+    let request = crate::room_store::CreateInviteRequest {
+        invite_type: Some("link".to_string()),
+        user_id: None,
+        group_id: None,
+        email: None,
+        role: Some("member".to_string()),
+        expires_in_seconds: Some(7 * 24 * 60 * 60),
+        max_uses: Some(100),
+    };
+    match crate::room_store::create_invite(&state.conn, room_id, &request, &member).await {
+        Ok(invite) => {
+            info!("Created meeting invite for room {room_id}");
+            (
+                StatusCode::OK,
+                Json(serde_json::json!({
+                    "status": "invite_created",
+                    "link": format!("/meet?invite={}", invite.token),
+                    "invite": invite,
+                    "recipients": payload.emails,
+                })),
+            )
+                .into_response()
+        }
+        Err(error) => crate::conversation_errors::error_response(&error).into_response(),
+    }
 }
 pub async fn meeting_websocket(
     ws: axum::extract::ws::WebSocketUpgrade,

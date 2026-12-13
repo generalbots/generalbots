@@ -11,6 +11,7 @@
         function init() {
             bindAdvancedSearch();
             bindSearch();
+            bindDirectoryKeyboard();
             loadContacts();
             const params = window.__gbAppParams__ || {};
             if (params.person_id) {
@@ -62,6 +63,7 @@
                 input.addEventListener("input", function () {
                     state.filters.name = (input.value || "").toLowerCase();
                     renderContacts(applyLetter(applyFilters(state.contacts)));
+                    if (state.directory) renderDirectory(state.directory);
                 });
             }
         }
@@ -131,26 +133,93 @@
             }
         }
 
+        function directoryMatches(person, query) {
+            if (!query) return true;
+            var text = [
+                person.first_name, person.last_name, person.firstName,
+                person.lastName, person.email, person.job_title, person.department,
+            ].filter(Boolean).join(" ").toLowerCase();
+            return text.indexOf(query) !== -1;
+        }
+
+        function renderDirectory(people) {
+            var el = document.getElementById("directory-tree");
+            if (!el) return;
+            var query = (document.getElementById("people-search") || {}).value || "";
+            query = query.trim().toLowerCase();
+            var items = people.filter(function (person) {
+                return directoryMatches(person, query);
+            });
+            if (!items.length) {
+                el.innerHTML = '<div class="empty-state"><p>' +
+                    (people.length ? "No people match your search" : "No directory entries") +
+                    "</p></div>";
+                return;
+            }
+            el.innerHTML = items.map(function (p) {
+                var name = ((p.first_name || p.firstName || "") + " " + (p.last_name || p.lastName || "")).trim();
+                var id = p.id || p.contact_id || "";
+                var meta = [p.job_title || p.title || "", p.department || ""].filter(Boolean).join(" • ");
+                return '<div class="directory-item" role="option" tabindex="0" data-person-id="' +
+                    escapeHtml(String(id)) + '">' +
+                    '<div class="directory-name">' + escapeHtml(name) + "</div>" +
+                    '<div class="directory-meta">' + escapeHtml(meta) + "</div>" +
+                    '<button type="button" class="icon-btn small directory-chat" data-person-id="' +
+                    escapeHtml(String(id)) + '" title="Chat">Chat</button>' +
+                    "</div>";
+            }).join("");
+        }
+
         async function loadDirectory() {
             var el = document.getElementById("directory-tree");
             if (!el) return;
+            el.innerHTML = '<div class="empty-state"><p>Loading directory…</p></div>';
             try {
-                var people = await apiGetPeople("");
-                people = Array.isArray(people) ? people : [];
-                if (!people.length) {
-                    el.innerHTML = '<div class="empty-state"><p>No directory entries</p></div>';
-                    return;
-                }
-                el.innerHTML = people.map(function (p) {
-                    var name = ((p.first_name || "") + " " + (p.last_name || "")).trim();
-                    return '<div class="directory-item">' +
-                        '<div class="directory-name">' + escapeHtml(name) + "</div>" +
-                        '<div class="directory-meta">' + escapeHtml(p.job_title || "") + " • " + escapeHtml(p.department || "") + "</div>" +
-                        "</div>";
-                }).join("");
+                var people = await apiGetPeople("/directory?limit=500");
+                people = Array.isArray(people) ? people : (people && (people.items || people.contacts)) || [];
+                if (scope.normalizeContact) people = people.map(scope.normalizeContact);
+                state.directory = people;
+                renderDirectory(people);
             } catch (e) {
                 el.innerHTML = '<div class="empty-state"><p>Unable to load directory</p></div>';
             }
+        }
+
+        function openDirectoryPerson(id) {
+            if (!id) return;
+            if (scope.showContact) scope.showContact(id);
+        }
+
+        function bindDirectoryKeyboard() {
+            var tree = document.getElementById("directory-tree");
+            if (!tree) return;
+            tree.addEventListener("keydown", function (e) {
+                var items = Array.prototype.slice.call(tree.querySelectorAll(".directory-item"));
+                if (!items.length) return;
+                var index = items.indexOf(document.activeElement);
+                if (e.key === "ArrowDown") {
+                    e.preventDefault();
+                    items[Math.min(items.length - 1, index + 1)].focus();
+                } else if (e.key === "ArrowUp") {
+                    e.preventDefault();
+                    items[Math.max(0, index - 1)].focus();
+                } else if (e.key === "Enter" || e.key === " ") {
+                    if (index >= 0) {
+                        e.preventDefault();
+                        openDirectoryPerson(items[index].dataset.personId);
+                    }
+                }
+            });
+            tree.addEventListener("click", function (e) {
+                var chat = e.target.closest(".directory-chat");
+                if (chat) {
+                    e.stopPropagation();
+                    if (scope.startChat) scope.startChat(chat.dataset.personId);
+                    return;
+                }
+                var item = e.target.closest(".directory-item");
+                if (item) openDirectoryPerson(item.dataset.personId);
+            });
         }
 
         async function loadRecent() {
@@ -190,5 +259,6 @@
         Object.assign(window.__peopleScope, {
             init: init, showTab: showTab, filterByLetter: filterByLetter,
             bindAdvancedSearch: bindAdvancedSearch, bindSearch: bindSearch,
+            loadDirectory: loadDirectory, renderDirectory: renderDirectory,
         });
     })();

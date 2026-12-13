@@ -594,6 +594,33 @@ automations-max-runtime-label = Durata massima (secondi)
 # semantic i18n key (#2542)
 automations-save-schedule = Salva programma
 
+# semantic i18n key (#3349)
+ann-repeat = Ripeti
+ann-every-minutes = Ogni N minuti
+ann-hourly = Ogni ora alle :MM
+ann-daily = Ogni giorno alle HH:MM
+ann-weekdays = Ogni giorno feriale alle HH:MM
+ann-weekly = Ogni settimana in un giorno alle HH:MM
+ann-monthly = Ogni mese in un giorno alle HH:MM
+ann-yearly = Ogni anno in un mese e giorno alle HH:MM
+ann-custom = Cron personalizzato (avanzato)
+ann-every-label = Ogni
+ann-minutes-suffix = minuti
+ann-minute-label = Minuto
+ann-time-label = Ora
+ann-weekday-label = Giorno della settimana
+ann-day-label = Giorno
+ann-month-label = Mese
+ann-max-runtime = Durata massima
+ann-next-runs = Prossime 3 esecuzioni
+ann-runtime-5 = 5 minuti
+ann-runtime-15 = 15 minuti
+ann-runtime-30 = 30 minuti
+ann-runtime-60 = 60 minuti
+ann-runtime-custom = Personalizzato…
+ann-chat-jobs = Pianificati dalla chat
+ann-chat-jobs-desc = Attività create dalle conversazioni, con i dettagli in un espansore
+
 # semantic i18n key (#2542)
 memory-edit-in-settings = Modifica in Impostazioni
 

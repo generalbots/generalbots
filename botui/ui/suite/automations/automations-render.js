@@ -142,12 +142,12 @@ function autoLaneHtml(schedule) {
     html += '<span class="auto-enabled-badge' + (schedule.enabled ? "" : " off") + '">' + (schedule.enabled ? "Active" : "Paused") + "</span>";
     html += "</div>";
     html += '<div class="auto-lane-meta">';
-    html += '<span class="auto-lane-cron">' + autoEsc(schedule.cron_expr) + "</span>";
-    html += "<span>" + autoEsc(autoDescribeCron(schedule.cron_expr)) + "</span>";
+    html += "<span>" + autoEsc(autoDescribeCron(schedule.cron_expr) || schedule.cron_expr) + "</span>";
     html += "<span>" + autoEsc(schedule.timezone || "UTC") + "</span>";
     if (schedule.next_run_at) html += "<span>next: " + autoEsc(autoFmtWhen(schedule.next_run_at)) + "</span>";
     if (channels.length) html += "<span>via " + autoEsc(channels.join(", ")) + "</span>";
     html += "</div>";
+    html += '<details class="auto-lane-advanced"><summary>Advanced</summary><span class="auto-lane-cron">' + autoEsc(schedule.cron_expr) + "</span></details>";
     html += '<div class="auto-lane-actions">';
     html += '<button type="button" class="auto-btn small" data-auto-run-now="' + autoEsc(schedule.id) + '">Run now</button>';
     html += '<button type="button" class="auto-btn small ghost" data-auto-toggle-enable="' + autoEsc(schedule.id) + '">' + (schedule.enabled ? "Pause" : "Resume") + "</button>";

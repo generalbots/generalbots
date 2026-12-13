@@ -298,6 +298,35 @@
             display: none;
         }
     }
+    .workspace-sidebar .page-title {
+        font-size: 0.9rem;
+        font-weight: 500;
+    }
+
+    .workspace-sidebar .page-title.active {
+        color: var(--id-accent-text, var(--text-primary));
+        font-weight: 600;
+    }
+
+    .page-save-status {
+        margin-left: 8px;
+        font-size: 0.75rem;
+        color: var(--text-muted);
+    }
+
+    #favorite-page-btn[data-favorite="true"] {
+        color: var(--id-accent-text, var(--text-primary));
+    }
+
+    .workspace-modal-card {
+        background: var(--bg-primary);
+        border: 1px solid var(--border-color);
+        border-radius: var(--id-radius-panel, 8px);
+        padding: 16px;
+        min-width: 320px;
+        max-width: 520px;
+    }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

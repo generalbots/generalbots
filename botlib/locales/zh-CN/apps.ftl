@@ -594,6 +594,33 @@ automations-max-runtime-label = 最长运行时间（秒）
 # semantic i18n key (#2542)
 automations-save-schedule = 保存计划
 
+# semantic i18n key (#3349)
+ann-repeat = 重复
+ann-every-minutes = 每 N 分钟
+ann-hourly = 每小时 :MM
+ann-daily = 每天 HH:MM
+ann-weekdays = 每个工作日 HH:MM
+ann-weekly = 每周指定星期 HH:MM
+ann-monthly = 每月指定日期 HH:MM
+ann-yearly = 每年指定月日 HH:MM
+ann-custom = 自定义 cron（高级）
+ann-every-label = 每
+ann-minutes-suffix = 分钟
+ann-minute-label = 分钟
+ann-time-label = 时间
+ann-weekday-label = 星期
+ann-day-label = 日
+ann-month-label = 月
+ann-max-runtime = 最长运行时间
+ann-next-runs = 接下来 3 次运行
+ann-runtime-5 = 5 分钟
+ann-runtime-15 = 15 分钟
+ann-runtime-30 = 30 分钟
+ann-runtime-60 = 60 分钟
+ann-runtime-custom = 自定义…
+ann-chat-jobs = 从聊天安排
+ann-chat-jobs-desc = 由对话创建的任务，详细信息可展开查看
+
 # semantic i18n key (#2542)
 memory-edit-in-settings = 在设置中编辑
 

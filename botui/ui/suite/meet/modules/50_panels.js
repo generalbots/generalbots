@@ -38,6 +38,49 @@
         }
     };
 
+    window.prepareInviteModal = function() {
+        var input = document.getElementById('meeting-link');
+        var room = document.getElementById('room-id-input');
+        var roomId = room ? room.value : '';
+        if (input && roomId) {
+            input.value = location.origin + '/meet?room=' + encodeURIComponent(roomId);
+        }
+    };
+
+    window.sendMeetingInvite = function() {
+        var room = document.getElementById('room-id-input');
+        var roomId = room ? room.value : '';
+        if (!roomId) {
+            if (window.showNotification) window.showNotification('Join a room first');
+            return;
+        }
+        var request = (window.GBSession && typeof window.GBSession.fetch === 'function')
+            ? window.GBSession.fetch('/api/meet/invite', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ room_id: roomId, emails: [] })
+            })
+            : fetch('/api/meet/invite', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ room_id: roomId, emails: [] })
+            });
+        request.then(function(r) {
+            return r.json().catch(function() { return {}; }).then(function(data) {
+                if (!r.ok) throw new Error(data.error || ('Invite failed (' + r.status + ')'));
+                return data;
+            });
+        }).then(function(data) {
+            var input = document.getElementById('meeting-link');
+            if (input && data.link) input.value = location.origin + data.link;
+            window.hideModal('invite-modal');
+            if (window.showNotification) window.showNotification('Invite created');
+        }).catch(function(err) {
+            if (window.showNotification) window.showNotification(err.message || 'Invite failed');
+        });
+    };
+
     window.testVideo = async function() {
         try {
             var stream = await navigator.mediaDevices.getUserMedia({ video: true });

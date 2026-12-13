@@ -145,6 +145,154 @@ function autoDescribeCron(expr) {
     return "Runs " + timeText + (dows.length < 7 ? " on " + dowNames : "");
 }
 
+function autoTwo(n) { return String(n).padStart(2, "0"); }
+
+function autoPresetForCron(expr) {
+    const f = String(expr || "").trim().split(/\s+/);
+    if (f.length !== 5) return { preset: "custom" };
+    const [mi, h, dom, mon, dow] = f;
+    const num = (value) => /^\d+$/.test(value);
+    const step = mi.match(/^\*\/(\d+)$/);
+    if (step && h === "*" && dom === "*" && mon === "*" && dow === "*") {
+        return { preset: "minutes", every: parseInt(step[1], 10) };
+    }
+    if (num(mi) && h === "*" && dom === "*" && mon === "*" && dow === "*") {
+        return { preset: "hourly", minute: parseInt(mi, 10) };
+    }
+    if (num(mi) && num(h)) {
+        const time = autoTwo(parseInt(h, 10)) + ":" + autoTwo(parseInt(mi, 10));
+        if (dom === "*" && mon === "*" && dow === "*") return { preset: "daily", time };
+        if (dom === "*" && mon === "*" && dow === "1-5") return { preset: "weekdays", time };
+        if (dom === "*" && mon === "*" && num(dow)) {
+            return { preset: "weekly", time, weekday: parseInt(dow, 10) };
+        }
+        if (num(dom) && mon === "*" && dow === "*") {
+            return { preset: "monthly", time, monthday: parseInt(dom, 10) };
+        }
+        if (num(dom) && num(mon) && dow === "*") {
+            return { preset: "yearly", time, monthday: parseInt(dom, 10), month: parseInt(mon, 10) };
+        }
+    }
+    return { preset: "custom" };
+}
+
+function autoTimeParts() {
+    const value = document.getElementById("auto-f-time").value || "09:00";
+    const [h, m] = value.split(":");
+    return [parseInt(m || "0", 10), parseInt(h || "0", 10)];
+}
+
+function autoBuildCron() {
+    const preset = document.getElementById("auto-f-preset").value;
+    if (preset === "custom") {
+        return document.getElementById("auto-f-cron").value.trim();
+    }
+    const [minute, hour] = autoTimeParts();
+    switch (preset) {
+        case "minutes": {
+            const every = parseInt(document.getElementById("auto-f-every").value, 10);
+            return every >= 1 && every <= 59 ? "*/" + every + " * * * *" : "";
+        }
+        case "hourly": {
+            const m = parseInt(document.getElementById("auto-f-minute").value, 10);
+            return m >= 0 && m <= 59 ? m + " * * * *" : "";
+        }
+        case "daily":
+            return minute + " " + hour + " * * *";
+        case "weekdays":
+            return minute + " " + hour + " * * 1-5";
+        case "weekly": {
+            const weekday = document.getElementById("auto-f-weekday").value;
+            return minute + " " + hour + " * * " + weekday;
+        }
+        case "monthly": {
+            const day = parseInt(document.getElementById("auto-f-monthday").value, 10);
+            return day >= 1 && day <= 31 ? minute + " " + hour + " " + day + " * *" : "";
+        }
+        case "yearly": {
+            const day = parseInt(document.getElementById("auto-f-monthday").value, 10);
+            const month = document.getElementById("auto-f-month").value;
+            return day >= 1 && day <= 31 ? minute + " " + hour + " " + day + " " + month + " *" : "";
+        }
+        default:
+            return "";
+    }
+}
+
+function autoValidationMessage(preset, cron) {
+    if (!cron) {
+        if (preset === "minutes") return "Every N minutes needs a value between 1 and 59.";
+        if (preset === "monthly" || preset === "yearly") return "Day must be between 1 and 31.";
+        return "Choose a repeat option.";
+    }
+    if (!autoCronValues(cron)) {
+        if (preset === "custom") {
+            const fields = cron.trim().split(/\s+/);
+            if (fields.length !== 5) return "A cron expression needs exactly 5 fields.";
+            return "A cron field is out of range or incomplete.";
+        }
+        return "The schedule is invalid.";
+    }
+    return "";
+}
+
+function autoSyncCron() {
+    const preset = document.getElementById("auto-f-preset").value;
+    document.querySelectorAll("#auto-preset-fields [data-preset]").forEach(function (field) {
+        field.classList.toggle("hidden", !field.dataset.preset.split(" ").includes(preset));
+    });
+    document.getElementById("auto-cron-field").classList.toggle("hidden", preset !== "custom");
+    const cron = autoBuildCron();
+    document.getElementById("auto-f-cron").value = cron;
+    updateCronPreview();
+}
+
+let autoPreviewTimer = null;
+let autoPreviewSeq = 0;
+
+function updateCronPreview() {
+    const preset = document.getElementById("auto-f-preset").value;
+    const cron = autoBuildCron();
+    const preview = document.getElementById("auto-cron-preview");
+    const error = document.getElementById("auto-cron-error");
+    const next = document.getElementById("auto-next-runs");
+    const message = autoValidationMessage(preset, cron);
+    if (message) {
+        preview.textContent = "";
+        error.textContent = message;
+        if (next) next.innerHTML = "";
+        return;
+    }
+    error.textContent = "";
+    preview.textContent = autoDescribeCron(cron);
+    clearTimeout(autoPreviewTimer);
+    const seq = ++autoPreviewSeq;
+    autoPreviewTimer = setTimeout(function () {
+        const timezone = document.getElementById("auto-f-tz").value || "UTC";
+        autoApi("/api/automations/preview", {
+            method: "POST",
+            body: JSON.stringify({ cron_expr: cron, count: 3 }),
+        }).then(function (data) {
+            if (seq !== autoPreviewSeq || !next) return;
+            next.innerHTML = "";
+            (data.next_runs || []).forEach(function (iso) {
+                const item = document.createElement("li");
+                try {
+                    item.textContent = new Intl.DateTimeFormat(undefined, {
+                        dateStyle: "medium", timeStyle: "short", timeZone: timezone,
+                    }).format(new Date(iso));
+                } catch (e) {
+                    item.textContent = iso;
+                }
+                next.appendChild(item);
+            });
+        }).catch(function (err) {
+            if (seq !== autoPreviewSeq || !error) return;
+            error.textContent = err.message || "Could not preview the schedule.";
+        });
+    }, 250);
+}
+
 function autoFillTimezones() {
     const select = document.getElementById("auto-f-tz");
     if (!select || select.options.length) return;
@@ -164,16 +312,37 @@ function openScheduleModal(scheduleId) {
     if (!modal || !form) return;
     form.reset();
     document.getElementById("auto-cron-preview").textContent = "";
+    document.getElementById("auto-cron-error").textContent = "";
+    document.getElementById("auto-next-runs").innerHTML = "";
     const schedule = scheduleId ? AutoState.schedules.find(s => s.id === scheduleId) : null;
+    const presetSelect = document.getElementById("auto-f-preset");
     if (schedule) {
         document.getElementById("auto-modal-title").textContent = "Edit Schedule";
         document.getElementById("auto-f-title").value = schedule.title || "";
         document.getElementById("auto-f-goal").value = schedule.goal || "";
-        document.getElementById("auto-f-cron").value = schedule.cron_expr || "";
-        updateCronPreview();
+        const parsed = autoPresetForCron(schedule.cron_expr);
+        presetSelect.value = parsed.preset;
+        if (parsed.preset === "custom") {
+            document.getElementById("auto-f-cron").value = schedule.cron_expr || "";
+        }
+        if (parsed.every) document.getElementById("auto-f-every").value = parsed.every;
+        if (parsed.minute != null) document.getElementById("auto-f-minute").value = parsed.minute;
+        if (parsed.time) document.getElementById("auto-f-time").value = parsed.time;
+        if (parsed.weekday != null) document.getElementById("auto-f-weekday").value = parsed.weekday;
+        if (parsed.monthday != null) document.getElementById("auto-f-monthday").value = parsed.monthday;
+        if (parsed.month != null) document.getElementById("auto-f-month").value = parsed.month;
         const tz = document.getElementById("auto-f-tz");
         if ([...tz.options].some(o => o.value === schedule.timezone)) tz.value = schedule.timezone;
-        document.getElementById("auto-f-runtime").value = schedule.max_runtime_secs || 900;
+        const runtime = String(schedule.max_runtime_secs || 900);
+        const runtimeSelect = document.getElementById("auto-f-runtime-preset");
+        if ([...runtimeSelect.options].some(o => o.value === runtime)) {
+            runtimeSelect.value = runtime;
+            document.getElementById("auto-f-runtime").classList.add("hidden");
+        } else {
+            runtimeSelect.value = "custom";
+            document.getElementById("auto-f-runtime").value = runtime;
+            document.getElementById("auto-f-runtime").classList.remove("hidden");
+        }
         const delivery = schedule.delivery || {};
         document.getElementById("auto-f-email").checked = delivery.email !== false;
         document.getElementById("auto-f-sms").checked = !!delivery.sms;
@@ -181,9 +350,11 @@ function openScheduleModal(scheduleId) {
     } else {
         document.getElementById("auto-modal-title").textContent = "New Schedule";
         document.getElementById("auto-delete").classList.add("hidden");
+        presetSelect.value = "daily";
         const localTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
         document.getElementById("auto-f-tz").value = AUTO_TIMEZONES.includes(localTz) ? localTz : "UTC";
     }
+    autoSyncCron();
     modal.classList.add("open");
     document.getElementById("auto-f-title").focus();
 }
@@ -194,31 +365,32 @@ function closeScheduleModal() {
     AutoState.editingId = null;
 }
 
-function updateCronPreview() {
-    const input = document.getElementById("auto-f-cron");
-    const preview = document.getElementById("auto-cron-preview");
-    if (!input || !preview) return;
-    const description = autoDescribeCron(input.value);
-    preview.textContent = description || "Invalid or incomplete cron expression.";
-    preview.classList.toggle("invalid", !description);
-}
+
 
 async function saveSchedule(event) {
     event.preventDefault();
+    const preset = document.getElementById("auto-f-preset").value;
+    const cron = autoBuildCron();
+    const runtimeSelect = document.getElementById("auto-f-runtime-preset").value;
+    const runtime = runtimeSelect === "custom"
+        ? parseInt(document.getElementById("auto-f-runtime").value, 10)
+        : parseInt(runtimeSelect, 10);
     const payload = {
         title: document.getElementById("auto-f-title").value.trim(),
         goal: document.getElementById("auto-f-goal").value.trim(),
-        cron_expr: document.getElementById("auto-f-cron").value.trim(),
+        cron_expr: cron,
         timezone: document.getElementById("auto-f-tz").value || "UTC",
-        max_runtime_secs: parseInt(document.getElementById("auto-f-runtime").value, 10) || 900,
+        max_runtime_secs: runtime || 900,
         delivery: {
             email: document.getElementById("auto-f-email").checked,
             sms: document.getElementById("auto-f-sms").checked
         },
         enabled: true
     };
-    if (!payload.title || !payload.goal || !autoCronValues(payload.cron_expr)) {
-        autoSetState("Title, goal and a valid cron expression are required.", true);
+    const message = autoValidationMessage(preset, cron);
+    document.getElementById("auto-cron-error").textContent = message;
+    if (!payload.title || !payload.goal || message) {
+        autoSetState("Fix the highlighted fields before saving.", true);
         return;
     }
     const saveBtn = document.getElementById("auto-save");
@@ -235,6 +407,7 @@ async function saveSchedule(event) {
         closeScheduleModal();
         await loadSchedulesAndRender();
     } catch (err) {
+        document.getElementById("auto-cron-error").textContent = err.message || "Save failed";
         autoSetState("Save failed: " + err.message, true);
     } finally {
         saveBtn.disabled = false;
@@ -252,4 +425,64 @@ async function deleteSelectedSchedule() {
     } catch (err) {
         autoSetState("Delete failed: " + err.message, true);
     }
+}
+
+
+function autoFillCalendarNames() {
+    const weekday = document.getElementById("auto-f-weekday");
+    const month = document.getElementById("auto-f-month");
+    const locale = document.documentElement.lang || undefined;
+    if (weekday && !weekday.options.length) {
+        for (let i = 0; i < 7; i++) {
+            const date = new Date(Date.UTC(2024, 0, 1 + i));
+            const option = document.createElement("option");
+            option.value = String(i === 6 ? 0 : i + 1);
+            option.textContent = date.toLocaleDateString(locale, { weekday: "long", timeZone: "UTC" });
+            weekday.appendChild(option);
+        }
+    }
+    if (month && !month.options.length) {
+        for (let i = 0; i < 12; i++) {
+            const date = new Date(Date.UTC(2024, i, 1));
+            const option = document.createElement("option");
+            option.value = String(i + 1);
+            option.textContent = date.toLocaleDateString(locale, { month: "long", timeZone: "UTC" });
+            month.appendChild(option);
+        }
+    }
+}
+
+function autoWirePresetControls() {
+    autoFillCalendarNames();
+    const preset = document.getElementById("auto-f-preset");
+    if (!preset) return;
+    preset.addEventListener("change", autoSyncCron);
+    document.querySelectorAll("#auto-preset-fields input, #auto-preset-fields select").forEach(function (field) {
+        field.addEventListener("input", function () {
+            if (preset.value !== "custom") autoSyncCron();
+        });
+        field.addEventListener("change", function () {
+            if (preset.value !== "custom") autoSyncCron();
+        });
+    });
+    const cron = document.getElementById("auto-f-cron");
+    if (cron) {
+        cron.addEventListener("input", function () {
+            if (preset.value === "custom") updateCronPreview();
+        });
+    }
+    const tz = document.getElementById("auto-f-tz");
+    if (tz) tz.addEventListener("change", updateCronPreview);
+    const runtime = document.getElementById("auto-f-runtime-preset");
+    if (runtime) {
+        runtime.addEventListener("change", function () {
+            document.getElementById("auto-f-runtime").classList.toggle("hidden", runtime.value !== "custom");
+        });
+    }
+}
+
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", autoWirePresetControls);
+} else {
+    autoWirePresetControls();
 }

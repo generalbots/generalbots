@@ -16,11 +16,20 @@ const BRANCH_A: &str = "55555555-5555-5555-5555-555555555555";
 const BRANCH_B: &str = "66666666-6666-6666-6666-666666666666";
 
 fn caller(owner: Uuid, org: Option<Uuid>, branch: Option<Uuid>, is_admin: bool) -> CallerIdentity {
-    CallerIdentity { owner, org, branch, is_admin }
+    CallerIdentity {
+        owner,
+        org,
+        branch,
+        is_admin,
+    }
 }
 
 fn target(owner: Uuid, org: Option<Uuid>, branch: Option<Uuid>) -> OwnedResource {
-    OwnedResource { owner_user_id: owner, org_id: org, branch_id: branch }
+    OwnedResource {
+        owner_user_id: owner,
+        org_id: org,
+        branch_id: branch,
+    }
 }
 
 /// Two-tenant SSE guard: a tenant A run is streamable only to tenant A;
@@ -55,10 +64,7 @@ fn null_org_update_denied_without_platform_admin() {
         &caller(u(OWNER_B), Some(u(ORG_B)), Some(u(BRANCH_B)), false),
         &resource
     ));
-    assert!(is_owned(
-        &caller(u(OWNER_A), None, None, true),
-        &resource
-    ));
+    assert!(is_owned(&caller(u(OWNER_A), None, None, true), &resource));
 }
 
 #[test]
@@ -70,8 +76,14 @@ fn missing_org_claim_never_owns_a_tenant_row() {
 #[test]
 fn nil_or_foreign_owner_is_denied() {
     let resource = target(u(OWNER_A), Some(u(ORG_A)), None);
-    assert!(!is_owned(&caller(Uuid::nil(), Some(u(ORG_A)), None, false), &resource));
-    assert!(!is_owned(&caller(u(OWNER_B), Some(u(ORG_A)), None, false), &resource));
+    assert!(!is_owned(
+        &caller(Uuid::nil(), Some(u(ORG_A)), None, false),
+        &resource
+    ));
+    assert!(!is_owned(
+        &caller(u(OWNER_B), Some(u(ORG_A)), None, false),
+        &resource
+    ));
     assert!(!is_owned(
         &caller(u(OWNER_A), Some(u(ORG_A)), None, false),
         &target(Uuid::nil(), Some(u(ORG_A)), None)

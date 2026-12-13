@@ -86,25 +86,89 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
                 sourcesPanel.classList.add("hidden");
             });
 
-        document.addEventListener("click", function (e) {
-            if (e.target.classList.contains("citation")) {
-                const sourceNum = e.target.textContent;
-                sourcesPanel.classList.remove("hidden");
-
-                const sourceCard = sourcesPanel.querySelector(
-                    `[data-source="${sourceNum}"]`,
-                );
-                if (sourceCard) {
-                    sourceCard.scrollIntoView({
-                        behavior: "smooth",
-                        block: "center",
-                    });
-                    sourceCard.classList.add("highlight");
-                    setTimeout(
-                        () => sourceCard.classList.remove("highlight"),
-                        2000,
-                    );
+        const exportButton = document.getElementById("export-citations");
+        if (exportButton) {
+            exportButton.addEventListener("click", function () {
+                const query = searchInput.value.trim();
+                if (!query) {
+                    if (window.showNotification) {
+                        window.showNotification("Run a search first");
+                    }
+                    return;
                 }
+                fetch(
+                    `/api/ui/research/export/citations?format=json&q=${encodeURIComponent(query)}`,
+                    { credentials: "same-origin" },
+                )
+                    .then((response) => {
+                        if (!response.ok) throw new Error("Export failed");
+                        return response.json();
+                    })
+                    .then((data) => {
+                        return navigator.clipboard
+                            .writeText(data.bibtex || "")
+                            .then(() => {
+                                if (window.showNotification) {
+                                    window.showNotification(
+                                        `BibTeX for ${data.count || 0} results copied`,
+                                    );
+                                }
+                            });
+                    })
+                    .catch(() => {
+                        if (window.showNotification) {
+                            window.showNotification("Export failed");
+                        }
+                    });
+            });
+        }
+
+        function revealSource(item) {
+            if (!item || !sourcesPanel) return;
+            sourcesPanel.classList.remove("hidden");
+            item.scrollIntoView({ behavior: "smooth", block: "center" });
+            item.classList.add("highlight");
+            setTimeout(() => item.classList.remove("highlight"), 2000);
+        }
+
+        document.addEventListener("click", function (e) {
+            const citation = e.target.closest(".citation");
+            if (citation) {
+                const sourceNum = citation.textContent.replace(/[^0-9]/g, "");
+                revealSource(
+                    sourcesPanel.querySelector(`[data-source="${sourceNum}"]`),
+                );
+                return;
+            }
+
+            const citeBtn = e.target.closest(".btn-cite");
+            if (citeBtn) {
+                const result = citeBtn.closest(".result-item");
+                const id = result ? result.dataset.id : "";
+                revealSource(
+                    sourcesPanel.querySelector(
+                        `.source-detail-card[data-id="${id}"]`,
+                    ),
+                );
+                return;
+            }
+
+            const openBtn = e.target.closest(".btn-open-source");
+            if (openBtn) {
+                const card = openBtn.closest(".source-detail-card");
+                if (card) card.classList.toggle("is-open");
+                return;
+            }
+
+            const category = e.target.closest(".source-category");
+            if (category) {
+                const value = category.dataset.category || "all";
+                htmx.ajax(
+                    "GET",
+                    `/api/ui/research/sources?category=${encodeURIComponent(value)}`,
+                    { target: "#sources-list" },
+                );
+                if (sourcesPanel) sourcesPanel.classList.remove("hidden");
             }
         });
 
@@ -159,18 +223,9 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
             }
         });
 
-        document.querySelectorAll(".source-category").forEach((cat) => {
-            cat.addEventListener("click", function () {
-                const category = this.dataset.category;
-                htmx.ajax("GET", `/api/ui/research/sources?category=${category}`, {
-                    target: "#sources-list",
-                });
-                sourcesPanel.classList.remove("hidden");
-            });
-        });
-
         htmx.on("#main-results", "htmx:afterSwap", function () {
             suggestionsPanel.classList.add("hidden");
+            if (sourcesPanel) sourcesPanel.classList.remove("hidden");
 
             useResultTemplate();
 

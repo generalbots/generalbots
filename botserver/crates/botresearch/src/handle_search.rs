@@ -112,11 +112,21 @@ pub async fn handle_search<S: ResearchState>(
             html.push_str("<div class=\"ai-answer\" id=\"answer-content\">");
             html.push_str(&html_escape(&answer).replace('\n', "<br>"));
             html.push_str("</div>");
+            if !results.is_empty() {
+                html.push_str("<div class=\"answer-citations\" aria-label=\"Sources\">");
+                for index in 1..=results.len().min(9) {
+                    html.push_str(&format!(
+                        "<button type=\"button\" class=\"citation\" data-source=\"{index}\">[{index}]</button>"
+                    ));
+                }
+                html.push_str("</div>");
+            }
             html.push_str("<div class=\"results-list\">");
             for doc in &results {
                 html.push_str(&format_search_result(doc));
             }
             html.push_str("</div></div>");
+            html.push_str(&sources_oob(&results));
             return Html(html);
         }
     }
@@ -145,9 +155,72 @@ pub async fn handle_search<S: ResearchState>(
 
     html.push_str("</div>");
     html.push_str("</div>");
+    html.push_str(&sources_oob(&results));
 
     Html(html)
 }
+
+/// Out-of-band update for the Sources pane so a search fills it without a
+/// second request (#3350). The panel markup lives in `research.html`; htmx
+/// applies this fragment after swapping `#main-results`.
+fn sources_oob(results: &[KbDocumentRow]) -> String {
+    let mut html = String::from(r#"<div id="sources-list" hx-swap-oob="innerHTML">"#);
+    if results.is_empty() {
+        html.push_str(r#"<div class="sources-empty">No sources</div>"#);
+    } else {
+        for (index, doc) in results.iter().enumerate() {
+            html.push_str(&format_source_item(doc, index + 1));
+        }
+    }
+    html.push_str("</div>");
+    html
+}
+
+pub(super) fn format_source_item(doc: &KbDocumentRow, index: usize) -> String {
+    let title = doc.file_path.rsplit('/').next().unwrap_or(&doc.file_path);
+    let snippet = doc
+        .metadata
+        .as_ref()
+        .and_then(|m| m.get("summary").and_then(|s| s.as_str()))
+        .unwrap_or("Knowledge base document");
+    let url = doc
+        .metadata
+        .as_ref()
+        .and_then(|m| {
+            ["url", "source_url", "href"]
+                .iter()
+                .find_map(|key| m.get(*key).and_then(|v| v.as_str()))
+        })
+        .unwrap_or_default();
+    let document = doc
+        .metadata
+        .as_ref()
+        .and_then(|m| serde_json::to_string_pretty(m).ok())
+        .unwrap_or_default();
+
+    let open_action = if url.is_empty() {
+        format!(
+            r#"<button type="button" class="source-action-btn btn-open-source" data-id="{}">Open</button>"#,
+            html_escape(&doc.id)
+        )
+    } else {
+        format!(
+            r#"<a class="source-action-btn" href="{}" target="_blank" rel="noopener noreferrer" data-id="{}">Open</a>"#,
+            html_escape(url),
+            html_escape(&doc.id)
+        )
+    };
+
+    format!(
+        r#"<div class="source-detail-card" data-source="{index}" data-id="{id}"><div class="source-detail-header"><span class="source-detail-number">{index}</span><div><div class="source-detail-title">{title}</div><span class="source-detail-url">{collection}</span></div></div><p class="source-detail-snippet">{snippet}</p>{open_action}<pre class="source-document">{document}</pre></div>"#,
+        id = html_escape(&doc.id),
+        title = html_escape(title),
+        collection = html_escape(&doc.collection_name),
+        snippet = html_escape(snippet),
+        document = html_escape(&document),
+    )
+}
+
 pub(super) fn format_search_result(doc: &KbDocumentRow) -> String {
     let title = doc.file_path.rsplit('/').next().unwrap_or(&doc.file_path);
     let snippet = doc
@@ -186,7 +259,8 @@ pub async fn handle_recent_searches<S: ResearchState>(
     headers: axum::http::HeaderMap,
 ) -> impl IntoResponse {
     let conn = state.db_pool().clone();
-    let branch_id = botsecurity_core::tenant::branch_from_claims(&headers).unwrap_or_else(uuid::Uuid::nil);
+    let branch_id =
+        botsecurity_core::tenant::branch_from_claims(&headers).unwrap_or_else(uuid::Uuid::nil);
 
     let recent_searches: Vec<String> = tokio::task::spawn_blocking(move || {
         let mut db_conn = match conn.get() {
@@ -243,7 +317,8 @@ pub async fn handle_trending_tags<S: ResearchState>(
     headers: axum::http::HeaderMap,
 ) -> impl IntoResponse {
     let conn = state.db_pool().clone();
-    let branch_id = botsecurity_core::tenant::branch_from_claims(&headers).unwrap_or_else(uuid::Uuid::nil);
+    let branch_id =
+        botsecurity_core::tenant::branch_from_claims(&headers).unwrap_or_else(uuid::Uuid::nil);
 
     let tags: Vec<(String, i64)> = tokio::task::spawn_blocking(move || {
         let mut db_conn = match conn.get() {

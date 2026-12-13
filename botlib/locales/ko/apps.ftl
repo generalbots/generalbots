@@ -594,6 +594,33 @@ automations-max-runtime-label = 최대 실행 시간(초)
 # semantic i18n key (#2542)
 automations-save-schedule = 일정 저장
 
+# semantic i18n key (#3349)
+ann-repeat = 반복
+ann-every-minutes = N분마다
+ann-hourly = 매시간 :MM
+ann-daily = 매일 HH:MM
+ann-weekdays = 평일 HH:MM
+ann-weekly = 매주 지정 요일 HH:MM
+ann-monthly = 매월 지정 일 HH:MM
+ann-yearly = 매년 지정 월/일 HH:MM
+ann-custom = 사용자 지정 cron(고급)
+ann-every-label = 간격
+ann-minutes-suffix = 분
+ann-minute-label = 분
+ann-time-label = 시간
+ann-weekday-label = 요일
+ann-day-label = 일
+ann-month-label = 월
+ann-max-runtime = 최대 실행 시간
+ann-next-runs = 다음 3회 실행
+ann-runtime-5 = 5분
+ann-runtime-15 = 15분
+ann-runtime-30 = 30분
+ann-runtime-60 = 60분
+ann-runtime-custom = 사용자 지정…
+ann-chat-jobs = 채팅에서 예약됨
+ann-chat-jobs-desc = 대화에서 만든 작업이며 세부 정보는 펼쳐서 확인합니다
+
 # semantic i18n key (#2542)
 memory-edit-in-settings = 설정에서 편집
 

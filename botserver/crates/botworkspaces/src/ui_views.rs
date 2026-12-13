@@ -7,7 +7,6 @@ pub async fn workspace_count(State(state): State<Arc<WorkspacesState>>) -> Html<
 
     let branch_id = ui_get_bot_context(&state);
 
-
     let count: i64 = aiworkspaces::table
         .filter(aiworkspaces::branch_id.eq(branch_id))
         .count()
@@ -22,7 +21,11 @@ pub async fn workspace_detail(
     Path(workspace_id): Path<Uuid>,
 ) -> Html<String> {
     let Ok(mut conn) = state.pool.get() else {
-        return Html(render_empty_state("⚠️", "Database Error", "Could not connect to database"));
+        return Html(render_empty_state(
+            "⚠️",
+            "Database Error",
+            "Could not connect to database",
+        ));
     };
 
     let workspace: DbWorkspace = match aiworkspaces::table
@@ -53,7 +56,11 @@ pub async fn workspace_detail(
         .as_deref()
         .map(html_escape)
         .unwrap_or_else(|| "No description".to_string());
-    let icon = workspace.icon_value.as_deref().map(html_escape).unwrap_or_else(|| "📁".to_string());
+    let icon = workspace
+        .icon_value
+        .as_deref()
+        .map(html_escape)
+        .unwrap_or_else(|| "📁".to_string());
     let created = workspace.created_at.format("%Y-%m-%d %H:%M").to_string();
     let updated = workspace.updated_at.format("%Y-%m-%d %H:%M").to_string();
 
@@ -101,10 +108,14 @@ pub async fn ui_workspace_pages(
     Query(query): Query<UiPageListQuery>,
 ) -> Html<String> {
     let Ok(mut conn) = state.pool.get() else {
-        return Html(render_empty_state("⚠️", "Database Error", "Could not connect to database"));
+        return Html(render_empty_state(
+            "⚠️",
+            "Database Error",
+            "Could not connect to database",
+        ));
     };
 
-    let pages: Vec<DbWorkspacePage> = match query.parent_id {
+    let mut pages: Vec<DbWorkspacePage> = match query.parent_id {
         Some(parent_id) => aiworkspace_pages::table
             .filter(aiworkspace_pages::workspace_id.eq(workspace_id))
             .filter(aiworkspace_pages::parent_id.eq(parent_id))
@@ -119,12 +130,31 @@ pub async fn ui_workspace_pages(
             .unwrap_or_else(|_| Vec::new()),
     };
 
+    let filter = query.filter.as_deref().unwrap_or_default();
+    if query.parent_id.is_none() && filter == "favorites" {
+        pages
+            .retain(|page| page.properties.get("favorite").and_then(|v| v.as_bool()) == Some(true));
+    } else if query.parent_id.is_none() && filter == "recent" {
+        pages.retain(|page| page.properties.get("recent_at").is_some());
+        pages.sort_by(|a, b| {
+            let key = |page: &DbWorkspacePage| {
+                page.properties
+                    .get("recent_at")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or_default()
+                    .to_string()
+            };
+            key(b).cmp(&key(a))
+        });
+    }
+
     if pages.is_empty() && query.parent_id.is_none() {
-        return Html(render_empty_state(
-            "📄",
-            "No Pages",
-            "Create your first page to get started",
-        ));
+        let (title, description) = match filter {
+            "favorites" => ("No Favorites", "Star a page to keep it here."),
+            "recent" => ("Nothing Opened Yet", "Pages you open show up here."),
+            _ => ("No Pages", "Create your first page to get started"),
+        };
+        return Html(render_empty_state("📄", title, description));
     }
 
     let mut items = String::new();
@@ -158,7 +188,11 @@ pub async fn ui_workspace_members(
     Path(workspace_id): Path<Uuid>,
 ) -> Html<String> {
     let Ok(mut conn) = state.pool.get() else {
-        return Html(render_empty_state("⚠️", "Database Error", "Could not connect to database"));
+        return Html(render_empty_state(
+            "⚠️",
+            "Database Error",
+            "Could not connect to database",
+        ));
     };
 
     let members: Vec<DbWorkspaceMember> = aiworkspace_members::table
@@ -227,7 +261,11 @@ pub async fn page_detail(
     Path(page_id): Path<Uuid>,
 ) -> Html<String> {
     let Ok(mut conn) = state.pool.get() else {
-        return Html(render_empty_state("⚠️", "Database Error", "Could not connect to database"));
+        return Html(render_empty_state(
+            "⚠️",
+            "Database Error",
+            "Could not connect to database",
+        ));
     };
 
     let page: DbWorkspacePage = match aiworkspace_pages::table
@@ -241,7 +279,11 @@ pub async fn page_detail(
     };
 
     let title = html_escape(&page.title);
-    let icon = page.icon_value.as_deref().map(html_escape).unwrap_or_else(|| "📄".to_string());
+    let icon = page
+        .icon_value
+        .as_deref()
+        .map(html_escape)
+        .unwrap_or_else(|| "📄".to_string());
     let created = page.created_at.format("%Y-%m-%d %H:%M").to_string();
     let updated = page.updated_at.format("%Y-%m-%d %H:%M").to_string();
     let workspace_id = page.workspace_id;
@@ -284,4 +326,3 @@ Delete
 </div>"##
     ))
 }
-

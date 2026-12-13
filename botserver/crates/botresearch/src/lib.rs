@@ -47,6 +47,7 @@ pub trait ResearchState: Send + Sync + std::fmt::Debug + 'static {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SearchQuery {
     pub q: Option<String>,
+    pub category: Option<String>,
     pub collection: Option<String>,
     pub filters: Option<String>,
 }

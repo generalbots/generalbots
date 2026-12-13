@@ -147,6 +147,30 @@
     padding: 16px;
 }
 
+.sources-empty {
+    padding: 24px 8px;
+    color: var(--id-muted);
+    font-size: var(--id-text-sm);
+    text-align: center;
+}
+
+.source-document {
+    display: none;
+    margin: 8px 0 0;
+    padding: 8px;
+    border-radius: var(--id-radius-sm);
+    background: var(--id-fill);
+    color: var(--id-muted);
+    font-size: var(--text-2xs);
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.source-detail-card.is-open .source-document {
+    display: block;
+}
+
 .source-detail-card {
     padding: 16px;
     border: 1px solid var(--border);
@@ -229,3 +253,7 @@
     border-color: var(--id-accent);
 }
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+.answer-citations { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
+.answer-citations .citation { border: 1px solid var(--border); border-radius: var(--id-radius-sm); background: var(--id-surface-solid); color: var(--id-accent-text); padding: 2px 8px; font-size: var(--id-text-xs); cursor: pointer; }
+.answer-citations .citation:hover { background: var(--id-accent); color: var(--id-on-accent); }

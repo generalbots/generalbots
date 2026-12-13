@@ -594,6 +594,33 @@ automations-max-runtime-label = Максимальное время работы
 # semantic i18n key (#2542)
 automations-save-schedule = Сохранить график
 
+# semantic i18n key (#3349)
+ann-repeat = Повтор
+ann-every-minutes = Каждые N минут
+ann-hourly = Каждый час в :MM
+ann-daily = Каждый день в HH:MM
+ann-weekdays = Каждый будний день в HH:MM
+ann-weekly = Еженедельно в день недели в HH:MM
+ann-monthly = Ежемесячно в день месяца в HH:MM
+ann-yearly = Ежегодно в месяц и день в HH:MM
+ann-custom = Пользовательский cron (дополнительно)
+ann-every-label = Каждые
+ann-minutes-suffix = минут
+ann-minute-label = Минута
+ann-time-label = Время
+ann-weekday-label = День недели
+ann-day-label = День
+ann-month-label = Месяц
+ann-max-runtime = Максимальное время
+ann-next-runs = Следующие 3 запуска
+ann-runtime-5 = 5 минут
+ann-runtime-15 = 15 минут
+ann-runtime-30 = 30 минут
+ann-runtime-60 = 60 минут
+ann-runtime-custom = Свой вариант…
+ann-chat-jobs = Запланировано из чата
+ann-chat-jobs-desc = Задачи из бесед, подробности в раскрывающемся блоке
+
 # semantic i18n key (#2542)
 memory-edit-in-settings = Редактировать параметры
 

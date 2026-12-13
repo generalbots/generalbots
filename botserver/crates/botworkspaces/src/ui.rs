@@ -8,6 +8,7 @@ pub struct UiListQuery {
 #[derive(Debug, Deserialize)]
 pub struct UiPageListQuery {
     pub parent_id: Option<Uuid>,
+    pub filter: Option<String>,
 }
 
 pub(crate) fn ui_get_bot_context(state: &WorkspacesState) -> Uuid {
@@ -32,7 +33,11 @@ pub(crate) fn render_empty_state(icon: &str, title: &str, description: &str) -> 
     )
 }
 
-pub(crate) fn render_workspace_card(workspace: &DbWorkspace, member_count: i64, page_count: i64) -> String {
+pub(crate) fn render_workspace_card(
+    workspace: &DbWorkspace,
+    member_count: i64,
+    page_count: i64,
+) -> String {
     let name = html_escape(&workspace.name);
     let description = workspace
         .description
@@ -74,7 +79,11 @@ Delete
     )
 }
 
-pub(crate) fn render_workspace_row(workspace: &DbWorkspace, member_count: i64, page_count: i64) -> String {
+pub(crate) fn render_workspace_row(
+    workspace: &DbWorkspace,
+    member_count: i64,
+    page_count: i64,
+) -> String {
     let name = html_escape(&workspace.name);
     let description = workspace
         .description
@@ -128,10 +137,10 @@ pub(crate) fn render_page_item(page: &DbWorkspacePage, child_count: i64) -> Stri
 <div class="page-row">
 {has_children}
 <span class="page-icon">{icon_escaped}</span>
-<a class="page-title" href="#" hx-get="/api/ui/pages/{id}" hx-target="#page-content" hx-swap="innerHTML">{title}</a>
+<a class="page-title" href="#" data-page-id="{id}">{title}</a>
 <span class="page-updated">{updated}</span>
 <div class="page-actions">
-<button class="btn btn-xs" hx-get="/api/ui/pages/{id}/edit" hx-target="#modal-content">Edit</button>
+
 <button class="btn btn-xs btn-danger" hx-delete="/api/pages/{id}" hx-confirm="Delete?" hx-swap="none">Delete</button>
 </div>
 </div>
@@ -145,7 +154,11 @@ pub async fn workspace_list(
     Query(query): Query<UiListQuery>,
 ) -> Html<String> {
     let Ok(mut conn) = state.pool.get() else {
-        return Html(render_empty_state("⚠️", "Database Error", "Could not connect to database"));
+        return Html(render_empty_state(
+            "⚠️",
+            "Database Error",
+            "Could not connect to database",
+        ));
     };
 
     let branch_id = ui_get_bot_context(&state);
@@ -170,7 +183,11 @@ pub async fn workspace_list(
     {
         Ok(w) => w,
         Err(_) => {
-            return Html(render_empty_state("⚠️", "Error", "Failed to load workspaces"));
+            return Html(render_empty_state(
+                "⚠️",
+                "Error",
+                "Failed to load workspaces",
+            ));
         }
     };
 
@@ -222,9 +239,12 @@ pub async fn workspace_cards(
     Query(query): Query<UiListQuery>,
 ) -> Html<String> {
     let Ok(mut conn) = state.pool.get() else {
-        return Html(render_empty_state("⚠️", "Database Error", "Could not connect to database"));
+        return Html(render_empty_state(
+            "⚠️",
+            "Database Error",
+            "Could not connect to database",
+        ));
     };
-
 
     let branch_id = ui_get_bot_context(&state);
 
@@ -248,7 +268,11 @@ pub async fn workspace_cards(
     {
         Ok(w) => w,
         Err(_) => {
-            return Html(render_empty_state("⚠️", "Error", "Failed to load workspaces"));
+            return Html(render_empty_state(
+                "⚠️",
+                "Error",
+                "Failed to load workspaces",
+            ));
         }
     };
 
@@ -279,4 +303,3 @@ pub async fn workspace_cards(
 
     Html(format!(r##"<div class="workspace-grid">{cards}</div>"##))
 }
-

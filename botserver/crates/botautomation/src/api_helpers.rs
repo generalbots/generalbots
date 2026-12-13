@@ -69,7 +69,11 @@ pub(super) struct SseTick {
     pub(super) run: Option<AgentRun>,
 }
 
-pub(super) fn poll_tick(state: &AutomationService, run_id: Uuid, emitted: usize) -> Option<SseTick> {
+pub(super) fn poll_tick(
+    state: &AutomationService,
+    run_id: Uuid,
+    emitted: usize,
+) -> Option<SseTick> {
     use agent_runs::dsl as r;
     use agent_spans::dsl as s;
     let mut conn = match state.pool().get() {
@@ -103,14 +107,22 @@ pub(super) fn poll_tick(state: &AutomationService, run_id: Uuid, emitted: usize)
             return None;
         }
     };
-    let run = match r::agent_runs.find(run_id).first::<AgentRun>(&mut conn).optional() {
+    let run = match r::agent_runs
+        .find(run_id)
+        .first::<AgentRun>(&mut conn)
+        .optional()
+    {
         Ok(v) => v,
         Err(e) => {
             tracing::error!("automation sse {run_id}: run poll failed: {e}");
             return None;
         }
     };
-    Some(SseTick { spans, total_spans: total, run })
+    Some(SseTick {
+        spans,
+        total_spans: total,
+        run,
+    })
 }
 
 /// Identity of the caller, derived exclusively from a verified server-minted
@@ -148,9 +160,11 @@ fn subject_uuid(sub: &str) -> Uuid {
 }
 
 fn claims_grant_admin(roles: &[String]) -> bool {
-    roles
-        .iter()
-        .any(|role| ADMIN_ROLE_NAMES.iter().any(|admin| role.eq_ignore_ascii_case(admin)))
+    roles.iter().any(|role| {
+        ADMIN_ROLE_NAMES
+            .iter()
+            .any(|admin| role.eq_ignore_ascii_case(admin))
+    })
 }
 
 /// Verified claims from `Authorization`, falling back to the SSE `?token=`
@@ -158,14 +172,19 @@ fn claims_grant_admin(roles: &[String]) -> bool {
 /// signature/expiry verifier; no client-supplied org/branch parameter is read.
 fn caller_claims(headers: &HeaderMap, token_param: &str) -> Option<VerifiedJwt> {
     let auth = headers.get("authorization").and_then(|v| v.to_str().ok());
-    let token = auth.and_then(tenant::token_from_authorization).or_else(|| {
-        let candidate = token_param.strip_prefix("Bearer ").unwrap_or(token_param).trim();
-        if candidate.is_empty() {
-            None
-        } else {
-            Some(candidate.to_string())
-        }
-    })?;
+    let token = auth
+        .and_then(tenant::token_from_authorization)
+        .or_else(|| {
+            let candidate = token_param
+                .strip_prefix("Bearer ")
+                .unwrap_or(token_param)
+                .trim();
+            if candidate.is_empty() {
+                None
+            } else {
+                Some(candidate.to_string())
+            }
+        })?;
     match verify_saas_jwt(&token) {
         Ok(claims) => Some(claims),
         Err(reason) => {
@@ -215,7 +234,10 @@ pub(super) fn is_owned(caller: &CallerIdentity, target: &OwnedResource) -> bool 
     if caller.is_admin {
         return true;
     }
-    if caller.owner.is_nil() || target.owner_user_id.is_nil() || caller.owner != target.owner_user_id {
+    if caller.owner.is_nil()
+        || target.owner_user_id.is_nil()
+        || caller.owner != target.owner_user_id
+    {
         return false;
     }
     let (Some(caller_org), Some(target_org)) = (caller.org, target.org_id) else {
@@ -303,10 +325,7 @@ pub(super) fn assert_owned_bot(
     bot_id: Uuid,
 ) -> Result<(), OwnedError> {
     let caller = caller_identity(headers, "").ok_or_else(|| OwnedError::not_found("Bot"))?;
-    let mut conn = state
-        .pool()
-        .get()
-        .map_err(|e| ownership_db_error(e))?;
+    let mut conn = state.pool().get().map_err(|e| ownership_db_error(e))?;
     use botschema::bots::dsl as b;
     let bot = b::bots
         .filter(b::id.eq(bot_id))

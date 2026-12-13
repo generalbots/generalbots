@@ -1,7 +1,9 @@
 use super::*;
 
 pub(crate) fn resolve_current_workspace_id(state: &WorkspacesState) -> Uuid {
-    let Ok(mut conn) = state.pool.get() else { return Uuid::nil(); };
+    let Ok(mut conn) = state.pool.get() else {
+        return Uuid::nil();
+    };
     let branch_id = ui_get_bot_context(state);
     aiworkspaces::table
         .filter(aiworkspaces::branch_id.eq(branch_id))
@@ -10,32 +12,47 @@ pub(crate) fn resolve_current_workspace_id(state: &WorkspacesState) -> Uuid {
         .unwrap_or(Uuid::nil())
 }
 
-pub(crate) async fn workspace_current_detail(State(state): State<Arc<WorkspacesState>>) -> Html<String> {
+pub(crate) async fn workspace_current_detail(
+    State(state): State<Arc<WorkspacesState>>,
+) -> Html<String> {
     let id = resolve_current_workspace_id(&state);
     workspace_detail(State(state), Path(id)).await
 }
 
-pub(crate) async fn workspace_current_pages(State(state): State<Arc<WorkspacesState>>) -> Html<String> {
+pub(crate) async fn workspace_current_pages(
+    State(state): State<Arc<WorkspacesState>>,
+    Query(query): Query<UiPageListQuery>,
+) -> Html<String> {
     let id = resolve_current_workspace_id(&state);
-    ui_workspace_pages(State(state), Path(id), Query(UiPageListQuery { parent_id: None })).await
+    ui_workspace_pages(State(state), Path(id), Query(query)).await
 }
 
-pub(crate) async fn workspace_current_members(State(state): State<Arc<WorkspacesState>>) -> Html<String> {
+pub(crate) async fn workspace_current_members(
+    State(state): State<Arc<WorkspacesState>>,
+) -> Html<String> {
     let id = resolve_current_workspace_id(&state);
     ui_workspace_members(State(state), Path(id)).await
 }
 
-pub(crate) async fn workspace_current_settings(State(state): State<Arc<WorkspacesState>>) -> Html<String> {
+pub(crate) async fn workspace_current_settings(
+    State(state): State<Arc<WorkspacesState>>,
+) -> Html<String> {
     let id = resolve_current_workspace_id(&state);
     workspace_settings(State(state), Path(id)).await
 }
 
-pub(crate) async fn workspace_current_search(State(state): State<Arc<WorkspacesState>>, Query(query): Query<UiListQuery>) -> Html<String> {
+pub(crate) async fn workspace_current_search(
+    State(state): State<Arc<WorkspacesState>>,
+    Query(query): Query<UiListQuery>,
+) -> Html<String> {
     let id = resolve_current_workspace_id(&state);
     search_results(State(state), Path(id), Query(query)).await
 }
 
-pub(crate) async fn workspace_current_page_new(State(state): State<Arc<WorkspacesState>>, Query(query): Query<UiPageListQuery>) -> Html<String> {
+pub(crate) async fn workspace_current_page_new(
+    State(state): State<Arc<WorkspacesState>>,
+    Query(query): Query<UiPageListQuery>,
+) -> Html<String> {
     let id = resolve_current_workspace_id(&state);
     new_page_form(State(state), Path(id), Query(query)).await
 }
@@ -43,11 +60,28 @@ pub(crate) async fn workspace_current_page_new(State(state): State<Arc<Workspace
 pub(crate) async fn workspace_current_page_create(
     State(state): State<Arc<WorkspacesState>>,
     Json(req): Json<CreatePageRequest>,
-) -> axum::response::Html<String> {
+) -> axum::response::Response {
+    use axum::response::IntoResponse;
     let id = resolve_current_workspace_id(&state);
     match create_page(State(state), Path(id), Json(req)).await {
-        Ok(page) => axum::response::Html(format!("<div class='page-item' data-page-id='{}'>{}</div>", page.id, html_escape(&page.title))),
-        Err(_) => axum::response::Html("<div class='error'>Failed to create page</div>".to_string()),
+        Ok(page) => {
+            let page = page.0;
+            let mut response = axum::response::Html(format!(
+                "<div class='page-item' data-id='{}'><div class='page-row'><span class='page-icon'>📄</span><a class='page-title' href='#' data-page-id='{}'>{}</a></div></div>",
+                page.id,
+                page.id,
+                html_escape(&page.title)
+            ))
+            .into_response();
+            if let Ok(value) = axum::http::HeaderValue::from_str(&format!(
+                r#"{{"pageCreated":{{"id":"{}"}}}}"#,
+                page.id
+            )) {
+                response.headers_mut().insert("HX-Trigger", value);
+            }
+            response
+        }
+        Err(_) => (StatusCode::BAD_REQUEST, "Failed to create page").into_response(),
     }
 }
 
@@ -77,7 +111,9 @@ pub(crate) async fn workspace_commands() -> Html<String> {
     Html(html)
 }
 
-pub(crate) async fn workspace_current_invite(State(state): State<Arc<WorkspacesState>>) -> Html<String> {
+pub(crate) async fn workspace_current_invite(
+    State(state): State<Arc<WorkspacesState>>,
+) -> Html<String> {
     let id = resolve_current_workspace_id(&state);
     Html(format!(
         r##"<div class="invite-modal">
@@ -93,85 +129,123 @@ pub(crate) async fn workspace_current_invite(State(state): State<Arc<WorkspacesS
     ))
 }
 
-pub(crate) async fn pages_current_get(State(state): State<Arc<WorkspacesState>>) -> Html<String> {
-    let workspace_id = resolve_current_workspace_id(&state);
-    let Ok(mut conn) = state.pool.get() else {
-        return Html("<p class='text-muted'>Unable to load page</p>".to_string());
+/// Loads a page only when it belongs to the caller's current workspace.
+///
+/// Page ids are global, so every page handler must re-check workspace
+/// ownership instead of trusting the id in the URL (#3354).
+pub(crate) fn current_workspace_page(
+    state: &WorkspacesState,
+    page_id: Uuid,
+) -> Option<DbWorkspacePage> {
+    let workspace_id = resolve_current_workspace_id(state);
+    let mut conn = state.pool.get().ok()?;
+    aiworkspace_pages::table
+        .filter(aiworkspace_pages::id.eq(page_id))
+        .filter(aiworkspace_pages::workspace_id.eq(workspace_id))
+        .first(&mut conn)
+        .ok()
+}
+
+fn page_json(page: &DbWorkspacePage) -> serde_json::Value {
+    let blocks = page.content.as_array().cloned().unwrap_or_default();
+    serde_json::json!({
+        "id": page.id,
+        "title": page.title,
+        "icon": page.icon_value,
+        "blocks": blocks,
+        "favorite": page.properties.get("favorite").and_then(|v| v.as_bool()).unwrap_or(false),
+    })
+}
+
+/// GET /api/ui/pages/:id/editor — JSON editor payload for the shell.
+///
+/// Opening a page also records `recent_at` so the Recent section reflects
+/// actual navigation instead of shadowing the full page list (#3354).
+pub(crate) async fn workspace_page_editor(
+    State(state): State<Arc<WorkspacesState>>,
+    Path(page_id): Path<Uuid>,
+) -> axum::response::Response {
+    use axum::response::IntoResponse;
+    let Some(page) = current_workspace_page(&state, page_id) else {
+        return (StatusCode::NOT_FOUND, "Page not found").into_response();
     };
 
-    let page: Option<DbWorkspacePage> = aiworkspace_pages::table
-        .filter(aiworkspace_pages::workspace_id.eq(workspace_id))
-        .order(aiworkspace_pages::position.asc())
-        .first(&mut conn)
-        .ok();
-
-    match page {
-        Some(page) => {
-            let content_preview = if page.content.is_null() || page.content == serde_json::json!([]) {
-                "<p class=\"text-muted\">This page is empty.</p>".to_string()
-            } else {
-                let blocks = page
-                    .content
-                    .as_array()
-                    .cloned()
-                    .unwrap_or_else(Vec::new);
-                let mut html = String::new();
-                for block in blocks.iter().take(5) {
-                    let block_type = block
-                        .get("type")
-                        .and_then(|v| v.as_str())
-                        .unwrap_or("text");
-                    let text = block
-                        .get("content")
-                        .and_then(|v| v.as_str())
-                        .unwrap_or("");
-                    html.push_str(&format!(
-                        "<div class=\"block-preview block-{block_type}\">{text}</div>",
-                        block_type = html_escape(block_type),
-                        text = html_escape(text),
-                    ));
-                }
-                html
-            };
-            Html(format!(
-                "<div class='page-content-inner'><h2 class='page-title-read'>{}</h2>{}</div>",
-                html_escape(&page.title),
-                content_preview,
-            ))
-        }
-        None => Html("<div class='empty-page'><p>No page selected</p></div>".to_string()),
+    let mut properties = page.properties.as_object().cloned().unwrap_or_default();
+    properties.insert(
+        "recent_at".to_string(),
+        serde_json::Value::String(Utc::now().to_rfc3339()),
+    );
+    if let Ok(mut conn) = state.pool.get() {
+        let _ = diesel::update(
+            aiworkspace_pages::table
+                .filter(aiworkspace_pages::id.eq(page_id))
+                .filter(aiworkspace_pages::workspace_id.eq(page.workspace_id)),
+        )
+        .set(aiworkspace_pages::properties.eq(serde_json::Value::Object(properties)))
+        .execute(&mut conn);
     }
+
+    Json(page_json(&page)).into_response()
 }
 
 #[derive(Deserialize)]
-pub struct PageTitleRequest {
+pub struct PageEditorUpdate {
     pub title: Option<String>,
+    pub blocks: Option<serde_json::Value>,
+    pub favorite: Option<bool>,
 }
 
-pub(crate) async fn pages_current_put(
+/// PUT /api/ui/pages/:id — persists title, blocks and the favorite flag.
+pub(crate) async fn workspace_page_update(
     State(state): State<Arc<WorkspacesState>>,
-    Json(req): Json<PageTitleRequest>,
-) -> Html<String> {
-    let workspace_id = resolve_current_workspace_id(&state);
-    let title = req.title.unwrap_or_else(|| "Untitled".to_string());
+    Path(page_id): Path<Uuid>,
+    Json(req): Json<PageEditorUpdate>,
+) -> axum::response::Response {
+    use axum::response::IntoResponse;
+    let Some(page) = current_workspace_page(&state, page_id) else {
+        return (StatusCode::NOT_FOUND, "Page not found").into_response();
+    };
     let Ok(mut conn) = state.pool.get() else {
-        return Html("".to_string());
+        return (StatusCode::SERVICE_UNAVAILABLE, "Database unavailable").into_response();
     };
 
-    if let Err(e) = diesel::update(aiworkspace_pages::table.filter(aiworkspace_pages::workspace_id.eq(workspace_id)))
-        .set((
-            aiworkspace_pages::title.eq(&title),
-            aiworkspace_pages::updated_at.eq(Utc::now()),
-        ))
-        .execute(&mut conn)
-    {
-        log::warn!("failed to update current page title: {e}");
+    let title = req.title.unwrap_or(page.title);
+    let content = match req.blocks {
+        Some(blocks) if blocks.is_array() => blocks,
+        Some(_) => page.content,
+        None => page.content,
+    };
+    let mut properties = page.properties.as_object().cloned().unwrap_or_default();
+    if let Some(favorite) = req.favorite {
+        properties.insert("favorite".to_string(), serde_json::Value::Bool(favorite));
     }
 
-    Html("".to_string())
+    match diesel::update(
+        aiworkspace_pages::table
+            .filter(aiworkspace_pages::id.eq(page_id))
+            .filter(aiworkspace_pages::workspace_id.eq(page.workspace_id)),
+    )
+    .set((
+        aiworkspace_pages::title.eq(title),
+        aiworkspace_pages::content.eq(content),
+        aiworkspace_pages::properties.eq(serde_json::Value::Object(properties)),
+        aiworkspace_pages::updated_at.eq(Utc::now()),
+    ))
+    .execute(&mut conn)
+    {
+        Ok(_) => Json(serde_json::json!({ "ok": true })).into_response(),
+        Err(e) => {
+            log::warn!("failed to save workspace page {page_id}: {e}");
+            (StatusCode::INTERNAL_SERVER_ERROR, "Save failed").into_response()
+        }
+    }
 }
 
-pub(crate) async fn pages_current_blocks(State(state): State<Arc<WorkspacesState>>) -> Html<String> {
+/// GET /api/ui/pages/current/blocks — kept for older clients; resolves the
+/// first page in the current workspace.
+pub(crate) async fn pages_current_blocks(
+    State(state): State<Arc<WorkspacesState>>,
+) -> Html<String> {
     let workspace_id = resolve_current_workspace_id(&state);
     let Ok(mut conn) = state.pool.get() else {
         return Html("<p class='text-muted'>Unable to load blocks</p>".to_string());
@@ -179,35 +253,49 @@ pub(crate) async fn pages_current_blocks(State(state): State<Arc<WorkspacesState
 
     let page: Option<DbWorkspacePage> = aiworkspace_pages::table
         .filter(aiworkspace_pages::workspace_id.eq(workspace_id))
+        .filter(aiworkspace_pages::parent_id.is_null())
         .order(aiworkspace_pages::position.asc())
         .first(&mut conn)
         .ok();
 
-    match page {
-        Some(page) if !page.content.is_null() => {
-            let blocks = page
-                .content
-                .as_array()
-                .cloned()
-                .unwrap_or_else(Vec::new);
-            if blocks.is_empty() {
-                return Html("<div class='empty-page'><p>Press <kbd>/</kbd> for commands or start typing...</p></div>".to_string());
-            }
-            let mut html = String::from("<div class=\"blocks\">");
-            for block in &blocks {
-                let block_type = block.get("type").and_then(|v| v.as_str()).unwrap_or("text");
-                let text = block.get("content").and_then(|v| v.as_str()).unwrap_or("");
-                html.push_str(&format!(
-                    "<div class=\"block block-{block_type}\" contenteditable=\"true\">{text}</div>",
-                    block_type = html_escape(block_type),
-                    text = html_escape(text),
-                ));
-            }
-            html.push_str("</div>");
-            Html(html)
-        }
-        _ => Html("<div class='empty-page'><p>Press <kbd>/</kbd> for commands or start typing...</p></div>".to_string()),
+    Html(render_blocks(page.as_ref()))
+}
+
+pub(crate) fn render_blocks(page: Option<&DbWorkspacePage>) -> String {
+    let Some(page) = page else {
+        return "<div class='empty-page'><p>Select a page to start editing.</p></div>".to_string();
+    };
+    let blocks = page.content.as_array().cloned().unwrap_or_default();
+    if blocks.is_empty() {
+        return "<div class='empty-page'><p>Press <kbd>/</kbd> for commands or start typing...</p></div>"
+            .to_string();
     }
+    let mut html = String::from("<div class=\"blocks\">");
+    for (index, block) in blocks.iter().enumerate() {
+        let block_type = block.get("type").and_then(|v| v.as_str()).unwrap_or("text");
+        let text = block.get("content").and_then(|v| v.as_str()).unwrap_or("");
+        html.push_str(&format!(
+            "<div class=\"block block-{block_type}\" data-block-index=\"{index}\" contenteditable=\"true\">{text}</div>",
+            block_type = html_escape(block_type),
+            text = html_escape(text),
+        ));
+    }
+    html.push_str("</div>");
+    html
+}
+
+pub(crate) async fn workspace_templates() -> Html<String> {
+    Html(
+        r##"<div class="workspace-modal-card"><div class="invite-modal-header"><h3>Templates</h3><button class="modal-close" onclick="closeWorkspaceModal()">×</button></div><div class="empty-state"><p>No templates yet. Create a page and save it as a template later.</p></div></div>"##
+            .to_string(),
+    )
+}
+
+pub(crate) async fn workspace_trash() -> Html<String> {
+    Html(
+        r##"<div class="workspace-modal-card"><div class="invite-modal-header"><h3>Trash</h3><button class="modal-close" onclick="closeWorkspaceModal()">×</button></div><div class="empty-state"><p>Trash is empty.</p></div></div>"##
+            .to_string(),
+    )
 }
 
 pub fn configure_workspaces_ui_routes() -> Router<Arc<WorkspacesState>> {
@@ -217,22 +305,66 @@ pub fn configure_workspaces_ui_routes() -> Router<Arc<WorkspacesState>> {
         .route("/api/ui/workspaces/count", get(workspace_count))
         .route("/api/ui/workspaces/new", get(new_workspace_form))
         .route("/api/ui/workspaces/:workspace_id", get(workspace_detail))
-        .route("/api/ui/workspaces/:workspace_id/pages", get(ui_workspace_pages).post(workspace_ui_create_page))
-        .route("/api/ui/workspaces/:workspace_id/pages/new", get(new_page_form))
-        .route("/api/ui/workspaces/:workspace_id/members", get(ui_workspace_members))
-        .route("/api/ui/workspaces/:workspace_id/members/add", get(add_member_form))
-        .route("/api/ui/workspaces/:workspace_id/settings", get(workspace_settings))
-        .route("/api/ui/workspaces/:workspace_id/search", get(search_results))
+        .route(
+            "/api/ui/workspaces/:workspace_id/pages",
+            get(ui_workspace_pages).post(workspace_ui_create_page),
+        )
+        .route(
+            "/api/ui/workspaces/:workspace_id/pages/new",
+            get(new_page_form),
+        )
+        .route(
+            "/api/ui/workspaces/:workspace_id/members",
+            get(ui_workspace_members),
+        )
+        .route(
+            "/api/ui/workspaces/:workspace_id/members/add",
+            get(add_member_form),
+        )
+        .route(
+            "/api/ui/workspaces/:workspace_id/settings",
+            get(workspace_settings),
+        )
+        .route(
+            "/api/ui/workspaces/:workspace_id/search",
+            get(search_results),
+        )
         .route("/api/ui/pages/:page_id", get(page_detail))
         .route("/api/ui/workspaces/current", get(workspace_current_detail))
-        .route("/api/ui/workspaces/current/pages", get(workspace_current_pages).post(workspace_current_page_create))
-        .route("/api/ui/workspaces/current/pages/new", get(workspace_current_page_new))
-        .route("/api/ui/workspaces/current/members", get(workspace_current_members))
-        .route("/api/ui/workspaces/current/settings", get(workspace_current_settings))
-        .route("/api/ui/workspaces/current/search", get(workspace_current_search))
+        .route(
+            "/api/ui/workspaces/current/pages",
+            get(workspace_current_pages).post(workspace_current_page_create),
+        )
+        .route(
+            "/api/ui/workspaces/current/pages/new",
+            get(workspace_current_page_new),
+        )
+        .route(
+            "/api/ui/workspaces/current/members",
+            get(workspace_current_members),
+        )
+        .route(
+            "/api/ui/workspaces/current/settings",
+            get(workspace_current_settings),
+        )
+        .route(
+            "/api/ui/workspaces/current/search",
+            get(workspace_current_search),
+        )
         .route("/api/ui/workspaces/commands", get(workspace_commands))
-        .route("/api/ui/workspaces/current/invite", get(workspace_current_invite))
-        .route("/api/pages/current", get(pages_current_get).put(pages_current_put))
+        .route(
+            "/api/ui/workspaces/current/invite",
+            get(workspace_current_invite),
+        )
+        .route(
+            "/api/ui/workspaces/current/templates",
+            get(workspace_templates),
+        )
+        .route("/api/ui/workspaces/current/trash", get(workspace_trash))
+        .route(
+            "/api/ui/pages/:page_id/editor",
+            get(workspace_page_editor).put(workspace_page_update),
+        )
         .route("/api/ui/pages/current/blocks", get(pages_current_blocks))
 }
 
@@ -242,7 +374,13 @@ pub(crate) async fn workspace_ui_create_page(
     Json(req): Json<CreatePageRequest>,
 ) -> axum::response::Html<String> {
     match create_page(State(state), Path(workspace_id), Json(req)).await {
-        Ok(page) => axum::response::Html(format!("<div class='page-item' data-page-id='{}'>{}</div>", page.id, html_escape(&page.title))),
-        Err(_) => axum::response::Html("<div class='error'>Failed to create page</div>".to_string()),
+        Ok(page) => axum::response::Html(format!(
+            "<div class='page-item' data-page-id='{}'>{}</div>",
+            page.0.id,
+            html_escape(&page.0.title)
+        )),
+        Err(_) => {
+            axum::response::Html("<div class='error'>Failed to create page</div>".to_string())
+        }
     }
 }

@@ -3,7 +3,9 @@
 
 use crate::cron::CronExpr;
 use crate::engine;
-use crate::models::{AgentRun, AgentSchedule, NewAgentRun, NewAgentSchedule, ScheduleCreateBody, ScheduleUpdateBody};
+use crate::models::{
+    AgentRun, AgentSchedule, NewAgentRun, NewAgentSchedule, ScheduleCreateBody, ScheduleUpdateBody,
+};
 use crate::schema::{agent_runs, agent_schedules, agent_spans};
 use crate::state::AutomationService;
 use axum::{
@@ -49,14 +51,20 @@ fn resolve_owner(headers: &HeaderMap) -> Uuid {
 
 fn db_err(context: &str, e: impl std::fmt::Display) -> (StatusCode, String) {
     tracing::error!("automation api {context}: {e}");
-    (StatusCode::INTERNAL_SERVER_ERROR, "Internal storage error".to_string())
+    (
+        StatusCode::INTERNAL_SERVER_ERROR,
+        "Internal storage error".to_string(),
+    )
 }
 
 pub async fn list_schedules(
     State(state): State<Arc<AutomationService>>,
     headers: HeaderMap,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    let mut conn = state.pool().get().map_err(|e| db_err("list schedules", e))?;
+    let mut conn = state
+        .pool()
+        .get()
+        .map_err(|e| db_err("list schedules", e))?;
     let org = tenant::org_from_claims(&headers);
     let items = match org {
         Some(org_id) => agent_schedules::dsl::agent_schedules
@@ -80,16 +88,26 @@ pub async fn create_schedule(
     Json(body): Json<ScheduleCreateBody>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     if body.title.trim().is_empty() || body.goal.trim().is_empty() {
-        return Err((StatusCode::BAD_REQUEST, "Title and goal are required".to_string()));
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "Title and goal are required".to_string(),
+        ));
     }
-    let cron = CronExpr::parse(&body.cron_expr)
-        .map_err(|e| (StatusCode::BAD_REQUEST, format!("Invalid cron expression: {e}")))?;
+    let cron = CronExpr::parse(&body.cron_expr).map_err(|e| {
+        (
+            StatusCode::BAD_REQUEST,
+            format!("Invalid cron expression: {e}"),
+        )
+    })?;
 
     // The client-supplied bot must belong to the caller's verified org/branch:
     // it drives an LLM goal with that bot's tool allowlist (engine/exec.rs:63).
     assert_owned_bot(&state, &headers, query.bot_id)?;
 
-    let mut conn = state.pool().get().map_err(|e| db_err("create schedule", e))?;
+    let mut conn = state
+        .pool()
+        .get()
+        .map_err(|e| db_err("create schedule", e))?;
 
     let org = tenant::org_from_claims(&headers);
     let owner = resolve_owner(&headers);
@@ -146,7 +164,10 @@ pub async fn create_schedule(
     Ok(Json(json!({ "schedule": saved })))
 }
 
-fn load_schedule(state: &AutomationService, id: Uuid) -> Result<AgentSchedule, (StatusCode, String)> {
+fn load_schedule(
+    state: &AutomationService,
+    id: Uuid,
+) -> Result<AgentSchedule, (StatusCode, String)> {
     let mut conn = state.pool().get().map_err(|e| db_err("load schedule", e))?;
     agent_schedules::dsl::agent_schedules
         .find(id)
@@ -165,7 +186,10 @@ pub async fn update_schedule(
     // Resolve org/branch/owner from verified claims only; a missing or null
     // org claim and a foreign owner are refused with 404 before any mutation.
     assert_owned_schedule(&state, &headers, "", schedule_id)?;
-    let mut conn = state.pool().get().map_err(|e| db_err("update schedule", e))?;
+    let mut conn = state
+        .pool()
+        .get()
+        .map_err(|e| db_err("update schedule", e))?;
     use agent_schedules::dsl as d;
 
     macro_rules! set_field {
@@ -183,7 +207,12 @@ pub async fn update_schedule(
         set_field!(goal, v.clone());
     }
     let cron_changed = if let Some(ref expr) = body.cron_expr {
-        CronExpr::parse(expr).map_err(|e| (StatusCode::BAD_REQUEST, format!("Invalid cron expression: {e}")))?;
+        CronExpr::parse(expr).map_err(|e| {
+            (
+                StatusCode::BAD_REQUEST,
+                format!("Invalid cron expression: {e}"),
+            )
+        })?;
         set_field!(cron_expr, expr.clone());
         true
     } else {
@@ -232,7 +261,10 @@ pub async fn delete_schedule(
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     // Foreign/unknown ids answer 404 before any mutation (#2762).
     assert_owned_schedule(&state, &headers, "", schedule_id)?;
-    let mut conn = state.pool().get().map_err(|e| db_err("delete schedule", e))?;
+    let mut conn = state
+        .pool()
+        .get()
+        .map_err(|e| db_err("delete schedule", e))?;
     let deleted = diesel::delete(agent_schedules::dsl::agent_schedules.find(schedule_id))
         .execute(&mut conn)
         .map_err(|e| db_err("delete schedule", e))?;
@@ -265,7 +297,10 @@ pub async fn trigger_run(
     drop(conn);
 
     tokio::spawn(engine::execute_run(state.clone(), run_id));
-    Ok((StatusCode::ACCEPTED, Json(json!({ "run_id": run_id, "status": "queued" }))))
+    Ok((
+        StatusCode::ACCEPTED,
+        Json(json!({ "run_id": run_id, "status": "queued" })),
+    ))
 }
 
 pub async fn list_runs(
@@ -335,7 +370,9 @@ pub async fn cancel_run(
     // Resolve ownership through the run's parent schedule before touching it.
     let existing = assert_owned_run(&state, &headers, "", run_id)?;
     if is_terminal(&existing.status) {
-        return Ok(Json(json!({ "status": "already_finished", "run_status": existing.status })));
+        return Ok(Json(
+            json!({ "status": "already_finished", "run_status": existing.status }),
+        ));
     }
     let flag = state.cancel_flag(run_id);
     flag.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -352,10 +389,7 @@ pub async fn cancel_run(
     Ok(Json(json!({ "status": "cancel_requested" })))
 }
 
-fn load_run_row(
-    state: &AutomationService,
-    run_id: Uuid,
-) -> Result<AgentRun, (StatusCode, String)> {
+fn load_run_row(state: &AutomationService, run_id: Uuid) -> Result<AgentRun, (StatusCode, String)> {
     let mut conn = state.pool().get().map_err(|e| db_err("load run", e))?;
     agent_runs::dsl::agent_runs
         .find(run_id)
@@ -380,7 +414,10 @@ pub async fn run_events(
         None => "",
     };
     if !sse_authorized(&headers, token_param) {
-        return Err((StatusCode::UNAUTHORIZED, "Authentication required".to_string()));
+        return Err((
+            StatusCode::UNAUTHORIZED,
+            "Authentication required".to_string(),
+        ));
     }
     // Ownership is checked against the run's parent schedule BEFORE the stream
     // is opened: a foreign or unknown run must not emit a single span (#2823).
@@ -410,6 +447,41 @@ pub async fn run_events(
     Ok(Sse::new(stream).keep_alive(KeepAlive::default()))
 }
 
+#[derive(Debug, Deserialize)]
+pub struct PreviewBody {
+    pub cron_expr: String,
+    #[serde(default)]
+    pub count: Option<usize>,
+}
+
+/// `POST /api/automations/preview` — validates a cron expression and returns
+/// the next occurrences. The dashboard uses this before saving so the preview
+/// always agrees with the Rust scheduler (#3349).
+pub async fn preview_schedule(Json(body): Json<PreviewBody>) -> impl axum::response::IntoResponse {
+    match CronExpr::parse(&body.cron_expr) {
+        Ok(expr) => {
+            let count = body.count.unwrap_or(3).clamp(1, 10);
+            let mut at = chrono::Utc::now();
+            let mut next_runs = Vec::new();
+            for _ in 0..count {
+                let Some(next) = expr.next_after(at) else {
+                    break;
+                };
+                next_runs.push(next.to_rfc3339());
+                at = next;
+            }
+            (
+                StatusCode::OK,
+                Json(json!({ "ok": true, "next_runs": next_runs })),
+            )
+        }
+        Err(error) => (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "ok": false, "error": error })),
+        ),
+    }
+}
+
 /// Router fragment merged by the integrator under the authenticated scope.
 pub fn configure_routes() -> axum::Router<Arc<AutomationService>> {
     use axum::routing::{get, post, put};
@@ -423,6 +495,7 @@ pub fn configure_routes() -> axum::Router<Arc<AutomationService>> {
             put(update_schedule).delete(delete_schedule),
         )
         .route("/api/automations/schedules/:id/run", post(trigger_run))
+        .route("/api/automations/preview", post(preview_schedule))
         .route("/api/automations/runs", get(list_runs))
         .route("/api/automations/runs/:id/cancel", post(cancel_run))
         .route("/api/automations/runs/:id/events", get(run_events))

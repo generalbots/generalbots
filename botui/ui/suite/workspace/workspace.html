@@ -3,7 +3,7 @@
      Respects Theme Manager - No hardcoded theme
      ============================================================================= -->
 
-<div class="gb-app workspace-app" data-gb-app="workspace">
+<div class="gb-app workspace-app" data-gb-app="workspace" hx-ext="json-enc">
     <!-- Sidebar -->
     <aside class="workspace-sidebar">
         <div class="sidebar-header">
@@ -133,12 +133,11 @@
                     id="page-title"
                     value="Untitled"
                     data-i18n-placeholder="workspace-placeholder-untitled"
-                    hx-put="/api/pages/current"
-                    hx-trigger="blur changed"
-                    hx-vals='js:{title: document.getElementById("page-title").value}'
                 />
                 <div class="page-meta">
                     <span class="meta-item" data-i18n="workspace-last-edited-just-now">Last edited: just now</span>
+                    <span id="page-save-status" class="page-save-status" role="status" aria-live="polite"></span>
+                    <button class="btn-icon-sm" id="favorite-page-btn" type="button" title="Favorite" aria-label="Favorite">☆</button>
                 </div>
             </header>
 
@@ -147,9 +146,6 @@
                 <div
                     id="blocks-container"
                     class="blocks-container"
-                    hx-get="/api/ui/pages/current/blocks"
-                    hx-trigger="load"
-                    hx-swap="innerHTML"
                 >
                     <!-- Empty state -->
                     <div class="empty-page">
@@ -226,4 +222,5 @@
 
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
+<script src="/suite/js/vendor/htmx-json-enc.js"></script>
 <script src="/suite/workspace/workspace-inline.js"></script>

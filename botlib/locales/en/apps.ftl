@@ -594,6 +594,33 @@ automations-max-runtime-label = Max runtime (seconds)
 # semantic i18n key (#2542)
 automations-save-schedule = Save Schedule
 
+# semantic i18n key (#3349)
+ann-repeat = Repeat
+ann-every-minutes = Every N minutes
+ann-hourly = Hourly at :MM
+ann-daily = Every day at HH:MM
+ann-weekdays = Every weekday at HH:MM
+ann-weekly = Weekly on a weekday at HH:MM
+ann-monthly = Monthly on a day at HH:MM
+ann-yearly = Yearly on a month and day at HH:MM
+ann-custom = Custom cron (advanced)
+ann-every-label = Every
+ann-minutes-suffix = minutes
+ann-minute-label = Minute
+ann-time-label = Time
+ann-weekday-label = Weekday
+ann-day-label = Day
+ann-month-label = Month
+ann-max-runtime = Max runtime
+ann-next-runs = Next 3 runs
+ann-runtime-5 = 5 minutes
+ann-runtime-15 = 15 minutes
+ann-runtime-30 = 30 minutes
+ann-runtime-60 = 60 minutes
+ann-runtime-custom = Custom…
+ann-chat-jobs = Scheduled from chat
+ann-chat-jobs-desc = Jobs created from conversations, with schedule details in an expander
+
 # semantic i18n key (#2542)
 memory-edit-in-settings = Edit in Settings
 

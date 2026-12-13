@@ -594,6 +594,33 @@ automations-max-runtime-label = 最大実行時間（秒）
 # semantic i18n key (#2542)
 automations-save-schedule = スケジュールを保存
 
+# semantic i18n key (#3349)
+ann-repeat = 繰り返し
+ann-every-minutes = N分ごと
+ann-hourly = 毎時 :MM
+ann-daily = 毎日 HH:MM
+ann-weekdays = 平日 HH:MM
+ann-weekly = 毎週 指定曜日 HH:MM
+ann-monthly = 毎月 指定日 HH:MM
+ann-yearly = 毎年 指定月日 HH:MM
+ann-custom = カスタムcron（詳細）
+ann-every-label = 間隔
+ann-minutes-suffix = 分
+ann-minute-label = 分
+ann-time-label = 時刻
+ann-weekday-label = 曜日
+ann-day-label = 日
+ann-month-label = 月
+ann-max-runtime = 最大実行時間
+ann-next-runs = 次回3回の実行
+ann-runtime-5 = 5分
+ann-runtime-15 = 15分
+ann-runtime-30 = 30分
+ann-runtime-60 = 60分
+ann-runtime-custom = カスタム…
+ann-chat-jobs = チャットからスケジュール
+ann-chat-jobs-desc = 会話から作成されたタスク。詳細は展開して表示します
+
 # semantic i18n key (#2542)
 memory-edit-in-settings = 設定で編集
 

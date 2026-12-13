@@ -244,3 +244,13 @@
     scroll-behavior: auto !important;
   }
 }
+
+.auto-preset-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.auto-preset-fields .auto-field[hidden] { display: none; }
+.auto-field-label { display: block; font-size: var(--id-text-sm); color: var(--text-secondary); margin-bottom: 6px; }
+.auto-field-hint { font-size: var(--id-text-xs); color: var(--text-secondary); }
+.auto-field-error { min-height: 1.2em; margin: 4px 0 0; color: var(--danger, #b42318); font-size: var(--id-text-xs); }
+.auto-next-runs { margin: 0; padding-left: 18px; font-size: var(--id-text-sm); color: var(--text-secondary); }
+.auto-next-runs li { padding: 2px 0; }
+.auto-lane-advanced { margin-top: 4px; }
+.auto-lane-advanced summary { cursor: pointer; color: var(--text-secondary); font-size: var(--id-text-xs); }

@@ -184,16 +184,16 @@
     </main>
 
     <!-- Sources Panel (Right) -->
-    <aside class="sources-panel hidden" id="sources-panel">
+    <aside class="sources-panel" id="sources-panel">
         <div class="sources-header">
             <h3 data-i18n="research-sources">Sources</h3>
             <div class="sources-actions">
                 <button
                     class="btn-icon-sm"
+                    id="export-citations"
+                    type="button"
                     title="Export Citations"
                     data-i18n-title="research-export-citations"
-                    hx-get="/api/ui/research/export/citations"
-                    hx-swap="none"
                     aria-label="Export Citations"
                     data-i18n-aria-label="research-export-citations">
                     <svg
@@ -227,7 +227,7 @@
             </div>
         </div>
         <div class="sources-list" id="sources-list">
-            <!-- Sources loaded here -->
+            <div class="sources-empty">Run a search to see its sources</div>
         </div>
     </aside>
 </div>

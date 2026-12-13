@@ -4,14 +4,15 @@ pub async fn handle_export_citations<S: ResearchState>(
     State(state): State<Arc<S>>,
     headers: axum::http::HeaderMap,
     axum::extract::Query(params): axum::extract::Query<std::collections::HashMap<String, String>>,
-) -> impl IntoResponse {
+) -> axum::response::Response {
     let query = params.get("q").cloned().unwrap_or_else(String::new);
 
     if query.trim().is_empty() {
         return Html(
             "<script>alert('No search results to export. Run a search first.');</script>"
                 .to_string(),
-        );
+        )
+        .into_response();
     }
 
     let conn = state.db_pool().clone();
@@ -44,7 +45,15 @@ pub async fn handle_export_citations<S: ResearchState>(
         Vec::new()
     });
 
-    Html(render_citations_html(&docs))
+    if params.get("format").is_some_and(|format| format == "json") {
+        return Json(serde_json::json!({
+            "bibtex": render_citations_bibtex(&docs),
+            "count": docs.len(),
+        }))
+        .into_response();
+    }
+
+    Html(render_citations_html(&docs)).into_response()
 }
 
 /// Build a JavaScript string literal that is safe to embed in an inline HTML
@@ -72,7 +81,7 @@ fn js_string_literal(s: &str) -> String {
 
 /// Render the citation-export response. Kept separate from the handler so the
 /// escaping of DB-sourced fields can be exercised by unit tests.
-fn render_citations_html(docs: &[KbDocumentRow]) -> String {
+fn render_citations_bibtex(docs: &[KbDocumentRow]) -> String {
     let mut bibtex = String::new();
     for (i, doc) in docs.iter().enumerate() {
         bibtex.push_str(&format!("@misc{{research_{},\n", i));
@@ -80,23 +89,52 @@ fn render_citations_html(docs: &[KbDocumentRow]) -> String {
         bibtex.push_str(&format!("  note = {{{}}},\n", doc.collection_name));
         bibtex.push_str("}\n\n");
     }
+    bibtex
+}
 
+fn render_citations_html(docs: &[KbDocumentRow]) -> String {
+    let bibtex = render_citations_bibtex(docs);
     let bibtex_js = js_string_literal(&bibtex);
     let count = docs.len();
     format!(
         "<script>navigator.clipboard.writeText({bibtex_js}).then(function(){{alert('BibTeX for {count} results copied to clipboard');}});</script>"
     )
 }
+/// SQL and optional bind value for the Sources pane category filter.
+///
+/// `all` (or an empty category) lists every document in the caller's scope;
+/// any other value filters on the collection name. Kept separate from the
+/// handler so the branch selection is testable without a database (#3350).
+pub(super) fn sources_query(category: &str, scope: &str) -> (String, Option<String>) {
+    if category.is_empty() || category.eq_ignore_ascii_case("all") {
+        (
+            format!(
+                "SELECT id, file_path, collection_name, metadata FROM kb_documents WHERE 1 = 1{} ORDER BY file_path ASC LIMIT 50",
+                scope
+            ),
+            None,
+        )
+    } else {
+        (
+            format!(
+                "SELECT id, file_path, collection_name, metadata FROM kb_documents WHERE collection_name ILIKE $1{} ORDER BY file_path ASC LIMIT 50",
+                scope
+            ),
+            Some(format!("%{category}%")),
+        )
+    }
+}
+
 pub async fn handle_sources<S: ResearchState>(
     State(state): State<Arc<S>>,
     headers: axum::http::HeaderMap,
     axum::extract::Query(params): axum::extract::Query<SearchQuery>,
 ) -> impl IntoResponse {
-    let category = params.q.unwrap_or_else(String::new);
+    let category = params.category.or(params.q).unwrap_or_default();
     let conn = state.db_pool().clone();
     let scope = bot_scope_clause(&state.resolve_scope(&headers));
 
-    let sources: Vec<String> = tokio::task::spawn_blocking(move || {
+    let sources: Vec<KbDocumentRow> = tokio::task::spawn_blocking(move || {
         let mut db_conn = match conn.get() {
             Ok(c) => c,
             Err(e) => {
@@ -105,30 +143,18 @@ pub async fn handle_sources<S: ResearchState>(
             }
         };
 
-        if category.is_empty() || category == "all" {
-            diesel::sql_query(format!(
-                "SELECT DISTINCT collection_name FROM kb_documents WHERE 1 = 1{} ORDER BY collection_name ASC LIMIT 50",
-                scope
-            ))
-            .load::<CollectionNameRow>(&mut db_conn)
-            .map(|rows| rows.into_iter().map(|r| r.name).collect())
-            .unwrap_or_else(|e| {
-                log::warn!("Failed to load research sources: {e}");
-                Vec::new()
-            })
+        let (sql, bind) = sources_query(&category, &scope);
+        if let Some(pattern) = bind {
+            diesel::sql_query(sql)
+                .bind::<diesel::sql_types::Text, _>(pattern)
+                .load::<KbDocumentRow>(&mut db_conn)
         } else {
-            diesel::sql_query(format!(
-                "SELECT DISTINCT collection_name FROM kb_documents WHERE collection_name ILIKE $1{} ORDER BY collection_name ASC LIMIT 50",
-                scope
-            ))
-            .bind::<diesel::sql_types::Text, _>(&format!("%{category}%"))
-            .load::<CollectionNameRow>(&mut db_conn)
-            .map(|rows| rows.into_iter().map(|r| r.name).collect())
-            .unwrap_or_else(|e| {
-                log::warn!("Failed to load research sources: {e}");
-                Vec::new()
-            })
+            diesel::sql_query(sql).load::<KbDocumentRow>(&mut db_conn)
         }
+        .unwrap_or_else(|e| {
+            log::warn!("Failed to load research sources: {e}");
+            Vec::new()
+        })
     })
     .await
     .unwrap_or_else(|e| {
@@ -136,8 +162,18 @@ pub async fn handle_sources<S: ResearchState>(
         Vec::new()
     });
 
-    Json(serde_json::json!({ "sources": sources }))
+    let mut html = String::from(r#"<div class="sources-list-inner">"#);
+    if sources.is_empty() {
+        html.push_str(r#"<div class="sources-empty">No sources</div>"#);
+    } else {
+        for (index, doc) in sources.iter().enumerate() {
+            html.push_str(&format_source_item(doc, index + 1));
+        }
+    }
+    html.push_str("</div>");
+    Html(html)
 }
+
 pub async fn handle_collections_save<S: ResearchState>(
     State(state): State<Arc<S>>,
     headers: axum::http::HeaderMap,
@@ -351,5 +387,30 @@ mod tests {
         );
         assert!(!script_body.contains('\u{2028}'));
         assert!(!script_body.contains('\u{2029}'));
+    }
+}
+
+#[cfg(test)]
+mod sources_tests {
+    use super::*;
+
+    #[test]
+    fn all_categories_skip_the_collection_filter() {
+        let (sql, bind) = sources_query("all", " AND bot_id = 'x'");
+        assert!(!sql.contains("collection_name ILIKE"));
+        assert!(sql.contains("bot_id = 'x'"));
+        assert!(bind.is_none());
+
+        let (empty_sql, empty_bind) = sources_query("", "");
+        assert!(!empty_sql.contains("collection_name ILIKE"));
+        assert!(empty_bind.is_none());
+    }
+
+    #[test]
+    fn a_category_filters_on_the_collection_name() {
+        let (sql, bind) = sources_query("docs", " AND bot_id = 'x'");
+        assert!(sql.contains("collection_name ILIKE $1"));
+        assert!(sql.contains("bot_id = 'x'"));
+        assert_eq!(bind.as_deref(), Some("%docs%"));
     }
 }

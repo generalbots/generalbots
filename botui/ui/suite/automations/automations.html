@@ -21,8 +21,8 @@
 
   <section class="auto-section" aria-label="Conversation jobs" data-i18n-aria-label="automations-conversation-jobs">
     <div class="auto-section-head">
-      <h3 class="auto-section-title" data-i18n="automations-conversation-jobs">Conversation jobs</h3>
-      <span class="auto-section-subtitle" data-i18n="automations-conversation-jobs-desc">Cron/systemd jobs created from conversations</span>
+      <h3 class="auto-section-title" data-i18n="ann-chat-jobs">Scheduled from chat</h3>
+      <span class="auto-section-subtitle" data-i18n="ann-chat-jobs-desc">Jobs created from conversations, with schedule details in an expander</span>
     </div>
     <div class="auto-conversation-jobs" id="auto-conversation-jobs"></div>
   </section>
@@ -43,10 +43,55 @@
                     data-i18n-placeholder="automations-placeholder-goal"></textarea>
         </div>
         <div class="auto-field">
+          <label for="auto-f-preset" data-i18n="ann-repeat">Repeat</label>
+          <select id="auto-f-preset">
+            <option value="minutes" data-i18n="ann-every-minutes">Every N minutes</option>
+            <option value="hourly" data-i18n="ann-hourly">Hourly at :MM</option>
+            <option value="daily" data-i18n="ann-daily">Every day at HH:MM</option>
+            <option value="weekdays" data-i18n="ann-weekdays">Every weekday at HH:MM</option>
+            <option value="weekly" data-i18n="ann-weekly">Weekly on a weekday at HH:MM</option>
+            <option value="monthly" data-i18n="ann-monthly">Monthly on a day at HH:MM</option>
+            <option value="yearly" data-i18n="ann-yearly">Yearly on a month and day at HH:MM</option>
+            <option value="custom" data-i18n="ann-custom">Custom cron (advanced)</option>
+          </select>
+        </div>
+        <div class="auto-preset-fields" id="auto-preset-fields">
+          <div class="auto-field" data-preset="minutes">
+            <label for="auto-f-every" data-i18n="ann-every-label">Every</label>
+            <input type="number" id="auto-f-every" min="1" max="59" step="1" value="15" inputmode="numeric" />
+            <span class="auto-field-hint" data-i18n="ann-minutes-suffix">minutes</span>
+          </div>
+          <div class="auto-field" data-preset="hourly">
+            <label for="auto-f-minute" data-i18n="ann-minute-label">Minute</label>
+            <input type="number" id="auto-f-minute" min="0" max="59" step="1" value="0" inputmode="numeric" />
+          </div>
+          <div class="auto-field" data-preset="daily weekdays weekly monthly yearly">
+            <label for="auto-f-time" data-i18n="ann-time-label">Time</label>
+            <input type="time" id="auto-f-time" value="09:00" />
+          </div>
+          <div class="auto-field" data-preset="weekly">
+            <label for="auto-f-weekday" data-i18n="ann-weekday-label">Weekday</label>
+            <select id="auto-f-weekday"></select>
+          </div>
+          <div class="auto-field" data-preset="monthly yearly">
+            <label for="auto-f-monthday" data-i18n="ann-day-label">Day</label>
+            <input type="number" id="auto-f-monthday" min="1" max="31" step="1" value="1" inputmode="numeric" />
+          </div>
+          <div class="auto-field" data-preset="yearly">
+            <label for="auto-f-month" data-i18n="ann-month-label">Month</label>
+            <select id="auto-f-month"></select>
+          </div>
+        </div>
+        <div class="auto-field hidden" id="auto-cron-field">
           <label for="auto-f-cron" data-i18n="automations-cron-label">Cron expression (5 fields: min hour day month weekday)</label>
-          <input type="text" id="auto-f-cron" name="cron_expr" required maxlength="64"
+          <input type="text" id="auto-f-cron" name="cron_expr" maxlength="64"
                  data-i18n-placeholder="automations-placeholder-cron" autocomplete="off" spellcheck="false" />
-          <p class="auto-cron-preview" id="auto-cron-preview" aria-live="polite"></p>
+        </div>
+        <p class="auto-cron-preview" id="auto-cron-preview" aria-live="polite"></p>
+        <p class="auto-field-error" id="auto-cron-error" role="alert" aria-live="assertive"></p>
+        <div class="auto-field">
+          <span class="auto-field-label" data-i18n="ann-next-runs">Next 3 runs</span>
+          <ul class="auto-next-runs" id="auto-next-runs"></ul>
         </div>
         <div class="auto-field-row">
           <div class="auto-field">
@@ -54,8 +99,15 @@
             <select id="auto-f-tz" name="timezone"></select>
           </div>
           <div class="auto-field">
-            <label for="auto-f-runtime" data-i18n="automations-max-runtime-label">Max runtime (seconds)</label>
-            <input type="number" id="auto-f-runtime" name="max_runtime_secs" min="60" max="86400" step="60" value="900" />
+            <label for="auto-f-runtime-preset" data-i18n="automations-max-runtime-label">Max runtime</label>
+            <select id="auto-f-runtime-preset">
+              <option value="300" data-i18n="ann-runtime-5">5 minutes</option>
+              <option value="900" selected data-i18n="ann-runtime-15">15 minutes</option>
+              <option value="1800" data-i18n="ann-runtime-30">30 minutes</option>
+              <option value="3600" data-i18n="ann-runtime-60">60 minutes</option>
+              <option value="custom" data-i18n="ann-runtime-custom">Custom…</option>
+            </select>
+            <input type="number" id="auto-f-runtime" min="60" max="86400" step="60" value="900" class="hidden" />
           </div>
         </div>
         <fieldset class="auto-field">
