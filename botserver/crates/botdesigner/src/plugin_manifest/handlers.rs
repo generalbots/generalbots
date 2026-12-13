@@ -1,5 +1,5 @@
 use axum::{
-    extract::{Path, State},
+    extract::{Multipart, Path, State},
     response::{Html, IntoResponse},
     routing::{get, post, delete},
     Router,
@@ -8,8 +8,9 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::DesignerState;
+use botcorepkg::plugin::sign_manifest_json_with_hex_key;
 use super::{
-    ExposedFunction,
+    parse_manifest, ExposedFunction,
     load_manifests_from_drive, html_escape, DEFAULT_PLUGINS_PREFIX,
 };
 
@@ -264,10 +265,74 @@ pub async fn handle_remove_plugin(
 }
 
 pub async fn handle_upload_manifest(
-    State(_state): State<Arc<DesignerState>>,
+    State(state): State<Arc<DesignerState>>,
+    mut multipart: Multipart,
 ) -> impl IntoResponse {
-    Html(
-        r##"<div class="alert alert-warning">Upload via multipart not yet implemented. Place .json files directly in the plugins/ directory of the bot bucket.</div>"##,
+    let bucket = state.bucket_name.clone();
+    let mut uploaded: Option<Vec<u8>> = None;
+
+    while let Ok(Some(field)) = multipart.next_field().await {
+        if field.name() == Some("manifest") {
+            match field.bytes().await {
+                Ok(bytes) => uploaded = Some(bytes.to_vec()),
+                Err(e) => return Html(upload_error(&format!("Could not read the uploaded file: {e}"))),
+            }
+            break;
+        }
+    }
+
+    let Some(bytes) = uploaded else {
+        return Html(upload_error("Choose a .json manifest to upload."));
+    };
+    let text = match String::from_utf8(bytes) {
+        Ok(text) => text,
+        Err(_) => return Html(upload_error("The manifest must be UTF-8 JSON.")),
+    };
+    let mut manifest = match parse_manifest(&text) {
+        Ok(manifest) => manifest,
+        Err(e) => return Html(upload_error(&format!("Invalid manifest: {e}"))),
+    };
+    if manifest.name.contains('/') || manifest.name.contains('\\') || manifest.name.contains("..") {
+        return Html(upload_error("The plugin name must not contain path separators."));
+    }
+    manifest.signature = None;
+
+    let canonical = match manifest.canonical_json_without_signature() {
+        Ok(canonical) => canonical,
+        Err(e) => return Html(upload_error(&format!("Could not canonicalize manifest: {e}"))),
+    };
+    let key_hex = std::env::var("GB_PLUGIN_SIGNING_KEY").unwrap_or_default();
+    let signature = match sign_manifest_json_with_hex_key(&canonical, &key_hex) {
+        Ok(signature) => signature,
+        Err(e) => {
+            return Html(upload_error(&format!(
+                "Plugin signing is not configured on the server: {e}"
+            )))
+        }
+    };
+    manifest.signature = Some(signature);
+
+    let path = match plugin_object_key(&bucket, &manifest.name) {
+        Ok(path) => path,
+        Err(e) => return Html(upload_error(&format!("Unsafe manifest path: {e}"))),
+    };
+    let json = match serde_json::to_string_pretty(&manifest) {
+        Ok(json) => json,
+        Err(e) => return Html(upload_error(&format!("Could not serialize manifest: {e}"))),
+    };
+    if let Err(e) = (state.write_to_drive)(&bucket, &path, json.as_bytes(), "application/json") {
+        log::error!("Failed to persist uploaded plugin manifest: {e}");
+        return Html(upload_error(&format!("Could not save the manifest: {e}")));
+    }
+
+    log::info!("Uploaded signed plugin manifest: {} v{}", manifest.name, manifest.version);
+    handle_list_plugins(State(state)).await
+}
+
+fn upload_error(message: &str) -> String {
+    format!(
+        r##"<div id="plugin-list"><div class="alert alert-error" role="alert">{}</div></div>"##,
+        html_escape(message)
     )
 }
 

@@ -4,6 +4,7 @@ const botCoderTerminal = {
     sessionId: null,
     reconnectAttempts: 0,
     maxReconnectAttempts: 5,
+    connectionGeneration: 0,
 
     init: function() {
         const container = document.getElementById('xtermContainer');
@@ -176,6 +177,7 @@ const botCoderTerminal = {
 
     createSession: function(container) {
         var self = this;
+        var generation = this.connectionGeneration;
         var tok = this.token();
         var headers = { 'Content-Type': 'application/json' };
         if (tok) headers['Authorization'] = 'Bearer ' + tok;
@@ -191,6 +193,7 @@ const botCoderTerminal = {
                 return { ok: r.ok, status: r.status, data: data };
             });
         }).then((result) => {
+            if (generation !== self.connectionGeneration) return;
             var data = result.data;
             if (!result.ok || !data || !data.id) {
                 console.error('Terminal create failed:', result.status, data);
@@ -237,10 +240,14 @@ const botCoderTerminal = {
                 this.term.write('\x1b[31mConnection error. Attempting to reconnect...\x1b[0m\r\n');
             };
             this.ws.onclose = () => {
+                if (generation !== self.connectionGeneration) return;
                 this.term.write('\x1b[33m\x1b[1mDisconnected from terminal.\x1b[0m\r\n');
                 if (this.reconnectAttempts < this.maxReconnectAttempts) {
                     this.reconnectAttempts++;
-                    setTimeout(() => this.createSession(container), 2000 * this.reconnectAttempts);
+                    setTimeout(() => {
+                        if (generation !== self.connectionGeneration) return;
+                        self.createSession(container);
+                    }, 2000 * this.reconnectAttempts);
                 }
             };
         }).catch((err) => {
@@ -250,16 +257,23 @@ const botCoderTerminal = {
     },
 
     newTerminal: function() {
+        this.connectionGeneration++;
+        this.reconnectAttempts = 0;
         if (this.ws) {
             this.ws.close();
+            this.ws = null;
         }
         this.connect();
     },
 
     closeTerminal: function() {
+        // Invalidates every pending reconnect from the previous session.
+        this.connectionGeneration++;
+        this.reconnectAttempts = this.maxReconnectAttempts;
         if (this.ws) {
-            this.ws.send('\\exit');
+            try { this.ws.send('\\exit'); } catch (e) { /* already closed */ }
             this.ws.close();
+            this.ws = null;
         }
     },
 
@@ -270,9 +284,11 @@ const botCoderTerminal = {
     },
 
     reconnect: function() {
+        this.connectionGeneration++;
         this.reconnectAttempts = 0;
         if (this.ws) {
             this.ws.close();
+            this.ws = null;
         }
         this.connect();
     }

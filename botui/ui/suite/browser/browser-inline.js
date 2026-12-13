@@ -170,7 +170,15 @@
         return token ? { 'Authorization': 'Bearer ' + token } : {};
     }
 
+    function syncHistory() {
+        if (pages[activePage]) {
+            pages[activePage].history = history.slice();
+            pages[activePage].historyIndex = historyIndex;
+        }
+    }
+
     async function fetchViaProxy(url) {
+        var requestPage = activePage;
         try {
             setLoading(true);
             setSecurityInfo(url);
@@ -193,21 +201,25 @@
             if (!resp.ok) throw new Error('Proxy returned ' + resp.status + (resp.status === 401 ? ' (auth required)' : ''));
             var data = await resp.json();
 
-            var pageEl = viewport.querySelector('.browser-page[data-page="' + activePage + '"]');
+            var pageEl = viewport.querySelector('.browser-page[data-page="' + requestPage + '"]');
             var iframe = ensureIframe(pageEl);
             if (iframe) {
                 iframe.srcdoc = data.content || data.html || '<p>No content available</p>';
             }
 
-            pages[activePage].title = data.title || url;
-            pages[activePage].url = url;
+            if (pages[requestPage]) {
+                pages[requestPage].title = data.title || url;
+                pages[requestPage].url = url;
+            }
             updateTabs();
 
-            pageInfo.textContent = data.title || url;
-            setBrowserStatus('Done', 'ready');
+            if (activePage === requestPage) {
+                pageInfo.textContent = data.title || url;
+                setBrowserStatus('Done', 'ready');
+            }
         } catch (e) {
-            setBrowserStatus('Failed: ' + e.message, 'error');
-            var pageEl = viewport.querySelector('.browser-page[data-page="' + activePage + '"]');
+            if (activePage === requestPage) setBrowserStatus('Failed: ' + e.message, 'error');
+            var pageEl = viewport.querySelector('.browser-page[data-page="' + requestPage + '"]');
             var iframe = ensureIframe(pageEl);
             if (iframe) {
                 iframe.srcdoc = '<div style="padding:40px;text-align:center;color:var(--id-muted);font-family:sans-serif">'
@@ -217,7 +229,7 @@
                     + '</div>';
             }
         } finally {
-            loadingIndicator.style.display = 'none';
+            if (activePage === requestPage) loadingIndicator.style.display = 'none';
         }
     }
 
@@ -228,6 +240,7 @@
         }
         history.push(url);
         historyIndex = history.length - 1;
+        syncHistory();
         document.getElementById('btn-back').disabled = historyIndex <= 0;
         document.getElementById('btn-forward').disabled = true;
         fetchViaProxy(url);
@@ -245,7 +258,7 @@
             if (pages.length >= 10) return;
             var idx = pages.length;
             var pageEl = createPageContent(idx);
-            pages.push({ title: 'New Tab', url: '', pageEl: pageEl });
+            pages.push({ title: 'New Tab', url: '', pageEl: pageEl, history: [], historyIndex: -1 });
             GBBrowser.switchTab(idx);
         },
 
@@ -269,6 +282,10 @@
                 pages[activePage].pageEl.classList.add('active');
                 urlInput.value = pages[activePage].url || '';
                 setSecurityInfo(pages[activePage].url);
+                history = (pages[activePage].history || []).slice();
+                historyIndex = pages[activePage].historyIndex == null ? history.length - 1 : pages[activePage].historyIndex;
+                document.getElementById('btn-back').disabled = historyIndex <= 0;
+                document.getElementById('btn-forward').disabled = historyIndex >= history.length - 1;
             }
             updateTabs();
         },

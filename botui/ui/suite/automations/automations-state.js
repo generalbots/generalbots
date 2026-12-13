@@ -4,6 +4,7 @@ const AutoState = {
     schedules: [],
     runs: {},
     conversationJobs: [],
+    conversationJobsError: null,
     expandedRun: null,
     eventSources: {},
     editingId: null,

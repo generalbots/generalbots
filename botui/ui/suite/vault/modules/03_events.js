@@ -124,8 +124,12 @@
 
   Vault.revealItem = async function (item) {
     try {
+      var generation = Vault.state.revealGeneration || 0;
       var token = await Vault.ensureStepUp();
       var result = await Vault.reveal(item.id, token);
+      if (generation !== (Vault.state.revealGeneration || 0) || Vault.state.selectedId !== item.id) {
+        return;
+      }
       Vault.state.revealed = {
         itemId: item.id,
         fields: result.fields || {},
@@ -371,6 +375,30 @@
           Vault.deleteItem(item);
         }
       });
+    }
+
+    // Clear revealed secrets and any in-flight reveal when the app window is
+    // minimized or closed, or when the tab is hidden, so synthetic values do
+    // not survive outside the drawer.
+    var appRoot = document.querySelector('.gb-app[data-gb-app="vault"]');
+    function maskSensitive() {
+      if (Vault.state.selectedId || Vault.state.revealed || Vault.state.hideTimer) {
+        Vault.clearReveal();
+      }
+    }
+    document.addEventListener("gb-window-close", function (event) {
+      var id = event && event.detail && event.detail.id;
+      if (id && (id === "vault" || id.indexOf("vault-") === 0)) maskSensitive();
+    });
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) maskSensitive();
+    });
+    window.addEventListener("pagehide", maskSensitive);
+    var host = document.getElementById("window-vault") || appRoot;
+    if (host && typeof MutationObserver === "function") {
+      new MutationObserver(function () {
+        if (host.hidden || host.style.display === "none") maskSensitive();
+      }).observe(host, { attributes: true, attributeFilter: ["hidden", "style"] });
     }
   };
 })(window);

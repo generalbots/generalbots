@@ -10,7 +10,8 @@
     revealed: null,
     stepUp: null,
     loading: false,
-    hideTimer: null
+    hideTimer: null,
+    revealGeneration: 0
   };
 
   Vault.t = function (key, fallback, params) {
@@ -204,6 +205,9 @@
   };
 
   Vault.clearReveal = function () {
+    // Invalidate any reveal request still in flight so a late response cannot
+    // re-render the secret after the drawer was closed or minimized.
+    Vault.state.revealGeneration = (Vault.state.revealGeneration || 0) + 1;
     Vault.state.revealed = null;
     if (Vault.state.hideTimer) {
       clearTimeout(Vault.state.hideTimer);

@@ -119,12 +119,13 @@
     if (!state.conversation || !state.path) return;
     status("Creating share link…", "busy");
     var headers = authHeaders ? authHeaders({ "Content-Type": "application/json" }) : { "Content-Type": "application/json" };
-    var name = String(state.path).split("/").pop() || "file";
+    var path = String(state.path || "");
+    var file = path.indexOf("output/") === 0 ? path : "output/" + path.replace(/^\/+/, "");
     fetch("/api/agent/drive/share", {
       method: "POST",
       headers: headers,
       credentials: "same-origin",
-      body: JSON.stringify({ conversation_id: state.conversation, file: "output/" + name }),
+      body: JSON.stringify({ conversation_id: state.conversation, file: file }),
     })
       .then(function (res) {
         if (!res.ok) throw new Error("HTTP " + res.status);
@@ -134,15 +135,20 @@
         var url = (data && data.url) || "";
         if (!url) throw new Error("no link");
         var absolute = url.indexOf("http") === 0 ? url : window.location.origin + url;
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(absolute).catch(function (err) {
-            console.debug("[gb-preview] Share link copy failed:", err);
+        var copy = window.gbCopyText
+          ? window.gbCopyText(absolute)
+          : Promise.reject(new Error("Clipboard unavailable"));
+        Promise.resolve(copy)
+          .then(function () {
+            status("Share link copied", "ok");
+            if (window.GBToasts) GBToasts.show("Link ready", absolute, "success");
+          })
+          .catch(function (copyErr) {
+            status("Link ready — copy it manually", "ok");
+            if (window.GBToasts) {
+              GBToasts.show("Link ready", absolute + " (" + ((copyErr && copyErr.message) || "copy manually") + ")", "warning");
+            }
           });
-        }
-        status("Share link copied", "ok");
-        if (window.GBToasts) {
-          GBToasts.show("Link ready", absolute, "success");
-        }
       })
       .catch(function (err) {
         status("Share failed: " + err.message, "error");

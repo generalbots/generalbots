@@ -2,11 +2,28 @@
 'use strict';
 if (window.GBAppLifecycle) GBAppLifecycle.begin("pos");
 const PosApp = {
-    state: { products: [], cart: [], paymentMethod: 'cash', categories: [], activeCategory: 'all' },
+    state: { products: [], cart: [], paymentMethod: 'cash', categories: [], activeCategory: 'all', submitting: false, taxRate: 0 },
 
     init() {
+        const root = document.getElementById('pos-app') || document.body;
+        const configured = Number(root.getAttribute('data-tax-rate'));
+        this.state.taxRate = Number.isFinite(configured) && configured >= 0 ? configured : 0;
         document.getElementById('posSearch').addEventListener('input', e => this.filterProducts(e.target.value));
+        this.updateTaxLabel();
         this.loadProducts();
+    },
+
+    taxCents(subtotalCents) {
+        return Math.round(subtotalCents * this.state.taxRate / 100);
+    },
+
+    updateTaxLabel() {
+        const label = document.querySelector('.pos-cart-total-row span');
+        if (!label) return;
+        const key = this.state.taxRate
+            ? (window.gbT ? window.gbT('pos-tax-with-rate', 'Tax ({rate}%)', { rate: this.state.taxRate }) : 'Tax (' + this.state.taxRate + '%)')
+            : (window.gbT ? window.gbT('pos-tax', 'Tax') : 'Tax');
+        label.textContent = key;
     },
 
     authToken() {
@@ -186,7 +203,7 @@ const PosApp = {
             `).join('');
         }
         const subtotalCents = this.cartSubtotalCents();
-        const taxCents = Math.round(subtotalCents * 10 / 100);
+        const taxCents = this.taxCents(subtotalCents);
         const totalCents = subtotalCents + taxCents;
         document.getElementById('cart-subtotal').textContent = this.fmt(subtotalCents / 100);
         document.getElementById('cart-tax').textContent = this.fmt(taxCents / 100);
@@ -201,9 +218,12 @@ const PosApp = {
     },
 
     async confirmOrder() {
-        if (!this.state.cart.length) return;
+        if (!this.state.cart.length || this.state.submitting) return;
+        this.state.submitting = true;
+        const confirmBtn = document.getElementById('pos-confirm');
+        if (confirmBtn) confirmBtn.disabled = true;
         const subtotalCents = this.cartSubtotalCents();
-        const taxCents = Math.round(subtotalCents * 10 / 100);
+        const taxCents = this.taxCents(subtotalCents);
         const totalCents = subtotalCents + taxCents;
         const order = {
             items: this.state.cart.map(i => ({
@@ -237,6 +257,9 @@ const PosApp = {
             } else if (window.GBModal && typeof window.GBModal.alert === 'function') {
                 window.GBModal.alert(msg, 'POS');
             }
+        } finally {
+            this.state.submitting = false;
+            if (confirmBtn) confirmBtn.disabled = !this.state.cart.length;
         }
     },
 
