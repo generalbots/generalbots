@@ -182,9 +182,9 @@ fn first_sync_for(provider: &str, job: Option<&JobFacts>) -> FirstSync {
         "preview_ready"
     } else if matches!(status, "running" | "queued" | "scheduled") {
         "running"
-    } else if status == "completed" {
+    } else if status == "completed" && job.failed <= 0 {
         "verified"
-    } else if matches!(status, "partial" | "conflict") {
+    } else if matches!(status, "partial" | "conflict") || (status == "completed" && job.failed > 0) {
         "partial"
     } else if status == "failed" {
         "failed"

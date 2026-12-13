@@ -57,9 +57,7 @@ function updateStats(){
     if(window.GBAppKit&&window.GBAppKit.setStatValues)window.GBAppKit.setStatValues(values);
     else Object.keys(values).forEach(function(id){var el=document.getElementById(id);if(el)el.textContent=values[id]});
     var filesLabel=document.getElementById('stat-files-label');
-    if(filesLabel)filesLabel.textContent=state.currentFolder==='root'
-        ?t('o365-stat-drive-files','Drive Files')
-        :t('o365-stat-files-folder','Files in this folder');
+    if(filesLabel)filesLabel.textContent=t('o365-stat-drive-files','Drive Files');
 }
 
 function renderSharePoint(){

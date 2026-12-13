@@ -110,6 +110,15 @@ fn a_finished_import_verifies_the_target_and_reports_each_count() {
 }
 
 #[test]
+fn a_completed_status_with_failed_items_is_still_partial() {
+    let mut facts = job("completed", false);
+    facts.failed = 1;
+    let status = derive(&record("drive", Some("ready")), &[], Some(&facts));
+    assert_eq!(status.first_sync.state, "partial");
+    assert!(status.first_sync.can_retry);
+}
+
+#[test]
 fn a_partial_sync_offers_a_retry_that_replays_the_same_request() {
     let facts = job("partial", false);
     let status = derive(&record("drive", Some("ready")), &[], Some(&facts));

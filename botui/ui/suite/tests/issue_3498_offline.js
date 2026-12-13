@@ -156,10 +156,11 @@ function bootCanvas() {
     sandbox.window._canvasApp = C;
     const context = vm.createContext(sandbox);
     [
+        "canvas/modules/03_canvas_tools.js",
+        "canvas/modules/04_canvas_export_api.js",
         "canvas/modules/09a_selection_model.js",
         "canvas/modules/09b_snap.js",
         "canvas/modules/09c_layers.js",
-        "canvas/modules/03_canvas_tools.js",
         "canvas/modules/09_group_snap.js",
         "canvas/modules/02_canvas_render.js",
         "canvas/modules/00_draw_codec.js"
@@ -326,16 +327,16 @@ check("the v3 document keeps layers, connectors, groups and locks", () => {
     };
     const stored = codec.encodeDocument(document);
     assert.strictEqual(stored.version, 3);
-    assert.deepStrictEqual(stored.layers, document.layers, "layer order is written explicitly");
+    assert.strictEqual(JSON.stringify(stored.layers), JSON.stringify(document.layers), "layer order is written explicitly");
     assert.strictEqual(stored.activeLayerId, "layer_2");
-    assert.deepStrictEqual(stored.connectors, document.connectors);
+    assert.strictEqual(JSON.stringify(stored.connectors), JSON.stringify(document.connectors));
     assert.strictEqual(stored.elements[0].$x.group, "g1");
     assert.strictEqual(stored.elements[0].$x.locked, true);
 
     const back = codec.decodeDocument(JSON.stringify(stored));
-    assert.deepStrictEqual(back.layers, document.layers);
+    assert.strictEqual(JSON.stringify(back.layers), JSON.stringify(document.layers));
     assert.strictEqual(back.activeLayerId, "layer_2");
-    assert.deepStrictEqual(back.connectors, document.connectors);
+    assert.strictEqual(JSON.stringify(back.connectors), JSON.stringify(document.connectors));
     assert.strictEqual(back.elements[0].rotation, 45);
     assert.strictEqual(back.elements[0].group, "g1");
     assert.strictEqual(back.elements[0].locked, true);
@@ -343,7 +344,8 @@ check("the v3 document keeps layers, connectors, groups and locks", () => {
 
     booted.C.setDocumentLayers(back.layers, back.activeLayerId);
     booted.C.setCanvasElements(back.elements);
-    assert.deepStrictEqual(booted.C.layers.map((layer) => layer.name), ["Layer 1", "Layer 2"]);
+    assert.strictEqual(JSON.stringify(booted.C.layers.map((layer) => layer.name)),
+        JSON.stringify(["Layer 1", "Layer 2"]));
     assert.strictEqual(booted.C.activeLayerId, "layer_2");
     assert.strictEqual(booted.C.elements[0].group, "g1");
     assert.strictEqual(booted.C.elements[0].locked, true);
@@ -367,7 +369,7 @@ check("the layer list selects by id and restores focus", () => {
 });
 
 check("the page loads the modules in order and every locale carries the strings", () => {
-    const page = src("canvas.html");
+    const page = src("canvas/canvas.html");
     const order = ["09a_selection_model.js", "09b_snap.js", "09c_layers.js", "09_group_snap.js"];
     let previous = -1;
     order.forEach((file) => {

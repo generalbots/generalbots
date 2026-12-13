@@ -349,10 +349,10 @@ pub fn record_lesson(
         let Some(stored) = store.enrollments.get_mut(&enrollment_id) else {
             return None;
         };
-        if let Err(error) = CourseService::track_progress(stored, percent) {
+        if let Err(error) = CourseService::track_progress(&mut *stored, percent) {
             return Some(Err(error));
         }
-        let enrollment = stored.clone();
+        let enrollment = (*stored).clone();
         Some(Ok((enrollment, progress_from(&lessons, &state))))
     })
 }
@@ -379,8 +379,8 @@ pub fn complete(enrollment_id: Uuid) -> Option<Result<(Enrollment, Certification
             ));
         }
         let stored = store.enrollments.get_mut(&enrollment_id)?;
-        match CourseService::complete_course(stored) {
-            Ok(certificate) => Some(Ok((stored.clone(), certificate))),
+        match CourseService::complete_course(&mut *stored) {
+            Ok(certificate) => Some(Ok(((*stored).clone(), certificate))),
             Err(error) => Some(Err(error)),
         }
     })

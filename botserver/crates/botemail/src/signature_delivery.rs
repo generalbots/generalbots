@@ -156,7 +156,7 @@ pub fn append_plain_once(body: &str, signature: &DeliverySignature) -> String {
 
 /// A signature JPEG travels as a `multipart/related` inline part whose
 /// `Content-ID` matches the `cid:` reference already present in the HTML.
-pub fn inline_attachment(signature: &DeliverySignature) -> Option<lettre::message::Attachment> {
+pub fn inline_attachment(signature: &DeliverySignature) -> Option<lettre::message::SinglePart> {
     if signature.jpeg.is_empty() {
         return None;
     }

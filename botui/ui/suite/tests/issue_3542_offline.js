@@ -180,7 +180,8 @@ assert(html.indexOf("entity-chat-goal.js") > html.indexOf("entity-chat.js"),
 // 3. The retired deep link explains itself and uses the reviewed handoff.
 const registry = src("js/window-manager/01_registry.js");
 const deeplinks = src("js/window-manager/06_deeplinks.js");
-assert(/concierge:\s*\{[^}]*handoff:\s*"goal"/.test(registry),
+const conciergeLine = registry.split("\n").find((line) => line.trim().startsWith("concierge:"));
+assert(conciergeLine && conciergeLine.indexOf('handoff: "goal"') !== -1,
   "Concierge destination declares the goal handoff");
 assert(registry.indexOf("chat-plan-goal-open") !== -1, "the action label is catalogued");
 assert(deeplinks.indexOf("GBEntityChat.planGoal") !== -1,
@@ -190,7 +191,8 @@ assert(deeplinks.indexOf("concierge-planning-prompt") === -1,
   "the old duplicated planning prompt is gone");
 
 // 4. Saved URLs land on Chat instead of a blank or a bot-name guess.
-const server = read("botui/src/ui_server/mod.rs");
+const server = read("botui/src/ui_server/mod.rs") +
+  read("botui/src/ui_server/legacy_redirects.rs");
 assert(server.indexOf('"/suite/desktop.html?app=chat&plan=goal"') !== -1,
   "the legacy route targets Chat with the planning control");
 assert(server.indexOf('route("/suite/concierge/*path"') !== -1,

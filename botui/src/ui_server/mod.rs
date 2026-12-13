@@ -439,5 +439,3 @@ pub fn configure_login_router() -> Router {
 #[cfg(test)]
 #[path = "security_headers_tests.rs"]
 mod security_headers_tests;
-
-

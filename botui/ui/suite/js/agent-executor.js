@@ -1,8 +1,8 @@
 "use strict";
 
-/* #3542 — the Concierge wrapper and its retired `/api/agent/plan` call are
- * gone. A goal is now handed to Chat as an editable draft; this module only
- * keeps the old `gb-agent-execute` event and `openApp` entry point working. */
+/* #3542 — the Concierge wrapper and its retired planner call are gone. A goal
+ * is now handed to Chat as an editable draft; this module only keeps the old
+ * `gb-agent-execute` event and `openApp` entry point working. */
 const AgentExecutor = (() => {
   function execute(goal) {
     if (!goal) return;
