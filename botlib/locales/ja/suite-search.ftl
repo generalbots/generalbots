@@ -24,3 +24,14 @@ search-type-document = ドキュメント
 search-type-file = ファイル
 search-type-bot = ボット
 search-type-connector = コネクタ
+
+# #3602 — result distinction, preview and state restoration.
+search-filter-label = アプリで絞り込む
+search-filter-all = すべて
+search-type-record = レコード
+search-denied = これらの結果へのアクセス権がありません。
+search-gone = その結果は利用できなくなりました。
+search-hint = ↑↓ 移動 · Enter 開く · Space プレビュー · Esc 閉じる
+search-preview-title = プレビュー
+search-back = 結果に戻る
+search-open = 開く

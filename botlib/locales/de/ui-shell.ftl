@@ -405,3 +405,18 @@ close-all-cancel = Geöffnet lassen
 toast-repeated = { $count }-mal wiederholt
 close-all-incomplete-title = Einige Fenster blieben geöffnet
 close-all-incomplete-message = Diese Fenster konnten nicht geschlossen werden: { $windows }
+
+# #3599 — command palette ranking, grouping and truncation.
+palette-title = Befehlspalette
+palette-aria-label = Apps, Befehle und Touren suchen
+palette-filter-label = Nach App filtern
+palette-results-label = Ergebnisse
+palette-group-actions = Aktionen
+palette-group-apps = Anwendungen
+palette-group-help = Hilfe
+palette-filter-all-apps = Alle Apps
+palette-empty-hint = Beginnen Sie mit dem Namen einer App oder eines Befehls. Nichts läuft, bis Sie Enter drücken.
+palette-needs = Benötigt: {fields}
+palette-more = {count} weitere anzeigen ({shown} von {total})
+palette-count = {shown} von {total} Ergebnissen
+palette-kind-action = Aktion

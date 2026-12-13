@@ -1090,3 +1090,20 @@ campaigns-ai-need-input = 먼저 목표와 오디언스를 설명하세요.
 campaigns-ai-draft-ready = AI 초안이 준비되었습니다. 제목과 본문을 확인한 뒤 저장하세요.
 campaigns-instagram-scheduled = Instagram 캠페인이 예약되었습니다(AI 콘텐츠 파이프라인).
 campaigns-instagram-failed = Instagram 캠페인 실패: {message}
+
+# #3480 — live variable preview in message templates.
+templates-live-preview = 실시간 미리보기
+templates-sample-values = 예시 값 — 전송되지 않습니다
+templates-insert-at-caret = 커서 위치에 삽입
+templates-ask = 이유 묻기
+templates-ask-question = 모든 변수를 유지한 더 짧은 버전을 제안해 주세요.
+templates-unresolved = 해결되지 않은 필드: {fields}
+templates-missing-count = 미해결 {count}개
+templates-dirty = 저장되지 않은 변경
+templates-revision = 리비전 {revision}
+templates-preview-empty = 아직 미리 볼 내용이 없습니다.
+templates-context-revision = 리비전: {revision}
+templates-context-unresolved = 해결되지 않은 필드: {fields}
+templates-context-body = 현재 본문: {body}
+templates-access = 더 이상 이 템플릿에 접근할 수 없습니다.
+templates-import-title = 가져오기

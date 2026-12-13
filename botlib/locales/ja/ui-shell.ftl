@@ -405,3 +405,18 @@ close-all-cancel = 開いたままにする
 toast-repeated = { $count } 回繰り返し
 close-all-incomplete-title = 開いたままのウィンドウがあります
 close-all-incomplete-message = 次のウィンドウを閉じられませんでした: { $windows }
+
+# #3599 — command palette ranking, grouping and truncation.
+palette-title = コマンドパレット
+palette-aria-label = アプリ、コマンド、ツアーを検索
+palette-filter-label = アプリで絞り込む
+palette-results-label = 結果
+palette-group-actions = アクション
+palette-group-apps = アプリ
+palette-group-help = ヘルプ
+palette-filter-all-apps = すべてのアプリ
+palette-empty-hint = アプリ名またはコマンド名を入力してください。Enter を押すまで何も実行されません。
+palette-needs = 必要: {fields}
+palette-more = さらに {count} 件表示（{shown}/{total}）
+palette-count = {total} 件中 {shown} 件
+palette-kind-action = アクション

@@ -1115,3 +1115,20 @@ campaigns-ai-need-input = Сначала опишите цель и аудито
 campaigns-ai-draft-ready = Черновик ИИ готов — проверьте тему и текст, затем сохраните.
 campaigns-instagram-scheduled = Кампания Instagram запланирована (ИИ-конвейер контента).
 campaigns-instagram-failed = Сбой кампании Instagram: {message}
+
+# #3480 — live variable preview in message templates.
+templates-live-preview = Живой просмотр
+templates-sample-values = Синтетические значения — ничего не отправляется
+templates-insert-at-caret = Вставить в позицию курсора
+templates-ask = Спросить почему
+templates-ask-question = Предложите более короткую версию с сохранением всех переменных.
+templates-unresolved = Неразрешённые поля: {fields}
+templates-missing-count = {count} не разрешено
+templates-dirty = Несохранённые изменения
+templates-revision = Ревизия {revision}
+templates-preview-empty = Пока нечего показывать.
+templates-context-revision = Ревизия: {revision}
+templates-context-unresolved = Неразрешённые поля: {fields}
+templates-context-body = Текущий текст: {body}
+templates-access = У вас больше нет доступа к этому шаблону.
+templates-import-title = Импорт

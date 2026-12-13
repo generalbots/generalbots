@@ -916,3 +916,20 @@ campaigns-ai-need-input = 先に目的とオーディエンスを説明してく
 campaigns-ai-draft-ready = AI 下書きの準備ができました。件名と本文を確認して保存してください。
 campaigns-instagram-scheduled = Instagram キャンペーンを予約しました（AI コンテンツパイプライン）。
 campaigns-instagram-failed = Instagram キャンペーンに失敗: {message}
+
+# #3480 — live variable preview in message templates.
+templates-live-preview = ライブプレビュー
+templates-sample-values = サンプル値 — 送信されません
+templates-insert-at-caret = カーソル位置に挿入
+templates-ask = 理由を聞く
+templates-ask-question = すべての変数を保持した短い版を提案してください。
+templates-unresolved = 未解決のフィールド: {fields}
+templates-missing-count = 未解決 {count} 件
+templates-dirty = 未保存の変更
+templates-revision = リビジョン {revision}
+templates-preview-empty = まだプレビューできる内容がありません。
+templates-context-revision = リビジョン: {revision}
+templates-context-unresolved = 未解決のフィールド: {fields}
+templates-context-body = 現在の本文: {body}
+templates-access = このテンプレートへのアクセス権がなくなりました。
+templates-import-title = インポート

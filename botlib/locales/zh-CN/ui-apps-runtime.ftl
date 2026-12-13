@@ -916,3 +916,20 @@ campaigns-ai-need-input = 请先描述目标和受众。
 campaigns-ai-draft-ready = AI 草稿已就绪，请检查主题和正文后保存。
 campaigns-instagram-scheduled = Instagram 活动已排程（AI 内容管道）。
 campaigns-instagram-failed = Instagram 活动失败：{message}
+
+# #3480 — live variable preview in message templates.
+templates-live-preview = 实时预览
+templates-sample-values = 合成值 — 不会发送任何内容
+templates-insert-at-caret = 在光标处插入
+templates-ask = 询问原因
+templates-ask-question = 建议一个保留所有变量的更短版本。
+templates-unresolved = 未解析字段：{fields}
+templates-missing-count = {count} 个未解析
+templates-dirty = 未保存的更改
+templates-revision = 修订 {revision}
+templates-preview-empty = 暂无可预览的内容。
+templates-context-revision = 修订：{revision}
+templates-context-unresolved = 未解析字段：{fields}
+templates-context-body = 当前正文：{body}
+templates-access = 你已无权访问此模板。
+templates-import-title = 导入

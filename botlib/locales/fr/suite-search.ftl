@@ -24,3 +24,14 @@ search-type-document = Document
 search-type-file = Fichier
 search-type-bot = Bot
 search-type-connector = Connecteur
+
+# #3602 — result distinction, preview and state restoration.
+search-filter-label = Filtrer par app
+search-filter-all = Tous
+search-type-record = Enregistrement
+search-denied = Vous n'avez pas accès à ces résultats.
+search-gone = Ce résultat n'est plus disponible.
+search-hint = ↑↓ déplacer · Entrée ouvrir · Espace aperçu · Échap fermer
+search-preview-title = Aperçu
+search-back = Retour aux résultats
+search-open = Ouvrir

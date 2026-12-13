@@ -11,10 +11,13 @@
     error: "",
     currentHash: "",
     approvedHash: "",
+    boundHash: "",
     fetchedAt: "",
     diff: [],
     firstReview: false,
-    content: ""
+    content: "",
+    boundContent: "",
+    liveAvailable: false
   };
 
   function shortHash(hash) {
@@ -36,6 +39,17 @@
     }
     return window.crypto.subtle.digest("SHA-256", new window.TextEncoder().encode(text))
       .then(hex).catch(function () { return ""; });
+  }
+
+  // A review point can still show the bound revision when the live document
+  // read is denied or offline. Settle both reads independently instead of
+  // failing the whole comparison on the weaker one.
+  function settle(promise) {
+    return promise.then(function (value) {
+      return { ok: true, value: value };
+    }, function (error) {
+      return { ok: false, error: error };
+    });
   }
 
   function seenKey(record) {

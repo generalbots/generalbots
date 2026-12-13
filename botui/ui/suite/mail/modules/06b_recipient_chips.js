@@ -321,7 +321,6 @@
         input.setAttribute("autocomplete", "off");
         input.setAttribute("aria-describedby", "compose-recipient-status");
         input.addEventListener("input", function () {
-            // A typed separator commits everything before it.
             if (/[,;\n\r]/.test(input.value)) commitInput(field);
         });
         input.addEventListener("keydown", function (event) {

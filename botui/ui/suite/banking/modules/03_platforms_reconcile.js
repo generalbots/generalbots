@@ -18,6 +18,9 @@ Object.assign(app, {
         if (!el) return;
         const plats = this.state.platforms;
         if (!plats.length) { el.innerHTML = '<div class="empty-state"><p>No platforms configured</p></div>'; return; }
+        const ordersLabel = window.gbT
+            ? window.gbT('banking-view-orders', 'View platform orders')
+            : 'View platform orders';
         el.innerHTML = plats.map(p => `
             <div class="platform-card">
                 <div class="platform-card-header">
@@ -32,7 +35,7 @@ Object.assign(app, {
                 </div>
                 <div class="platform-actions">
                     <button onclick="BankingApp.syncPlatform('${p.id}')">Sync Now</button>
-                    <button onclick="BankingApp.viewPlatformOrders('${p.id}')">View Orders</button>
+                    <button onclick="BankingApp.viewPlatformOrders('${p.id}')" title="${this.esc(ordersLabel)}" aria-label="${this.esc(ordersLabel)}">${this.esc(ordersLabel)}</button>
                 </div>
             </div>
         `).join('');
@@ -43,12 +46,19 @@ Object.assign(app, {
         catch (e) { this.toast('Sync failed: ' + e.message); }
     },
 
-    async viewPlatformOrders(id) {
-        await this.loadTransactions();
-        const platform = (this.state.platforms || []).find(p => String(p.id) === String(id));
-        const tab = document.querySelector('.tab-item[data-view="transactions"]');
-        if (tab) tab.click();
-        this.filterTransactions(platform ? (platform.name || id) : id);
+    viewPlatformOrders(id) {
+        // #3527: the scoped order view lives in modules/06_reconcile_compare.js.
+        // The old "coming soon" toast and the redirect to an unscoped
+        // transactions table are both gone.
+        if (typeof this.openPlatformOrders === 'function') return this.openPlatformOrders(id);
+        const panel = document.getElementById('banking-platform-orders');
+        if (!panel) return;
+        const message = window.gbT
+            ? window.gbT('banking-order-unavailable', 'This platform does not expose a scoped order view. No unrelated transactions are shown.')
+            : 'This platform does not expose a scoped order view. No unrelated transactions are shown.';
+        panel.hidden = false;
+        panel.setAttribute('data-state', 'unavailable');
+        panel.innerHTML = '<p class="reconcile-compare-empty">' + this.esc(message) + '</p>';
     },
 
     async loadReconcile() {
@@ -78,7 +88,7 @@ Object.assign(app, {
             const selected = isBank ? this.state.selectedBank : this.state.selectedPlat;
             const type = isBank ? 'bank' : 'plat';
             el.innerHTML = items.map(i => `
-                <div class="reconcile-item${String(selected) === String(i.id) ? ' selected' : ''}" data-id="${i.id}" onclick="BankingApp.selectItem('${type}','${i.id}',this)">
+                <div class="reconcile-item${String(selected) === String(i.id) ? ' selected' : ''}" data-id="${i.id}" data-side="${type}" role="button" tabindex="0" aria-pressed="${String(selected) === String(i.id) ? 'true' : 'false'}" onclick="BankingApp.selectItem('${type}','${i.id}',this)">
                     <div class="reconcile-item-top">
                         <span class="reconcile-item-desc">${this.esc(i.description || i.order_id || '-')}</span>
                         <span class="reconcile-item-amount">${this.fmtBRL(parseFloat(i.amount)||0)}</span>

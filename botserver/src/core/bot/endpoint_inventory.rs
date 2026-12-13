@@ -202,6 +202,7 @@ pub(crate) const ALL_ROUTES: &[ApiEndpoint] = &[
     ApiEndpoint { method: "POST", path: "/api/calendar/calendars/:id/share", summary: "registered in crates/botcalendar/src/lib.rs" },
     ApiEndpoint { method: "GET", path: "/api/calendar/calendars/{id}", summary: "registered in crates/botcalendar/src/lib.rs" },
     ApiEndpoint { method: "POST", path: "/api/calendar/conflicts", summary: "registered in crates/botcalendar/src/lib.rs" },
+    ApiEndpoint { method: "POST", path: "/api/calendar/free-slots", summary: "registered in crates/botcalendar/src/lib.rs; shared free-slot search across calendars" },
     ApiEndpoint { method: "POST", path: "/api/calendar/event/save", summary: "registered in src/main_module/routes/misc_handlers.rs" },
     ApiEndpoint { method: "GET", path: "/api/canvas", summary: "registered in crates/botcanvas/src/lib.rs" },
     ApiEndpoint { method: "POST", path: "/api/canvas", summary: "Create an editable vector and bitmap canvas" },

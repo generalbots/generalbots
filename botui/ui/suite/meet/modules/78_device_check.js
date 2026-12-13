@@ -398,9 +398,12 @@
             '<button type="button" class="btn-secondary" id="meet-device-retry" hidden data-i18n="meet-device-retry">Retry</button>' +
             '<button type="button" class="btn-secondary" id="meet-device-limited" hidden data-i18n="meet-device-limited">Join with limited audio and video</button>' +
             "</div>";
-        var anchor = modal.querySelector(".preview-container");
+        var anchor = modal.querySelector(".modal-actions");
         if (anchor && anchor.parentNode === form) form.insertBefore(block, anchor);
         else form.appendChild(block);
+        if (window.__gbI18nShared && window.__gbI18nShared.translatePage) {
+            window.__gbI18nShared.translatePage(block);
+        }
 
         var start = el("meet-device-start");
         if (start) start.addEventListener("click", startPreview);
@@ -425,8 +428,8 @@
         refreshDevices();
     }
 
-    function applyOutput() {
-        var chosen = prefs();
+    function applyOutput(chosen) {
+        chosen = chosen || prefs();
         var media = document.querySelectorAll("audio, video");
         media.forEach(function (node) {
             if (typeof node.setSinkId !== "function") return;

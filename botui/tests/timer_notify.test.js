@@ -128,8 +128,7 @@ assertEqual(closed.sent.length, 0, "a missing composer still does not send");
 closed.elements.messageInput = makeEl("messageInput");
 closed.intervals[0].fn();
 assertEqual(closed.sent.length, 1, "the retry delivers once the composer exists");
-closed.intervals[0].fn();
-assertEqual(closed.sent.length, 1, "the retry stops after one delivery");
+assertEqual(closed.intervals[0], null, "the retry stops after one delivery");
 
 let clears = 0;
 const bounded = load(false, true);

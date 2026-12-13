@@ -405,3 +405,18 @@ close-all-cancel = 保持打开
 toast-repeated = 重复 { $count } 次
 close-all-incomplete-title = 部分窗口仍未关闭
 close-all-incomplete-message = 以下窗口无法关闭：{ $windows }
+
+# #3599 — command palette ranking, grouping and truncation.
+palette-title = 命令面板
+palette-aria-label = 搜索应用、命令和导览
+palette-filter-label = 按应用筛选
+palette-results-label = 结果
+palette-group-actions = 操作
+palette-group-apps = 应用
+palette-group-help = 帮助
+palette-filter-all-apps = 所有应用
+palette-empty-hint = 开始输入应用或命令名称。按 Enter 前不会执行任何操作。
+palette-needs = 需要：{fields}
+palette-more = 再显示 {count} 个（{shown}/{total}）
+palette-count = {total} 个结果中的 {shown} 个
+palette-kind-action = 操作

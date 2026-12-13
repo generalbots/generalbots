@@ -916,3 +916,20 @@ campaigns-ai-need-input = Décrivez d’abord l’objectif et l’audience.
 campaigns-ai-draft-ready = Brouillon IA prêt — vérifiez l’objet et le corps, puis enregistrez.
 campaigns-instagram-scheduled = Campagne Instagram planifiée (pipeline de contenu IA).
 campaigns-instagram-failed = Échec de la campagne Instagram : {message}
+
+# #3480 — live variable preview in message templates.
+templates-live-preview = Aperçu en direct
+templates-sample-values = Valeurs synthétiques — rien n'est envoyé
+templates-insert-at-caret = Insérer au curseur
+templates-ask = Demander pourquoi
+templates-ask-question = Proposez une version plus courte en conservant toutes les variables.
+templates-unresolved = Champs non résolus : {fields}
+templates-missing-count = {count} non résolus
+templates-dirty = Modifications non enregistrées
+templates-revision = Révision {revision}
+templates-preview-empty = Rien à prévisualiser pour l'instant.
+templates-context-revision = Révision : {revision}
+templates-context-unresolved = Champs non résolus : {fields}
+templates-context-body = Corps actuel : {body}
+templates-access = Vous n'avez plus accès à ce modèle.
+templates-import-title = Importer

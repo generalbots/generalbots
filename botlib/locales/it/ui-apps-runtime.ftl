@@ -1115,3 +1115,20 @@ campaigns-ai-need-input = Descrivi prima obiettivo e pubblico.
 campaigns-ai-draft-ready = Bozza IA pronta: controlla oggetto e corpo, poi salva.
 campaigns-instagram-scheduled = Campagna Instagram pianificata (pipeline contenuti IA).
 campaigns-instagram-failed = Campagna Instagram non riuscita: {message}
+
+# #3480 — live variable preview in message templates.
+templates-live-preview = Anteprima dal vivo
+templates-sample-values = Valori sintetici — nulla viene inviato
+templates-insert-at-caret = Inserisci nel punto del cursore
+templates-ask = Chiedi perché
+templates-ask-question = Suggerisci una versione più breve mantenendo tutte le variabili.
+templates-unresolved = Campi non risolti: {fields}
+templates-missing-count = {count} non risolti
+templates-dirty = Modifiche non salvate
+templates-revision = Revisione {revision}
+templates-preview-empty = Niente da mostrare.
+templates-context-revision = Revisione: {revision}
+templates-context-unresolved = Campi non risolti: {fields}
+templates-context-body = Corpo attuale: {body}
+templates-access = Non hai più accesso a questo modello.
+templates-import-title = Importa

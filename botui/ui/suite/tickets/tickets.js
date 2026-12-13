@@ -15,7 +15,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
         let __tries = 0;
         const __try = function () {
             const target = Array.prototype.find.call(
-                document.querySelectorAll('.ticket-item'),
+                document.querySelectorAll('.ticket-card'),
                 function (item) { return item.dataset.id === __target; }
             );
             if (window.selectTicket && target) {
@@ -48,11 +48,18 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
             item.classList.remove("selected");
             item.removeAttribute("aria-current");
         });
+        document.querySelectorAll(".sla-queue-item").forEach(function(item) {
+            item.classList.remove("selected");
+        });
         var el = document.querySelector('.ticket-card[data-id="' + ticketId + '"]');
         if (el) {
             el.classList.add("selected");
             el.setAttribute("aria-current", "true");
         }
+        // #3515 — a queue row keeps the selected state even when the case is
+        // not part of the current list filter, so the pane still gets context.
+        var queueRow = document.querySelector('.sla-queue-item[data-id="' + ticketId + '"]');
+        if (queueRow) queueRow.classList.add("selected");
         htmx.ajax("GET", "/api/ui/tickets/" + ticketId, "#ticket-detail");
         // #3219 — the Related panel mounts on the same detail surface.
         document.dispatchEvent(new CustomEvent("ticket:opened", {
@@ -180,6 +187,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
         var active = document.querySelector(".tickets-tab.active");
         var status = active ? active.dataset.view : "all";
         htmx.ajax("GET", "/api/ui/tickets?status=" + status, "#tickets-list-body");
+        if (window.refreshSlaQueue) window.refreshSlaQueue();
     };
 
     window.showItSmSection = function (section, btn) {

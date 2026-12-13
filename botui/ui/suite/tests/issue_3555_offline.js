@@ -280,10 +280,11 @@ test("internal and admin surfaces keep their approved host", function () {
 
 // ----- public app list -----------------------------------------------------
 test("anonymous public list is stable and excludes discovery-only entries", function () {
-  var sandbox = registrySandbox();
-  load(REGISTRY, sandbox);
-  var WM = sandbox.context.__GBWindowManager;
-  var embedded = WM.APPS_REGISTRY;
+  // The embedded list is the stub catalog, so read it before installing the
+  // fake API responses (the module fetches on load).
+  var probe = registrySandbox();
+  load(REGISTRY, probe);
+  var embedded = probe.context.__GBWindowManager.APPS_REGISTRY;
   var catalog = embedded.map(function (app) {
     return {
       id: app.id,
@@ -296,6 +297,7 @@ test("anonymous public list is stable and excludes discovery-only entries", func
       compiled: true,
     };
   });
+  var sandbox = registrySandbox();
   sandbox.context.fetch = function (url) {
     if (url === "/api/product") {
       return Promise.resolve({ ok: true, json: function () {
@@ -307,7 +309,9 @@ test("anonymous public list is stable and excludes discovery-only entries", func
     }
     return Promise.resolve({ ok: false });
   };
+  load(REGISTRY, sandbox);
   load(COMPAT, sandbox);
+  var WM = sandbox.context.__GBWindowManager;
   return new Promise(function (resolve) { setTimeout(resolve, 25); }).then(function () {
     var list = sandbox.context.APPS_REGISTRY || [];
     var ids = list.map(function (app) { return app.id; });

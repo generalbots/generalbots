@@ -406,3 +406,18 @@ close-all-cancel = Оставить открытыми
 toast-repeated = Повторено { $count } раз
 close-all-incomplete-title = Некоторые окна остались открыты
 close-all-incomplete-message = Эти окна не удалось закрыть: { $windows }
+
+# #3599 — command palette ranking, grouping and truncation.
+palette-title = Палитра команд
+palette-aria-label = Поиск приложений, команд и туров
+palette-filter-label = Фильтр по приложению
+palette-results-label = Результаты
+palette-group-actions = Действия
+palette-group-apps = Приложения
+palette-group-help = Справка
+palette-filter-all-apps = Все приложения
+palette-empty-hint = Начните вводить название приложения или команды. Ничего не выполняется до нажатия Enter.
+palette-needs = Требуется: {fields}
+palette-more = Показать ещё {count} ({shown} из {total})
+palette-count = {shown} из {total} результатов
+palette-kind-action = Действие

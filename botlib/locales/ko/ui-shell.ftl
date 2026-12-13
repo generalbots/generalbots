@@ -407,3 +407,18 @@ close-all-cancel = 열어 두기
 toast-repeated = { $count }회 반복됨
 close-all-incomplete-title = 일부 창이 열린 상태로 남아 있습니다
 close-all-incomplete-message = 다음 창을 닫을 수 없습니다: { $windows }
+
+# #3599 — command palette ranking, grouping and truncation.
+palette-title = 명령 팔레트
+palette-aria-label = 앱, 명령 및 투어 검색
+palette-filter-label = 앱으로 필터
+palette-results-label = 결과
+palette-group-actions = 작업
+palette-group-apps = 애플리케이션
+palette-group-help = 도움말
+palette-filter-all-apps = 모든 앱
+palette-empty-hint = 앱이나 명령 이름을 입력하세요. Enter를 누르기 전에는 아무것도 실행되지 않습니다.
+palette-needs = 필요: {fields}
+palette-more = {count}개 더 보기 ({shown}/{total})
+palette-count = {total}개 중 {shown}개
+palette-kind-action = 작업

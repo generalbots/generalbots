@@ -24,3 +24,14 @@ search-type-document = 文档
 search-type-file = 文件
 search-type-bot = 机器人
 search-type-connector = 连接器
+
+# #3602 — result distinction, preview and state restoration.
+search-filter-label = 按应用筛选
+search-filter-all = 全部
+search-type-record = 记录
+search-denied = 你无权访问这些结果。
+search-gone = 该结果已不可用。
+search-hint = ↑↓ 移动 · Enter 打开 · 空格 预览 · Esc 关闭
+search-preview-title = 预览
+search-back = 返回结果
+search-open = 打开
