@@ -1697,7 +1697,6 @@ memory-detail-empty = 기억을 선택해 검토하세요.
 memory-detail-content-label = 기억 내용
 memory-before = 변경 전
 memory-after = 변경 후
-memory-forget = 잊기
 memory-forget-explain = 잊기는 이 기억을 영구히 삭제합니다. 다른 기억과 파일에는 영향이 없습니다.
 memory-forget-confirm = 이 기억 잊기
 memory-load-error = 기억 불러오기 실패: { $error }

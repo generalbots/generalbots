@@ -34,3 +34,9 @@ entity-chat-context-removed = 已移除上下文。草稿将在没有上下文�
 entity-chat-type-note = 便签
 entity-chat-type-record = 记录
 entity-chat-type-selection = 所选内容
+
+# Merged from ui-entity-chat.ftl (#i18n duplicate catalog)
+entity-chat-question-required = 请先写下问题。
+entity-chat-type-campaign = 活动
+entity-chat-type-event = 事件
+entity-chat-type-approval = 审批

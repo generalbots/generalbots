@@ -1697,7 +1697,6 @@ memory-detail-empty = Выберите воспоминание для прос�
 memory-detail-content-label = Содержание воспоминания
 memory-before = До
 memory-after = После
-memory-forget = Забыть
 memory-forget-explain = «Забыть» удаляет воспоминание навсегда. Другие воспоминания и файлы не затрагиваются.
 memory-forget-confirm = Забыть это воспоминание
 memory-load-error = Ошибка загрузки воспоминаний: { $error }

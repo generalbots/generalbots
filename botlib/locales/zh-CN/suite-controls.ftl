@@ -9,6 +9,3 @@ tax-product-amount = 商品金额
 tax-add-product = 添加商品
 tax-icms-label = ICMS (%)
 terminal-end-session = 结束会话并关闭标签页
-chat-empty-plan = 规划目标
-chat-plan-goal-title = 规划目标
-chat-plan-goal-unavailable = 聊天中目前无法规划目标。草稿已保留。

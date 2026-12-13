@@ -34,3 +34,9 @@ entity-chat-context-removed = コンテキストを削除しました。下書�
 entity-chat-type-note = ノート
 entity-chat-type-record = レコード
 entity-chat-type-selection = 選択範囲
+
+# Merged from ui-entity-chat.ftl (#i18n duplicate catalog)
+entity-chat-question-required = 先に質問を入力してください。
+entity-chat-type-campaign = キャンペーン
+entity-chat-type-event = イベント
+entity-chat-type-approval = 承認

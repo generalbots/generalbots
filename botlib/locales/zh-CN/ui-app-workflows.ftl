@@ -97,7 +97,6 @@ kyc-check-identity-hint = Confirm the legal name and tax id match the evidence.
 kyc-check-identity-ok = The profile carries a legal name and tax id.
 kyc-check-documents = Document evidence
 kyc-check-documents-hint = Confirm every document belongs to this customer and is still valid.
-kyc-check-documents = Document evidence
 kyc-check-documents-missing = No identity document is on file. Request one before approving.
 kyc-check-document-restricted = Evidence is restricted for your role; confirm the checklist item without opening it.
 kyc-check-risk = Risk signals

@@ -1697,7 +1697,6 @@ memory-detail-empty = Select a memory to review it.
 memory-detail-content-label = Memory content
 memory-before = Before
 memory-after = After
-memory-forget = Forget
 memory-forget-explain = Forget removes this memory permanently. Other memories and your files are not affected.
 memory-forget-confirm = Forget this memory
 memory-load-error = Failed to load memories: { $error }

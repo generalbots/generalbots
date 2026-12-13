@@ -5,6 +5,5 @@ photo-editor-mime-mismatch = Содержимое файла ({ $actual }) не 
 photo-editor-save-unsupported = Этот браузер не может сохранять файлы { $extension }; используйте «Сохранить как» с именем .png.
 migration-job-missing = Эта задача миграции больше не существует на сервере. Её данные могли быть удалены; выберите другую задачу.
 workspace-media-alt = Мультимедиа
-sheet-connect-refresh-unavailable = Аутентифицированное обновление коннектора недоступно в этом локальном предпросмотре.
 sheet-connect-snapshot-simulated = ИМИТАЦИЯ
 photo-editor-save-failed = Не удалось сохранить: холст не создал изображение.

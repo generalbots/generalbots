@@ -1694,7 +1694,6 @@ memory-detail-empty = メモリーを選択して確認します。
 memory-detail-content-label = メモリー内容
 memory-before = 変更前
 memory-after = 変更後
-memory-forget = 忘れる
 memory-forget-explain = 「忘れる」はこのメモリーを完全に削除します。他のメモリーやファイルには影響しません。
 memory-forget-confirm = このメモリーを忘れる
 memory-load-error = メモリーの読み込みに失敗: { $error }

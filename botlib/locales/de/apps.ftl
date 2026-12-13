@@ -1694,7 +1694,6 @@ memory-detail-empty = Wählen Sie eine Erinnerung zur Überprüfung.
 memory-detail-content-label = Inhalt der Erinnerung
 memory-before = Vorher
 memory-after = Nachher
-memory-forget = Vergessen
 memory-forget-explain = Vergessen entfernt diese Erinnerung dauerhaft. Andere Erinnerungen und Ihre Dateien bleiben unberührt.
 memory-forget-confirm = Diese Erinnerung vergessen
 memory-load-error = Erinnerungen konnten nicht geladen werden: { $error }

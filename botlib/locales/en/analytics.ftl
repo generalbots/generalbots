@@ -256,5 +256,5 @@ analytics-brush-role-system = System
 analytics-brush-none = —
 analytics-brush-records-note = Message text is encrypted at rest; this table lists the record metadata.
 
-analytics-brush-permitted = Permitted filters: {filters}
+analytics-brush-permitted = Permitted filters: { $filters }
 analytics-brush-access = You no longer have access to this metric.

@@ -34,3 +34,9 @@ entity-chat-context-removed = 컨텍스트가 제거되었습니다. 초안은 �
 entity-chat-type-note = 노트
 entity-chat-type-record = 레코드
 entity-chat-type-selection = 선택 항목
+
+# Merged from ui-entity-chat.ftl (#i18n duplicate catalog)
+entity-chat-question-required = 먼저 질문을 작성하세요.
+entity-chat-type-campaign = 캠페인
+entity-chat-type-event = 이벤트
+entity-chat-type-approval = 승인

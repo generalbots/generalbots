@@ -1,7 +1,6 @@
 # Recherche globale (#3602) — comparer les résultats et revenir à la même recherche.
 search-results-label = Résultats de recherche
 search-result-meta = {app} · {type}
-search-no-results = Aucun résultat pour « {query} »
 search-preview = Aperçu
 search-preview-label = Afficher l’aperçu du titre complet et des détails
 search-sign-in = Connectez-vous pour rechercher dans toutes les applications

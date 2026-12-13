@@ -56,7 +56,8 @@ docs-page-numbers-status-recalculated = ページ番号を再計算しました:
 docs-page-numbers-export-not-applied = ページ番号は設定されていますが、まだ文書に適用されていません。エクスポート前に適用してください。
 docs-page-numbers-export-refs = ページ相互参照はエディターの段組みを使用します。エクスポートしたファイルでは改ページが異なる場合があります。
 docs-page-numbers-export-unpaged = この形式はページ分割しません。ページ番号と相互参照はエディターのテキストとしてエクスポートされます。
-docs-page-numbers-template-page = { $page } / { $pages } ページ
+docs-page-numbers-template-page = { $page } ページ
+
 docs-page-numbers-template-page-of = { $page } / { $pages } ページ
 docs-page-numbers-section = ページ番号
 docs-page-numbers-placement-label = 配置

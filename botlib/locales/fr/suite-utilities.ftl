@@ -5,6 +5,5 @@ photo-editor-mime-mismatch = Le contenu du fichier ({ $actual }) ne correspond p
 photo-editor-save-unsupported = Ce navigateur ne peut pas enregistrer les fichiers { $extension } ; utilisez Enregistrer sous avec un nom .png.
 migration-job-missing = Cette tâche de migration n'existe plus sur le serveur. Ses données ont peut-être été supprimées ; choisissez une autre tâche.
 workspace-media-alt = Média
-sheet-connect-refresh-unavailable = L'actualisation authentifiée du connecteur n'est pas disponible dans cet aperçu local.
 sheet-connect-snapshot-simulated = SIMULÉ
 photo-editor-save-failed = Échec de l'enregistrement : le canevas n'a produit aucune image.

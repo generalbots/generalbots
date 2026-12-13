@@ -175,6 +175,7 @@
         C.redraw();
         C.updateSelectionToolbar();
         C.renderLayers();
+        if (C.updateChat) C.updateChat();
     };
 
     C.ungroupSelection = function ungroupSelection() {
@@ -189,6 +190,7 @@
         C.redraw();
         C.updateSelectionToolbar();
         C.renderLayers();
+        if (C.updateChat) C.updateChat();
     };
 
     C.toggleLockSelected = function toggleLockSelected() {
@@ -223,6 +225,7 @@
         C.redraw();
         C.updateSelectionToolbar();
         C.renderLayers();
+        if (C.updateChat) C.updateChat();
     };
 
     C.duplicateSelection = function duplicateSelection() {
@@ -252,6 +255,7 @@
         C.redraw();
         C.updateSelectionToolbar();
         C.renderLayers();
+        if (C.updateChat) C.updateChat();
     };
 
     C.bringToFront = function bringToFront() {

@@ -34,3 +34,9 @@ entity-chat-context-removed = Contexto eliminado. El borrador se abrirá sin él
 entity-chat-type-note = Nota
 entity-chat-type-record = Registro
 entity-chat-type-selection = Selección
+
+# Merged from ui-entity-chat.ftl (#i18n duplicate catalog)
+entity-chat-question-required = Escribe una pregunta primero.
+entity-chat-type-campaign = Campaña
+entity-chat-type-event = Evento
+entity-chat-type-approval = Aprobación

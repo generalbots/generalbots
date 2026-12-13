@@ -44,6 +44,35 @@ struct SignatureRow {
     image_alt: Option<String>,
     #[diesel(sql_type = Nullable<diesel::sql_types::Binary>)]
     image_jpeg: Option<Vec<u8>>,
+    #[diesel(sql_type = Nullable<diesel::sql_types::Bool>)]
+    is_default: Option<bool>,
+}
+
+fn delivery_from(row: SignatureRow) -> DeliverySignature {
+    let has_image = row
+        .image_jpeg
+        .as_ref()
+        .map(|bytes| !bytes.is_empty())
+        .unwrap_or(false);
+    let content_id = row
+        .image_cid
+        .clone()
+        .filter(|cid| !cid.trim().is_empty())
+        .unwrap_or_else(|| format!("signature-{}@generalbots", row.id));
+    DeliverySignature {
+        html: row.content_html,
+        plain: row.content_plain,
+        jpeg: if has_image {
+            row.image_jpeg.unwrap_or_default()
+        } else {
+            Vec::new()
+        },
+        content_id,
+        alt: row
+            .image_alt
+            .filter(|alt| !alt.trim().is_empty())
+            .unwrap_or_else(|| "Signature".to_string()),
+    }
 }
 
 fn scope_allows(scope: &Value, account_id: &str, is_reply: bool) -> bool {
@@ -70,13 +99,15 @@ fn scope_allows(scope: &Value, account_id: &str, is_reply: bool) -> bool {
     }
 }
 
-/// Resolves the default signature for a reply or a new message. `None` means
-/// the account has no applicable signature, not an error.
+/// Resolves the signature for a reply or a new message. A signature the
+/// composer already inserted (its `cid:` appears in `body`) wins; otherwise the
+/// user's default signature applies. `None` means no applicable signature.
 pub fn for_send(
     state: &AppState,
     user_id: Uuid,
     account_id: Uuid,
     is_reply: bool,
+    body: &str,
 ) -> Option<DeliverySignature> {
     let mut conn = match state.pool.get() {
         Ok(conn) => conn,
@@ -87,10 +118,10 @@ pub fn for_send(
     };
     let rows: Result<Vec<SignatureRow>, _> = diesel::sql_query(
         "SELECT id, content_html, content_plain, account_scope, \
-         image_cid, image_alt, image_jpeg \
+         image_cid, image_alt, image_jpeg, is_default \
          FROM email_signatures \
-         WHERE user_id = $1 AND is_active = true AND COALESCE(is_default, false) = true \
-         ORDER BY updated_at DESC",
+         WHERE user_id = $1 AND is_active = true \
+         ORDER BY COALESCE(is_default, false) DESC, updated_at DESC",
     )
     .bind::<DieselUuid, _>(user_id)
     .load(&mut conn);
@@ -102,43 +133,23 @@ pub fn for_send(
         }
     };
     let account = account_id.to_string();
+    let mut default = None;
     for row in rows {
         if row.content_html.trim().is_empty()
             || !scope_allows(&row.account_scope, &account, is_reply)
         {
             continue;
         }
-        let has_image = row
-            .image_jpeg
-            .as_ref()
-            .map(|bytes| !bytes.is_empty())
-            .unwrap_or(false);
-        let content_id = row
-            .image_cid
-            .clone()
-            .filter(|cid| !cid.trim().is_empty())
-            .unwrap_or_else(|| format!("signature-{}@generalbots", row.id));
-        if !has_image {
-            return Some(DeliverySignature {
-                html: row.content_html,
-                plain: row.content_plain,
-                jpeg: Vec::new(),
-                content_id,
-                alt: row.image_alt.unwrap_or_default(),
-            });
+        let is_default = row.is_default.unwrap_or(false);
+        let delivery = delivery_from(row);
+        if body.contains(&format!("cid:{}", delivery.content_id)) {
+            return Some(delivery);
         }
-        return Some(DeliverySignature {
-            html: row.content_html,
-            plain: row.content_plain,
-            jpeg: row.image_jpeg.unwrap_or_default(),
-            content_id,
-            alt: row
-                .image_alt
-                .filter(|alt| !alt.trim().is_empty())
-                .unwrap_or_else(|| "Signature".to_string()),
-        });
+        if is_default && default.is_none() {
+            default = Some(delivery);
+        }
     }
-    None
+    default
 }
 
 /// Appends the plain-text signature once. Used when a message is sent as

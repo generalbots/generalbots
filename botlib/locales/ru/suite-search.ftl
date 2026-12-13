@@ -1,7 +1,6 @@
 # Глобальный поиск (#3602) — сравнение похожих результатов и возврат к тому же поиску.
 search-results-label = Результаты поиска
 search-result-meta = {app} · {type}
-search-no-results = Нет результатов по запросу «{query}»
 search-preview = Предпросмотр
 search-preview-label = Показать полное название и подробности
 search-sign-in = Войдите, чтобы искать по всем приложениям

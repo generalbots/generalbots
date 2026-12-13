@@ -1694,7 +1694,6 @@ memory-detail-empty = 选择一条记忆进行查看。
 memory-detail-content-label = 记忆内容
 memory-before = 之前
 memory-after = 之后
-memory-forget = 遗忘
 memory-forget-explain = “遗忘”会永久删除此记忆。其他记忆和文件不受影响。
 memory-forget-confirm = 遗忘此记忆
 memory-load-error = 加载记忆失败：{ $error }

@@ -34,3 +34,9 @@ entity-chat-context-removed = Contexte supprimé. Le brouillon s’ouvrira sans 
 entity-chat-type-note = Note
 entity-chat-type-record = Enregistrement
 entity-chat-type-selection = Sélection
+
+# Merged from ui-entity-chat.ftl (#i18n duplicate catalog)
+entity-chat-question-required = Écrivez d’abord une question.
+entity-chat-type-campaign = Campagne
+entity-chat-type-event = Événement
+entity-chat-type-approval = Approbation

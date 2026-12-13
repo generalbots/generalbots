@@ -56,7 +56,8 @@ docs-page-numbers-status-recalculated = 페이지 번호 다시 계산됨: {coun
 docs-page-numbers-export-not-applied = 페이지 번호가 구성되었지만 아직 문서에 적용되지 않았습니다. 내보내기 전에 적용하세요.
 docs-page-numbers-export-refs = 페이지 상호 참조는 편집기 페이지 나누기를 사용합니다. 내보낸 파일은 다르게 나뉠 수 있습니다.
 docs-page-numbers-export-unpaged = 이 형식은 페이지를 나누지 않습니다. 페이지 번호와 상호 참조는 편집기 텍스트로 내보내집니다.
-docs-page-numbers-template-page = { $page } / { $pages } 페이지
+docs-page-numbers-template-page = { $page } 페이지
+
 docs-page-numbers-template-page-of = { $page } / { $pages } 페이지
 docs-page-numbers-section = 페이지 번호
 docs-page-numbers-placement-label = 배치

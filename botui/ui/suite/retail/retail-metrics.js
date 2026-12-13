@@ -27,31 +27,21 @@
         if (!loaded) return null;
         var rows = Array.isArray(products) ? products : [];
         if (!rows.length) return 0;
-        var total = 0;
-        var known = false;
-        rows.forEach(function (row) {
-            var value = finite(row && row.revenue);
-            if (value === null) return;
-            known = true;
-            total += value;
-        });
-        return known ? total : null;
+        var values = rows.map(function (row) { return finite(row && row.revenue); });
+        if (values.some(function (value) { return value === null; })) return null;
+        return values.reduce(function (total, value) { return total + value; }, 0);
     }
 
     function orders(products, loaded) {
         if (!loaded) return null;
         var rows = Array.isArray(products) ? products : [];
         if (!rows.length) return 0;
-        var total = 0;
-        var known = false;
-        rows.forEach(function (row) {
-            var value = finite(row && (row.orders != null ? row.orders
+        var values = rows.map(function (row) {
+            return finite(row && (row.orders != null ? row.orders
                 : row.units_sold != null ? row.units_sold : row.sales_count));
-            if (value === null) return;
-            known = true;
-            total += value;
         });
-        return known ? total : null;
+        if (values.some(function (value) { return value === null; })) return null;
+        return values.reduce(function (total, value) { return total + value; }, 0);
     }
 
     function lowStock(stock, loaded) {

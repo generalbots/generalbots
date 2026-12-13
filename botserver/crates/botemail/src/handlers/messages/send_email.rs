@@ -219,6 +219,7 @@ pub async fn send_email(
         user_id,
         account_uuid,
         request.in_reply_to.is_some(),
+        &final_body,
     );
     let final_body = match &signature {
         Some(signature) if request.is_html => {

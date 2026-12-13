@@ -1697,7 +1697,6 @@ memory-detail-empty = Seleziona un ricordo per rivederlo.
 memory-detail-content-label = Contenuto del ricordo
 memory-before = Prima
 memory-after = Dopo
-memory-forget = Dimentica
 memory-forget-explain = Dimentica rimuove questo ricordo in modo permanente. Gli altri ricordi e i tuoi file non sono interessati.
 memory-forget-confirm = Dimentica questo ricordo
 memory-load-error = Caricamento ricordi non riuscito: { $error }

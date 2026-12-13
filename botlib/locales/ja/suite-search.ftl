@@ -1,7 +1,6 @@
 # グローバル検索 (#3602) — 類似した結果を比較し、同じ検索に戻ります。
 search-results-label = 検索結果
 search-result-meta = {app} · {type}
-search-no-results = 「{query}」の結果はありません
 search-preview = プレビュー
 search-preview-label = 完全なタイトルと詳細をプレビュー
 search-sign-in = すべてのアプリを検索するにはサインインしてください

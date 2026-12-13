@@ -34,3 +34,9 @@ entity-chat-context-removed = Context removed. The draft will open without it.
 entity-chat-type-note = Note
 entity-chat-type-record = Record
 entity-chat-type-selection = Selection
+
+# Merged from ui-entity-chat.ftl (#i18n duplicate catalog)
+entity-chat-question-required = Write a question first.
+entity-chat-type-campaign = Campaign
+entity-chat-type-event = Event
+entity-chat-type-approval = Approval

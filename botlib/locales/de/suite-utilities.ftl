@@ -5,6 +5,5 @@ photo-editor-mime-mismatch = Der Dateiinhalt ({ $actual }) passt nicht zur Erwei
 photo-editor-save-unsupported = Dieser Browser kann keine { $extension }-Dateien speichern; verwende Speichern unter mit einem .png-Namen.
 migration-job-missing = Dieser Migrationsauftrag existiert nicht mehr auf dem Server. Seine Daten wurden möglicherweise gelöscht; wähle einen anderen Auftrag.
 workspace-media-alt = Medien
-sheet-connect-refresh-unavailable = Die authentifizierte Konnektor-Aktualisierung ist in dieser lokalen Vorschau nicht verfügbar.
 sheet-connect-snapshot-simulated = SIMULIERT
 photo-editor-save-failed = Speichern fehlgeschlagen: Die Zeichenfläche hat kein Bild erzeugt.

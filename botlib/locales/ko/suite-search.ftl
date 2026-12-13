@@ -1,7 +1,6 @@
 # 전역 검색 (#3602) — 유사한 결과를 비교하고 동일한 검색으로 돌아갑니다.
 search-results-label = 검색 결과
 search-result-meta = {app} · {type}
-search-no-results = "{query}"에 대한 결과가 없습니다
 search-preview = 미리보기
 search-preview-label = 전체 제목 및 세부 정보 미리보기
 search-sign-in = 모든 앱을 검색하려면 로그인하세요

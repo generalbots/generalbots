@@ -9,6 +9,3 @@ tax-product-amount = Product amount
 tax-add-product = Add product
 tax-icms-label = ICMS (%)
 terminal-end-session = End session and close tab
-chat-empty-plan = Plan a goal
-chat-plan-goal-title = Plan a goal
-chat-plan-goal-unavailable = Goal planning is unavailable in Chat right now. Your draft was kept.

@@ -1,7 +1,6 @@
 # 全局搜索 (#3602) — 比较相似结果并返回同一搜索。
 search-results-label = 搜索结果
 search-result-meta = {app} · {type}
-search-no-results = 未找到“{query}”的结果
 search-preview = 预览
 search-preview-label = 预览完整标题和详细信息
 search-sign-in = 登录后即可搜索所有应用

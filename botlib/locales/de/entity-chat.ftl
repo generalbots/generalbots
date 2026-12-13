@@ -34,3 +34,9 @@ entity-chat-context-removed = Kontext entfernt. Der Entwurf öffnet sich ohne ih
 entity-chat-type-note = Notiz
 entity-chat-type-record = Datensatz
 entity-chat-type-selection = Auswahl
+
+# Merged from ui-entity-chat.ftl (#i18n duplicate catalog)
+entity-chat-question-required = Schreiben Sie zuerst eine Frage.
+entity-chat-type-campaign = Kampagne
+entity-chat-type-event = Ereignis
+entity-chat-type-approval = Freigabe

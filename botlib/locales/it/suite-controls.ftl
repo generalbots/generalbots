@@ -9,6 +9,3 @@ tax-product-amount = Importo prodotto
 tax-add-product = Aggiungi prodotto
 tax-icms-label = ICMS (%)
 terminal-end-session = Termina sessione e chiudi scheda
-chat-empty-plan = Pianifica un obiettivo
-chat-plan-goal-title = Pianifica un obiettivo
-chat-plan-goal-unavailable = La pianificazione degli obiettivi non è disponibile in Chat ora. La bozza è stata conservata.

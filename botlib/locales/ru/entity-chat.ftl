@@ -34,3 +34,9 @@ entity-chat-context-removed = Контекст удалён. Черновик о
 entity-chat-type-note = Заметка
 entity-chat-type-record = Запись
 entity-chat-type-selection = Выделение
+
+# Merged from ui-entity-chat.ftl (#i18n duplicate catalog)
+entity-chat-question-required = Сначала напишите вопрос.
+entity-chat-type-campaign = Кампания
+entity-chat-type-event = Событие
+entity-chat-type-approval = Согласование

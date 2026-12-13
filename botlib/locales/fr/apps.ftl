@@ -1694,7 +1694,6 @@ memory-detail-empty = Sélectionnez une mémoire pour la relire.
 memory-detail-content-label = Contenu de la mémoire
 memory-before = Avant
 memory-after = Après
-memory-forget = Oublier
 memory-forget-explain = Oublier supprime définitivement cette mémoire. Les autres mémoires et vos fichiers ne sont pas affectés.
 memory-forget-confirm = Oublier cette mémoire
 memory-load-error = Échec du chargement des mémoires : { $error }

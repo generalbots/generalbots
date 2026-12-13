@@ -5,6 +5,5 @@ photo-editor-mime-mismatch = ファイルの内容 ({ $actual }) が拡張子 ({
 photo-editor-save-unsupported = このブラウザは { $extension } ファイルを保存できません。.png 名で「名前を付けて保存」してください。
 migration-job-missing = この移行ジョブはサーバー上に存在しません。データが削除された可能性があります。別のジョブを選択してください。
 workspace-media-alt = メディア
-sheet-connect-refresh-unavailable = 認証済みコネクタの更新は、このローカルプレビューでは利用できません。
 sheet-connect-snapshot-simulated = シミュレーション
 photo-editor-save-failed = 保存に失敗しました: キャンバスが画像を生成しませんでした。
