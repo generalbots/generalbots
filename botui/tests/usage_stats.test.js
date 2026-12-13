@@ -34,6 +34,11 @@ const sandbox = {
   window: window,
   document: document,
   localStorage: localStorage,
+  gbStoreGet: function (key, fallback) {
+    const raw = localStorage.getItem(key);
+    if (raw == null) return fallback;
+    try { return JSON.parse(raw); } catch (error) { return fallback; }
+  },
   setInterval: function () {},
   clearInterval: function () {},
   Date: Date,

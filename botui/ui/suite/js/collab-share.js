@@ -425,6 +425,7 @@
     state.resourceType = opts.resourceType;
     state.resourceId = opts.resourceId;
     state.title = opts.title || T("action-share", "Share");
+    state.links = [];
     var ov = build();
     ov.querySelector(".gbs-title").textContent = state.title;
     ov.classList.add("gbs-open");

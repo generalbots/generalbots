@@ -15,17 +15,18 @@
             </div>
             <div class="store-search">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                <input type="search" id="storeSearch" data-i18n-placeholder="store-placeholder-search" autocomplete="off" />
+                <input type="search" id="storeSearch" data-tour="store.search" data-i18n-placeholder="store-placeholder-search" autocomplete="off" />
             </div>
         </header>
-        <nav class="store-cats" id="storeCats"></nav>
+        <nav class="store-cats" id="storeCats" data-tour="store.categories"></nav>
         <div class="store-body">
-            <main class="store-grid" id="storeGrid">
+            <main class="store-grid" id="storeGrid" data-tour="store.grid">
                 <div class="store-loading" data-i18n="store-loading">Loading the store…</div>
             </main>
             <aside class="store-detail" id="storeDetail" hidden role="complementary" aria-labelledby="storeDetailTitle"></aside>
         </div>
     </div>
+    <script src="/suite/store/tour.js?v=1"></script>
     <script src="/suite/store/store.js"></script>
 </body>
 </html>

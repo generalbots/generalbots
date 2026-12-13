@@ -277,17 +277,19 @@ def parse_builtins() -> list[str]:
 
 
 
-def form_prefixes(parts: list[str]) -> set[str]:
-    """Literal prefixes of a registration array (`FOR EACH $x$ IN $y$` -> FOR, FOR EACH, ...)."""
-    out, words = set(), []
+def maximal_prefix(parts: list[str]) -> str:
+    """The exact literal head of a registration, stopping at the first argument.
+
+    `FOR EACH $x$ IN $y$` -> `FOR EACH`, but `GET FROM $x$ WHERE $y$` -> `GET
+    FROM`. Only this head is an advertised spelling; treating every shorter
+    prefix as implemented is what let `GET` look bound to `GET FROM`.
+    """
+    literal: list[str] = []
     for part in parts:
         if PLACEHOLDER.match(part):
-            if words:
-                out.add(" ".join(words))
-            continue
-        words.extend(w.upper() for w in part.split())
-        out.add(" ".join(words))
-    return out
+            break
+        literal.extend(w.upper() for w in part.split() if w)
+    return " ".join(literal)
 
 
 def signature_matches(signature: str, words: list[str]) -> bool:
@@ -323,8 +325,7 @@ def build_inventory() -> dict:
 
     for entry in keywords:
         add(entry["name"])
-        for prefix in form_prefixes(entry["parts"]):
-            add(prefix)
+        add(maximal_prefix(entry["parts"]))
     for entry in functions:
         add(entry["name"])
         for alias in entry["aliases"]:

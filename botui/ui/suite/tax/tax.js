@@ -132,102 +132,39 @@ function getStatusBadge(status) {
   return `<span class="badge ${cls}">${status}</span>`;
 }
 
-function renderNfeTable(data) {
-  const container = document.getElementById('nfeTableContainer');
-  if (!data.length) {
-    container.innerHTML = '<div class="empty-state"><span class="icon" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("file", 16) : "") + '</span><span>' + escapeHtml(t('tax-empty-nfe', 'No NF-e found')) + '</span></div>';
+function renderTable(containerId, emptyKey, emptyFallback, icon, columns, rows) {
+  const container = document.getElementById(containerId);
+  if (!rows.length) {
+    container.innerHTML = '<div class="empty-state"><span class="icon" aria-hidden="true">' +
+      (window.GBIcons ? window.GBIcons.html(icon, 16) : '') + '</span><span>' +
+      escapeHtml(t(emptyKey, emptyFallback)) + '</span></div>';
     return;
   }
-  container.innerHTML = `
-    <table>
-      <thead>
-        <tr>
-          <th>Número</th>
-          <th>Destinatário</th>
-          <th>Valor</th>
-          <th>Data</th>
-          <th>Status</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${data.map(n => `
-          <tr>
-            <td>${n.numero || '-'}</td>
-            <td>${n.destinatario || '-'}</td>
-            <td>${formatCurrency(n.valor)}</td>
-            <td>${formatDateTime(n.data_emissao)}</td>
-            <td>${getStatusBadge(n.status)}</td>
-          </tr>
-        `).join('')}
-      </tbody>
-    </table>
-  `;
+  container.innerHTML = '<table><thead><tr>' + columns.map(c => `<th>${c}</th>`).join('') +
+    '</tr></thead><tbody>' + rows.map(cells => '<tr>' + cells.map(cell => `<td>${cell}</td>`).join('') +
+      '</tr>').join('') + '</tbody></table>';
+}
+
+function renderNfeTable(data) {
+  renderTable('nfeTableContainer', 'tax-empty-nfe', 'No NF-e found', 'file',
+    ['Número', 'Destinatário', 'Valor', 'Data', 'Status'],
+    data.map(n => [n.numero || '-', n.destinatario || '-', formatCurrency(n.valor),
+      formatDateTime(n.data_emissao), getStatusBadge(n.status)]));
 }
 
 function renderNfseTable(data) {
-  const container = document.getElementById('nfseTableContainer');
-  if (!data.length) {
-    container.innerHTML = '<div class="empty-state"><span class="icon" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("clipboard", 16) : "") + '</span><span>' + escapeHtml(t('tax-empty-nfse', 'No NFS-e found')) + '</span></div>';
-    return;
-  }
-  container.innerHTML = `
-    <table>
-      <thead>
-        <tr>
-          <th>Número</th>
-          <th>Tomador</th>
-          <th>Descrição</th>
-          <th>Valor</th>
-          <th>Status</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${data.map(n => `
-          <tr>
-            <td>${n.numero || '-'}</td>
-            <td>${n.tomador || '-'}</td>
-            <td>${n.descricao || '-'}</td>
-            <td>${formatCurrency(n.valor)}</td>
-            <td>${getStatusBadge(n.status)}</td>
-          </tr>
-        `).join('')}
-      </tbody>
-    </table>
-  `;
+  renderTable('nfseTableContainer', 'tax-empty-nfse', 'No NFS-e found', 'clipboard',
+    ['Número', 'Tomador', 'Descrição', 'Valor', 'Status'],
+    data.map(n => [n.numero || '-', n.tomador || '-', n.descricao || '-',
+      formatCurrency(n.valor), getStatusBadge(n.status)]));
 }
 
 function renderCteTable(data) {
-  const container = document.getElementById('cteTableContainer');
-  if (!data.length) {
-    container.innerHTML = '<div class="empty-state"><span class="icon" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("truck", 16) : "") + '</span><span>' + escapeHtml(t('tax-empty-cte', 'No CT-e found')) + '</span></div>';
-    return;
-  }
-  container.innerHTML = `
-    <table>
-      <thead>
-        <tr>
-          <th>Número</th>
-          <th>Remetente</th>
-          <th>Destinatário</th>
-          <th>Rota</th>
-          <th>Valor Frete</th>
-          <th>Status</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${data.map(c => `
-          <tr>
-            <td>${c.numero || '-'}</td>
-            <td>${c.remetente || '-'}</td>
-            <td>${c.destinatario || '-'}</td>
-            <td>${c.cidade_origem || ''} → ${c.cidade_destino || ''}</td>
-            <td>${formatCurrency(c.valor_frete)}</td>
-            <td>${getStatusBadge(c.status)}</td>
-          </tr>
-        `).join('')}
-      </tbody>
-    </table>
-  `;
+  renderTable('cteTableContainer', 'tax-empty-cte', 'No CT-e found', 'truck',
+    ['Número', 'Remetente', 'Destinatário', 'Rota', 'Valor Frete', 'Status'],
+    data.map(c => [c.numero || '-', c.remetente || '-', c.destinatario || '-',
+      `${c.cidade_origem || ''} → ${c.cidade_destino || ''}`, formatCurrency(c.valor_frete),
+      getStatusBadge(c.status)]));
 }
 
 function updateStats() {

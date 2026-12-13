@@ -54,8 +54,7 @@
     if (!current.path || busy) return;
     if (!window.GBSendEmail || typeof window.GBSendEmail.compose !== "function") return;
     busy = true;
-    status(t("photos-lb-preview-hint",
-      "Preview only. The desktop stays unchanged until you choose Set as background."));
+    status("");
     var headers = authHeaders();
     headers["Content-Type"] = "application/json";
     fetch("/api/files/share-link", {

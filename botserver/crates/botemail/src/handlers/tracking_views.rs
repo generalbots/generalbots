@@ -49,7 +49,7 @@ pub fn list_html(records: &[TrackingStatusResponse]) -> String {
                 "mail-tracking-many",
                 format!("{count} possible opens"),
             ),
-            None | Some(_) => ("mail-tracking-unknown", "Activity — unknown".to_string()),
+            None => ("mail-tracking-unknown", "Activity — unknown".to_string()),
         };
         let params = format!(
             r#" data-i18n-params='{{"count":{}}}'"#,

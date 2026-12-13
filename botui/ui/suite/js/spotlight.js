@@ -138,6 +138,13 @@ const Spotlight = (() => {
       return;
     }
     if (window.WindowManager) {
+      // #3555 — search results use the same resolver as the launcher, so a
+      // compatibility id (aliases, removed, host-only) reaches its surviving
+      // surface instead of a raw partial request.
+      if (typeof window.WindowManager.openDeepLink === "function") {
+        window.WindowManager.openDeepLink(r.id, {});
+        return;
+      }
       window.WindowManager.open(r.id, r.title, "");
       const sep = r.url.indexOf("?") === -1 ? "?" : "&";
       fetch(r.url + sep + "_=" + Date.now())

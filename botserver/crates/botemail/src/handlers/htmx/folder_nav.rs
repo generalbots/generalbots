@@ -266,7 +266,7 @@ pub fn folder_nav_html(
 ) -> String {
     use std::fmt::Write;
     let mut html = String::from(
-        r#"<button type="button" class="mail-folder-new" data-mail-folder-create data-i18n="mail-folder-new">New folder</button><div class="mail-folder-group" role="group" aria-label="Mailboxes" data-i18n-aria-label="mail-folders-aria">"#,
+        r#"<div class="mail-folder-group" role="group" aria-label="Mailboxes" data-i18n-aria-label="mail-folders-aria">"#,
     );
     for folder in &SYSTEM {
         html.push_str(&folder_row(

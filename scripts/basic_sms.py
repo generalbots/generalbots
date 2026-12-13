@@ -51,25 +51,76 @@ def _starts_with(statement: str, name: str) -> bool:
 
 
 def send_arity(text: str) -> int:
-    """Argument count of the text after a SEND SMS keyword, -1 when incomplete."""
+    """Argument count after a SEND SMS keyword, using the original literals.
+
+    Commas inside a quoted message stay inside the argument, and an empty slot
+    (``SEND SMS phone,``) is not counted, matching ``parse_parameters`` in
+    ``convert_multiword_keywords.rs``.
+    """
     stripped = text.strip().rstrip(";").rstrip()
     if not stripped:
         return 0
-    if stripped.endswith(","):
-        return -1
     args, current, depth = [], [], 0
+    in_quote, quote = False, ""
     for char in stripped:
-        if char in "([{":
+        if in_quote:
+            current.append(char)
+            if char == quote:
+                in_quote = False
+        elif char in "\"'":
+            in_quote, quote = True, char
+            current.append(char)
+        elif char in "([{":
             depth += 1
+            current.append(char)
         elif char in ")]}":
             depth = max(0, depth - 1)
-        if char == "," and depth == 0:
-            args.append("".join(current).strip())
+            current.append(char)
+        elif char == "," and depth == 0:
+            if "".join(current).strip():
+                args.append("".join(current).strip())
             current = []
         else:
             current.append(char)
-    args.append("".join(current).strip())
+    if "".join(current).strip():
+        args.append("".join(current).strip())
     return len(args)
+
+
+def _code_end(line: str) -> int:
+    """Character offset where a comment starts, outside quoted text."""
+    in_quote, quote = False, ""
+    for index, char in enumerate(line):
+        if in_quote:
+            if char == quote:
+                in_quote = False
+        elif char in "\"'":
+            in_quote, quote = True, char
+        elif char == "/" and line[index:index + 2] == "//":
+            return index
+    return len(line)
+
+
+def _statement_pairs(line: str) -> list[tuple[str, str]]:
+    """Executable statements as ``(masked, original)`` suffixes with equal length."""
+    code = bs._masked(line)
+    starts: list[int] = []
+    first = bs._first_non_space(code)
+    if first is not None:
+        starts.append(first)
+    upper = code.upper()
+    for token in ("THEN", "ELSE"):
+        for match in re.finditer(re.escape(token), upper):
+            if not bs._word_boundary(upper, match.start(), len(token)):
+                continue
+            start = bs._first_non_space(code[match.start() + len(token):])
+            if start is not None:
+                starts.append(match.start() + len(token) + start)
+    end = _code_end(line)
+    return [
+        (code[start:], line[start:max(start, end)])
+        for start in sorted(set(starts))
+    ]
 
 
 def inspect(source: str) -> dict[str, list[tuple]]:
@@ -87,20 +138,22 @@ def inspect(source: str) -> dict[str, list[tuple]]:
             if _SMS_RE.search(line):
                 found["ignored"].append((number, "comment", line.strip()))
             continue
-        statements = bs.statements(line)
+        statements = _statement_pairs(line)
         if not statements:
             if _SMS_RE.search(line):
                 found["ignored"].append((number, "literal", line.strip()))
             continue
         matched = False
-        for statement in statements:
-            if _starts_with(statement, BARE):
-                found["bare"].append((number, statement.strip()))
+        for masked_statement, original_statement in statements:
+            if _starts_with(masked_statement, BARE):
+                found["bare"].append((number, original_statement.strip()))
                 matched = True
-            for match in _SEND_RE.finditer(statement):
+            for match in _SEND_RE.finditer(masked_statement):
                 keyword = normalize(match.group(0))
-                arity = send_arity(statement[match.end():])
-                found["send"].append((number, keyword, arity, statement.strip()))
+                arity = send_arity(original_statement[match.end():])
+                found["send"].append(
+                    (number, keyword, arity, original_statement.strip())
+                )
                 matched = True
         if not matched and _SMS_RE.search(line):
             found["ignored"].append((number, "identifier", line.strip()))

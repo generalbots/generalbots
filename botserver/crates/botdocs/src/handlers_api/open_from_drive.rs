@@ -8,6 +8,10 @@ use crate::auth::DocUser;
 use crate::state::DocState;
 use crate::types::Document;
 use axum::{extract::State, http::StatusCode, Json};
+use botcore::WorkClass;
+use botdrive::document_import::{
+    DocumentImportKind, DriveReadError, ImportGuard, read_object_bounded,
+};
 use std::sync::Arc;
 
 /// Open a file the caller is allowed to read from Drive inside the docs editor.
@@ -56,9 +60,29 @@ pub async fn handle_open_from_drive(
         ));
     }
 
-    let bytes = match state.drive.get_object(bucket, &req.path).await {
-        Ok(b) => b,
-        Err(e) => {
+    // #3576 — a Drive read is an import too: the byte cap is checked from the
+    // object metadata before the body is buffered, the read is time-limited,
+    // and the same time budget covers the conversion below.
+    let guard = ImportGuard::new(DocumentImportKind::Docs);
+    let bytes = match read_object_bounded(
+        state.drive.as_ref(),
+        bucket,
+        &req.path,
+        guard.max_bytes(),
+    )
+    .await
+    {
+        Ok(bytes) => bytes,
+        Err(DriveReadError::Refused(error)) => {
+            log::warn!(
+                "docs editor: import gate refused {}/{}: {}",
+                bucket,
+                req.path,
+                error.code()
+            );
+            return Err((error.status_code(), Json(error.json_body())));
+        }
+        Err(DriveReadError::Drive(e)) => {
             // The drive error text names the bucket and object path; the client
             // only needs the lookup result. The detail goes to the log.
             log::warn!(
@@ -73,6 +97,15 @@ pub async fn handle_open_from_drive(
             ));
         }
     };
+
+    // #2530/#3576 — admit the conversion against the same gate the multipart
+    // importer uses. The permit is held through parsing and released by RAII.
+    let _permit = crate::handlers_api::admission::admit(
+        WorkClass::DocsImport,
+        bytes.len() as u64,
+        Some(user.id()),
+    )
+    .await?;
 
     let file_name = req.path.rsplit('/').next().unwrap_or(&req.path).to_string();
     let ext = file_name.rsplit('.').next().unwrap_or("").to_lowercase();
@@ -130,6 +163,17 @@ pub async fn handle_open_from_drive(
             ));
         }
     };
+
+    // #3576 — fail closed before the source binding is recorded: a conversion
+    // over budget must not leave a document that looks openable.
+    if let Err(error) = guard.check_time() {
+        log::warn!(
+            "docs editor: import time budget refused after {} ms: {}",
+            guard.elapsed_ms(),
+            error.code()
+        );
+        return Err((error.status_code(), Json(error.json_body())));
+    }
 
     let now = chrono::Utc::now();
     let title = file_name

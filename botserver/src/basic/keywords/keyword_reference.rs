@@ -9,7 +9,9 @@
 //! plus the exact calling convention of the keywords a generated automation
 //! realistically uses; anything not listed must not be emitted.
 
-use super::{get_all_keywords, get_unavailable_keywords};
+use super::get_unavailable_keywords;
+#[cfg(test)]
+use super::get_all_keywords;
 
 /// `(keyword, signature)` for the keywords worth generating. Kept short on
 /// purpose: a long, wrong list is worse than a short, right one, and the
@@ -125,9 +127,13 @@ pub fn basic_keyword_reference() -> String {
         out.push_str(&format!("- {form}\n"));
     }
     out.push_str("\n### Full keyword catalog (closed set)\n");
-    // Sorted and deduplicated: the list reaches the model verbatim, so a
-    // duplicate entry is pure noise in the prompt.
-    let mut keywords = get_all_keywords();
+    // The generated catalog is the verified set: `scripts/check_basic_bindings.py`
+    // fails when an advertised spelling has no exact parser or dispatch binding.
+    // The runtime `get_all_keywords()` list is checked against it in the tests.
+    let mut keywords: Vec<String> = super::basic_bindings::active()
+        .into_iter()
+        .map(str::to_string)
+        .collect();
     keywords.sort();
     keywords.dedup();
     for chunk in keywords.chunks(6) {
@@ -240,14 +246,43 @@ mod tests {
 
     #[test]
     fn every_signature_names_a_real_catalog_keyword() {
-        // A signature for a keyword the runtime does not register would teach
-        // the model to write code that cannot compile.
+        // Exact equality: a prefix match is how `GET` looked implemented while
+        // only `GET FROM …` existed, so the reference taught a form that could
+        // not compile. A signature must name a catalog row, not start one.
         let catalog: Vec<String> = get_all_keywords().iter().map(|k| k.to_lowercase()).collect();
         for (name, _) in SIGNATURES {
             let lowered = name.to_lowercase();
-            let known = catalog.iter().any(|k| k == &lowered)
-                || catalog.iter().any(|k| k.starts_with(&lowered));
-            assert!(known, "signature for unknown keyword '{name}'");
+            assert!(
+                catalog.iter().any(|k| k == &lowered),
+                "signature for unknown keyword '{name}'"
+            );
+        }
+    }
+
+    #[test]
+    fn catalog_rows_are_unique() {
+        // A duplicate row is noise in the model prompt and hides which binding
+        // owns the spelling. `get_all_keywords()` must stay a true set.
+        let mut seen = std::collections::HashSet::new();
+        for name in get_all_keywords() {
+            assert!(seen.insert(name.to_uppercase()), "duplicate catalog row '{name}'");
+        }
+    }
+
+    #[test]
+    fn generated_catalog_covers_every_advertised_row() {
+        // `basic_bindings.rs` is generated from the exact parser/dispatch
+        // bindings. If it disagrees with the hand-written catalog, the model
+        // context is either teaching a phantom or hiding a real keyword.
+        let generated: Vec<String> = super::super::basic_bindings::all_names()
+            .into_iter()
+            .map(str::to_uppercase)
+            .collect();
+        for name in get_all_keywords() {
+            assert!(
+                generated.iter().any(|candidate| candidate == &name.to_uppercase()),
+                "catalog row '{name}' has no generated verified binding"
+            );
         }
     }
 

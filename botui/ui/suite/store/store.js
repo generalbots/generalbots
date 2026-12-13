@@ -131,6 +131,12 @@
       return;
     }
     if (window.WindowManager) {
+      // #3555 — open through the shared deep-link resolver so an alias/removed
+      // id and the auth/preview gates behave exactly as in the launcher.
+      if (typeof window.WindowManager.openDeepLink === "function") {
+        window.WindowManager.openDeepLink(app.id, {});
+        return;
+      }
       window.WindowManager.open(app.id, app.title, "");
       const sep = app.url.indexOf("?") === -1 ? "?" : "&";
       fetch(app.url + sep + "_=" + Date.now())
@@ -165,9 +171,20 @@
         const data = results[0];
         const stats = results[1] || {};
         serverInstalls = stats.installs || {};
+        const seen = {};
         catalog = (data.apps || [])
-          .filter(function (a) { return a.enabled !== false || a.preview === true || a.installed === true; })
+          // #3555 — the App Store is a discovery surface, not a deep link.
+          // Internal (Minutes, Preview) and admin-only (Event stream) entries
+          // stay reachable by id but are never installable applications.
+          .filter(function (a) {
+            if (!a || !a.id || seen[a.id]) return false;
+            if (a.internal === true || a.launcher_visibility === "internal") return false;
+            if (a.admin === true || a.launcher_visibility === "admin") return false;
+            if (a.discoverable === false) return false;
+            return a.enabled !== false || a.preview === true || a.installed === true;
+          })
           .map(function (a) {
+            seen[a.id] = true;
             return {
               id: a.id,
               title: a.title,

@@ -12,5 +12,5 @@
 # evidence or ticket, and fails closed when it expires (#3579):
 #
 #   GHSA-xxxx-xxxx-xxxx scope=osv-npm owner=@security-team category=dev-only \
-#     reviewed=2026-11-19 expires=2027-11-19 evidence=SECURITY.md#accepted-residual-risk \
+#     reviewed=2026-11-19 expires=2027-11-19 evidence=SECURITY.md \
 #     ticket=https://github.com/generalbots/generalbots/issues/2742  # dev-only monaco-editor, not shipped

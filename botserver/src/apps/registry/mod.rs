@@ -210,6 +210,14 @@ impl AppDefinition {
     pub fn is_internal(&self) -> bool {
         self.launcher_visibility == LauncherVisibility::Internal
     }
+
+    /// #3555 — one discoverability verdict shared by the launcher, search,
+    /// restored sessions, the catalog and the App Store. Internal and
+    /// admin-only entries stay reachable by deep link but are not advertised
+    /// as applications.
+    pub fn is_discoverable(&self) -> bool {
+        !self.is_internal() && self.launcher_visibility != LauncherVisibility::Admin
+    }
 }
 
 /// Launcher split of one registry id (#2097). `None` means the id is not a

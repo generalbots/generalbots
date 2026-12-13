@@ -1,0 +1,139 @@
+/* #3480 — live variable preview inside the Campaigns template editor.
+   Identity tokens only; the editor modal chrome lives in templates-modal.css. */
+.tpl-channel-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--id-space-1);
+    margin: 0 0 var(--id-space-3);
+    border-bottom: var(--id-stroke) solid var(--id-line);
+}
+
+.tpl-channel-tab {
+    padding: 4px var(--id-space-2);
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--id-muted);
+    font-family: var(--id-font);
+    font-size: var(--id-text-xs);
+    cursor: pointer;
+}
+
+.tpl-channel-tab:hover {
+    color: var(--id-ink);
+}
+
+.tpl-channel-tab.active,
+.tpl-channel-tab[aria-selected="true"] {
+    color: var(--id-ink);
+    border-bottom-color: var(--id-accent);
+}
+
+.tpl-channel-tab:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+    border-radius: var(--id-radius-sm);
+}
+
+.tpl-revision {
+    margin-left: auto;
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+    text-align: right;
+}
+
+.tpl-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--id-space-4);
+    align-items: start;
+}
+
+.tpl-edit-col,
+.tpl-preview-col {
+    min-width: 0;
+}
+
+.tpl-preview-col {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-2);
+    padding: var(--id-space-3);
+    border: var(--id-stroke) solid var(--id-line);
+    border-radius: var(--id-radius-control);
+    background: var(--id-paper);
+}
+
+.tpl-preview-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--id-space-2);
+    align-items: baseline;
+    color: var(--id-ink);
+    font-size: var(--id-text-sm);
+}
+
+.tpl-preview-note {
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+.tpl-preview-subject {
+    margin: 0;
+    padding-bottom: var(--id-space-2);
+    border-bottom: var(--id-stroke) solid var(--id-line);
+    color: var(--id-ink);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.tpl-preview-content {
+    min-height: 6em;
+    color: var(--id-text);
+    font-size: var(--id-text-sm);
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+
+.tpl-missing {
+    padding: 0 2px;
+    border-radius: var(--id-radius-sm);
+    background: var(--id-warn-bg);
+    color: var(--id-warn-text);
+    font-family: var(--id-font-mono);
+    font-size: 0.9em;
+}
+
+.tpl-unresolved {
+    margin: 0;
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+.tpl-unresolved.is-error {
+    color: var(--id-warn-text);
+}
+
+.tpl-form-group textarea.is-drop-target,
+.tpl-edit-col textarea.is-drop-target {
+    border-color: var(--id-accent);
+    box-shadow: var(--id-focus);
+}
+
+@media (max-width: 720px) {
+    .tpl-split {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .tpl-preview-col {
+        position: static;
+    }
+
+    .tpl-revision {
+        flex-basis: 100%;
+        text-align: left;
+    }
+}

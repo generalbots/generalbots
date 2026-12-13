@@ -1,0 +1,196 @@
+/* #3515 — SLA triage queue: breached and at-risk cases first. */
+
+[data-gb-app="tickets"] .tickets-sla{
+    padding: var(--id-space-4) var(--id-space-6);
+    border-bottom: 1px solid var(--id-line);
+    background: var(--id-surface-solid);
+}
+
+[data-gb-app="tickets"] .sla-triage-head{
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--id-space-3);
+    margin-bottom: var(--id-space-3);
+}
+
+[data-gb-app="tickets"] .sla-triage-head h3{
+    margin: 0;
+    font-size: var(--id-text-md);
+    color: var(--id-ink);
+}
+
+[data-gb-app="tickets"] .sla-triage-head .hint{
+    margin: 2px 0 0;
+    font-size: var(--id-text-xs);
+    color: var(--id-muted);
+}
+
+[data-gb-app="tickets"] .sla-queue-filters{
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--id-space-2);
+    margin-bottom: var(--id-space-3);
+}
+
+[data-gb-app="tickets"] .sla-queue-filters button{
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--id-space-1);
+    padding: var(--id-space-1) var(--id-space-3);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-pill);
+    background: transparent;
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+    cursor: pointer;
+}
+
+[data-gb-app="tickets"] .sla-queue-filters button strong{
+    font-size: var(--id-text-sm);
+    color: var(--id-ink);
+}
+
+[data-gb-app="tickets"] .sla-queue-filters button[aria-pressed="true"]{
+    background: var(--id-accent-soft);
+    border-color: var(--id-accent);
+    color: var(--id-accent-text);
+}
+
+[data-gb-app="tickets"] .sla-queue-filters button[aria-pressed="true"] strong{
+    color: var(--id-accent-text);
+}
+
+[data-gb-app="tickets"] .sla-queue-list{
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-2);
+    max-height: 280px;
+    overflow-y: auto;
+}
+
+[data-gb-app="tickets"] .sla-queue-item{
+    display: flex;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-paper);
+}
+
+[data-gb-app="tickets"] .sla-queue-item[hidden]{
+    display: none;
+}
+
+[data-gb-app="tickets"] .sla-queue-item.selected{
+    border-color: var(--id-accent);
+    background: var(--id-accent-soft);
+}
+
+[data-gb-app="tickets"] .sla-queue-item[data-state="breached"]{
+    border-left: 3px solid var(--id-danger);
+}
+
+[data-gb-app="tickets"] .sla-queue-item[data-state="at_risk"]{
+    border-left: 3px solid var(--id-warn);
+}
+
+[data-gb-app="tickets"] .sla-queue-open{
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
+    padding: var(--id-space-2) var(--id-space-3);
+    border: 0;
+    border-radius: var(--id-radius-sm);
+    background: transparent;
+    color: var(--id-ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+[data-gb-app="tickets"] .sla-queue-open:focus-visible{
+    box-shadow: var(--id-focus);
+    outline: none;
+}
+
+[data-gb-app="tickets"] .sla-queue-top{
+    display: flex;
+    align-items: center;
+    gap: var(--id-space-2);
+    font-size: var(--id-text-xs);
+}
+
+[data-gb-app="tickets"] .sla-queue-wait{
+    margin-left: auto;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--id-muted);
+}
+
+[data-gb-app="tickets"] .sla-queue-item[data-state="breached"] .sla-queue-wait{
+    color: var(--id-danger-text);
+}
+
+[data-gb-app="tickets"] .sla-queue-item[data-state="at_risk"] .sla-queue-wait{
+    color: var(--id-warn-text);
+}
+
+[data-gb-app="tickets"] .sla-state-badge{
+    padding: 1px var(--id-space-2);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-pill);
+    font-size: var(--id-text-xs);
+    font-weight: 600;
+}
+
+[data-gb-app="tickets"] .sla-state-badge.breached{
+    border-color: var(--id-danger);
+    background: var(--id-danger-soft);
+    color: var(--id-danger-text);
+}
+
+[data-gb-app="tickets"] .sla-state-badge.at-risk{
+    border-color: var(--id-warn);
+    background: var(--id-warn-soft);
+    color: var(--id-warn-text);
+}
+
+[data-gb-app="tickets"] .sla-state-badge.on-track{
+    border-color: var(--id-success-line);
+    background: var(--id-success-soft);
+    color: var(--id-success-text);
+}
+
+[data-gb-app="tickets"] .sla-queue-subject{
+    font-size: var(--id-text-sm);
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+[data-gb-app="tickets"] .sla-queue-meta{
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--id-space-1);
+    font-size: var(--id-text-xs);
+    color: var(--id-muted);
+}
+
+[data-gb-app="tickets"] .sla-queue-empty{
+    margin: 0;
+    padding: var(--id-space-3);
+    border: 1px dashed var(--id-line);
+    border-radius: var(--id-radius-sm);
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+@media (max-width: 720px) {
+    [data-gb-app="tickets"] .tickets-sla{
+        padding: var(--id-space-3);
+    }
+}

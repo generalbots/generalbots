@@ -20,7 +20,7 @@ from pathlib import Path
 
 from basic_parse import REPO, build_inventory
 from basic_report import report
-from basic_bindings import RUST_BINDINGS, RUST_FIXTURES, build_bindings
+from basic_bindings import RUST_BINDINGS, RUST_FIXTURES, build_bindings, failing
 from basic_bindings_render import binding_rows, rust_bindings, rust_fixtures
 from catalog_common import insert_toc
 
@@ -315,8 +315,14 @@ def main() -> int:
         for name in inv["advertised_unavailable"]:
             print(f"advertised and listed unavailable: {name} "
                   "(a name cannot be both)")
+        for row in bindings["rows"]:
+            if failing(row, "default"):
+                verdict = row["profiles"]["default"]
+                print(f"advertised form has no verified binding: {row['name']} "
+                      f"({verdict['status']})")
         return 1 if (stale or unregistered or missing_sources or inv["doc_claims"]
-                     or inv["reactivated"] or inv["advertised_unavailable"]) else 0
+                     or inv["reactivated"] or inv["advertised_unavailable"]
+                     or any(failing(row, "default") for row in bindings["rows"])) else 0
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     files.update(extra_files(bindings))
     for path, body in sorted(files.items()):

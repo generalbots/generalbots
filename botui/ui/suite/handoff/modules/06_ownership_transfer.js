@@ -207,7 +207,7 @@
                 method: 'POST',
                 body: JSON.stringify({ agent_id: select.value, reason: reason, notes: notes })
             });
-            var key = String(id) + ':' + String(select.value) + ':' + String(Date.now());
+            var key = String(id) + ':' + String(select.value);
             app.state.lastTransfer = {
                 key: key, queueId: id, agentName: agentName,
                 channel: item.channel || '', reason: reasonLabel(reasonSelect)

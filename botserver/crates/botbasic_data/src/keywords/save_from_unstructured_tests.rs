@@ -61,9 +61,7 @@ impl BasicRuntime for ProbeRuntime {
         "save-from-unstructured-probe.gbai"
     }
 
-    fn hear_channels(
-        &self,
-    ) -> &Mutex<HashMap<Uuid, std::sync::mpsc::SyncSender<String>>> {
+    fn hear_channels(&self) -> &Mutex<HashMap<Uuid, std::sync::mpsc::SyncSender<String>>> {
         static CHANNELS: std::sync::OnceLock<
             Mutex<HashMap<Uuid, std::sync::mpsc::SyncSender<String>>>,
         > = std::sync::OnceLock::new();
@@ -128,10 +126,7 @@ impl BasicRuntime for ProbeRuntime {
             ) -> Result<Option<botlib::models::UserSession>, String> {
                 Ok(None)
             }
-            fn get_or_create_anonymous_user(
-                &self,
-                _user_id: Option<Uuid>,
-            ) -> Result<Uuid, String> {
+            fn get_or_create_anonymous_user(&self, _user_id: Option<Uuid>) -> Result<Uuid, String> {
                 Ok(Uuid::nil())
             }
             fn create_session(
@@ -169,10 +164,7 @@ impl BasicRuntime for ProbeRuntime {
             ) -> Result<Vec<(String, String)>, String> {
                 Ok(Vec::new())
             }
-            fn get_first_user_message(
-                &self,
-                _session_id: Uuid,
-            ) -> Result<Option<String>, String> {
+            fn get_first_user_message(&self, _session_id: Uuid) -> Result<Option<String>, String> {
                 Ok(None)
             }
             fn get_session_context_data(
@@ -196,11 +188,7 @@ impl BasicRuntime for ProbeRuntime {
             ) -> Result<Vec<botlib::models::UserSession>, String> {
                 Ok(Vec::new())
             }
-            fn update_user_id(
-                &self,
-                _session_id: Uuid,
-                _new_user_id: Uuid,
-            ) -> Result<(), String> {
+            fn update_user_id(&self, _session_id: Uuid, _new_user_id: Uuid) -> Result<(), String> {
                 Ok(())
             }
             fn mark_waiting(&self, _session_id: Uuid) {}
@@ -265,7 +253,10 @@ fn clean_value_for_type_normalises_scalars() {
 #[test]
 fn default_schema_covers_the_documented_tables() {
     for table in ["leads", "tasks", "meetings", "opportunities", "unknown"] {
-        assert!(get_default_schema(table).is_array(), "{table} has no schema");
+        assert!(
+            get_default_schema(table).is_array(),
+            "{table} has no schema"
+        );
     }
 }
 
@@ -308,7 +299,7 @@ fn registered_function_is_reachable_at_the_rewrite_target() {
     // (not a panic, not an insert) is the documented failure surface.
     let text = outcome.unwrap_or(Dynamic::UNIT).to_string();
     assert!(
-        text.starts_with("ERROR:") || text.is_empty(),
-        "an offline call must not write or panic: {text}"
+        text.starts_with("ERROR:"),
+        "an offline call must fail without writing: {text}"
     );
 }

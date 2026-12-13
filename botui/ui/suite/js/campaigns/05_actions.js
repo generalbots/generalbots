@@ -37,8 +37,8 @@ function campaignsNotify(message, isError) {
     el.textContent = message || "";
     el.classList.toggle("is-error", !!isError);
   }
-  if (isError && window.GBToast && typeof window.GBToast.show === "function") {
-    window.GBToast.show(campaignsT("campaigns-title", "Campaign Studio"), message, "error");
+  if (isError && window.GBToasts && typeof window.GBToasts.show === "function") {
+    window.GBToasts.show(campaignsT("campaigns-title", "Campaign Studio"), message, "error");
   }
 }
 

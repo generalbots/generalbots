@@ -43,6 +43,7 @@
   function createApproval(input) { return request("/api/approvals", "POST", input); }
   function listApprovals() { return request("/api/approvals", "GET"); }
   function getApproval(id) { return request("/api/approvals/" + encodeURIComponent(id), "GET"); }
+  function getRevision(id) { return request("/api/approvals/" + encodeURIComponent(id) + "/revision", "GET"); }
   function getDocument(id) { return request("/api/docs/" + encodeURIComponent(id), "GET"); }
   function routeApproval(id, input) { return request("/api/approvals/" + id + "/route", "POST", input); }
   function delegate(id, input) { return request("/api/approvals/" + id + "/delegate", "POST", input); }
@@ -68,6 +69,7 @@
     createApproval: createApproval,
     listApprovals: listApprovals,
     getApproval: getApproval,
+    getRevision: getRevision,
     getDocument: getDocument,
     routeApproval: routeApproval,
     delegate: delegate,

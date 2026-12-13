@@ -1027,6 +1027,7 @@ pub async fn ensure_room_conversation(
     conversation_id: Uuid,
     name: &str,
     owner_id: Uuid,
+    member_id: Option<Uuid>,
 ) -> Result<(), ConversationError> {
     let bot_id = crate::conversation_store::resolve_effective_bot_id(pool, Uuid::nil());
     if bot_id.is_nil() {
@@ -1068,6 +1069,19 @@ pub async fn ensure_room_conversation(
         )
         .bind::<DieselUuid, _>(conversation_id)
         .bind::<DieselUuid, _>(owner_id)
+        .execute(&mut conn)
+        .map_err(db_error)?;
+    }
+    // The caller may be a participant rather than the room creator: give them
+    // membership (not ownership) so the role matrix decides whether they may
+    // invite.
+    if let Some(member_id) = member_id.filter(|id| !id.is_nil()) {
+        sql_query(
+            "INSERT INTO meet_conversation_members (conversation_id, user_id, role)
+             VALUES ($1, $2, 'member') ON CONFLICT (conversation_id, user_id) DO NOTHING",
+        )
+        .bind::<DieselUuid, _>(conversation_id)
+        .bind::<DieselUuid, _>(member_id)
         .execute(&mut conn)
         .map_err(db_error)?;
     }

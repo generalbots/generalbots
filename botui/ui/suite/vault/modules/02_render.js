@@ -157,7 +157,19 @@
       '<p class="vault-muted">' + Vault.esc(Vault.categoryLabel(item.category)) + " · " +
       Vault.esc(Vault.environmentLabel(item.environment)) + "</p>" + details;
 
-    if (Vault.state.revealed && Vault.state.revealed.itemId === item.id) {
+    var revealed = !!(Vault.state.revealed && Vault.state.revealed.itemId === item.id);
+    if (item.secret_present && !revealed) {
+      // #3524 — triage must never need the value. The inspector states that a
+      // secret exists, without echoing any protected field.
+      var maskedLabel = item.can_reveal || item.can_manage
+        ? Vault.t("vault-secret-masked", "Secret is present. Values stay masked until you reveal them.")
+        : Vault.t("vault-state-inaccessible", "Inaccessible");
+      html += '<p class="vault-masked" data-vault-masked="true">' +
+        '<span class="vault-masked-dots" aria-hidden="true">••••••••</span> ' +
+        Vault.esc(maskedLabel) + "</p>";
+    }
+
+    if (revealed) {
       html += Vault.renderSecretBox(Vault.state.revealed);
     }
 
@@ -192,7 +204,10 @@
         Vault.esc(Vault.t("vault-copy", "Copy")) + "</button></div>";
     }).join("");
     return '<div class="vault-secret-box" data-vault-revealed="true">' +
-      "<h3>" + Vault.esc(Vault.t("vault-revealed-title", "Revealed values")) + " · v" + Vault.esc(revealed.version || 1) + "</h3>" +
+      '<div class="vault-secret-head"><h3>' + Vault.esc(Vault.t("vault-revealed-title", "Revealed values")) +
+      " · v" + Vault.esc(revealed.version || 1) + "</h3>" +
+      '<button type="button" class="vault-btn vault-btn-ghost" data-mask-now>' +
+      Vault.esc(Vault.t("vault-mask-now", "Hide values now")) + "</button></div>" +
       (rows || "<p>" + Vault.esc(Vault.t("vault-no-secret", "No secret fields were stored for this item.")) + "</p>") +
       '<p class="vault-secret-hint">' + Vault.esc(Vault.t("vault-hide-hint", "These values hide automatically after 30 seconds.")) + "</p></div>";
   };

@@ -116,6 +116,18 @@ impl ApiToolGenerator {
 
         for (path, methods) in &spec.paths {
             for (method, operation) in methods {
+                let method_upper = method.to_ascii_uppercase();
+                // `generate_bas_file` can only emit forms the runtime registers.
+                // A HEAD/OPTIONS/TRACE operation would produce a tool that
+                // cannot compile, so it is skipped instead (#3560).
+                if !matches!(
+                    method_upper.as_str(),
+                    "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
+                ) {
+                    trace!("Skipping {method_upper} {path}: no registered BASIC request form");
+                    continue;
+                }
+
                 let operation_id = match &operation.operation_id {
                     Some(id) => Self::sanitize_operation_id(id),
                     None => Self::generate_operation_id(method, path),
@@ -125,7 +137,7 @@ impl ApiToolGenerator {
                     .summary
                     .clone()
                     .or_else(|| operation.description.clone())
-                    .unwrap_or_else(|| format!("{} {}", method.to_uppercase(), path));
+                    .unwrap_or_else(|| format!("{method_upper} {path}"));
 
                 let mut parameters = Vec::new();
 
@@ -151,7 +163,7 @@ impl ApiToolGenerator {
 
                 endpoints.push(GeneratedEndpoint {
                     operation_id,
-                    method: method.to_uppercase(),
+                    method: method_upper,
                     path: path.clone(),
                     description,
                     parameters,

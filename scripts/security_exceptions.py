@@ -1,58 +1,25 @@
-"""Model and validators for automated security exceptions (#3579).
+"""Auditable model for automated security exceptions (#3579).
 
-The repository silences automated security findings in several registers:
-
-* dependency advisories — `scripts/osv_allowlist.txt`,
-  `scripts/osv_allowlist_npm.txt`, the advisory waiver registers and the
-  `[advisories].ignore` reasons in `deny.toml`;
-* security directives — `scripts/security_directives_exemptions.toml`
-  (IMP-07 rate limiting / IMP-08 CSRF);
-* security headers — `scripts/security_headers_allowlist.txt` (IMP-09).
-
-Every entry is an exception, so every entry must be auditable:
+Every register that can silence an automated finding uses the same record:
 
     scope=<check> owner=<alias> category=<reason category>
     reviewed=YYYY-MM-DD expires=YYYY-MM-DD
     evidence=<compensating control> ticket=<#issue|url>
 
-`scope` is the check that may honour the exception.  A record in the Rust OSV
-register that declares `scope=osv-npm` is refused: an exception is never
-portable between checks.  The trailing comment (or the register's `reason`
-field) is the public justification; a sensitive justification can live in the
-private register (`security/policy/security_exceptions_private.toml`) and is
-loaded on top of the public record but never printed.
-
-The same rules apply to the workflow's `pip-audit --ignore-vuln` IDs: a
-suppression in CI needs a matching waiver record, so it cannot drift away from
-its owner and expiry.
+`scope` is the check that may honour the exception; a record declaring a
+different check is refused.  The public justification is a comment/reason; a
+sensitive justification can live in the private register and is never printed.
 
 Dates are evaluated against a caller-supplied `today`, so tests are
-reproducible with a controllable clock.
+reproducible with a controllable clock.  Expired exceptions are not
+suppressions: `validate`/`collect` raise an actionable review action.
 """
 
 from __future__ import annotations
 
-import json
 import re
-import tomllib
 from dataclasses import dataclass, replace
 from datetime import date
-from pathlib import Path
-
-ALLOWLISTS = (
-    (Path("scripts/osv_allowlist.txt"), "osv-rust"),
-    (Path("scripts/osv_allowlist_npm.txt"), "osv-npm"),
-)
-TOML_WAIVERS = (Path("scripts/advisory_waivers.toml"), "advisory-drafter")
-JSON_WAIVERS = (Path("security/policy/waivers.json"), "advisory-drafter")
-DENY_TOML = (Path("deny.toml"), "cargo-deny")
-DIRECTIVES = (Path("scripts/security_directives_exemptions.toml"), "security-directives")
-HEADERS = (Path("scripts/security_headers_allowlist.txt"), "security-headers")
-WORKFLOWS = (
-    Path(".github/workflows/security.yml"),
-    Path(".forgejo/workflows/security.yml"),
-)
-PRIVATE_REGISTER = Path("security/policy/security_exceptions_private.toml")
 
 REQUIRED_FIELDS = (
     "scope",
@@ -79,10 +46,8 @@ CATEGORIES = frozenset(
     }
 )
 DECISIONS = frozenset({"renew", "remove"})
-ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 TOKEN = re.compile(r"^(?P<key>[a-z_]+)=(?P<value>\S+)$")
-TICKET = re.compile(r"^(#\d+|https?://\S+)$")
-IGNORE_VULN = re.compile(r"--ignore-vuln\s+([A-Za-z0-9_.-]+)")
+TICKET = re.compile(r"^(#\d+|https?://\S+?)[.,;:]?$")
 
 
 @dataclass(frozen=True)
@@ -142,7 +107,7 @@ class ReviewAction:
         }
 
 
-def _split_metadata(text: str) -> tuple[dict[str, str], str]:
+def split_metadata(text: str) -> tuple[dict[str, str], str]:
     """Separate `key=value` fields from prose, keeping the prose as justification."""
     fields: dict[str, str] = {}
     words: list[str] = []
@@ -155,7 +120,7 @@ def _split_metadata(text: str) -> tuple[dict[str, str], str]:
     return fields, " ".join(words).strip()
 
 
-def _fields(
+def parse_fields(
     source: str, identifier: str, parts: list[str], errors: list[str]
 ) -> dict[str, str]:
     fields: dict[str, str] = {}
@@ -175,7 +140,7 @@ def _fields(
     return fields
 
 
-def _record(
+def build_record(
     source: str,
     check: str,
     identifier: str,
@@ -204,8 +169,7 @@ def _record(
         expires = date.fromisoformat(fields["expires"])
     except ValueError:
         errors.append(
-            f"{source}: {identifier} needs ISO reviewed/expires dates "
-            "(YYYY-MM-DD)"
+            f"{source}: {identifier} needs ISO reviewed/expires dates (YYYY-MM-DD)"
         )
         return None
     return ExceptionRecord(
@@ -223,231 +187,23 @@ def _record(
     )
 
 
-def parse_allowlist(
-    path: Path, check: str
-) -> tuple[list[ExceptionRecord], list[str]]:
-    source = path.as_posix()
-    if not path.is_file():
-        return [], [f"{source}: file is missing"]
-    records: list[ExceptionRecord] = []
-    errors: list[str] = []
-    seen: set[str] = set()
-    for lineno, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-        line = raw.split("#", 1)[0].strip()
-        if not line:
-            continue
-        parts = line.split()
-        identifier = parts[0]
-        if identifier in seen:
-            errors.append(f"{source}:{lineno}: duplicate advisory id {identifier}")
-            continue
-        seen.add(identifier)
-        fields = _fields(source, identifier, parts[1:], errors)
-        justification = raw.split("#", 1)[1].strip() if "#" in raw else ""
-        record = _record(source, check, identifier, fields, justification, errors)
-        if record is not None:
-            records.append(record)
-    return records, errors
-
-
-def parse_toml_waivers(
-    path: Path, check: str
-) -> tuple[list[ExceptionRecord], list[str]]:
-    source = path.as_posix()
-    if not path.is_file():
-        return [], [f"{source}: file is missing"]
-    try:
-        data = tomllib.loads(path.read_text(encoding="utf-8"))
-    except (OSError, tomllib.TOMLDecodeError) as error:
-        return [], [f"{source}: cannot parse: {error}"]
-    records: list[ExceptionRecord] = []
-    errors: list[str] = []
-    seen: set[str] = set()
-    for index, raw in enumerate(data.get("waiver") or [], 1):
-        identifier = str(raw.get("id") or "").strip()
-        if identifier in seen:
-            errors.append(f"{source}: duplicate waiver id {identifier}")
-            continue
-        seen.add(identifier)
-        fields = {
-            key: str(raw.get(key) or "").strip()
-            for key in REQUIRED_FIELDS + OPTIONAL_FIELDS
-            if key != "owner"
-        }
-        fields["owner"] = str(raw.get("approver") or "").strip()
-        record = _record(
-            source,
-            check,
-            identifier or f"waiver #{index}",
-            fields,
-            str(raw.get("reason") or "").strip(),
-            errors,
-        )
-        if record is not None:
-            records.append(record)
-    return records, errors
-
-
-def parse_json_waivers(
-    path: Path, check: str
-) -> tuple[list[ExceptionRecord], list[str]]:
-    source = path.as_posix()
-    if not path.is_file():
-        return [], [f"{source}: file is missing"]
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as error:
-        return [], [f"{source}: cannot parse: {error}"]
-    records: list[ExceptionRecord] = []
-    errors: list[str] = []
-    seen: set[str] = set()
-    for index, raw in enumerate(data.get("waivers") or [], 1):
-        identifier = str(raw.get("advisory") or "").strip()
-        if identifier in seen:
-            errors.append(f"{source}: duplicate waiver id {identifier}")
-            continue
-        seen.add(identifier)
-        fields = {
-            key: str(raw.get(key) or "").strip()
-            for key in REQUIRED_FIELDS + OPTIONAL_FIELDS
-            if key != "owner"
-        }
-        fields["owner"] = str(raw.get("approver") or "").strip()
-        record = _record(
-            source,
-            check,
-            identifier or f"waiver #{index}",
-            fields,
-            str(raw.get("reason") or "").strip(),
-            errors,
-        )
-        if record is not None:
-            records.append(record)
-    return records, errors
-
-
-def parse_deny(path: Path, check: str) -> tuple[list[ExceptionRecord], list[str]]:
-    source = path.as_posix()
-    if not path.is_file():
-        return [], [f"{source}: file is missing"]
-    try:
-        data = tomllib.loads(path.read_text(encoding="utf-8"))
-    except (OSError, tomllib.TOMLDecodeError) as error:
-        return [], [f"{source}: cannot parse: {error}"]
-    records: list[ExceptionRecord] = []
-    errors: list[str] = []
-    for index, raw in enumerate(
-        (data.get("advisories") or {}).get("ignore") or [], 1
-    ):
-        if not isinstance(raw, dict):
-            errors.append(f"{source}: ignore #{index} is not a table")
-            continue
-        identifier = str(raw.get("id") or "").strip()
-        fields, justification = _split_metadata(str(raw.get("reason") or ""))
-        record = _record(
-            source, check, identifier or f"ignore #{index}", fields, justification, errors
-        )
-        if record is not None:
-            records.append(record)
-    return records, errors
-
-
-def parse_directives(
-    path: Path, check: str
-) -> tuple[list[ExceptionRecord], list[str]]:
-    source = path.as_posix()
-    if not path.is_file():
-        return [], [f"{source}: file is missing"]
-    try:
-        data = tomllib.loads(path.read_text(encoding="utf-8"))
-    except (OSError, tomllib.TOMLDecodeError) as error:
-        return [], [f"{source}: cannot parse: {error}"]
-    records: list[ExceptionRecord] = []
-    errors: list[str] = []
-    for index, raw in enumerate(data.get("exemption") or [], 1):
-        identifier = f"{raw.get('directive', '')}:{raw.get('file', '')}".strip(":")
-        fields = {
-            key: str(raw.get(key) or "").strip()
-            for key in REQUIRED_FIELDS + OPTIONAL_FIELDS
-        }
-        record = _record(
-            source,
-            check,
-            identifier or f"exemption #{index}",
-            fields,
-            str(raw.get("reason") or "").strip(),
-            errors,
-        )
-        if record is not None:
-            records.append(record)
-    return records, errors
-
-
-def parse_headers(
-    path: Path, check: str
-) -> tuple[list[ExceptionRecord], list[str]]:
-    source = path.as_posix()
-    if not path.is_file():
-        return [], [f"{source}: file is missing"]
-    records: list[ExceptionRecord] = []
-    errors: list[str] = []
-    for lineno, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-        if not raw.strip() or raw.lstrip().startswith("#"):
-            continue
-        if "#" not in raw:
-            errors.append(f"{source}:{lineno}: allowlist entry has no justification")
-            continue
-        entry, comment = raw.split("#", 1)
-        identifier = entry.strip()
-        fields, justification = _split_metadata(comment.strip())
-        record = _record(source, check, identifier, fields, justification, errors)
-        if record is not None:
-            records.append(record)
-    return records, errors
-
-
-def parse_private(
-    path: Path,
-) -> tuple[dict[tuple[str, str], str], list[str]]:
-    """Load the private justification register, if the deployment has one."""
-    if not path.is_file():
-        return {}, []
-    source = path.as_posix()
-    try:
-        data = tomllib.loads(path.read_text(encoding="utf-8"))
-    except (OSError, tomllib.TOMLDecodeError) as error:
-        return {}, [f"{source}: cannot parse: {error}"]
-    justifications: dict[tuple[str, str], str] = {}
-    errors: list[str] = []
-    for index, raw in enumerate(data.get("exception") or [], 1):
-        check = str(raw.get("check") or "").strip()
-        identifier = str(raw.get("id") or "").strip()
-        justification = str(raw.get("justification") or "").strip()
-        if not check or not identifier or not justification:
-            errors.append(
-                f"{source}: private exception #{index} needs check, id and justification"
-            )
-            continue
-        if (check, identifier) in justifications:
-            errors.append(f"{source}: duplicate private exception {check}:{identifier}")
-            continue
-        justifications[(check, identifier)] = justification
-    return justifications, errors
-
-
 def apply_private(
     records: list[ExceptionRecord], private: dict[tuple[str, str], str]
 ) -> list[ExceptionRecord]:
+    """Overlay the private justification without exposing it in public output."""
     return [
-        replace(record, justification=private.get((record.check, record.identifier), record.justification))
+        replace(
+            record,
+            justification=private.get(
+                (record.check, record.identifier), record.justification
+            ),
+        )
         for record in records
     ]
 
 
 def validate(
-    record: ExceptionRecord,
-    today: date,
-    max_review_age_days: int,
+    record: ExceptionRecord, today: date, max_review_age_days: int
 ) -> list[str]:
     errors: list[str] = []
     if record.category not in CATEGORIES:
@@ -505,89 +261,13 @@ def upcoming(
     )
 
 
-def workflow_suppressions(root: Path) -> tuple[set[str], list[str]]:
-    """`pip-audit --ignore-vuln <id>` entries are suppressions too."""
-    found: set[str] = set()
-    errors: list[str] = []
-    for relative in WORKFLOWS:
-        path = root / relative
-        if not path.is_file():
-            continue
-        try:
-            text = path.read_text(encoding="utf-8")
-        except OSError as error:
-            errors.append(f"{relative}: cannot read: {error}")
-            continue
-        found.update(IGNORE_VULN.findall(text))
-    return found, errors
-
-
-def collect(
-    root: Path,
-    today: date,
-    private_path: Path | None = None,
-    max_review_age_days: int = 365,
-    upcoming_days: int = 90,
-) -> tuple[list[ExceptionRecord], list[str], list[Upcoming], list[ReviewAction]]:
-    """Parse and validate every register; expired entries fail closed."""
-    records: list[ExceptionRecord] = []
-    errors: list[str] = []
-    parsers = (
-        *((path, check, parse_allowlist) for path, check in ALLOWLISTS),
-        (*TOML_WAIVERS, parse_toml_waivers),
-        (*JSON_WAIVERS, parse_json_waivers),
-        (*DENY_TOML, parse_deny),
-        (*DIRECTIVES, parse_directives),
-        (*HEADERS, parse_headers),
-    )
-    for path, check, parser in parsers:
-        parsed, problems = parser(root / path, check)
-        records.extend(parsed)
-        errors.extend(problems)
-
-    private, private_errors = parse_private(
-        root / (private_path or PRIVATE_REGISTER)
-    )
-    records = apply_private(records, private)
-    errors.extend(private_errors)
-
-    actions: list[ReviewAction] = []
-    expiring: list[Upcoming] = []
-    for record in records:
-        errors.extend(validate(record, today, max_review_age_days))
-        if record.expires <= today:
-            action = ReviewAction(
-                record.source,
-                record.check,
-                record.identifier,
-                record.owner,
-                record.expires,
-            )
-            actions.append(action)
-            errors.append(action.render())
-            continue
-        candidate = upcoming(record, today, upcoming_days)
-        if candidate is not None:
-            expiring.append(candidate)
-
-    suppressions, workflow_errors = workflow_suppressions(root)
-    errors.extend(workflow_errors)
-    known = {record.identifier for record in records}
-    for identifier in sorted(suppressions - known):
-        errors.append(
-            f"CI --ignore-vuln {identifier} has no owned, dated waiver record"
-        )
-
-    expiring.sort(key=lambda entry: (entry.expires, entry.check, entry.identifier))
-    return records, errors, expiring, actions
-
-
 def summary(
     records: list[ExceptionRecord],
     errors: list[str],
     expiring: list[Upcoming],
     upcoming_days: int,
 ) -> str:
+    """Public summary: counts and review status only, never identifiers."""
     checks = sorted({record.check for record in records})
     status = "FAILED" if errors else "ok"
     return (

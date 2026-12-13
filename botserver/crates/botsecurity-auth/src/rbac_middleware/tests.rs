@@ -96,13 +96,30 @@ async fn test_hr_writes_are_admin_only_and_reads_reach_authenticated_employees()
         }
     }
 
-    for path in ["/api/hr/employees", "/api/hr/candidates", "/api/hr/payroll"] {
+    for path in ["/api/hr/employees", "/api/hr/payroll"] {
         assert!(
             manager
                 .check_route_access(path, "GET", &user)
                 .await
                 .is_allowed(),
             "GET {path} must stay readable for an authenticated employee"
+        );
+    }
+
+    for path in ["/api/hr/candidates", "/api/hr/candidates/anything"] {
+        assert!(
+            !manager
+                .check_route_access(path, "GET", &user)
+                .await
+                .is_allowed(),
+            "GET {path} carries reviewer identity and must be admin-only"
+        );
+        assert!(
+            manager
+                .check_route_access(path, "GET", &admin)
+                .await
+                .is_allowed(),
+            "GET {path} must be readable by an HR administrator"
         );
     }
 }

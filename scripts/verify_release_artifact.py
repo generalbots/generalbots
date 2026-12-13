@@ -103,7 +103,8 @@ def verify(dist: Path, manifest_path: Path, tag: str | None, commit: str | None,
            allow_unlisted: set[str], ref: str | None = None,
            repository: str | None = None, run_id: str | None = None,
            run_attempt: str | None = None, tested_path: Path | None = None,
-           allow_unlisted_suffix: tuple[str, ...] = ()) -> list[str]:
+           allow_unlisted_suffix: tuple[str, ...] = (),
+           allow_extra: set[str] | None = None) -> list[str]:
     errors: list[str] = []
     manifest = load_json(manifest_path, "manifest")
 
@@ -204,9 +205,10 @@ def verify(dist: Path, manifest_path: Path, tag: str | None, commit: str | None,
         if path.is_file() and path.name not in METADATA_FILES
     }
     suffixes = tuple(allow_unlisted_suffix)
+    extras = allow_extra or set()
     unlisted = sorted(
         name
-        for name in on_disk - listed - allow_unlisted
+        for name in on_disk - listed - allow_unlisted - extras
         if not (suffixes and name.endswith(suffixes))
     )
     if unlisted:
@@ -336,6 +338,12 @@ def self_test() -> int:
         expect_ok("sidecar allowed", run(allow_unlisted_suffix=(".sig",)))
         sidecar.unlink()
 
+        trust = dist / "provenance.slsa.json"
+        trust.write_bytes(b"{}")
+        expect_fail("trust file without permission", run(), "not covered by the manifest")
+        expect_ok("trust file allowed", run(allow_extra={"provenance.slsa.json"}))
+        trust.unlink()
+
         (dist / "SHA256SUMS").write_text(
             f"{'0' * 64}  {asset.name}\n{sha256_file(extra)}  {extra.name}\n",
             encoding="utf-8",
@@ -376,6 +384,13 @@ def main() -> int:
         metavar="SUFFIX",
         help="signature sidecar suffix allowed when re-checking a signed release (repeatable)",
     )
+    parser.add_argument(
+        "--allow-extra",
+        action="append",
+        default=[],
+        metavar="NAME",
+        help="trust material from an earlier signing run, allowed but not required (repeatable)",
+    )
     parser.add_argument("--self-test", action="store_true", help="prove the gate fails closed")
     args = parser.parse_args()
 
@@ -409,6 +424,7 @@ def main() -> int:
             run_attempt=args.run_attempt,
             tested_path=args.tested,
             allow_unlisted_suffix=tuple(args.allow_unlisted_suffix),
+            allow_extra=set(args.allow_extra),
         )
     except (OSError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)

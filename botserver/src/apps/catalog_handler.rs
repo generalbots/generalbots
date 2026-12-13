@@ -89,8 +89,7 @@ pub async fn catalog_handler(headers: axum::http::HeaderMap) -> Json<serde_json:
             // #3377/#3378/#3436 — internal and admin entries stay enabled (a
             // deep link must open them) but are never pinned by a launcher;
             // the admin gate itself is enforced client-side per account.
-            let is_internal_or_admin = a.is_internal()
-                || a.launcher_visibility == registry::LauncherVisibility::Admin;
+            let is_internal_or_admin = !a.is_discoverable();
             let is_enabled = !is_hidden && (core || always || enabled.contains(id));
             let is_preview =
                 !core && !is_hidden && !is_enabled && !is_internal_or_admin;
@@ -129,6 +128,11 @@ pub async fn catalog_handler(headers: axum::http::HeaderMap) -> Json<serde_json:
                 "widget": a.widget,
                 // #2097 — the launcher split, straight from the registry.
                 "launcher_visibility": a.launcher_visibility,
+                // #3555 — one discoverability verdict for the launcher,
+                // search, restored sessions and the App Store. Internal and
+                // admin-only entries keep their route (deep links must still
+                // open them) but are not advertised as applications.
+                "discoverable": a.is_discoverable(),
                 // Core surfaces stay pinned so about/admin/settings are
                 // reachable even though they are not in `apps=`. An app the
                 // registry marks always visible (or the product lists under

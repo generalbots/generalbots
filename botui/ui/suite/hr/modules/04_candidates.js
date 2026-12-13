@@ -279,7 +279,7 @@
                 app.escAttr(id) + '">' + app.esc(t('hr-open-profile', 'Open profile')) + '</button>' +
                 '<button type="button" class="btn-secondary" data-hr-chat="' + app.escAttr(id) + '">' + app.esc(t('entity-chat-open', 'Open in Chat')) + '</button>' +
                 '</div>' +
-                reviewForm(person) +
+                (reviewsDenied ? '' : reviewForm(person)) +
                 '</article>';
         }).join('');
         host.querySelectorAll('[data-profile]').forEach(function (button) {

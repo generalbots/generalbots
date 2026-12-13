@@ -49,9 +49,16 @@ pub(super) fn render_ticket_row(ticket: &SupportTicket) -> String {
 
     let created = ticket.created_at.format("%Y-%m-%d %H:%M").to_string();
     let hash = "#";
+    let assignee_state = if ticket.assignee_id.is_some() {
+        "assigned"
+    } else {
+        "unassigned"
+    };
 
     format!(
-        "<tr class=\"ticket-row\" data-id=\"{id}\">\
+        "<tr class=\"ticket-row ticket-card\" data-id=\"{id}\" data-status=\"{status_raw}\" \
+        data-priority=\"{priority_raw}\" data-due=\"{due}\" data-assignee=\"{assignee_state}\" \
+        tabindex=\"0\" role=\"button\">\
         <td class=\"ticket-number\">{number}</td>\
         <td class=\"ticket-subject\">\
         <a href=\"{hash}\" hx-get=\"/api/ui/tickets/{id}\" hx-target=\"{hash}ticket-detail\" hx-swap=\"innerHTML\">{subject}</a>\
@@ -72,8 +79,15 @@ pub(super) fn render_ticket_row(ticket: &SupportTicket) -> String {
         subject = html_escape(&ticket.subject),
         requester = html_escape(requester),
         status = status_badge(&ticket.status),
+        status_raw = html_escape(&ticket.status),
         priority = priority_badge(&ticket.priority),
+        priority_raw = html_escape(&ticket.priority),
+        due = ticket
+            .due_date
+            .map(|value| value.to_rfc3339())
+            .unwrap_or_default(),
         assignee = html_escape(assignee),
+        assignee_state = assignee_state,
         created = created,
     )
 }
@@ -129,8 +143,12 @@ pub fn configure_tickets_ui_routes() -> Router<Arc<TicketsState>> {
         .route("/api/ui/tickets/overdue-count", get(handle_overdue_count))
         .route("/api/ui/tickets/cards", get(handle_tickets_cards))
         .route("/api/ui/tickets/search", get(handle_tickets_search))
+        .route("/api/ui/tickets/sla/queue", get(handle_sla_queue))
         .route("/api/ui/tickets/:id", get(handle_ticket_detail))
-        .route("/api/ui/tickets/:id/comments", get(handle_ticket_comments))
+        .route(
+            "/api/ui/tickets/:id/comments",
+            get(handle_ticket_comments).post(handle_ticket_reply),
+        )
         .route("/api/ui/tickets/stats/by-status", get(handle_stats_by_status))
         .route("/api/ui/tickets/stats/by-priority", get(handle_stats_by_priority))
         .route("/api/ui/tickets/stats/avg-resolution", get(handle_avg_resolution))

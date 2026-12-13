@@ -18,8 +18,16 @@
       A.state.records = [];
       A.state.selectedId = null;
       A.state.record = null;
+      if (A.review) A.review.load(null);
     }
     A.render.renderAll();
+  }
+
+  function beforeLeave() {
+    if (A.review && typeof A.review.beforeLeave === "function") {
+      return A.review.beforeLeave();
+    }
+    return Promise.resolve(true);
   }
 
   function announce(record) {
@@ -31,6 +39,13 @@
   }
 
   function refresh() {
+    return beforeLeave().then(function (ok) {
+      if (!ok) return null;
+      return refreshNow();
+    });
+  }
+
+  function refreshNow() {
     var recovering = A.state.listState === "denied" || A.state.listState === "unavailable";
     setListState("loading");
     if (recovering) A.setStatus("", false);
@@ -52,6 +67,7 @@
         A.render.renderAll();
         announce(detail.approval);
         if (A.revision) A.revision.load(detail.approval);
+        if (A.review) A.review.load(detail.approval, { restored: true });
         return detail.approval;
       }).catch(function (err) {
         // The list answered; only the detail read failed. Keep the list usable
@@ -78,15 +94,23 @@
   }
 
   function select(id) {
-    return api.getApproval(id).then(function (payload) {
-      A.state.selectedId = id;
-      A.state.record = payload.approval;
-      A.render.renderAll();
-      announce(payload.approval);
-      if (A.revision) A.revision.load(payload.approval);
-      var opened = document.querySelector('[data-action="view"][data-id="' + id + '"]');
-      if (opened) opened.focus({ preventScroll: true });
-    }).catch(function (err) { A.setStatus(err.message, true); });
+    return beforeLeave().then(function (ok) {
+      if (!ok) return null;
+      // #3612 — never leave the previous case's private text on screen while
+      // the next case is loading.
+      if (A.review) A.review.load(null);
+      return api.getApproval(id).then(function (payload) {
+        A.state.selectedId = id;
+        A.state.record = payload.approval;
+        A.render.renderAll();
+        announce(payload.approval);
+        if (A.revision) A.revision.load(payload.approval);
+        if (A.review) A.review.load(payload.approval);
+        var opened = document.querySelector('[data-action="view"][data-id="' + id + '"]');
+        if (opened) opened.focus({ preventScroll: true });
+        return payload.approval;
+      }).catch(function (err) { A.setStatus(err.message, true); return null; });
+    });
   }
 
   function buildRoute() {

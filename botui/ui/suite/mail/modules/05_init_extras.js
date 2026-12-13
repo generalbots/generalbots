@@ -384,10 +384,9 @@
     if (target.id === "mail-content") setTimeout(initEmailExtras, 0);
     else if (target.id === "main-content" && document.querySelector(".mail-layout")) initMail();
   });
-  window.snoozeEmail = snoozeEmail;
-  window.loadSmartReplies = loadSmartReplies; window.useSmartReply = useSmartReply;
-  window.loadNudgesForEmail = loadNudgesForEmail; window.dismissNudge = dismissNudge;
-  window.initEmailExtras = initEmailExtras;
+  window.snoozeEmail = snoozeEmail; window.loadSmartReplies = loadSmartReplies;
+  window.useSmartReply = useSmartReply; window.loadNudgesForEmail = loadNudgesForEmail;
+  window.dismissNudge = dismissNudge; window.initEmailExtras = initEmailExtras;
   // Exposed for the offline iMIP parser regression (#3212).
   window.GBMailInvites = {
     invitationShape: invitationShape,

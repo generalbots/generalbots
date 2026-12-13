@@ -168,7 +168,35 @@ window.GBApprovals = (function () {
     return text;
   }
 
-  var state = { records: [], selectedId: null, record: null, listState: "loading" };
+  var SELECTION_KEY = "gb:appr:selection";
+
+  function rememberSelection(id) {
+    try {
+      if (id) window.sessionStorage.setItem(SELECTION_KEY, String(id));
+      else window.sessionStorage.removeItem(SELECTION_KEY);
+    } catch (error) {
+      console.warn("Approvals: selection could not be remembered", error);
+    }
+  }
+
+  function recallSelection() {
+    try {
+      return window.sessionStorage.getItem(SELECTION_KEY) || null;
+    } catch (error) {
+      console.warn("Approvals: selection could not be restored", error);
+      return null;
+    }
+  }
+
+  function forgetSelection() {
+    try {
+      window.sessionStorage.removeItem(SELECTION_KEY);
+    } catch (error) {
+      console.warn("Approvals: selection could not be cleared", error);
+    }
+  }
+
+  var state = { records: [], selectedId: recallSelection(), record: null, listState: "loading" };
 
   function setStatus(message, isError) {
     var el = document.getElementById("apprStatus");
@@ -199,6 +227,9 @@ window.GBApprovals = (function () {
     format: format,
     state: state,
     setStatus: setStatus,
-    statusLabel: statusLabel
+    statusLabel: statusLabel,
+    rememberSelection: rememberSelection,
+    recallSelection: recallSelection,
+    forgetSelection: forgetSelection
   };
 })();

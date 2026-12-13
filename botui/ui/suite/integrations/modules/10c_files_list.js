@@ -57,7 +57,7 @@
                 });
             }
             return namespace.filesQuery(namespace.filesUrls.onedriveBrowse, {
-                folder_id: search ? "" : (node.folderId || "root"),
+                folder_id: node.folderId || (search ? "" : "root"),
                 q: search,
                 page_token: files.nextPageToken
             });

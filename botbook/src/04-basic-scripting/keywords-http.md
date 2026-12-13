@@ -30,24 +30,25 @@ General Bots provides a complete set of HTTP keywords for API integration:
 data = GET "https://api.example.com/users/123"
 TALK "User name: " + data.name
 
-' POST request
-result = POST "https://api.example.com/users" WITH
-    name = "John",
-    email = "john@example.com"
+' POST request: the payload is the second, comma-separated argument
+payload = #{ name: "John", email: "john@example.com" }
+result = POST "https://api.example.com/users", payload
 TALK "Created user ID: " + result.id
 
 ' PUT request (full update)
-PUT "https://api.example.com/users/123" WITH
-    name = "John Doe",
-    email = "johndoe@example.com",
-    status = "active"
+settings = #{ name: "John Doe", email: "johndoe@example.com", status: "active" }
+PUT "https://api.example.com/users/123", settings
 
 ' PATCH request (partial update)
-PATCH "https://api.example.com/users/123" WITH status = "inactive"
+PATCH "https://api.example.com/users/123", #{ status: "inactive" }
 
 ' DELETE request
 DELETE HTTP "https://api.example.com/users/123"
 ```
+
+`POST`, `PUT` and `PATCH` take the payload as the second, comma-separated
+argument; the `WITH` form and the `POST HTTP`/`PUT HTTP` spellings have no
+registration and do not compile. Only `DELETE HTTP` keeps the method suffix.
 
 ### With Authentication
 

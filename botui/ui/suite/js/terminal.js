@@ -25,6 +25,7 @@
     tabs: [],
     active: -1,
     labelSeq: 0,
+    maxTabs: 10,
     container: null,
     root: null,
     panes: null,
@@ -48,7 +49,7 @@
       this.liveCount = document.getElementById("termLiveCount");
       this.disconnectBtn = document.getElementById("termDisconnect");
       this.reconnectBtn = document.getElementById("termReconnect");
-      if (!this.panes || !this.tabsEl) return;
+      if (!this.panes || !this.tabsEl || !this.root) return;
       if (!window.Terminal) {
         this.panes.innerHTML = '<div class="botcoder-error">' + t("terminal-library-missing", "Terminal library not found.") + "</div>";
         return;
@@ -175,10 +176,9 @@
             destructive: true
           }
         ).then(function (ok) {
+          if (!ok) return;
           var current = self.tabs.indexOf(tab);
-          if (current === -1) return;
-          if (ok) self.closeTab(current, { force: true });
-          else self.focusTab(current);
+          if (current !== -1) self.closeTab(current, { force: true });
         });
         return;
       }
@@ -223,72 +223,11 @@
     },
 
     renderTabs: function () {
-      var self = this;
-      this.tabsEl.innerHTML = "";
-      this.tabs.forEach(function (tab, index) {
-        var node = document.createElement("div");
-        node.className = "botcoder-term-tab" + (index === self.active ? " active" : "") + " state-" + tab.state;
-        node.dataset.tab = String(index);
-        var select = document.createElement("button");
-        select.type = "button";
-        select.className = "botcoder-term-tab-select";
-        select.setAttribute("role", "tab");
-        select.setAttribute("aria-selected", index === self.active ? "true" : "false");
-        select.tabIndex = index === self.active ? 0 : -1;
-        select.dataset.select = String(index);
-        select.title = tab.label + " — " + self.stateText(tab.state);
-        var dot = document.createElement("span");
-        dot.className = "botcoder-term-state-dot";
-        dot.setAttribute("aria-hidden", "true");
-        select.appendChild(dot);
-        var label = document.createElement("span");
-        label.className = "botcoder-term-tab-label";
-        label.textContent = tab.label;
-        select.appendChild(label);
-        select.addEventListener("click", function () { self.switchTab(index); });
-        select.addEventListener("keydown", function (event) {
-          var next = null;
-          if (event.key === "ArrowRight") next = Math.min(self.tabs.length - 1, index + 1);
-          else if (event.key === "ArrowLeft") next = Math.max(0, index - 1);
-          else if (event.key === "Home") next = 0;
-          else if (event.key === "End") next = self.tabs.length - 1;
-          if (next === null) return;
-          event.preventDefault();
-          self.switchTab(next, false);
-          self.focusTab(next);
-        });
-        node.appendChild(select);
-        var close = document.createElement("button");
-        close.type = "button";
-        close.className = "botcoder-term-tab-close";
-        close.textContent = "\u00d7";
-        close.setAttribute("aria-label", t("terminal-end-session", "End session and close tab") + " " + (index + 1));
-        close.title = t("terminal-end-session", "End session and close tab") + " " + (index + 1);
-        close.addEventListener("click", function (event) {
-          event.stopPropagation();
-          self.closeTab(index);
-        });
-        node.appendChild(close);
-        self.tabsEl.appendChild(node);
-      });
-      if (this.tabs.length < MAX_TABS) {
-        var add = document.createElement("button");
-        add.type = "button";
-        add.className = "botcoder-term-tab-add";
-        add.id = "termNewTab";
-        add.title = t("terminal-new-tab-shortcut", "New terminal (Ctrl+T)");
-        add.textContent = "+";
-        add.addEventListener("click", function () { self.addTab(); });
-        this.tabsEl.appendChild(add);
-      }
+      window.GBTerminalTabsView.render(this);
     },
 
     stateText: function (state) {
-      if (state === "connected") return t("terminal-state-connected", "Connected");
-      if (state === "connecting") return t("terminal-state-connecting", "Connecting");
-      if (state === "disconnected") return t("terminal-state-disconnected", "Disconnected");
-      if (state === "unavailable") return t("terminal-state-unavailable", "Unavailable");
-      return t("terminal-state-error", "Error");
+      return window.GBTerminalTabsView.stateText(state);
     },
 
     updateToolbar: function () {

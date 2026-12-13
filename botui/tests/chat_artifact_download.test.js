@@ -193,6 +193,7 @@ function loadLiveModule() {
   };
   const sandbox = {
     window: window,
+    gbT: gbT,
     document: {
       createElement: function (tag) {
         if (tag === "canvas") return fakeCanvas();

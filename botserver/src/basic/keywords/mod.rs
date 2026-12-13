@@ -1,7 +1,11 @@
 // ===== LOCAL KEYWORDS =====
+pub mod basic_bindings;
 pub mod keyword_reference;
 pub mod mention_config;
 pub mod preview;
+
+#[cfg(test)]
+mod binding_tests;
 
 // ===== RE-EXPORTED FROM botbasic_core =====
 pub use botbasic_core::keywords::arrays;

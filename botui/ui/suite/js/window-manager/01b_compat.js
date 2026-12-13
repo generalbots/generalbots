@@ -121,6 +121,12 @@
     if (item.kind === "app") {
       var id = String(item.appId || "");
       if (!id || id === "vibe" || id.indexOf("vibe-") === 0) return null;
+      var pinAliases = WM.PIN_ALIASES || {};
+      if (pinAliases[id] && pinAliases[id] !== id) {
+        return { kind: "app", appId: pinAliases[id], title: null };
+      }
+      // Preview is a contextual viewer (#3378), never a stored pin.
+      if (id === "preview") return null;
       var resolved = resolveAppId(id, {}, "pin");
       if (resolved.status === "removed" || resolved.status === "unknown" || resolved.url) return null;
       if (resolved.id !== id) return { kind: "app", appId: resolved.id, title: null };

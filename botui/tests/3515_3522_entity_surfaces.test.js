@@ -60,7 +60,8 @@ const socialInline = read("botui/ui/suite/social/social-inline.js");
 check(/DRAFT_PREFIX/.test(socialInline) && /communitySelect\.addEventListener\("change"/.test(socialInline),
   "social: drafts are preserved per community");
 check(/can_post === false/.test(socialInline), "social: removed posting permission disables publishing");
-check(/social-inline-preview/.test(read("botui/ui/suite/social/social.html")),
+check(/socialInlineComposer/.test(read("botui/ui/suite/social/social.html")) &&
+  /social-inline-preview/.test(socialInline),
   "social: compact preview exists in the selected feed");
 check(/URLSearchParams/.test(socialInline), "social: publish is an explicit request");
 
@@ -76,8 +77,10 @@ check(/snapshot\(/.test(taxValidation) && /restore\(/.test(taxValidation),
 
 // Video: truthful live state and release on close.
 const video = read("botui/ui/suite/video/video.js");
-check(/function cameraState\(/.test(video) && /'stale'/.test(video), "video: live/recorded/offline/stale states");
-check(/hasFreshFrame/.test(video), "video: a frozen frame cannot appear live");
+const videoReview = read("botui/ui/suite/video/modules/20_camera_review.js");
+check(/function cameraState\(/.test(videoReview) && /'stale'/.test(videoReview),
+  "video: live/recorded/offline/stale states");
+check(/hasFreshFrame/.test(videoReview), "video: a frozen frame cannot appear live");
 check(/videoReturnLive/.test(read("botui/ui/suite/video/video.html")), "video: return-to-live control");
 check(/video-playback-unavailable/.test(video), "video: recording gaps are unavailable");
 check(/gb-window-close/.test(video) && /removeAttribute\('src'\)/.test(video),
@@ -89,7 +92,8 @@ check(/highlighted:/.test(jukebox) && /state\.highlighted/.test(jukebox),
   "jukebox: highlighted station is separate");
 check(/function highlightGenre\(/.test(jukebox) && /function activateGenre\(/.test(jukebox),
   "jukebox: keyboard selection is silent until activated");
-check(/jukebox-volume/.test(jukebox) && /loadVolume/.test(jukebox), "jukebox: volume persists");
+check(/jukebox-volume/.test(read("botui/ui/suite/jukebox/jukebox.html")) && /loadVolume/.test(jukebox),
+  "jukebox: volume persists");
 check(/retryGenre/.test(jukebox), "jukebox: failed station offers retry without changing now playing");
 
 // Vision: no fabricated findings, stale responses ignored.

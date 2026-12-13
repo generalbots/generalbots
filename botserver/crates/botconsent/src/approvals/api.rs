@@ -42,14 +42,14 @@ fn status_for(error: &str) -> StatusCode {
 /// #2753 — the body is always the sanitised envelope; the status travels
 /// beside it so the `status_for` mapping stays authoritative.
 type ApiError = (StatusCode, Json<SafeErrorResponse>);
-type ApiResult<T> = Result<T, ApiError>;
+pub(super) type ApiResult<T> = Result<T, ApiError>;
 
 fn api_error(status: StatusCode, error: &str, message: impl Into<String>) -> ApiError {
     (status, Json(SafeErrorResponse::new(error, message)))
 }
 
 /// Domain rejections carry only the fixed, client-facing store message.
-fn domain_error(e: &str) -> ApiError {
+pub(super) fn domain_error(e: &str) -> ApiError {
     api_error(status_for(e), "approval_error", e)
 }
 
@@ -61,7 +61,7 @@ fn internal_error(e: impl std::fmt::Display, context: &str) -> ApiError {
     )
 }
 
-fn approvals(service: &Arc<ConsentService>) -> &ApprovalStore {
+pub(super) fn approvals(service: &Arc<ConsentService>) -> &ApprovalStore {
     &service.approvals
 }
 
@@ -101,7 +101,7 @@ fn tenant_of_user(
 /// Binds a request to the identity returned by authentication and to the
 /// tenant that identity belongs to. The actor token is the user's UUID, which
 /// a client cannot forge with a body field.
-fn principal(
+pub(super) fn principal(
     service: &Arc<ConsentService>,
     headers: &HeaderMap,
 ) -> ApiResult<CallerPrincipal> {
@@ -236,6 +236,7 @@ pub fn router() -> Router<Arc<ConsentService>> {
         .route("/api/approvals", post(create).get(list))
         .route("/api/approvals/sla-sweep", post(sla_sweep))
         .route("/api/approvals/:id", get(get_approval))
+        .route("/api/approvals/:id/revision", get(super::revision_api::get_revision))
         .route("/api/approvals/:id/review", get(review))
         .route(
             "/api/approvals/:id/review/note",

@@ -1,8 +1,13 @@
 /* #3525 — validate a manifest first, preview the requested changes, keep
- * installation separate from activation and expose a capability drawer. */
+ * installation separate from activation and expose a capability drawer.
+ * The server signs every accepted manifest; with GB_PLUGIN_SIGNING_KEY unset
+ * the list carries data-signing="missing" and this module refuses the upload
+ * instead of showing a success message. */
 (function () {
     "use strict";
     var pendingFile = null;
+    var pendingName = "";
+    var pendingVersion = "";
     var lastFocus = null;
 
     function t(key, fallback, params) {
@@ -39,11 +44,20 @@
         return !!(list && list.getAttribute('data-support') !== 'unsupported');
     }
 
+    function signingMissing() {
+        var list = el('plugin-list');
+        return !!(list && list.getAttribute('data-signing') === 'missing');
+    }
+
+    function installButton() {
+        return document.querySelector('[data-plugin-preview-install]');
+    }
+
     function syncSigningState() {
         var list = el('plugin-list');
         var button = el('pluginUploadBtn');
         if (!list || !button) return;
-        var missing = list.getAttribute('data-signing') === 'missing';
+        var missing = signingMissing();
         var unsupported = !supported();
         button.disabled = missing || unsupported;
         button.setAttribute('aria-disabled', button.disabled ? 'true' : 'false');
@@ -51,6 +65,33 @@
             'This service does not support plugin installation. No file was accepted.');
         else if (missing) button.title = t('plugins-signing-missing-title', 'Plugin signing is not configured');
         else button.removeAttribute('title');
+        var install = installButton();
+        if (install && (missing || unsupported)) {
+            install.disabled = true;
+            install.title = missing
+                ? t('plugins-signing-blocked', 'No manifest can be installed until the server has a signing key.')
+                : t('plugins-unsupported-upload', 'This service does not support plugin installation.');
+        }
+    }
+
+    function cardByName(name) {
+        var cards = document.querySelectorAll('.plugin-card');
+        for (var i = 0; i < cards.length; i += 1) {
+            if (cards[i].getAttribute('data-plugin-name') === name) return cards[i];
+        }
+        return null;
+    }
+
+    function detailRow(key, fallback, value) {
+        return '<div><dt>' + esc(t(key, fallback)) + '</dt><dd>' + esc(value || '—') + '</dd></div>';
+    }
+
+    function capabilityList(value) {
+        var items = String(value || '').split(',').filter(function (item) {
+            return item.trim() !== '';
+        });
+        if (!items.length) return '—';
+        return items.map(function (item) { return '<span class="meta-item">' + esc(item.trim()) + '</span>'; }).join(' ');
     }
 
     function renderPreview(manifest) {
@@ -58,20 +99,25 @@
         if (!body) return;
         var permissions = Array.isArray(manifest.permissions) ? manifest.permissions : [];
         var functions = Array.isArray(manifest.functions) ? manifest.functions : [];
+        var current = cardByName(manifest.name);
+        var currentVersion = current
+            ? 'v' + (current.getAttribute('data-plugin-version') || '?')
+            : t('plugins-preview-not-installed', 'Not installed');
+        var note = signingMissing()
+            ? t('plugins-signing-blocked', 'No manifest can be installed until the server has a signing key.')
+            : t('plugins-preview-note', 'Installation is separate from activation. Only a manifest signed by the server is accepted.');
         body.innerHTML = '<h3>' + esc(manifest.name || '') + ' <span class="plugin-version">v' +
             esc(manifest.version || '?') + '</span></h3>' +
             '<p>' + esc(manifest.description || '') + '</p>' +
-            '<h4 data-i18n="plugins-preview-changes">Requested changes</h4>' +
+            '<h4>' + esc(t('plugins-preview-changes', 'Requested changes')) + '</h4>' +
             '<dl class="plugin-preview-list">' +
-            '<div><dt data-i18n="plugins-detail-version">Installed version</dt><dd>v' + esc(manifest.version || '?') + '</dd></div>' +
-            '<div><dt data-i18n="plugins-detail-permissions">Permissions</dt><dd>' +
-                (permissions.length ? permissions.map(function (p) { return '<span class="meta-item">' + esc(p) + '</span>'; }).join(' ') : '—') +
-            '</dd></div>' +
-            '<div><dt data-i18n="plugins-meta-functions">Functions</dt><dd>' +
-                (functions.length ? functions.map(function (f) { return '<span class="meta-item">' + esc(f.name || f) + '</span>'; }).join(' ') : '—') +
-            '</dd></div></dl>' +
-            '<p class="plugins-preview-note">' + esc(t('plugins-preview-note',
-                'Installation is separate from activation. The plugin is enabled only after a supported, signed manifest is accepted.')) + '</p>';
+            detailRow('plugins-preview-version', 'Manifest version', 'v' + (manifest.version || '?')) +
+            detailRow('plugins-preview-current', 'Current installed version', currentVersion) +
+            '<div><dt>' + esc(t('plugins-detail-permissions', 'Permissions')) + '</dt><dd>' +
+                capabilityList(permissions.join(',')) + '</dd></div>' +
+            '<div><dt>' + esc(t('plugins-meta-functions', 'Functions')) + '</dt><dd>' +
+                capabilityList(functions.map(function (f) { return f.name || f; }).join(',')) + '</dd></div></dl>' +
+            '<p class="plugins-preview-note">' + esc(note) + '</p>';
     }
 
     function validateManifest(text) {
@@ -88,12 +134,20 @@
         return { manifest: parsed };
     }
 
+    function refuseSigning() {
+        var input = el('fileInput');
+        if (input) input.value = '';
+        setStatus(t('plugins-signing-required', 'Plugin signing is not configured on the server'), 'error');
+        syncSigningState();
+    }
+
     function openPreview(file) {
         if (!supported()) {
             setStatus(t('plugins-unsupported-upload',
                 'This service does not support plugin installation. No file was accepted.'), 'warning');
             return;
         }
+        if (signingMissing()) { refuseSigning(); return; }
         var reader = new FileReader();
         reader.onload = function () {
             var result = validateManifest(String(reader.result || ''));
@@ -101,13 +155,16 @@
                 setStatus(result.error, 'error');
                 return;
             }
+            if (signingMissing()) { refuseSigning(); return; }
             pendingFile = file;
+            pendingName = String(result.manifest.name);
+            pendingVersion = String(result.manifest.version);
             lastFocus = document.activeElement;
             renderPreview(result.manifest);
             var preview = el('plugin-preview');
             if (preview) preview.hidden = false;
-            var install = preview && preview.querySelector('[data-plugin-preview-install]');
-            if (install) install.focus();
+            var install = installButton();
+            if (install) { install.disabled = false; install.focus(); }
         };
         reader.onerror = function () {
             setStatus(t('plugins-upload-failed', 'Upload failed'), 'error');
@@ -119,15 +176,55 @@
         var preview = el('plugin-preview');
         if (preview) preview.hidden = true;
         pendingFile = null;
+        pendingName = '';
+        pendingVersion = '';
         var input = el('fileInput');
         if (input) input.value = '';
         if (lastFocus && lastFocus.isConnected) lastFocus.focus();
     }
 
+    /* Replace the list with the server fragment while keeping the capability
+     * flags this module relies on (a rejected upload returns a bare panel). */
+    function applyListHtml(html) {
+        var current = el('plugin-list');
+        var tpl = document.createElement('template');
+        tpl.innerHTML = String(html || '').trim();
+        var root = tpl.content.querySelector('#plugin-list') ||
+            (tpl.content.firstElementChild && tpl.content.firstElementChild.id === 'plugin-list'
+                ? tpl.content.firstElementChild : null);
+        if (!root) return null;
+        if (current) {
+            ['data-signing', 'data-support'].forEach(function (name) {
+                var value = current.getAttribute(name);
+                if (value && !root.getAttribute(name)) root.setAttribute(name, value);
+            });
+            current.replaceWith(root);
+        }
+        if (window.htmx) htmx.process(document.body);
+        syncSigningState();
+        return root;
+    }
+
+    /* A 200 response is not proof of installation: only the server marker, or
+     * (older server) the exact installed card, counts. */
+    function uploadOutcome(root, name, version) {
+        var marker = root.getAttribute('data-plugin-upload');
+        if (marker === 'denied') return 'denied';
+        if (root.getAttribute('data-signing') === 'missing') return 'denied';
+        var error = root.querySelector && root.querySelector('.alert-error');
+        if (error) return 'denied';
+        var card = cardByName(name);
+        if (marker === 'installed') return card ? 'installed' : 'denied';
+        return card && card.getAttribute('data-plugin-version') === version ? 'installed' : 'denied';
+    }
+
     function installPending() {
         if (!pendingFile || !supported()) return;
+        if (signingMissing()) { refuseSigning(); return; }
         var file = pendingFile;
-        var install = document.querySelector('[data-plugin-preview-install]');
+        var name = pendingName;
+        var version = pendingVersion;
+        var install = installButton();
         if (install) install.disabled = true;
         setStatus('', 'success');
         var formData = new FormData();
@@ -141,21 +238,25 @@
                 }
                 return response.text();
             }).then(function (html) {
-                var list = el('plugin-list');
-                if (!list) throw new Error(t('plugins-upload-failed', 'Upload failed'));
-                var tpl = document.createElement('template');
-                tpl.innerHTML = String(html || '').trim();
-                var root = tpl.content.querySelector('#plugin-list') ||
-                    (tpl.content.firstElementChild && tpl.content.firstElementChild.id === 'plugin-list' ? tpl.content.firstElementChild : null);
+                var root = applyListHtml(html);
                 if (!root) throw new Error(t('plugins-upload-bad-response', 'Upload response invalid'));
-                list.replaceWith(root);
-                if (window.htmx) htmx.process(document.body);
-                syncSigningState();
-                closePreview();
-                setStatus(t('plugins-installed', 'Plugin installed. Activation is a separate step.'), 'success');
+                if (uploadOutcome(root, name, version) === 'installed') {
+                    closePreview();
+                    setStatus(t('plugins-installed', 'Plugin installed. Activation is a separate step.'), 'success');
+                    return;
+                }
+                if (signingMissing()) {
+                    closePreview();
+                    setStatus(t('plugins-signing-blocked',
+                        'No manifest can be installed until the server has a signing key.'), 'error');
+                    return;
+                }
+                setStatus(t('plugins-upload-denied',
+                    'The server did not accept the manifest. Nothing was installed.'), 'error');
+                if (install) install.disabled = false;
             }).catch(function (error) {
                 setStatus(t('plugins-upload-failed', 'Upload failed') + ': ' + (error && error.message ? error.message : String(error)), 'error');
-                if (install) install.disabled = false;
+                if (install && !signingMissing()) install.disabled = false;
             });
     }
 
@@ -165,19 +266,28 @@
         var drawer = el('plugin-detail');
         if (!body || !drawer) return;
         lastFocus = document.activeElement;
-        var permissions = (card.getAttribute('data-plugin-permissions') || '').split(',').filter(Boolean);
-        var runtime = supported() ? t('plugins-runtime-supported', 'Supported by this server')
-            : t('plugins-runtime-unsupported', 'Not supported by this server');
+        var activation = card.getAttribute('data-plugin-status') === 'enabled'
+            ? t('plugins-status-enabled', 'Enabled')
+            : t('plugins-status-disabled', 'Disabled');
+        var runtime = card.getAttribute('data-plugin-runtime') === 'registered'
+            ? t('plugins-detail-registered', 'Registered in this server process')
+            : t('plugins-detail-not-registered', 'Not registered in this server process');
+        var installed = card.getAttribute('data-plugin-installed') === 'signed'
+            ? t('plugins-detail-installed', 'Installed — signature verified')
+            : t('plugins-detail-not-installed', 'Installed state unknown');
         body.innerHTML = '<h3>' + esc(card.getAttribute('data-plugin-name') || '') + ' <span class="plugin-version">v' +
             esc(card.getAttribute('data-plugin-version') || '?') + '</span></h3>' +
             '<dl class="plugin-detail-list">' +
-            '<div><dt data-i18n="plugins-detail-runtime">Detected runtime support</dt><dd>' + esc(runtime) + '</dd></div>' +
-            '<div><dt data-i18n="plugins-detail-version">Installed version</dt><dd>v' + esc(card.getAttribute('data-plugin-version') || '?') + '</dd></div>' +
-            '<div><dt data-i18n="plugins-detail-permissions">Permissions</dt><dd>' +
-                (permissions.length ? permissions.map(function (p) { return '<span class="meta-item">' + esc(p) + '</span>'; }).join(' ') : '—') + '</dd></div>' +
-            '<div><dt data-i18n="plugins-detail-activation">Last activation result</dt><dd>' +
-                esc(card.getAttribute('data-plugin-status') || '') + '</dd></div></dl>' +
-            '<button type="button" class="btn btn-outline" data-plugin-detail-close data-i18n="action-close">Close</button>';
+            detailRow('plugins-detail-runtime', 'Detected runtime support', runtime) +
+            detailRow('plugins-detail-install', 'Installation status', installed) +
+            detailRow('plugins-detail-version', 'Installed version', 'v' + (card.getAttribute('data-plugin-version') || '?')) +
+            detailRow('plugins-detail-activation', 'Activation status', activation) +
+            '<div><dt>' + esc(t('plugins-detail-permissions', 'Permissions')) + '</dt><dd>' +
+                capabilityList(card.getAttribute('data-plugin-permissions') || '') + '</dd></div>' +
+            '<div><dt>' + esc(t('plugins-meta-functions', 'Functions')) + '</dt><dd>' +
+                capabilityList(card.getAttribute('data-plugin-functions') || '') + '</dd></div></dl>' +
+            '<button type="button" class="btn btn-outline" data-plugin-detail-close>' +
+            esc(t('action-close', 'Close')) + '</button>';
         drawer.hidden = false;
         var close = drawer.querySelector('h2');
         if (close) close.focus();
@@ -220,6 +330,7 @@
         if (btn && input) {
             btn.addEventListener('click', function () { input.click(); });
             input.addEventListener('change', function () {
+                if (signingMissing()) { refuseSigning(); return; }
                 if (this.files && this.files[0]) openPreview(this.files[0]);
             });
         }

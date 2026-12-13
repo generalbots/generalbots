@@ -8,9 +8,11 @@
 pub mod api;
 pub mod engine;
 pub mod review;
+pub mod revision;
 pub mod signing;
 pub mod store;
 pub mod types;
+mod revision_api;
 
 pub use engine::content_hash;
 pub use store::ApprovalStore;

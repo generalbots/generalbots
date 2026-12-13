@@ -11,7 +11,9 @@
     stepUp: null,
     loading: false,
     hideTimer: null,
-    revealGeneration: 0
+    revealGeneration: 0,
+    triageFilter: "",
+    pendingUpdate: null
   };
 
   Vault.t = function (key, fallback, params) {
@@ -197,7 +199,9 @@
   };
 
   Vault.notify = function (message, kind) {
-    var status = document.getElementById(kind === "error" ? "vault-alert" : "vault-status");
+    // #3524 — `vault-status` is the status filter; announcements use their own
+    // live region so a toast can never overwrite the select options.
+    var status = document.getElementById(kind === "error" ? "vault-alert" : "vault-live");
     if (status) status.textContent = message;
     if (kind === "error") {
       // A denial must be visible, not only announced to a screen reader.

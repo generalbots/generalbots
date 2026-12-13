@@ -149,8 +149,82 @@
 .gb-appr-rev-diff li.removed { background: var(--id-danger-soft); color: var(--id-danger-text); }
 .gb-appr-rev-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .gb-appr-rev-actions .gb-appr-mono { margin-left: auto; }
+/* #3612 — private review workspace and saved-versus-decided state. */
+.gb-appr-review {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-color, var(--id-line));
+}
+.gb-appr-review-subtitle {
+  margin: 0 0 8px;
+  color: var(--id-muted);
+  font-size: var(--text-2xs);
+  line-height: 1.5;
+}
+.gb-appr-review-context { margin-bottom: 10px; }
+.gb-appr-review-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.gb-appr-review-mode {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: var(--id-radius-pill);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+}
+.gb-appr-review-mode.saved { background: var(--id-fill); color: var(--id-muted); }
+.gb-appr-review-mode.accepted { background: var(--id-success-soft); color: var(--id-success-text); }
+.gb-appr-review-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.gb-appr-note-status {
+  min-height: 18px;
+  margin-top: 4px;
+  color: var(--id-muted);
+  font-size: var(--text-2xs);
+  line-height: 1.5;
+}
+.gb-appr-note-status.gb-appr-error { color: var(--id-danger-text); }
+.gb-appr-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+}
+.gb-appr-field { display: flex; flex-direction: column; gap: 3px; }
+.gb-appr-field-audience { font-size: var(--text-2xs); color: var(--id-muted); }
+.gb-appr-field-audience[data-audience="decision"] { color: var(--id-warn-text); }
+.gb-appr-field-audience[data-audience="outward"] { color: var(--id-success-text); }
+.gb-appr-review-compare {
+  margin: 8px 0;
+  padding: 8px;
+  border: 1px solid var(--border-color, var(--id-line));
+  border-radius: var(--id-radius-sm);
+}
+.gb-appr-review-decisions,
+.gb-appr-review-permitted {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  font-size: var(--text-2xs);
+}
+.gb-appr-review-decisions li {
+  padding: 5px 8px;
+  border-left: 2px solid var(--id-accent);
+  margin-bottom: 4px;
+}
+.gb-appr-review-permitted { display: flex; flex-wrap: wrap; gap: 6px; }
+.gb-appr-review-permitted li {
+  padding: 2px 8px;
+  border: 1px solid var(--border-color, var(--id-line));
+  border-radius: var(--id-radius-pill);
+}
 @media (max-width: 640px) {
   .gb-appr-header { flex-wrap: wrap; }
   .gb-appr-actions { flex-wrap: wrap; }
+  .gb-appr-fields { grid-template-columns: 1fr; }
+  .gb-appr-review-buttons .gb-appr-btn { min-height: 44px; }
+  .gb-appr-review-permitted { flex-direction: column; align-items: flex-start; }
 }
 

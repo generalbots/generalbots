@@ -119,9 +119,14 @@
 .hr-candidate-history{font-size:var(--text-2xs);color:var(--id-muted);margin-bottom:10px}
 .hr-candidate-detail-reason{display:grid;gap:4px;font-size:var(--text-2xs);color:var(--id-muted)}
 .hr-candidate-detail-reason textarea{padding:8px;border:1px solid var(--id-line);border-radius:var(--id-radius-sm);background:var(--id-paper);color:var(--id-ink);font:inherit;font-size:var(--id-text-xs)}
-.hr-candidate-detail-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.hr-candidate-detail-actions .btn-secondary,.hr-candidate-detail-actions .btn-primary{flex:1 1 auto;justify-content:center}
+.hr-candidate-detail h4{margin:10px 0 4px;font-size:var(--id-text-sm)}
+.hr-candidate-detail-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.hr-candidate-action{flex:1 1 160px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.hr-candidate-action .btn-secondary,.hr-candidate-action .btn-primary{width:100%;justify-content:center}
+.hr-candidate-action-hint{margin:0;color:var(--id-muted);font-size:var(--text-2xs);line-height:1.35}
 .hr-candidate-detail-status{min-height:1.2em;color:var(--id-danger-text);font-size:var(--text-2xs)}
+.hr-candidate-card{cursor:pointer}
+.hr-candidate-card:focus-visible{outline:none;box-shadow:var(--id-focus)}
 .hr-candidate-card.is-selected{border-color:var(--id-accent);box-shadow:var(--id-focus)}
 .hr-candidate-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .hr-chat-host{margin:12px 20px}

@@ -15,7 +15,7 @@
         </div>
     </header>
 
-    <div class="learn-app-stats">
+    <div class="learn-app-stats" data-tour="learn.stats">
         <div class="learn-app-stat-card"><span class="learn-app-stat-label" data-i18n="learn-app-hours-learned">Hours Learned</span><span class="learn-app-stat-value blue" id="la-stat-hours">0</span></div>
         <div class="learn-app-stat-card"><span class="learn-app-stat-label" data-i18n="learn-app-courses-done">Courses Done</span><span class="learn-app-stat-value green" id="la-stat-completed">0</span></div>
         <div class="learn-app-stat-card"><span class="learn-app-stat-label" data-i18n="learn-app-streak">Streak</span><span class="learn-app-stat-value orange" id="la-stat-streak">0 days</span></div>
@@ -32,7 +32,7 @@
         <button type="button" class="learn-app-btn learn-app-btn-primary" id="la-continue-run" data-i18n="learn-app-resume">Resume</button>
     </section>
 
-    <nav class="learn-app-tabs">
+    <nav class="learn-app-tabs" data-tour="learn.tabs">
         <button class="learn-app-tab active" data-tab="courses" onclick="window._learnApp.switchTab('courses',this)" data-i18n="learn-app-tab-courses">Courses</button>
         <button class="learn-app-tab" data-tab="certifications" onclick="window._learnApp.switchTab('certifications',this)" data-i18n="learn-app-tab-certifications">Certifications</button>
         <button class="learn-app-tab" data-tab="creator" onclick="window._learnApp.switchTab('creator',this)" data-i18n="learn-app-tab-creator">Creator</button>
@@ -41,7 +41,7 @@
 
     <div class="learn-app-content">
         <div class="learn-app-panel active" id="la-panel-courses">
-            <div class="learn-app-grid" id="la-courses-grid" aria-live="polite">
+            <div class="learn-app-grid" id="la-courses-grid" data-tour="learn.preview" aria-live="polite">
                 <div class="learn-app-empty" role="status"><div class="learn-app-empty-icon" aria-hidden="true" data-icon="book" data-icon-size="34"></div><h3 data-i18n="label-loading">Loading...</h3><p data-i18n="learn-app-fetching-courses">Fetching courses</p></div>
             </div>
         </div>
@@ -151,9 +151,12 @@
             <button style="background:none;border:none;color:var(--text-secondary,var(--id-muted));cursor:pointer;font-size: var(--id-text-lg)" onclick="window._learnApp.hideModal('la-preview-modal')">&times;</button>
         </div>
         <div style="padding:16px;overflow-y:auto;max-height:60vh" id="la-preview-body"></div>
+        <p class="learn-app-preview-status" id="la-preview-status" role="status" aria-live="polite" aria-atomic="true"></p>
         <div style="padding:14px 16px;border-top:1px solid var(--id-line);display:flex;justify-content:flex-end;gap:8px">
             <button class="learn-app-btn" onclick="window._learnApp.hideModal('la-preview-modal')" data-i18n="action-close">Close</button>
-            <button class="learn-app-btn learn-app-btn-primary" onclick="window._learnApp.enrollCourse()" data-i18n="learn-app-enroll">Enroll</button>
+            <button class="learn-app-btn" id="la-explain-btn" onclick="window._learnApp.explainLesson()" data-i18n="learn-app-explain-section">Explain this section</button>
+            <button class="learn-app-btn learn-app-btn-primary" id="la-enroll-btn" onclick="window._learnApp.enrollCourse()" data-i18n="learn-app-enroll">Enroll</button>
         </div>
     </div>
 </div>
+<script src="/suite/learn/tour.js?v=1"></script>

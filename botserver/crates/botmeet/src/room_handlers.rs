@@ -238,6 +238,10 @@ pub async fn create_invite(
     Path(conversation_id): Path<Uuid>,
     Json(req): Json<room_store::CreateInviteRequest>,
 ) -> Result<Json<room_store::InviteCreated>, ApiError> {
+    // #3351 — a meeting room created from the Meet shell has no conversation
+    // row yet; give it one on the first invite so the same store serves the
+    // participants dialog and this route.
+    crate::invite_flow::ensure_invitable_room(&state, &user, conversation_id).await?;
     let member = member_for(&state, &user, conversation_id).await?;
     room_store::create_invite(&state.conn, conversation_id, &req, &member)
         .await

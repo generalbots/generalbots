@@ -6,6 +6,29 @@ var certifications=[];
 var progress={};
 var currentTab='courses';
 var selectedCourse=null;
+var enrolling=false;
+
+function t(key,fallback,params){
+    if(typeof window.gbT!=='function')return fallback;
+    var value=window.gbT(key,fallback,params||{});
+    if(value==null)return fallback;
+    var text=String(value);
+    Object.keys(params||{}).forEach(function(name){text=text.split('{'+name+'}').join(String(params[name]));});
+    return text;
+}
+
+function progressOf(course){
+    var value=course&&course.progress!=null?Number(course.progress):0;
+    return isFinite(value)?Math.max(0,Math.min(100,value)):0;
+}
+
+function isEnrolled(course){
+    return Boolean(course&&(course.enrolled===true||course.enrollment_id||progressOf(course)>0));
+}
+
+function isCompleted(course){
+    return Boolean(course&&(course.completed===true||progressOf(course)>=100));
+}
 var draftState=null;
 var draftSnapshot=null;
 var draftOrigin=null;
@@ -172,16 +195,52 @@ function renderCourses(){
     if(courses.length===0){grid.innerHTML='<div class="learn-app-empty" role="status" aria-live="polite"><div class="learn-app-empty-icon" aria-hidden="true">'+learnIcon(null,'book',34)+'</div><h3>No Courses Available</h3><p>Check back later for new content</p></div>';return}
     grid.innerHTML=courses.map(function(c){
         var diffClass=c.difficulty==='beginner'?'beginner':c.difficulty==='advanced'?'advanced':'intermediate';
-        var pct=c.progress!=null?c.progress:0;
+        var pct=progressOf(c);
+        var enrolled=isEnrolled(c);
+        var completed=isCompleted(c);
+        var stateBadge=completed
+            ? '<span class="learn-app-badge earned">'+t('learn-app-completed','Completed')+'</span>'
+            : enrolled
+                ? '<span class="learn-app-badge">'+t('learn-app-enrolled','Enrolled')+'</span>'
+                : '';
+        var action=completed?t('learn-app-review','Review'):enrolled?t('learn-app-continue','Continue'):t('learn-app-start-course','Start Course');
         return '<div class="learn-app-card" onclick="window._learnApp.previewCourse(\''+c.id+'\')">'
-            +'<div class="learn-app-card-header"><span class="learn-app-card-icon" aria-hidden="true">'+learnIcon(c.icon,'book',18)+'</span><span class="learn-app-card-title">'+(c.title||'')+'</span><span class="learn-app-badge '+diffClass+'">'+(c.difficulty||'')+'</span></div>'
+            +'<div class="learn-app-card-header"><span class="learn-app-card-icon" aria-hidden="true">'+learnIcon(c.icon,'book',18)+'</span><span class="learn-app-card-title">'+(c.title||'')+'</span><span class="learn-app-badge '+diffClass+'">'+(c.difficulty||'')+'</span>'+stateBadge+'</div>'
             +'<div class="learn-app-card-desc">'+(c.description||'')+'</div>'
-            +'<div class="learn-app-card-meta"><span>'+(c.duration||'')+'</span><span>'+(c.lessons||0)+' lessons</span><span>'+(c.enrolled||0)+' enrolled</span></div>'
-            +(pct>0?'<div class="learn-app-progress"><div class="learn-app-progress-fill" style="width:'+pct+'%"></div></div>':'')
-            +'<div class="learn-app-card-actions"><button class="learn-app-btn learn-app-btn-primary" onclick="event.stopPropagation();window._learnApp.previewCourse(\''+c.id+'\')">'+(pct>0?'Continue':'Start Course')+'</button></div>'
+            +'<div class="learn-app-card-meta"><span>'+(c.duration||'')+'</span><span>'+(c.lessons||0)+' '+t('learn-app-lessons','lessons')+'</span><span>'+(c.enrolled||0)+' '+t('learn-app-enrolled-count','enrolled')+'</span></div>'
+            +(pct>0?'<div class="learn-app-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'"><div class="learn-app-progress-fill" style="width:'+pct+'%"></div></div>':'')
+            +'<div class="learn-app-card-actions"><button class="learn-app-btn learn-app-btn-primary" onclick="event.stopPropagation();window._learnApp.previewCourse(\''+c.id+'\')">'+action+'</button></div>'
             +'</div>';
     }).join('');
+    renderContinue();
 }
+
+function renderContinue(){
+    var section=document.getElementById('la-continue');
+    if(!section)return;
+    var candidates=courses.filter(function(c){return isEnrolled(c)&&!isCompleted(c);});
+    candidates.sort(function(a,b){return progressOf(b)-progressOf(a);});
+    var course=candidates[0];
+    if(!course){
+        section.hidden=true;
+        return;
+    }
+    section.hidden=false;
+    var title=document.getElementById('la-continue-title');
+    var meta=document.getElementById('la-continue-meta');
+    var progress=document.getElementById('la-continue-progress');
+    var fill=document.getElementById('la-continue-fill');
+    var pct=progressOf(course);
+    if(title)title.textContent=course.title||'';
+    if(meta)meta.textContent=t('learn-app-continue-meta','{pct}% complete · {lessons} lessons · one next action',{pct:Math.round(pct),lessons:course.lessons||0});
+    if(progress)progress.hidden=pct<=0;
+    if(fill)fill.style.width=pct+'%';
+    var run=document.getElementById('la-continue-run');
+    if(run){
+        run.onclick=function(){previewCourse(course.id)};
+    }
+}
+
 
 function renderCertifications(){
     var grid=document.getElementById('la-certs-grid');
@@ -238,24 +297,65 @@ async function loadProgress(){
     if(data){progress=data||{};updateStats();renderProgress()}
 }
 
+function setPreviewStatus(message,isError){
+    var node=document.getElementById('la-preview-status');
+    if(!node)return;
+    node.textContent=message||'';
+    node.classList.toggle('is-error',Boolean(isError));
+}
+
 function previewCourse(courseId){
     selectedCourse=courses.find(function(c){return c.id===courseId});
     if(!selectedCourse)return;
     var title=document.getElementById('la-preview-title');
     var body=document.getElementById('la-preview-body');
     if(title)title.textContent=selectedCourse.title||'Course Preview';
+    var pct=progressOf(selectedCourse);
+    var enrolled=isEnrolled(selectedCourse);
+    var completed=isCompleted(selectedCourse);
     if(body){
-        body.innerHTML='<div style="margin-bottom:16px"><span class="learn-app-badge '+(selectedCourse.difficulty||'beginner')+'">'+(selectedCourse.difficulty||'beginner')+'</span> <span style="margin-left:8px;font-size: var(--id-text-xs);color:var(--text-secondary,var(--id-muted))">'+(selectedCourse.duration||'')+' | '+(selectedCourse.lessons||0)+' lessons</span></div>'
+        body.innerHTML='<div style="margin-bottom:16px"><span class="learn-app-badge '+(selectedCourse.difficulty||'beginner')+'">'+(selectedCourse.difficulty||'beginner')+'</span> <span style="margin-left:8px;font-size: var(--id-text-xs);color:var(--text-secondary,var(--id-muted))">'+(selectedCourse.duration||'')+' | '+(selectedCourse.lessons||0)+' '+t('learn-app-lessons','lessons')+'</span></div>'
             +'<p style="font-size: var(--id-text-sm);line-height:1.6;color:var(--text-secondary,var(--id-muted))">'+(selectedCourse.description||'')+'</p>'
+            +'<p class="learn-app-preview-state" style="font-size: var(--id-text-xs);font-weight:600">'+(completed?t('learn-app-state-completed','Completed'):enrolled?t('learn-app-state-enrolled','Enrolled'):t('learn-app-state-not-enrolled','Not enrolled'))+(pct>0?' · '+Math.round(pct)+'%':'')+'</p>'
+            +'<div class="learn-app-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'"><div class="learn-app-progress-fill" style="width:'+pct+'%"></div></div>'
             +(selectedCourse.features?'<div style="margin-top:16px"><h4 style="font-size: var(--id-text-xs);font-weight:600;margin:0 0 8px 0">Features</h4><div style="display:flex;flex-direction:column;gap:4px">'+(selectedCourse.features||[]).map(function(f){return '<div style="font-size: var(--id-text-xs);color:var(--text-secondary,var(--id-muted))">'+learnIcon(null,'check',13)+' '+f+'</div>'}).join('')+'</div></div>':'');
     }
+    var enrollBtn=document.getElementById('la-enroll-btn');
+    if(enrollBtn){
+        enrollBtn.hidden=completed;
+        enrollBtn.disabled=enrolled||enrolling;
+        enrollBtn.textContent=enrolled?t('learn-app-continue','Continue'):t('learn-app-enroll','Enroll');
+        enrollBtn.onclick=function(){if(enrolled){hideModal('la-preview-modal');return;}enrollCourse();};
+    }
+    setPreviewStatus(enrolled?t('learn-app-enroll-idempotent','You are already enrolled. This lesson keeps your confirmed progress.'):'');
     showModal('la-preview-modal');
 }
 
 async function enrollCourse(){
-    if(!selectedCourse)return;
+    if(!selectedCourse||enrolling)return;
+    if(isEnrolled(selectedCourse)){
+        setPreviewStatus(t('learn-app-enroll-idempotent','You are already enrolled.'));
+        return;
+    }
+    var btn=document.getElementById('la-enroll-btn');
+    enrolling=true;
+    if(btn){btn.disabled=true;btn.textContent=t('learn-app-enrolling','Enrolling…');}
+    setPreviewStatus(t('learn-app-enrolling','Enrolling…'));
     var data=await apiCall('/api/learn/courses/'+selectedCourse.id+'/enroll',{method:'POST'});
-    if(data){hideModal('la-preview-modal');showFeedback('Enrolled successfully','success');loadCourses();loadProgress()}
+    enrolling=false;
+    if(data){
+        selectedCourse.enrolled=true;
+        selectedCourse.enrollment_id=data.id||data.enrollment_id||selectedCourse.enrollment_id;
+        selectedCourse.progress=Number(data.progress_percent||data.progress||selectedCourse.progress||0);
+        setPreviewStatus(t('learn-app-enrolled-ok','Enrolled. Your progress will be saved as you complete lessons.'));
+        loadCourses();loadProgress();
+        if(btn){btn.disabled=true;btn.textContent=t('learn-app-continue','Continue');}
+    }else{
+        // Keep the preview open so the learner can retry without losing the
+        // completed step; nothing is awarded on a rejected request.
+        setPreviewStatus(t('learn-app-enroll-failed','Enrollment was not saved. Check your session and try again.'),true);
+        if(btn){btn.disabled=false;btn.textContent=t('learn-app-retry','Retry enrollment');}
+    }
 }
 
 function createContent(type,trigger){
@@ -437,11 +537,29 @@ async function publishContent(){
     }
 }
 
+function explainLesson(){
+    if(!selectedCourse)return;
+    if(!window.GBEntityChat||typeof window.GBEntityChat.open!=='function'){
+        setPreviewStatus(t('learn-app-chat-unavailable','Chat is not available here. Open Chat from the desktop to explain a lesson section.'),true);
+        return;
+    }
+    // One permitted learning resource and a section reference only: no
+    // assessment answers, scores or learner records leave Learn.
+    window.GBEntityChat.open({
+        app:'learn',
+        title:t('learn-app-explain-section','Explain this section'),
+        question:t('learn-app-explain-question','Can you explain the main idea of this section?'),
+        context:{label:t('learn-app-explain-context','Lesson: {course} · overview',{course:selectedCourse.title||''})},
+        resolve:function(){return {allowed:Boolean(selectedCourse&&document.getElementById('la-preview-modal').style.display!=='none')};}
+    });
+}
+
 function showModal(id){var el=document.getElementById(id);if(el)el.style.display='flex'}
+
 function hideModal(id){var el=document.getElementById(id);if(el)el.style.display='none'}
 
 function loadAll(){loadCourses();loadCertifications();loadProgress()}
 
-window._learnApp={switchTab:switchTab,previewCourse:previewCourse,enrollCourse:enrollCourse,createContent:createContent,cancelDraft:cancelDraft,requestAiSuggestion:requestAiSuggestion,applyAiSuggestion:applyAiSuggestion,saveDraft:saveDraft,publishContent:publishContent,showModal:showModal,hideModal:hideModal,loadCourses:loadCourses,loadCertifications:loadCertifications,loadProgress:loadProgress,loadAll:loadAll};
+window._learnApp={switchTab:switchTab,previewCourse:previewCourse,enrollCourse:enrollCourse,explainLesson:explainLesson,createContent:createContent,cancelDraft:cancelDraft,requestAiSuggestion:requestAiSuggestion,applyAiSuggestion:applyAiSuggestion,saveDraft:saveDraft,publishContent:publishContent,showModal:showModal,hideModal:hideModal,loadCourses:loadCourses,loadCertifications:loadCertifications,loadProgress:loadProgress,loadAll:loadAll};
 loadAll();
 })();

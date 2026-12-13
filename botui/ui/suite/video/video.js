@@ -110,7 +110,7 @@ function renderAlerts(alerts) {
       <div class="alert-time">${escapeHtml(formatTime(a.timestamp))}</div>
       <div class="alert-content">
         <div class="alert-camera">${escapeHtml(cameraName || t('video-camera', 'Camera'))}</div>
-        <div class="alert-type">${escapeHtml(a.type || a.tipo || t('video-motion-detected', 'Motion detected'))}</div>
+        <div class="alert-type">${escapeHtml(a.event_type || a.type || a.tipo || t('video-motion-detected', 'Motion detected'))}</div>
         <span class="severity-badge ${sevSafe}">${escapeHtml(sevSafe.toUpperCase())}</span>
       </div>
     </div>
@@ -222,7 +222,7 @@ async function loadAlerts() {
     const resp = await fetch(`${API_BASE}/alerts`);
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const data = await resp.json();
-    state.alerts = Array.isArray(data) ? data : (data.items || data.data || []);
+    state.alerts = Array.isArray(data) ? data : (data.alerts || data.items || data.data || []);
     renderAlerts(state.alerts);
     if (state.selectedCamera) renderTimeline();
   } catch (err) {
@@ -319,22 +319,42 @@ if (btnSaveCamera) btnSaveCamera.addEventListener('click', addCamera);
 if (btnRefreshCameras) btnRefreshCameras.addEventListener('click', loadCameras);
 if (btnRefreshAlerts) btnRefreshAlerts.addEventListener('click', loadAlerts);
 
+// A camera opens at the live edge; only choosing an event enters review mode.
+function selectCamera(cameraId) {
+  if (!cameraId) return;
+  state.selectedCamera = String(cameraId);
+  state.selectedTime = null;
+  state.live = true;
+  renderCameras(state.cameras);
+  renderTimeline();
+}
+
+function selectEvent(cameraId, timestamp) {
+  if (cameraId) state.selectedCamera = String(cameraId);
+  if (!state.selectedCamera) return;
+  state.selectedTime = timestamp || null;
+  state.live = false;
+  renderCameras(state.cameras);
+  renderTimeline();
+}
+
+function returnToLive() {
+  state.live = true;
+  state.selectedTime = null;
+  renderCameras(state.cameras);
+  renderTimeline();
+}
+
 const camerasGrid = document.getElementById('camerasGrid');
 if (camerasGrid) {
-  const selectFromCard = (card) => {
-    if (!card || !card.dataset.id) return;
-    state.token += 1;
-    state.selectedCamera = card.dataset.id;
-    state.selectedTime = null;
-    state.live = false;
-    renderCameras(state.cameras);
-    renderTimeline();
-  };
-  camerasGrid.addEventListener('click', (event) => selectFromCard(event.target.closest('.camera-card')));
+  camerasGrid.addEventListener('click', (event) => {
+    const card = event.target.closest('.camera-card');
+    if (card) selectCamera(card.dataset.id);
+  });
   camerasGrid.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
     const card = event.target.closest('.camera-card');
-    if (card) { event.preventDefault(); selectFromCard(card); }
+    if (card) { event.preventDefault(); selectCamera(card.dataset.id); }
   });
 }
 
@@ -343,13 +363,8 @@ if (alertsList) {
   alertsList.addEventListener('click', (event) => {
     const item = event.target.closest('.alert-item');
     if (!item) return;
-    const cameraId = item.dataset.cameraId;
-    if (cameraId) state.selectedCamera = cameraId;
-    state.selectedTime = item.dataset.time || null;
-    state.live = false;
-    state.token += 1;
-    renderCameras(state.cameras);
-    renderTimeline();
+    const cameraId = review.cameraIdForAlert(item, state.cameras) || state.selectedCamera;
+    selectEvent(cameraId, item.dataset.time || null);
   });
 }
 
@@ -357,24 +372,12 @@ const timelineTrack = document.getElementById('videoTimelineTrack');
 if (timelineTrack) {
   timelineTrack.addEventListener('click', (event) => {
     const marker = event.target.closest('.video-timeline-event');
-    if (!marker) return;
-    state.selectedTime = marker.dataset.timestamp || null;
-    state.live = false;
-    renderTimeline();
+    if (marker) selectEvent(state.selectedCamera, marker.dataset.timestamp || null);
   });
 }
 
 const returnLive = document.getElementById('videoReturnLive');
-if (returnLive) {
-  returnLive.addEventListener('click', () => {
-    state.token += 1;
-    state.live = true;
-    state.selectedTime = null;
-    state.selectedCamera = null;
-    renderTimeline();
-    renderCameras(state.cameras);
-  });
-}
+if (returnLive) returnLive.addEventListener('click', returnToLive);
 
 window.addEventListener('resize', () => {
   if (state.selectedCamera) renderTimeline();
@@ -387,8 +390,10 @@ document.addEventListener('gb-window-close', (event) => {
     media.removeAttribute('src');
     media.load();
   });
-  state.token += 1;
 });
+
+// Exposed for the offline review test; the app keeps one shared state object.
+window.__videoApp = { state, selectCamera, selectEvent, returnToLive, renderCameras, renderTimeline };
 
 loadAll();
 if (window.__videoPollTimer) clearInterval(window.__videoPollTimer);

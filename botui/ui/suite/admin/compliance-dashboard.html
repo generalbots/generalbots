@@ -9,9 +9,20 @@
     <button type="button" class="btn btn-secondary" id="complianceRetiredDismiss" data-i18n="compliance-retired-dismiss">Dismiss</button>
   </p>
 </section>
+<div id="complianceAssistant"></div>
+<link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" />
+<script src="/suite/js/entity-chat.js?v=1"></script>
 <script>
 (function () {
   "use strict";
+  var host = document.getElementById("complianceAssistant");
+  if (host && window.GBEntityChat && typeof window.GBEntityChat.attach === "function") {
+    window.GBEntityChat.attach(host, {
+      entity: { type: "app", id: "settings", name: "Compliance" },
+      context: window.gbT ? window.gbT("compliance-retired-note") : "Compliance dashboard retired",
+      question: window.gbT ? window.gbT("entity-chat-question") : "Which controls are still available?"
+    });
+  }
   var dismiss = document.getElementById("complianceRetiredDismiss");
   if (!dismiss) return;
   dismiss.addEventListener("click", function () {

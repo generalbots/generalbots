@@ -57,7 +57,7 @@ pub async fn thread_assist(
         .collect();
     let pool = state.pool.clone();
     let loaded = tokio::task::spawn_blocking(move || -> Result<_, String> {
-        let (_summary, messages) = selected_messages(&pool, user_id, thread_uuid, &selected)?;
+        let messages = selected_messages(&pool, user_id, thread_uuid, &selected)?.1;
         Ok(scope(&messages, &selected))
     })
     .await

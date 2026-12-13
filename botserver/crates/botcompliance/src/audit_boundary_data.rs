@@ -4,8 +4,18 @@
 
 use super::{
     responsibility, AuditBoundary, BoundaryStatus, Responsibility, ResponsibilityParty,
-    VERSION_SOURCE,
 };
+
+pub(super) const VERSION_SOURCE: &str =
+    "Cargo.toml workspace version and the release MANIFEST.json";
+
+/// Events that require the scope statement to be reviewed again.
+pub const REVIEW_TRIGGERS: [&str; 4] = [
+    "a release tag that changes the deployed version",
+    "a new supplier, data category or processing location",
+    "a product-matrix change that moves an app between tiers",
+    "a connector or workflow that changes the data flow",
+];
 
 pub(super) const CLOUD: AuditBoundary = AuditBoundary {
     edition: "cloud",

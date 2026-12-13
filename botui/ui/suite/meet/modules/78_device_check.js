@@ -9,7 +9,14 @@
     var MM = window.GBMeetMessaging;
     if (!MM) return;
 
-    var state = { stream: null, context: null, meter: null, starting: false, limited: false };
+    var state = {
+        stream: null,
+        context: null,
+        meter: null,
+        starting: false,
+        limited: false,
+        generation: 0
+    };
 
     function el(id) { return document.getElementById(id); }
 
@@ -45,16 +52,39 @@
             return Promise.resolve([]);
         }
         return navigator.mediaDevices.enumerateDevices().then(function (devices) {
-            fill("meet-device-mic", devices.filter(function (d) { return d.kind === "audioinput"; }),
+            var microphones = devices.filter(function (d) { return d.kind === "audioinput"; });
+            var cameras = devices.filter(function (d) { return d.kind === "videoinput"; });
+            fill("meet-device-mic", microphones,
                 t("meet-device-default-mic", "System default microphone"));
-            fill("meet-device-camera", devices.filter(function (d) { return d.kind === "videoinput"; }),
+            fill("meet-device-camera", cameras,
                 t("meet-device-default-camera", "System default camera"));
             fill("meet-device-output", devices.filter(function (d) { return d.kind === "audiooutput"; }),
                 t("meet-device-default-output", "System default speaker"));
+            applySavedPrefs();
+            if (!microphones.length && !cameras.length) {
+                setStatus(t("meet-device-missing",
+                    "The selected device is unavailable. Pick another device, retry, or join with limited audio and video."), "error");
+                showFallbacks(true);
+            }
             return devices;
         }).catch(function () {
             setStatus(t("meet-device-list-failed", "Could not list devices. Allow access and refresh."), "error");
             return [];
+        });
+    }
+
+    function applySavedPrefs() {
+        var saved = mediaState().devicePrefs || {};
+        [["meet-device-mic", saved.audioId],
+            ["meet-device-camera", saved.videoId],
+            ["meet-device-output", saved.outputId]].forEach(function (entry) {
+            var select = el(entry[0]);
+            if (!select || !entry[1]) return;
+            var found = false;
+            Array.prototype.forEach.call(select.options, function (option) {
+                if (option.value === entry[1]) found = true;
+            });
+            if (found) select.value = entry[1];
         });
     }
 
@@ -91,6 +121,10 @@
     }
 
     function stopPreview(releaseOnly) {
+        // Invalidate a getUserMedia prompt that may still be pending: closing
+        // the dialog must release the camera even when permission resolves later.
+        state.generation += 1;
+        state.starting = false;
         if (state.stream) {
             state.stream.getTracks().forEach(function (track) { track.stop(); });
             state.stream = null;
@@ -162,11 +196,16 @@
             showFallbacks(true);
             return;
         }
-        state.starting = true;
         stopPreview(true);
+        var generation = state.generation;
+        state.starting = true;
         setStatus(t("meet-device-checking", "Checking devices…"));
         navigator.mediaDevices.getUserMedia(constraintsFor(prefs())).then(function (stream) {
             state.starting = false;
+            if (generation !== state.generation) {
+                stream.getTracks().forEach(function (track) { track.stop(); });
+                return;
+            }
             state.stream = stream;
             var preview = el("meet-device-preview");
             if (preview) {
@@ -179,6 +218,7 @@
             setStatus(t("meet-device-ready", "Devices are ready. You can join."), "ok");
             return refreshDevices();
         }).catch(function (error) {
+            if (generation !== state.generation) return;
             state.starting = false;
             stopPreview(true);
             showFallbacks(true);
@@ -224,35 +264,58 @@
         }
     }
 
-    function switchDevice(kind) {
+    function switchDevice(kind, chosen) {
         var current = mediaState();
-        if (!current.localStream || !navigator.mediaDevices) return;
-        var chosen = prefs();
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            return Promise.resolve(false);
+        }
+        chosen = chosen || prefs();
+        current.devicePrefs = chosen;
         var constraints = kind === "audio"
             ? { audio: chosen.audioId ? { deviceId: { exact: chosen.audioId } } : true }
             : { video: chosen.videoId ? { deviceId: { exact: chosen.videoId } } : true };
-        navigator.mediaDevices.getUserMedia(constraints).then(function (stream) {
+        return navigator.mediaDevices.getUserMedia(constraints).then(function (stream) {
             var track = (kind === "audio" ? stream.getAudioTracks() : stream.getVideoTracks())[0];
-            if (!track) return;
-            var peers = current.peerConnections || {};
-            Object.keys(peers).forEach(function (id) {
-                var sender = peers[id].getSenders().find(function (item) {
-                    return item.track && item.track.kind === kind;
-                });
-                if (sender) sender.replaceTrack(track);
-            });
-            var previous = current.localStream.getTracks().find(function (item) { return item.kind === kind; });
-            if (previous) {
-                previous.stop();
-                current.localStream.removeTrack(previous);
+            if (!track) {
+                stream.getTracks().forEach(function (item) { item.stop(); });
+                return false;
             }
-            current.localStream.addTrack(track);
+            var peers = current.peerConnections || {};
+            var local = current.localStream;
+            if (local) {
+                Object.keys(peers).forEach(function (id) {
+                    var sender = peers[id].getSenders().find(function (item) {
+                        return item.track && item.track.kind === kind;
+                    });
+                    if (sender) sender.replaceTrack(track);
+                });
+                var previous = local.getTracks().find(function (item) { return item.kind === kind; });
+                if (previous) {
+                    previous.stop();
+                    local.removeTrack(previous);
+                }
+                local.addTrack(track);
+            } else {
+                // Joining with limited media left the call without a local stream;
+                // adding this track must not send the user back through join.
+                local = new MediaStream([track]);
+                current.localStream = local;
+                Object.keys(peers).forEach(function (id) {
+                    try {
+                        peers[id].addTrack(track, local);
+                    } catch (error) {
+                        void error;
+                    }
+                });
+            }
             track.enabled = kind === "audio" ? !current.isMuted : !current.isCameraOff;
-            var local = el("local-video");
-            if (local) local.srcObject = current.localStream;
+            var video = el("local-video");
+            if (video) video.srcObject = local;
             setStatus(t("meet-device-switched", "Device changed. The call was not restarted."), "ok");
+            return true;
         }).catch(function (error) {
             setStatus(deniedCopy(error), "error");
+            return false;
         });
     }
 
@@ -308,6 +371,10 @@
         if (!modal || el("meet-device-check")) return;
         var form = modal.querySelector("form");
         if (!form) return;
+        // The template's older preview had two hardcoded test buttons and no
+        // selectors; the injectable block replaces it as the single preview.
+        var legacy = modal.querySelector(".preview-container");
+        if (legacy) legacy.remove();
         var block = document.createElement("div");
         block.className = "meet-device-check";
         block.id = "meet-device-check";

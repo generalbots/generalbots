@@ -284,15 +284,75 @@
 }
 
 /* #3524 — triage summary and masked review states. */
-.vault-summary{display:flex;flex-wrap:wrap;gap:8px;padding:12px 20px;border-bottom:1px solid var(--id-line);background:var(--id-paper)}
-.vault-summary-item{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid var(--id-line);border-radius:var(--id-radius-pill);background:var(--id-surface-solid);font-size:var(--text-2xs);color:var(--id-muted)}
-.vault-summary-item strong{color:var(--id-ink);font-size:var(--id-text-xs)}
-.vault-summary-item[data-vault-summary="missing"]{border-color:var(--id-danger-line);color:var(--id-danger-text)}
-.vault-summary-item[data-vault-summary="review"]{border-color:var(--id-warn);color:var(--id-warn-text)}
-.vault-summary-item[data-vault-summary="available"]{border-color:var(--id-success-line);color:var(--id-success-text)}
-.vault-table tbody tr[data-triage="missing"]{box-shadow:inset 3px 0 0 var(--id-danger)}
-.vault-table tbody tr[data-triage="review"]{box-shadow:inset 3px 0 0 var(--id-warn)}
-.vault-table tbody tr.is-pending-update{background:var(--id-warn-soft)}
-.vault-secret-box[data-masked="false"] .vault-secret-value{user-select:none}
-.vault-chat-host{margin:0 20px 16px}
-@media(max-width:640px){.vault-summary{padding:10px 12px}.vault-chat-host{margin:0 12px 12px}}
+.vault-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--id-line);
+  background: var(--id-paper);
+}
+
+.vault-summary-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-pill);
+  background: var(--id-surface-solid);
+  color: var(--id-muted);
+  font: inherit;
+  font-size: var(--id-text-xs);
+  cursor: pointer;
+}
+
+.vault-summary-item:hover { background: var(--id-fill); }
+.vault-summary-item:focus-visible { outline: none; box-shadow: var(--id-focus); }
+.vault-summary-item strong { color: var(--id-ink); font-size: var(--id-text-xs); }
+.vault-summary-item.is-active {
+  border-color: var(--id-accent);
+  background: var(--id-accent-soft);
+  color: var(--id-accent);
+}
+
+.vault-summary-item[data-vault-summary="missing"] { border-color: var(--id-danger-line); color: var(--id-danger-text); }
+.vault-summary-item[data-vault-summary="review"] { border-color: var(--id-warn); color: var(--id-warn-text); }
+.vault-summary-item[data-vault-summary="available"] { border-color: var(--id-success-line); color: var(--id-success-text); }
+
+.vault-table tbody tr[data-triage="missing"] { box-shadow: inset 3px 0 0 var(--id-danger); }
+.vault-table tbody tr[data-triage="review"] { box-shadow: inset 3px 0 0 var(--id-warn); }
+.vault-table tbody tr.is-pending-update { background: var(--id-warn-soft); }
+
+.vault-triage-label {
+  display: block;
+  margin-top: 4px;
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+}
+
+.vault-triage-label[data-vault-triage-label="missing"] { color: var(--id-danger-text); }
+.vault-triage-label[data-vault-triage-label="review"] { color: var(--id-warn-text); }
+
+.vault-masked {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 8px 10px;
+  border: 1px dashed var(--id-line);
+  border-radius: var(--id-radius-sm);
+  color: var(--id-muted);
+  font-size: var(--id-text-sm);
+}
+
+.vault-masked-dots { font-family: var(--id-font-mono); letter-spacing: .12em; }
+.vault-secret-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.vault-secret-head h3 { margin: 0; }
+.vault-chat-host { margin: 0 20px 16px; }
+
+@media (max-width: 640px) {
+  .vault-summary { padding: 10px 12px; }
+  .vault-chat-host { margin: 0 12px 12px; }
+  .vault-summary-item { flex: 1 1 calc(50% - 8px); justify-content: center; }
+}

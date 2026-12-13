@@ -29,6 +29,9 @@
   }
 
   Vault.refresh = async function (silent) {
+    // #3524 — a reload can change permissions or the credential version, so
+    // any value on screen is masked before the new metadata arrives.
+    if (Vault.state.revealed || Vault.state.hideTimer) Vault.clearReveal();
     Vault.state.loading = true;
     if (!silent) Vault.renderList();
     try {
@@ -363,6 +366,12 @@
     var drawer = document.getElementById("vault-drawer");
     if (drawer) {
       drawer.addEventListener("click", function (event) {
+        var maskNow = event.target.closest ? event.target.closest("[data-mask-now]") : null;
+        if (maskNow) {
+          Vault.clearReveal();
+          Vault.notify(Vault.t("vault-reveal-hidden", "Revealed values were hidden."), "info");
+          return;
+        }
         var copy = event.target.closest ? event.target.closest("[data-copy-key]") : null;
         if (copy) {
           var key = copy.getAttribute("data-copy-key");

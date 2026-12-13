@@ -78,7 +78,7 @@ impl ApiToolGenerator {
 
         if !body_params.is_empty() {
             bas.push_str("' Build request body\n");
-            bas.push_str("body = {}\n");
+            bas.push_str("body = #{}\n");
             for param in &body_params {
                 let name = Self::sanitize_param_name(&param.name);
                 if let Err(e) = writeln!(
@@ -99,17 +99,9 @@ impl ApiToolGenerator {
             format!("\"{}\" + query_params", url)
         };
 
-        if body_params.is_empty() {
-            if let Err(e) = writeln!(bas, "result = {} HTTP {}", endpoint.method, full_url) { log::warn!("API tool BAS write failed: {e}"); }
-        } else {
-            if let Err(e) = writeln!(
-                bas,
-                "result = {} HTTP {} WITH body",
-                endpoint.method, full_url
-            ) {
-                log::warn!("API tool BAS write failed: {e}");
-            }
-        }
+        let body = if body_params.is_empty() { "#{}" } else { "body" };
+        let request = Self::request_statement(&endpoint.method, &full_url, body)?;
+        bas.push_str(&request);
 
         bas.push_str("\n' Return result\n");
         bas.push_str("RETURN result\n");
@@ -313,4 +305,71 @@ impl ApiToolGenerator {
     pub(super) fn escape_description(desc: &str) -> String {
         desc.replace('"', "'").replace('\n', " ").trim().to_string()
     }
+
+    /// The BASIC request statement for one OpenAPI operation.
+    ///
+    /// Only forms the runtime actually registers are emitted: `GET url`,
+    /// `POST|PUT|PATCH url, data` and `DELETE HTTP url`. There is no
+    /// `VERB HTTP url WITH body` syntax and no transform rewrites it, so the
+    /// old output produced generated tools that could not compile (#3560).
+    pub(super) fn request_statement(
+        method: &str,
+        url: &str,
+        body: &str,
+    ) -> Result<String, String> {
+        let method = method.to_ascii_uppercase();
+        match method.as_str() {
+            "GET" => Ok(format!("result = GET {url}\n")),
+            "DELETE" => Ok(format!("result = DELETE HTTP {url}\n")),
+            "POST" | "PUT" | "PATCH" => Ok(format!("result = {method} {url}, {body}\n")),
+            _ => Err(format!(
+                "HTTP method {method} has no registered BASIC request form"
+            )),
+        }
+    }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::ApiToolGenerator;
+
+    #[test]
+    fn post_and_put_emit_the_comma_form() {
+        let post = ApiToolGenerator::request_statement("POST", "\"https://x.test/items\"", "body")
+            .expect("POST statement");
+        assert_eq!(post, "result = POST \"https://x.test/items\", body\n");
+        assert!(!post.contains("HTTP"), "POST has no HTTP suffix");
+        assert!(!post.contains("WITH"), "there is no WITH form");
+
+        let put = ApiToolGenerator::request_statement("PUT", "\"https://x.test/items/1\"", "body")
+            .expect("PUT statement");
+        assert_eq!(put, "result = PUT \"https://x.test/items/1\", body\n");
+    }
+
+    #[test]
+    fn a_bodyless_post_still_passes_the_second_argument() {
+        let post = ApiToolGenerator::request_statement("POST", "\"https://x.test/items\"", "#{}")
+            .expect("POST statement");
+        assert_eq!(post, "result = POST \"https://x.test/items\", #{}\n");
+    }
+
+    #[test]
+    fn get_and_delete_keep_their_registered_forms() {
+        let get = ApiToolGenerator::request_statement("GET", "\"https://x.test/items\"", "")
+            .expect("GET statement");
+        assert_eq!(get, "result = GET \"https://x.test/items\"\n");
+        assert!(!get.contains("HTTP"));
+
+        let delete = ApiToolGenerator::request_statement("DELETE", "\"https://x.test/items/1\"", "")
+            .expect("DELETE statement");
+        assert_eq!(delete, "result = DELETE HTTP \"https://x.test/items/1\"\n");
+    }
+
+    #[test]
+    fn a_method_without_a_keyword_is_refused() {
+        let error = ApiToolGenerator::request_statement("HEAD", "\"https://x.test\"", "")
+            .expect_err("HEAD has no keyword");
+        assert!(error.contains("HEAD"), "{error}");
+    }
+}
+

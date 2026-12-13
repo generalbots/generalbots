@@ -251,9 +251,16 @@ def _split_args(expression: str) -> list[str]:
 
 
 def preprocess_aliases() -> dict[str, str]:
-    """Literal `.replace("A", "B")` rewrites in `preprocess_basic.rs`."""
+    """Literal `.replace("A", "B")` rewrites in `preprocess_basic.rs`.
+
+    The key is the advertised (space) spelling; the value keeps underscores,
+    because it must match the runtime syntax array (`GROUP_BY`, not `GROUP BY`).
+    """
     text = read(CRATES / "botbasic_compiler" / "src" / "preprocess_basic.rs")
-    return {normalize(a): normalize(b) for a, b in REPLACE.findall(text) if a.strip()}
+    return {
+        normalize(a): " ".join(b.upper().split())
+        for a, b in REPLACE.findall(text) if a.strip()
+    }
 
 
 def match_parts(parts: list[str], source: str) -> bool:

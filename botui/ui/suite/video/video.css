@@ -439,3 +439,7 @@
 [data-gb-app="video"] .video-timeline-event:hover .video-timeline-dot{box-shadow:var(--id-focus)}
 [data-gb-app="video"] .video-timeline-empty{padding:var(--id-space-3);text-align:center;color:var(--id-muted);font-size:var(--id-text-xs)}
 [data-gb-app="video"] .video-timeline-status{margin:0;font-size:var(--id-text-xs);color:var(--id-muted)}
+[data-gb-app="video"] .camera-card[data-selected="true"]{border-color:var(--id-accent);box-shadow:var(--id-focus)}
+[data-gb-app="video"] .status-dot.recorded{background:var(--id-accent)}
+[data-gb-app="video"] .status-dot.stale{background:var(--id-warn)}
+[data-gb-app="video"] .video-timeline-event[aria-pressed="true"] .video-timeline-dot{width:14px;height:14px;box-shadow:var(--id-focus)}

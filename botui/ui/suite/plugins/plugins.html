@@ -16,13 +16,13 @@
     <div class="container" data-gb-app="plugins">
         <div class="header">
             <h1 data-i18n="plugins-title">Plugin Manager</h1>
-            <button class="btn btn-primary" id="pluginUploadBtn" type="button" data-i18n="plugins-upload-manifest">
+            <button class="btn btn-primary" id="pluginUploadBtn" data-tour="plugins.upload" type="button" data-i18n="plugins-upload-manifest">
                 Upload Manifest
             </button>
             <input type="file" id="fileInput" class="file-input" accept=".json">
         </div>
-        <div id="plugins-status" class="plugins-status" role="status" aria-live="polite"></div>
-        <div id="plugin-list" hx-get="/api/ui/plugins" hx-trigger="load"
+        <div id="plugins-status" class="plugins-status" data-tour="plugins.status" role="status" aria-live="polite"></div>
+        <div id="plugin-list" data-tour="plugins.list" hx-get="/api/ui/plugins" hx-trigger="load"
              data-gb-states="cards"
              data-gb-empty-icon="layout"
              data-gb-empty-title="plugins-state-empty-title"
@@ -50,6 +50,7 @@
         </div>
     </div>
     <div id="plugins-chat-host" class="plugins-chat-host" aria-live="polite"></div>
+    <script src="/suite/plugins/tour.js?v=1"></script>
     <script src="/suite/plugins/plugins-workflow.js"></script>
 </body>
 </html>

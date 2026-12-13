@@ -237,7 +237,7 @@ pub(super) async fn handle_ticket_detail(
         <div class=\"ticket-comments\">\
         <h3>Comments ({})</h3>\
         {}\
-        <form class=\"comment-form\" hx-post=\"/api/tickets/{}/comments\" hx-target=\"#ticket-detail\" hx-swap=\"innerHTML\">\
+        <form class=\"comment-form\" data-ticket-id=\"{}\" hx-post=\"/api/ui/tickets/{}/comments\" hx-target=\"#ticket-detail\" hx-swap=\"innerHTML\">\
         <textarea name=\"content\" placeholder=\"Add a comment...\" required></textarea>\
         <div class=\"comment-form-actions\">\
         <label>\
@@ -264,6 +264,7 @@ pub(super) async fn handle_ticket_detail(
         ticket.id,
         comments.len(),
         comments_html,
+        ticket.id,
         ticket.id,
     );
 

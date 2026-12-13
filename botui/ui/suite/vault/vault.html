@@ -23,11 +23,11 @@
 
   <div class="vault-banner" id="vault-banner" role="alert" aria-live="assertive" hidden></div>
 
-  <section class="vault-summary" id="vault-summary" role="status" aria-live="polite" aria-label="Vault review summary">
-    <span class="vault-summary-item" data-vault-summary="missing"><strong>0</strong> <span data-i18n="vault-summary-missing">Missing secret</span></span>
-    <span class="vault-summary-item" data-vault-summary="review"><strong>0</strong> <span data-i18n="vault-summary-review">Review required</span></span>
-    <span class="vault-summary-item" data-vault-summary="available"><strong>0</strong> <span data-i18n="vault-summary-available">Available</span></span>
-    <span class="vault-summary-item" data-vault-summary="inaccessible"><strong>0</strong> <span data-i18n="vault-summary-inaccessible">Inaccessible</span></span>
+  <section class="vault-summary" id="vault-summary" role="group" aria-live="polite" aria-label="Vault review summary">
+    <button type="button" class="vault-summary-item" data-vault-summary="missing" aria-pressed="false"><strong>0</strong> <span data-i18n="vault-summary-missing">Missing secret</span></button>
+    <button type="button" class="vault-summary-item" data-vault-summary="review" aria-pressed="false"><strong>0</strong> <span data-i18n="vault-summary-review">Review required</span></button>
+    <button type="button" class="vault-summary-item" data-vault-summary="available" aria-pressed="false"><strong>0</strong> <span data-i18n="vault-summary-available">Available</span></button>
+    <button type="button" class="vault-summary-item" data-vault-summary="inaccessible" aria-pressed="false"><strong>0</strong> <span data-i18n="vault-summary-inaccessible">Inaccessible</span></button>
   </section>
 
   <div class="vault-toolbar" role="search">
@@ -79,7 +79,7 @@
     <form method="dialog" id="vault-dialog-form" class="vault-dialog-form"></form>
   </dialog>
 
-  <div class="sr-only" id="vault-status" role="status" aria-live="polite" aria-atomic="true"></div>
+  <div class="sr-only" id="vault-live" role="status" aria-live="polite" aria-atomic="true"></div>
   <div class="sr-only" id="vault-alert" role="alert" aria-live="assertive" aria-atomic="true"></div>
   <div id="vault-chat-host" class="vault-chat-host" aria-live="polite"></div>
 </div>

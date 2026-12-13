@@ -210,7 +210,6 @@
             ? preview.plain(design)
             : (preview.card ? preview.card(design, state.logo) : "");
     }
-
     function fillAccounts(accounts) {
         var select = field("sig-accounts");
         if (!select) return;
@@ -222,7 +221,6 @@
             select.appendChild(option);
         });
     }
-
     function populate(item) {
         var design = item && item.design ? item.design : {};
         if (field("sig-name")) field("sig-name").value = (item && item.name) || "";
@@ -249,7 +247,6 @@
         state.logo = item && item.source_svg && vector().dataUrl ? vector().dataUrl(item.source_svg) : "";
         updatePreview();
     }
-
     function loadAccounts() {
         var accounts = window.MailAccounts || [];
         fillAccounts(accounts);
@@ -259,7 +256,6 @@
             });
         }
     }
-
     function open(id) {
         var dialog = createDialog();
         state.id = id || "";
@@ -285,7 +281,6 @@
         if (dialog.showModal) dialog.showModal();
         if (field("sig-name")) field("sig-name").focus();
     }
-
     function save(event) {
         if (event) event.preventDefault();
         var name = value("sig-name");
@@ -449,6 +444,4 @@
     window.GBSignatureEditor = { open: open, save: save };
     window.useSignature = use;
     window.editSignature = open;
-    // Compatibility: callers that only need the vetting rule.
-    window.GBMailVector = { sanitize: function (source) { return vector().sanitize(source); } };
 })();

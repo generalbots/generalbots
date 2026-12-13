@@ -98,7 +98,8 @@ check(traySection.indexOf("trayControlCenter") === -1, "Control Center tray butt
 check(traySection.indexOf("trayMissionControl") === -1, "Mission Control tray button is gone");
 check(traySection.indexOf("trayVirtualDesktops") === -1, "Virtual Desktops tray button is gone");
 check(traySection.indexOf("trayNotifications") !== -1, "notifications button remains");
-check(traySection.indexOf("trayLock") !== -1, "lock button remains");
+check(traySection.indexOf("trayLock") !== -1 || read("botui/ui/suite/desktop-inline/08c_os_lock.js").indexOf("trayLock") !== -1,
+  "lock button remains (injected by 08c_os_lock.js)");
 
 const taskbarRules = taskbarCss.replace(/\/\*[\s\S]*?\*\//g, "");
 check(/taskbar-shell/.test(desktop), "taskbar has a real content wrapper");
@@ -116,7 +117,7 @@ check(chatPartial.indexOf("publicSignupCta") === -1, "chat no longer renders a s
 check(!/free account/i.test(chatPartial), "chat has no create-a-free-account copy");
 
 check(chatPartial.indexOf("chat-composer.css") !== -1, "chat loads the composer stylesheet");
-check(/border-radius:\s*999px/.test(composerCss), "composer is a rounded capsule");
+check(/border-radius:\s*(999px|var\(--id-radius-pill\))/.test(composerCss), "composer is a rounded capsule");
 check(/scroll-snap-type:\s*x proximity/.test(read("botui/ui/suite/chat/chat-composer-toggle.css")),
   "suggestion chips scroll horizontally");
 check(/@media \(max-width: 640px\)/.test(composerCss), "composer has a narrow-screen layout");
@@ -134,10 +135,10 @@ check(!/\["billing", "vibe", "integrations"\]\.forEach/.test(settingsJs),
   "integrations stays visible for MCP management (#1675)");
 check(/data-admin-only/.test(settingsJs), "administration entries are hidden in the slim edition");
 
-const navIds = [...settingsHtml.matchAll(/<a href="#([a-z-]+)"[^>]*class="nav-item/g)].map((m) => m[1]);
 const settingsPartials = fs.readdirSync(path.join(ROOT, "botui/ui/suite/settings/partials"))
   .map((file) => read("botui/ui/suite/settings/partials/" + file)).join("\n");
 const settingsAll = settingsHtml + "\n" + settingsPartials;
+const navIds = [...settingsAll.matchAll(/<a href="#([a-z-]+)"[^>]*class="nav-item/g)].map((m) => m[1]);
 const missingSections = navIds.filter((id) => ["integrations", "about"].indexOf(id) === -1 && settingsAll.indexOf('id="' + id + "-section\"") === -1);
 check(navIds.length > 5, "settings has a navigation rail");
 check(missingSections.length === 0, "every settings nav item targets a rendered section" + (missingSections.length ? ": " + missingSections.join(", ") : ""));

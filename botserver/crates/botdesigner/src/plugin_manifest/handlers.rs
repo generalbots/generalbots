@@ -72,6 +72,13 @@ fn signing_key() -> Result<String, String> {
 pub async fn handle_list_plugins(
     State(state): State<Arc<DesignerState>>,
 ) -> Html<String> {
+    Html(render_listing(&state, None).await)
+}
+
+/// One renderer for GET and for the POST /upload response. `upload` carries
+/// the installation marker so the client never treats an error panel as an
+/// installed plugin (#3525).
+async fn render_listing(state: &Arc<DesignerState>, upload: Option<&str>) -> String {
     let bucket = &state.bucket_name;
     let plugins = match load_manifests_from_drive(bucket, &state.load_from_drive) {
         Ok(plugins) => plugins,
@@ -102,7 +109,7 @@ pub async fn handle_list_plugins(
         registered: &registered,
     };
 
-    Html(render::render_list(&plugins, &context))
+    render::render_list(&plugins, &context, upload)
 }
 
 pub async fn handle_toggle_plugin(
@@ -352,7 +359,7 @@ pub async fn handle_upload_manifest(
         manifest.version
     );
     audit::record("install", &manifest.name, &manifest.version);
-    let view = handle_list_plugins(State(state)).await.0;
+    let view = render_listing(&state, Some("installed")).await;
     Html(format!(
         "{}{}",
         render::oob_status("plugins-install-done", "success", "Plugin installed"),
@@ -362,7 +369,7 @@ pub async fn handle_upload_manifest(
 
 fn upload_error(message: &str) -> String {
     format!(
-        r##"<div id="plugin-list"><div class="alert alert-error" role="alert">{}</div></div>"##,
+        r##"<div id="plugin-list" data-plugin-upload="denied"><div class="alert alert-error" role="alert">{}</div></div>"##,
         html_escape(message)
     )
 }

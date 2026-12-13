@@ -119,17 +119,15 @@ and `$block$` are the only argument forms the registrations use.
 | `OPEN` | `OPEN POS SESSION $expr$ , $expr$` |
 | `ORCHESTRATE` | `ORCHESTRATE WORKFLOW $string$` |
 | `PARALLEL` | `PARALLEL $block$ AND $block$ END PARALLEL`<br>`PARALLEL $expr$ WITH $expr$ AND $expr$` |
-| `PATCH` | `PATCH $expr$ , $expr$` |
 | `PAUSE` | `PAUSE` |
 | `PIVOT` | `PIVOT $expr$ , $expr$ , $expr$` |
 | `PLAY` | `PLAY $expr$`<br>`PLAY $expr$ WITH OPTIONS $expr$` |
 | `POLISH` | `POLISH MESSAGE $expr$`<br>`POLISH MESSAGE $expr$ $expr$` |
-| `POST` | `POST $expr$ , $expr$`<br>`POST TO $expr$ $expr$ , $expr$`<br>`POST TO $expr$ , $expr$`<br>`POST TO $expr$ AT $expr$ $expr$ , $expr$` |
+| `POST` | `POST TO $expr$ $expr$ , $expr$`<br>`POST TO $expr$ , $expr$`<br>`POST TO $expr$ AT $expr$ $expr$ , $expr$` |
 | `PREVIEW` | `PREVIEW $expr$` |
 | `PRINT` | `PRINT $expr$` |
 | `PROGRESS` | `PROGRESS OF $expr$` |
 | `PUBLISH` | `PUBLISH EVENT $string$` |
-| `PUT` | `PUT $expr$ , $expr$` |
 | `QR` | `QR CODE $expr$`<br>`QR CODE $expr$ , $expr$` |
 | `QR_CODE` | `QR_CODE $expr$ , $expr$ , $expr$` |
 | `QUIZ` | `QUIZ $expr$ WITH $expr$ QUESTIONS` |
@@ -222,7 +220,7 @@ the ones that must be checked against `convert_multiword_keywords.rs`.
 | `PARALLEL` | `PARALLEL $block$ AND $block$ END PARALLEL`<br>`PARALLEL $expr$ WITH $expr$ AND $expr$` |
 | `PLAY` | `PLAY $expr$`<br>`PLAY $expr$ WITH OPTIONS $expr$` |
 | `POLISH` | `POLISH MESSAGE $expr$`<br>`POLISH MESSAGE $expr$ $expr$` |
-| `POST` | `POST $expr$ , $expr$`<br>`POST TO $expr$ $expr$ , $expr$`<br>`POST TO $expr$ , $expr$`<br>`POST TO $expr$ AT $expr$ $expr$ , $expr$` |
+| `POST` | `POST TO $expr$ $expr$ , $expr$`<br>`POST TO $expr$ , $expr$`<br>`POST TO $expr$ AT $expr$ $expr$ , $expr$` |
 | `QR` | `QR CODE $expr$`<br>`QR CODE $expr$ , $expr$` |
 | `READ` | `READ $expr$`<br>`READ PLATE $expr$`<br>`READ TEXT $expr$` |
 | `REMEMBER` | `REMEMBER $expr$ , $expr$ , $expr$`<br>`REMEMBER FACT $expr$ = $expr$`<br>`REMEMBER USER FACT $expr$` |

@@ -106,6 +106,12 @@ function load() {
       setItem: function (k, v) { store[k] = String(v); },
       removeItem: function (k) { delete store[k]; },
     },
+    sessionStorage: {
+      getItem: function () { return null; },
+      setItem: function () {},
+      removeItem: function () {},
+    },
+    fetch: function () { return Promise.reject(new Error("offline test")); },
     console: console,
     Math: Math,
     String: String,

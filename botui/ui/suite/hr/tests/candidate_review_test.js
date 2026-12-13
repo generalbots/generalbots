@@ -32,6 +32,8 @@ assert.ok(candidates.includes("identity(person)") && candidates.includes("email:
   "rows are de-duplicated by normalized email, falling back to the record id");
 assert.ok(candidates.includes("/candidates/") && candidates.includes("vacancy_id"),
   "a review is saved as a disposition with an optional vacancy link");
+assert.ok(candidates.includes("(reviewsDenied ? '' : reviewForm(person))"),
+  "a denied review read hides the decision form instead of offering a doomed save");
 assert.ok(!/INSERT INTO|UPDATE people|DELETE FROM/.test(candidates),
   "the review UI never rewrites the contact record");
 

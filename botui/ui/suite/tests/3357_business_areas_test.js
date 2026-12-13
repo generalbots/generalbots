@@ -162,6 +162,8 @@ roleGate("/api/groups/**", "POST");
 roleGate("/api/hr/**", "POST");
 roleGate("/api/hr/**", "PUT");
 roleGate("/api/hr/**", "DELETE");
+roleGate("/api/hr/candidates", "GET");
+roleGate("/api/hr/candidates/**", "GET");
 roleGate("/api/people/**", "POST");
 roleGate("/api/people/**", "PUT");
 roleGate("/api/people/**", "DELETE");

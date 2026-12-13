@@ -1,0 +1,1321 @@
+[
+{
+"name": "ADD BOT",
+"kind": "syntax",
+"parts": [
+"ADD",
+"BOT",
+"$expr$",
+"WITH",
+"SCHEDULE",
+"$expr$"
+],
+"target": "ADD BOT WITH SCHEDULE",
+"arity": 2,
+"fixture": "ADD BOT 1 WITH SCHEDULE 1"
+},
+{
+"name": "ADD MEMBER",
+"kind": "alias",
+"parts": [],
+"target": "add_member",
+"arity": 2,
+"fixture": "ADD MEMBER \"probe\", \"probe\""
+},
+{
+"name": "ADD SUGGESTION",
+"kind": "alias",
+"parts": [],
+"target": "add_suggestion",
+"arity": 1,
+"fixture": "ADD SUGGESTION \"probe\""
+},
+{
+"name": "ADD SWITCHER",
+"kind": "alias",
+"parts": [],
+"target": "add_switcher",
+"arity": 2,
+"fixture": "ADD SWITCHER \"probe\", \"probe\""
+},
+{
+"name": "ADD_SUGGESTION_TOOL",
+"kind": "alias",
+"parts": [],
+"target": "add_suggestion_tool",
+"arity": 2,
+"fixture": "ADD_SUGGESTION_TOOL \"probe\", \"probe\""
+},
+{
+"name": "ADD_SWITCHER",
+"kind": "alias",
+"parts": [],
+"target": "add_switcher",
+"arity": 2,
+"fixture": "ADD_SWITCHER \"probe\", \"probe\""
+},
+{
+"name": "AGGREGATE",
+"kind": "syntax",
+"parts": [
+"AGGREGATE",
+"$expr$",
+",",
+"$expr$",
+",",
+"$expr$"
+],
+"target": "AGGREGATE",
+"arity": 3,
+"fixture": "AGGREGATE 1 , 1 , 1"
+},
+{
+"name": "BOOK",
+"kind": "syntax",
+"parts": [
+"BOOK",
+"$expr$",
+",",
+"$expr$",
+",",
+"$expr$",
+",",
+"$expr$",
+",",
+"$expr$"
+],
+"target": "BOOK",
+"arity": 5,
+"fixture": "BOOK 1 , 1 , 1 , 1 , 1"
+},
+{
+"name": "BROADCAST",
+"kind": "syntax",
+"parts": [
+"BROADCAST",
+"$expr$",
+"TO",
+"$expr$"
+],
+"target": "BROADCAST TO",
+"arity": 2,
+"fixture": "BROADCAST 1 TO 1"
+},
+{
+"name": "CLEAR HEADERS",
+"kind": "syntax",
+"parts": [
+"CLEAR",
+"HEADERS"
+],
+"target": "CLEAR HEADERS",
+"arity": 0,
+"fixture": "CLEAR HEADERS"
+},
+{
+"name": "CLEAR KB",
+"kind": "syntax",
+"parts": [
+"CLEAR",
+"KB",
+"$expr$"
+],
+"target": "CLEAR KB",
+"arity": 1,
+"fixture": "CLEAR KB 1"
+},
+{
+"name": "CLEAR SUGGESTIONS",
+"kind": "syntax",
+"parts": [
+"CLEAR",
+"SUGGESTIONS"
+],
+"target": "CLEAR SUGGESTIONS",
+"arity": 0,
+"fixture": "CLEAR SUGGESTIONS"
+},
+{
+"name": "CLEAR SWITCHERS",
+"kind": "syntax",
+"parts": [
+"CLEAR",
+"SWITCHERS"
+],
+"target": "CLEAR SWITCHERS",
+"arity": 0,
+"fixture": "CLEAR SWITCHERS"
+},
+{
+"name": "CLEAR TOOLS",
+"kind": "syntax",
+"parts": [
+"CLEAR",
+"TOOLS"
+],
+"target": "CLEAR TOOLS",
+"arity": 0,
+"fixture": "CLEAR TOOLS"
+},
+{
+"name": "COMPRESS",
+"kind": "syntax",
+"parts": [
+"COMPRESS",
+"$expr$",
+",",
+"$expr$"
+],
+"target": "COMPRESS",
+"arity": 2,
+"fixture": "COMPRESS 1 , 1"
+},
+{
+"name": "COPY",
+"kind": "syntax",
+"parts": [
+"COPY",
+"$expr$",
+",",
+"$expr$"
+],
+"target": "COPY",
+"arity": 2,
+"fixture": "COPY 1 , 1"
+},
+{
+"name": "COUNT",
+"kind": "function",
+"parts": [],
+"target": "COUNT",
+"arity": 1,
+"fixture": "COUNT(\"probe\")"
+},
+{
+"name": "CREATE DRAFT",
+"kind": "alias",
+"parts": [],
+"target": "create_draft",
+"arity": 4,
+"fixture": "CREATE DRAFT \"probe\", \"probe\", \"probe\", \"probe\""
+},
+{
+"name": "CREATE FILE",
+"kind": "syntax",
+"parts": [
+"CREATE",
+"FILE",
+"$expr$",
+"WITH",
+"$expr$"
+],
+"target": "CREATE FILE WITH",
+"arity": 2,
+"fixture": "CREATE FILE 1 WITH 1"
+},
+{
+"name": "CREATE SITE",
+"kind": "syntax",
+"parts": [
+"CREATE",
+"SITE",
+"$expr$",
+",",
+"$expr$",
+",",
+"$expr$"
+],
+"target": "CREATE SITE",
+"arity": 3,
+"fixture": "CREATE SITE 1 , 1 , 1"
+},
+{
+"name": "CREATE TASK",
+"kind": "alias",
+"parts": [],
+"target": "create_task",
+"arity": 1,
+"fixture": "CREATE TASK \"probe\""
+},
+{
+"name": "DELEGATE TO",
+"kind": "syntax",
+"parts": [
+"DELEGATE",
+"TO",
+"$expr$"
+],
+"target": "DELEGATE TO",
+"arity": 1,
+"fixture": "DELEGATE TO 1"
+},
+{
+"name": "DELETE",
+"kind": "syntax",
+"parts": [
+"DELETE",
+"$expr$",
+",",
+"$expr$"
+],
+"target": "DELETE",
+"arity": 2,
+"fixture": "DELETE 1 , 1"
+},
+{
+"name": "DELETE FILE",
+"kind": "syntax",
+"parts": [
+"DELETE",
+"FILE",
+"$expr$"
+],
+"target": "DELETE FILE",
+"arity": 1,
+"fixture": "DELETE FILE 1"
+},
+{
+"name": "DELETE HTTP",
+"kind": "syntax",
+"parts": [
+"DELETE",
+"HTTP",
+"$expr$"
+],
+"target": "DELETE HTTP",
+"arity": 1,
+"fixture": "DELETE HTTP 1"
+},
+{
+"name": "DESCRIBE IMAGE",
+"kind": "syntax",
+"parts": [
+"DESCRIBE",
+"IMAGE",
+"$expr$"
+],
+"target": "DESCRIBE IMAGE",
+"arity": 1,
+"fixture": "DESCRIBE IMAGE 1"
+},
+{
+"name": "DESCRIBE VIDEO",
+"kind": "syntax",
+"parts": [
+"DESCRIBE",
+"VIDEO",
+"$expr$"
+],
+"target": "DESCRIBE VIDEO",
+"arity": 1,
+"fixture": "DESCRIBE VIDEO 1"
+},
+{
+"name": "DETECT",
+"kind": "syntax",
+"parts": [
+"DETECT",
+"$expr$"
+],
+"target": "DETECT",
+"arity": 1,
+"fixture": "DETECT 1"
+},
+{
+"name": "DOWNLOAD",
+"kind": "syntax",
+"parts": [
+"DOWNLOAD",
+"$expr$",
+",",
+"$expr$"
+],
+"target": "DOWNLOAD",
+"arity": 2,
+"fixture": "DOWNLOAD 1 , 1"
+},
+{
+"name": "ESCALATE",
+"kind": "syntax",
+"parts": [
+"ESCALATE",
+"$expr$",
+"PRIORITY",
+"$expr$"
+],
+"target": "ESCALATE PRIORITY",
+"arity": 2,
+"fixture": "ESCALATE 1 PRIORITY 1"
+},
+{
+"name": "EXIT FOR",
+"kind": "syntax",
+"parts": [
+"EXIT",
+"FOR"
+],
+"target": "EXIT FOR",
+"arity": 0,
+"fixture": "EXIT FOR"
+},
+{
+"name": "EXTRACT",
+"kind": "syntax",
+"parts": [
+"EXTRACT",
+"$expr$",
+",",
+"$expr$"
+],
+"target": "EXTRACT",
+"arity": 2,
+"fixture": "EXTRACT 1 , 1"
+},
+{
+"name": "FILL",
+"kind": "syntax",
+"parts": [
+"FILL",
+"$expr$",
+",",
+"$expr$"
+],
+"target": "FILL",
+"arity": 2,
+"fixture": "FILL 1 , 1"
+},
+{
+"name": "FILTER",
+"kind": "syntax",
+"parts": [
+"FILTER",
+"$expr$",
+",",
+"$expr$"
+],
+"target": "FILTER",
+"arity": 2,
+"fixture": "FILTER 1 , 1"
+},
+{
+"name": "FIND",
+"kind": "syntax",
+"parts": [
+"FIND",
+"$expr$",
+",",
+"$expr$"
+],
+"target": "FIND",
+"arity": 2,
+"fixture": "FIND 1 , 1"
+},
+{
+"name": "FIRST",
+"kind": "syntax",
+"parts": [
+"FIRST",
+"$expr$"
+],
+"target": "FIRST",
+"arity": 1,
+"fixture": "FIRST 1"
+},
+{
+"name": "FOR EACH",
+"kind": "syntax",
+"parts": [
+"FOR",
+"EACH",
+"$ident$",
+"IN",
+"$expr$",
+"$block$",
+"NEXT",
+"$ident$"
+],
+"target": "FOR EACH IN NEXT",
+"arity": 4,
+"fixture": "FOR EACH probe IN 1 let __binding_probe = 1; NEXT probe"
+},
+{
+"name": "FORMAT",
+"kind": "function",
+"parts": [],
+"target": "FORMAT",
+"arity": 2,
+"fixture": "FORMAT(\"probe\", \"probe\")"
+},
+{
+"name": "GENERATE PDF",
+"kind": "syntax",
+"parts": [
+"GENERATE",
+"PDF",
+"$expr$",
+",",
+"$expr$",
+",",
+"$expr$"
+],
+"target": "GENERATE PDF",
+"arity": 3,
+"fixture": "GENERATE PDF 1 , 1 , 1"
+},
+{
+"name": "GET",
+"kind": "syntax",
+"parts": [
+"GET",
+"$expr$"
+],
+"target": "GET",
+"arity": 1,
+"fixture": "GET 1"
+},
+{
+"name": "GET BOT MEMORY",
+"kind": "alias",
+"parts": [],
+"target": "get_bot_memory",
+"arity": 1,
+"fixture": "GET BOT MEMORY \"probe\""
+},
+{
+"name": "GET USER MEMORY",
+"kind": "function",
+"parts": [],
+"target": "GET USER MEMORY",
+"arity": 1,
+"fixture": "GET USER MEMORY(\"probe\")"
+},
+{
+"name": "GRAPHQL",
+"kind": "syntax",
+"parts": [
+"GRAPHQL",
+"$expr$",
+",",
+"$expr$",
+",",
+"$expr$"
+],
+"target": "GRAPHQL",
+"arity": 3,
+"fixture": "GRAPHQL 1 , 1 , 1"
+},
+{
+"name": "GROUP BY",
+"kind": "preprocess-alias",
+"parts": [],
+"target": "GROUP BY",
+"arity": 0,
+"fixture": "GROUP BY"
+},
+{
+"name": "HEAR",
+"kind": "syntax",
+"parts": [
+"HEAR",
+"$ident$"
+],
+"target": "HEAR",
+"arity": 1,
+"fixture": "HEAR probe"
+},
+{
+"name": "IF",
+"kind": "syntax",
+"parts": [
+"IF",
+"$expr$",
+"THEN",
+"$expr$"
+],
+"target": "IF THEN",
+"arity": 2,
+"fixture": "IF 1 THEN 1"
+},
+{
+"name": "INSERT",
+"kind": "syntax",
+"parts": [
+"INSERT",
+"$expr$",
+",",
+"$expr$"
+],
+"target": "INSERT",
+"arity": 2,
+"fixture": "INSERT 1 , 1"
+},
+{
+"name": "INSTR",
+"kind": "function",
+"parts": [],
+"target": "INSTR",
+"arity": 2,
+"fixture": "INSTR(\"probe\", \"probe\")"
+},
+{
+"name": "IS NUMERIC",
+"kind": "function",
+"parts": [],
+"target": "IS_NUMERIC",
+"arity": 1,
+"fixture": "IS_NUMERIC(\"probe\")"
+},
+{
+"name": "JOIN",
+"kind": "syntax",
+"parts": [
+"JOIN",
+"$expr$",
+",",
+"$expr$",
+",",
+"$expr$"
+],
+"target": "JOIN",
+"arity": 3,
+"fixture": "JOIN 1 , 1 , 1"
+},
+{
+"name": "LAST",
+"kind": "function",
+"parts": [],
+"target": "LAST",
+"arity": 1,
+"fixture": "LAST(\"probe\")"
+},
+{
+"name": "LCASE",
+"kind": "function",
+"parts": [],
+"target": "LCASE",
+"arity": 1,
+"fixture": "LCASE(\"probe\")"
+},
+{
+"name": "LEFT",
+"kind": "function",
+"parts": [],
+"target": "LEFT",
+"arity": 2,
+"fixture": "LEFT(\"probe\", \"probe\")"
+},
+{
+"name": "LEN",
+"kind": "function",
+"parts": [],
+"target": "LEN",
+"arity": 1,
+"fixture": "LEN(\"probe\")"
+},
+{
+"name": "LIST",
+"kind": "syntax",
+"parts": [
+"LIST",
+"$expr$"
+],
+"target": "LIST",
+"arity": 1,
+"fixture": "LIST 1"
+},
+{
+"name": "LLM",
+"kind": "syntax",
+"parts": [
+"LLM",
+"$string$"
+],
+"target": "LLM",
+"arity": 1,
+"fixture": "LLM \"probe\""
+},
+{
+"name": "MAP",
+"kind": "syntax",
+"parts": [
+"MAP",
+"$expr$",
+",",
+"$expr$"
+],
+"target": "MAP",
+"arity": 2,
+"fixture": "MAP 1 , 1"
+},
+{
+"name": "MERGE",
+"kind": "syntax",
+"parts": [
+"MERGE",
+"$expr$"
+],
+"target": "MERGE",
+"arity": 1,
+"fixture": "MERGE 1"
+},
+{
+"name": "MERGE PDF",
+"kind": "syntax",
+"parts": [
+"MERGE",
+"PDF",
+"$expr$",
+",",
+"$expr$"
+],
+"target": "MERGE PDF",
+"arity": 2,
+"fixture": "MERGE PDF 1 , 1"
+},
+{
+"name": "MOVE",
+"kind": "syntax",
+"parts": [
+"MOVE",
+"$expr$",
+",",
+"$expr$"
+],
+"target": "MOVE",
+"arity": 2,
+"fixture": "MOVE 1 , 1"
+},
+{
+"name": "NOW",
+"kind": "function",
+"parts": [],
+"target": "NOW",
+"arity": 0,
+"fixture": "NOW()"
+},
+{
+"name": "ON",
+"kind": "syntax",
+"parts": [
+"ON",
+"$ident$",
+"OF",
+"$string$"
+],
+"target": "ON OF",
+"arity": 2,
+"fixture": "ON probe OF \"probe\""
+},
+{
+"name": "ON EMAIL",
+"kind": "syntax",
+"parts": [
+"ON",
+"EMAIL",
+"$string$"
+],
+"target": "ON EMAIL",
+"arity": 1,
+"fixture": "ON EMAIL \"probe\""
+},
+{
+"name": "ON EVENT",
+"kind": "alias",
+"parts": [],
+"target": "on_event",
+"arity": 1,
+"fixture": "ON EVENT \"probe\""
+},
+{
+"name": "PIVOT",
+"kind": "syntax",
+"parts": [
+"PIVOT",
+"$expr$",
+",",
+"$expr$",
+",",
+"$expr$"
+],
+"target": "PIVOT",
+"arity": 3,
+"fixture": "PIVOT 1 , 1 , 1"
+},
+{
+"name": "PRINT",
+"kind": "syntax",
+"parts": [
+"PRINT",
+"$expr$"
+],
+"target": "PRINT",
+"arity": 1,
+"fixture": "PRINT 1"
+},
+{
+"name": "READ",
+"kind": "syntax",
+"parts": [
+"READ",
+"$expr$"
+],
+"target": "READ",
+"arity": 1,
+"fixture": "READ 1"
+},
+{
+"name": "READ TEXT",
+"kind": "syntax",
+"parts": [
+"READ",
+"TEXT",
+"$expr$"
+],
+"target": "READ TEXT",
+"arity": 1,
+"fixture": "READ TEXT 1"
+},
+{
+"name": "RECALL",
+"kind": "syntax",
+"parts": [
+"RECALL",
+"$expr$"
+],
+"target": "RECALL",
+"arity": 1,
+"fixture": "RECALL 1"
+},
+{
+"name": "REMEMBER",
+"kind": "syntax",
+"parts": [
+"REMEMBER",
+"$expr$",
+",",
+"$expr$",
+",",
+"$expr$"
+],
+"target": "REMEMBER",
+"arity": 3,
+"fixture": "REMEMBER 1 , 1 , 1"
+},
+{
+"name": "REMEMBER USER FACT",
+"kind": "syntax",
+"parts": [
+"REMEMBER",
+"USER",
+"FACT",
+"$expr$"
+],
+"target": "REMEMBER USER FACT",
+"arity": 1,
+"fixture": "REMEMBER USER FACT 1"
+},
+{
+"name": "REPLACE",
+"kind": "function",
+"parts": [],
+"target": "REPLACE",
+"arity": 3,
+"fixture": "REPLACE(\"probe\", \"probe\", \"probe\")"
+},
+{
+"name": "RETURN",
+"kind": "syntax",
+"parts": [
+"RETURN",
+"$expr$"
+],
+"target": "RETURN",
+"arity": 1,
+"fixture": "RETURN 1"
+},
+{
+"name": "RUN BASH",
+"kind": "syntax",
+"parts": [
+"RUN",
+"BASH",
+"$expr$"
+],
+"target": "RUN BASH",
+"arity": 1,
+"fixture": "RUN BASH 1"
+},
+{
+"name": "RUN JAVASCRIPT",
+"kind": "syntax",
+"parts": [
+"RUN",
+"JAVASCRIPT",
+"$expr$"
+],
+"target": "RUN JAVASCRIPT",
+"arity": 1,
+"fixture": "RUN JAVASCRIPT 1"
+},
+{
+"name": "RUN PYTHON",
+"kind": "syntax",
+"parts": [
+"RUN",
+"PYTHON",
+"$expr$"
+],
+"target": "RUN PYTHON",
+"arity": 1,
+"fixture": "RUN PYTHON 1"
+},
+{
+"name": "SAVE",
+"kind": "syntax",
+"parts": [
+"SAVE",
+"$expr$",
+",",
+"$expr$"
+],
+"target": "SAVE",
+"arity": 2,
+"fixture": "SAVE 1 , 1"
+},
+{
+"name": "SAVE FROM UNSTRUCTURED",
+"kind": "alias",
+"parts": [],
+"target": "save_from_unstructured",
+"arity": 2,
+"fixture": "SAVE FROM UNSTRUCTURED \"probe\", \"probe\""
+},
+{
+"name": "SEARCH",
+"kind": "syntax",
+"parts": [
+"SEARCH",
+"$expr$",
+",",
+"$expr$"
+],
+"target": "SEARCH",
+"arity": 2,
+"fixture": "SEARCH 1 , 1"
+},
+{
+"name": "SEND MAIL",
+"kind": "syntax",
+"parts": [
+"SEND",
+"MAIL",
+"$expr$",
+",",
+"$expr$",
+",",
+"$expr$",
+",",
+"$expr$"
+],
+"target": "SEND MAIL",
+"arity": 4,
+"fixture": "SEND MAIL 1 , 1 , 1 , 1"
+},
+{
+"name": "SEND SMS",
+"kind": "alias",
+"parts": [],
+"target": "send_sms",
+"arity": 2,
+"fixture": "SEND SMS \"probe\", \"probe\""
+},
+{
+"name": "SEND TEMPLATE",
+"kind": "function",
+"parts": [],
+"target": "SEND_TEMPLATE",
+"arity": 3,
+"fixture": "SEND_TEMPLATE(\"probe\", \"probe\", \"probe\")"
+},
+{
+"name": "SEND TO",
+"kind": "syntax",
+"parts": [
+"SEND",
+"TO",
+"$expr$",
+",",
+"$expr$"
+],
+"target": "SEND TO",
+"arity": 2,
+"fixture": "SEND TO 1 , 1"
+},
+{
+"name": "SET",
+"kind": "syntax",
+"parts": [
+"SET",
+"$expr$",
+",",
+"$expr$",
+",",
+"$expr$"
+],
+"target": "SET",
+"arity": 3,
+"fixture": "SET 1 , 1 , 1"
+},
+{
+"name": "SET ANSWER MODE",
+"kind": "syntax",
+"parts": [
+"SET",
+"ANSWER",
+"MODE",
+"$expr$"
+],
+"target": "SET ANSWER MODE",
+"arity": 1,
+"fixture": "SET ANSWER MODE 1"
+},
+{
+"name": "SET BOT MEMORY",
+"kind": "syntax",
+"parts": [
+"SET",
+"BOT",
+"MEMORY",
+"$expr$",
+",",
+"$expr$"
+],
+"target": "SET BOT MEMORY",
+"arity": 2,
+"fixture": "SET BOT MEMORY 1 , 1"
+},
+{
+"name": "SET CONTEXT",
+"kind": "syntax",
+"parts": [
+"SET",
+"CONTEXT",
+"$expr$",
+"AS",
+"$expr$"
+],
+"target": "SET CONTEXT AS",
+"arity": 2,
+"fixture": "SET CONTEXT 1 AS 1"
+},
+{
+"name": "SET HEADER",
+"kind": "syntax",
+"parts": [
+"SET",
+"HEADER",
+"$expr$",
+",",
+"$expr$"
+],
+"target": "SET HEADER",
+"arity": 2,
+"fixture": "SET HEADER 1 , 1"
+},
+{
+"name": "SET USER",
+"kind": "syntax",
+"parts": [
+"SET",
+"USER",
+"$expr$"
+],
+"target": "SET USER",
+"arity": 1,
+"fixture": "SET USER 1"
+},
+{
+"name": "SET USER MEMORY",
+"kind": "syntax",
+"parts": [
+"SET",
+"USER",
+"MEMORY",
+"$expr$",
+",",
+"$expr$"
+],
+"target": "SET USER MEMORY",
+"arity": 2,
+"fixture": "SET USER MEMORY 1 , 1"
+},
+{
+"name": "SOAP",
+"kind": "syntax",
+"parts": [
+"SOAP",
+"$expr$",
+",",
+"$expr$",
+",",
+"$expr$"
+],
+"target": "SOAP",
+"arity": 3,
+"fixture": "SOAP 1 , 1 , 1"
+},
+{
+"name": "SPEECH TO TEXT",
+"kind": "syntax",
+"parts": [
+"SPEECH",
+"TO",
+"TEXT",
+"$expr$"
+],
+"target": "SPEECH TO TEXT",
+"arity": 1,
+"fixture": "SPEECH TO TEXT 1"
+},
+{
+"name": "SPLIT",
+"kind": "function",
+"parts": [],
+"target": "SPLIT",
+"arity": 2,
+"fixture": "SPLIT(\"probe\", \"probe\")"
+},
+{
+"name": "STEP",
+"kind": "syntax",
+"parts": [
+"STEP",
+"$int$",
+":",
+"BOT",
+"$string$",
+"$string$"
+],
+"target": "STEP BOT",
+"arity": 3,
+"fixture": "STEP 1 : BOT \"probe\" \"probe\""
+},
+{
+"name": "STR",
+"kind": "function",
+"parts": [],
+"target": "STR",
+"arity": 1,
+"fixture": "STR(\"probe\")"
+},
+{
+"name": "TALK",
+"kind": "syntax",
+"parts": [
+"TALK",
+"$expr$"
+],
+"target": "TALK",
+"arity": 1,
+"fixture": "TALK 1"
+},
+{
+"name": "THINK KB",
+"kind": "syntax",
+"parts": [
+"THINK",
+"KB",
+"$expr$"
+],
+"target": "THINK KB",
+"arity": 1,
+"fixture": "THINK KB 1"
+},
+{
+"name": "TODAY",
+"kind": "function",
+"parts": [],
+"target": "TODAY",
+"arity": 0,
+"fixture": "TODAY()"
+},
+{
+"name": "TRANSFER TO HUMAN",
+"kind": "function",
+"parts": [],
+"target": "transfer_to_human",
+"arity": 0,
+"fixture": "transfer_to_human()"
+},
+{
+"name": "TRIM",
+"kind": "function",
+"parts": [],
+"target": "TRIM",
+"arity": 1,
+"fixture": "TRIM(\"probe\")"
+},
+{
+"name": "UCASE",
+"kind": "function",
+"parts": [],
+"target": "UCASE",
+"arity": 1,
+"fixture": "UCASE(\"probe\")"
+},
+{
+"name": "UPDATE",
+"kind": "syntax",
+"parts": [
+"UPDATE",
+"$expr$",
+",",
+"$expr$",
+",",
+"$expr$"
+],
+"target": "UPDATE",
+"arity": 3,
+"fixture": "UPDATE 1 , 1 , 1"
+},
+{
+"name": "UPLOAD",
+"kind": "syntax",
+"parts": [
+"UPLOAD",
+"$expr$",
+",",
+"$expr$"
+],
+"target": "UPLOAD",
+"arity": 2,
+"fixture": "UPLOAD 1 , 1"
+},
+{
+"name": "UPPER",
+"kind": "function",
+"parts": [],
+"target": "UPPER",
+"arity": 1,
+"fixture": "UPPER(\"probe\")"
+},
+{
+"name": "USE ACCOUNT",
+"kind": "syntax",
+"parts": [
+"USE",
+"ACCOUNT",
+"$expr$"
+],
+"target": "USE ACCOUNT",
+"arity": 1,
+"fixture": "USE ACCOUNT 1"
+},
+{
+"name": "USE KB",
+"kind": "syntax",
+"parts": [
+"USE",
+"KB",
+"$expr$"
+],
+"target": "USE KB",
+"arity": 1,
+"fixture": "USE KB 1"
+},
+{
+"name": "USE MODEL",
+"kind": "syntax",
+"parts": [
+"USE",
+"MODEL",
+"$expr$"
+],
+"target": "USE MODEL",
+"arity": 1,
+"fixture": "USE MODEL 1"
+},
+{
+"name": "USE TOOL",
+"kind": "syntax",
+"parts": [
+"USE",
+"TOOL",
+"$expr$"
+],
+"target": "USE TOOL",
+"arity": 1,
+"fixture": "USE TOOL 1"
+},
+{
+"name": "USE WEBSITE",
+"kind": "syntax",
+"parts": [
+"USE",
+"WEBSITE",
+"$expr$"
+],
+"target": "USE WEBSITE",
+"arity": 1,
+"fixture": "USE WEBSITE 1"
+},
+{
+"name": "WAIT",
+"kind": "syntax",
+"parts": [
+"WAIT",
+"$expr$"
+],
+"target": "WAIT",
+"arity": 1,
+"fixture": "WAIT 1"
+},
+{
+"name": "WEATHER",
+"kind": "syntax",
+"parts": [
+"WEATHER",
+"$expr$"
+],
+"target": "WEATHER",
+"arity": 1,
+"fixture": "WEATHER 1"
+},
+{
+"name": "WEBHOOK",
+"kind": "syntax",
+"parts": [
+"WEBHOOK",
+"$expr$"
+],
+"target": "WEBHOOK",
+"arity": 1,
+"fixture": "WEBHOOK 1"
+},
+{
+"name": "WHILE",
+"kind": "syntax",
+"parts": [
+"WHILE",
+"$expr$",
+"$block$",
+"WEND"
+],
+"target": "WHILE WEND",
+"arity": 2,
+"fixture": "WHILE 1 let __binding_probe = 1; WEND"
+},
+{
+"name": "WRITE",
+"kind": "syntax",
+"parts": [
+"WRITE",
+"$expr$",
+",",
+"$expr$"
+],
+"target": "WRITE",
+"arity": 2,
+"fixture": "WRITE 1 , 1"
+}
+]

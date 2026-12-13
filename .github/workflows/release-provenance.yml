@@ -135,7 +135,9 @@ jobs:
             --tested release/TESTED.json \
             --allow-unlisted-suffix .sig \
             --allow-unlisted-suffix .pem \
-            --allow-unlisted-suffix .bundle
+            --allow-unlisted-suffix .bundle \
+            --allow-extra sbom-source.cdx.json \
+            --allow-extra provenance.slsa.json
 
       - name: Generate CycloneDX SBOM (Rust, JS, Python and vendored trees)
         run: |

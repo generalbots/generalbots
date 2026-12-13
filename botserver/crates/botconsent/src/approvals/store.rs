@@ -94,141 +94,13 @@ impl ApprovalStore {
         record.title = title.to_string();
         let mut records = self.write()?;
         records.insert(key(tenant, record.id), record.clone());
+        self.revisions
+            .capture(tenant, &record, content, Utc::now())?;
         Ok(record)
     }
 
     pub fn get(&self, tenant: &str, id: Uuid) -> Result<Option<ApprovalRecord>, String> {
         Ok(self.read()?.get(&key(tenant, id)).cloned())
-    }
-
-    fn review_read(
-        &self,
-    ) -> Result<std::sync::RwLockReadGuard<'_, HashMap<(String, Uuid, String), ReviewerState>>, String>
-    {
-        self.reviews
-            .read()
-            .map_err(|_| "approval review store lock poisoned".to_string())
-    }
-
-    fn review_write(
-        &self,
-    ) -> Result<std::sync::RwLockWriteGuard<'_, HashMap<(String, Uuid, String), ReviewerState>>, String>
-    {
-        self.reviews
-            .write()
-            .map_err(|_| "approval review store lock poisoned".to_string())
-    }
-
-    /// Read the caller's private review point. The record lookup is tenant
-    /// scoped; the returned note comes only from the `(tenant, case, actor)`
-    /// key, so a session refresh can restore it but another case cannot.
-    pub fn review(&self, tenant: &str, id: Uuid, actor: &str) -> Result<ReviewView, String> {
-        let record = self
-            .get(tenant, id)?
-            .ok_or_else(|| "approval not found".to_string())?;
-        let reviews = self.review_read()?;
-        let state = reviews
-            .get(&review_key(tenant, id, actor))
-            .cloned()
-            .unwrap_or_default();
-        Ok(state.view(&record, actor, Utc::now()))
-    }
-
-    /// Saves only the caller's private working note. `revision` and
-    /// `decision_count` are the values the UI had on screen; storing them
-    /// unchanged lets the next read show a real comparison instead of
-    /// pretending the note was written against the current case.
-    pub fn save_private_note(
-        &self,
-        tenant: &str,
-        id: Uuid,
-        actor: &str,
-        text: &str,
-        revision: &str,
-        decision_count: usize,
-    ) -> Result<ReviewView, String> {
-        if text.len() > 10_000 {
-            return Err("note_too_long".to_string());
-        }
-        let record = self
-            .get(tenant, id)?
-            .ok_or_else(|| "approval not found".to_string())?;
-        if record.status.is_immutable() {
-            return Err("published approval is immutable".to_string());
-        }
-        let now = Utc::now();
-        let mut reviews = self.review_write()?;
-        let state = reviews
-            .entry(review_key(tenant, id, actor))
-            .or_default();
-        state.save_note(&record, text, revision, decision_count, now);
-        Ok(state.view(&record, actor, now))
-    }
-
-    pub fn clear_private_note(
-        &self,
-        tenant: &str,
-        id: Uuid,
-        actor: &str,
-    ) -> Result<ReviewView, String> {
-        let record = self
-            .get(tenant, id)?
-            .ok_or_else(|| "approval not found".to_string())?;
-        let now = Utc::now();
-        let mut reviews = self.review_write()?;
-        let state = reviews
-            .entry(review_key(tenant, id, actor))
-            .or_default();
-        state.clear_note();
-        Ok(state.view(&record, actor, now))
-    }
-
-    /// Acknowledges exactly the revision and decision count the caller has
-    /// just seen. A stale body is refused so a peer decision cannot be missed.
-    pub fn acknowledge_review(
-        &self,
-        tenant: &str,
-        id: Uuid,
-        actor: &str,
-        revision: &str,
-        decision_count: usize,
-    ) -> Result<ReviewView, String> {
-        let record = self
-            .get(tenant, id)?
-            .ok_or_else(|| "approval not found".to_string())?;
-        if revision != record.version_hash || decision_count != record.decisions.len() {
-            return Err("stale_review".to_string());
-        }
-        let now = Utc::now();
-        let mut reviews = self.review_write()?;
-        let state = reviews
-            .entry(review_key(tenant, id, actor))
-            .or_default();
-        state.acknowledge(revision, decision_count, now);
-        Ok(state.view(&record, actor, now))
-    }
-
-    /// Refuses a consequential decision when this reviewer has private state
-    /// that is older than the current case. No state means a legacy caller and
-    /// is left to the engine's own version and assignment checks.
-    pub fn ensure_renewed_review(
-        &self,
-        tenant: &str,
-        id: Uuid,
-        actor: &str,
-    ) -> Result<(), String> {
-        let record = self
-            .get(tenant, id)?
-            .ok_or_else(|| "approval not found".to_string())?;
-        let reviews = self.review_read()?;
-        let state = reviews
-            .get(&review_key(tenant, id, actor))
-            .cloned()
-            .unwrap_or_default();
-        if state.must_renew(&record) {
-            return Err("review_required".to_string());
-        }
-        Ok(())
     }
 
     /// Lists only the caller's tenant. A global dump would leak every
@@ -391,7 +263,13 @@ impl ApprovalStore {
         if record.status.is_immutable() {
             return Err("published approval is immutable".to_string());
         }
+        // A routed document that changes keeps the revision it was approved
+        // against; only a draft adopts the edited bytes as its new baseline.
+        let was_draft = record.status == ApprovalStatus::Draft;
         engine::invalidate_if_changed(record, &hash);
+        if was_draft {
+            self.revisions.capture(tenant, record, content, Utc::now())?;
+        }
         record.updated_at = Utc::now();
         Ok(record.clone())
     }

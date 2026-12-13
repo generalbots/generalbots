@@ -30,7 +30,9 @@ pub async fn list_calendars_api(
                         "id": c.id,
                         "name": c.name,
                         "color": c.color,
-                        "visible": c.is_visible
+                        "visible": c.is_visible,
+                        // #3510 — the free-slot dialog labels shared calendars.
+                        "shared": c.is_shared
                     })
                 })
                 .collect();
@@ -270,4 +272,6 @@ pub fn configure_calendar_routes() -> Router<Arc<DbPool>> {
         .route("/api/calendar/events/:id/notify", post(notify_event))
         .route("/api/calendar/events/:id/attendees", get(list_attendees))
         .route("/api/calendar/conflicts", post(check_conflicts_api))
+        // #3510 — window free/busy search across the caller's calendars.
+        .route("/api/calendar/free-slots", post(find_free_slots_api))
 }

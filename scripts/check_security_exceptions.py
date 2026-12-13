@@ -38,9 +38,10 @@ from datetime import date
 from pathlib import Path
 
 import security_exceptions as rules
+import security_exception_registers as registers
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_PRIVATE = rules.PRIVATE_REGISTER
+DEFAULT_PRIVATE = registers.PRIVATE_REGISTER
 
 
 def _collect(
@@ -50,7 +51,7 @@ def _collect(
     max_review_age_days: int = 365,
     upcoming_days: int = 90,
 ):
-    return rules.collect(
+    return registers.collect(
         root,
         today,
         private_path=private,
@@ -88,7 +89,7 @@ def self_test() -> int:
                 "category=unmaintained",
                 f"reviewed={reviewed}" if reviewed else "",
                 f"expires={expires}" if expires else "",
-                "evidence=SECURITY.md#accepted-residual-risk",
+                "evidence=SECURITY.md",
                 "ticket=https://github.com/generalbots/generalbots/issues/2553",
                 f"decision={decision}" if decision else "",
             ]
@@ -121,7 +122,7 @@ def self_test() -> int:
                                 "scope": "advisory-drafter",
                                 "category": "false-positive",
                                 "reviewed": "2026-12-13",
-                                "expires": "2027-01-01",
+                                "expires": "2027-11-19",
                                 "evidence": "SECURITY.md#accepted-residual-risk",
                                 "ticket": "#3579",
                                 "approver": "security-owner",

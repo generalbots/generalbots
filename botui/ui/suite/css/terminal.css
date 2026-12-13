@@ -265,15 +265,14 @@
 .botcoder-term-tab {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 0 var(--id-space-2);
+  gap: 2px;
+  padding: 0 4px 0 0;
   min-height: 30px;
   border: 1px solid transparent;
   border-bottom: 2px solid transparent;
   border-radius: var(--id-radius-sm) var(--id-radius-sm) 0 0;
   color: var(--id-muted);
   font-size: var(--id-text-xs);
-  cursor: pointer;
   white-space: nowrap;
 }
 
@@ -283,7 +282,22 @@
   color: var(--id-ink);
   border-bottom-color: var(--id-accent);
 }
-.botcoder-term-tab:focus-visible { outline: none; box-shadow: var(--id-focus); }
+.botcoder-term-tab-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 var(--id-space-2);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--id-text-xs);
+  cursor: pointer;
+  border-radius: var(--id-radius-sm);
+}
+.botcoder-term-tab-select:focus-visible,
+.botcoder-term-tab-close:focus-visible { outline: none; box-shadow: var(--id-focus); }
 
 .botcoder-term-state-dot {
   width: 7px;
@@ -299,6 +313,11 @@
 .state-disconnected .botcoder-term-state-dot { background: var(--id-muted); }
 
 .botcoder-term-tab-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
   border: 0;
   background: transparent;
   color: var(--id-muted);

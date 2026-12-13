@@ -103,9 +103,19 @@ pub async fn ensure_invitable_room(
     if !allowed {
         return Err(error_response(&ConversationError::NotMember));
     }
-    room_store::ensure_room_conversation(&state.conn, room_id, &room.name, user.user_id)
-        .await
-        .map_err(|error| error_response(&error))?;
+    let owner = match Uuid::parse_str(room.created_by.trim()) {
+        Ok(id) if !id.is_nil() => id,
+        _ => user.user_id,
+    };
+    room_store::ensure_room_conversation(
+        &state.conn,
+        room_id,
+        &room.name,
+        owner,
+        Some(user.user_id),
+    )
+    .await
+    .map_err(|error| error_response(&error))?;
     member_for(state, user, room_id).await.map(|_| ())
 }
 

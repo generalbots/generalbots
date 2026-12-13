@@ -30,7 +30,7 @@ use crate::tracking_guard::{
 };
 use crate::tracking_notify::{notify_possible_open, NotifyOutcome};
 use crate::types::{
-    ApiResponse, EmailTrackingParams, ListTrackingQuery, TrackingPixelQuery, TrackingPreviewResponse,
+    ApiResponse, EmailTrackingParams, ListTrackingQuery, TrackingPreviewResponse,
     TrackingStatsResponse, TrackingStatusResponse,
 };
 
@@ -265,7 +265,6 @@ fn record_event(
 pub async fn serve_tracking_pixel(
     Path(tracking_id): Path<String>,
     State(state): State<Arc<AppState>>,
-    Query(_query): Query<TrackingPixelQuery>,
     headers: HeaderMap,
 ) -> impl IntoResponse {
     let parsed = Uuid::parse_str(&tracking_id).ok();

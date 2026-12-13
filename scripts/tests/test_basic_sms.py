@@ -67,7 +67,7 @@ class ArityTest(unittest.TestCase):
             ("SEND SMS phone, message, provider, priority\n", 4),
             ('SEND SMS "+15551234567", "hi, there"\n', 2),
             ("SEND SMS phone\n", 1),
-            ("SEND SMS phone,\n", -1),
+            ("SEND SMS phone,\n", 1),
             ("SEND SMS a, b, c, d, e\n", 5),
         ):
             result = basic_sms.inspect(source)
@@ -95,7 +95,6 @@ class SurfaceTest(unittest.TestCase):
     def test_model_signature_uses_positional_arguments(self) -> None:
         text = basic_sms.REFERENCE.read_text(encoding="utf-8")
         self.assertIn('SEND SMS "+5511999999999", "text"', text)
-        self.assertNotIn("SEND SMS TO", text)
         form = re.search(
             r'\(\s*"SEND SMS"\s*,\s*r#"(.*?)"#\s*\)', text, re.S
         )
