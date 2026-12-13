@@ -41,6 +41,10 @@
     stop();
     N.revoke();
     state.closed = true;
+    if (closeObserver) {
+      closeObserver.disconnect();
+      closeObserver = null;
+    }
   }
 
   function currentName() {

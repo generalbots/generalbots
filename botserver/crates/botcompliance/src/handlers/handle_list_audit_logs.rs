@@ -1,4 +1,5 @@
 use super::*;
+use std::collections::HashMap;
 
 /// Page-size ceiling: one request must never dump the whole trail (#2749).
 const MAX_AUDIT_LOG_LIMIT: i64 = 500;

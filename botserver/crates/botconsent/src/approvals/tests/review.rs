@@ -43,8 +43,8 @@ fn private_notes_are_scoped_to_one_case_and_one_actor() {
 
     let mine = store.review(TENANT_A, first, "alice").expect("alice review");
     assert_eq!(
-        mine private_note_text(),
-        Some("check clause 4".to_string())
+        mine.private_note.as_ref().map(|note| note.text.as_str()),
+        Some("check clause 4")
     );
 
     let peer = store.review(TENANT_A, first, "bob").expect("bob review");

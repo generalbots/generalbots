@@ -162,7 +162,7 @@ async fn create_connection(
         ));
     }
     // Tenant scope comes from the verified token, never from the request body.
-    let org = admin_org(&admin)?;
+    let (org, owner) = admin_scope(&admin)?;
     if body.credentials.as_object().is_none() {
         return Err((
             StatusCode::BAD_REQUEST,
@@ -171,7 +171,7 @@ async fn create_connection(
     }
 
     let connection_id = Uuid::new_v4();
-    let vault_ref = format!("secret/gbo/connectors/{org}/{connection_id}");
+    let vault_ref = vault_ref_for(org, owner, connection_id);
     registry::store_credentials(&vault_ref, &body.credentials)
         .await
         .map_err(|e| {
@@ -188,6 +188,7 @@ async fn create_connection(
         .values((
             id.eq(connection_id),
             org_id.eq(org),
+            user_id.eq(owner),
             kind.eq(body.kind.trim()),
             display_name.eq(body
                 .display_name
