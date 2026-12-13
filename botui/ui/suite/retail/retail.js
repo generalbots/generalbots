@@ -10,7 +10,7 @@ function metricFinite(value){ return window.GBRetailMetrics?window.GBRetailMetri
 function showFeedback(msg,type){ return kit.showFeedback('retail', msg, type); }
 async function apiCall(url,options){
     if(kit && typeof kit.apiCallDetailed==='function') return kit.apiCallDetailed('retail', url, options);
-    try{ var data=await kit.apiCall('retail', url, options); return {ok:true,status:200,data:data}; }
+    try{ var data=await kit.apiCall('retail', url, options); return {ok:data!==null,status:data!==null?200:0,data:data}; }
     catch(e){ return {ok:false,status:e.status||0,error:e.message,data:null}; }
 }
 
@@ -262,7 +262,7 @@ async function loadStock(){
         state.stock=Array.isArray(data)?data:(data.items||[]);state.stockLoaded=true;
         renderStock();updateStats();renderDashboard();
     }else{
-        state.stockLoaded=false;updateStats();renderDashboard();
+        state.stock=[];state.stockLoaded=false;renderStock();updateStats();renderDashboard();
     }
 }
 
@@ -272,12 +272,13 @@ async function loadPromos(){
         var data=result.data;
         state.promos=Array.isArray(data)?data:(data.items||[]);state.promosLoaded=true;
         renderPromos();updateStats();
-    }else{state.promosLoaded=false;updateStats();}
+    }else{state.promos=[];state.promosLoaded=false;renderPromos();updateStats();}
 }
 
 async function loadSuppliers(){
     var result=await apiCall('/api/retail/suppliers');
     if(result.ok){var data=result.data;state.suppliers=Array.isArray(data)?data:[];renderSuppliers()}
+    else{state.suppliers=[];renderSuppliers()}
 }
 
 async function loadTopProducts(){
@@ -286,7 +287,7 @@ async function loadTopProducts(){
         var data=result.data;
         state.topProducts=Array.isArray(data)?data:(data.items||[]);state.topProductsLoaded=true;
         renderDashboard();updateStats();
-    }else{state.topProductsLoaded=false;renderDashboard();updateStats();}
+    }else{state.topProducts=[];state.topProductsLoaded=false;renderDashboard();updateStats();}
 }
 
 function drillIntoStock(sku,branch){

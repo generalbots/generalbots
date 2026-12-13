@@ -161,7 +161,7 @@ test("banking summary separates an empty success from missing amounts", function
     B.state.transactions = [];
     B.renderSummary();
     assert(summary.innerHTML.indexOf("0,00") >= 0, "empty successful list is a real zero");
-    B.state.transactions = [{ id: "t1", amount: "10.00" }, { id: "t2" }];
+    B.state.transactions = [{ id: "t1", amount: "10.00" }, { id: "t2", amount: "" }];
     B.renderSummary();
     assert(summary.innerHTML.indexOf("—") >= 0, "a missing amount cannot be summed as zero");
 });

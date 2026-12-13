@@ -12,9 +12,16 @@
     }
 
     function selected() {
+        if (C.selectedList) return C.selectedList();
         return C.selectedElements ? Array.from(C.selectedElements).filter(function (el) {
             return C.elements.indexOf(el) !== -1;
         }) : [];
+    }
+
+    function editable() {
+        return selected().filter(function (el) {
+            return !(C.isElementLocked && C.isElementLocked(el));
+        });
     }
 
     function contextForChat() {
@@ -36,6 +43,7 @@
         if (!window.GBEntityChat || !window.GBEntityChat.mount) return;
         var config = {
             id: "canvas",
+            title: t("canvas-explain-group", "Explain this group"),
             entity: { type: "app", id: "canvas", name: "Canvas" },
             question: question || t("canvas-chat-group-q", "Explain this group and how it was assembled."),
             recheck: function () {
@@ -50,7 +58,7 @@
     }
 
     function updateChat() {
-        if (!C.chatHandle) return;
+        if (!C.chatHandle || !C.chatHandle.update) return;
         var list = selected();
         C.chatHandle.update({
             entity: { name: list.length ? (t("canvas-group", "Group") + " · " + list.length) : "Canvas" },
@@ -65,17 +73,22 @@
         var toolbar = document.getElementById("canvas-selection-toolbar");
         if (!toolbar) return;
         var count = selected().length;
+        var editableCount = editable().length;
         toolbar.hidden = count === 0;
         var label = document.getElementById("canvas-selection-count");
         if (label) label.textContent = count + " " + t("canvas-selected", "selected");
         toolbar.querySelectorAll("[data-group-action]").forEach(function (button) {
             var action = button.getAttribute("data-group-action");
-            button.disabled = (action === "group") ? count < 2 : count === 0;
+            var disabled = false;
+            if (action === "group") disabled = editableCount < 2;
+            else if (action === "chat") disabled = count === 0;
+            else disabled = editableCount === 0;
+            button.disabled = disabled;
         });
     };
 
     C.moveSelectedLayer = function moveSelectedLayer(direction) {
-        var list = selected();
+        var list = editable();
         if (!list.length) return;
         if (direction > 0) {
             for (var i = C.elements.length - 2; i >= 0; i--) {

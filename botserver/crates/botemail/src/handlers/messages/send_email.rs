@@ -264,10 +264,16 @@ pub async fn send_email(
             SinglePart::plain(body.to_string())
         }
     };
+    // The inline part is only useful when the body actually references its
+    // Content-ID. A composer-inserted signature (or a replaced one) may carry
+    // a different cid, so the image must not be attached blindly.
     let has_inline = request.is_html
         && signature
             .as_ref()
-            .map(|signature| !signature.jpeg.is_empty())
+            .map(|signature| {
+                !signature.jpeg.is_empty()
+                    && final_body.contains(&format!("cid:{}", signature.content_id))
+            })
             .unwrap_or(false);
     let email = if request.attachments.is_empty() && !has_inline {
         email_builder

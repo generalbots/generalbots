@@ -16,13 +16,18 @@ Object.assign(app, {
 
     renderSummary() {
         const txs = this.state.transactions;
-        const amounts = txs.map(t => Number(t.amount));
-        const platformAmounts = txs.map(t => Number(t.platform_amount));
-        const total = txs.length === 0 ? 0 : amounts.every(Number.isFinite)
+        const amountOf = value => {
+            if (value === null || value === undefined || value === '') return null;
+            const n = Number(value);
+            return Number.isFinite(n) ? n : null;
+        };
+        const amounts = txs.map(t => amountOf(t.amount));
+        const platformAmounts = txs.map(t => amountOf(t.platform_amount));
+        const total = txs.length === 0 ? 0 : amounts.every(value => value !== null)
             ? amounts.reduce((sum, value) => sum + value, 0) : null;
         const matched = txs.filter(t => t.matched).length;
         const unmatched = txs.length - matched;
-        const platformTotal = txs.length === 0 ? 0 : platformAmounts.every(Number.isFinite)
+        const platformTotal = txs.length === 0 ? 0 : platformAmounts.every(value => value !== null)
             ? platformAmounts.reduce((sum, value) => sum + value, 0) : null;
         const el = document.getElementById('tx-summary');
         if (!el) return;

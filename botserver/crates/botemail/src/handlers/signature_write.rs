@@ -318,9 +318,13 @@ pub async fn render_signature(
             .into_response();
     }
     let source = payload.source_svg.as_deref().unwrap_or_default();
-    let sanitised_source = match sanitize_svg(source) {
-        Ok(vector) => vector,
-        Err(error) => return design_error(&error).into_response(),
+    let sanitised_source = if source.trim().is_empty() {
+        None
+    } else {
+        match sanitize_svg(source) {
+            Ok(vector) => Some(vector),
+            Err(error) => return design_error(&error).into_response(),
+        }
     };
     let design = match sanitize_design(payload.design.as_ref().unwrap_or(&Value::Null)) {
         Ok(design) => design,
@@ -336,7 +340,11 @@ pub async fn render_signature(
         Err(error) => return design_error(&error).into_response(),
     };
     let html = crate::signature_design::design_html(&design, Some(&image.content_id));
-    let plain = crate::signature_design::design_text(&design, &sanitised_source.text);
+    let source_text = sanitised_source
+        .as_ref()
+        .map(|vector| vector.text.as_str())
+        .unwrap_or_default();
+    let plain = crate::signature_design::design_text(&design, source_text);
     let fallback_plain = if plain.is_empty() {
         strip_html_tags(&html)
     } else {
@@ -350,7 +358,7 @@ pub async fn render_signature(
         "width": image.width,
         "height": image.height,
         "jpeg_base64": STANDARD.encode(&image.jpeg),
-        "source_svg": sanitised_source.markup,
+        "source_svg": sanitised_source.map(|vector| vector.markup).unwrap_or_default(),
         "content_html": html,
         "content_plain": fallback_plain,
     }))

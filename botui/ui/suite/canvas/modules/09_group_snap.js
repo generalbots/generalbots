@@ -162,24 +162,6 @@
         }
     };
 
-    C.updateSelectionToolbar = function updateSelectionToolbar() {
-        var toolbar = document.getElementById("canvas-selection-toolbar");
-        if (!toolbar) return;
-        var list = selectedList();
-        var editable = editableList();
-        toolbar.hidden = list.length === 0;
-        var label = document.getElementById("canvas-selection-count");
-        if (label) label.textContent = list.length + " " + t("canvas-selected", "selected");
-        toolbar.querySelectorAll("[data-group-action]").forEach(function (button) {
-            var action = button.getAttribute("data-group-action");
-            var disabled = false;
-            if (action === "group") disabled = editable.length < 2;
-            else if (action === "chat") disabled = list.length === 0;
-            else disabled = editable.length === 0;
-            button.disabled = disabled;
-        });
-    };
-
     C.groupSelection = function groupSelection() {
         var list = editableList();
         if (list.length < 2) {
@@ -290,29 +272,6 @@
         C.renderLayers();
     };
 
-    C.moveSelectedLayer = function moveSelectedLayer(direction) {
-        var list = editableList();
-        if (!list.length) return;
-        if (direction > 0) {
-            for (var i = C.elements.length - 2; i >= 0; i -= 1) {
-                if (list.indexOf(C.elements[i]) !== -1 && list.indexOf(C.elements[i + 1]) === -1) {
-                    var item = C.elements.splice(i, 1)[0];
-                    C.elements.splice(i + 1, 0, item);
-                }
-            }
-        } else {
-            for (var j = 1; j < C.elements.length; j += 1) {
-                if (list.indexOf(C.elements[j]) !== -1 && list.indexOf(C.elements[j - 1]) === -1) {
-                    var moved = C.elements.splice(j, 1)[0];
-                    C.elements.splice(j - 1, 0, moved);
-                }
-            }
-        }
-        C.saveHistory();
-        C.redraw();
-        C.renderLayers();
-    };
-
     var baseUpdate = C.updateElementProperty;
     C.updateElementProperty = function updateElementProperty(prop, value) {
         var list = editableList();
@@ -357,89 +316,5 @@
         }
     };
 
-    function contextForChat() {
-        var list = selectedList();
-        if (!list.length) return t("canvas-context-none", "No element selected");
-        var groups = {};
-        list.forEach(function (el) {
-            if (el.group) groups[el.group] = true;
-        });
-        var groupIds = Object.keys(groups);
-        var types = list.map(function (el) { return el.type; });
-        return t("canvas-context-line", "Canvas {target} · revision {rev} · {count} element(s): {types}", {
-            target: groupIds.length
-                ? (t("canvas-group", "Group") + " " + groupIds[0])
-                : (list[0].type + " " + list[0].id),
-            rev: C.historyIndex,
-            count: list.length,
-            types: types.join(", ")
-        });
-    }
-
-    function chatConfig(question) {
-        var config = {
-            id: "canvas",
-            title: t("canvas-explain-group", "Explain this group"),
-            entity: { type: "app", id: "canvas", name: "Canvas" },
-            question: question || t("canvas-chat-group-q", "Explain this group and how it was assembled."),
-            recheck: function () {
-                if (!selectedList().length) {
-                    return {
-                        allowed: false,
-                        message: t("canvas-select-group", "Select a group or element first.")
-                    };
-                }
-                return { allowed: true };
-            }
-        };
-        Object.defineProperty(config, "context", { get: contextForChat });
-        return config;
-    }
-
-    function openChat(question) {
-        if (!window.GBEntityChat || !window.GBEntityChat.mount) return;
-        C.chatHandle = window.GBEntityChat.mount(chatConfig(question));
-    }
-
-    function updateChat() {
-        if (!C.chatHandle || !C.chatHandle.update) return;
-        var list = selectedList();
-        C.chatHandle.update({
-            entity: { name: list.length ? (t("canvas-group", "Group") + " · " + list.length) : "Canvas" },
-            context: "selection"
-        });
-    }
-
-    function init() {
-        if (!document.getElementById("canvas-app-root")) return;
-        if (C._selectionInit) return;
-        C._selectionInit = true;
-        C.openChat = openChat;
-        if (C.updateSelectionToolbar) C.updateSelectionToolbar();
-        if (C.renderLayers) C.renderLayers();
-        var toolbar = document.getElementById("canvas-selection-toolbar");
-        if (toolbar) {
-            toolbar.addEventListener("click", function (e) {
-                var button = e.target && e.target.closest ? e.target.closest("[data-group-action]") : null;
-                if (!button) return;
-                var action = button.getAttribute("data-group-action");
-                if (action === "group") C.groupSelection();
-                else if (action === "ungroup") C.ungroupSelection();
-                else if (action === "duplicate") C.duplicateSelection();
-                else if (action === "delete") C.deleteSelected();
-                else if (action === "front") C.bringToFront();
-                else if (action === "back") C.sendToBack();
-                else if (action === "lock") C.toggleLockSelected();
-                else if (action === "chat") {
-                    openChat(t("canvas-chat-group-q", "Explain this group and how it was assembled."));
-                }
-            });
-        }
-    }
-
-    C.selectionInit = init;
     C.duplicateSelected = C.duplicateSelection;
-    C.updateChat = updateChat;
-    if (document.readyState !== "loading") init();
-    document.addEventListener("htmx:afterSwap", init);
 })();

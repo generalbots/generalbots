@@ -162,6 +162,7 @@ function bootCanvas() {
         "canvas/modules/09b_snap.js",
         "canvas/modules/09c_layers.js",
         "canvas/modules/09_group_snap.js",
+        "canvas/modules/10_canvas_chat.js",
         "canvas/modules/02_canvas_render.js",
         "canvas/modules/00_draw_codec.js"
     ].forEach((file) => vm.runInContext(src(file), context, { filename: file }));

@@ -11,7 +11,7 @@
 
 (function () {
     var DIALOG_ID = "signature-editor-modal";
-    var state = { id: "", logo: "", preview: "desktop", dark: false };
+    var state = { id: "", logo: "", preview: "desktop", dark: false, accounts: [] };
 
     function mailT(key, fallback, params) {
         return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
@@ -221,6 +221,9 @@
             option.textContent = account.email || String(account.id || "");
             select.appendChild(option);
         });
+        Array.prototype.forEach.call(select.options, function (option) {
+            option.selected = state.accounts.indexOf(option.value) >= 0;
+        });
     }
     function populate(item) {
         var design = item && item.design ? item.design : {};
@@ -239,13 +242,8 @@
         var links = field("sig-links");
         if (links) links.replaceChildren();
         (design.links || []).forEach(function (link) { addLinkRow(link.label, link.href); });
-        var accounts = design.accounts || [];
-        var select = field("sig-accounts");
-        if (select) {
-            Array.prototype.forEach.call(select.options, function (option) {
-                option.selected = accounts.indexOf(option.value) >= 0;
-            });
-        }
+        state.accounts = (design.accounts || []).map(String);
+        fillAccounts(window.MailAccounts || []);
         state.logo = item && item.source_svg && vector().dataUrl ? vector().dataUrl(item.source_svg) : "";
         updatePreview();
     }
@@ -264,6 +262,7 @@
         state.preview = "desktop";
         state.dark = false;
         state.logo = "";
+        state.accounts = [];
         status("");
         if (field("sig-name")) field("sig-name").value = "";
         var links = field("sig-links");
