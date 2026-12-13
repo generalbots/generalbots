@@ -211,4 +211,8 @@
     });
 
     window.openWorkspacePage = openWorkspacePage;
+    window.closeWorkspaceModal = function () {
+        var modal = document.getElementById("workspace-modal");
+        if (modal) modal.innerHTML = "";
+    };
 })();
