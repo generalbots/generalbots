@@ -35,6 +35,9 @@ SKIP_DIRS = frozenset(
         "vendor", "wizard", "embedded",
         "minimal", "public", "themes",
         "shared", "dist", "node_modules",
+        # Test fixtures assert on markup/strings; they are never served as UI,
+        # so their literals are not translation debt.
+        "tests",
     }
 )
 
@@ -96,7 +99,7 @@ ALLOWLIST = frozenset(
 ALLOWED_PATTERNS = (
     re.compile(r"^v?\d+(?:[.\-/]\d+)*$"),          # versions, dates, plain numbers
     re.compile(r"^[\w.+-]+@[\w.-]+\.\w+$"),        # e-mail addresses
-    re.compile(r"^(?:https?://|www\.)\S+$"),       # URLs
+    re.compile(r"^(?:https?://|www\.)\S*$"),       # URLs, including a bare scheme prefix
     re.compile(r"^(?:ISO|IEC|RFC|IEEE)\s?\d+(?:[-:]\d+)*$"),
     re.compile(r"^(?:v?\d+(?:\.\d+)*\s?(?:MB|GB|TB|KB|ms|s|min|h|px|%)?)$"),
 )
@@ -150,10 +153,19 @@ JS_PATTERNS = (
         r"((?:\\.|(?!\1).){2,}?)\1"
     ),
     re.compile(
-        r"\b(?:alert|confirm|notify|toast|showToast|showError|showMessage)\(\s*([\"'`])"
+        r"\b(?:alert|confirm)\(\s*([\"'`])"
         r"((?:\\.|(?!\1).){2,}?)\1"
     ),
 )
+
+# `toast("key", "English fallback", "info")` passes a catalogue key as the
+# first argument; the second one is what a translator owns. The first argument
+# is skipped when it is a kebab-case key and another argument follows.
+TOAST_RE = re.compile(
+    r"\b(?:notify|toast|showToast|showError|showMessage)\(\s*([\"'`])"
+    r"((?:\\.|(?!\1).){2,}?)\1"
+)
+KEY_LITERAL_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)+$")
 
 CODE_LEAK_RE = re.compile(r"[{}%$\\<>]|=>|\bvar\b|\bfunction\b|\breturn\b|\bnull\b")
 
@@ -303,12 +315,19 @@ def scan_html(text: str, path: str = "") -> list:
 
 
 TAG_STRIP_RE = re.compile(r"<[^>]*>")
+# An element that already carries a `data-i18n*` attribute owns its text, so a
+# label inside an `innerHTML` string is not a hardcoded literal either.
+I18N_ELEMENT_RE = re.compile(
+    r"<([a-zA-Z][\w:-]*)\b[^>]*\bdata-i18n(?:-[a-z-]+)?\s*=[^>]*>.*?</\1\s*>",
+    re.S | re.I,
+)
 
 
 def _html_string_text(value: str) -> list:
     """Text nodes hidden inside an HTML string a JS file assigns to innerHTML."""
     if "<" not in value:
         return []
+    value = I18N_ELEMENT_RE.sub("", value)
     found = []
     for segment in TAG_STRIP_RE.split(value):
         candidate = normalize(segment)
@@ -332,6 +351,19 @@ def scan_js(text: str, path: str = "") -> list:
             # English text node inside it is not.
             for hidden in _html_string_text(literal):
                 literals.append(Literal(path, line, hidden, "js"))
+    for match in TOAST_RE.finditer(text):
+        literal = normalize(match.group(2))
+        if "${" in literal:
+            continue
+        tail = text[match.end():match.end() + 8].lstrip()
+        if KEY_LITERAL_RE.match(literal) and tail.startswith(","):
+            continue
+        line = _line_of(text, match.start())
+        if looks_english(literal):
+            literals.append(Literal(path, line, literal, "js"))
+            continue
+        for hidden in _html_string_text(literal):
+            literals.append(Literal(path, line, hidden, "js"))
     return literals
 
 
