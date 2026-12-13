@@ -53,6 +53,7 @@ window.GBApprovals = (function () {
     "approvals-status-routed": "Routing with {count} steps started.",
     "approvals-status-decision-ok": "Decision recorded and signed.",
     "approvals-status-decision-error": "Decision failed: {error}",
+    "approvals-status-denied": "Not authorized: {error}. The approval is still pending — nothing was changed.",
     "approvals-msg-signed": "Signature recorded.",
     "approvals-msg-published": "Published: {entry}",
     "approvals-msg-invalidated": "Content changed — approval invalidated.",

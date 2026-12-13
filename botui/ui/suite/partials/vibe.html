@@ -176,4 +176,183 @@
 <script src="/suite/vibe/vibe-shell/99_shell_init.js?v=4"></script>
 <script src="/suite/js/vendor/xterm/xterm.js"></script>
 <script src="/suite/js/vendor/xterm/addon-fit.js"></script>
+
+<!-- #3363 — on a 390px viewport the VB toolbar grid is wider than the window,
+     so New Project and the tool tabs sat outside the frame with no way to
+     scroll them. This compact bar exposes the same commands: New Project
+     directly and every tool tab through an overflow menu that mirrors the
+     live toolbar (labels, disabled state and action included). -->
+<div class="vibe-mobile-bar" id="vibeMobileBar" role="toolbar"
+     aria-label="Project actions" data-i18n-aria-label="vibe-mobile-actions">
+  <button type="button" class="vibe-mobile-btn vibe-mobile-btn-primary" id="vibeMobileNew"
+          data-i18n="deploy-new-project">New Project</button>
+  <button type="button" class="vibe-mobile-btn" id="vibeMobileTools"
+          aria-expanded="false" aria-controls="vibeMobileMenu"
+          data-i18n="nav-tools">Tools</button>
+  <div class="vibe-mobile-menu" id="vibeMobileMenu" role="menu" hidden></div>
+</div>
+<style>
+  .vibe-mobile-bar { display: none; }
+  @media (max-width: 600px) {
+    #vibeShellToolbar { overflow-x: auto; overflow-y: hidden; }
+    .vibe-mobile-bar {
+      display: flex;
+      gap: 8px;
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      bottom: 8px;
+      z-index: var(--z-sticky);
+      padding: 6px;
+      border: 1px solid var(--border, var(--id-line));
+      border-radius: var(--id-radius-control, 10px);
+      background: var(--surface, var(--id-surface-solid));
+      box-shadow: 0 6px 18px color-mix(in srgb, var(--id-ink) 22%, transparent);
+    }
+    .vibe-mobile-btn {
+      flex: 1 1 auto;
+      min-height: 44px;
+      padding: 0 12px;
+      border: 1px solid var(--border, var(--id-line));
+      border-radius: var(--id-radius-sm, 8px);
+      background: transparent;
+      color: var(--text, var(--id-ink));
+      font: inherit;
+      font-size: var(--id-text-sm, 14px);
+      cursor: pointer;
+    }
+    .vibe-mobile-btn-primary {
+      background: var(--id-accent);
+      border-color: var(--id-accent);
+      color: var(--id-on-accent);
+      font-weight: 600;
+    }
+    .vibe-mobile-menu {
+      position: absolute;
+      left: 6px;
+      right: 6px;
+      bottom: calc(100% + 6px);
+      max-height: 60vh;
+      overflow-y: auto;
+      padding: 6px;
+      border: 1px solid var(--border, var(--id-line));
+      border-radius: var(--id-radius-control, 10px);
+      background: var(--surface, var(--id-surface-solid));
+      box-shadow: 0 8px 24px color-mix(in srgb, var(--id-ink) 30%, transparent);
+    }
+    .vibe-mobile-menu[hidden] { display: none; }
+    .vibe-mobile-menu button {
+      display: block;
+      width: 100%;
+      min-height: 44px;
+      text-align: left;
+      padding: 8px 12px;
+      border: 0;
+      border-radius: var(--id-radius-sm, 8px);
+      background: transparent;
+      color: var(--text, var(--id-ink));
+      font: inherit;
+      cursor: pointer;
+    }
+    .vibe-mobile-menu button:hover,
+    .vibe-mobile-menu button:focus-visible { background: var(--hover, var(--id-fill)); }
+    .vibe-mobile-menu button[disabled] { opacity: 0.5; cursor: not-allowed; }
+  }
+</style>
+<script>
+(function () {
+  "use strict";
+  var bar = document.getElementById("vibeMobileBar");
+  var toolsBtn = document.getElementById("vibeMobileTools");
+  var menu = document.getElementById("vibeMobileMenu");
+  var newBtn = document.getElementById("vibeMobileNew");
+  if (!bar || !toolsBtn || !menu || !newBtn) return;
+
+  function label(button) {
+    var span = button.querySelector(".vibe-shell-tb-label");
+    return (span ? span.textContent : button.textContent || "").trim();
+  }
+
+  function toolbarButtons() {
+    var toolbar = document.getElementById("vibeShellToolbar");
+    if (!toolbar) return [];
+    return Array.prototype.slice.call(toolbar.querySelectorAll(".vibe-shell-tb-btn"));
+  }
+
+  function findButton(match) {
+    var buttons = toolbarButtons();
+    for (var i = 0; i < buttons.length; i++) {
+      if (label(buttons[i]).toLowerCase() === match) return buttons[i];
+    }
+    return null;
+  }
+
+  function closeMenu() {
+    menu.hidden = true;
+    toolsBtn.setAttribute("aria-expanded", "false");
+  }
+
+  function openMenu() {
+    menu.textContent = "";
+    var source = toolbarButtons();
+    if (!source.length) {
+      var empty = document.createElement("button");
+      empty.type = "button";
+      empty.disabled = true;
+      empty.textContent = window.gbT ? window.gbT("vibe-mobile-tools-loading", "Waiting for the toolbar…") : "Waiting for the toolbar…";
+      menu.appendChild(empty);
+    }
+    source.forEach(function (original) {
+      var text = label(original);
+      if (!text) return;
+      var item = document.createElement("button");
+      item.type = "button";
+      item.setAttribute("role", "menuitem");
+      item.textContent = text;
+      item.disabled = original.disabled;
+      item.addEventListener("click", function () {
+        original.click();
+        closeMenu();
+      });
+      menu.appendChild(item);
+    });
+    menu.hidden = false;
+    toolsBtn.setAttribute("aria-expanded", "true");
+    var first = menu.querySelector("button:not([disabled])");
+    if (first) first.focus();
+  }
+
+  toolsBtn.addEventListener("click", function () {
+    if (menu.hidden) openMenu();
+    else closeMenu();
+  });
+
+  newBtn.addEventListener("click", function () {
+    var original = findButton("new project");
+    if (original) {
+      original.click();
+      return;
+    }
+    if (window.VibeNewProject && typeof window.VibeNewProject.open === "function") {
+      window.VibeNewProject.open();
+    } else if (window.VibeWindows && typeof window.VibeWindows.openNewProject === "function") {
+      window.VibeWindows.openNewProject();
+    }
+  });
+
+  document.addEventListener("keydown", function (event) {
+    if (menu.hidden) return;
+    if (event.key === "Escape" || event.key === "Esc") {
+      closeMenu();
+      toolsBtn.focus();
+    }
+  });
+
+  document.addEventListener("click", function (event) {
+    if (menu.hidden) return;
+    if (bar.contains(event.target)) return;
+    closeMenu();
+  });
+})();
+</script>
 </div>

@@ -343,3 +343,7 @@ error-goals-automation-kr-unavailable = Das Key Result konnte gerade nicht geles
 error-goals-automation-invalid = Die Automatisierung kann aus diesem Ziel und Key Result nicht erstellt werden.
 error-goals-automation-objective-not-found = Das Ziel wurde nicht gefunden.
 error-goals-automation-forbidden = Nur der Verantwortliche dieses Key Results oder ein Administrator darf es automatisieren.
+
+# #3370/#3371 share notifications
+error-collab-unknown-recipient = In diesem Arbeitsbereich gibt es kein Konto mit dieser Adresse.
+error-collab-recipient-outside-workspace = Dieses Konto gehört zu einem anderen Arbeitsbereich.

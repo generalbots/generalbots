@@ -8,9 +8,9 @@
 <script src="/suite/js/vendor/htmx-json-enc.js"></script>
 
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/tickets/tickets-list.css?v=1" />
-<link rel="stylesheet" href="/suite/tickets/tickets-conversation.css?v=1" />
-<link rel="stylesheet" href="/suite/tickets/tickets-responsive.css?v=1" />
+<link rel="stylesheet" href="/suite/tickets/tickets-list.css?v=2" />
+<link rel="stylesheet" href="/suite/tickets/tickets-conversation.css?v=2" />
+<link rel="stylesheet" href="/suite/tickets/tickets-responsive.css?v=2" />
 
 <div class="gb-app tickets-container" data-gb-app="tickets">
     <!-- Header -->
@@ -354,7 +354,7 @@
 </div>
 
 <!-- Modal loaded via HTMX -->
-<div hx-get="/suite/tickets/partials/new-ticket-modal.html" hx-trigger="load" hx-swap="none" id="tickets-modal-container"></div>
+<div hx-get="/suite/tickets/partials/new-ticket-modal.html" hx-trigger="load" hx-swap="none" id="tickets-modal-container" data-gb-app="tickets"></div>
 
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="status-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>

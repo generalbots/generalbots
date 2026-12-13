@@ -1565,3 +1565,5 @@ brazil-validator-kind = 種類
 brazil-validator-value = 値
 brazil-validator-nfe-key = NFe キー
 brazil-service-unavailable = 税務サービスが応答しませんでした。何も送信されていません。
+canvas-boot-error = キャンバスを起動できませんでした。
+canvas-retry = 再試行

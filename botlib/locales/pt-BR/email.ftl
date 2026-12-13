@@ -279,3 +279,8 @@ mail-queue-duration-seconds = { $count } s
 mail-queue-duration-minutes = { $count } min
 mail-queue-duration-hours = { $count } h
 mail-queue-duration-days = { $count } d
+
+# #3370/#3371 share notifications
+email-share-invite-subject = { $sender } compartilhou um item com você
+email-share-invite-body = { $sender } concedeu a você acesso de { $role } a um item compartilhado no General Bots.
+email-share-invite-open = Abrir no General Bots

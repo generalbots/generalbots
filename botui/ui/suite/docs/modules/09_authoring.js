@@ -201,15 +201,20 @@
     var a = article();
     if (!a) return;
     a.focus();
-    var url = (window.GBModal||{prompt:prompt}).prompt("Endereço do link (URL):", "https://");
-    if (!url || url === "https://") return;
-    var selection = window.getSelection ? String(window.getSelection()) : "";
-    if (selection.trim()) {
-      gbFormat("createLink", url);
-    } else {
-      gbFormat("insertHTML", '<a href="' + esc(url) + '">' + esc(url) + "</a>");
-    }
-    save();
+    var question = window.gbT ? window.gbT("docs-link-url-prompt", "Link address (URL):") : "Link address (URL):";
+    var asked = (window.GBModal && typeof window.GBModal.prompt === "function")
+      ? window.GBModal.prompt(question, "https://")
+      : Promise.resolve(window.prompt(question, "https://"));
+    asked.then(function (url) {
+      if (!url || url === "https://") return;
+      var selection = window.getSelection ? String(window.getSelection()) : "";
+      if (selection.trim()) {
+        gbFormat("createLink", url);
+      } else {
+        gbFormat("insertHTML", '<a href="' + esc(url) + '">' + esc(url) + "</a>");
+      }
+      save();
+    });
   }
 
   window.DocsAuthoringCore = { ensureCss: ensureCss, insertNodeAtCaret: insertNodeAtCaret, insertTable: insertTable, openTableModal: openTableModal, insertImage: insertImage, openImageModal: openImageModal, insertLink: insertLink };

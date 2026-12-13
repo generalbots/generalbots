@@ -1568,3 +1568,5 @@ brazil-validator-kind = Тип
 brazil-validator-value = Значение
 brazil-validator-nfe-key = Ключ NFe
 brazil-service-unavailable = Налоговая служба не ответила. Ничего не отправлено.
+canvas-boot-error = Не удалось запустить холст.
+canvas-retry = Повторить

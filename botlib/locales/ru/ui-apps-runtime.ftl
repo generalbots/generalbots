@@ -955,3 +955,27 @@ dashboards-state-unavailable = Дашборды сейчас недоступн�
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 templates-channel-bot = Бот
 templates-new = Новый шаблон
+
+# #3444 — actionable candidate review queue
+hr-candidate-queue-title = Выберите очередь
+hr-review-keyboard-hint = Откройте панель проверки записи, чтобы продвинуть её на вакансию, приостановить, отклонить или пометить как не относящуюся. Причина обязательна, решение фиксирует проверяющего и время.
+hr-review-disposition = Решение
+hr-review-state-advance = Продвинут
+hr-review-state-hold = На удержании
+hr-review-state-reject = Отклонён
+hr-review-state-unrelated = Не относится
+hr-review-state-none = Требует проверки
+hr-review-state-application = Заявка
+hr-review-open = Проверить решение
+hr-review-change = Изменить решение
+hr-review-vacancy = Вакансия
+hr-review-reason = Причина
+hr-review-reason-placeholder = Почему принято такое решение?
+hr-review-save = Сохранить проверку
+hr-review-none-vacancy = Без вакансии
+hr-review-unknown-actor = Неизвестный проверяющий
+hr-review-restricted = Состояния проверки недоступны (требуется доступ HR).
+hr-review-reason-required = Укажите причину перед сохранением.
+hr-review-vacancy-required = Выберите вакансию, чтобы продвинуть кандидата.
+hr-review-saved = Проверка сохранена.
+hr-review-failed = Не удалось сохранить проверку.

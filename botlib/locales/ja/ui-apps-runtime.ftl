@@ -735,3 +735,27 @@ dashboards-state-unavailable = 現在ダッシュボードを利用できませ�
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 templates-channel-bot = ボット
 templates-new = 新しいテンプレート
+
+# #3444 — actionable candidate review queue
+hr-candidate-queue-title = キューを選択
+hr-review-keyboard-hint = レコードのレビューパネルを開き、求人への進行、保留、却下、無関係としてのマークを行います。理由は必須で、決定にはレビュー担当者と時刻が記録されます。
+hr-review-disposition = 判断
+hr-review-state-advance = 進行
+hr-review-state-hold = 保留
+hr-review-state-reject = 却下
+hr-review-state-unrelated = 無関係
+hr-review-state-none = レビュー待ち
+hr-review-state-application = 応募
+hr-review-open = 判断をレビュー
+hr-review-change = 判断を変更
+hr-review-vacancy = 求人
+hr-review-reason = 理由
+hr-review-reason-placeholder = この判断の理由は？
+hr-review-save = レビューを保存
+hr-review-none-vacancy = 求人なし
+hr-review-unknown-actor = 不明なレビュー担当者
+hr-review-restricted = レビュー状態は利用できません（HR アクセスが必要）。
+hr-review-reason-required = 保存する前に理由を入力してください。
+hr-review-vacancy-required = この候補者を進める求人を選択してください。
+hr-review-saved = レビューを保存しました。
+hr-review-failed = レビューを保存できませんでした。

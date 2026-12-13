@@ -116,6 +116,8 @@
             var active = tab.getAttribute("data-tab") === target;
             tab.classList.toggle("active", active);
             tab.setAttribute("aria-selected", active ? "true" : "false");
+            // #3363 — roving tabindex keeps the tablist keyboard-reachable.
+            tab.tabIndex = active ? 0 : -1;
         });
         ["product", "operations", "documents"].forEach(function (id) {
             var element = document.getElementById("analytics-" + id + "-pane");

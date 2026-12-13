@@ -127,3 +127,7 @@ notification-filter-messages = Сообщения
 notification-filter-system = Система
 
 notification-digest-subject = Еженедельный сборник "General Bots"
+
+# #3370/#3371 share notifications
+notification-title-shared = Общий доступ с вами
+notification-share-body = { $sharer } поделился с вами элементом (доступ: { $role })

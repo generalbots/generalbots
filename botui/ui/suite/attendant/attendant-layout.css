@@ -219,6 +219,106 @@
                 background: var(--error, var(--id-danger));
             }
 
+/* #3363 — compact layouts. The three-column grid (320px 1fr 380px) does not
+   fit a 390px viewport: the chat column was pushed out of frame and the queue
+   could not be reached. The queue becomes a drawer with a persistent toggle,
+   and the empty conversation panel exposes its own picker button. */
+.attendant-queue-toggle {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    background: var(--surface, var(--id-surface-solid));
+    color: var(--text, var(--id-ink));
+    font: inherit;
+    font-size: var(--id-text-sm);
+    cursor: pointer;
+}
+
+.attendant-queue-toggle svg {
+    width: 18px;
+    height: 18px;
+}
+
+.attendant-queue-backdrop {
+    display: none;
+    position: absolute;
+    inset: 0;
+    z-index: var(--z-sticky);
+    background: color-mix(in srgb, var(--id-ink) 45%, transparent);
+}
+
+.attendant-open-queue {
+    display: none;
+    margin-top: 12px;
+    min-height: 44px;
+}
+
+@media (max-width: 1024px) {
+    .attendant-layout {
+        grid-template-columns: 280px 1fr;
+    }
+
+    .insights-sidebar {
+        display: none;
+    }
+}
+
+@media (max-width: 768px) {
+    .attendant-layout {
+        position: relative;
+        grid-template-columns: 1fr;
+        overflow: hidden;
+    }
+
+    .attendant-layout .chat-area,
+    .attendant-layout .no-conversation {
+        min-width: 0;
+    }
+
+    .queue-sidebar {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        width: min(88%, 340px);
+        z-index: var(--z-header);
+        background: var(--surface, var(--id-surface-solid));
+        transform: translateX(-100%);
+        visibility: hidden;
+        transition: transform 0.25s ease, visibility 0.25s ease;
+        box-shadow: 8px 0 24px color-mix(in srgb, var(--id-ink) 22%, transparent);
+    }
+
+    .attendant-layout.attendant-queue-open .queue-sidebar {
+        transform: translateX(0);
+        visibility: visible;
+    }
+
+    .attendant-layout.attendant-queue-open .attendant-queue-backdrop {
+        display: block;
+    }
+
+    .attendant-queue-toggle {
+        display: inline-flex;
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        z-index: var(--z-sticky);
+    }
+
+    .attendant-open-queue {
+        display: inline-flex;
+    }
+
+    .no-conversation {
+        padding-top: 64px !important;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

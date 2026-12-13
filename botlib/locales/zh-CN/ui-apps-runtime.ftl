@@ -735,3 +735,27 @@ dashboards-state-unavailable = 仪表板当前不可用。
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 templates-channel-bot = 机器人
 templates-new = 新建模板
+
+# #3444 — actionable candidate review queue
+hr-candidate-queue-title = 选择队列
+hr-review-keyboard-hint = 打开记录的审核面板，将其推进到职位、暂缓、拒绝或标记为无关。必须填写原因，决定会记录审核人和时间。
+hr-review-disposition = 决定
+hr-review-state-advance = 已推进
+hr-review-state-hold = 暂缓
+hr-review-state-reject = 已拒绝
+hr-review-state-unrelated = 无关
+hr-review-state-none = 待审核
+hr-review-state-application = 申请
+hr-review-open = 审核决定
+hr-review-change = 更改决定
+hr-review-vacancy = 职位
+hr-review-reason = 原因
+hr-review-reason-placeholder = 为何做出此决定？
+hr-review-save = 保存审核
+hr-review-none-vacancy = 无职位
+hr-review-unknown-actor = 未知审核人
+hr-review-restricted = 审核状态不可用（需要 HR 访问权限）。
+hr-review-reason-required = 保存前请填写原因。
+hr-review-vacancy-required = 请选择职位以推进此候选人。
+hr-review-saved = 审核已保存。
+hr-review-failed = 无法保存审核。

@@ -404,3 +404,7 @@ error-goals-automation-kr-unavailable = Не удалось прочитать �
 error-goals-automation-invalid = Автоматизацию нельзя создать из этой цели и ключевого результата.
 error-goals-automation-objective-not-found = Цель не найдена.
 error-goals-automation-forbidden = Автоматизировать этот ключевой результат может только его владелец или администратор.
+
+# #3370/#3371 share notifications
+error-collab-unknown-recipient = В этом рабочем пространстве нет аккаунта с таким адресом.
+error-collab-recipient-outside-workspace = Этот аккаунт принадлежит другому рабочему пространству.

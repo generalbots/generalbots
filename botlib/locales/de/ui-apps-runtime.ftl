@@ -735,3 +735,27 @@ dashboards-state-unavailable = Dashboards sind derzeit nicht verfügbar.
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 templates-channel-bot = Bot
 templates-new = Neue Vorlage
+
+# #3444 — actionable candidate review queue
+hr-candidate-queue-title = Warteschlange wählen
+hr-review-keyboard-hint = Öffnen Sie das Prüfpanel eines Datensatzes, um ihn auf eine Stelle vorzurücken, zurückzuhalten, abzulehnen oder als nicht zugehörig zu markieren. Ein Grund ist erforderlich; die Entscheidung speichert Prüfer und Zeitpunkt.
+hr-review-disposition = Entscheidung
+hr-review-state-advance = Vorgerückt
+hr-review-state-hold = Zurückgehalten
+hr-review-state-reject = Abgelehnt
+hr-review-state-unrelated = Nicht zugehörig
+hr-review-state-none = Prüfung nötig
+hr-review-state-application = Bewerbung
+hr-review-open = Entscheidung prüfen
+hr-review-change = Entscheidung ändern
+hr-review-vacancy = Stelle
+hr-review-reason = Grund
+hr-review-reason-placeholder = Warum diese Entscheidung?
+hr-review-save = Prüfung speichern
+hr-review-none-vacancy = Keine Stelle
+hr-review-unknown-actor = Unbekannter Prüfer
+hr-review-restricted = Prüfstatus sind nicht verfügbar (HR-Zugriff erforderlich).
+hr-review-reason-required = Fügen Sie vor dem Speichern einen Grund hinzu.
+hr-review-vacancy-required = Wählen Sie eine Stelle, um diesen Kandidaten vorzurücken.
+hr-review-saved = Prüfung gespeichert.
+hr-review-failed = Prüfung konnte nicht gespeichert werden.

@@ -11,37 +11,37 @@ var DESKTOP = "desktop.html";
 var CHAT = "partials/chat.html";
 var PROJECTOR = "chat/projector.html";
 
-test("[BASELINE-OBSERVE] 220 shipped suite HTML files scanned, tests/ excluded", function () {
+test("[BASELINE-OBSERVE] 224 shipped suite HTML files scanned, tests/ excluded", function () {
   var a = all();
-  equal(a.files.length, 220, "HTML file count");
+  equal(a.files.length, 224, "HTML file count");
   assert(a.files.every(function (rel) { return rel.indexOf("tests/") !== 0 && rel.indexOf("tests/") < 0; }),
     "tests/ leaked into the scan set");
 });
 
-test("[BASELINE-OBSERVE] desktop.html: 106 script tags, 105 src, 105 blocking, 1 inline, 0 defer/async", function () {
+test("[BASELINE-OBSERVE] desktop.html: 114 script tags, 112 src, 112 blocking, 2 inline, 0 defer/async", function () {
   var d = measure(DESKTOP);
-  equal(d.scripts, 106, "scripts");
-  equal(d.scriptSrc, 105, "scriptSrc");
-  equal(d.blockingScriptSrc, 105, "blockingScriptSrc");
-  equal(d.inlineScript, 1, "inlineScript");
+  equal(d.scripts, 114, "scripts");
+  equal(d.scriptSrc, 112, "scriptSrc");
+  equal(d.blockingScriptSrc, 112, "blockingScriptSrc");
+  equal(d.inlineScript, 2, "inlineScript");
   equal(d.deferAsync, 0, "deferAsync");
 });
 
-test("[BASELINE-OBSERVE] desktop.html: 43 stylesheet links", function () {
-  equal(measure(DESKTOP).stylesheet, 43, "stylesheet");
+test("[BASELINE-OBSERVE] desktop.html: 45 stylesheet links", function () {
+  equal(measure(DESKTOP).stylesheet, 45, "stylesheet");
 });
 
-test("[BASELINE-OBSERVE] partials/chat.html: 68 script tags, 67 src, 52 blocking, 1 inline, 15 defer/async", function () {
+test("[BASELINE-OBSERVE] partials/chat.html: 70 script tags, 68 src, 42 blocking, 2 inline, 26 defer/async", function () {
   var c = measure(CHAT);
-  equal(c.scripts, 68, "scripts");
-  equal(c.scriptSrc, 67, "scriptSrc");
-  equal(c.blockingScriptSrc, 52, "blockingScriptSrc");
-  equal(c.inlineScript, 1, "inlineScript");
-  equal(c.deferAsync, 15, "deferAsync");
+  equal(c.scripts, 70, "scripts");
+  equal(c.scriptSrc, 68, "scriptSrc");
+  equal(c.blockingScriptSrc, 42, "blockingScriptSrc");
+  equal(c.inlineScript, 2, "inlineScript");
+  equal(c.deferAsync, 26, "deferAsync");
 });
 
-test("[BASELINE-OBSERVE] partials/chat.html: 25 stylesheet links", function () {
-  equal(measure(CHAT).stylesheet, 25, "stylesheet");
+test("[BASELINE-OBSERVE] partials/chat.html: 27 stylesheet links", function () {
+  equal(measure(CHAT).stylesheet, 27, "stylesheet");
 });
 
 test("[BASELINE-OBSERVE] chat/projector.html: 2 script tags, 2 blocking, 3 stylesheets", function () {
@@ -54,14 +54,14 @@ test("[BASELINE-OBSERVE] chat/projector.html: 2 script tags, 2 blocking, 3 style
   equal(p.stylesheet, 3, "stylesheet");
 });
 
-test("[BASELINE-OBSERVE] suite totals: 1260 scripts, 1207 src, 1192 blocking, 53 inline, 534 stylesheets, 15 defer/async", function () {
+test("[BASELINE-OBSERVE] suite totals: 1477 scripts, 1419 src, 1393 blocking, 58 inline, 581 stylesheets, 26 defer/async", function () {
   var t = all().total;
-  equal(t.scripts, 1260, "scripts");
-  equal(t.scriptSrc, 1207, "scriptSrc");
-  equal(t.blockingScriptSrc, 1192, "blockingScriptSrc");
-  equal(t.inlineScript, 53, "inlineScript");
-  equal(t.stylesheet, 534, "stylesheet");
-  equal(t.deferAsync, 15, "deferAsync");
+  equal(t.scripts, 1477, "scripts");
+  equal(t.scriptSrc, 1419, "scriptSrc");
+  equal(t.blockingScriptSrc, 1393, "blockingScriptSrc");
+  equal(t.inlineScript, 58, "inlineScript");
+  equal(t.stylesheet, 581, "stylesheet");
+  equal(t.deferAsync, 26, "deferAsync");
 });
 
 test("[BASELINE-OBSERVE] entry-page graph is a subset of the suite-wide graph", function () {

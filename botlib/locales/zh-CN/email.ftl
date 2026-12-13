@@ -279,3 +279,8 @@ mail-queue-duration-seconds = { $count } 秒
 mail-queue-duration-minutes = { $count } 分钟
 mail-queue-duration-hours = { $count } 小时
 mail-queue-duration-days = { $count } 天
+
+# #3370/#3371 share notifications
+email-share-invite-subject = { $sender } 与您共享了一个项目
+email-share-invite-body = { $sender } 授予您对 General Bots 中共享项目的 { $role } 权限。
+email-share-invite-open = 在 General Bots 中打开

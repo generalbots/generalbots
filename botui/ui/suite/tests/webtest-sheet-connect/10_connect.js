@@ -47,7 +47,6 @@ test("core emptyState is local-only and deterministic", function () {
   equal(a.schedule.lastRefreshAt, null);
   equal(a.snapshot, null);
   equal(a.offline, false);
-  equal(a.simulateFailure, false);
 });
 
 test("core defaultParameters ship the three documented bindings", function () {
@@ -261,44 +260,32 @@ test("feed refreshNow without a connector reports the shipped error key", functi
   assert(result.errorFallback.length > 0);
 });
 
-test("feed refreshNow success builds a snapshot and audit record", function () {
+test("feed refreshNow is explicitly unavailable and never writes fake data", function () {
   var state = targetWithConnector();
-  var result = F.refreshNow(state);
-  equal(result.ok, true);
-  equal(result.rows, 6);
-  equal(result.time, "2026-03-01T06:00:00.000Z");
-  equal(state.snapshot.rowCount, 6);
-  equal(state.snapshot.connectorId, "c1");
-  equal(state.snapshot.stepsApplied, 0);
-  equal(state.snapshot.stale, false);
-  equal(state.snapshot.lineage.length, 6);
-  equal(state.schedule.lastStatus, "success");
-  equal(state.schedule.lastError, "");
-  equal(state.schedule.nextRefreshAt, "2026-03-02T06:00:00.000Z");
-  equal(state.audit.length, 1);
-  equal(state.audit[0].status, "success");
-  equal(state.audit[0].id, "audit-0");
-});
-
-test("feed refreshNow failure transitions the schedule to failed", function () {
-  var state = targetWithConnector();
-  state.simulateFailure = true;
+  var before = JSON.stringify(state);
   var result = F.refreshNow(state);
   equal(result.ok, false);
-  equal(state.schedule.lastStatus, "failed");
-  assert(state.schedule.lastError.length > 0);
-  equal(state.schedule.lastRefreshAt, result.time);
-  assert(state.schedule.nextRefreshAt);
-  equal(state.audit[0].status, "failed");
-  equal(state.audit[0].rows, 0);
+  equal(result.errorKey, "sheet-connect-refresh-unavailable");
+  assert(result.errorFallback.length > 0);
   equal(state.snapshot, null);
+  equal(state.audit.length, 0);
+  equal(state.schedule.lastStatus, "never");
+  equal(state.schedule.lastRefreshAt, null);
+  equal(JSON.stringify(state), before);
 });
 
-test("feed refreshes are deterministic across identical workbooks", function () {
-  var a = F.refreshNow(targetWithConnector());
-  var b = F.refreshNow(targetWithConnector());
-  equal(a.time, b.time);
-  deep(a.rows, b.rows);
+test("core normalize drops legacy simulated snapshots and their audit trail", function () {
+  var raw = C.emptyState();
+  raw.snapshot = { simulated: true, rowCount: 6, columns: [], rows: [] };
+  raw.audit = [{ id: "old", status: "success", rows: 6 }];
+  var normalized = C.normalize(raw);
+  equal(normalized.snapshot, null);
+  equal(normalized.audit.length, 0);
+  var real = C.emptyState();
+  real.snapshot = { simulated: false, rowCount: 2, columns: ["a"], rows: [[1]] };
+  real.audit = [{ id: "real", status: "success", rows: 2 }];
+  equal(C.normalize(real).snapshot.rowCount, 2);
+  equal(C.normalize(real).audit.length, 1);
 });
 
 test("steps columnsList trims and caps the requested columns", function () {

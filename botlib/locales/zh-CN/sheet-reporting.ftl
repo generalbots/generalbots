@@ -131,3 +131,6 @@ sheet-rpt-type-kpi = KPI 卡片
 sheet-rpt-type-sparkline = 迷你图
 sheet-rpt-type-table = 表格
 sheet-rpt-widget-removed = 已从本地仪表板中移除组件。
+
+# #3422 — shared prompt for creating a named range
+sheet-named-range-prompt = 为此区域命名：

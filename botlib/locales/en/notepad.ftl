@@ -5,3 +5,4 @@ notepad-new-name = Note name:
 notepad-delete-confirm = Delete this note?
 notepad-placeholder = Plain notes, saved locally…
 notepad-title = Notepad
+notepad-retry = Retry

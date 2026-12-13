@@ -404,3 +404,7 @@ error-goals-automation-kr-unavailable = The key result could not be read right n
 error-goals-automation-invalid = The automation cannot be created from this objective and key result.
 error-goals-automation-objective-not-found = The objective was not found.
 error-goals-automation-forbidden = Only the owner of this key result or an administrator can automate it.
+
+# #3370/#3371 share notifications
+error-collab-unknown-recipient = No account with that email exists in this workspace.
+error-collab-recipient-outside-workspace = That account belongs to another workspace.

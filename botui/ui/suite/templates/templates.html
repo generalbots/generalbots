@@ -16,11 +16,11 @@
         <div class="xrm-header-left">
             <h1 data-i18n="templates-title">Message Templates</h1>
             <nav class="xrm-tabs">
-                <button class="xrm-tab active" data-view="all" onclick="filterTemplates('all', this)">All</button>
+                <button class="xrm-tab active" data-view="all" onclick="filterTemplates('all', this)" data-i18n="label-all">All</button>
                 <button class="xrm-tab" data-view="email" onclick="filterTemplates('email', this)" data-i18n="attendant-channel-email">Email</button>
-                <button class="xrm-tab" data-view="whatsapp" onclick="filterTemplates('whatsapp', this)">WhatsApp</button>
+                <button class="xrm-tab" data-view="whatsapp" onclick="filterTemplates('whatsapp', this)" data-i18n="channel-whatsapp">WhatsApp</button>
                 <button class="xrm-tab" data-view="social" onclick="filterTemplates('social', this)" data-i18n="nav-social">Social</button>
-                <button class="xrm-tab" data-view="bot" onclick="filterTemplates('bot', this)">Bot</button>
+                <button class="xrm-tab" data-view="bot" onclick="filterTemplates('bot', this)" data-i18n="templates-channel-bot">Bot</button>
                 <button class="xrm-tab" data-view="notification" onclick="filterTemplates('notification', this)" data-i18n="templates-channel-notification">Notification</button>
             </nav>
         </div>
@@ -31,13 +31,13 @@
                 </svg>
                 <input type="text" id="templates-search" data-i18n-placeholder="templates-search-placeholder" oninput="searchTemplates(this.value)">
             </div>
-            <button class="btn-secondary" onclick="exportTemplates()">Export</button>
-            <button class="btn-secondary" onclick="importTemplates()">Import</button>
+            <button class="btn-secondary" onclick="exportTemplates()" data-i18n="action-export">Export</button>
+            <button class="btn-secondary" onclick="importTemplates()" data-i18n="action-import">Import</button>
             <button class="btn-primary" onclick="showTemplateModal()">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
                 </svg>
-                <span>New Template</span>
+                <span data-i18n="templates-new">New Template</span>
             </button>
         </div>
     </header>

@@ -5,3 +5,4 @@ notepad-new-name = Nom de la note :
 notepad-delete-confirm = Supprimer cette note ?
 notepad-placeholder = Notes simples, enregistrées localement…
 notepad-title = Bloc-notes
+notepad-retry = Réessayer

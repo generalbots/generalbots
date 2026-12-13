@@ -955,3 +955,27 @@ dashboards-state-unavailable = Dashboards are unavailable right now.
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 templates-channel-bot = Bot
 templates-new = New Template
+
+# #3444 — actionable candidate review queue
+hr-candidate-queue-title = Choose a queue
+hr-review-keyboard-hint = Open a record's review panel to advance it to a vacancy, hold it, reject it or mark it unrelated. A reason is required and the decision records the reviewer and time.
+hr-review-disposition = Disposition
+hr-review-state-advance = Advanced
+hr-review-state-hold = On hold
+hr-review-state-reject = Rejected
+hr-review-state-unrelated = Unrelated
+hr-review-state-none = Needs review
+hr-review-state-application = Application
+hr-review-open = Review disposition
+hr-review-change = Change disposition
+hr-review-vacancy = Vacancy
+hr-review-reason = Reason
+hr-review-reason-placeholder = Why this decision?
+hr-review-save = Save review
+hr-review-none-vacancy = No vacancy
+hr-review-unknown-actor = Unknown reviewer
+hr-review-restricted = Review states are unavailable (HR access required).
+hr-review-reason-required = Add a reason before saving.
+hr-review-vacancy-required = Choose a vacancy to advance this candidate.
+hr-review-saved = Review saved.
+hr-review-failed = Could not save the review.

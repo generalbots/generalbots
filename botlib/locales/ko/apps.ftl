@@ -1568,3 +1568,5 @@ brazil-validator-kind = 유형
 brazil-validator-value = 값
 brazil-validator-nfe-key = NFe 키
 brazil-service-unavailable = 세무 서비스가 응답하지 않았습니다. 아무것도 제출되지 않았습니다.
+canvas-boot-error = 캔버스를 시작할 수 없습니다.
+canvas-retry = 다시 시도

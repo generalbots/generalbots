@@ -5,3 +5,4 @@ notepad-new-name = 笔记名称：
 notepad-delete-confirm = 删除此笔记？
 notepad-placeholder = 本地保存的简单笔记…
 notepad-title = 记事本
+notepad-retry = 重试

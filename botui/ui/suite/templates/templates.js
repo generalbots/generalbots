@@ -231,8 +231,28 @@ async function loadTemplates() {
     }
 }
 
-document.getElementById('tpl-form-channel').addEventListener('change', function() {
-    document.getElementById('tpl-subject-group').style.display = this.value === 'email' ? 'block' : 'none';
+// #3363 — templates.html wires every control with inline on* attributes. These
+// handlers were module-private, so create/filter/import/export threw
+// ReferenceError once the fragment was mounted in the full shell.
+window.filterTemplates = filterTemplates;
+window.searchTemplates = searchTemplates;
+window.showTemplateModal = showTemplateModal;
+window.hideTemplateModal = hideTemplateModal;
+window.hidePreviewModal = hidePreviewModal;
+window.insertVariable = insertVariable;
+window.previewTemplate = previewTemplate;
+window.previewTemplateFull = previewTemplateFull;
+window.saveTemplate = saveTemplate;
+window.deleteTemplate = deleteTemplate;
+window.duplicateTemplate = duplicateTemplate;
+window.exportTemplates = exportTemplates;
+window.importTemplates = importTemplates;
+window.GBTemplatesRefresh = loadTemplates;
+
+const templateChannelEl = document.getElementById('tpl-form-channel');
+if (templateChannelEl) templateChannelEl.addEventListener('change', function() {
+    const group = document.getElementById('tpl-subject-group');
+    if (group) group.style.display = this.value === 'email' ? 'block' : 'none';
 });
 
 loadTemplates();

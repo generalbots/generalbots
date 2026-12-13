@@ -403,3 +403,11 @@ sidebar-conv-status-match = {count} Unterhaltung entspricht Ihrer Suche
 sidebar-conv-loading = Unterhaltungen werden geladen…
 sidebar-conv-no-matches = Keine Unterhaltung passt zu „{query}“
 sidebar-conv-end = Ende der Unterhaltungsliste
+
+# #3422 — shared GBModal button labels
+modal-accept = OK
+modal-cancel = Abbrechen
+
+# #3370/#3371 share notifications
+share-notify-failed = Die Freigabe wurde gespeichert, aber die In-App-Benachrichtigung konnte nicht gesendet werden.
+share-email-failed = Die Freigabe wurde gespeichert, aber die E-Mail konnte nicht gesendet werden.

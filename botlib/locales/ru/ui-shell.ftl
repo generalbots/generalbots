@@ -384,3 +384,14 @@ chat-vm-agent-locked-tip = Выбранный агент работает в в�
 chat-vm-agent-locked-note = Виртуальная машина работает, так что агент выключает выключатель, пока он выбран. Выберите другую модель, чтобы выключить его.
 atende = Участники
 assistant-no-update = Нет доступных обновлений
+
+# #3379 / #3422 / #3423 — unsaved-work guard, shared close-all prompt and announcement dedupe
+window-unsaved = Несохранённые изменения
+window-unsaved-close-title = Закрыть окно?
+window-unsaved-close-message = Отменить несохранённые изменения в «{ $window }»?
+window-unsaved-close-accept = Отменить изменения
+close-all-title = Закрыть все окна?
+close-all-unsaved-message = В этих окнах есть несохранённые изменения: { $windows }
+close-all-accept = Закрыть без сохранения
+close-all-cancel = Оставить открытыми
+toast-repeated = Повторено { $count } раз

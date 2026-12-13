@@ -19,6 +19,18 @@
 
         <!-- Main Layout - Shown by default, XRM is enabled by default -->
 <div class="attendant-layout gb-app" id="mainLayout" style="display: grid" data-gb-app="attendant">
+            <!-- #3363 — compact layouts push the queue off-canvas; this is the
+                 persistent way back to it (the empty conversation panel also
+                 carries its own button). -->
+            <button type="button" class="attendant-queue-toggle" id="attendantQueueToggle"
+                aria-controls="conversationList" aria-expanded="false"
+                aria-label="Open conversation queue" data-i18n-aria-label="attendant-open-queue">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                </svg>
+                <span data-i18n="attendant-queue">Queue</span>
+            </button>
             <!-- Left Sidebar - Queue -->
             <aside class="queue-sidebar">
                 <div class="queue-header">
@@ -381,3 +393,4 @@
 <script src="/suite/attendant/attendant-transfer.js?v=1"></script>
 <script src="/suite/attendant/attendant-websocket.js?v=1"></script>
 <script src="/suite/attendant/attendant-emoji.js?v=1"></script>
+<script src="/suite/attendant/attendant-queue-drawer.js?v=1"></script>

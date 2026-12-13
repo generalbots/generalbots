@@ -5,6 +5,15 @@
   if (!NS || !NS.contract) return;
   var contract = NS.contract;
 
+  // #3363 — the panel had one lie for every outcome: a missing key, a denied
+  // account and a dead service all said "No dead letter for that key", and a
+  // service failure was papered over with a simulated dead letter. The state
+  // below is explicit so unavailable, empty, denied and ready are four
+  // different surfaces.
+  var state = "loading";
+  var stateMessage = "";
+  var retryHandler = null;
+
   function cell(row, value) {
     var td = document.createElement("td");
     td.textContent = value;
@@ -12,18 +21,54 @@
     return td;
   }
 
+  function stateRow(label, options) {
+    var tbody = document.getElementById("events-dlq");
+    if (!tbody) return;
+    var row = document.createElement("tr");
+    var td = document.createElement("td");
+    td.colSpan = 4;
+    td.setAttribute("role", "status");
+    td.setAttribute("aria-live", "polite");
+    td.textContent = label;
+    if (options && options.retry && typeof retryHandler === "function") {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = "events-btn";
+      button.style.marginLeft = "8px";
+      button.textContent = contract.tr("action-retry", "Try again");
+      button.addEventListener("click", retryHandler);
+      td.appendChild(button);
+    }
+    row.appendChild(td);
+    tbody.appendChild(row);
+  }
+
   function render() {
     var tbody = document.getElementById("events-dlq");
     if (!tbody) return;
     tbody.textContent = "";
-    var letters = NS.delivery.list();
+    var button = document.getElementById("events-replay-btn");
+    if (button) button.disabled = state !== "ready";
+
+    if (state === "loading") {
+      stateRow(contract.tr("events-state-loading", "Loading dead letters…"));
+      return;
+    }
+    if (state === "denied") {
+      stateRow(stateMessage || contract.tr("events-state-denied",
+        "Replay requires an administrator account. Nothing can be delivered from here."));
+      return;
+    }
+    if (state === "unavailable") {
+      stateRow(stateMessage || contract.tr("events-state-unavailable",
+        "The events service is unavailable. Replay stays disabled until it returns."), { retry: true });
+      return;
+    }
+
+    var letters = NS.delivery ? NS.delivery.list() : [];
     if (!letters.length) {
-      var emptyRow = document.createElement("tr");
-      var emptyCell = document.createElement("td");
-      emptyCell.colSpan = 4;
-      emptyCell.textContent = contract.tr("events-empty", "No dead letters.");
-      emptyRow.appendChild(emptyCell);
-      tbody.appendChild(emptyRow);
+      stateRow(contract.tr("events-empty", "No dead letters."));
+      return;
     }
     letters.forEach(function (letter) {
       var row = document.createElement("tr");
@@ -34,6 +79,18 @@
       cell(row, contract.tr("events-status-dead", "Dead lettered"));
       tbody.appendChild(row);
     });
+  }
+
+  function setState(next, text, handler) {
+    state = next;
+    stateMessage = text || "";
+    if (typeof handler === "function") retryHandler = handler;
+    render();
+    var status = document.getElementById("events-replay-status");
+    if (status) {
+      if (state === "denied" || state === "unavailable") status.textContent = stateMessage;
+      else if (state === "ready") status.textContent = "";
+    }
   }
 
   function message(result) {
@@ -47,6 +104,14 @@
       out = contract.tr("events-replay-idempotent",
         "Already delivered for {key} — no second delivery (total {count}).",
         { key: result.key, count: result.count });
+    } else if (result.status === "empty") {
+      out = contract.tr("events-replay-empty", "No dead letters to replay.");
+    } else if (result.status === "denied") {
+      out = contract.tr("events-replay-denied",
+        "Not authorized to replay events. Ask an administrator.");
+    } else if (result.status === "unavailable") {
+      out = contract.tr("events-replay-unavailable",
+        "The replay service did not answer. Nothing was delivered — try again.");
     } else {
       out = contract.tr("events-replay-not-found", "No dead letter for that key.",
         { key: result.key });
@@ -62,35 +127,40 @@
   }
 
   function keyToReplay() {
-    var letters = NS.delivery.list();
+    var letters = NS.delivery ? NS.delivery.list() : [];
     if (letters.length) return letters[0].idempotency_key;
-    if (NS.delivery.lastKey) return NS.delivery.lastKey;
-    var ledger = NS.delivery.ledger;
-    if (ledger && typeof ledger.keys === "function") {
-      var first = ledger.keys().next();
-      return first.done ? "" : first.value;
-    }
     return "";
   }
 
   function bind() {
     var button = document.getElementById("events-replay-btn");
-    if (!button) return;
+    if (!button || button.dataset.gbBound === "1") return;
+    button.dataset.gbBound = "1";
     button.addEventListener("click", function () {
+      if (state !== "ready") return;
       var key = keyToReplay();
       if (!key) {
-        message({ status: "not_found", key: key, count: 0 });
+        message({ status: "empty" });
         return;
       }
+      button.disabled = true;
       Promise.resolve(NS.delivery.replay(key)).then(function (result) {
         message(result);
         updateCount(key);
         render();
-      }).catch(function () {
-        message({ status: "not_found", key: key, count: 0 });
+      }).catch(function (error) {
+        var status = error && error.status;
+        message({ status: status === 401 || status === 403 ? "denied" : "unavailable", key: key });
+        render();
       });
     });
   }
 
-  NS.admin = { render: render, bind: bind };
+  NS.admin = {
+    render: render,
+    bind: bind,
+    setState: setState,
+    message: message,
+    retry: function () { return typeof retryHandler === "function" ? retryHandler() : null; }
+  };
 })(window);

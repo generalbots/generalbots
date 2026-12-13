@@ -202,3 +202,7 @@ taskbar-battery-low-notify = バッテリー残量低下: {percent}%
 taskbar-battery-critical-notify = バッテリー残量危険: {percent}%
 taskbar-power-ac-only = AC電源
 taskbar-power-summary = バッテリー {percent}%
+
+# #3379 — taskbar close-all control
+taskbar-close-all = すべてのウィンドウを閉じる
+taskbar-close-all-label = すべて閉じる

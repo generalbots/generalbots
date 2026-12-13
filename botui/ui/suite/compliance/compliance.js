@@ -13,12 +13,13 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("compliance");
         if (!el) {
             el = document.createElement('div');
             el.id = 'compliance-feedback';
-            el.style.cssText = 'position:fixed;top:16px;right:16px;padding:10px 16px;border-radius: var(--id-radius-sm);font-size: var(--id-text-xs);z-index:var(--z-system);transition:opacity 0.3s';
+            el.style.cssText = 'position:fixed;top:var(--id-space-4);right:var(--id-space-4);padding:var(--id-space-2) var(--id-space-4);border-radius:var(--id-radius-card);font-size:var(--id-text-xs);z-index:var(--z-system);transition:opacity var(--id-dur-normal) var(--id-ease)';
             document.body.appendChild(el);
         }
         el.textContent = msg;
-        el.style.background = type === 'error' ? 'var(--id-danger-icon)' : 'var(--id-success)';
-        el.style.color = '#fff';
+        el.style.background = type === 'error' ? 'var(--id-danger-soft)' : 'var(--id-success-soft)';
+        el.style.border = type === 'error' ? '1px solid var(--id-danger-line)' : '1px solid var(--id-success-line)';
+        el.style.color = type === 'error' ? 'var(--id-danger-text)' : 'var(--id-success-text)';
         el.style.opacity = '1';
         setTimeout(function() { el.style.opacity = '0'; }, 3000);
     }

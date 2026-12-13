@@ -930,3 +930,27 @@ dashboards-state-unavailable = 현재 대시보드를 사용할 수 없습니다
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 templates-channel-bot = 봇
 templates-new = 새 템플릿
+
+# #3444 — actionable candidate review queue
+hr-candidate-queue-title = 대기열 선택
+hr-review-keyboard-hint = 레코드의 검토 패널을 열어 채용 공고로 진행, 보류, 거절 또는 관련 없음으로 표시하세요. 사유는 필수이며 결정에는 검토자와 시간이 기록됩니다.
+hr-review-disposition = 결정
+hr-review-state-advance = 진행됨
+hr-review-state-hold = 보류
+hr-review-state-reject = 거절됨
+hr-review-state-unrelated = 관련 없음
+hr-review-state-none = 검토 필요
+hr-review-state-application = 지원
+hr-review-open = 결정 검토
+hr-review-change = 결정 변경
+hr-review-vacancy = 채용 공고
+hr-review-reason = 사유
+hr-review-reason-placeholder = 이 결정의 이유는?
+hr-review-save = 검토 저장
+hr-review-none-vacancy = 채용 공고 없음
+hr-review-unknown-actor = 알 수 없는 검토자
+hr-review-restricted = 검토 상태를 사용할 수 없습니다(HR 접근 필요).
+hr-review-reason-required = 저장하기 전에 사유를 입력하세요.
+hr-review-vacancy-required = 이 후보자를 진행할 채용 공고를 선택하세요.
+hr-review-saved = 검토가 저장되었습니다.
+hr-review-failed = 검토를 저장하지 못했습니다.

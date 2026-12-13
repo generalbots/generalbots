@@ -948,3 +948,27 @@ dashboards-state-unavailable = Los paneles no están disponibles ahora.
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 templates-channel-bot = Bot
 templates-new = Nueva plantilla
+
+# #3444 — actionable candidate review queue
+hr-candidate-queue-title = Elija una cola
+hr-review-keyboard-hint = Abra el panel de revisión de un registro para avanzarlo a una vacante, ponerlo en espera, rechazarlo o marcarlo como no relacionado. El motivo es obligatorio y la decisión registra revisor y hora.
+hr-review-disposition = Decisión
+hr-review-state-advance = Avanzado
+hr-review-state-hold = En espera
+hr-review-state-reject = Rechazado
+hr-review-state-unrelated = No relacionado
+hr-review-state-none = Necesita revisión
+hr-review-state-application = Candidatura
+hr-review-open = Revisar decisión
+hr-review-change = Cambiar decisión
+hr-review-vacancy = Vacante
+hr-review-reason = Motivo
+hr-review-reason-placeholder = ¿Por qué esta decisión?
+hr-review-save = Guardar revisión
+hr-review-none-vacancy = Sin vacante
+hr-review-unknown-actor = Revisor desconocido
+hr-review-restricted = Los estados de revisión no están disponibles (se requiere acceso a RR. HH.).
+hr-review-reason-required = Añada un motivo antes de guardar.
+hr-review-vacancy-required = Elija una vacante para avanzar a este candidato.
+hr-review-saved = Revisión guardada.
+hr-review-failed = No se pudo guardar la revisión.

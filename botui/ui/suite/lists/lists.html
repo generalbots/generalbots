@@ -32,13 +32,13 @@
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
                 </svg>
-                Import
+                <span data-i18n="action-import">Import</span>
             </button>
             <button class="btn-secondary" onclick="exportLists()" title="Export CSV" aria-label="Export CSV" data-i18n-title="compliance-export-csv" data-i18n-aria-label="compliance-export-csv">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
                 </svg>
-                Export
+                <span data-i18n="action-export">Export</span>
             </button>
             <button class="btn-secondary" id="segments-open-builder" type="button">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -50,15 +50,16 @@
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
                 </svg>
-                <span>New List</span>
+                <span data-i18n="campaigns-new-list">New List</span>
             </button>
         </div>
     </header>
 
+    <!-- #3363 — the grid is rendered by lists.js, which talks JSON to the
+         API. The hx-get that used to be here injected the raw JSON array into
+         the grid on every load (and again on every reopen), racing the real
+         renderer. -->
     <div class="lists-grid" id="listsList"
-         hx-get="/api/xrm/lists"
-         hx-trigger="load"
-         hx-swap="innerHTML"
          data-gb-states="cards"
          data-gb-empty-icon="clipboard"
          data-gb-empty-title="lists-state-empty-title"

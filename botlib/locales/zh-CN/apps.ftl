@@ -1565,3 +1565,5 @@ brazil-validator-kind = 类型
 brazil-validator-value = 值
 brazil-validator-nfe-key = NFe 密钥
 brazil-service-unavailable = 税务服务无响应，未提交任何内容。
+canvas-boot-error = 画布无法启动。
+canvas-retry = 重试

@@ -279,3 +279,8 @@ mail-queue-duration-seconds = { $count } 秒
 mail-queue-duration-minutes = { $count } 分
 mail-queue-duration-hours = { $count } 時間
 mail-queue-duration-days = { $count } 日
+
+# #3370/#3371 share notifications
+email-share-invite-subject = { $sender } がアイテムをあなたと共有しました
+email-share-invite-body = { $sender } が General Bots の共有アイテムへの { $role } アクセスを付与しました。
+email-share-invite-open = General Bots で開く

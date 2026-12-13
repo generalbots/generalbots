@@ -1,0 +1,233 @@
+# Per-app smoke manifest (#3462).
+#
+# Every app advertised by the shipped product profiles (`apps=` and
+# `preview_apps=` in botserver/.product*) needs one entry here. The selector is
+# a stable root element that must be present in the app's `/suite/...` fragment.
+# `scripts/app_smoke.py` fails when an advertised app has no entry, when an
+# entry names an app the registry does not know, or when the fragment does not
+# contain the selector (an empty or error shell).
+#
+# Add one entry when an app joins the product profiles. Do not point a selector
+# at a transient loading/error state.
+
+[app.about]
+selector = '.about-container'
+
+[app.analytics]
+selector = '[data-gb-app="analytics"]'
+
+[app.approvals]
+selector = '[data-gb-app="approvals"]'
+
+[app.attendant]
+selector = '[data-gb-app="attendant"]'
+
+[app.automations]
+selector = '[data-gb-app="automations"]'
+
+[app.banking]
+selector = '[data-gb-app="banking"]'
+
+[app.billing]
+selector = '[data-gb-app="billing"]'
+
+[app.browser]
+selector = '[data-gb-app="browser"]'
+
+[app.calculator]
+selector = '#gb-calc-root'
+
+[app.calendar]
+selector = '[data-gb-app="calendar"]'
+
+[app.campaigns]
+selector = '[data-gb-app="campaigns"]'
+
+[app.canvas]
+selector = '[data-gb-app="canvas"]'
+
+[app.chat]
+selector = '[data-gb-app="chat"]'
+
+[app.clock]
+selector = '#gb-clock-root'
+
+[app.clock-widget]
+selector = '[data-gb-widget="clock"]'
+
+[app.compliance]
+selector = '[data-gb-app="compliance"]'
+
+[app.concierge]
+selector = '#gb-concierge'
+
+[app.database]
+selector = '[data-gb-app="database"]'
+
+[app.designer]
+selector = '[data-gb-app="designer"]'
+
+[app.desktop]
+selector = '.vdi-container'
+
+[app.docs]
+selector = '[data-gb-app="docs"]'
+
+[app.drive]
+selector = '[data-gb-app="explorer"]'
+
+[app.editor]
+selector = '[data-gb-app="editor"]'
+
+[app.events]
+selector = '[data-gb-app="events"]'
+
+[app.fraud]
+selector = '[data-gb-app="fraud"]'
+
+[app.goals]
+selector = '[data-gb-app="goals"]'
+
+[app.handoff]
+selector = '[data-gb-app="handoff"]'
+
+[app.hr]
+selector = '[data-gb-app="hr"]'
+
+[app.integrations]
+selector = '[data-gb-app="integrations"]'
+
+[app.jukebox]
+selector = '[data-gb-app="jukebox"]'
+
+[app.kyc]
+selector = '[data-gb-app="kyc"]'
+
+[app.learn]
+selector = '[data-gb-app="learn"]'
+
+[app.lists]
+selector = '.xrm-container'
+
+[app.mail]
+selector = '[data-gb-app="mail"]'
+
+[app.meet]
+selector = '#meetTplSlot1'
+
+[app.memory]
+selector = '[data-gb-app="memory"]'
+
+[app.migration]
+selector = '[data-gb-app="migration"]'
+
+[app.minutes]
+selector = '[data-gb-app="minutes"]'
+
+[app.monitoring]
+selector = '[data-gb-app="monitoring"]'
+
+[app.notepad]
+selector = '#gb-notepad-root'
+
+[app.notes]
+selector = '#gb-notes'
+
+[app.o365]
+selector = '[data-gb-app="o365"]'
+
+[app.paper]
+selector = '[data-gb-app="paper"]'
+
+[app.people]
+selector = '[data-gb-app="people"]'
+
+[app.photos]
+selector = '#gb-photos'
+
+[app.plan]
+selector = '[data-gb-app="plan"]'
+
+[app.player]
+selector = '[data-gb-app="player"]'
+
+[app.plugins]
+selector = '[data-gb-app="plugins"]'
+
+[app.pos]
+selector = '[data-gb-app="pos"]'
+
+[app.preview]
+selector = '#gbPreview'
+
+[app.products]
+selector = '.products-container'
+
+[app.project]
+selector = '[data-gb-app="project"]'
+
+[app.recycle]
+selector = '#gb-recycle'
+
+[app.retail]
+selector = '[data-gb-app="retail"]'
+
+[app.settings]
+selector = '[data-gb-app="settings"]'
+
+[app.sheet]
+selector = '#sheet-app'
+
+[app.slides]
+selector = '[data-gb-app="slides"]'
+
+[app.social]
+selector = '[data-gb-app="social"]'
+
+[app.store]
+selector = '#gb-store'
+
+[app.tasks]
+selector = '[data-gb-app="tasks"]'
+
+[app.tax]
+selector = '[data-gb-app="tax"]'
+
+[app.templates]
+selector = '[data-gb-app="templates"]'
+
+[app.terminal]
+selector = '.botcoder-terminal-container'
+
+[app.tickets]
+selector = '[data-gb-app="tickets"]'
+
+[app.timeclock]
+selector = '[data-gb-app="timeclock"]'
+
+[app.timer]
+selector = '#gb-timer'
+
+[app.translation]
+selector = '[data-gb-app="translation"]'
+
+[app.vault]
+selector = '[data-gb-app="vault"]'
+
+[app.vibe]
+selector = '[data-gb-app="vibe"]'
+
+[app.video]
+selector = '[data-gb-app="video"]'
+
+[app.vision]
+selector = '[data-gb-app="vision"]'
+
+[app.weather]
+selector = '[data-gb-app="weather"]'
+
+[app.workspace]
+selector = '[data-gb-app="workspace"]'
+
+[app.xrm]
+selector = '[data-gb-app="xrm"]'

@@ -7,16 +7,26 @@
 
 .template-card {
     background: var(--surface, var(--id-surface-solid));
-    border: 1px solid var(--border, var(--id-ink));
-    border-radius: var(--id-radius-sm);
-    padding: 16px;
-    transition: all 0.15s ease;
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-card);
+    padding: var(--id-space-4);
+    box-shadow: var(--id-shadow-card);
+    transition:
+        border-color var(--id-dur-fast) var(--id-ease),
+        box-shadow var(--id-dur-fast) var(--id-ease),
+        transform var(--id-dur-fast) var(--id-ease);
     cursor: pointer;
 }
 
 .template-card:hover {
     border-color: var(--id-accent);
-    transform: translateY(-2px);
+    box-shadow: var(--id-shadow-card-hover);
+    transform: translateY(-1px);
+}
+
+.template-card:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
 }
 
 .template-card-header {
@@ -36,7 +46,7 @@
 .template-channel {
     display: inline-flex;
     padding: 4px 8px;
-    border-radius: var(--id-radius-sm);
+    border-radius: var(--id-radius-pill);
     font-size: var(--text-2xs);
     font-weight: 600;
     text-transform: uppercase;
@@ -44,16 +54,16 @@
 
 .template-channel.email { background: color-mix(in srgb, var(--id-accent) 15%, transparent); color: var(--id-accent-text); }
 .template-channel.whatsapp { background: color-mix(in srgb, var(--id-success) 15%, transparent); color: var(--id-success-text); }
-.template-channel.instagram { background: rgba(236, 72, 153, 0.15); color: var(--id-accent-text); }
+.template-channel.instagram { background: var(--id-accent-soft); color: var(--id-accent-text); }
 .template-channel.facebook { background: color-mix(in srgb, var(--id-accent) 15%, transparent); color: var(--id-accent-text); }
-.template-channel.social { background: rgba(168, 85, 247, 0.15); color: var(--id-accent-text); }
+.template-channel.social { background: var(--id-fill); color: var(--id-muted); }
 .template-channel.bot { background: color-mix(in srgb, var(--id-success) 15%, transparent); color: var(--id-success-text); }
-.template-channel.notification { background: color-mix(in srgb, var(--id-accent) 15%, transparent); color: var(--id-warn-text); }
+.template-channel.notification { background: var(--id-warn-soft); color: var(--id-warn-text); }
 
 .template-preview {
     margin-top: 12px;
     padding-top: 12px;
-    border-top: 1px solid var(--border, var(--id-ink));
+    border-top: 1px solid var(--border, var(--id-line));
     font-size: var(--id-text-xs);
     color: var(--text-secondary, var(--id-muted));
     max-height: 60px;
@@ -69,7 +79,7 @@
 .template-card-actions button {
     flex: 1;
     padding: 6px;
-    border: 1px solid var(--border, var(--id-ink));
+    border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
     background: transparent;
     color: var(--text-secondary, var(--id-muted));
@@ -78,8 +88,19 @@
 }
 
 .template-card-actions button:hover {
-    background: color-mix(in srgb, var(--id-surface-solid) 5%, transparent);
-    color: var(--text, var(--id-ink));
+    background: var(--id-fill);
+    color: var(--id-ink);
+    border-color: var(--id-accent);
+}
+
+.template-card-actions button:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
+.template-card-actions button:disabled {
+    opacity: .4;
+    cursor: not-allowed;
 }
 
 .tpl-var-tag {
@@ -87,7 +108,7 @@
     padding: 3px 8px;
     background: color-mix(in srgb, var(--id-accent) 10%, transparent);
     border: 1px solid color-mix(in srgb, var(--id-accent) 20%, transparent);
-    border-radius: var(--id-radius-sm);
+    border-radius: var(--id-radius-pill);
     font-size: var(--text-2xs);
     color: var(--id-accent-text);
     cursor: pointer;
@@ -101,7 +122,7 @@
 .tpl-preview-box {
     margin: 12px 0;
     padding: 12px;
-    border: 1px solid var(--border, var(--id-ink));
+    border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
     background: var(--surface, var(--id-surface-solid));
 }

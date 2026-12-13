@@ -277,7 +277,11 @@ function processImport() {
     reader.readAsText(file);
 }
 
-document.getElementById('list-form').addEventListener('submit', async function(e) {
+// #3363 — guard the bindings: the fragment scripts can run before the form is
+// inserted, and an unguarded getElementById(...).addEventListener aborted the
+// whole module (and therefore every handler export) with a TypeError.
+const listFormEl = document.getElementById('list-form');
+if (listFormEl) listFormEl.addEventListener('submit', async function(e) {
     e.preventDefault();
     const formData = new FormData(this);
     const data = Object.fromEntries(formData);
@@ -297,10 +301,30 @@ document.getElementById('list-form').addEventListener('submit', async function(e
     } catch (err) { console.error('saveList:', err); }
 });
 
-document.getElementById('list-form-type').addEventListener('change', function() {
-    document.getElementById('query-group').style.display = this.value === 'dynamic' ? 'block' : 'none';
+const listTypeEl = document.getElementById('list-form-type');
+if (listTypeEl) listTypeEl.addEventListener('change', function() {
+    const group = document.getElementById('query-group');
+    if (group) group.style.display = this.value === 'dynamic' ? 'block' : 'none';
 });
 
 window.GBListsRefresh = loadLists;
+// #3363 — every control in lists.html is an inline onclick. The handlers used
+// to live only inside this IIFE, so filter/create/import/export/members threw
+// ReferenceError as soon as the fragment was mounted in the full shell.
+window.showListModal = showListModal;
+window.hideListModal = hideListModal;
+window.showMembersModal = showMembersModal;
+window.hideMembersModal = hideMembersModal;
+window.showDeleteModal = showDeleteModal;
+window.hideDeleteModal = hideDeleteModal;
+window.showImportModal = showImportModal;
+window.hideImportModal = hideImportModal;
+window.filterLists = filterLists;
+window.searchLists = searchLists;
+window.importLists = importLists;
+window.exportLists = exportLists;
+window.processImport = processImport;
+window.addMemberToList = addMemberToList;
+window.deleteList = deleteList;
 loadLists();
 })();

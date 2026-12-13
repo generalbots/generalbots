@@ -146,7 +146,18 @@ document.addEventListener("click", function (e) {
 });
 
 function deletePresentation(id) {
-  if (!id || !(window.GBModal||{confirm:confirm}).confirm((window.gbT ? window.gbT("slides-delete-confirm", "Delete this presentation?") : "Delete this presentation?"))) return;
+  if (!id) return;
+  var question = window.gbT ? window.gbT("slides-delete-confirm", "Delete this presentation?") : "Delete this presentation?";
+  var asked = (window.GBModal && typeof window.GBModal.confirm === "function")
+    ? window.GBModal.confirm(question, { destructive: true })
+    : Promise.resolve(window.confirm(question));
+  asked.then(function (confirmed) {
+    if (confirmed) deletePresentationConfirmed(id);
+  });
+  return asked;
+}
+
+function deletePresentationConfirmed(id) {
   fetch("/api/slides/delete", {
     method: "POST",
     headers: Object.assign(

@@ -127,3 +127,7 @@ notification-filter-messages = メッセージ
 notification-filter-system = システム
 
 notification-digest-subject = General Bots の週次ダイジェスト
+
+# #3370/#3371 share notifications
+notification-title-shared = 共有されました
+notification-share-body = { $sharer } がアイテムをあなたと共有しました（{ $role } アクセス）

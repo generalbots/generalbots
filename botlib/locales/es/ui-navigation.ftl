@@ -166,3 +166,7 @@ taskbar-battery-low-notify = Batería baja: {percent}%
 taskbar-battery-critical-notify = Batería crítica: {percent}%
 taskbar-power-ac-only = Alimentación de CA
 taskbar-power-summary = {percent}% de batería
+
+# #3379 — taskbar close-all control
+taskbar-close-all = Cerrar todas las ventanas
+taskbar-close-all-label = Cerrar todo

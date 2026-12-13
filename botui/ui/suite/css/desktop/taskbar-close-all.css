@@ -1,0 +1,86 @@
+/* ============================================ */
+/* #3379 — Close All Windows taskbar control     */
+/*                                               */
+/* Split out of taskbar.css so both files stay   */
+/* under the 450-line limit. Colours, spacing    */
+/* and motion come from the identity tokens.     */
+/* ============================================ */
+
+.toolbar-v15 .taskbar-close-all {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 var(--id-space-2);
+  border: 0;
+  border-radius: var(--id-radius-sm);
+  background: transparent;
+  color: var(--id-text);
+  font-family: inherit;
+  font-size: var(--id-text-xs);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background var(--id-dur-fast) var(--id-ease),
+              color var(--id-dur-fast) var(--id-ease);
+}
+
+.toolbar-v15 .taskbar-close-all:hover:not([disabled]) {
+  background: var(--id-hover-bg);
+  color: var(--id-ink);
+}
+
+.toolbar-v15 .taskbar-close-all:active:not([disabled]) {
+  background: var(--id-selected-bg);
+  color: var(--id-selected-text);
+}
+
+.toolbar-v15 .taskbar-close-all[disabled] {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.toolbar-v15 .taskbar-close-all:focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
+}
+
+.toolbar-v15 .taskbar-close-all svg {
+  width: 15px;
+  height: 15px;
+  stroke: currentColor;
+}
+
+.toolbar-v15 .taskbar-close-all-label {
+  white-space: nowrap;
+}
+
+/* Unsaved-work marker on a running app. The pseudo-element is the dot; the
+   accessible name comes from WindowManager.setWindowDirty(). */
+.toolbar-v15 .taskbar-dock-item[data-dirty="true"]::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--id-warn);
+}
+
+@media (max-width: 760px) {
+  .toolbar-v15 .taskbar-close-all {
+    width: 28px;
+    padding: 0;
+  }
+
+  .toolbar-v15 .taskbar-close-all-label {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toolbar-v15 .taskbar-close-all {
+    transition: none;
+  }
+}

@@ -54,65 +54,94 @@
   }
 
   function bindApp() {
-    if (NS.admin) { NS.admin.bind(); NS.admin.render(); }
+    if (NS.admin) { NS.admin.bind(); }
     if (NS.automation) NS.automation.init();
     renderCatalog();
     renderVersion();
     renderCounts();
   }
 
+  // #3363 — role resolution used to call window.GBAuth.isAdmin() unguarded.
+  // That helper is absent on most surfaces, so the whole app aborted with a
+  // TypeError before binding anything. Resolve the role defensively and treat
+  // a missing helper as "not an administrator" (denied, not simulated).
+  function isAdmin() {
+    try {
+      if (window.AuthService && typeof window.AuthService.isAdmin === "function") {
+        return !!window.AuthService.isAdmin();
+      }
+      if (window.GBAuth && typeof window.GBAuth.isAdmin === "function") {
+        return !!window.GBAuth.isAdmin();
+      }
+    } catch (error) {
+      console.warn("Events: role lookup failed", error);
+    }
+    return document.body.classList.contains("is-admin");
+  }
+
+  function deniedReason(error) {
+    var status = error && error.status;
+    if (status === 401 || status === 403) return "denied";
+    return "unavailable";
+  }
+
+  function setReplayState(state, message) {
+    markSource(state);
+    NS.admin.setState(state, message, init);
+  }
+
   function useLive(letters) {
-    markSource("live");
     NS.delivery = new NS.api.ApiDelivery();
     NS.delivery.cache = letters || [];
     if (NS.delivery.cache.length) {
       NS.delivery.lastKey = NS.delivery.cache[0].idempotency_key;
     }
     NS.queue = new NS.api.ApiQueue();
-    bindApp();
+    if (NS.automation && typeof NS.automation.resubscribe === "function") {
+      NS.automation.resubscribe();
+    }
+    NS.admin.setState("ready", "", init);
+    renderCounts();
   }
 
-  function useSimulation() {
-    markSource("simulation");
-    NS.queue = new contract.NativeQueue();
-    NS.delivery = new contract.DeliveryEngine();
-
-    var letter = contract.makeEvent("sheet.exported", {
-      event_id: "evt_demo_001",
-      doc_id: "sheet_456"
+  function loadLetters() {
+    setReplayState("loading", "");
+    NS.api.list().then(function (letters) {
+      useLive(letters);
+    }).catch(function (error) {
+      var state = deniedReason(error);
+      setReplayState(state, state === "denied"
+        ? tr("events-state-denied", "Replay requires an administrator account. Nothing can be delivered from here.")
+        : tr("events-state-unavailable", "The events service is unavailable. Replay stays disabled until it returns."));
     });
-    NS.delivery.seedDeadLetter(letter, "sub_webhook_catalog", 5, "HTTP 503");
-    bindApp();
-  }
-
-  function adminKnown() {
-    return document.body.classList.contains("is-admin");
   }
 
   function init() {
     if (!document.getElementById("events-app")) return;
-    if (!adminKnown() || !window.GBAuth.isAdmin()) {
-      useSimulation();
-      return;
+    // The automation panel needs a queue before it binds; the live API replaces
+    // it later (useLive). The replay table never borrows data from it.
+    if (!NS.delivery) {
+      NS.delivery = NS.api && typeof NS.api.ApiDelivery === "function"
+        ? new NS.api.ApiDelivery()
+        : new contract.DeliveryEngine();
     }
-    markSource("connecting");
+    if (!NS.queue) NS.queue = new contract.NativeQueue();
+    bindApp();
     if (!NS.api || typeof NS.api.list !== "function") {
-      useSimulation();
+      setReplayState("unavailable", tr("events-state-unavailable",
+        "The events service is unavailable. Replay stays disabled until it returns."));
       return;
     }
-    try {
-      NS.api.list().then(function (letters) {
-        useLive(letters);
-      }).catch(function () {
-        useSimulation();
-      });
-    } catch (error) {
-      useSimulation();
+    if (!isAdmin()) {
+      setReplayState("denied", tr("events-state-denied",
+        "Replay requires an administrator account. Nothing can be delivered from here."));
+      return;
     }
+    loadLetters();
   }
 
   window.addEventListener("gb:auth:login", function () {
-    if (document.getElementById("events-app") && adminKnown() && window.GBAuth.isAdmin()) init();
+    if (document.getElementById("events-app")) init();
   });
 
   if (document.readyState === "loading") {

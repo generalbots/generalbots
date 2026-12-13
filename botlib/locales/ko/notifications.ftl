@@ -120,3 +120,7 @@ notification-filter-messages = 메시지
 notification-filter-system = 시스템
 
 notification-digest-subject = General Bots 주간 요약
+
+# #3370/#3371 share notifications
+notification-title-shared = 공유됨
+notification-share-body = { $sharer } 님이 항목을 공유했습니다({ $role } 액세스)

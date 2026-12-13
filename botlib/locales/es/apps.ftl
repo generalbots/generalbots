@@ -1563,3 +1563,5 @@ brazil-validator-kind = Tipo
 brazil-validator-value = Valor
 brazil-validator-nfe-key = Clave NFe
 brazil-service-unavailable = El servicio fiscal no respondió. No se envió nada.
+canvas-boot-error = No se pudo iniciar el lienzo.
+canvas-retry = Reintentar

@@ -131,3 +131,6 @@ sheet-rpt-type-kpi = Карточка KPI
 sheet-rpt-type-sparkline = Спарклайн
 sheet-rpt-type-table = Таблица
 sheet-rpt-widget-removed = Виджет удален с местной панели.
+
+# #3422 — shared prompt for creating a named range
+sheet-named-range-prompt = Имя этого диапазона:

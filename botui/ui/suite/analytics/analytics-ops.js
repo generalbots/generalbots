@@ -43,11 +43,44 @@
         if (isOperationsVisible()) loadPanels();
     };
 
+    // #3363 — tabs are a real tablist: aria-selected and the roving tabindex
+    // must follow the active tab, not just the CSS class.
+    function syncTabs(target) {
+        document.querySelectorAll(".analytics-tab").forEach(function (tab) {
+            var active = tab.dataset.tab === target;
+            tab.classList.toggle("active", active);
+            tab.setAttribute("aria-selected", active ? "true" : "false");
+            tab.tabIndex = active ? 0 : -1;
+        });
+    }
+
+    function tabList() {
+        var list = document.querySelector(".analytics-tabs");
+        if (!list || list.dataset.gbKeyed === "1") return;
+        list.dataset.gbKeyed = "1";
+        list.addEventListener("keydown", function (event) {
+            var tabs = Array.prototype.slice.call(list.querySelectorAll(".analytics-tab"));
+            if (!tabs.length) return;
+            var index = tabs.indexOf(event.target.closest(".analytics-tab"));
+            if (index === -1) return;
+            var next = null;
+            if (event.key === "ArrowRight") next = tabs[(index + 1) % tabs.length];
+            else if (event.key === "ArrowLeft") next = tabs[(index - 1 + tabs.length) % tabs.length];
+            else if (event.key === "Home") next = tabs[0];
+            else if (event.key === "End") next = tabs[tabs.length - 1];
+            if (!next) return;
+            event.preventDefault();
+            next.focus();
+            if (typeof window.showAnalyticsTab === "function") {
+                window.showAnalyticsTab(next.dataset.tab);
+            }
+        });
+    }
+
     window.showAnalyticsTab = function (name) {
         var target = name === "operations" ? "operations" : "product";
-        document.querySelectorAll(".analytics-tab").forEach(function (tab) {
-            tab.classList.toggle("active", tab.dataset.tab === target);
-        });
+        syncTabs(target);
+        tabList();
         var product = document.getElementById("analytics-product-pane");
         var operations = document.getElementById("analytics-operations-pane");
         if (product) product.classList.toggle("active", target === "product");

@@ -185,7 +185,6 @@
             </div>
         </aside>
     </div>
-</div>
 
 <div class="modal" id="newPostModal">
     <div class="modal-backdrop" onclick="closeNewPostModal()"></div>
@@ -263,12 +262,13 @@
                     </button>
                 </div>
                 <div style="display:flex;gap:8px;align-items:center">
-                    <input type="datetime-local" name="scheduled_at" class="schedule-input" title="Schedule for later" style="padding:6px 8px;border:1px solid var(--border);border-radius: var(--id-radius-sm);background:var(--surface);color:var(--text);font-size: var(--id-text-xs)">
+                    <input type="datetime-local" name="scheduled_at" class="schedule-input" title="Schedule for later" style="padding:var(--id-space-1) var(--id-space-2);border:1px solid var(--id-line);border-radius:var(--id-radius-sm);background:var(--gb-field);color:var(--id-ink);font-size:var(--id-text-xs)">
                     <button type="submit" class="btn-post">Post</button>
                 </div>
             </div>
         </form>
     </div>
+</div>
 </div>
 
 <script src="/suite/social/social.js"></script>

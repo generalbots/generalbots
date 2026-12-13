@@ -735,3 +735,27 @@ dashboards-state-unavailable = Les tableaux de bord sont indisponibles pour le m
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 templates-channel-bot = Bot
 templates-new = Nouveau modèle
+
+# #3444 — actionable candidate review queue
+hr-candidate-queue-title = Choisir une file
+hr-review-keyboard-hint = Ouvrez le panneau de révision d'un enregistrement pour le faire avancer vers un poste, le mettre en attente, le rejeter ou le marquer comme non lié. Un motif est obligatoire et la décision enregistre le réviseur et l'heure.
+hr-review-disposition = Décision
+hr-review-state-advance = Avancé
+hr-review-state-hold = En attente
+hr-review-state-reject = Rejeté
+hr-review-state-unrelated = Non lié
+hr-review-state-none = À réviser
+hr-review-state-application = Candidature
+hr-review-open = Réviser la décision
+hr-review-change = Modifier la décision
+hr-review-vacancy = Poste
+hr-review-reason = Motif
+hr-review-reason-placeholder = Pourquoi cette décision ?
+hr-review-save = Enregistrer la révision
+hr-review-none-vacancy = Aucun poste
+hr-review-unknown-actor = Réviseur inconnu
+hr-review-restricted = Les états de révision ne sont pas disponibles (accès RH requis).
+hr-review-reason-required = Ajoutez un motif avant d'enregistrer.
+hr-review-vacancy-required = Choisissez un poste pour faire avancer ce candidat.
+hr-review-saved = Révision enregistrée.
+hr-review-failed = Impossible d'enregistrer la révision.

@@ -2,8 +2,6 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/campaigns/campaigns-studio.css?v=1" />
 <link rel="stylesheet" href="/suite/campaigns/campaigns-publish.css?v=1" />
-<div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="campaigns-loading">Loading campaigns…</span></div>
-<div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="campaigns-unavailable">Campaigns unavailable</span></div>
 <script src="/suite/campaigns/campaigns-templates.js?v=1"></script>
 <script src="/suite/js/vendor/htmx.min.js"></script>
 <script src="/suite/js/vendor/htmx-json-enc.js"></script>
@@ -21,6 +19,12 @@
 <script src="/suite/js/campaigns/99_init.js"></script>
 
 <div class="gb-app xrm-container" data-gb-app="campaigns">
+    <!-- #3363 — the state markers belong INSIDE the .gb-app root: the shared
+         CSS shows them through `.gb-app[data-gb-state="…"] .gb-state-…`, so
+         as siblings they were always hidden and a failed load could only show
+         a stale "Loading campaigns…" table row. -->
+    <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="campaigns-loading">Loading campaigns…</span></div>
+    <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="campaigns-unavailable">Campaigns unavailable</span></div>
     <!-- Header -->
     <header class="xrm-header">
         <div class="xrm-header-left">
@@ -138,10 +142,10 @@
                 <label class="studio-check"><input type="checkbox" data-publish-channel="instagram"><span data-i18n="campaigns-instagram-feed-post"> 📸 Instagram (feed post)</span></label>
             </div>
         </div>
-        <div class="studio-ai-status" id="studio-publish-status" style="display:none;" data-i18n="campaigns-publishing">Publishing…</div>
+        <div class="studio-ai-status" id="studio-publish-status" style="display:none;" role="status" aria-live="polite" aria-atomic="true" data-i18n="campaigns-publishing">Publishing…</div>
         <div class="xrm-form-actions">
             <button type="button" class="btn-secondary" onclick="window.CampStudio.actions.closePublish()" data-i18n="action-cancel">Cancel</button>
-            <button type="button" class="btn-primary" onclick="window.CampStudio.actions.doPublish()" ><span data-icon="rocket" aria-hidden="true"></span> <span data-i18n="campaigns-publish-btn">Publish</span></button>
+            <button type="button" class="btn-primary" id="studio-publish-btn" onclick="window.CampStudio.actions.doPublish()" ><span data-icon="rocket" aria-hidden="true"></span> <span data-i18n="campaigns-publish-btn">Publish</span></button>
         </div>
     </div>
 </div>
@@ -440,4 +444,4 @@ document.querySelectorAll('.xrm-tab[data-view]').forEach(tab => {
         }
     });
 });
-</script>
+</script><script src="/suite/campaigns/campaigns-recovery.js?v=1"></script>

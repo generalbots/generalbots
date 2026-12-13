@@ -1568,3 +1568,5 @@ brazil-validator-kind = Type
 brazil-validator-value = Value
 brazil-validator-nfe-key = NFe key
 brazil-service-unavailable = The tax service did not answer. Nothing was submitted.
+canvas-boot-error = Canvas could not start.
+canvas-retry = Retry

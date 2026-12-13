@@ -75,6 +75,12 @@
     }
 
     function toggleSettingsSidebar() {
+        // #3363 — one drawer implementation: settings-nav.js owns aria state,
+        // focus return, Escape and the compact breakpoint.
+        if (window.GBSettingsDrawer) {
+            window.GBSettingsDrawer.toggle();
+            return;
+        }
         const sidebar = document.querySelector('.settings-sidebar');
         const overlay = document.getElementById('sidebar-overlay');
         sidebar.classList.toggle('open');
