@@ -177,6 +177,9 @@
     }
     undo.textContent = t("mail-archive-undo", "Undo") + " (" + count + ")";
     undo.hidden = false;
+    window.setTimeout(function () {
+      if (state.undoUntil && Date.now() >= state.undoUntil) clearUndo();
+    }, UNDO_MS + 200);
   }
 
   function clearUndo() {

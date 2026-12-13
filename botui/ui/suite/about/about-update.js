@@ -327,5 +327,5 @@
     init();
   }
 
-  window.GBAboutUpdate = { check: checkUpdates, load: loadAbout, openLicenses: openLicenses };
+  window.GBAboutUpdate = { check: checkUpdates, load: loadAbout };
 })();

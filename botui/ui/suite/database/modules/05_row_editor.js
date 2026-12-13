@@ -301,56 +301,67 @@
     };
 
     function contextForChat() {
-        if (!DB.chatContext) return null;
+        if (!DB.chatContext) return t('db-context-none', 'No field selected');
         var col = column(DB.chatContext.column);
-        if (!col) return null;
-        return {
-            label: DB.currentTable + '.' + col.name,
-            detail: 'type: ' + typeLabel(col) + ' · ' + (DB.isNullable(col.name) ? t('db-nullable', 'nullable') : t('db-not-null', 'not null'))
-        };
+        if (!col) return t('db-context-none', 'No field selected');
+        return t('db-context-line', 'Database field {table}.{column} · type {type} · {nullability}', {
+            table: DB.currentTable,
+            column: col.name,
+            type: typeLabel(col),
+            nullability: DB.isNullable(col.name) ? t('db-nullable', 'nullable') : t('db-not-null', 'not null')
+        });
     }
 
     DBApp.explainField = function explainField(name) {
         var col = column(name);
         if (!col) return;
         DB.chatContext = { column: name };
+        if (DB.chatHandle) {
+            DB.chatHandle.update({
+                entity: { name: DB.currentTable + '.' + name },
+                context: 'field',
+                question: t('db-chat-field-q', 'Explain this field type and what values it accepts.')
+            });
+        }
         var host = document.getElementById('db-chat-mount');
-        var api = host && host.__gbEntityChat;
-        if (api) api.open();
+        var input = host && host.querySelector('.gb-entity-question');
+        if (input) input.focus();
     };
 
     function mountChat() {
-        if (!window.GBEntityChat) return;
+        if (!window.GBEntityChat || !window.GBEntityChat.attach) return;
         var host = document.getElementById('db-chat-mount');
-        if (!host || host.__gbEntityChat) return;
-        window.GBEntityChat.mount({
-            appId: 'database',
-            root: host,
-            getContext: function () {
-                if (!DB.chatContext && DB.activeCell) {
-                    DB.chatContext = { column: DB.activeCell.col };
+        if (!host || host.__gbChatBound) return;
+        host.__gbChatBound = true;
+        host.innerHTML = '';
+        var wrap = document.createElement('div');
+        wrap.className = 'db-chat-inline';
+        var actions = document.createElement('div');
+        actions.className = 'db-chat-actions';
+        var explain = document.createElement('button');
+        explain.type = 'button';
+        explain.textContent = t('db-explain-type', 'Explain this field type');
+        actions.appendChild(explain);
+        var target = document.createElement('div');
+        wrap.appendChild(actions);
+        wrap.appendChild(target);
+        host.appendChild(wrap);
+        var config = {
+            id: 'database',
+            entity: { type: 'app', id: 'database', name: 'Database' },
+            question: t('db-chat-field-q', 'Explain this field type and what values it accepts.'),
+            recheck: function () {
+                if (!DB.chatContext || !column(DB.chatContext.column)) {
+                    return { allowed: false, message: t('db-select-field', 'Select a field first.') };
                 }
-                return contextForChat();
-            },
-            resolve: function (ctx) {
-                if (!ctx) return null;
-                var name = ctx.label.split('.').pop();
-                return column(name) ? ctx : null;
-            },
-            suggestions: [
-                {
-                    label: t('db-explain-type', 'Explain this field type'),
-                    onSelect: function (api) {
-                        var ctx = contextForChat();
-                        if (!ctx) {
-                            api.showPreview({ message: t('db-select-field', 'Select a field first.') });
-                            return;
-                        }
-                        api.setContext(ctx);
-                        api.showPreview({ message: t('db-explain-type-hint', 'Only the table, column and type are shared. Queries, row contents and keys are never sent.') });
-                    }
-                }
-            ]
+                return { allowed: true };
+            }
+        };
+        Object.defineProperty(config, 'context', { get: contextForChat });
+        DB.chatHandle = window.GBEntityChat.attach(target, config);
+        explain.addEventListener('click', function () {
+            var name = DB.chatContext ? DB.chatContext.column : (DB.activeCell ? DB.activeCell.col : null);
+            if (name) DBApp.explainField(name);
         });
     }
 

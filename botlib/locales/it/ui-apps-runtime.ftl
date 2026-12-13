@@ -1102,3 +1102,10 @@ campaigns-preview-page = La tua pagina
 campaigns-preview-generated-image = Immagine generata
 campaigns-sms-chars = caratteri
 campaigns-sms-split = caratteri — verrà diviso
+
+# #3509 — project blockers contextual chat
+project-blockers-chat = Summarize the blockers for this milestone
+project-blockers-context = Project {project} · milestone {milestone}
+project-blockers-question = Summarize the blockers for this milestone. Use only this project and its tasks.
+project-blockers-placeholder = Ask about the blockers in this project
+project-blockers-stale = The project changed, so the draft was not created.

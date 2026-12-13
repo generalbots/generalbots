@@ -30,10 +30,12 @@ function initCampStudio() {
         1,
         null
       ).then(function () {
-        GBModal.alert("Instagram campaign scheduled (AI content pipeline).");
+        GBModal.alert(campaignsT("campaigns-instagram-scheduled",
+          "Instagram campaign scheduled (AI content pipeline)."));
         window.CampStudio.monitor.load();
       }).catch(function (err) {
-        GBModal.alert("Instagram campaign failed: " + err.message);
+        GBModal.alert(campaignsT("campaigns-instagram-failed",
+          "Instagram campaign failed: {message}", { message: err.message }));
       });
     });
   }

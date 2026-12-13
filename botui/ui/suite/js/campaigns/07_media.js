@@ -43,7 +43,7 @@ window.CampStudio.media = {
   async generate() {
     var prompt = document.getElementById("studio-img-prompt").value.trim();
     if (!prompt) {
-      GBModal.alert("Describe the image first.");
+      GBModal.alert(campaignsT("campaigns-image-need-prompt", "Describe the image first."));
       return;
     }
     var status = document.getElementById("studio-img-status");
@@ -81,7 +81,9 @@ window.CampStudio.media = {
       dialog.style.display = "none";
       document.getElementById("studio-img-prompt").value = "";
       if (status) status.style.display = "none";
-      GBModal.alert("Image generated — it is applied to the " + channel + " preview automatically.");
+      GBModal.alert(campaignsT("campaigns-image-applied",
+        "Image generated — it is applied to the {channel} preview automatically.",
+        { channel: channel }));
     } catch (err) {
       console.error("Image generate error:", err);
       if (status) { status.style.display = "block"; status.textContent = "Error: " + err.message; }

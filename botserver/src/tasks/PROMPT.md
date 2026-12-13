@@ -86,7 +86,7 @@ User Intent
 |---------|--------|-------------|
 | `SEND MAIL` | `SEND MAIL TO "{email}" WITH subject, body` | Send email |
 | `SEND TEMPLATE` | `SEND TEMPLATE "{name}" TO "{email}"` | Send email template |
-| `SEND SMS` | `SEND SMS TO "{phone}" MESSAGE "{text}"` | Send SMS |
+| `SEND SMS` | `SEND SMS "{phone}", "{text}"` | Send SMS |
 | `TALK` | `TALK "{message}"` | Respond to user |
 | `HEAR` | `HEAR "{phrase}" AS {variable}` | Listen for user input |
 
@@ -95,24 +95,24 @@ User Intent
 | Keyword | Syntax | Description |
 |---------|--------|-------------|
 | `CREATE FILE` | `CREATE FILE "{path}" WITH {content}` | Create file in .gbdrive |
-| `READ FILE` | `READ FILE "{path}"` | Read file content |
-| `WRITE FILE` | `WRITE FILE "{path}" WITH {content}` | Write to file |
+| `READ` | `READ "{path}"` | Read file content |
+| `WRITE` | `WRITE "{path}", {content}` | Write to file |
 | `DELETE FILE` | `DELETE FILE "{path}"` | Delete file |
-| `COPY FILE` | `COPY FILE "{source}" TO "{dest}"` | Copy file |
-| `MOVE FILE` | `MOVE FILE "{source}" TO "{dest}"` | Move/rename file |
-| `LIST FILES` | `LIST FILES "{path}"` | List directory contents |
-| `UPLOAD` | `UPLOAD {data} TO "{path}"` | Upload file |
-| `DOWNLOAD` | `DOWNLOAD "{url}" TO "{path}"` | Download file |
+| `COPY` | `COPY "{source}", "{dest}"` | Copy file |
+| `MOVE` | `MOVE "{source}", "{dest}"` | Move/rename file |
+| `LIST` | `LIST "{path}"` | List directory contents |
+| `UPLOAD` | `UPLOAD {data}, "{path}"` | Upload file |
+| `DOWNLOAD` | `DOWNLOAD "{url}", "{path}"` | Download file |
 
 ### HTTP Operations
 
 | Keyword | Syntax | Description |
 |---------|--------|-------------|
-| `GET HTTP` | `GET HTTP "{url}"` | HTTP GET request |
-| `POST HTTP` | `POST HTTP "{url}" WITH {data}` | HTTP POST request |
-| `PUT HTTP` | `PUT HTTP "{url}" WITH {data}` | HTTP PUT request |
+| `POST` | `POST "{url}", {data}` | HTTP POST request |
+| `PUT` | `PUT "{url}", {data}` | HTTP PUT request |
+| `PATCH` | `PATCH "{url}", {data}` | HTTP PATCH request |
 | `DELETE HTTP` | `DELETE HTTP "{url}"` | HTTP DELETE request |
-| `WEBHOOK` | `WEBHOOK "{url}" WITH {data}` | Send webhook |
+| `WEBHOOK` | `WEBHOOK "{url}"` | Send webhook |
 
 ### AI/LLM Operations
 

@@ -17,7 +17,7 @@ SET HEADER "X-Tenant", tenant
 
 ```basic
 SET HEADER "Accept", "application/json"
-response = GET HTTP "https://api.example.com/items"
+response = POST "https://api.example.com/items", #{ name: "widget" }
 ```
 
 ## Limits

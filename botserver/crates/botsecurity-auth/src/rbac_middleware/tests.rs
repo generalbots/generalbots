@@ -68,8 +68,8 @@ async fn test_hr_writes_are_admin_only_and_reads_reach_authenticated_employees()
     manager.register_routes(routes).await;
     let user = AuthenticatedUser::new(Uuid::new_v4(), "employee@example.com".to_string())
         .with_role(Role::User);
-    let admin = AuthenticatedUser::new(Uuid::new_v4(), "hr@example.com".to_string())
-        .with_role(Role::Admin);
+    let admin =
+        AuthenticatedUser::new(Uuid::new_v4(), "hr@example.com".to_string()).with_role(Role::Admin);
 
     for method in ["POST", "PUT", "DELETE"] {
         for path in [

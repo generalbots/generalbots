@@ -19,6 +19,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from basic_catalog import parse_advertised, parse_unavailable
 from basic_statements import parse_directives, template_usage
 
 REPO = Path(__file__).resolve().parent.parent
@@ -27,6 +28,7 @@ CRATES = BOTSERVER / "crates"
 LOCAL_KEYWORDS = BOTSERVER / "src" / "basic" / "keywords"
 KEYWORDS_MOD = LOCAL_KEYWORDS / "mod.rs"
 ALIASES = CRATES / "botbasic_compiler" / "src" / "syntax_transforms" / "convert_multiword_keywords.rs"
+UNSUPPORTED = CRATES / "botbasic_compiler" / "src" / "unsupported_syntax.rs"
 DOCS = REPO / "botbook" / "src" / "04-basic-scripting"
 TEMPLATES = REPO / "bottemplates"
 
@@ -260,53 +262,6 @@ def parse_aliases() -> list[dict]:
     return sorted(out, key=lambda a: a["name"])
 
 
-def parse_advertised() -> list[str]:
-    if not KEYWORDS_MOD.is_file():
-        return []
-    text = read(KEYWORDS_MOD)
-    m = re.search(r"fn get_all_keywords\(\)[^{]*\{", text)
-    if not m:
-        return []
-    end = text.find("\n}", m.end())
-    body = text[m.end():end if end > 0 else len(text)]
-    # Only real catalog entries end in `.to_string()`; comments inside the
-    # function may quote example forms such as `"url"`.
-    entries = re.findall(r'"([^"]+)"\.to_string\(\)', body)
-    return sorted({" ".join(s.split()) for s in entries})
-
-
-def parse_unavailable() -> list[dict]:
-    """Removed verbs: `get_unavailable_keywords()` plus the compiler table.
-
-    The catalog function chains `botbasic_compiler::unsupported_syntax::UNAVAILABLE_STATEMENTS`,
-    so the generator must read both sources or the removed governance phrases
-    disappear from the reference.
-    """
-    pairs: list[tuple[str, str]] = []
-    if KEYWORDS_MOD.is_file():
-        text = read(KEYWORDS_MOD)
-        m = re.search(r"fn get_unavailable_keywords\(\)[^{]*\{", text)
-        if m:
-            end = text.find("\n}", m.end())
-            body = text[m.end():end if end > 0 else len(text)]
-            pairs.extend(re.findall(r'\(\s*"([^"]+)"\s*,\s*"([^"]*)"\s*,?\s*\)', body, re.S))
-    unsupported = CRATES / "botbasic_compiler" / "src" / "unsupported_syntax.rs"
-    if unsupported.is_file():
-        text = read(unsupported)
-        m = re.search(r"UNAVAILABLE_STATEMENTS[^=]*=\s*&\[(.*?)\n\];", text, re.S)
-        if m:
-            pairs.extend(re.findall(r'\(\s*"([^"]+)"\s*,\s*"([^"]*)"\s*,?\s*\)', m.group(1), re.S))
-    unique: dict[str, str] = {}
-
-    def clean(value: str) -> str:
-        """Collapse Rust line-continuation backslashes and stray whitespace."""
-        return " ".join(re.sub(r"\\\s+", " ", value).split())
-
-    for name, alternative in pairs:
-        unique.setdefault(clean(name), clean(alternative))
-    return [{"name": name, "alternative": unique[name]} for name in sorted(unique)]
-
-
 def parse_builtins() -> list[str]:
     """Rhai engine keywords: provided by the engine, not registered by us."""
     path = CRATES / "botbasic_compiler" / "src" / "syntax_transforms" / "convert_while_wend_syntax.rs"
@@ -379,7 +334,7 @@ def build_inventory() -> dict:
         add(entry["function"])
     signatures = [k["signature"] for k in keywords]
     signatures += [f["name"].replace("_", " ") for f in functions]
-    advertised = parse_advertised()
+    advertised = parse_advertised(KEYWORDS_MOD)
     missing = []
     for name in advertised:
         normalized = " ".join(name.replace("_", " ").upper().split())
@@ -388,7 +343,7 @@ def build_inventory() -> dict:
         if any(signature_matches(sig, normalized.split()) for sig in signatures):
             continue
         missing.append(name)
-    unavailable = parse_unavailable()
+    unavailable = parse_unavailable(KEYWORDS_MOD, UNSUPPORTED)
     usage = template_usage(TEMPLATES, set(missing) | {e["name"] for e in unavailable})
     for entry in keywords:
         entry["status"] = "registered"

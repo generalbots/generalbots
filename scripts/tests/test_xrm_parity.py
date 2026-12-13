@@ -153,6 +153,18 @@ class LegacyApiShimTest(unittest.TestCase):
         self.assertIn("StatusCode::GONE", text)
         self.assertIn("configure_legacy_routes", text)
 
+    def test_root_crm_deep_link_redirects_in_both_servers(self) -> None:
+        servers = (
+            ROOT / "botui" / "src" / "ui_server" / "mod.rs",
+            ROOT / "botserver" / "src" / "main_module" / "server" / "run_axum_server.rs",
+        )
+        for path in servers:
+            text = path.read_text(encoding="utf-8")
+            self.assertIn('"/crm"', text, f"{path.name} has no root /crm route")
+            self.assertIn('"/crm/*', text, f"{path.name} has no /crm child route")
+            self.assertIn("legacy_crm_redirect", text)
+            self.assertIn("/suite/xrm/xrm.html", text)
+
     def test_no_live_crm_route_survives_the_rename(self) -> None:
         live = {
             route

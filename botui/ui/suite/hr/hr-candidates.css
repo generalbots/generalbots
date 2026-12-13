@@ -107,3 +107,22 @@
   .hr-review-actions .btn-primary,
   .hr-review-actions .btn-secondary { flex: 1 1 auto; }
 }
+
+/* #3526 — queue beside a restricted profile. */
+.hr-candidate-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,38%);gap:14px;align-items:start}
+.hr-candidate-detail{position:sticky;top:0;padding:14px;border:1px solid var(--id-line);border-radius:var(--id-radius-control);background:var(--id-surface-solid);box-shadow:var(--id-shadow-card)}
+.hr-candidate-detail[hidden]{display:none}
+.hr-candidate-detail-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.hr-candidate-detail-head h3{margin:0;font-size:var(--id-text-md)}
+.hr-candidate-detail-meta,.hr-candidate-detail-note{color:var(--id-muted);font-size:var(--text-2xs)}
+.hr-candidate-detail-why{padding:8px;border:1px dashed var(--id-line);border-radius:var(--id-radius-sm);font-size:var(--text-2xs)}
+.hr-candidate-history{font-size:var(--text-2xs);color:var(--id-muted);margin-bottom:10px}
+.hr-candidate-detail-reason{display:grid;gap:4px;font-size:var(--text-2xs);color:var(--id-muted)}
+.hr-candidate-detail-reason textarea{padding:8px;border:1px solid var(--id-line);border-radius:var(--id-radius-sm);background:var(--id-paper);color:var(--id-ink);font:inherit;font-size:var(--id-text-xs)}
+.hr-candidate-detail-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.hr-candidate-detail-actions .btn-secondary,.hr-candidate-detail-actions .btn-primary{flex:1 1 auto;justify-content:center}
+.hr-candidate-detail-status{min-height:1.2em;color:var(--id-danger-text);font-size:var(--text-2xs)}
+.hr-candidate-card.is-selected{border-color:var(--id-accent);box-shadow:var(--id-focus)}
+.hr-candidate-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hr-chat-host{margin:12px 20px}
+@media (max-width:900px){.hr-candidate-layout{grid-template-columns:1fr}.hr-candidate-detail{position:static}}

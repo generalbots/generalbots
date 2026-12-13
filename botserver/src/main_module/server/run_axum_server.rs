@@ -373,6 +373,13 @@ pub(super) fn build_base_router(
     #[cfg(not(feature = "vibe"))]
     let base_router = base_router.nest_service("/static", ServeDir::new(site_path));
 
+    // #3327 — the pre-#3329 CRM deep link at the host root (`/crm`) lands on
+    // XRM in every UI profile: the ServeDir tree, the embedded tree and the
+    // desktop-local build. `/suite/crm` is redirected by the nested UI router.
+    let base_router = base_router
+        .route("/crm", axum::routing::get(legacy_crm_redirect))
+        .route("/crm/*rest", axum::routing::get(legacy_crm_redirect));
+
     let ui_path = std::env::var("BOTUI_PATH").unwrap_or_else(|_| {
         if std::path::Path::new("./botui/ui/suite").exists() {
             "./botui/ui/suite".to_string()

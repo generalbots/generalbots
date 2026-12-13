@@ -235,7 +235,9 @@ mod tests {
             "' AUDIT LOG is only a comment",
             "REM TRANSFER CONVERSATION is only a comment",
             "// REQUIRE APPROVAL is only a comment",
+            "' ON CHANGE describes a setting, not a statement",
             "TALK \"AUDIT LOG\"",
+            "TALK \"ON CHANGE\"",
             "message = \"TRANSFER CONVERSATION TO billing\"",
         ] {
             assert!(diagnose(source).is_none(), "{source}");

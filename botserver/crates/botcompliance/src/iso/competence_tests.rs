@@ -11,7 +11,7 @@ use crate::types::{TrainingRecord, TrainingType};
 fn competent_report(user_id: Uuid) -> super::competence::CompetenceReport {
     super::competence::CompetenceReport {
         user_id,
-        roles: vec!["standard_user".to_string()],
+        roles: vec!["security_admin".to_string()],
         required: Vec::new(),
         gaps: Vec::new(),
         compliant: true,
@@ -175,6 +175,38 @@ fn a_handover_requires_both_sides_to_be_competent_and_every_item_done() {
         decision.missing_items,
         vec![HandoverItemKey::CredentialsRotated]
     );
+}
+
+#[test]
+fn a_handover_requires_both_people_to_hold_the_real_role() {
+    let registry = RoleRegistry::seeded();
+    let from = Uuid::new_v4();
+    let to = Uuid::new_v4();
+    let request = handover_request(from, to);
+
+    let mut outgoing = competent_report(from);
+    outgoing.roles = vec!["standard_user".to_string()];
+    let decision = evaluate_handover(
+        &registry,
+        &request,
+        &outgoing,
+        &competent_report(to),
+    );
+    assert!(decision
+        .blockers
+        .contains(&HandoverBlocker::OutgoingRoleMissing));
+
+    let mut incoming = competent_report(to);
+    incoming.roles = vec!["standard_user".to_string()];
+    let decision = evaluate_handover(
+        &registry,
+        &request,
+        &competent_report(from),
+        &incoming,
+    );
+    assert!(decision
+        .blockers
+        .contains(&HandoverBlocker::IncomingRoleMissing));
 }
 
 #[test]

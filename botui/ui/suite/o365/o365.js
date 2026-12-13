@@ -331,7 +331,7 @@ async function connectAccount(){
         window.location.assign(data.authorize_url);
         return;
     }
-    if(data.connected){ loadAll(); return; }
+    if(data.connected){ clearCached(); loadAll(); return; }
     showFeedback(t('o365-not-configured',
         'Microsoft 365 is not configured for this deployment yet.'),'error');
 }
@@ -340,6 +340,7 @@ function disconnectAccount(){
     GBModal.confirm('Disconnect o365 account?', async function(){
     var data=await apiCall('/api/o365/disconnect',{method:'POST'});
     if(!data) return;
+    clearCached();
     showFeedback('Account disconnected','success');
     loadAll();
     });
@@ -355,10 +356,20 @@ function bindDelegated(){
     root.addEventListener('click', function(e){
         var tab = e.target.closest('.o365-tabs [data-tab]');
         if (tab) { switchTab(tab.getAttribute('data-tab'), tab); return; }
+        var refresh = e.target.closest('[data-o365-refresh]');
+        if (refresh) {
+            var scope = refresh.getAttribute('data-o365-refresh');
+            if (scope === 'sharepoint') loadSharePoint();
+            else if (scope === 'calendar') loadCalendar();
+            else if (scope === 'onedrive') loadOneDrive(state.currentFolder || 'root');
+            else if (scope === 'teams') loadTeams();
+            return;
+        }
         var btn = e.target.closest('[data-o365-action]');
         if (!btn) return;
         var action = btn.getAttribute('data-o365-action');
         if (action === 'load-all') loadAll();
+        else if (action === 'setup-help') openSetupHelp();
         else if (action === 'show-create-meeting') showCreateMeeting();
         else if (action === 'sync-now') syncNow();
         else if (action === 'connect') connectAccount();
@@ -389,6 +400,31 @@ function bindDelegated(){
     });
 }
 
+function openSetupHelp(){
+    var tab = state.currentTab || 'sharepoint';
+    var info = state.status[tab] || { status: 'uninitialized' };
+    var name = TAB_NAMES[tab] || tab;
+    if (!window.GBEntityChat || typeof window.GBEntityChat.open !== 'function') {
+        showFeedback(t('o365-chat-unavailable',
+            'Chat is not available here. Open Chat from the desktop for setup help.'), 'error');
+        return;
+    }
+    // Only the public tab name and a general state leave the app: never a
+    // token, account detail or file content.
+    window.GBEntityChat.open({
+        app: 'o365',
+        title: t('o365-setup-title', 'Help me set up this service'),
+        question: t('o365-setup-question', 'Help me set up this service and understand its permissions.'),
+        context: { label: t('o365-setup-context', '{service} · {status}', {
+            service: name,
+            status: statusCopy(info.status)
+        }) },
+        resolve: function () {
+            return { allowed: !!document.querySelector('[data-gb-app="o365"]') };
+        }
+    });
+}
+
 function loadAll(){loadSharePoint();loadCalendar();loadOneDrive('root');loadTeams();loadSettings()}
 
 function init(){
@@ -396,6 +432,8 @@ function init(){
     var tabs = Array.prototype.slice.call(document.querySelectorAll('.o365-tabs [data-tab]'));
     var active = tabs.filter(function(t){ return t.classList.contains('active') || t.getAttribute('aria-selected') === 'true'; })[0] || tabs[0];
     if (active) switchTab(active.getAttribute('data-tab') || 'sharepoint', active);
+    ['sharepoint','calendar','onedrive','teams'].forEach(function(tab){renderConnBar(tab)});
+    updateStats();
     loadAll();
 }
 

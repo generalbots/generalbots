@@ -273,7 +273,9 @@ pub async fn handle_complete_review(
 pub async fn handle_iso_readiness(
     State(pool): State<Arc<DbPool>>,
     headers: HeaderMap,
+    Extension(user): Extension<AuthenticatedUser>,
 ) -> Result<Json<iso::ReadinessReport>, ComplianceError> {
+    require_admin(&user)?;
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool
             .get()

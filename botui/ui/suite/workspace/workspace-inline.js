@@ -396,4 +396,55 @@
         var modal = document.getElementById("workspace-modal");
         if (modal) modal.innerHTML = "";
     };
+
+    /* #3596 — the collapsed panel used to hide its meaning behind an
+       aria-hidden icon. The toggle now names the panel, mirrors aria-expanded
+       and keeps the contents out of the focus order while collapsed. */
+    function setMembersPanel(open, focusToggle) {
+        var panel = document.getElementById("members-panel");
+        var toggle = document.getElementById("members-panel-toggle");
+        var content = document.getElementById("members-panel-content");
+        if (!panel || !toggle || !content) return;
+        panel.classList.toggle("collapsed", !open);
+        toggle.setAttribute("aria-expanded", open ? "true" : "false");
+        content.inert = !open;
+        content.setAttribute("aria-hidden", open ? "false" : "true");
+        if (open) {
+            var heading = document.getElementById("members-panel-title");
+            if (heading) heading.focus();
+        } else if (focusToggle) {
+            toggle.focus();
+        }
+    }
+
+    window.toggleMembersPanel = function () {
+        var panel = document.getElementById("members-panel");
+        if (!panel) return;
+        var open = panel.classList.contains("collapsed");
+        setMembersPanel(open, !open);
+    };
+
+    window.closeMembersPanel = function () {
+        setMembersPanel(false, true);
+    };
+
+    function initMembersPanel() {
+        var toggle = document.getElementById("members-panel-toggle");
+        var close = document.getElementById("members-panel-close");
+        if (toggle) {
+            toggle.addEventListener("click", function (event) {
+                event.preventDefault();
+                window.toggleMembersPanel();
+            });
+        }
+        if (close) close.addEventListener("click", function () { window.closeMembersPanel(); });
+        var panel = document.getElementById("members-panel");
+        if (panel) setMembersPanel(!panel.classList.contains("collapsed"), false);
+    }
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initMembersPanel);
+    } else {
+        initMembersPanel();
+    }
 })();

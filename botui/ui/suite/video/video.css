@@ -387,3 +387,55 @@
 [data-gb-app="video"] .image-to-video-result{
   margin: 0 var(--id-space-4) var(--id-space-4);
 }
+
+/* #3519 — camera state, last confirmed frame and event timeline. */
+[data-gb-app="video"] .camera-card{cursor:pointer}
+[data-gb-app="video"] .camera-card:focus-visible{box-shadow:var(--id-focus);outline:none}
+[data-gb-app="video"] .camera-state-badge{
+  display:inline-block;
+  padding:1px var(--id-space-2);
+  border-radius:var(--id-radius-pill);
+  font-size:var(--id-text-2xs);
+  font-weight:600;
+  text-transform:uppercase;
+  letter-spacing:.04em;
+}
+[data-gb-app="video"] .camera-state-badge.live{background:var(--id-success-soft);color:var(--id-success-text)}
+[data-gb-app="video"] .camera-state-badge.recorded{background:var(--id-accent-soft);color:var(--id-accent-text)}
+[data-gb-app="video"] .camera-state-badge.offline{background:var(--id-danger-soft);color:var(--id-danger-text)}
+[data-gb-app="video"] .camera-state-badge.stale{background:var(--id-warn-soft);color:var(--id-warn-text)}
+[data-gb-app="video"] .camera-confirmed{display:block;color:var(--id-muted);font-size:var(--id-text-2xs)}
+[data-gb-app="video"] .video-timeline{display:grid;gap:var(--id-space-2)}
+[data-gb-app="video"] .video-timeline-actions{display:flex;align-items:center;gap:var(--id-space-2);flex-wrap:wrap}
+[data-gb-app="video"] .video-timeline-camera{font-size:var(--id-text-xs);color:var(--id-muted)}
+[data-gb-app="video"] .video-timeline-track{
+  position:relative;
+  min-height:54px;
+  border:1px solid var(--id-line);
+  border-radius:var(--id-radius-sm);
+  background:var(--id-fill);
+  overflow:hidden;
+}
+[data-gb-app="video"] .video-timeline-event{
+  position:absolute;
+  top:50%;
+  transform:translate(-50%,-50%);
+  width:22px;
+  height:22px;
+  border:0;
+  background:transparent;
+  cursor:pointer;
+  padding:0;
+}
+[data-gb-app="video"] .video-timeline-dot{
+  display:block;
+  width:10px;
+  height:10px;
+  margin:auto;
+  border-radius:50%;
+  background:var(--id-accent);
+}
+[data-gb-app="video"] .video-timeline-event:focus-visible .video-timeline-dot,
+[data-gb-app="video"] .video-timeline-event:hover .video-timeline-dot{box-shadow:var(--id-focus)}
+[data-gb-app="video"] .video-timeline-empty{padding:var(--id-space-3);text-align:center;color:var(--id-muted);font-size:var(--id-text-xs)}
+[data-gb-app="video"] .video-timeline-status{margin:0;font-size:var(--id-text-xs);color:var(--id-muted)}

@@ -67,6 +67,28 @@ resolves there through the retired-app alias.
 | Merge | Combine multiple lists |
 | Deduplicate | Remove duplicate contacts |
 
+### Live audience and preview
+
+The campaign workspace keeps the editable message beside a recipient preview.
+Choosing an audience list calls `POST /api/xrm/lists/{id}/preview` and shows the
+**eligible** count next to the count **excluded by consent**, plus the first
+five eligible recipients. The count is recalculated whenever the list changes
+and is stored with the draft as `metrics.list_id` and `metrics.audience`.
+
+Validation is inline, not a browser alert:
+
+| Condition | Effect |
+|---|---|
+| Empty message content | Scheduling is blocked; the draft still saves |
+| Preview denied (401/403) | Scheduling is blocked |
+| Preview unavailable | Scheduling is blocked until the service returns |
+| Approval exists and the subject, body or list changed | *Approval out of date* — scheduling is blocked until a new review is requested |
+
+Publishing a campaign requires an explicit **live delivery** confirmation; the
+editor preview is the only test surface. Errors keep the draft and the dialog
+open, and the contextual Chat handoff passes only the campaign revision and
+aggregate audience counts (never recipient addresses).
+
 ### Analytics
 
 | Metric | Description |
@@ -277,7 +299,7 @@ tracking-enabled,true
 
 ---
 
-## Scheduling and execution
+## Sending & Execution
 
 Campaign execution is a real backend flow (not a stub). When you trigger a send the server:
 

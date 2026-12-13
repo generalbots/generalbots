@@ -70,6 +70,41 @@
   z-index: 61;
   right: 16px;
   bottom: 18px;
+  width: min(380px, calc(100vw - 24px));
+}
+
+.canvas-chat-inline {
+  padding: 8px;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-card);
+  background: var(--id-surface-solid);
+  box-shadow: var(--id-shadow-card);
+}
+
+.canvas-chat-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.canvas-chat-actions button {
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-pill);
+  background: var(--id-paper);
+  color: var(--id-ink);
+  font: inherit;
+  font-size: var(--id-text-xs, 12px);
+  cursor: pointer;
+}
+
+.canvas-chat-actions button:hover,
+.canvas-chat-actions button:focus-visible {
+  border-color: var(--id-accent);
+  box-shadow: var(--id-focus);
+  outline: none;
 }
 
 .layer-element {

@@ -1077,3 +1077,10 @@ campaigns-preview-page = 내 페이지
 campaigns-preview-generated-image = 생성된 이미지
 campaigns-sms-chars = 자
 campaigns-sms-split = 자 — 분할됩니다
+
+# #3509 — project blockers contextual chat
+project-blockers-chat = Summarize the blockers for this milestone
+project-blockers-context = Project {project} · milestone {milestone}
+project-blockers-question = Summarize the blockers for this milestone. Use only this project and its tasks.
+project-blockers-placeholder = Ask about the blockers in this project
+project-blockers-stale = The project changed, so the draft was not created.

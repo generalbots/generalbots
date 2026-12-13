@@ -48,6 +48,18 @@ assert(mail.includes("mail-record-draft-ready"), "Mail explains that nothing was
 assert(mail.includes("mail-record-draft-waiting"), "a refused save keeps the old draft");
 assert(!/requestSubmit|\.submit\(/.test(mail), "Mail never sends the new draft automatically");
 
+const integrations = [
+    "botui/ui/suite/people/modules/people-state/02_contacts.js",
+    "botui/ui/suite/people/modules/people-state/02b_contact_profile.js",
+    "botui/ui/suite/hr/modules/04_candidates.js",
+    "botserver/crates/botxrm/src/ui/fragments/record_detail.rs",
+    "botserver/crates/bottickets/src/ui/handle_tickets_cards.rs",
+    "botserver/crates/botbilling/src/billing_ui/handle_subscription_cancel.rs",
+];
+for (const file of integrations) {
+    assert(read(file).includes("data-gb-send-email"), `${file} exposes the shared action`);
+}
+
 for (const locale of LOCALES) {
     const catalog = read(`botlib/locales/${locale}/email.ftl`);
     for (const key of [

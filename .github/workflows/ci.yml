@@ -1342,6 +1342,10 @@ jobs:
           # safe_destination_key vectors (shared fixture, re-checked in botdrive).
           node botui/ui/suite/tests/webtest-integrations-sharepoint-transfer.js
           node botui/ui/suite/tests/webtest-ui-mobile-office.js
+          # #3357 — mobile layouts, RBAC declarations, contextual Chat drafts and
+          # People/HR reconciliation for the business apps.
+          node botui/ui/suite/tests/3357_business_areas_test.js
+          node botui/ui/suite/hr/tests/candidate_review_test.js
           # #3301 — a refused DOCX write-back is visible: the untouched file, the
           # reason and the paragraph that could not be preserved, never a raw code.
           node botui/ui/suite/tests/3301_docs_refusal_notice_test.js

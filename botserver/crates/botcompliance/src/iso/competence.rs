@@ -342,6 +342,8 @@ pub enum HandoverBlocker {
     MissingItems(Vec<HandoverItemKey>),
     OutgoingNotCompetent(Vec<TrainingType>),
     IncomingNotCompetent(Vec<TrainingType>),
+    OutgoingRoleMissing,
+    IncomingRoleMissing,
     SubjectMismatch,
 }
 
@@ -378,6 +380,20 @@ pub fn evaluate_handover(
     }
     if outgoing.user_id != request.from_user_id || incoming.user_id != request.to_user_id {
         blockers.push(HandoverBlocker::SubjectMismatch);
+    }
+    if !outgoing
+        .roles
+        .iter()
+        .any(|held| normalize_role(held) == role)
+    {
+        blockers.push(HandoverBlocker::OutgoingRoleMissing);
+    }
+    if !incoming
+        .roles
+        .iter()
+        .any(|held| normalize_role(held) == role)
+    {
+        blockers.push(HandoverBlocker::IncomingRoleMissing);
     }
 
     let mut missing_items = Vec::new();

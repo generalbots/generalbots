@@ -260,7 +260,8 @@
     compose(fromElement(button));
   }, true);
 
-  if (document.body && window.MutationObserver) {
+  function watchButtons() {
+    if (!document.body || !window.MutationObserver) return;
     var observer = new window.MutationObserver(function () {
       if (permissionState === false) markPermission(false);
     });
@@ -278,8 +279,12 @@
   };
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", function () { canSend(); });
+    document.addEventListener("DOMContentLoaded", function () {
+      canSend();
+      watchButtons();
+    });
   } else {
     canSend();
+    watchButtons();
   }
 })(window, document);

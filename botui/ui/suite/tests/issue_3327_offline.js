@@ -174,6 +174,18 @@ tests.push(test("cancelling the confirmation stops before submit", function () {
   });
 }));
 
+tests.push(test("the stored browser capability accompanies fill and click", function () {
+  var harness = makeSandbox(handlerFor(plan()), true);
+  harness.sandbox.sessionStorage.setItem("xrm-browser-capability:session-1", "cap-1");
+  return harness.sandbox.xrmSubmitRun(task()).then(function (result) {
+    check(result.submitted === true, "the run is submitted");
+    var fill = harness.calls.find(function (call) { return call.url.indexOf("/fill") !== -1; });
+    var click = harness.calls.find(function (call) { return call.url.indexOf("/click") !== -1; });
+    check(fill && fill.headers["X-Browser-Capability"] === "cap-1", "the fill carries the capability");
+    check(click && click.headers["X-Browser-Capability"] === "cap-1", "the click carries the capability");
+  });
+}));
+
 tests.push(test("the legacy manual confirmation still records an outcome", function () {
   var harness = makeSandbox(handlerFor(plan()), true);
   return harness.sandbox.xrmConfirmRun(task(), true).then(function (result) {

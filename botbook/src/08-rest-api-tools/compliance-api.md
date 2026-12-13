@@ -48,9 +48,11 @@ surface; the dashboard and page routes are not in that page at all.
 `rbac_middleware/routes_admin.rs:118-126` registers `/api/compliance/**` for all
 four verbs with an **empty role list**, so any authenticated user passes; a
 regression test pins that non-admin reads stay allowed
-(`rbac_middleware/tests.rs:132-165`). Only one handler adds its own check:
-`POST /api/compliance/audit` refuses everyone except admins, super admins,
-service and bot principals (`handlers/handle_list_audit_logs.rs:49-51,144-148`).
+(`rbac_middleware/tests.rs:132-165`). Handlers add their own checks where the
+data is sensitive: `POST /api/compliance/audit` refuses everyone except admins,
+super admins, service and bot principals
+(`handlers/handle_list_audit_logs.rs:49-51,144-148`), and the ISO audit, review
+and readiness routes are admin-only (`handlers/iso.rs`).
 
 Every table is branch-scoped. Reads and writes resolve the branch from the
 server-minted JWT claims and fall back to the default bot's branch when the
@@ -211,8 +213,9 @@ An audit completes only when the auditor is not the owner of the audited area
 and a conclusion is supplied. A management review completes only with a chair,
 all five ISO 9.3 inputs (`audit_results`, `corrective_action_status`,
 `risk_status`, `objectives`, `interested_parties`) and at least one decision.
-Audit and review creation is restricted to administrators; completion is also
-allowed for the named auditor or chair.
+Reading the audit/review lists and the readiness report, and creating audit or
+review records, is restricted to administrators; completion is also allowed for
+the named auditor or chair.
 
 `GET /readiness` aggregates the recorded audits, reviews and corrective actions:
 overdue audits and reviews, open findings, overdue actions and actions still

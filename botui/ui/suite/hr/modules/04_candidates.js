@@ -26,7 +26,9 @@
         advance: { label: 'hr-review-state-advance', fallback: 'Advanced', badge: 'badge-info' },
         hold: { label: 'hr-review-state-hold', fallback: 'On hold', badge: 'badge-warning' },
         reject: { label: 'hr-review-state-reject', fallback: 'Rejected', badge: 'badge-danger' },
-        unrelated: { label: 'hr-review-state-unrelated', fallback: 'Unrelated', badge: 'badge-neutral' }
+        unrelated: { label: 'hr-review-state-unrelated', fallback: 'Unrelated', badge: 'badge-neutral' },
+        link: { label: 'hr-link-existing', fallback: 'Linked contact', badge: 'badge-info' },
+        request_info: { label: 'hr-request-info', fallback: 'Information requested', badge: 'badge-warning' }
     };
     let offset = 0;
     let rows = [];
@@ -205,7 +207,7 @@
     }
 
     function dispositionOptions(selected) {
-        return ['advance', 'hold', 'reject', 'unrelated'].map(function (value) {
+        return ['advance', 'hold', 'request_info', 'link', 'reject', 'unrelated'].map(function (value) {
             const meta = DISPOSITIONS[value];
             return '<option value="' + value + '"' +
                 (value === String(selected || '') ? ' selected' : '') + '>' +

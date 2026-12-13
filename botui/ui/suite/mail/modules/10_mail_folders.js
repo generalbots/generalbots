@@ -72,7 +72,9 @@
       '<div class="modal-footer">' +
       '<button class="btn-secondary" type="button" data-mail-close data-i18n="action-cancel">' + esc(t("action-cancel", "Cancel")) + "</button>" +
       "</div></form>";
-    modal.querySelector("[data-mail-close]").addEventListener("click", function () { modal.close(); });
+    Array.prototype.slice.call(modal.querySelectorAll("[data-mail-close]")).forEach(function (button) {
+      button.addEventListener("click", function () { modal.close(); });
+    });
     modal.addEventListener("click", function (event) {
       if (event.target === modal) modal.close();
     });
@@ -375,7 +377,10 @@
 
   function applyPins() {
     var list = pinned();
-    Array.prototype.slice.call(document.querySelectorAll("#mail-folders .nav-row[data-folder]")).forEach(function (row) {
+    var rows = Array.prototype.slice.call(
+      document.querySelectorAll("#mail-folders .nav-row[data-folder]")
+    );
+    rows.forEach(function (row) {
       var name = row.getAttribute("data-folder");
       var on = list.indexOf(name) >= 0;
       row.classList.toggle("is-pinned", on);
@@ -386,6 +391,18 @@
         button.title = on ? t("mail-folder-unpin", "Unpin folder") : t("mail-folder-pin", "Pin folder");
       }
     });
+    // Pinned folders stay on top, in the order they were pinned.
+    var group = rows.length ? rows[0].parentNode : null;
+    if (!group) return;
+    var ordered = rows.slice().sort(function (left, right) {
+      var leftIndex = list.indexOf(left.getAttribute("data-folder"));
+      var rightIndex = list.indexOf(right.getAttribute("data-folder"));
+      if (leftIndex >= 0 && rightIndex >= 0) return leftIndex - rightIndex;
+      if (leftIndex >= 0) return -1;
+      if (rightIndex >= 0) return 1;
+      return 0;
+    });
+    ordered.forEach(function (row) { group.appendChild(row); });
   }
 
   // ---- Drag and drop ---------------------------------------------------------

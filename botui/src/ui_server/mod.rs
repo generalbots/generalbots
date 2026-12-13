@@ -311,6 +311,11 @@ pub fn configure_router() -> Router {
     router = router
         .route("/suite/crm", get(legacy_crm_redirect))
         .route("/suite/crm/*path", get(legacy_crm_redirect));
+    // #3327 — the same link at the host root (`/crm`), used by saved URLs and
+    // by the desktop shell's path-based app resolution.
+    router = router
+        .route("/crm", get(legacy_crm_redirect))
+        .route("/crm/*path", get(legacy_crm_redirect));
 
     router = add_static_routes(router, &suite_path);
 

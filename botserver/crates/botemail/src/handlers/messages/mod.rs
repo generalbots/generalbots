@@ -118,6 +118,7 @@ mod list_messages;
 // #3298 — what the outbound spool is still holding, scoped to the caller.
 mod queue_status;
 mod reply_headers;
+mod send_delivery;
 mod send_email;
 mod smtp_settings;
 #[cfg(feature = "mail")]

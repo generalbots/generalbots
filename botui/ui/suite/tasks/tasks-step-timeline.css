@@ -82,6 +82,7 @@
 .gb-step-btn:hover,
 .gb-step-btn:focus-visible { box-shadow: var(--id-focus); outline: none; }
 .gb-step-btn:disabled { opacity: var(--id-disabled-opacity); cursor: default; box-shadow: none; }
+.gb-step-icon { display: inline-flex; align-items: center; vertical-align: -2px; }
 .gb-step-preview {
   padding: var(--id-space-2);
   border: 1px solid var(--id-accent);

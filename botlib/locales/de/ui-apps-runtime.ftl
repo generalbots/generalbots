@@ -846,14 +846,6 @@ project-status-rejected = The status change was rejected: {error}. The project a
 slides-delete-confirm = Diese Präsentation löschen?
 slides-deleted = Präsentation gelöscht
 slides-delete-failed = Löschen fehlgeschlagen: {error}
-campaign-new = Neue Kampagne
-campaigns-all = Überwachung
-campaigns-lists = Listen
-campaigns-templates = Vorlagen
-campaigns-title = Kampagnen-Studio
-campaigns-live-ack = Dies ist ein echter Versand, kein Testversand.
-campaigns-live-note = Die Editor-Vorschau ist die einzige Testoberfläche; beim Veröffentlichen wird an die ausgewählte Liste gesendet.
-campaigns-live-ack-required = Bestätigen Sie vor dem Veröffentlichen, dass dies ein echter Versand ist.
 
 # #3474 — campaign audience, validation and contextual Chat.
 campaigns-audience-title = Zielgruppe
@@ -911,3 +903,10 @@ campaigns-preview-page = Ihre Seite
 campaigns-preview-generated-image = Generiertes Bild
 campaigns-sms-chars = Zeichen
 campaigns-sms-split = Zeichen — wird geteilt
+
+# #3509 — project blockers contextual chat
+project-blockers-chat = Summarize the blockers for this milestone
+project-blockers-context = Project {project} · milestone {milestone}
+project-blockers-question = Summarize the blockers for this milestone. Use only this project and its tasks.
+project-blockers-placeholder = Ask about the blockers in this project
+project-blockers-stale = The project changed, so the draft was not created.

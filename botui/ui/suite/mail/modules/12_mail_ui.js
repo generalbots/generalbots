@@ -308,6 +308,19 @@
         applyReader(next);
       });
     }
+    var accountList = document.getElementById("accounts-list");
+    if (accountList && !accountList.dataset.mailBound) {
+      accountList.dataset.mailBound = "1";
+      accountList.addEventListener("click", function (event) {
+        var item = event.target.closest ? event.target.closest(".account-item[data-account-id]") : null;
+        if (!item) return;
+        var select = document.getElementById("mail-account-select");
+        if (select) {
+          select.value = item.getAttribute("data-account-id") || "";
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      });
+    }
     var select = document.getElementById("mail-account-select");
     if (select && !select.dataset.mailBound) {
       select.dataset.mailBound = "1";

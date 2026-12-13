@@ -1,3 +1,7 @@
+.browser-root {
+  position: relative;
+}
+
 .browser-nav-btn.is-stop {
   color: var(--id-danger);
   border-color: var(--id-danger-line);

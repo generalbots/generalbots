@@ -202,6 +202,14 @@
     select(row.getAttribute("data-kr-id"));
   });
 
+  document.addEventListener("keydown", function (event) {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    var row = event.target.closest && event.target.closest(".key-result-item[data-kr-id]");
+    if (!row || event.target.closest("button")) return;
+    event.preventDefault();
+    select(row.getAttribute("data-kr-id"));
+  });
+
   document.addEventListener("goals:key-result-selected", function (event) {
     // The outcome modal owns its own copy; a selection change invalidates the
     // approval it was showing, even though the proposal card is already gone.

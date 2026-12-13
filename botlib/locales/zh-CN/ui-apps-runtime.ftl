@@ -846,14 +846,6 @@ project-status-rejected = The status change was rejected: {error}. The project a
 slides-delete-confirm = 删除此演示文稿？
 slides-deleted = 演示文稿已删除
 slides-delete-failed = 删除失败：{error}
-campaign-new = 新建活动
-campaigns-all = 监控
-campaigns-lists = 列表
-campaigns-templates = 模板
-campaigns-title = 活动工作室
-campaigns-live-ack = 这是正式发送，不是测试发送。
-campaigns-live-note = 编辑器预览是唯一的测试界面；发布后将发送到所选列表。
-campaigns-live-ack-required = 发布前请确认这是正式发送。
 
 # #3474 — campaign audience, validation and contextual Chat.
 campaigns-audience-title = 受众
@@ -911,3 +903,10 @@ campaigns-preview-page = 您的页面
 campaigns-preview-generated-image = 生成的图像
 campaigns-sms-chars = 字符
 campaigns-sms-split = 字符 — 将被拆分
+
+# #3509 — project blockers contextual chat
+project-blockers-chat = Summarize the blockers for this milestone
+project-blockers-context = Project {project} · milestone {milestone}
+project-blockers-question = Summarize the blockers for this milestone. Use only this project and its tasks.
+project-blockers-placeholder = Ask about the blockers in this project
+project-blockers-stale = The project changed, so the draft was not created.

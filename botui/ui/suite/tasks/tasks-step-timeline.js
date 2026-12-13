@@ -26,6 +26,13 @@
 
   function t(key, fallback, params) { return D.t(key, fallback, params); }
 
+  function icon(name) {
+    if (window.GBIcons && typeof window.GBIcons.html === "function") {
+      return '<span class="gb-step-icon" aria-hidden="true">' + window.GBIcons.html(name, 13) + "</span> ";
+    }
+    return "";
+  }
+
   function esc(value) {
     return String(value == null ? "" : value)
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
@@ -119,9 +126,9 @@
         esc(t("tasks-step-approve-or-retry", "Approve or retry after reviewing the preview")) + "</p>" +
         '<div class="gb-step-blocked-actions">' +
         '<button type="button" class="gb-step-btn primary" data-gb-step-preview="' + esc(blocked.id) + '">' +
-        esc(t("tasks-step-preview-change", "Preview change")) + "</button>" +
+        icon("eye") + esc(t("tasks-step-preview-change", "Preview change")) + "</button>" +
         '<button type="button" class="gb-step-btn" data-gb-step-ask="' + esc(blocked.id) + '">' +
-        esc(t("tasks-step-ask-blocking", "What is blocking this step?")) + "</button></div>" +
+        icon("message") + esc(t("tasks-step-ask-blocking", "What is blocking this step?")) + "</button></div>" +
         renderPreview(blocked) + "</article>";
     } else {
       html += '<p class="gb-step-empty">' + esc(t("tasks-step-empty", "No steps recorded yet.")) + "</p>";
