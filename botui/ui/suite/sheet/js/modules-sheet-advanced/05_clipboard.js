@@ -82,6 +82,9 @@
     const sample = (plan.sample || []).map(function (cell) { return shorten(cell.value); })
       .filter(function (text) { return text !== ""; });
     if (sample.length) parts.push(sample.join(", "));
+    if (plan.skipped && plan.skipped.length) {
+      parts.push(tr("sheet-fill-protected", "{count} protected", { count: plan.skipped.length }));
+    }
     return parts.join(" · ");
   }
 

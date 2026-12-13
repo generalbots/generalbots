@@ -419,6 +419,11 @@
         renderTimeline();
       });
     }
+    var retry = document.getElementById("events-stream-retry");
+    if (retry && retry.dataset.gbBound !== "1") {
+      retry.dataset.gbBound = "1";
+      retry.addEventListener("click", retryStream);
+    }
     renderFilter();
     renderToolbar();
     if (!document.body.dataset.gbEventsKeys) {
@@ -434,6 +439,12 @@
           event.preventDefault();
           var filterEl = document.getElementById("events-filter");
           if (filterEl) filterEl.focus();
+        } else if ((event.key === "r" || event.key === "R") && state.selected) {
+          var action = document.querySelector(".events-inspector .events-btn");
+          if (action && !action.disabled) {
+            event.preventDefault();
+            action.click();
+          }
         } else if (event.key === "Escape" && state.selected) {
           state.selected = null;
           renderTimeline();
@@ -443,25 +454,58 @@
     }
   }
 
-  function init() {
-    if (!document.getElementById("events-app")) return;
-    bind();
+  function setStatus(status, message) {
+    state.status = status;
+    state.statusMessage = message || "";
+    if (status === "unavailable") {
+      state.started = false;
+      state.close = null;
+    }
+    renderToolbar();
     renderTimeline();
-    renderInspector();
+  }
+
+  function start() {
+    if (!document.getElementById("events-app")) return;
     if (state.started || !NS.api || typeof NS.api.openAllStream !== "function") return;
     state.started = true;
-    state.close = NS.api.openAllStream(onEnvelope);
+    setStatus("connecting");
+    state.close = NS.api.openAllStream(onEnvelope, function (status) {
+      if (status === "live") {
+        state.status = "live";
+        state.statusMessage = "";
+        renderToolbar();
+        return;
+      }
+      setStatus("unavailable");
+    });
   }
 
   function stop() {
     if (typeof state.close === "function") state.close();
     state.started = false;
     state.close = null;
+    if (state.status !== "unavailable") setStatus("idle");
+  }
+
+  function retryStream() {
+    stop();
+    setStatus("connecting");
+    start();
+  }
+
+  function init() {
+    if (!document.getElementById("events-app")) return;
+    bind();
+    renderTimeline();
+    renderInspector();
   }
 
   NS.stream = {
     init: init,
+    start: start,
     stop: stop,
+    retry: retryStream,
     render: function () { renderTimeline(); renderInspector(); renderToolbar(); },
     state: state
   };

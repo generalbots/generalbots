@@ -139,6 +139,9 @@
         "Replay requires an administrator account. Nothing can be delivered from here."));
       return;
     }
+    // #3475 — the unfiltered stream is the administrator inspector. Open it
+    // only after the role check; the service enforces the same rule.
+    if (NS.stream && typeof NS.stream.start === "function") NS.stream.start();
     loadLetters();
   }
 

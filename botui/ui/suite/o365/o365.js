@@ -23,6 +23,8 @@ function clearCached(){
     state.calendarEvents=[];
     state.onedriveFiles=[];
     state.teams=[];
+    state.services={};
+    state.servicesLoaded=false;
     state.status={};
     ['sharepoint','calendar','onedrive','teams'].forEach(function(tab){renderConnBar(tab)});
     updateStats();
@@ -268,21 +270,28 @@ async function createMeeting(){
 }
 
 async function syncNow(){
-    showFeedback('Syncing...','success');
-    var syncEl=document.getElementById('settings-sync');
-    if(syncEl)syncEl.textContent='Syncing...';
+    showFeedback(t('o365-syncing','Syncing…'),'success');
     var data=await apiCall('/api/o365/sync',{method:'POST'});
-    if(!data){
-        if(syncEl)syncEl.textContent=(typeof window.gbT === "function" ? window.gbT("o365-never", "Never") : "Never");
-        return;
+    if(!data||data.error){
+        showFeedback(t('o365-sync-failed',
+            'Sync did not complete. Check the connection and try again.'),'error');
+    }else{
+        showFeedback(t('o365-sync-complete','Sync complete.'),'success');
     }
-    loadAll();
+    loadServices();
+    loadSettings();
+    loadOneDrive(state.currentFolder||'root');
 }
 
 async function updateSync(type,frequency){
     var data=await apiCall('/api/o365/settings/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:type,frequency:parseInt(frequency)})});
-    if(!data) return;
-    showFeedback('Sync frequency updated','success');
+    if(!data||data.applied===false){
+        showFeedback(t('o365-sync-setting-not-applied',
+            'This setting is not available for this service.'),'error');
+    }else{
+        showFeedback(t('o365-sync-frequency-updated','Sync frequency updated.'),'success');
+    }
+    loadServices();
 }
 
 async function connectAccount(){
@@ -395,7 +404,8 @@ function bindDelegated(){
 
 function openSetupHelp(){
     var tab = state.currentTab || 'sharepoint';
-    var info = state.status[tab] || { status: 'uninitialized' };
+    var service = state.services[tab] || null;
+    var status = service ? service.state : (state.status[tab] || {}).status;
     var name = TAB_NAMES[tab] || tab;
     if (!window.GBEntityChat || typeof window.GBEntityChat.open !== 'function') {
         showFeedback(t('o365-chat-unavailable',
@@ -410,7 +420,7 @@ function openSetupHelp(){
         question: t('o365-setup-question', 'Help me set up this service and understand its permissions.'),
         context: { label: t('o365-setup-context', '{service} · {status}', {
             service: name,
-            status: statusCopy(info.status)
+            status: statusCopy(status)
         }) },
         resolve: function () {
             return { allowed: !!document.querySelector('[data-gb-app="o365"]') };
@@ -418,7 +428,7 @@ function openSetupHelp(){
     });
 }
 
-function loadAll(){loadSharePoint();loadCalendar();loadOneDrive('root');loadTeams();loadSettings()}
+function loadAll(){loadServices();loadSharePoint();loadCalendar();loadOneDrive('root');loadTeams();loadSettings()}
 
 function init(){
     bindDelegated();

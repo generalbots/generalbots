@@ -114,7 +114,7 @@ impl WorkdayTimeline {
                 }
                 PunchKind::BreakStart => {
                     if let Some(started) = work_started.take() {
-                        worked = worked + (punch.at - started).max(Duration::zero());
+                        worked = worked + non_negative(punch.at - started);
                     }
                     if break_started.is_none() {
                         break_started = Some(punch.at);
@@ -122,7 +122,7 @@ impl WorkdayTimeline {
                 }
                 PunchKind::BreakEnd => {
                     if let Some(started) = break_started.take() {
-                        break_time = break_time + (punch.at - started).max(Duration::zero());
+                        break_time = break_time + non_negative(punch.at - started);
                     }
                     if work_started.is_none() {
                         work_started = Some(punch.at);
@@ -130,19 +130,19 @@ impl WorkdayTimeline {
                 }
                 PunchKind::Out => {
                     if let Some(started) = work_started.take() {
-                        worked = worked + (punch.at - started).max(Duration::zero());
+                        worked = worked + non_negative(punch.at - started);
                     }
                     if let Some(started) = break_started.take() {
-                        break_time = break_time + (punch.at - started).max(Duration::zero());
+                        break_time = break_time + non_negative(punch.at - started);
                     }
                 }
             }
         }
 
         if let Some(started) = work_started {
-            worked = worked + (now - started).max(Duration::zero());
+            worked = worked + non_negative(now - started);
         } else if let Some(started) = break_started {
-            break_time = break_time + (now - started).max(Duration::zero());
+            break_time = break_time + non_negative(now - started);
         }
 
         let last_kind = ordered.last().map(|punch| punch.kind);

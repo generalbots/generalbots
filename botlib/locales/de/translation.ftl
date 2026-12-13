@@ -114,3 +114,12 @@ translation-error-generic = Die Werkstatt konnte diese Anfrage nicht abschließe
 translation-error-no-provider = Für diesen Bot ist kein Übersetzungsanbieter eingerichtet.
 translation-error-budget = Das Übersetzungsbudget für diesen Lauf ist erschöpft.
 translation-error-nothing-pending = Alle Segmente dieses Entwurfs sind bereits übersetzt.
+
+# -----------------------------------------------------------------------------
+# Glossarprüfung (#3544)
+# -----------------------------------------------------------------------------
+translation-glossary-differences = Glossarabweichungen
+translation-glossary-difference = { $source } sollte { $target } lauten
+translation-action-resolve = Begriff anwenden
+translation-notice-resolved = Glossarbegriff angewendet.
+translation-error-difference = Diese Glossarabweichung gilt nicht mehr.

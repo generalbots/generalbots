@@ -432,62 +432,12 @@
         }
     };
 
-    function contextForChat() {
-        var list = selectedList();
-        if (!list.length) return t("canvas-context-none", "No element selected");
-        var groups = {};
-        list.forEach(function (el) { if (el.group) groups[el.group] = true; });
-        var groupIds = Object.keys(groups);
-        var types = list.map(function (el) { return el.type; });
-        return t("canvas-context-line", "Canvas {target} · revision {rev} · {count} element(s): {types}", {
-            target: groupIds.length ? (t("canvas-group", "Group") + " " + groupIds[0]) : (list[0].type + " " + list[0].id),
-            rev: C.historyIndex,
-            count: list.length,
-            types: types.join(", ")
-        });
-    }
-
-    function chatConfig(question) {
-        var config = {
-            id: "canvas",
-            entity: { type: "app", id: "canvas", name: "Canvas" },
-            question: question || t("canvas-chat-group-q", "Explain this group and how it was assembled."),
-            recheck: function () {
-                if (!selectedList().length) {
-                    return { allowed: false, message: t("canvas-select-group", "Select a group or element first.") };
-                }
-                return { allowed: true };
-            }
-        };
-        Object.defineProperty(config, "context", { get: contextForChat });
-        return config;
-    }
-
-    function openChat(question) {
-        if (!window.GBEntityChat || !window.GBEntityChat.mount) return;
-        C.chatHandle = window.GBEntityChat.mount(chatConfig(question));
-    }
-
-    function mountChat() {
-        C.openChat = openChat;
-    }
-
-    function updateChat() {
-        if (!C.chatHandle) return;
-        var list = selectedList();
-        C.chatHandle.update({
-            entity: { name: list.length ? (t("canvas-group", "Group") + " · " + list.length) : "Canvas" },
-            context: "selection"
-        });
-    }
-
     function init() {
         if (!document.getElementById("canvas-app-root")) return;
         if (C._selectionInit) return;
         C._selectionInit = true;
         C.updateSelectionToolbar();
         C.renderLayers();
-        mountChat();
         var toolbar = document.getElementById("canvas-selection-toolbar");
         if (toolbar) {
             toolbar.addEventListener("click", function (e) {
@@ -510,7 +460,6 @@
 
     C.selectionInit = init;
     C.duplicateSelected = C.duplicateSelection;
-    C.updateChat = updateChat;
     if (document.readyState !== "loading") init();
     document.addEventListener("htmx:afterSwap", init);
 })();

@@ -76,9 +76,11 @@ the reviewer's decision was accepted and signed.
 ## Routes
 
 The app uses `POST/GET /api/approvals`, the exact revision at
-`GET /api/approvals/{id}/revision`, then the per-approval `route`, `delegate`,
-`decide`, `sign`, `update-content`, `check-sla`, `publish` and `verify`
-routes. The generated list is
+`GET /api/approvals/{id}/revision`, the private review point at
+`GET /api/approvals/{id}/review`, `PUT/DELETE /api/approvals/{id}/review/note`
+and `POST /api/approvals/{id}/review/acknowledge`, then the per-approval
+`route`, `delegate`, `decide`, `sign`, `update-content`, `check-sla`, `publish`
+and `verify` routes. The generated list is
 [API / approvals](../../08-rest-api-tools/generated/api-approvals.md) and the
 state machine lives in `botserver/crates/botconsent/src/approvals/`.
 

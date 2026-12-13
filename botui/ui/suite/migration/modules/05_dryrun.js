@@ -316,6 +316,7 @@
   function render() {
     setStatePill();
     setBanner();
+    renderChangeSummary();
     renderEstimate();
     renderConflicts();
   }

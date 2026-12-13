@@ -190,8 +190,8 @@
       if (!A.review || typeof A.review.allowed !== "function") return true;
       return A.review.allowed(action);
     };
-    var blocked = function (action) { return disabled || !allow(action); };
     var block = function (disabledFlag) { return disabled || disabledFlag ? " disabled" : ""; };
+    var actionBlock = function (action) { return disabled || !allow(action) ? " disabled" : ""; };
     var staleBlock = function (action) { return disabled || stale || !allow(action) ? " disabled" : ""; };
     host.innerHTML =
       (stale
@@ -222,8 +222,8 @@
       '</div>' +
       '<div class="gb-appr-actions-row">' +
       '<button type="button" class="gb-appr-btn gb-appr-btn-primary" data-action="approve"' + staleBlock("approve") + '>' + esc(t("approvals-action-approve")) + '</button>' +
-      '<button type="button" class="gb-appr-btn gb-appr-btn-danger" data-action="reject"' + block(blocked("reject")) + '>' + esc(t("approvals-action-reject")) + '</button>' +
-      '<button type="button" class="gb-appr-btn" data-action="changes"' + block(blocked("request_changes")) + '>' + esc(t("approvals-action-request-changes")) + '</button>' +
+      '<button type="button" class="gb-appr-btn gb-appr-btn-danger" data-action="reject"' + actionBlock("reject") + '>' + esc(t("approvals-action-reject")) + '</button>' +
+      '<button type="button" class="gb-appr-btn" data-action="changes"' + actionBlock("request_changes") + '>' + esc(t("approvals-action-request-changes")) + '</button>' +
       '<button type="button" class="gb-appr-btn" data-action="sign"' + staleBlock("sign") + '>' + esc(t("approvals-action-sign")) + '</button>' +
       '<button type="button" class="gb-appr-btn" data-action="publish"' + (disabled || stale || !allow("publish") || record.status !== "signed" ? " disabled" : "") + '>' + esc(t("approvals-action-publish")) + '</button>' +
       '<button type="button" class="gb-appr-btn" data-action="verify"' + block() + '>' + esc(t("approvals-action-verify")) + '</button>' +

@@ -165,9 +165,9 @@
     function activate(path, line) {
         var buffer = buffers[path];
         if (!buffer) return;
+        setActivePane(path);
         activePath = path;
         window.vibeFilePath = path;
-        setActivePane(path);
         renderTabs();
         renderChangedList();
         updateBar();

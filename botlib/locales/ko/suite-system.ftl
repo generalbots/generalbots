@@ -499,7 +499,7 @@ monitoring-tile-stage-next = 다음 단계
 # explorer destination preview/undo and editor change navigation.
 terminal-tabs-label = 터미널 세션
 terminal-toolbar-label = 터미널 작업
-terminal-toolbar-hint = Ctrl+T 새로 · Ctrl+F 찾기 · Esc 닫기
+terminal-toolbar-hint = Ctrl+T 새로 · Ctrl+PageDown 다음 세션 · Ctrl+F 찾기 · Esc 닫기
 terminal-new-tab-shortcut = 새 터미널 (Ctrl+T)
 terminal-close-tab = 탭 닫기
 terminal-close-tab-confirm-title = 터미널 탭 닫기

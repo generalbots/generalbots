@@ -274,8 +274,8 @@ pub async fn find_free_slots_api(
             .filter(calendar_events::org_id.eq(scope.org_id))
             .filter(calendar_events::bot_id.eq(scope.bot_id))
             .filter(calendar_events::calendar_id.eq_any(&calendar_ids))
-            .filter(calendar_events::start_time.lt(query.window_end))
-            .filter(calendar_events::end_time.gt(query.window_start))
+            .filter(calendar_events::start_time.lt(window_end))
+            .filter(calendar_events::end_time.gt(window_start))
             .filter(calendar_events::status.ne("cancelled"))
             // Transparent events are shown but do not block a shared slot.
             .filter(calendar_events::busy_status.ne("free"))

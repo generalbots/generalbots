@@ -308,7 +308,6 @@
         renderOrders(panel, platform, items, ready ? 'ready' : 'unavailable');
     };
     app.viewPlatformOrders = function (id) { return app.openPlatformOrders(id); };
-
     app.closePlatformOrders = function () {
         var panel = element('banking-platform-orders');
         if (panel) {

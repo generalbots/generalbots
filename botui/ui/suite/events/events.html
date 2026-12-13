@@ -1,5 +1,5 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/events/events.css?v=2" />
+<link rel="stylesheet" href="/suite/events/events.css?v=3" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" />
 
 <div class="gb-app events-app" id="events-app" data-gb-app="events">
@@ -52,10 +52,12 @@
     <p class="events-panel-desc" data-i18n="events-stream-desc">Events grouped by correlation reference. Occurrence time and delivery status are shown separately.</p>
     <div class="events-stream-toolbar">
       <button type="button" id="events-pause-btn" class="events-btn" aria-pressed="false" data-i18n="events-pause">Pause</button>
+      <button type="button" id="events-stream-retry" class="events-btn" hidden></button>
       <span class="events-badge" id="events-unread" role="status" aria-live="polite" hidden></span>
       <label for="events-filter" class="events-filter-label" data-i18n="events-filter-label">Filter</label>
       <select id="events-filter" class="events-filter"></select>
     </div>
+    <p class="events-status events-stream-status" id="events-stream-status" role="status" aria-live="polite" hidden></p>
     <div class="events-stream-grid">
       <ol class="events-timeline" id="events-timeline" aria-label="Event timeline" data-i18n-aria-label="events-timeline-aria"></ol>
       <div class="events-inspector" id="events-inspector" aria-live="polite"></div>

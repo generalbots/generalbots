@@ -495,7 +495,7 @@ monitoring-tile-stage-next = 下一步
 # explorer destination preview/undo and editor change navigation.
 terminal-tabs-label = 终端会话
 terminal-toolbar-label = 终端操作
-terminal-toolbar-hint = Ctrl+T 新建 · Ctrl+F 查找 · Esc 关闭
+terminal-toolbar-hint = Ctrl+T 新建 · Ctrl+PageDown 下一个会话 · Ctrl+F 查找 · Esc 关闭
 terminal-new-tab-shortcut = 新建终端 (Ctrl+T)
 terminal-close-tab = 关闭标签页
 terminal-close-tab-confirm-title = 关闭终端标签页

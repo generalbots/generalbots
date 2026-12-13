@@ -114,3 +114,12 @@ translation-error-generic = L'espace de travail n'a pas pu terminer cette demand
 translation-error-no-provider = Aucun fournisseur de traduction n'est configuré pour ce bot.
 translation-error-budget = Le budget de traduction de cette exécution est épuisé.
 translation-error-nothing-pending = Tous les segments de ce brouillon sont déjà traduits.
+
+# -----------------------------------------------------------------------------
+# Révision du glossaire (#3544)
+# -----------------------------------------------------------------------------
+translation-glossary-differences = Différences de glossaire
+translation-glossary-difference = { $source } doit être { $target }
+translation-action-resolve = Appliquer le terme
+translation-notice-resolved = Terme du glossaire appliqué.
+translation-error-difference = Cette différence de glossaire ne s'applique plus.

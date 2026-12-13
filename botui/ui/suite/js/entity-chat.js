@@ -109,8 +109,6 @@
         wait();
     }
 
-    // A removable context chip plus an editable question. Nothing is sent and
-    // no decision is taken here: the button only hands the draft to Chat.
     function chatInput() {
         return document.querySelector?.("#window-body-chat #messageInput") ||
             document.getElementById("messageInput");
@@ -198,6 +196,8 @@
         return { ok: true, payload };
     }
 
+    // A removable context chip plus an editable question. Nothing is sent and
+    // no decision is taken here: the button only hands the draft to Chat.
     function attach(host, config) {
         if (!host || !config) return null;
         const entity = config.entity || {};
@@ -234,6 +234,7 @@
         const ask = document.createElement("button");
         ask.type = "button";
         ask.className = "gb-entity-ask";
+        ask.setAttribute("aria-keyshortcuts", "Alt+C");
         ask.textContent = t("entity-chat-ask", "Ask in Chat");
 
         const status = document.createElement("p");
@@ -369,6 +370,15 @@
         const existing = document.getElementById("gb-entity-chat-popover");
         if (existing) existing.remove();
     }
+
+    document.addEventListener("keydown", event => {
+        if (!event.altKey || String(event.key).toLowerCase() !== "c") return;
+        const ask = Array.from(document.querySelectorAll(".gb-entity-ask"))
+            .find(node => node.offsetParent !== null && !node.disabled);
+        if (!ask) return;
+        event.preventDefault();
+        ask.click();
+    });
 
     document.addEventListener("click", event => {
         const button = event.target.closest?.("button[data-chat-app]");

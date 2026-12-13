@@ -1,0 +1,64 @@
+(function () {
+    "use strict";
+    var C = window._canvasApp;
+    if (!C) return;
+
+    function t(key, fallback, params) {
+        var text = window.gbT ? window.gbT(key, fallback) : fallback;
+        Object.keys(params || {}).forEach(function (name) {
+            text = text.split("{" + name + "}").join(String(params[name]));
+        });
+        return text;
+    }
+
+    function selected() {
+        return C.selectedElements ? Array.from(C.selectedElements).filter(function (el) {
+            return C.elements.indexOf(el) !== -1;
+        }) : [];
+    }
+
+    function contextForChat() {
+        var list = selected();
+        if (!list.length) return t("canvas-context-none", "No element selected");
+        var groups = {};
+        list.forEach(function (el) { if (el.group) groups[el.group] = true; });
+        var groupIds = Object.keys(groups);
+        var types = list.map(function (el) { return el.type; });
+        return t("canvas-context-line", "Canvas {target} · revision {rev} · {count} element(s): {types}", {
+            target: groupIds.length ? (t("canvas-group", "Group") + " " + groupIds[0]) : (list[0].type + " " + list[0].id),
+            rev: C.historyIndex,
+            count: list.length,
+            types: types.join(", ")
+        });
+    }
+
+    function openChat(question) {
+        if (!window.GBEntityChat || !window.GBEntityChat.mount) return;
+        var config = {
+            id: "canvas",
+            entity: { type: "app", id: "canvas", name: "Canvas" },
+            question: question || t("canvas-chat-group-q", "Explain this group and how it was assembled."),
+            recheck: function () {
+                if (!selected().length) {
+                    return { allowed: false, message: t("canvas-select-group", "Select a group or element first.") };
+                }
+                return { allowed: true };
+            }
+        };
+        Object.defineProperty(config, "context", { get: contextForChat });
+        C.chatHandle = window.GBEntityChat.mount(config);
+    }
+
+    function updateChat() {
+        if (!C.chatHandle) return;
+        var list = selected();
+        C.chatHandle.update({
+            entity: { name: list.length ? (t("canvas-group", "Group") + " · " + list.length) : "Canvas" },
+            context: "selection"
+        });
+    }
+
+    C.openChat = openChat;
+    C.updateChat = updateChat;
+    C.canvasChatReady = true;
+})();

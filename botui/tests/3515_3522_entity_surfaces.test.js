@@ -127,7 +127,7 @@ check(!fs.existsSync(path.join(ROOT, "botui/ui/suite/compliance")),
 
 // i18n: every new key exists in all ten catalogs.
 const KEYS = [
-  "entity-chat-title", "entity-chat-open", "jukebox-retry", "vision-status-empty",
+  "entity-chat-title", "entity-chat-open", "jukebox-retry", "jukebox-tune", "vision-status-empty",
   "fraud-conflict", "tax-state-accepted", "tickets-mode-note", "social-publish-denied",
   "video-state-stale", "compliance-retired-dismiss"
 ];

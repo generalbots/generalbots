@@ -495,7 +495,7 @@ monitoring-tile-stage-next = 次のステップ
 # explorer destination preview/undo and editor change navigation.
 terminal-tabs-label = ターミナルセッション
 terminal-toolbar-label = ターミナル操作
-terminal-toolbar-hint = Ctrl+T 新規 · Ctrl+F 検索 · Esc 閉じる
+terminal-toolbar-hint = Ctrl+T 新規 · Ctrl+PageDown 次のセッション · Ctrl+F 検索 · Esc 閉じる
 terminal-new-tab-shortcut = 新しいターミナル (Ctrl+T)
 terminal-close-tab = タブを閉じる
 terminal-close-tab-confirm-title = ターミナルタブを閉じる

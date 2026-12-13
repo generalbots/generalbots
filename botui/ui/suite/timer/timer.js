@@ -246,9 +246,7 @@
     var key = finishedAt || endsAt || Date.now();
     if (completedKey === key) return;
     completedKey = key;
-    var fromMin = currentModeMin;
-    var minutes = Math.round(totalSeconds / 60);
-    var label = getLabelForMin(fromMin);
+    var fromMin = currentModeMin, minutes = Math.round(totalSeconds / 60), label = getLabelForMin(fromMin);
     sessions += 1;
     syncSessions();
     enterReady(fromMin, key, away);

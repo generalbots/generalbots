@@ -49,14 +49,7 @@
     var base = window.SheetClipboard && window.SheetClipboard.describeFillPreview
       ? window.SheetClipboard.describeFillPreview(mode, view)
       : t("sheet-fill-preview", "{mode} to {range}", { mode: mode, range: view.range });
-    var parts = [
-      base,
-      t("sheet-fill-cells", "{count} cells", { count: view.count })
-    ];
-    if (view.skipped.length) {
-      parts.push(t("sheet-fill-protected", "{count} protected", { count: view.skipped.length }));
-    }
-    return parts.join(" · ");
+    return base + " · " + t("sheet-fill-cells", "{count} cells", { count: view.count });
   }
 
   function run(direction, mode) {

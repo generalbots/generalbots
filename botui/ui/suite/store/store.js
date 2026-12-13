@@ -171,10 +171,7 @@
 
   function previewApp(app) {
     const verdict = openVerdict(app);
-    if (!verdict.openable) {
-      setDetailStatus(blockerLabel(app, verdict));
-      return;
-    }
+    if (!verdict.openable) { setDetailStatus(blockerLabel(app, verdict)); return; }
     setDetailStatus(t("store-preview-opening", "Opening a preview of {name}…", { name: app.title }));
     launch(app);
   }

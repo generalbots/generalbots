@@ -47,7 +47,10 @@
   function targetGone(target) {
     if (!target) return true;
     if (!document.documentElement.contains(target)) return true;
+    if (target.hidden === true) return true;
     if (target.getAttribute && target.getAttribute("hidden") !== null) return true;
+    if (target.disabled === true) return true;
+    if (target.getAttribute && target.getAttribute("aria-disabled") === "true") return true;
     return false;
   }
 

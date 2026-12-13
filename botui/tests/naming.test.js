@@ -37,7 +37,8 @@ for (const file of files.filter((f) => f.startsWith(ui) && f.endsWith(".html")))
     // Port 5000 (the login app) serves /js and /css from the cloud bundle via
     // its proxy, so those absolute paths resolve outside ui/login on disk.
     if (!fs.existsSync(target) && file.includes(path.sep + "login" + path.sep) && /^(js|css)\//.test(rel)) {
-      target = path.join(ui, "cloud", rel);
+      const local = path.join(ui, "login", rel);
+      target = fs.existsSync(local) ? local : path.join(ui, "cloud", rel);
     }
     if (!fs.existsSync(target)) missing.push(file + " -> " + m[1]);
   }

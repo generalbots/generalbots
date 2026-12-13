@@ -116,3 +116,12 @@ translation-error-generic = The workspace could not complete that request.
 translation-error-no-provider = No translation provider is configured for this bot.
 translation-error-budget = The translation budget for this run is exhausted.
 translation-error-nothing-pending = Every segment of this draft is already translated.
+
+# -----------------------------------------------------------------------------
+# Glossary review (#3544)
+# -----------------------------------------------------------------------------
+translation-glossary-differences = Glossary differences
+translation-glossary-difference = { $source } should read { $target }
+translation-action-resolve = Apply term
+translation-notice-resolved = Glossary term applied.
+translation-error-difference = That glossary difference no longer applies.

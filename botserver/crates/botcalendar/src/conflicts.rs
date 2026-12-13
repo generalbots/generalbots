@@ -4,6 +4,11 @@ use botschema::calendar_events;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ConflictCheckRequest {
     pub calendar_id: Uuid,
+    /// #3510 — extra calendars to treat as busy (shared calendars loaded by the
+    /// app). Empty keeps the single-calendar behaviour every existing caller
+    /// relies on; ids outside the caller's scope match nothing.
+    #[serde(default)]
+    pub calendar_ids: Vec<Uuid>,
     pub start_time: DateTime<Utc>,
     pub end_time: DateTime<Utc>,
     pub exclude_event_id: Option<Uuid>,
@@ -28,11 +33,18 @@ pub async fn check_conflicts_api(
 
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+        // The event's own calendar always participates; the caller may add the
+        // shared calendars it displays so a move is previewed across all of them.
+        let mut calendar_ids = req.calendar_ids;
+        if !calendar_ids.contains(&req.calendar_id) {
+            calendar_ids.insert(0, req.calendar_id);
+        }
+        calendar_ids.truncate(50);
         let records = detect_conflicts(
             &mut conn,
             org_id,
             bot_id,
-            req.calendar_id,
+            &calendar_ids,
             req.start_time,
             req.end_time,
             req.exclude_event_id,

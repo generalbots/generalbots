@@ -39,6 +39,7 @@
 
     var communities = [];
     var current = "";
+    var loaded = false;
     var busy = false;
     var assist = null;
 
@@ -161,7 +162,7 @@
 
     function updateDestination() {
       var allowed = canPublish();
-      publish.disabled = busy || !allowed;
+      publish.disabled = busy || !loaded || !allowed;
       publish.title = allowed
         ? t("social-publish-hint", "Publish (Ctrl+Enter)")
         : t("social-publish-denied", "You no longer have permission to publish here.");
@@ -173,7 +174,7 @@
     function updatePreview() {
       var text = content.value.trim();
       count.textContent = content.value.length + " / " + MAX_LENGTH;
-      refine.disabled = busy || !text;
+      refine.disabled = busy || !loaded || !text;
       refine.title = refine.disabled
         ? t("social-refine-empty", "Write a draft before asking Chat to refine it.")
         : t("social-refine-hint", "Select part of the draft, or use all of it, to ask Chat for a private revision.");

@@ -5,9 +5,9 @@
   box-sizing: border-box;
 }
 
-[data-gb-app="vision"] [hidden] {
+[data-gb-app="vision"] .btn[hidden] {
   /* `.btn` sets an author display value, so the UA `[hidden]` rule needs help. */
-  display: none !important;
+  display: none;
 }
 
 [data-gb-app="vision"] {

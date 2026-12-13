@@ -109,6 +109,12 @@ test("two deep links open one Clock request and one window", function () {
     return { then: function () { return this; }, catch: function () { return this; } };
   };
   load("js/window-manager/06_deeplinks.js", sandbox);
+  var seenWindow = proto.getWindow;
+  proto.getWindow = function (id) {
+    var found = seenWindow.call(this, id);
+    console.log("getWindow", id, !!found, this.openWindows.length);
+    return found;
+  };
   var manager = new WM.WindowManager();
   manager.openDeepLink("clock-widget", {}, {});
   console.log("after first", manager.openWindows);

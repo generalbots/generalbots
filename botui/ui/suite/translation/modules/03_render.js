@@ -260,6 +260,62 @@
       .join("");
   }
 
+  function renderDirection() {
+    var node = el("trDirection");
+    var draft = A.state.draft;
+    if (!node) return;
+    node.textContent = draft
+      ? A.t("translation-direction", "{source} → {target}", {
+          source: draft.source_language || "—",
+          target: draft.target_language || "—"
+        })
+      : "";
+  }
+
+  function renderEstimate() {
+    var node = el("trEstimate");
+    var draft = A.state.draft;
+    if (!node) return;
+    if (!draft) {
+      node.textContent = "";
+      return;
+    }
+    var pending = (draft.segments || []).filter(function (segment) {
+      return segment.status === "pending" || !segment.target;
+    });
+    if (!pending.length) {
+      node.textContent = A.t("translation-estimate-done", "No paid operation pending.");
+      return;
+    }
+    var chars = pending.reduce(function (sum, segment) {
+      return sum + String(segment.source || "").length;
+    }, 0);
+    var tokens = Math.max(1, Math.ceil(chars / 4));
+    node.textContent = A.t("translation-estimate-usage",
+      "Estimated usage: ~{tokens} tokens for {count} segment(s)", {
+        tokens: tokens,
+        count: pending.length
+      });
+  }
+
+  function nextUnreviewed() {
+    var host = el("trSegments");
+    if (!host) return;
+    var rows = Array.prototype.slice.call(host.querySelectorAll(".gb-tr-seg"));
+    if (!rows.length) return;
+    var target = rows.filter(function (row) {
+      var diffs = row.querySelector(".gb-tr-seg-diffs");
+      if (diffs && diffs.textContent.trim()) return true;
+      var badgeNode = row.querySelector(".gb-tr-badge");
+      return badgeNode && badgeNode.classList.contains("is-pending");
+    })[0] || rows[0];
+    target.scrollIntoView({ block: "center", behavior: "smooth" });
+    target.classList.add("is-current");
+    window.setTimeout(function () { target.classList.remove("is-current"); }, 1600);
+    var box = target.querySelector(".gb-tr-seg-target");
+    if (box) box.focus();
+  }
+
   function renderAll() {
     renderDraftMeta(A.state.draft);
     renderSegments(A.state.draft);
@@ -267,6 +323,8 @@
     renderDrafts(A.state.drafts);
     renderGlossaries(A.state.glossaries);
     renderBudget(A.state.budget);
+    renderDirection();
+    renderEstimate();
   }
 
   A.render = {
@@ -280,6 +338,9 @@
     segments: renderSegments,
     differences: differencesHtml,
     versions: renderVersions,
+    nextUnreviewed: nextUnreviewed,
+    direction: renderDirection,
+    estimate: renderEstimate,
     all: renderAll
   };
 })();

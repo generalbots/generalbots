@@ -114,3 +114,12 @@ translation-error-generic = Não foi possível concluir essa solicitação.
 translation-error-no-provider = Nenhum provedor de tradução está configurado para este bot.
 translation-error-budget = O orçamento de tradução desta execução está esgotado.
 translation-error-nothing-pending = Todos os segmentos deste rascunho já estão traduzidos.
+
+# -----------------------------------------------------------------------------
+# Revisão de glossário (#3544)
+# -----------------------------------------------------------------------------
+translation-glossary-differences = Diferenças de glossário
+translation-glossary-difference = { $source } deve ser { $target }
+translation-action-resolve = Aplicar termo
+translation-notice-resolved = Termo do glossário aplicado.
+translation-error-difference = Essa diferença de glossário não se aplica mais.

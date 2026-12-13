@@ -499,7 +499,7 @@ monitoring-tile-stage-next = Следующий шаг
 # explorer destination preview/undo and editor change navigation.
 terminal-tabs-label = Сеансы терминала
 terminal-toolbar-label = Действия терминала
-terminal-toolbar-hint = Ctrl+T новый · Ctrl+F поиск · Esc закрыть
+terminal-toolbar-hint = Ctrl+T новый · Ctrl+PageDown следующая сессия · Ctrl+F поиск · Esc закрыть
 terminal-new-tab-shortcut = Новый терминал (Ctrl+T)
 terminal-close-tab = Закрыть вкладку
 terminal-close-tab-confirm-title = Закрыть вкладку терминала
