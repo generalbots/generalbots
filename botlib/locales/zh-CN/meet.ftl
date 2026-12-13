@@ -235,3 +235,12 @@ meet-msg-mod-op-retention = 设置消息保留期限
 meet-msg-mod-op-hold = 设置法律保留
 meet-msg-mod-op-purge = 清除房间历史记录
 meet-msg-mod-op-export = 导出房间
+
+# --- #3377 Minutes embedded in meeting details ---
+meet-scheduled = 会议与纪要
+meet-recent = 最近的纪要
+meet-minutes = 纪要
+meet-minutes-title = 纪要
+meet-minutes-empty = 打开会议以查看其纪要。
+meet-minutes-unavailable = 此会议暂无纪要。
+meet-close-minutes-panel = 关闭纪要面板

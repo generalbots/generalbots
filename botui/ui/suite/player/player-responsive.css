@@ -1,8 +1,18 @@
 /* Player breakpoints — the library and the queue stay reachable at 390px. */
 
+@media (min-width: 1025px) {
+    .player-app.queue-collapsed {
+        grid-template-columns: 292px minmax(0, 1fr);
+    }
+}
+
 @media (max-width: 1180px) {
     .player-app {
         grid-template-columns: 264px minmax(0, 1fr) 288px;
+    }
+
+    .player-app.queue-collapsed {
+        grid-template-columns: 264px minmax(0, 1fr);
     }
 }
 
@@ -47,7 +57,7 @@
 @media (max-width: 768px) {
     .player-app {
         grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: auto minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr);
     }
 
     .player-drawer-toggle {
@@ -82,6 +92,7 @@
 
     .player-main {
         grid-column: 1;
+        grid-row: 1;
         padding-top: 56px;
     }
 

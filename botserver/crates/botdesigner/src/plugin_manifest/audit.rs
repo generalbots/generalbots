@@ -70,9 +70,10 @@ mod tests {
 
     #[test]
     fn newest_entry_comes_first() {
-        record("install", "audit-sample", "v1.0.0");
-        record("disable", "audit-sample", "signed");
-        let entries = recent(2);
+        let log = AuditLog::default();
+        log.record("install", "audit-sample", "v1.0.0");
+        log.record("disable", "audit-sample", "signed");
+        let entries = log.recent(2);
         assert_eq!(entries[0].action, "disable");
         assert_eq!(entries[1].action, "install");
         assert_eq!(entries[0].plugin, "audit-sample");
@@ -80,9 +81,10 @@ mod tests {
 
     #[test]
     fn ring_is_bounded() {
+        let log = AuditLog::default();
         for index in 0..(MAX_ENTRIES + 5) {
-            record("call", "ring-sample", &index.to_string());
+            log.record("call", "ring-sample", &index.to_string());
         }
-        assert_eq!(recent(MAX_ENTRIES + 5).len(), MAX_ENTRIES);
+        assert_eq!(log.recent(MAX_ENTRIES + 5).len(), MAX_ENTRIES);
     }
 }

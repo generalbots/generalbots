@@ -39,10 +39,12 @@ pub fn layout_pages_with_hf(blocks: &[Block], hf: &HeaderFooter) -> Vec<Page> {
     let mut pages = layouter.finish();
     let total = pages.len().max(1);
     for (index, page) in pages.iter_mut().enumerate() {
-        let (header, footer) = hf.substitute(index + 1, total);
+        // `{pages}` is the last printed page number, so a 12-page document
+        // starting at 3 reads "3 … 14", never "3 … 12" (#3433).
+        let (header, footer) = hf.substitute(index + 1, hf.page_number(total));
         page.header = header;
         page.footer = footer;
-        page.page_no = index + 1;
+        page.page_no = hf.page_number(index + 1);
         page.page_count = total;
     }
     pages

@@ -77,6 +77,27 @@ names the remaining UI limits honestly.
 
 ---
 
+### Weekly review
+
+The **Weekly review** tab answers what needs an owner this week in one list:
+overdue check-ins, off-track key results, outcomes waiting for review and
+failed automations. Each row shows the baseline, current value, target, trend,
+last evidence date and the next action. Filters narrow the list by period,
+owner and team, and survive opening a check-in, saving it and returning. Rows
+are keyboard reachable (arrow keys move, Enter opens the primary action).
+A key result with no evidence reads **No data**, which is different from a
+measured zero.
+
+### AutoTask outcomes
+
+A key result row has an **Outcome** button beside **Check in**. It opens the
+bound task, the last and next run, the ledger evidence, the responsible owner
+and, when a checkpoint measured a value, the proposed check-in. **Apply as
+check-in** persists it with the run/slot marker; **Reverse** restores the
+previous value with a new audited row. A run only updates the key result
+automatically when the consent card granted that measurement policy; otherwise
+the owner reviews every measured change.
+
 ## Goals via chat
 
 The command catalog exposes the module to the same agent used by Chat and
@@ -116,6 +137,9 @@ carries the consent card, and approval is the only write.
 | `/api/goals/runs/:id/{tick,pause,resume,stop}` | POST | Run control |
 | `/api/goals/runs/:id/schedule` | PATCH | Change the cadence while paused |
 | `/api/goals/automation/draft` · `/approve` | POST | Conversational authoring |
+| `/api/goals/review` | GET | Weekly review: overdue, off-track, pending outcomes, failed automations |
+| `/api/goals/key-results/:id/autotask` | GET | Bound run, evidence, proposal, task and owner |
+| `/api/goals/key-results/:id/autotask/apply` · `/reverse` | POST | Confirm or reverse a measured outcome |
 
 ---
 

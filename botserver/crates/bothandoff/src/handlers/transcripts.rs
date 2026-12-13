@@ -6,6 +6,7 @@ use super::{
     api_error, queue_conn, transcript_json, ApiError, TranscriptRow,
 };
 use crate::auth::require_actor;
+use diesel::RunQueryDsl;
 
 const TRANSCRIPT_COLUMNS: &str = "id, session_id, handoff_id, customer, agent, channel, \
     duration_seconds, first_response_seconds, messages, outcome, notes, messages_json, created_at";

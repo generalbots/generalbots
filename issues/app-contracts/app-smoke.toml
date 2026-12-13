@@ -52,15 +52,6 @@ selector = '[data-gb-app="chat"]'
 [app.clock]
 selector = '#gb-clock-root'
 
-[app.clock-widget]
-selector = '[data-gb-widget="clock"]'
-
-[app.compliance]
-selector = '[data-gb-app="compliance"]'
-
-[app.concierge]
-selector = '#gb-concierge'
-
 [app.database]
 selector = '[data-gb-app="database"]'
 
@@ -192,9 +183,6 @@ selector = '[data-gb-app="tasks"]'
 
 [app.tax]
 selector = '[data-gb-app="tax"]'
-
-[app.templates]
-selector = '[data-gb-app="templates"]'
 
 [app.terminal]
 selector = '.botcoder-terminal-container'

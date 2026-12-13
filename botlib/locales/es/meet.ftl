@@ -235,3 +235,12 @@ meet-msg-mod-op-retention = Establecer la retención de mensajes
 meet-msg-mod-op-hold = Aplicar una retención legal
 meet-msg-mod-op-purge = Purgar el historial de la sala
 meet-msg-mod-op-export = Exportar la sala
+
+# --- #3377 Minutes embedded in meeting details ---
+meet-scheduled = Reuniones y actas
+meet-recent = Actas recientes
+meet-minutes = Actas
+meet-minutes-title = Actas
+meet-minutes-empty = Abre una reunión para ver sus actas.
+meet-minutes-unavailable = Las actas no están disponibles para esta reunión.
+meet-close-minutes-panel = Cerrar el panel de actas

@@ -122,7 +122,7 @@ pub fn insert_queue_entry(entry: NewQueueEntry<'_>) -> Result<UuidValue, String>
             (id, bot_id, session_id, user_id, topic, reason, priority, status, metadata,
              branch_id, channel, user_name, waiting_since)
          VALUES ($1, $2, $3, $4, $5, $6, $7, 'queued', $8::jsonb,
-             COALESCE((SELECT branch_id FROM bots WHERE id = $2), '00000000-0000-0000-0000-000000000000'),
+             COALESCE((SELECT branch_id FROM user_sessions WHERE id = $3), '00000000-0000-0000-0000-000000000000'),
              COALESCE(NULLIF($9::jsonb->>'channel', ''), 'chat'),
              COALESCE(NULLIF($9::jsonb->>'user_name', ''), ''),
              NOW())",

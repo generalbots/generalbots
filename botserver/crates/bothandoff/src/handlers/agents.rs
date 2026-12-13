@@ -1,6 +1,6 @@
 use axum::extract::Json;
 use axum::http::{HeaderMap, StatusCode};
-use diesel::OptionalExtension;
+use diesel::{OptionalExtension, RunQueryDsl};
 
 use super::{api_error, queue_conn, AgentRow};
 use crate::auth::require_actor;

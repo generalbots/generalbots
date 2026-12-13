@@ -1,4 +1,5 @@
 use axum::extract::Json;
+use diesel::RunQueryDsl;
 use axum::http::{HeaderMap, StatusCode};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -244,10 +245,10 @@ pub async fn get_sla(
         total: i64,
     }
     let totals: Totals = diesel::sql_query(
-        "SELECT COUNT(*) FILTER (WHERE first_response_seconds IS NOT NULL \
-                                   AND first_response_seconds <= 30)::BIGINT AS first_ok, \
-                COUNT(*) FILTER (WHERE first_response_seconds IS NOT NULL)::BIGINT AS first_total, \
-                COUNT(*) FILTER (WHERE duration_seconds <= 14400)::BIGINT AS res_ok, \
+        "SELECT (COUNT(*) FILTER (WHERE first_response_seconds IS NOT NULL \
+                                   AND first_response_seconds <= 30))::BIGINT AS first_ok, \
+                (COUNT(*) FILTER (WHERE first_response_seconds IS NOT NULL))::BIGINT AS first_total, \
+                (COUNT(*) FILTER (WHERE duration_seconds <= 14400))::BIGINT AS res_ok, \
                 COUNT(*)::BIGINT AS total \
          FROM handoff_transcripts WHERE branch_id = $1",
     )
@@ -263,7 +264,7 @@ pub async fn get_sla(
         total: i64,
     }
     let ratings: Ratings = diesel::sql_query(
-        "SELECT COUNT(*) FILTER (WHERE rating >= 4)::BIGINT AS ok, COUNT(*)::BIGINT AS total \
+        "SELECT (COUNT(*) FILTER (WHERE rating >= 4))::BIGINT AS ok, COUNT(*)::BIGINT AS total \
          FROM conversation_ratings WHERE branch_id = $1",
     )
     .bind::<diesel::sql_types::Uuid, _>(actor.branch_id)

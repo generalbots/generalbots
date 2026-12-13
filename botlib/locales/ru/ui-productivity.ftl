@@ -753,3 +753,23 @@ research-save-failed = Не удалось сохранить
 research-share-copied = Ссылка скопирована
 research-share-failed = Не удалось поделиться
 research-shared-title = Результат исследования
+
+# #3463 — direct manipulation and invite confirmation.
+calendar-notify-title = Уведомить гостей?
+calendar-notify-remember = Запомнить выбор для этой учётной записи
+calendar-notify-never = Не отправлять
+calendar-notify-send = Отправить
+calendar-notify-invite = Отправить приглашения {count} гостям?
+calendar-notify-update = Отправить обновление {count} гостям?
+calendar-notify-cancel = Отправить отмену {count} гостям?
+calendar-quick-create-title = Новое событие
+calendar-title-required = Добавьте название
+calendar-time-range-invalid = Окончание должно быть позже начала
+calendar-saving = Сохранение…
+calendar-created-announce = {title} создано
+calendar-create-announce = Новое событие в {time}
+calendar-moved-announce = {title} перенесено на {time}
+calendar-moved-toast = Событие перенесено
+calendar-undo = Отменить
+calendar-undone = Изменение отменено
+calendar-delivery-result = Отправлено {sent}, ошибок {failed}

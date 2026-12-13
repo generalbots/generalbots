@@ -22,6 +22,10 @@ pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
         .route("/suite/minutes/fragments/templates", get(templates))
         .route("/suite/minutes/fragments/signatures", get(signatures))
         .route("/suite/minutes/fragments/attendance/:id", get(attendance))
+        // #3377 — the meeting details embedded in Meet render this fragment:
+        // attendees, decisions/documents, actions and signatures for one
+        // meeting, plus the link into the full Minutes app.
+        .route("/suite/minutes/fragments/meeting/:id", get(super::minutes_meeting::meeting_minutes))
         .route("/suite/minutes/forms/meeting-modal", get(meeting_modal))
         .route("/suite/minutes/forms/edit/:id", get(edit_document))
         .route("/api/minutes/forms/document/:id/approve", post(approve_document))
@@ -137,6 +141,9 @@ fn render_meeting_card(card: &MeetingCard<'_>) -> String {
 <button class="gb-btn gb-btn-primary" hx-post="/api/minutes/forms/meeting/start/{id}" hx-swap="none">Iniciar</button>
 <button class="gb-btn" hx-get="/suite/minutes/fragments/attendance/{id}" hx-target="#min-attendance-modal" hx-swap="innerHTML">Presença</button>
   </footer>
+  <!-- #3377 — Minutes embedded in the meeting details: notes/decisions,
+       attendees, owners/due dates and signatures are bound to this meeting. -->
+  <div class="min-card-minutes" hx-get="/suite/minutes/fragments/meeting/{id}" hx-trigger="load" hx-target="this"></div>
 </article>"##,
         id = htmx_escape(id),
         title = htmx_escape(title),

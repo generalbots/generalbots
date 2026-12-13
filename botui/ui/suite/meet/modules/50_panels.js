@@ -16,7 +16,8 @@
     };
 
     window.togglePanel = function(name) {
-        var panels = ['participants', 'chat', 'transcription'];
+        // #3377 — the panel list includes the meeting's Minutes.
+        var panels = ['participants', 'chat', 'transcription', 'minutes'];
         panels.forEach(function(p) {
             var panel = document.getElementById(p + '-panel');
             if (panel) {
@@ -27,6 +28,7 @@
                 }
             }
         });
+        if (name === 'minutes' && window.loadMeetMinutes) window.loadMeetMinutes();
     };
 
     window.showReactions = function() {

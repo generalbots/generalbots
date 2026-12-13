@@ -142,6 +142,11 @@ Projects live in the `vibe_projects` table (migration `6.5.49-vibe-projects`), r
 
 Payload is a free-form JSONB pragma used by agents (deploy hints, hooks, manifest).
 
+Discovery failures are explicit (#3457): a 401 shows a sign-in action, any other
+403/503/malformed response shows Retry, and the last confirmed project selection
+is kept. Only an HTTP 200 with `projects: []` shows the "create your first
+project" prompt.
+
 ### Run API (agent runs)
 
 | Method | Endpoint | Description |

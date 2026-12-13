@@ -74,4 +74,3 @@ directly. The build-time license check is in
 
 - [Suite](suite.md) — Suite overview and navigation
 - [Admin](admin.md) — System administration
-- [Compliance](compliance.md) — Compliance information

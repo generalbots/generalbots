@@ -743,3 +743,23 @@ research-save-failed = Error al guardar
 research-share-copied = Enlace de uso compartido copiado
 research-share-failed = Error al compartir
 research-shared-title = Resultado de la investigación
+
+# #3463 — direct manipulation and invite confirmation.
+calendar-notify-title = ¿Notificar a los invitados?
+calendar-notify-remember = Recordar mi elección en esta cuenta
+calendar-notify-never = No enviar
+calendar-notify-send = Enviar
+calendar-notify-invite = ¿Enviar invitaciones a {count} invitados?
+calendar-notify-update = ¿Enviar actualización a {count} invitados?
+calendar-notify-cancel = ¿Enviar cancelación a {count} invitados?
+calendar-quick-create-title = Nuevo evento
+calendar-title-required = Añade un título
+calendar-time-range-invalid = El fin debe ser posterior al inicio
+calendar-saving = Guardando…
+calendar-created-announce = {title} creado
+calendar-create-announce = Nuevo evento a las {time}
+calendar-moved-announce = {title} movido a {time}
+calendar-moved-toast = Evento movido
+calendar-undo = Deshacer
+calendar-undone = Cambio deshecho
+calendar-delivery-result = Enviados {sent}, fallaron {failed}

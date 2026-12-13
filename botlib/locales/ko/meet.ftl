@@ -235,3 +235,12 @@ meet-msg-mod-op-retention = 메시지 보존 기간 설정
 meet-msg-mod-op-hold = 법적 보존 설정
 meet-msg-mod-op-purge = 룸 기록 삭제
 meet-msg-mod-op-export = 룸 내보내기
+
+# --- #3377 Minutes embedded in meeting details ---
+meet-scheduled = 회의 및 회의록
+meet-recent = 최근 회의록
+meet-minutes = 회의록
+meet-minutes-title = 회의록
+meet-minutes-empty = 회의를 열어 회의록을 확인하세요.
+meet-minutes-unavailable = 이 회의의 회의록을 사용할 수 없습니다.
+meet-close-minutes-panel = 회의록 패널 닫기

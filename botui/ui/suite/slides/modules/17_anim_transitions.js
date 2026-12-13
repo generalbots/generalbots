@@ -151,6 +151,17 @@
     close.addEventListener("click", closePanel);
     panel.addEventListener("keydown", function (ev) {
       if (ev.key === "Escape") { ev.preventDefault(); closePanel(); return; }
+      if ((ev.ctrlKey || ev.metaKey) && String(ev.key).toLowerCase() === "z") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        var changed = ev.shiftKey ? A.redo() : A.undo();
+        var node = document.getElementById("sl-trans-status");
+        if (changed && node) {
+          node.textContent = t(ev.shiftKey ? "slides-anim-status-redone" : "slides-anim-status-undone",
+            ev.shiftKey ? "Animation change restored" : "Animation change undone");
+        }
+        return;
+      }
       if (ev.key !== "Tab") return;
       var f = focusables();
       if (!f.length) return;
@@ -238,6 +249,7 @@
   }
   function closePanel() {
     if (!panel) return;
+    if (window.SlidesAnimationPersistence) window.SlidesAnimationPersistence.persistNow();
     panel.hidden = true;
     if (previousFocus && previousFocus.focus) previousFocus.focus();
     previousFocus = null;

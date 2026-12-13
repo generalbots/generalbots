@@ -55,8 +55,6 @@ APPS = {
     "canvas": "/canvas",
     "chat": "/chat",
     "clock": "/clock",
-    "compliance": "/compliance",
-    "concierge": "/concierge",
     "xrm": "/crm",
     "dashboards": "/dashboards",
     "database": "/database",

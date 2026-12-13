@@ -128,8 +128,13 @@
             document.body.addEventListener("htmx:afterSwap", function (event) {
                 if (event.target && event.target.id === "plugin-list") syncSigningState();
             });
+            document.body.addEventListener("htmx:afterSettle", function (event) {
+                if (event.target && event.target.id === "plugin-list") syncSigningState();
+            });
+            document.body.addEventListener("htmx:load", syncSigningState);
             document.addEventListener("DOMContentLoaded", syncSigningState);
             if (!window.htmx) syncSigningState();
+            setTimeout(syncSigningState, 0);
         })();
     </script>
 </body>

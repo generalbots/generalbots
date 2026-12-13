@@ -1,5 +1,5 @@
-events-title = イベント
-events-subtitle = Office イベントストリーム、配信台帳、ネイティブ自動化
+events-title = イベントストリーム（管理者）
+events-subtitle = 管理者コンソール：配信不能イベントのリプレイ、イベント発行、イベントカタログ
 events-replay-title = デッドレター
 events-replay-desc = 配信失敗を再実行します。冪等キーにより二重送信を防ぎます
 events-col-event = イベント

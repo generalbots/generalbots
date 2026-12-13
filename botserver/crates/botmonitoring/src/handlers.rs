@@ -87,6 +87,7 @@ pub(super) async fn services<S: MonitoringState>(_state: State<Arc<S>>) -> Html<
         ("OtterIO", check_otterio(), "Storage"),
         ("LLM Server", check_llm(), "AI Backend"),
     ];
+    let checked = chrono::Local::now().format("%H:%M:%S").to_string();
 
     let mut rows = String::new();
     for (name, status, desc) in services {
@@ -106,9 +107,7 @@ pub(super) async fn services<S: MonitoringState>(_state: State<Arc<S>>) -> Html<
   </td>
   <td>{desc}</td>
   <td><span class="status-badge {status_class}">{status_text}</span></td>
-  <td>
-    <span class="status-badge {status_class}">{status_text}</span>
-  </td>
+  <td><span class="status-meta">TCP probe · {checked}</span></td>
 </tr>"##,
         ));
     }
@@ -127,7 +126,7 @@ pub(super) async fn services<S: MonitoringState>(_state: State<Arc<S>>) -> Html<
         <th>Service</th>
         <th>Description</th>
         <th>Status</th>
-        <th>Actions</th>
+        <th>Last probe</th>
       </tr>
     </thead>
     <tbody>
@@ -139,6 +138,7 @@ pub(super) async fn services<S: MonitoringState>(_state: State<Arc<S>>) -> Html<
 }
 
 pub(super) async fn resources<S: MonitoringState>(_state: State<Arc<S>>) -> Html<String> {
+    let sampled = chrono::Local::now().format("%H:%M:%S").to_string();
     #[cfg(feature = "monitoring")]
     let (disk_rows, net_rows) = {
         use sysinfo::{Disks, Networks, System};
@@ -203,6 +203,7 @@ pub(super) async fn resources<S: MonitoringState>(_state: State<Arc<S>>) -> Html
         r##"<div class="resources-view">
   <div class="section-header">
     <h2>System Resources</h2>
+    <span class="status-meta">host sysinfo · {sampled}</span>
   </div>
 
   <div class="resource-section">

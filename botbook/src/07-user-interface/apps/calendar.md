@@ -25,6 +25,40 @@ Calendar is your scheduling hub in General Bots Suite. Create events, manage app
 | **Month** | Full month grid |
 | **Agenda** | List of upcoming events |
 
+### Direct manipulation
+
+| Interaction | Result |
+|---|---|
+| Click an empty day/week slot | Quick-create at that time (title, start, end); `Enter` saves, `Esc` closes |
+| Drag vertically over a slot | Same quick-create, prefilled with the dragged range; the selection snaps to 15 minutes |
+| Drag an event body | Moves the event (across days in week view); releasing saves the new time |
+| Drag an event's top or bottom edge | Resizes the event |
+| Toast **Undo** or `Ctrl`/`Cmd`+`Z` | Restores the previous time after a move/resize |
+| `Arrow` on a focused event | Moves it by the 15-minute snap |
+| `Alt`+`Arrow` | Resizes the event |
+| `Shift`+`Arrow` | Moves it by one day |
+
+A moved event is updated optimistically and rolled back if the server refuses
+the save. Changes are announced in a polite live region for assistive
+technology, and event chips are focusable buttons; on touch devices their hit
+area grows to 44 px.
+
+### Before invitations are sent
+
+Creating, updating or deleting an event with guests asks first:
+
+| Action | Question |
+|---|---|
+| Create | "Send invitations to N guests?" |
+| Update | "Send update to N guests?" — only when something material changed |
+| Delete | "Send cancellation to N guests?" |
+
+The choices are **Send**, **Don't send** and **Cancel**; the account can
+remember the answer. No guests means no prompt. The server sends only when the
+request says `notify: "always"`, so an API client that omits the field performs
+the change with zero e-mail. When a message is sent, the response carries a
+`delivery` report with the sent and failed counts.
+
 ### Calendars
 
 | Calendar | Icon | Use For |
@@ -50,14 +84,18 @@ Calendar is your scheduling hub in General Bots Suite. Create events, manage app
 
 | Shortcut | Action |
 |----------|--------|
-| `C` | Create new event |
+| `N` | Create new event |
 | `T` | Go to today |
 | `D` | Day view |
 | `W` | Week view |
 | `M` | Month view |
 | `←` / `→` | Previous / Next period |
-| `Delete` | Delete selected event |
 | `Enter` | Open event details |
+| `Esc` | Close the modal, popup or quick-create |
+| `Ctrl`/`Cmd`+`Z` | Undo the last drag/resize |
+| `Arrow` on a focused event | Move by the 15-minute snap |
+| `Alt`+`Arrow` | Resize the event |
+| `Shift`+`Arrow` | Move by one day |
 
 ---
 
@@ -177,8 +215,8 @@ Calendar is your scheduling hub in General Bots Suite. Create events, manage app
 | `/api/calendar/events` | GET | List events |
 | `/api/calendar/events` | POST | Create event |
 | `/api/calendar/events/:id` | GET | Get event details |
-| `/api/calendar/events/:id` | PATCH | Update event |
-| `/api/calendar/events/:id` | DELETE | Delete event |
+| `/api/calendar/events/:id` | PUT | Update event |
+| `/api/calendar/events/:id` | DELETE | Delete event (`?notify=always` sends the cancellation) |
 | `/api/calendar/availability` | GET | Check free/busy |
 
 ### Query Parameters
@@ -195,15 +233,22 @@ Calendar is your scheduling hub in General Bots Suite. Create events, manage app
 ```json
 {
     "title": "Team Meeting",
-    "start": "2025-05-16T14:00:00Z",
-    "end": "2025-05-16T15:00:00Z",
-    "calendar": "work",
+    "start_time": "2025-05-16T14:00:00Z",
+    "end_time": "2025-05-16T15:00:00Z",
+    "calendar_id": null,
     "attendees": ["sarah@company.com"],
     "location": "Conference Room A",
-    "reminder": 15,
-    "recurrence": null
+    "reminder_minutes": 15,
+    "recurrence": null,
+    "notify": "always"
 }
 ```
+
+`notify` is the organizer's answer to the console prompt: `"always"` sends the
+iMIP message after the write, anything else (including a missing field) performs
+the write with no mail. The response repeats the event fields and adds
+`delivery` (`sent`, `failed`, `guests`, `reason`, `missing`) when a message was
+attempted.
 
 ### Event Response
 

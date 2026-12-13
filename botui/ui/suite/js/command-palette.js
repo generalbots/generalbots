@@ -41,7 +41,13 @@
 
   function appsForQuery() {
     var q = state.query.toLowerCase().trim();
+    var WM = window.__GBWindowManager || {};
     var apps = (window.APPS_REGISTRY || []).filter(function (a) {
+      // #3377/#3378/#3436 — the palette is a discovery surface too.
+      if (a.internal === true || a.launcher_visibility === "internal") return false;
+      if (a.admin === true || a.launcher_visibility === "admin") {
+        return !!(WM.canSeeAdminApps && WM.canSeeAdminApps());
+      }
       return a.enabled !== false && a.compiled !== false && !a.toolwindow && String(a.id).indexOf("vibe-") !== 0;
     });
     if (!apps.length) {

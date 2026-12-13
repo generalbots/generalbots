@@ -235,3 +235,12 @@ meet-msg-mod-op-retention = Настроить срок хранения соо�
 meet-msg-mod-op-hold = Установить юридическую блокировку
 meet-msg-mod-op-purge = Очистить историю комнаты
 meet-msg-mod-op-export = Экспортировать комнату
+
+# --- #3377 Minutes embedded in meeting details ---
+meet-scheduled = Встречи и протоколы
+meet-recent = Последние протоколы
+meet-minutes = Протоколы
+meet-minutes-title = Протоколы
+meet-minutes-empty = Откройте встречу, чтобы увидеть её протокол.
+meet-minutes-unavailable = Протоколы для этой встречи недоступны.
+meet-close-minutes-panel = Закрыть панель протоколов

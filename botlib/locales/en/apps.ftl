@@ -2,8 +2,6 @@
 # Generated from botserver/src/apps/registry; the Rust literal stays the
 # authored fallback, these keys are what the launcher renders.
 
-app-clock-widget-name = Clock Widget
-app-clock-widget-desc = Desktop clock widget showing local time and date.
 app-vibe-name = Vibe
 app-vibe-desc = Generative agentic workspace for building and running assistants.
 app-automations-name = Automations
@@ -66,8 +64,6 @@ app-kyc-name = KYC
 app-kyc-desc = Know your customer verification workflows.
 app-fraud-name = Anti-Fraud
 app-fraud-desc = Fraud detection and governance.
-app-compliance-name = Compliance
-app-compliance-desc = Compliance scanning, audit log and evidence.
 app-tax-name = Tax
 app-tax-desc = Brazilian tax documents: NF-e, NFS-e and CT-e.
 app-social-name = Social
@@ -108,8 +104,6 @@ app-clock-name = Clock
 app-clock-desc = Local time and date with timezone-aware display.
 app-calculator-name = Calculator
 app-calculator-desc = Basic and scientific calculator with unit conversion and history.
-app-concierge-name = Concierge
-app-concierge-desc = AI concierge: natural-language goal execution across every app.
 app-notes-name = Sticky Notes
 app-notes-desc = Colorful sticky notes that persist on the desktop.
 app-photos-name = Photos
@@ -215,13 +209,10 @@ canvas-loading = Loading canvas…
 canvas-unavailable = Canvas unavailable
 
 # semantic i18n key (#2542)
-compliance-iso27001-title = ISO 27001 Compliance
 
 # semantic i18n key (#2542)
-concierge-title = Concierge
 
 # semantic i18n key (#2542)
-concierge-description = Describe what you want — I'll plan it and open the right apps.
 
 # semantic i18n key (#2542)
 preview-save-to-drive = Save to Drive
@@ -1216,7 +1207,6 @@ retail-placeholder-branch-name = Downtown
 retail-placeholder-discount = e.g. 10% or R$20
 
 # semantic i18n key (#2542)
-concierge-placeholder-goal = e.g. prepare a XRM report, schedule a meeting, check the weather…
 
 # semantic i18n key (#2542)
 browser-url-placeholder = Enter URL or search...
@@ -1320,8 +1310,8 @@ notes-empty-action = Create your first note
 timer-time-up = Time's up! Take a break.
 app-preview-name = Preview
 app-preview-desc = Preview content before publishing.
-app-events-name = Events
-app-events-desc = Manage events and schedules.
+app-events-name = Event stream (Admin)
+app-events-desc = Admin event stream: dead-letter queue, replay results and event publishing.
 app-notepad-name = Notepad
 app-notepad-desc = Take notes stored locally per user.
 
@@ -1570,3 +1560,10 @@ brazil-validator-nfe-key = NFe key
 brazil-service-unavailable = The tax service did not answer. Nothing was submitted.
 canvas-boot-error = Canvas could not start.
 canvas-retry = Retry
+
+# --- #3424/#3430/#3432/#3436 launcher cleanup ---
+app-removed-title = App removed
+app-removed-concierge = Concierge was removed. Ask the assistant in Chat to plan a goal.
+app-removed-compliance = Compliance was removed. Audit data stays available to the server features that use it.
+app-admin-only-title = Administrator only
+app-admin-only-body = This console is available to administrator accounts only.

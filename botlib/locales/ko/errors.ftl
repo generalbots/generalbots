@@ -379,3 +379,10 @@ error-goals-automation-forbidden = 이 핵심 결과는 소유자 또는 관리�
 # #3370/#3371 share notifications
 error-collab-unknown-recipient = 이 작업 공간에 해당 이메일의 계정이 없습니다.
 error-collab-recipient-outside-workspace = 해당 계정은 다른 작업 공간에 속합니다.
+
+# --- #3427 attendant flow errors ---
+error-attendance-not-queued = 이 대화는 상담원을 기다리고 있지 않습니다.
+error-attendance-already-claimed = 다른 상담원이 이미 이 대화를 맡았습니다.
+error-attendance-join-required = 이 대화를 맡기 전에 상담원으로 참여하세요.
+error-attendance-not-owner = 이 대화는 다른 상담원의 것입니다.
+error-attendance-agent-not-found = 해당 상담원은 콘솔에 참여하지 않았습니다.

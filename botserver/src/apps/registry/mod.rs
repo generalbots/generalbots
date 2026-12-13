@@ -318,7 +318,6 @@ mod launcher_split_guard_tests {
         "social",
         "store",
         "tax",
-        "templates",
         "tickets",
         "timeclock",
         "vault",

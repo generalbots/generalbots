@@ -39,8 +39,64 @@ pub(super) fn render_list(plugins: &[PluginStateEntry], ctx: &ListContext<'_>) -
     }
 
     html.push_str(&render_audit(6));
+    html.push_str(&render_runtime_registry(ctx));
     html.push_str("</div>");
     html
+}
+
+/// #3383 — the runtime registry is the only place `PLUGIN_CALL` can reach.
+/// Show it even when a manifest lives in a different schema than the manager
+/// writes, so usage proof does not depend on the manager's own records.
+fn render_runtime_registry(ctx: &ListContext<'_>) -> String {
+    if ctx.registered.is_empty() && ctx.usage.is_empty() {
+        return String::new();
+    }
+    let mut names: Vec<&String> = ctx.registered.iter().collect();
+    for name in ctx.usage.keys() {
+        if !ctx.registered.contains(name) {
+            names.push(name);
+        }
+    }
+    names.sort();
+    let mut rows = String::new();
+    for name in names {
+        let stats = ctx.usage.get(name);
+        let calls = stats.map(|value| value.calls).unwrap_or(0);
+        let bots = stats
+            .map(|value| join_counts(&value.bots))
+            .unwrap_or_default();
+        let functions = stats
+            .map(|value| join_counts(&value.functions))
+            .unwrap_or_default();
+        let error = stats
+            .and_then(|value| value.last_error.as_deref())
+            .map(|value| {
+                format!(
+                    r#" · <span data-i18n="plugins-usage-last-error">Last error</span>: <code>{}</code>"#,
+                    html_escape(value)
+                )
+            })
+            .unwrap_or_default();
+        rows.push_str(&format!(
+            concat!(
+                r##"<li><strong>{name}</strong>"##,
+                r##" · <span data-i18n="plugins-usage-calls">Calls since start</span>: {calls}"##,
+                r##" · <span data-i18n="plugins-usage-bots">Bots</span>: {bots}"##,
+                r##" · <span data-i18n="plugins-usage-functions">Functions called</span>: {functions}"##,
+                "{error}</li>"##,
+            ),
+            name = html_escape(name),
+        ));
+    }
+    format!(
+        concat!(
+            r##"<details class="plugin-runtime">"##,
+            r##"<summary data-i18n="plugins-runtime-title">Runtime registry</summary>"##,
+            r##"<ul class="runtime-list">{rows}</ul>"##,
+            r##"</details>"##,
+        ),
+        rows = rows
+    )
 }
 
 fn render_card(manifest: &PluginManifest, ctx: &ListContext<'_>) -> String {
@@ -139,6 +195,13 @@ fn render_usage(manifest: &PluginManifest, ctx: &ListContext<'_>) -> String {
     if let Some(at) = stats.last_call_at.as_deref() {
         items.push(format!(
             r#"<span class="usage-item"><span data-i18n="plugins-usage-last-call">Last call</span>: <time datetime="{raw}">{short}</time></span>"#,
+            raw = html_escape(at),
+            short = html_escape(&short_time(at)),
+        ));
+    }
+    if let Some(at) = stats.last_success_at.as_deref() {
+        items.push(format!(
+            r#"<span class="usage-item"><span data-i18n="plugins-usage-last-success">Last success</span>: <time datetime="{raw}">{short}</time></span>"#,
             raw = html_escape(at),
             short = html_escape(&short_time(at)),
         ));

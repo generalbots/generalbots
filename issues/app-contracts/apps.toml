@@ -67,17 +67,6 @@ routes = ["/api/chat", "/api/chat/context", "/api/chat/attachments/preview"]
 [app.clock]
 routes = ["/api/timeclock/clock", "/api/timeclock/forms/clock-in", "/api/timeclock/forms/clock-out"]
 
-[app.clock-widget]
-no_api = true
-reason = "desktop widget that renders local time from the browser clock"
-issue = 2119
-
-[app.compliance]
-routes = ["/api/compliance", "/api/compliance/audit", "/api/compliance/checks"]
-
-[app.concierge]
-routes = ["/api/agent/plan"]
-
 [app.crm]
 routes = ["/api/crm", "/api/crm/accounts", "/api/crm/accounts/search"]
 

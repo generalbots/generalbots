@@ -83,6 +83,10 @@ struct ReviewRow {
     last_run_at: Option<DateTime<Utc>>,
     #[diesel(sql_type = Nullable<Timestamptz>)]
     next_checkpoint_at: Option<DateTime<Utc>>,
+    #[diesel(sql_type = Nullable<SqlUuid>)]
+    task_id: Option<Uuid>,
+    #[diesel(sql_type = Nullable<Text>)]
+    task_title: Option<String>,
 }
 
 /// One review line. `categories` is a machine list (`failed_automation`,
@@ -116,6 +120,8 @@ pub struct ReviewItem {
     run_id: Option<String>,
     run_status: Option<String>,
     run_reason: Option<String>,
+    task_id: Option<Uuid>,
+    task_title: Option<String>,
 }
 
 const WEEKLY_WINDOW_DAYS: i64 = 7;
@@ -127,6 +133,9 @@ fn row_categories(row: &ReviewRow, today: NaiveDate) -> Vec<&'static str> {
         && row.run_reason.as_deref() == Some("failure_limit");
     if failure || failure_pause {
         categories.push("failed_automation");
+    }
+    if row.task_id.is_some() {
+        categories.push("pending_task");
     }
     let auto = row.auto_check_in == Some(true);
     let run_ran = row.last_run_at.is_some();
@@ -164,6 +173,8 @@ fn next_action(categories: &[&'static str]) -> &'static str {
         "review_outcome"
     } else if categories.contains(&"failed_automation") {
         "fix_run"
+    } else if categories.contains(&"pending_task") {
+        "open_task"
     } else if categories.contains(&"overdue_check_in") || categories.contains(&"missing_data") {
         "check_in"
     } else {
@@ -176,12 +187,14 @@ fn severity(categories: &[&'static str]) -> u8 {
         0
     } else if categories.contains(&"pending_approval") {
         1
-    } else if categories.contains(&"overdue_check_in") {
+    } else if categories.contains(&"pending_task") {
         2
-    } else if categories.contains(&"off_track") {
+    } else if categories.contains(&"overdue_check_in") {
         3
-    } else {
+    } else if categories.contains(&"off_track") {
         4
+    } else {
+        5
     }
 }
 
@@ -227,7 +240,8 @@ pub async fn get_weekly_review(
                     last.new_value::double precision AS last_value, \
                     prev.new_value::double precision AS previous_value, \
                     r.id::text AS run_id, r.status AS run_status, r.reason AS run_reason, \
-                    r.auto_check_in, r.last_run_at, r.next_checkpoint_at \
+                    r.auto_check_in, r.last_run_at, r.next_checkpoint_at, \
+                    t.id AS task_id, t.title AS task_title \
                FROM okr_key_results k \
                JOIN okr_objectives o ON o.id = k.objective_id \
                LEFT JOIN users u ON u.id = k.owner_id \
@@ -250,6 +264,13 @@ pub async fn get_weekly_review(
                      WHERE r.key_result_id = k.id \
                      ORDER BY r.created_at DESC LIMIT 1 \
                ) r ON TRUE \
+               LEFT JOIN LATERAL ( \
+                    SELECT t.id, t.title \
+                      FROM tasks t \
+                     WHERE t.status NOT IN ('done', 'cancelled') \
+                       AND t.tags @> ARRAY['key-result:' || k.id::text] \
+                     ORDER BY t.created_at DESC LIMIT 1 \
+               ) t ON TRUE \
               WHERE k.org_id = $1 AND k.branch_id = $2 AND o.archived_at IS NULL \
               ORDER BY o.title, k.title \
               LIMIT 500",
@@ -323,6 +344,8 @@ pub async fn get_weekly_review(
                     run_id: row.run_id,
                     run_status: row.run_status,
                     run_reason: row.run_reason,
+                    task_id: row.task_id,
+                    task_title: row.task_title,
                 })
             })
             .collect();

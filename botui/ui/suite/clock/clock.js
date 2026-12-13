@@ -354,6 +354,19 @@ window.GBClockApp = window.GBClockApp || {};
     if (!box || box.dataset.clockInit === "1") return;
     box.dataset.clockInit = "1";
 
+    // #3424 — the desktop widget renders this same implementation at
+    // `/suite/clock/clock.html?widget=1`: compact time + date, no tabs.
+    var widgetView = false;
+    try {
+      widgetView = new URLSearchParams(window.location.search).get("widget") === "1";
+    } catch (e) {
+      widgetView = /[?&]widget=1(?:[&#]|$)/.test(window.location.search || "");
+    }
+    if (widgetView) {
+      box.classList.add("gb-clock-compact-view");
+      state.tab = "time";
+    }
+
     fillTimezones(box.querySelector("#gb-clock-tz"));
 
     box.querySelectorAll(".gb-clock-tab").forEach(function (tab) {

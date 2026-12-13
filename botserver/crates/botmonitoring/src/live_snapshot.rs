@@ -182,24 +182,33 @@ fn service_samples(now: DateTime<Utc>) -> Vec<LiveSample> {
     ];
     checks
         .into_iter()
-        .map(|(id, label, running)| LiveSample {
-            id,
-            label,
-            value: None,
-            text: Some(if running { "running" } else { "stopped" }.to_string()),
-            unit: None,
-            source: "TCP probe",
-            scope: "host",
-            observed_at: Some(now.to_rfc3339()),
-            age_seconds: Some(0),
-            status: if running { "live" } else { "stale" },
-            error: if running {
-                None
-            } else {
-                Some("connection refused".to_string())
-            },
-        })
+        .map(|(id, label, running)| service_sample(id, label, running, now))
         .collect()
+}
+
+fn service_sample(
+    id: &'static str,
+    label: &'static str,
+    running: bool,
+    now: DateTime<Utc>,
+) -> LiveSample {
+    LiveSample {
+        id,
+        label,
+        value: None,
+        text: Some(if running { "running" } else { "stopped" }.to_string()),
+        unit: None,
+        source: "TCP probe",
+        scope: "host",
+        observed_at: Some(now.to_rfc3339()),
+        age_seconds: Some(0),
+        status: if running { "live" } else { "offline" },
+        error: if running {
+            None
+        } else {
+            Some("connection refused".to_string())
+        },
+    }
 }
 
 fn activity_text(metrics: &HashMap<&str, &Metric>, now: DateTime<Utc>) -> Option<String> {
@@ -260,11 +269,12 @@ mod tests {
     #[test]
     fn service_failures_never_report_live() {
         let now = Utc::now();
-        let samples = service_samples(now);
-        for sample in &samples {
-            let running = sample.text.as_deref() == Some("running");
-            assert_eq!(sample.status == "live", running, "{} status", sample.id);
-            assert_eq!(sample.error.is_some(), !running, "{} error", sample.id);
+        for (id, running) in [("postgresql", true), ("llm", false)] {
+            let sample = service_sample(id, id, running, now);
+            assert_eq!(sample.status == "live", running, "{id} status");
+            assert_eq!(sample.error.is_some(), !running, "{id} error");
+            assert_eq!(sample.source, "TCP probe");
+            assert!(sample.observed_at.is_some());
         }
     }
 }

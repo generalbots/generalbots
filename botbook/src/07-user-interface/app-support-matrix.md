@@ -39,10 +39,9 @@ built and smoke-tested on Windows by the `gbgov Windows` workflow.
 
 | Status | Apps | Meaning |
 |---|---|---|
-| Supported | 14 — `chat`, `drive`, `browser`, `clock-widget`, `jukebox`, `player`, `calculator`, `notes`, `photos`, `timer`, `weather`, `integrations`, `about`, `settings` | In `apps=` of a tier; covered by the matrix SLA |
-| Preview | 52 — every other registry app | Ships, excluded from the SLA, withheld until Preview mode is on |
+| Supported | 14 — `chat`, `drive`, `browser`, `clock`, `jukebox`, `player`, `calculator`, `notes`, `photos`, `timer`, `weather`, `integrations`, `about`, `settings` | In `apps=` of a tier; covered by the matrix SLA |
+| Preview | every other registry app | Ships, excluded from the SLA, withheld until Preview mode is on |
 | Hidden | `research` | Compiled and routed, never advertised (#1626) |
-| Deprecated | `clock` (superseded by `clock-widget`) | Announced for removal; never in `apps=` |
 
 An app is **GA** only when it has an owner, docs, i18n keys, contract tests, a
 feature in every supported build and an on-call path. Missing any of those
@@ -61,8 +60,8 @@ metrics:
 | `loc` | Lines of UI code (JS/HTML/CSS) in that surface |
 
 The surface of an app is `botui/ui/suite/<app>/` plus the suite-root files whose
-name is the app id or starts with `<app>-` (longest registry id wins, so
-`clock-widget.css` belongs to `clock-widget`, not `clock`).
+name is the app id or starts with `<app>-` (the longest registry id wins, so an
+app's own file names belong to that app).
 
 Current totals: **1,098 routes**, **513 JS modules**, **200,168 UI lines**. The
 largest surfaces are the ones a change must be careful with:

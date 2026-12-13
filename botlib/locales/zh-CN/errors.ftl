@@ -347,3 +347,10 @@ error-goals-automation-forbidden = 只有此关键结果的所有者或管理员
 # #3370/#3371 share notifications
 error-collab-unknown-recipient = 此工作空间中不存在该电子邮件的账号。
 error-collab-recipient-outside-workspace = 该账号属于其他工作空间。
+
+# --- #3427 attendant flow errors ---
+error-attendance-not-queued = 此会话未在等待客服。
+error-attendance-already-claimed = 其他客服已领取此会话。
+error-attendance-join-required = 请先作为客服加入，再领取此会话。
+error-attendance-not-owner = 此会话属于其他客服。
+error-attendance-agent-not-found = 该客服尚未加入控制台。

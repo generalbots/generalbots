@@ -1,5 +1,5 @@
-events-title = Événements
-events-subtitle = Flux d’événements Office, journal de livraison et automatisations natives
+events-title = Flux d'événements (Admin)
+events-subtitle = Console administrateur : rejeu des messages non distribués, publication d'événements et catalogue d'événements
 events-replay-title = Lettres mortes
 events-replay-desc = Rejouer un échec de livraison ; la clé d’idempotence évite un second envoi
 events-col-event = Événement

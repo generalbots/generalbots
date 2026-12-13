@@ -256,3 +256,18 @@ tax-sped-last-period = 마지막 기간 {period}: {status} — 생성이 지원�
 tax-sped-status-unknown = 알 수 없는 상태
 vision-analysis-unavailable = 분석을 사용할 수 없습니다: 비전 모델이 설치되어 있지 않습니다.
 fraud-no-report-data = 보고서 데이터가 없습니다
+
+# --- #3377 Minutes embedded in Meet meeting details ---
+minutes-meeting-heading = 회의록
+minutes-meeting-attendees = 참석자
+minutes-meeting-decisions = 메모 및 결정
+minutes-meeting-actions = 작업(담당자, 기한)
+minutes-meeting-signatures = 서명
+minutes-meeting-open = 회의록 열기
+minutes-meeting-search = 회의록 검색
+minutes-meeting-empty-attendees = 등록된 참석자가 없습니다.
+minutes-meeting-empty-decisions = 연결된 회의록이나 결정이 없습니다.
+minutes-meeting-empty-actions = 연결된 작업이 없습니다.
+minutes-meeting-empty-signatures = 등록된 서명이 없습니다.
+minutes-meeting-not-found = 회의를 찾을 수 없습니다:
+minutes-meeting-invalid = 잘못된 회의:

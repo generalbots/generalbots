@@ -182,7 +182,6 @@ End-to-end visibility on every request:
 
 ## Related Pages
 
-- [Compliance](./compliance.md) — Regulatory compliance and data governance
 - [CRM](./crm.md) — Customer data linked to verification records
 - [Billing](./billing.md) — Invoice verification-related fees
 - [Analytics](./analytics.md) — KYC dashboards and verification metrics

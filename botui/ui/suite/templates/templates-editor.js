@@ -1,0 +1,315 @@
+"use strict";
+
+/*
+ * #3376 — editor half of the shared Message Templates module (create/edit,
+ * preview, variables, duplicate, delete, import/export).
+ */
+(function (window) {
+    if (window.GBTemplatesEditor) return;
+
+    function create(deps) {
+        var t = deps.t;
+        var esc = deps.esc;
+        var root = deps.root;
+        var state = deps.state;
+        var reload = deps.reload;
+        var notify = deps.notify;
+        var prefix = deps.prefix;
+        var modal = null;
+        var previewModal = null;
+
+        function el(tag, className, text) {
+            var node = document.createElement(tag);
+            if (className) node.className = className;
+            if (text != null) node.textContent = text;
+            return node;
+        }
+
+        function field(name) {
+            return modal.querySelector("#" + prefix + "-" + name);
+        }
+
+        function buildModal() {
+            modal = el("div", "xrm-modal tpl-editor-modal");
+            modal.style.display = "none";
+            modal.innerHTML =
+                '<div class="xrm-modal-overlay"></div>' +
+                '<div class="xrm-modal-content" style="max-width:700px">' +
+                '<div class="xrm-modal-header">' +
+                '<h2>' + esc(t("templates-create", "Create Template")) + "</h2>" +
+                '<button type="button" class="xrm-modal-close" aria-label="' + esc(t("action-close", "Close")) + '">' +
+                '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">' +
+                '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>' +
+                "</div>" +
+                '<form class="tpl-form" novalidate>' +
+                '<div class="tpl-form-row">' +
+                '<div class="xrm-form-group"><label for="' + prefix + '-name">' + esc(t("templates-name-label", "Template Name")) + "</label>" +
+                '<input type="text" id="' + prefix + '-name" required placeholder="' + esc(t("templates-name-placeholder", "e.g., Welcome Email")) + '"></div>' +
+                '<div class="xrm-form-group"><label for="' + prefix + '-channel">' + esc(t("templates-channel-label", "Channel")) + "</label>" +
+                '<select id="' + prefix + '-channel">' + deps.channels.map(function (channel) {
+                    return '<option value="' + channel + '">' + esc(t("templates-channel-" + channel, channel)) + "</option>";
+                }).join("") + "</select></div>" +
+                "</div>" +
+                '<div class="xrm-form-group" data-role="subject"><label for="' + prefix + '-subject">' + esc(t("templates-subject-label", "Subject (for email)")) + "</label>" +
+                '<input type="text" id="' + prefix + '-subject" placeholder="' + esc(t("templates-subject-placeholder", "e.g., Welcome to {{company}}!")) + '"></div>' +
+                '<div class="xrm-form-group"><label for="' + prefix + '-body">' + esc(t("templates-body-label", "Body")) +
+                ' <span class="tpl-hint">' + esc(t("templates-variable-hint", "Use {{variable}} for personalization")) + "</span></label>" +
+                '<textarea id="' + prefix + '-body" rows="8" placeholder="' + esc(t("templates-body-placeholder", "Write your message here. Use {{contact.name}}, {{company}}, etc.")) + '"></textarea></div>' +
+                '<div class="xrm-form-group"><label for="' + prefix + '-ai">' + esc(t("templates-ai-prompt-label", "AI Prompt (optional)")) + "</label>" +
+                '<textarea id="' + prefix + '-ai" rows="2" placeholder="' + esc(t("templates-ai-prompt-placeholder", "Describe how AI should generate content...")) + '"></textarea></div>' +
+                '<div class="tpl-preview-box" hidden><div class="tpl-preview-head"><strong>' + esc(t("sources-template-preview", "Preview")) + "</strong></div>" +
+                '<div class="tpl-preview-content"></div></div>' +
+                '<div class="xrm-form-group"><label>' + esc(t("templates-available-variables", "Available Variables")) + "</label>" +
+                '<div class="tpl-variables">' + deps.variables.map(function (name) {
+                    return '<button type="button" class="tpl-var-tag" data-var="' + esc(name) + '">{{' + esc(name) + "}}</button>";
+                }).join("") + "</div></div>" +
+                '<div class="tpl-form-status" role="status" aria-live="polite" hidden></div>' +
+                '<div class="xrm-form-actions">' +
+                '<button type="button" class="btn-secondary" data-role="cancel">' + esc(t("action-cancel", "Cancel")) + "</button>" +
+                '<button type="button" class="btn-secondary" data-role="preview">' + esc(t("sources-template-preview", "Preview")) + "</button>" +
+                '<button type="submit" class="btn-primary" data-role="submit">' + esc(t("templates-create", "Create Template")) + "</button>" +
+                "</div></form></div>";
+            root.appendChild(modal);
+
+            modal.querySelector(".xrm-modal-overlay").addEventListener("click", close);
+            modal.querySelector(".xrm-modal-close").addEventListener("click", close);
+            modal.querySelector('[data-role="cancel"]').addEventListener("click", close);
+            modal.querySelector('[data-role="preview"]').addEventListener("click", function () {
+                showInlinePreview(field("body"));
+            });
+            modal.querySelector("textarea").addEventListener("input", function () {
+                showInlinePreview(this);
+            });
+            modal.querySelector("form").addEventListener("submit", function (event) {
+                event.preventDefault();
+                save();
+            });
+            modal.querySelectorAll(".tpl-var-tag").forEach(function (tag) {
+                tag.addEventListener("click", function () { insertVariable(tag.dataset.var); });
+            });
+            modal.addEventListener("keydown", function (event) {
+                if (event.key === "Escape") {
+                    event.stopPropagation();
+                    close();
+                }
+            });
+            field("channel").addEventListener("change", function () {
+                modal.querySelector('[data-role="subject"]').hidden = this.value !== "email";
+            });
+        }
+
+        function showStatus(text, isError) {
+            var node = modal.querySelector(".tpl-form-status");
+            node.hidden = !text;
+            node.textContent = text || "";
+            node.classList.toggle("is-error", !!isError);
+        }
+
+        function open(row) {
+            if (!modal) buildModal();
+            state.editingId = row ? (row.id || row.template_id) : null;
+            field("name").value = row ? (row.name || "") : "";
+            field("channel").value = row ? (row.channel || "email") : "email";
+            field("subject").value = row ? (row.subject || "") : "";
+            field("body").value = row ? (row.body || "") : "";
+            field("ai").value = row ? (row.ai_prompt || "") : "";
+            modal.querySelector("h2").textContent = row
+                ? t("templates-edit", "Edit Template")
+                : t("templates-create", "Create Template");
+            modal.querySelector('[data-role="submit"]').textContent = row
+                ? t("templates-save-changes", "Save Changes")
+                : t("templates-create", "Create Template");
+            modal.querySelector('[data-role="subject"]').hidden = field("channel").value !== "email";
+            modal.querySelector(".tpl-preview-box").hidden = true;
+            showStatus("");
+            modal.style.display = "flex";
+            field("name").focus();
+        }
+
+        function close() {
+            if (modal) modal.style.display = "none";
+        }
+
+        function insertVariable(name) {
+            var body = field("body");
+            var start = body.selectionStart == null ? body.value.length : body.selectionStart;
+            var end = body.selectionEnd == null ? start : body.selectionEnd;
+            var token = "{{" + name + "}}";
+            body.value = body.value.substring(0, start) + token + body.value.substring(end);
+            body.focus();
+            body.selectionStart = body.selectionEnd = start + token.length;
+            showInlinePreview(body);
+        }
+
+        function showInlinePreview(textarea) {
+            var body = textarea ? textarea.value : field("body").value;
+            var box = modal.querySelector(".tpl-preview-box");
+            if (!body.trim()) {
+                box.hidden = true;
+                return;
+            }
+            box.hidden = false;
+            box.querySelector(".tpl-preview-content").textContent = deps.renderBody(body, true);
+        }
+
+        function buildPreviewModal() {
+            previewModal = el("div", "xrm-modal tpl-preview-modal");
+            previewModal.style.display = "none";
+            previewModal.innerHTML =
+                '<div class="xrm-modal-overlay"></div>' +
+                '<div class="xrm-modal-content" style="max-width:600px">' +
+                '<div class="xrm-modal-header"><h2>' + esc(t("templates-preview-title", "Template Preview")) + "</h2>" +
+                '<button type="button" class="xrm-modal-close" aria-label="' + esc(t("action-close", "Close")) + '">' +
+                '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">' +
+                '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>' +
+                '<div class="tpl-full-preview"></div></div>';
+            root.appendChild(previewModal);
+            previewModal.querySelector(".xrm-modal-overlay").addEventListener("click", closePreview);
+            previewModal.querySelector(".xrm-modal-close").addEventListener("click", closePreview);
+            previewModal.addEventListener("keydown", function (event) {
+                if (event.key === "Escape") {
+                    event.stopPropagation();
+                    closePreview();
+                }
+            });
+        }
+
+        function preview(row) {
+            if (!previewModal) buildPreviewModal();
+            previewModal.querySelector(".tpl-full-preview").textContent = deps.renderBody(row.body, true);
+            previewModal.style.display = "flex";
+        }
+
+        function closePreview() {
+            if (previewModal) previewModal.style.display = "none";
+        }
+
+        function save() {
+            var data = {
+                name: field("name").value.trim(),
+                channel: field("channel").value || "email",
+                subject: field("subject").value || null,
+                body: field("body").value || null,
+                ai_prompt: field("ai").value || null,
+            };
+            if (!data.name) {
+                showStatus(t("templates-name-required", "Template name is required"), true);
+                field("name").focus();
+                return;
+            }
+            var id = state.editingId;
+            var submit = modal.querySelector('[data-role="submit"]');
+            submit.disabled = true;
+            showStatus(t("templates-saving", "Saving…"));
+            deps.request("/api/xrm/templates" + (id ? "/" + encodeURIComponent(id) : ""), {
+                method: id ? "PUT" : "POST",
+                body: JSON.stringify(data),
+            }).then(function () {
+                submit.disabled = false;
+                close();
+                return reload();
+            }).catch(function (error) {
+                submit.disabled = false;
+                showStatus(t("templates-save-failed", "Could not save the template: {reason}", {
+                    reason: error && error.message ? error.message : String(error),
+                }), true);
+            });
+        }
+
+        function remove(row) {
+            var id = row.id || row.template_id;
+            if (!id) return;
+            var go = function () {
+                deps.request("/api/xrm/templates/" + encodeURIComponent(id), { method: "DELETE" })
+                    .then(function () { return reload(); })
+                    .catch(function (error) {
+                        notify(t("templates-delete-failed", "Could not delete the template: {reason}", {
+                            reason: error && error.message ? error.message : String(error),
+                        }), true);
+                    });
+            };
+            if (window.GBModal && typeof window.GBModal.confirm === "function") {
+                window.GBModal.confirm(t("templates-delete-confirm", "Delete this template?"), go);
+            } else if (window.confirm(t("templates-delete-confirm", "Delete this template?"))) {
+                go();
+            }
+        }
+
+        function duplicate(row) {
+            var copy = {
+                name: (row.name || t("templates-unnamed", "Unnamed")) + " " + t("templates-copy-suffix", "(Copy)"),
+                channel: row.channel || "email",
+                subject: row.subject || null,
+                body: row.body || null,
+                ai_prompt: row.ai_prompt || null,
+            };
+            deps.request("/api/xrm/templates", { method: "POST", body: JSON.stringify(copy) })
+                .then(function () { return reload(); })
+                .catch(function (error) {
+                    notify(t("templates-duplicate-failed", "Could not duplicate the template: {reason}", {
+                        reason: error && error.message ? error.message : String(error),
+                    }), true);
+                });
+        }
+
+        function exportAll() {
+            var blob = new Blob([JSON.stringify(state.all, null, 2)], { type: "application/json" });
+            var link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.download = "templates-export.json";
+            link.click();
+            URL.revokeObjectURL(link.href);
+        }
+
+        function importFile() {
+            var input = document.createElement("input");
+            input.type = "file";
+            input.accept = ".json";
+            input.addEventListener("change", function () {
+                var file = input.files && input.files[0];
+                if (!file) return;
+                var reader = new FileReader();
+                reader.onload = function (event) {
+                    var rows;
+                    try {
+                        rows = JSON.parse(event.target.result);
+                        if (!Array.isArray(rows)) throw new Error("not an array");
+                    } catch (error) {
+                        window.alert(t("templates-invalid-json", "Invalid JSON file"));
+                        return;
+                    }
+                    Promise.all(rows.map(function (row) {
+                        return deps.request("/api/xrm/templates", {
+                            method: "POST",
+                            body: JSON.stringify({
+                                name: row.name,
+                                channel: row.channel,
+                                subject: row.subject,
+                                body: row.body,
+                                ai_prompt: row.ai_prompt,
+                            }),
+                        });
+                    })).then(reload, function (error) {
+                        notify(t("templates-import-failed", "Could not import the file: {reason}", {
+                            reason: error && error.message ? error.message : String(error),
+                        }), true);
+                    });
+                };
+                reader.readAsText(file);
+            });
+            input.click();
+        }
+
+        return {
+            open: open,
+            close: close,
+            preview: preview,
+            remove: remove,
+            duplicate: duplicate,
+            exportAll: exportAll,
+            importFile: importFile,
+        };
+    }
+
+    window.GBTemplatesEditor = { create: create };
+})(window);

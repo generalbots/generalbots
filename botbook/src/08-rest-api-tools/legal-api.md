@@ -291,4 +291,4 @@ feature here.
 - [Compliance API](./compliance-api.md) — ISO 27001 controls and audit evidence
 - [User Security API](./user-security.md) — sign-in, sessions and access control
 - [Multi-tenant isolation](../09-security/multi-tenant-isolation.md) — the branch scoping this crate does not apply
-- [Compliance app](../07-user-interface/apps/compliance.md) — the suite surface for controls and evidence
+- Compliance controls and evidence remain server API surfaces; the Compliance launcher app was removed (#3432)

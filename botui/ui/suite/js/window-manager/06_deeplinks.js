@@ -9,16 +9,41 @@
   WM.defineMethods(WindowManager.prototype, {
   openDeepLink(appId, params, opts) {
     opts = opts || {};
-    if (appId === "admin") {
-      params = Object.assign({ view: "admin" }, params || {});
-      appId = "settings";
+    // #3377/#3378/#3424/#3430/#3432 — removed registry ids keep resolving:
+    // aliases open the surface that replaced them, and an id with no
+    // replacement explains the removal in a normal window.
+    const removed = WM.REMOVED_APPS && WM.REMOVED_APPS[appId];
+    if (removed) {
+      const t = window.gbT ? window.gbT : function (k, f) { return f; };
+      this.closeStartMenu();
+      this.open(appId, t("app-removed-title", "App removed"), "", { ownerId: opts.ownerId || null });
+      const body = document.getElementById(`window-body-${appId}`);
+      if (body) {
+        this._injectBodyContent(appId,
+          '<div class="gb-state gb-state-empty" role="status" aria-live="polite"><p>' +
+          t(removed.key, removed.fallback) + "</p></div>");
+      }
+      return;
     }
-    if (appId === "clockapp") {
-      appId = "clock";
+    const alias = WM.APP_ALIASES && WM.APP_ALIASES[appId];
+    if (alias) {
+      const aliasParams = WM.APP_ALIAS_PARAMS && WM.APP_ALIAS_PARAMS[appId];
+      params = Object.assign({}, aliasParams || {}, params || {});
+      appId = alias;
     }
-    if (appId === "sales") {
-      params = Object.assign({ view: "quotes" }, params || {});
-      appId = "xrm";
+    // #3436 — administrator-only surfaces never open for another account.
+    if (typeof WM.isAdminAppId === "function" && WM.isAdminAppId(appId) &&
+        !(typeof WM.canSeeAdminApps === "function" && WM.canSeeAdminApps())) {
+      this.closeStartMenu();
+      this.open(appId, window.gbT ? window.gbT("app-admin-only-title", "Administrator only") : "Administrator only", "", { ownerId: opts.ownerId || null });
+      const deniedBody = document.getElementById(`window-body-${appId}`);
+      if (deniedBody) {
+        const t = window.gbT ? window.gbT : function (k, f) { return f; };
+        this._injectBodyContent(appId,
+          '<div class="gb-state gb-state-error" role="status" aria-live="polite"><p>' +
+          t("app-admin-only-body", "This console is available to administrator accounts only.") + "</p></div>");
+      }
+      return;
     }
     if (!window.GBPreviewMode.isOn() && isPreviewId(appId)) {
       this.offerPreviewApp(appId, params, opts);

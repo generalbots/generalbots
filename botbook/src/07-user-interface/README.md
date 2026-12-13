@@ -80,7 +80,6 @@ Create `style.css` in your `.gbtheme` folder:
 - [Templates](./apps/templates-app.md)
 - [Automations](./apps/automations.md)
 - [Biometry](./apps/biometry.md)
-- [Concierge](./apps/concierge.md)
 - [Editor](../12-ecosystem-reference/dev-tools/editor.md)
 - [JukeBox](./apps/jukebox.md)
 - [Memory](./apps/memory.md)

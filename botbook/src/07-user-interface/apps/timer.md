@@ -21,7 +21,7 @@ The suite has three time-related surfaces, and they are not interchangeable:
 |---|---|
 | **Timer** | A countdown for the next N minutes |
 | [Time Clock](./timeclock.md) | Attendance and worked hours, with overtime records |
-| [Clock widget](clock-widget.md) | Always-on current time on the desktop |
+| [Clock](clock.md) | Always-on current time on the desktop |
 
 Use Timer for attention, Time Clock for the record, and the Clock widget for orientation.
 
@@ -31,6 +31,6 @@ Timer is a **supported** application. Open **Timer** from the app menu.
 
 ## See Also
 
-- [Clock widget](./clock-widget.md) - Desktop clock
+- [Clock](./clock.md) - Desktop clock and widget
 - [Time Clock](./timeclock.md) - Attendance and hours
 - [Apps overview](./) - Stability classification for the whole suite

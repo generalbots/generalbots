@@ -74,7 +74,7 @@ pub(super) fn matches(query: &str) -> Vec<Value> {
             {"name": "description", "description": "what the user asked to automate; kept on the consent card"},
             {"name": "program", "description": "the BASIC body the conversation wrote, without the generated header"},
             {"name": "interval_seconds", "description": "checkpoint cadence; the deployment clamps it"},
-            {"name": "auto_check_in", "description": "whether a checkpoint asks the owner for a value"},
+            {"name": "auto_check_in", "description": "explicit measurement policy; when omitted a measured outcome waits for the owner's review"},
         ],
         "admin_only": false,
         "returns": "{draft:{name, program_ref, relative_path, objective, key_result, key_result_id, description, code_bytes, code_lines, hash}, message}. The chat answer then carries GB-AUTOTASK-DRAFT:<base64url json>; nothing is written until the user approves the card. Without a program the command answers with the Runs-tab deep link instead.",

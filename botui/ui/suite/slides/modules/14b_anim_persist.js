@@ -146,7 +146,11 @@
     });
     if (!requests.length) { broadcast("saved"); return; }
     Promise.all(requests)
-      .then(function () { broadcast("saved"); })
+      .then(function () {
+        A.state.lastSavedAt = Date.now();
+        A.saveLocal();
+        broadcast("saved");
+      })
       .catch(function (error) {
         console.warn("[gb-slides-anim] deck save failed; keeping the local draft", error);
         broadcast("error", error && error.message ? error.message : t("slides-anim-save-failed", "Could not save to the deck"));
@@ -167,7 +171,11 @@
     }).then(function (response) {
       if (!response.ok) throw new Error("HTTP " + response.status);
       return response.json();
-    }).then(function () { broadcast("saved"); })
+    }).then(function () {
+      A.state.lastSavedAt = Date.now();
+      A.saveLocal();
+      broadcast("saved");
+    })
       .catch(function (error) {
         console.warn("[gb-slides-anim] transition save failed; keeping the local draft", error);
         broadcast("error", error && error.message ? error.message : t("slides-anim-save-failed", "Could not save to the deck"));
@@ -201,13 +209,18 @@
       if (found.length || transition) fromServer.slides[String(i)] = { effects: found, transition: transition };
       if (i === 0 && transition) fromServer.defaultTransition = transition;
     }
-    if (!hasDeckAnimationData(presentation)) {
-      var draft = loadFor(presentation.id || A.deckId());
+    var draft = loadFor(presentation.id || A.deckId());
+    var unsavedDraft = localHasData(draft) &&
+      (Number(draft.updatedAt) || 0) > (Number(draft.lastSavedAt) || 0);
+    if (!hasDeckAnimationData(presentation) || unsavedDraft) {
       if (localHasData(draft)) {
         A.state.slides = draft.slides;
         A.state.defaultTransition = draft.defaultTransition || A.state.defaultTransition;
         A.state.reduceMotion = !!draft.reduceMotion;
+        A.state.updatedAt = draft.updatedAt;
+        A.state.lastSavedAt = draft.lastSavedAt;
         synced = true;
+        if (A.clearHistory) A.clearHistory();
         A.saveLocal();
         A.emit("hydrated", { source: "local" });
         broadcast("local");
@@ -217,6 +230,7 @@
     A.state.slides = fromServer.slides;
     A.state.defaultTransition = fromServer.defaultTransition;
     synced = true;
+    if (A.clearHistory) A.clearHistory();
     A.saveLocal();
     A.emit("hydrated", { source: "deck" });
     broadcast("saved");
@@ -227,6 +241,7 @@
     A.state.slides = {};
     A.state.defaultTransition = A.defaultTransition();
     synced = true;
+    if (A.clearHistory) A.clearHistory();
     A.saveLocal();
     A.emit("hydrated", { source: "blank" });
     broadcast("saved");

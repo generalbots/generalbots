@@ -7,8 +7,6 @@
 //! the user→org binding for opaque suite sessions, and only then a 401.
 
 use axum::http::{HeaderMap, StatusCode};
-use diesel::OptionalExtension;
-use diesel::RunQueryDsl;
 use uuid::Uuid;
 
 use crate::db;
@@ -65,30 +63,4 @@ pub fn require_actor(headers: &HeaderMap) -> Result<Actor, (StatusCode, String)>
         email,
         user_id,
     })
-}
-
-/// Looks the signed-in account up in `users` (display name only). A missing row
-/// is normal for directory users that have not been mirrored yet.
-pub fn user_display(
-    conn: &mut diesel::PgConnection,
-    actor: &Actor,
-) -> Option<(Option<Uuid>, String)> {
-    let email = actor.email.as_deref()?;
-    #[derive(diesel::QueryableByName)]
-    struct Row {
-        #[diesel(sql_type = diesel::sql_types::Uuid)]
-        id: Uuid,
-        #[diesel(sql_type = diesel::sql_types::Text)]
-        label: String,
-    }
-    diesel::sql_query(
-        "SELECT id, COALESCE(NULLIF(username, ''), email) AS label FROM users \
-         WHERE lower(email) = lower($1) LIMIT 1",
-    )
-    .bind::<diesel::sql_types::Text, _>(email)
-    .get_result::<Row>(conn)
-    .optional()
-    .ok()
-    .flatten()
-    .map(|row| (Some(row.id), row.label))
 }

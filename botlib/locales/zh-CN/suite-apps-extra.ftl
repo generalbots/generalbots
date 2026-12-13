@@ -248,3 +248,18 @@ tax-sped-last-period = 最近期间 {period}：{status} — 不支持生成。
 tax-sped-status-unknown = 未知状态
 vision-analysis-unavailable = 分析不可用：未安装视觉模型。
 fraud-no-report-data = 没有可用的报告数据
+
+# --- #3377 Minutes embedded in Meet meeting details ---
+minutes-meeting-heading = 纪要
+minutes-meeting-attendees = 参会者
+minutes-meeting-decisions = 备注与决定
+minutes-meeting-actions = 行动项（负责人、截止日期）
+minutes-meeting-signatures = 签名
+minutes-meeting-open = 打开纪要
+minutes-meeting-search = 搜索纪要
+minutes-meeting-empty-attendees = 未记录参会者。
+minutes-meeting-empty-decisions = 未关联纪要或决定。
+minutes-meeting-empty-actions = 未关联行动项。
+minutes-meeting-empty-signatures = 未记录签名。
+minutes-meeting-not-found = 未找到会议：
+minutes-meeting-invalid = 会议无效：

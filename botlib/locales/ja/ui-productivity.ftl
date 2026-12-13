@@ -743,3 +743,23 @@ research-save-failed = 保存に失敗しました
 research-share-copied = 共有リンクをコピーしました
 research-share-failed = 共有に失敗しました
 research-shared-title = 調査結果
+
+# #3463 — direct manipulation and invite confirmation.
+calendar-notify-title = ゲストに通知しますか？
+calendar-notify-remember = このアカウントで選択を記憶する
+calendar-notify-never = 送信しない
+calendar-notify-send = 送信
+calendar-notify-invite = {count} 名のゲストに招待を送信しますか？
+calendar-notify-update = {count} 名のゲストに更新を送信しますか？
+calendar-notify-cancel = {count} 名のゲストにキャンセルを送信しますか？
+calendar-quick-create-title = 新しい予定
+calendar-title-required = タイトルを入力してください
+calendar-time-range-invalid = 終了は開始より後にしてください
+calendar-saving = 保存中…
+calendar-created-announce = {title} を作成しました
+calendar-create-announce = {time} に新しい予定
+calendar-moved-announce = {title} を {time} に移動しました
+calendar-moved-toast = 予定を移動しました
+calendar-undo = 元に戻す
+calendar-undone = 変更を元に戻しました
+calendar-delivery-result = 送信 {sent}、失敗 {failed}

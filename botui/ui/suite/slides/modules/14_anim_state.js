@@ -108,11 +108,53 @@ function saT(key, fallback, params) {
   }
 
   var state = load();
+  var undoHistory = [];
+  var redoHistory = [];
+  var UNDO_LIMIT = 50;
+
+  function snapshot() {
+    return JSON.stringify({
+      slides: state.slides,
+      defaultTransition: state.defaultTransition,
+      reduceMotion: state.reduceMotion
+    });
+  }
+  function remember() {
+    undoHistory.push(snapshot());
+    if (undoHistory.length > UNDO_LIMIT) undoHistory.shift();
+    redoHistory = [];
+  }
+  function restore(payload) {
+    var parsed = JSON.parse(payload);
+    state.slides = parsed.slides || {};
+    state.defaultTransition = parsed.defaultTransition || defaultTransition();
+    state.reduceMotion = !!parsed.reduceMotion;
+    save();
+    emit("effects");
+    emit("transition");
+  }
+  function undo() {
+    if (!undoHistory.length) return false;
+    redoHistory.push(snapshot());
+    restore(undoHistory.pop());
+    return true;
+  }
+  function redo() {
+    if (!redoHistory.length) return false;
+    undoHistory.push(snapshot());
+    restore(redoHistory.pop());
+    return true;
+  }
+  function clearHistory() {
+    undoHistory = [];
+    redoHistory = [];
+  }
 
   function saveLocal() {
     try { window.localStorage.setItem(STORE_PREFIX + deckId(), JSON.stringify(state)); } catch (e) {   }
   }
   function save() {
+    state.updatedAt = Date.now();
     saveLocal();
     emit("saved");
     var persist = window.SlidesAnimationPersistence;
@@ -128,8 +170,14 @@ function saT(key, fallback, params) {
     return state.slides[key];
   }
   function effects(idx) { return slideData(idx, false).effects; }
-  function setEffects(list, idx) { slideData(idx, true).effects = Array.isArray(list) ? list : []; save(); emit("effects"); }
+  function setEffects(list, idx) {
+    remember();
+    slideData(idx, true).effects = Array.isArray(list) ? list : [];
+    save();
+    emit("effects");
+  }
   function addEffect(id, elementId, idx) {
+    remember();
     var fx = freshEffect(id, { elementId: elementId });
     var data = slideData(idx, true);
     data.effects.push(fx);
@@ -140,6 +188,7 @@ function saT(key, fallback, params) {
     var list = effects(idx);
     for (var i = 0; i < list.length; i++) {
       if (list[i].id === effectId) {
+        remember();
         for (var k in patch) if (Object.prototype.hasOwnProperty.call(patch, k)) list[i][k] = patch[k];
         save(); emit("effects");
         return list[i];
@@ -171,6 +220,7 @@ function saT(key, fallback, params) {
     return inherit === false ? null : state.defaultTransition;
   }
   function setTransition(cfg, idx, all) {
+    remember();
     var copy = {};
     for (var k in cfg) if (Object.prototype.hasOwnProperty.call(cfg, k)) copy[k] = cfg[k];
     if (all) {
@@ -190,7 +240,7 @@ function saT(key, fallback, params) {
     var persist = window.SlidesAnimationPersistence;
     if (persist && typeof persist.persistTransition === "function") persist.persistTransition(idx, !!all);
   }
-  function setReduceMotion(value) { state.reduceMotion = !!value; save(); emit("reduce"); }
+  function setReduceMotion(value) { remember(); state.reduceMotion = !!value; save(); emit("reduce"); }
   function reduced() {
     try {
       var mq = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -224,6 +274,9 @@ function saT(key, fallback, params) {
     transitionName: transitionName,
     freshEffect: freshEffect,
     defaultTransition: defaultTransition,
+    undo: undo,
+    redo: redo,
+    clearHistory: clearHistory,
     load: load,
     save: save,
     saveLocal: saveLocal,

@@ -11,7 +11,7 @@
      settings 220 (slate)     tasks 48  (amber)     mail 200   (azure)
      calendar 0 (crimson)     meet 175 (mint)       docs 215   (indigo)
      sheet 140 (grass)        social 315 (magenta)  hr 240     (periwinkle)
-     compliance 30 (ochre)    kyc 205 (steel)       tax 95     (olive)
+     kyc 205 (steel)          tax 95 (olive)
      analytics 280 (iris)     monitoring 10 (rust)  attendant 160 (jade)
      campaigns 25 (marigold)  pos 130 (lime)        retail 350 (brick)
      research 185 (lagoon)    video 300 (orchid)    learn 260  (violet)
@@ -48,7 +48,6 @@
 :is([data-gb-app="sheet"], [data-app-id="sheet"]) { --gb-identity-hue: 140; }
 :is([data-gb-app="social"], [data-app-id="social"]) { --gb-identity-hue: 315; }
 :is([data-gb-app="hr"], [data-app-id="hr"]) { --gb-identity-hue: 240; }
-:is([data-gb-app="compliance"], [data-app-id="compliance"]) { --gb-identity-hue: 30; }
 :is([data-gb-app="kyc"], [data-app-id="kyc"]) { --gb-identity-hue: 205; }
 :is([data-gb-app="tax"], [data-app-id="tax"]) { --gb-identity-hue: 95; }
 :is([data-gb-app="analytics"], [data-app-id="analytics"]) { --gb-identity-hue: 280; }

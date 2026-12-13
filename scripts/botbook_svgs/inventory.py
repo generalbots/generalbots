@@ -26,7 +26,6 @@ SCREEN_SOURCES: dict[str, tuple[str, ...]] = {
     "admin": ("admin/index.html",),
     "auth": ("login.html",),
     "biometry": ("biometry/biometry.html",),
-    "clock-widget": ("widgets/clock.html",),
     "desktop": ("desktop.html",),
     "sales": ("sales/sales.html",),
     "sources": ("research/research.html",),

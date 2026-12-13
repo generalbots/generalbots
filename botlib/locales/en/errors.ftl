@@ -408,3 +408,10 @@ error-goals-automation-forbidden = Only the owner of this key result or an admin
 # #3370/#3371 share notifications
 error-collab-unknown-recipient = No account with that email exists in this workspace.
 error-collab-recipient-outside-workspace = That account belongs to another workspace.
+
+# --- #3427 attendant flow errors ---
+error-attendance-not-queued = This conversation is not waiting for an attendant.
+error-attendance-already-claimed = Another attendant already claimed this conversation.
+error-attendance-join-required = Join as an attendant before claiming this conversation.
+error-attendance-not-owner = This conversation belongs to another attendant.
+error-attendance-agent-not-found = That attendant has not joined the console.

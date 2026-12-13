@@ -53,7 +53,7 @@
             if (container) {
                 container.innerHTML = dayEvents.map(function (evt) {
                     var color = evt.color || 'var(--id-accent)';
-                    return '<div class="event-chip" data-id="' + evt.id + '" style="background:' + color + '20; border-left:3px solid ' + color + '; color:' + color + '; font-size: var(--id-text-xs); padding:2px 4px; margin-top:2px; border-radius:3px; cursor:pointer;" onclick="event.stopPropagation(); window.CalendarModule.showEventPopup(event, \'' + evt.id + '\')">' + escapeHtml(evt.title) + '</div>';
+                    return '<div class="event-chip" data-id="' + evt.id + '" data-event-id="' + evt.id + '" tabindex="0" role="button" aria-label="' + escapeHtml(evt.title) + '" style="background:' + color + '20; border-left:3px solid ' + color + '; color:' + color + '; font-size: var(--id-text-xs); padding:2px 4px; margin-top:2px; border-radius:3px; cursor:pointer;" onclick="event.stopPropagation(); window.CalendarModule.showEventPopup(event, \'' + evt.id + '\')">' + escapeHtml(evt.title) + '</div>';
                 }).join('');
             }
         });
@@ -80,6 +80,10 @@
                     var color = evt.color || 'var(--id-accent)';
                     var chip = document.createElement('div');
                     chip.className = 'event-chip-week';
+                    chip.dataset.eventId = evt.id;
+                    chip.tabIndex = 0;
+                    chip.setAttribute('role', 'button');
+                    chip.setAttribute('aria-label', evt.title + ', ' + start.toLocaleString());
                     chip.style.cssText = 'position:absolute; top:' + top + 'px; left:4px; right:4px; height:' + height + 'px; background:' + color + '20; border-left:3px solid ' + color + '; color:' + color + '; font-size: var(--id-text-xs); padding:4px; border-radius: var(--id-radius-sm); cursor:pointer; overflow:hidden; z-index:2;';
                     chip.innerHTML = '<b>' + escapeHtml(evt.title) + '</b>';
                     chip.onclick = function (e) { e.stopPropagation(); (window.CalendarModule && window.CalendarModule.showEventPopup ? window.CalendarModule.showEventPopup : showEventPopup)(e, evt.id); };
@@ -113,6 +117,10 @@
             var color = evt.color || 'var(--id-accent)';
             var chip = document.createElement('div');
             chip.className = 'event-chip-day';
+            chip.dataset.eventId = evt.id;
+            chip.tabIndex = 0;
+            chip.setAttribute('role', 'button');
+            chip.setAttribute('aria-label', evt.title + ', ' + start.toLocaleString());
             chip.style.cssText = 'position:absolute; top:' + top + 'px; left:4px; right:4px; height:' + height + 'px; background:' + color + '20; border-left:3px solid ' + color + '; color:' + color + '; font-size: var(--id-text-xs); padding:6px; border-radius: var(--id-radius-sm); cursor:pointer; overflow:hidden; z-index:2;';
             chip.innerHTML = '<b>' + escapeHtml(evt.title) + '</b><br><span style="font-size: var(--id-text-xs);">' + escapeHtml(evt.location || '') + '</span>';
             chip.onclick = function (e) { e.stopPropagation(); (window.CalendarModule && window.CalendarModule.showEventPopup ? window.CalendarModule.showEventPopup : showEventPopup)(e, evt.id); };

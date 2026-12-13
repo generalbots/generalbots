@@ -31,6 +31,7 @@ pub use apply::{apply_autotask_outcome, ApplyBody};
 pub use reverse::{reverse_autotask_outcome, ReverseBody};
 
 use super::*;
+use scope as outcome_scope;
 use serde_json::{json, Value};
 
 /// Source of an owner-approved AutoTask outcome.
@@ -60,14 +61,14 @@ pub async fn get_autotask_outcome(
         let mut conn = pool
             .get()
             .map_err(|error| GoalsError::Database(error.to_string()))?;
-        let scope = scope::load_scope(&mut conn, org_id, branch_id, key_result)?
+        let scope = outcome_scope::load_scope(&mut conn, org_id, branch_id, key_result)?
             .ok_or_else(|| GoalsError::NotFound(key_result.to_string()))?;
-        let run = scope::load_run(&mut conn, key_result)?;
+        let run = outcome_scope::load_run(&mut conn, key_result)?;
         let checkpoints = match &run {
-            Some(run) => scope::load_checkpoints(&mut conn, &run.id)?,
+            Some(run) => outcome_scope::load_checkpoints(&mut conn, &run.id)?,
             None => Vec::new(),
         };
-        let history = scope::load_history(&mut conn, key_result)?;
+        let history = outcome_scope::load_history(&mut conn, key_result)?;
         let applied: Vec<String> = history
             .iter()
             .filter_map(|row| row.note.clone())

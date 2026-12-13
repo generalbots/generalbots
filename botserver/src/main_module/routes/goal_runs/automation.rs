@@ -215,7 +215,16 @@ pub(super) async fn approve(
                 as i32,
         )
         .get_result::<RunIdRow>(&mut conn)
-        .map_err(|error| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
+        .map_err(|error| {
+            // A double click (or a replay) can pass the read above and lose the
+            // database race: the partial unique index allows one active run per
+            // key result, and the loser gets the typed 409 instead of a 500.
+            if super::schedule::is_unique_violation(&error) {
+                api_error(&locale, StatusCode::CONFLICT, "error-goal-run-already-active")
+            } else {
+                api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error)
+            }
+        })?;
         run_id = Some(run.id);
     }
 

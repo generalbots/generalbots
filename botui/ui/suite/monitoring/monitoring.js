@@ -157,10 +157,14 @@
   }
 
   var keyboardBound = false;
+  var serviceListenerBound = false;
 
   function initMonitoring() {
     initViewToggle();
-    document.body.addEventListener("htmx:afterSwap", updateServiceStatusDots);
+    if (!serviceListenerBound) {
+      serviceListenerBound = true;
+      document.body.addEventListener("htmx:afterSwap", updateServiceStatusDots);
+    }
     if (!keyboardBound) {
       keyboardBound = true;
       document.addEventListener("keydown", handleKeyboardShortcuts);

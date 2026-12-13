@@ -8,15 +8,49 @@
   var strip = null;
   var items = readStore();
 
+  // #3377/#3378/#3424/#3430/#3432 — stored pins must not outlive the app they
+  // point at. `clock-widget` becomes `clock`, a Minutes pin becomes Meet (where
+  // Minutes now lives), a Preview pin is dropped (contextual viewer only) and
+  // a pin to a removed app disappears.
+  function migrateItem(item) {
+    var WM = window.__GBWindowManager || {};
+    var aliases = WM.PIN_ALIASES || {};
+    var removed = WM.REMOVED_APPS || {};
+    if (!item || typeof item !== "object") return null;
+    if (item.kind === "app") {
+      var id = String(item.appId || "");
+      if (!id || id === "vibe" || id.indexOf("vibe-") === 0) return null;
+      if (removed[id] || id === "preview") return null;
+      if (aliases[id] && aliases[id] !== id) {
+        return { kind: "app", appId: aliases[id], title: null };
+      }
+      return item;
+    }
+    if (item.kind === "widget" && item.appId === "clock-widget") {
+      item.appId = "clock";
+      if (item.id === "app-clock-widget") item.id = "app-clock";
+    }
+    return item;
+  }
+
   function readStore() {
     try {
       var parsed = gbStoreGet(STORAGE_KEY, []);
       if (!Array.isArray(parsed)) return [];
-      return parsed.filter(function (item) {
-        if (!item || item.kind !== "app") return true;
-        var id = String(item.appId || "");
-        return id !== "vibe" && id.indexOf("vibe-") !== 0;
-      });
+      var changed = false;
+      var migrated = parsed.map(function (item) {
+        var next = migrateItem(item);
+        if (next !== item) changed = true;
+        return next;
+      }).filter(Boolean);
+      if (changed) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+        } catch (e) {
+          window.gbLogError ? gbLogError(e, "pinned-migrate") : console.error("pinned-migrate", e);
+        }
+      }
+      return migrated;
     } catch (e) {
       return [];
     }
@@ -102,7 +136,14 @@
     var host = ensureStrip();
     if (!host) return;
     host.innerHTML = "";
+    var WM = window.__GBWindowManager || {};
     items.forEach(function (item) {
+      if (item.kind === "app") {
+        var app = findApp(item.appId);
+        if (app && (app.admin === true || app.launcher_visibility === "admin") &&
+            !(WM.canSeeAdminApps && WM.canSeeAdminApps())) return;
+        if (app && (app.internal === true || app.launcher_visibility === "internal")) return;
+      }
       var chip = document.createElement("div");
       chip.className = "taskbar-pinned-item";
       chip.setAttribute("data-pin-kind", item.kind);

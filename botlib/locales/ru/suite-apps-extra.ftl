@@ -256,3 +256,18 @@ tax-sped-last-period = Последний период {period}: {status} — с
 tax-sped-status-unknown = Неизвестный статус
 vision-analysis-unavailable = Анализ недоступен: модель компьютерного зрения не установлена.
 fraud-no-report-data = Данные отчёта недоступны
+
+# --- #3377 Minutes embedded in Meet meeting details ---
+minutes-meeting-heading = Протоколы
+minutes-meeting-attendees = Участники
+minutes-meeting-decisions = Заметки и решения
+minutes-meeting-actions = Действия (ответственный, срок)
+minutes-meeting-signatures = Подписи
+minutes-meeting-open = Открыть протоколы
+minutes-meeting-search = Искать протоколы
+minutes-meeting-empty-attendees = Участники не записаны.
+minutes-meeting-empty-decisions = Протоколы или решения не связаны.
+minutes-meeting-empty-actions = Действия не связаны.
+minutes-meeting-empty-signatures = Подписи не записаны.
+minutes-meeting-not-found = Встреча не найдена:
+minutes-meeting-invalid = Неверная встреча:

@@ -263,4 +263,4 @@ branch, and every query is filtered by the caller's branch.
 - [Products](./products.md) — Add products to quotes and invoices
 - [Analytics](./analytics.md) — CRM reports and dashboards
 - [Tasks](./tasks.md) — Create follow-up tasks from CRM
-- [Compliance](./compliance.md) — Compliance score, controls and issues
+- [Admin](./admin.md) — Compliance score, controls and issues (API)

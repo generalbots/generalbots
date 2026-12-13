@@ -89,7 +89,6 @@
   - [Installing a Template](#installing-a-template)
   - [Available Models](#available-models)
 - [Part XIII: Tools - System Utilities](#part-xiii-tools---system-utilities)
-  - [Compliance Scanner](#compliance-scanner)
 - [Part XIV: Settings](#part-xiv-settings)
   - [Accessing Settings](#accessing-settings)
   - [Setting Categories](#setting-categories)
@@ -839,16 +838,13 @@ Sources is your library of prompts, templates, tools, and AI models. Find and us
 
 ## Part XIII: Tools - System Utilities
 
-### Compliance Scanner
+### Code audit
 
-<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../assets/suite/compliance-screen.svg" alt="Compliance Interface Screen" width="960" height="600"></div></figure>
-
-**What It Checks:**
-- Hardcoded passwords
-- Exposed API keys
-- SQL injection risks
-- Deprecated keywords
-- Security best practices
+The standalone Compliance app was removed (#3432): its dashboard could not
+load real control/evidence data and its scan action was rejected on a
+cookie-only session. Code auditing (hardcoded passwords, exposed keys, SQL
+injection risks, deprecated keywords) remains part of the server's audit
+surface and is reported to administrator tools; it is not a launcher app.
 
 ---
 

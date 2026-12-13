@@ -12,24 +12,42 @@
         <div class="vdi-header-right">
             <span class="session-badge" id="session-count" style="display:none">0</span>
             <span class="connections-badge" id="connections-count">0</span>
-            <button class="btn btn-primary" id="btn-new-connection" data-i18n="vdi-new-connection">+ New Connection</button>
+            <button class="btn btn-primary" id="btn-new-desktop" data-i18n="vdi-new-desktop">New desktop</button>
         </div>
     </header>
 
     <div class="vdi-body" id="vdi-body">
-        <!-- Dashboard view -->
+        <!-- Managed desktops (#3434) -->
         <section class="vdi-dashboard" id="vdi-dashboard">
-            <div class="quick-connect">
-                <input type="text" id="quick-host" class="input-field"
-                       data-i18n-placeholder="vdi-placeholder-quick-connect">
-                <button class="btn btn-primary" id="btn-quick-connect" data-i18n="vdi-connect">Connect</button>
-            </div>
-
-            <div class="connections-grid" id="connections-grid">
-                <div class="connection-card empty-state">
-                    <p data-i18n="vdi-no-connections">No connections yet</p>
+            <div class="vdi-managed-header">
+                <h2 data-i18n="vdi-my-desktops">My desktops</h2>
+                <div class="vdi-managed-controls">
+                    <label class="vdi-auto">
+                        <input type="checkbox" id="managed-auto-connect" checked>
+                        <span data-i18n="vdi-auto-connect">Connect automatically when ready</span>
+                    </label>
+                    <span class="vdi-quota" id="managed-quota"></span>
                 </div>
             </div>
+            <div class="vdi-alert hidden" id="managed-alert" role="alert"></div>
+            <div class="connections-grid" id="managed-grid" aria-busy="false">
+                <div class="loading-row"><div class="spinner"></div> <span data-i18n="xrm-loading">Loading…</span></div>
+            </div>
+
+            <details class="vdi-advanced">
+                <summary data-i18n="vdi-advanced">Advanced — connect to an external VNC/RDP host</summary>
+                <div class="quick-connect">
+                    <input type="text" id="quick-host" class="input-field"
+                           data-i18n-placeholder="vdi-placeholder-quick-connect">
+                    <button class="btn btn-primary" id="btn-quick-connect" data-i18n="vdi-connect">Connect</button>
+                </div>
+                <button class="btn btn-secondary" id="btn-new-connection" data-i18n="vdi-new-connection">+ New Connection</button>
+                <div class="connections-grid" id="connections-grid">
+                    <div class="connection-card empty-state">
+                        <p data-i18n="vdi-no-connections">No connections yet</p>
+                    </div>
+                </div>
+            </details>
         </section>
 
         <!-- Session view -->
@@ -140,8 +158,54 @@ document.dispatchEvent(new CustomEvent("novnc-ready"));
 </script>
 <script src="/suite/desktop/vendor/novnc-adapter.js"></script>
 <script src="/suite/desktop/desktop.js"></script>
+<!-- New desktop wizard (#3434) -->
+<div class="modal-overlay hidden" id="desktop-wizard-overlay">
+    <div class="modal" id="desktop-wizard" role="dialog" aria-modal="true" aria-labelledby="desktop-wizard-title">
+        <div class="modal-header">
+            <h2 id="desktop-wizard-title" data-i18n="vdi-new-desktop">New desktop</h2>
+            <button class="modal-close" id="btn-wizard-close" aria-label="Close" data-i18n-aria-label="action-close">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label for="desktop-name" data-i18n="vdi-desktop-name">Desktop name</label>
+                <input type="text" id="desktop-name" class="input-field" maxlength="60" data-i18n-placeholder="vdi-desktop-name-placeholder">
+            </div>
+            <div class="form-group">
+                <span class="form-label" data-i18n="vdi-profile">Profile</span>
+                <div class="vdi-profile-grid" id="desktop-profile-grid"></div>
+            </div>
+            <div class="vdi-custom hidden" id="desktop-custom">
+                <div class="form-group">
+                    <label for="desktop-cpu" data-i18n="vdi-cpu">vCPU</label>
+                    <input type="number" id="desktop-cpu" class="input-field" min="1" max="8" value="2">
+                </div>
+                <div class="form-group">
+                    <label for="desktop-memory" data-i18n="vdi-memory">RAM (MB)</label>
+                    <input type="number" id="desktop-memory" class="input-field" min="1024" max="16384" step="512" value="4096">
+                </div>
+                <div class="form-group">
+                    <label for="desktop-disk" data-i18n="vdi-disk">Disk (GB)</label>
+                    <input type="number" id="desktop-disk" class="input-field" min="10" max="100" value="20">
+                </div>
+            </div>
+            <p class="vdi-wizard-note" id="desktop-wizard-note" role="status" aria-live="polite"></p>
+            <div class="vdi-progress hidden" id="desktop-progress" role="status" aria-live="polite">
+                <div class="vdi-progress-bar"><span></span></div>
+                <ol class="vdi-progress-steps" id="desktop-progress-steps"></ol>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" id="btn-wizard-cancel" data-i18n="action-cancel">Cancel</button>
+            <button class="btn btn-primary" id="btn-wizard-create" data-i18n="vdi-create-desktop">Create desktop</button>
+        </div>
+    </div>
+</div>
+
 <script src="/suite/desktop/vdi-modules/01_core.js"></script>
 <script src="/suite/desktop/vdi-modules/02_sessions.js"></script>
 <script src="/suite/desktop/vdi-modules/03_public.js"></script>
+<script src="/suite/desktop/vdi-modules/04_managed.js"></script>
+<script src="/suite/desktop/vdi-modules/05_managed_wizard.js"></script>
 <script src="/suite/desktop/vdi-connection.js"></script>
 <script src="/suite/desktop/vdi-rdp.js"></script>
+

@@ -2,8 +2,6 @@
 # Generated from botserver/src/apps/registry; the Rust literal stays the
 # authored fallback, these keys are what the launcher renders.
 
-app-clock-widget-name = Время
-app-clock-widget-desc = Настольные часы показывают местное время и дату.
 app-vibe-name = Вибрация
 app-vibe-desc = Генерационные агентские рабочие места для строителей и помощников.
 app-automations-name = Автоматизация
@@ -66,8 +64,6 @@ app-kyc-name = КИ
 app-kyc-desc = Знайте, что вы проверяете клиентов.
 app-fraud-name = Противоядие
 app-fraud-desc = Выявление мошенничества и управление им.
-app-compliance-name = Соблюдение
-app-compliance-desc = Сканирование соблюдения требований, журнал ревизии и доказательства.
 app-tax-name = Налог
 app-tax-desc = Бразильские налоговые документы: NF-e, NFS-e и CT-e.
 app-social-name = Социальные
@@ -108,8 +104,6 @@ app-clock-name = Часы
 app-clock-desc = Местное время и дата с показом часового пояса.
 app-calculator-name = Калькулятор
 app-calculator-desc = Базовый и научный калькулятор с преобразованием единиц и историей.
-app-concierge-name = Консьерж
-app-concierge-desc = ИИ консьерж: выполнение цели на естественном языке по каждому приложению.
 app-notes-name = Заметки
 app-notes-desc = Цветные липкие заметки, которые сохраняются на рабочем столе.
 app-photos-name = Фотографии
@@ -215,13 +209,10 @@ canvas-loading = Загрузка холста...
 canvas-unavailable = Недоступные консервы
 
 # semantic i18n key (#2542)
-compliance-iso27001-title = Соблюдение стандарта ISO 27001
 
 # semantic i18n key (#2542)
-concierge-title = Консьерж
 
 # semantic i18n key (#2542)
-concierge-description = Опишите, что вы хотите — я спланирую и открою правильные приложения.
 
 # semantic i18n key (#2542)
 preview-save-to-drive = Сохранить для управления
@@ -1216,7 +1207,6 @@ retail-placeholder-branch-name = В центре города
 retail-placeholder-discount = например 10% или 20 реалов
 
 # semantic i18n key (#2542)
-concierge-placeholder-goal = Например, подготовить отчет по МРС, запланировать встречу, проверить погоду...
 
 # semantic i18n key (#2542)
 browser-url-placeholder = Введите URL или поиск...
@@ -1320,8 +1310,8 @@ notes-empty-action = Создать первую ноту
 timer-time-up = Время вышло!
 app-preview-name = Просмотр
 app-preview-desc = Просмотр содержания перед публикацией.
-app-events-name = Мероприятия
-app-events-desc = Управление мероприятиями и расписанием.
+app-events-name = Поток событий (админ)
+app-events-desc = Административный поток событий: очередь недоставленных событий, результаты повтора и публикация событий.
 app-notepad-name = Примечание
 app-notepad-desc = Записи хранятся на месте на каждого пользователя.
 
@@ -1570,3 +1560,10 @@ brazil-validator-nfe-key = Ключ NFe
 brazil-service-unavailable = Налоговая служба не ответила. Ничего не отправлено.
 canvas-boot-error = Не удалось запустить холст.
 canvas-retry = Повторить
+
+# --- #3424/#3430/#3432/#3436 launcher cleanup ---
+app-removed-title = Приложение удалено
+app-removed-concierge = Concierge удалён. Попросите ассистента в Чате спланировать цель.
+app-removed-compliance = Compliance удалён. Данные аудита остаются доступны серверным функциям, которые их используют.
+app-admin-only-title = Только для администратора
+app-admin-only-body = Эта консоль доступна только учётным записям администратора.

@@ -272,11 +272,26 @@ function openHeaderFooterModal() {
     var article = getActiveArticle();
     if (!article) { host.innerHTML = ""; return; }
     var h = article.querySelector(".docs-header-zone");
+    var f = article.querySelector(".docs-footer-zone");
+    // An empty field must not erase the page-numbering template written by
+    // the Document structure panel (#3433). Typing custom text replaces the
+    // template, so the numbering marker is dropped instead of lying about it.
+    var keepHeaderNumbering = !header && h && !!h.getAttribute("data-gb-page-numbering");
+    var keepFooterNumbering = !footer && f && !!f.getAttribute("data-gb-page-numbering");
+    if (keepHeaderNumbering) header = h.textContent;
+    if (keepFooterNumbering) footer = f.textContent;
     if (!h) { h = document.createElement("div"); h.className = "docs-header-zone"; h.contentEditable = "true"; article.insertBefore(h, article.firstChild); }
     h.textContent = header;
-    var f = article.querySelector(".docs-footer-zone");
     if (!f) { f = document.createElement("div"); f.className = "docs-footer-zone"; f.contentEditable = "true"; article.appendChild(f); }
     f.textContent = footer;
+    if (h.getAttribute("data-gb-page-numbering") && !keepHeaderNumbering) {
+      h.removeAttribute("data-gb-page-numbering");
+      h.removeAttribute("data-gb-page-start");
+    }
+    if (f.getAttribute("data-gb-page-numbering") && !keepFooterNumbering) {
+      f.removeAttribute("data-gb-page-numbering");
+      f.removeAttribute("data-gb-page-start");
+    }
     scheduleSave(article.dataset.docId, article.innerHTML);
     host.innerHTML = "";
   };

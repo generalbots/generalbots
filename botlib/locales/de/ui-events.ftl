@@ -1,5 +1,5 @@
-events-title = Ereignisse
-events-subtitle = Office-Ereignisstrom, Zustellprotokoll und native Automatisierungen
+events-title = Ereignisstrom (Admin)
+events-subtitle = Administratorkonsole: Replay nicht zugestellter Ereignisse, Ereignisveröffentlichung und Ereigniskatalog
 events-replay-title = Unzustellbare
 events-replay-desc = Erneute Zustellung; der Idempotenzschlüssel verhindert einen zweiten Versand
 events-col-event = Ereignis

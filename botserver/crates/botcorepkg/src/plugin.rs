@@ -22,11 +22,15 @@ mod plugin_signature;
 #[path = "plugin_usage.rs"]
 mod plugin_usage;
 
+#[path = "plugin_discovery.rs"]
+mod plugin_discovery;
+
 pub use plugin_signature::{
     decode_signing_key, is_path_within, sign_manifest_json, sign_manifest_json_with_hex_key,
     verify_manifest_signature, verify_manifest_signature_with_hex_key,
 };
 pub use plugin_usage::{PluginCallStats, PluginUsage};
+pub use plugin_discovery::discover_from_drive;
 
 /// Permission a manifest must grant before `PLUGIN_CALL` will execute it.
 pub const PLUGIN_CALL_PERMISSION: &str = "plugin:call";

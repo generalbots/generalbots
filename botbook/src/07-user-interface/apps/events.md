@@ -1,12 +1,15 @@
-# Events 🟡 PREVIEW
+# Event stream (Admin) 🟡 PREVIEW
 
 <figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/events-screen.svg" alt="Events Interface Screen" width="960" height="600"></div></figure>
 
 > **Preview application.** Usable today, not yet part of the supported surface.
 
-Events is the Office event stream: the 22 document, slide and sheet events the
-suite publishes, a dead-letter ledger for deliveries that failed, and a native
-automation that reacts to `sheets.exported` without polling.
+Event stream (Admin) is the **administrator** console for the platform event
+stream: the 22 document, slide and sheet events the suite publishes, a
+dead-letter ledger for deliveries that failed and a native automation that
+reacts to `sheets.exported` without polling. It is not a calendar: it has no
+appointments or reminders. Only administrator accounts see it in the launcher
+(#3436); the API stays at `/api/events/*`.
 
 ## The event contract
 

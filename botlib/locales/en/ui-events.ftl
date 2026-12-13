@@ -1,5 +1,5 @@
-events-title = Events
-events-subtitle = Office event stream, delivery ledger and native automations
+events-title = Event stream (Admin)
+events-subtitle = Administrator console: dead-letter replay, event publishing and the event catalog
 events-replay-title = Dead letters
 events-replay-desc = Replay a failed delivery; the idempotency key prevents a second send
 events-col-event = Event

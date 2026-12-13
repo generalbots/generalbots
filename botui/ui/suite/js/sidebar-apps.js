@@ -37,8 +37,14 @@ window.GBSidebarApps = window.GBSidebarApps || {};
 
   mod.railApps = function () {
     var previewOn = !!(window.GBPreviewMode && window.GBPreviewMode.isOn());
+    var WM = window.__GBWindowManager || {};
     return (window.APPS_REGISTRY || [])
       .filter(function (a) {
+        // #3377/#3378/#3436 — internal and admin-only entries never appear.
+        if (a.internal === true || a.launcher_visibility === "internal") return false;
+        if (a.admin === true || a.launcher_visibility === "admin") {
+          return !!(WM.canSeeAdminApps && WM.canSeeAdminApps());
+        }
         if (a.launcher_visibility === "always") return true;
         if ((a.preview || a.launcher_visibility === "preview") && !previewOn) return false;
         return true;

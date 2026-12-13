@@ -743,3 +743,23 @@ research-save-failed = 保存失败
 research-share-copied = 分享链接已复制
 research-share-failed = 分享失败
 research-shared-title = 研究结果
+
+# #3463 — direct manipulation and invite confirmation.
+calendar-notify-title = 通知参与者？
+calendar-notify-remember = 在此账户中记住我的选择
+calendar-notify-never = 不发送
+calendar-notify-send = 发送
+calendar-notify-invite = 向 {count} 位参与者发送邀请？
+calendar-notify-update = 向 {count} 位参与者发送更新？
+calendar-notify-cancel = 向 {count} 位参与者发送取消通知？
+calendar-quick-create-title = 新建日程
+calendar-title-required = 请填写标题
+calendar-time-range-invalid = 结束时间必须晚于开始时间
+calendar-saving = 保存中…
+calendar-created-announce = 已创建 {title}
+calendar-create-announce = {time} 新建日程
+calendar-moved-announce = {title} 已移至 {time}
+calendar-moved-toast = 日程已移动
+calendar-undo = 撤销
+calendar-undone = 已撤销更改
+calendar-delivery-result = 已发送 {sent}，失败 {failed}

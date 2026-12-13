@@ -27,11 +27,16 @@ Manage conversations waiting for human attention:
 
 | Status | Description |
 |--------|-------------|
-| **Waiting** | Bot escalated, waiting for an agent |
-| **Assigned** | Agent claimed, transfer in progress |
-| **In Progress** | Human agent actively handling |
-| **Resolved** | Issue resolved, awaiting confirmation |
-| **Closed** | Conversation completed and archived |
+| **Queued / Requested** | Chat escalated and the handoff is waiting for an agent |
+| **Assigned** | An agent was chosen by transfer; the row stays in the queue |
+| **Accepted** | The signed-in agent claimed the conversation |
+| **Completed** | Resolved, with the transcript stored under **Transcripts** |
+
+A handoff row is never deleted on transfer. Claiming or transferring persists
+the assignee and the agent load; resolving closes the row and writes the
+transcript. A workspace with no agents shows a **Join as an agent** call to
+action instead of an empty table, and a missing or expired session is reported
+as a sign-in requirement rather than an empty console.
 
 ### Analytics
 
@@ -77,18 +82,22 @@ Measure satisfaction after handoff resolution:
 | 2 | Poor | Below expectations |
 | 1 | Terrible | Unacceptable |
 
----
+### Working a conversation
 
-## Keyboard Shortcuts
+**Open** loads the stored conversation for the handoff session. Chat messages
+are read from `message_history` and decrypted with the per-bot scope key; a
+message that cannot be decrypted is shown as unreadable instead of failing the
+whole view. **Send reply** stores an agent message in the same conversation.
+**Resolve** asks for an outcome, an optional 1–5 rating and notes, writes the
+transcript (customer, agent, channel, duration, first-response time, message
+count, outcome and a message snapshot), records the rating and closes the row.
 
-| Shortcut | Action |
-|----------|--------|
-| `A` | Accept next waiting conversation |
-| `T` | Transfer selected conversation |
-| `R` | Resolve selected conversation |
-| `Escape` | Close modal |
-| `/` | Focus search |
-| `F` | Filter queue by channel |
+### Transcripts
+
+**Transcripts** lists every resolved conversation. **View** opens the stored
+snapshot and the handoff audit trail (claim, transfer, resolve and agent
+replies). Deleting a queue row is not a user action; a transcript is the
+record that survives.
 
 ---
 
@@ -137,19 +146,23 @@ Measure satisfaction after handoff resolution:
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/api/handoff/queue` | GET | List conversations in handoff queue |
-| `/api/handoff/queue/:id/accept` | POST | Accept a conversation from the queue |
-| `/api/handoff/queue/:id/transfer` | POST | Transfer to another agent or department |
-| `/api/handoff/queue/:id/resolve` | POST | Mark conversation as resolved |
-| `/api/handoff/queue/:id/close` | POST | Close conversation |
-| `/api/handoff/agents` | GET | List available agents |
-| `/api/handoff/agents/:id/status` | PUT | Update agent availability |
-| `/api/handoff/conversations/:id` | GET | Get conversation details and history |
-| `/api/handoff/analytics/overview` | GET | Handoff analytics overview |
-| `/api/handoff/analytics/wait-time` | GET | Wait time statistics |
-| `/api/handoff/analytics/resolution-time` | GET | Resolution time statistics |
-| `/api/handoff/csat` | GET | Customer satisfaction scores |
-| `/api/handoff/csat/trends` | GET | CSAT trends over time |
+| `/api/handoff/queue` | GET | Open handoffs (queued, assigned, accepted) |
+| `/api/handoff/queue/:id/claim` | POST | Claim the conversation as the signed-in agent |
+| `/api/handoff/queue/:id/resolve` | POST | Close the row, store the transcript and the rating |
+| `/api/handoff/queue/:id/messages` | GET | Decrypted conversation for the session |
+| `/api/handoff/queue/:id/messages` | POST | Store an agent reply in the conversation |
+| `/api/handoff/transfer/:id` | POST | Assign the handoff to another agent |
+| `/api/handoff/agents` | GET | List agent seats |
+| `/api/handoff/agents` | POST | Create an agent seat |
+| `/api/handoff/agents/self` | POST | Make the signed-in account an agent |
+| `/api/handoff/transcripts` | GET | List stored transcripts |
+| `/api/handoff/transcripts/:id` | GET | One transcript with its message snapshot |
+| `/api/handoff/analytics` | GET | Daily totals derived from transcripts |
+| `/api/handoff/channels` | GET | Configured channels, or the queue's channels |
+| `/api/handoff/csat` | GET | Ratings joined to their transcript |
+| `/api/handoff/csat` | POST | Record a 1–5 rating |
+| `/api/handoff/sla` | GET | First-response, resolution and CSAT percentages (or `null` with no data) |
+| `/api/handoff/deflection` | GET | Handoff reasons grouped by count |
 
 ---
 

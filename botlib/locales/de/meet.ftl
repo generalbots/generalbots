@@ -235,3 +235,12 @@ meet-msg-mod-op-retention = Aufbewahrung von Nachrichten festlegen
 meet-msg-mod-op-hold = Rechtliche Aufbewahrung anordnen
 meet-msg-mod-op-purge = Raumverlauf endgültig löschen
 meet-msg-mod-op-export = Raum exportieren
+
+# --- #3377 Minutes embedded in meeting details ---
+meet-scheduled = Besprechungen und Protokolle
+meet-recent = Letzte Protokolle
+meet-minutes = Protokolle
+meet-minutes-title = Protokolle
+meet-minutes-empty = Öffne eine Besprechung, um ihre Protokolle zu sehen.
+meet-minutes-unavailable = Für diese Besprechung sind keine Protokolle verfügbar.
+meet-close-minutes-panel = Protokollfenster schließen

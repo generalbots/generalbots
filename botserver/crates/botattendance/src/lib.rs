@@ -1,5 +1,6 @@
 pub mod drive;
 pub mod errors;
+pub mod events;
 pub mod keyword_services;
 pub mod models;
 pub mod queue_types;
@@ -64,7 +65,8 @@ pub use keyword_services::{
     KeywordParser, ParsedCommand,
 };
 pub use queue_types::{
-    AssignRequest, AttendantStats, AttendantStatus, QueueFilters, QueueItem, QueueStatus,
+    AgentStatusRequest, AttendantAgent, AttendantStats, AttendantStatus, AssignRequest,
+    JoinAttendantRequest, QueueFilters, QueueItem, QueueStatus, SessionMessageItem,
     TransferRequest,
 };
 #[cfg(feature = "llm")]

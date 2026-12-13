@@ -235,3 +235,12 @@ meet-msg-mod-op-retention = Set message retention
 meet-msg-mod-op-hold = Place a legal hold
 meet-msg-mod-op-purge = Purge the room history
 meet-msg-mod-op-export = Export the room
+
+# --- #3377 Minutes embedded in meeting details ---
+meet-scheduled = Meetings & minutes
+meet-recent = Recent minutes
+meet-minutes = Minutes
+meet-minutes-title = Minutes
+meet-minutes-empty = Open a meeting to see its minutes.
+meet-minutes-unavailable = Minutes are unavailable for this meeting.
+meet-close-minutes-panel = Close minutes panel

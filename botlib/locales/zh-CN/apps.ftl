@@ -2,8 +2,6 @@
 # Generated from botserver/src/apps/registry; the Rust literal stays the
 # authored fallback, these keys are what the launcher renders.
 
-app-clock-widget-name = 时钟小组件
-app-clock-widget-desc = 显示本地时间和日期的桌面时钟小组件。
 app-vibe-name = Vibe
 app-vibe-desc = 用于构建和运行助手的生成式智能体工作区。
 app-automations-name = 自动化
@@ -66,8 +64,6 @@ app-kyc-name = KYC
 app-kyc-desc = 客户身份验证工作流。
 app-fraud-name = 反欺诈
 app-fraud-desc = 欺诈检测与治理。
-app-compliance-name = 合规
-app-compliance-desc = 合规扫描、审计日志和证据。
 app-tax-name = 税务
 app-tax-desc = 巴西税务单据:NF-e、NFS-e 和 CT-e。
 app-social-name = 社交
@@ -108,8 +104,6 @@ app-clock-name = 时钟
 app-clock-desc = 支持时区感知的本地时间和日期显示。
 app-calculator-name = 计算器
 app-calculator-desc = 支持单位换算和历史记录的基础与科学计算器。
-app-concierge-name = 礼宾
-app-concierge-desc = AI 礼宾:以自然语言跨所有应用执行目标。
 app-notes-name = 便签
 app-notes-desc = 可持久保存在桌面上的彩色便签。
 app-photos-name = 照片
@@ -215,13 +209,10 @@ canvas-loading = 正在加载画布…
 canvas-unavailable = 画布不可用
 
 # semantic i18n key (#2542)
-compliance-iso27001-title = ISO 27001 合规
 
 # semantic i18n key (#2542)
-concierge-title = 礼宾助手
 
 # semantic i18n key (#2542)
-concierge-description = 描述您想要的内容——我会为您规划并打开合适的应用。
 
 # semantic i18n key (#2542)
 preview-save-to-drive = 保存到云盘
@@ -1216,7 +1207,6 @@ retail-placeholder-branch-name = 市中心
 retail-placeholder-discount = 例如：10% 或 ¥20
 
 # semantic i18n key (#2542)
-concierge-placeholder-goal = 例如：准备 XRM 报告、安排会议、查看天气…
 
 # semantic i18n key (#2542)
 browser-url-placeholder = 输入网址或搜索...
@@ -1317,8 +1307,8 @@ notes-empty-action = 创建第一个便签
 timer-time-up = 时间到！休息一下。
 app-preview-name = 预览
 app-preview-desc = 发布前预览内容。
-app-events-name = 活动
-app-events-desc = 管理活动和日程。
+app-events-name = 事件流（管理员）
+app-events-desc = 管理员事件流：死信队列、重放结果和事件发布。
 app-notepad-name = 记事本
 app-notepad-desc = 创建按用户本地存储的笔记。
 
@@ -1567,3 +1557,10 @@ brazil-validator-nfe-key = NFe 密钥
 brazil-service-unavailable = 税务服务无响应，未提交任何内容。
 canvas-boot-error = 画布无法启动。
 canvas-retry = 重试
+
+# --- #3424/#3430/#3432/#3436 launcher cleanup ---
+app-removed-title = 应用已移除
+app-removed-concierge = Concierge 已移除。请在 Chat 中让助手规划目标。
+app-removed-compliance = Compliance 已移除。审计数据仍可供使用它的服务器功能使用。
+app-admin-only-title = 仅限管理员
+app-admin-only-body = 此控制台仅限管理员账户使用。

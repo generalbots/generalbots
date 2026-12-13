@@ -1,279 +1,240 @@
+"use strict";
 
-            (function(){ var __cb = async () => {
-                await checkXRMEnabled();
-                setupEventListeners();
-            }; if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", __cb); } else { __cb(); } })();
+/* Console bootstrap: identity → join → queue → claim. The queue is read from
+   `/api/attendance/queue` (only sessions the bot transferred to a human) and
+   refreshed by the WebSocket plus a polling fallback. */
 
-            async function checkXRMEnabled() {
-                try {
-                    const response = await fetch(
-                        `${API_BASE}/api/attendance/attendants`,
-                    );
-                    const data = await response.json();
+function initAttendantConsole() {
+    setupEventListeners();
+    renderJoinPanel();
+    void bootstrapConsole();
+}
 
-                    if (response.ok && Array.isArray(data)) {
-                        attendants = data;
-                        if (attendants.length > 0) {
-                            currentAttendantId = attendants[0].attendant_id;
-                            document.getElementById(
-                                "attendantName",
-                            ).textContent = attendants[0].attendant_name;
-                        } else {
-                            document.getElementById(
-                                "attendantName",
-                            ).textContent = "Agent";
-                        }
-                    } else {
-                        document.getElementById(
-                            "attendantName",
-                        ).textContent = "Agent";
-                    }
+async function bootstrapConsole() {
+    attendantIdentity = await loadAttendantIdentity();
+    if (!attendantIdentity || !attendantIdentity.authenticated) {
+        renderQueueState("error", at("attendant-sign-in-required", "Sign in to use the attendant console."));
+        renderJoinPanel();
+        return;
+    }
+    await loadAgents();
+    await loadQueue();
+    startPolling();
+}
 
-                    await loadQueue();
-                    connectWebSocket();
-                } catch (error) {
-                    console.error("Failed to load attendants:", error);
-                    document.getElementById("attendantName").textContent = "Agent";
-                    await loadQueue();
-                    connectWebSocket();
-                }
+function setupEventListeners() {
+    const chatInput = document.getElementById("chatInput");
+    if (chatInput) {
+        chatInput.addEventListener("input", function () {
+            this.style.height = "auto";
+            this.style.height = Math.min(this.scrollHeight, 120) + "px";
+        });
+        chatInput.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                sendMessage();
             }
+        });
+    }
 
-            function showXRMDisabled() {
-                document.getElementById("xrmDisabled").classList.add("active");
-                document.getElementById("xrmDisabled").style.display = "flex";
-                document.getElementById("mainLayout").style.display = "none";
+    const statusBox = document.getElementById("attendantStatus");
+    if (statusBox) {
+        const toggle = () => {
+            const dropdown = document.getElementById("statusDropdown");
+            if (!dropdown) return;
+            const open = !dropdown.classList.contains("show");
+            dropdown.classList.toggle("show", open);
+            statusBox.setAttribute("aria-expanded", open ? "true" : "false");
+        };
+        statusBox.addEventListener("click", toggle);
+        statusBox.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                toggle();
             }
+        });
+    }
 
-            function setupEventListeners() {
-                const chatInput = document.getElementById("chatInput");
-                chatInput.addEventListener("input", function () {
-                    this.style.height = "auto";
-                    this.style.height = Math.min(this.scrollHeight, 120) + "px";
-                });
+    document.querySelectorAll("#statusDropdown .status-option").forEach((option) => {
+        option.addEventListener("click", (event) => {
+            event.stopPropagation();
+            setStatus(option.getAttribute("data-status"));
+        });
+    });
 
-                chatInput.addEventListener("keydown", (e) => {
-                    if (e.key === "Enter" && !e.shiftKey) {
-                        e.preventDefault();
-                        sendMessage();
-                    }
-                });
+    document.addEventListener("click", (event) => {
+        if (event.target.closest && event.target.closest("#attendantStatus")) return;
+        const dropdown = document.getElementById("statusDropdown");
+        if (dropdown) dropdown.classList.remove("show");
+        const statusBox = document.getElementById("attendantStatus");
+        if (statusBox) statusBox.setAttribute("aria-expanded", "false");
+    });
 
-                document.addEventListener("click", (e) => {
-                    if (!e.target.closest("#attendantStatus")) {
-                        const dropdown = document.getElementById("statusDropdown");
-                        if (dropdown) {
-                            dropdown.classList.remove("show");
-                        }
-                    }
-                });
-            }
+    document.querySelectorAll(".queue-filters .filter-btn").forEach((button) => {
+        button.addEventListener("click", () => filterQueue(button.getAttribute("data-filter")));
+    });
 
-            async function loadQueue() {
-                try {
-                    const response = await fetch(
-                        `${API_BASE}/api/attendance/queue`,
-                    );
-                    if (response.ok) {
-                        conversations = await response.json();
-                        renderConversations();
-                        updateStats();
-                    }
-                } catch (error) {
-                    console.error("Failed to load queue:", error);
-                    showToast("Failed to load queue", "error");
-                }
-            }
+    const joinButton = document.getElementById("attendantJoinBtn");
+    if (joinButton) joinButton.addEventListener("click", () => joinAsAttendant());
 
-            function renderConversations() {
-                const list = document.getElementById("conversationList");
-                const emptyState = document.getElementById("emptyQueue");
+    const transferClose = document.getElementById("transferClose");
+    if (transferClose) transferClose.addEventListener("click", () => closeTransferModal());
+    const transferCancel = document.getElementById("transferCancel");
+    if (transferCancel) transferCancel.addEventListener("click", () => closeTransferModal());
+    const transferConfirm = document.getElementById("transferConfirm");
+    if (transferConfirm) transferConfirm.addEventListener("click", () => confirmTransfer());
+    const transferModal = document.getElementById("transferModal");
+    if (transferModal) {
+        transferModal.addEventListener("click", (event) => {
+            if (event.target === transferModal) closeTransferModal();
+        });
+        transferModal.addEventListener("keydown", (event) => {
+            if (event.key === "Escape") closeTransferModal();
+        });
+    }
+}
 
-                if (conversations.length === 0) {
-                    emptyState.style.display = "flex";
-                    return;
-                }
+async function loadQueue() {
+    const list = document.getElementById("conversationList");
+    if (list && !conversations.length) list.setAttribute("aria-busy", "true");
+    try {
+        const rows = await attendantApi("/api/attendance/queue");
+        lastQueueError = null;
+        conversations = Array.isArray(rows) ? rows : [];
+        renderConversations();
+        updateStats();
+        if (ws && ws.readyState === WebSocket.OPEN) setConnectionState("live");
+        else setConnectionState(navigator.onLine === false ? "offline" : "polling");
+    } catch (error) {
+        lastQueueError = error;
+        if (list) list.setAttribute("aria-busy", "false");
+        if (error.status === 401) {
+            renderQueueState("error", at("attendant-sign-in-required", "Sign in to use the attendant console."));
+        } else if (error.status === 403) {
+            renderQueueState("error", at("attendant-forbidden", "You do not have permission to use the attendant console."));
+        } else {
+            renderQueueState(
+                "error",
+                at("attendant-server-error", "The attendant service is unavailable. Try again."),
+                () => loadQueue(),
+            );
+        }
+        setConnectionState("offline");
+    }
+}
 
-                emptyState.style.display = "none";
+async function claimConversation(sessionId) {
+    if (!attendantJoined || !currentAttendantId) {
+        showToast(at("attendant-join-first", "Join as an attendant before claiming a conversation."), "warning");
+        return;
+    }
+    try {
+        await attendantApi("/api/attendance/assign", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ session_id: sessionId, attendant_id: currentAttendantId }),
+        });
+        showToast(at("attendant-toast-assigned", "Conversation assigned to you"), "success");
+        await loadQueue();
+    } catch (error) {
+        showToast(attendantApiError(error), "error");
+        await loadQueue();
+    }
+}
 
-                conversations.sort((a, b) => {
-                    if (b.priority !== a.priority)
-                        return b.priority - a.priority;
-                    return b.waiting_time_seconds - a.waiting_time_seconds;
-                });
+async function selectConversation(sessionId) {
+    currentSessionId = sessionId;
+    conversationHistory = [];
+    const conv = conversations.find((item) => item.session_id === sessionId);
+    if (!conv) return;
 
-                list.innerHTML =
-                    conversations
-                        .map(
-                            (conv) => `
-                <div class="conversation-item ${conv.session_id === currentSessionId ? "active" : ""} ${conv.status === "waiting" ? "unread" : ""}"
-                     onclick="selectConversation('${conv.session_id}')"
-                     data-session-id="${conv.session_id}">
-                    <div class="conversation-header">
-                        <span class="customer-name">${escapeHtml(conv.user_name || "Anonymous")}</span>
-                        <span class="conversation-time">${formatTime(conv.last_message_time)}</span>
-                    </div>
-                    <div class="conversation-preview">${escapeHtml(conv.last_message || "No messages")}</div>
-                    <div class="conversation-meta">
-                        <span class="channel-tag channel-${conv.channel.toLowerCase()}">${conv.channel}</span>
-                        ${conv.priority >= 2 ? `<span class="priority-tag priority-${conv.priority >= 3 ? "urgent" : "high"}">🔥 ${conv.priority >= 3 ? "Urgent" : "High"}</span>` : ""}
-                        <span class="waiting-time ${conv.waiting_time_seconds > 300 ? "long" : ""}">${formatWaitTime(conv.waiting_time_seconds)}</span>
-                    </div>
-                </div>
-            `,
-                        )
-                        .join("") +
-                    `<div class="empty-queue" id="emptyQueue" style="display: none;">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                        <path d="M20 6L9 17l-5-5"/>
-                    </svg>
-                    <p>No conversations in queue</p>
-                    <small>New conversations will appear here</small>
-                </div>`;
-            }
+    document.querySelectorAll(".conversation-item").forEach((item) => {
+        const active = item.getAttribute("data-session-id") === sessionId;
+        item.classList.toggle("active", active);
+        if (active) item.classList.remove("unread");
+    });
 
-            function updateStats() {
-                const waiting = conversations.filter(
-                    (c) => c.status === "waiting",
-                ).length;
-                const active = conversations.filter(
-                    (c) => c.status === "active",
-                ).length;
-                const resolved = conversations.filter(
-                    (c) => c.status === "resolved",
-                ).length;
-                const mine = conversations.filter(
-                    (c) => c.assigned_to === currentAttendantId,
-                ).length;
+    const noConversation = document.getElementById("noConversation");
+    const activeChat = document.getElementById("activeChat");
+    if (noConversation) noConversation.style.display = "none";
+    if (activeChat) activeChat.style.display = "flex";
 
-                document.getElementById("waitingCount").textContent = waiting;
-                document.getElementById("activeCount").textContent = active;
-                document.getElementById("resolvedCount").textContent = resolved;
+    const avatar = document.getElementById("customerAvatar");
+    const name = document.getElementById("customerName");
+    const channel = document.getElementById("customerChannel");
+    const status = document.getElementById("customerStatusText");
+    if (avatar) avatar.textContent = (conv.user_name || "A").charAt(0).toUpperCase();
+    if (name) name.textContent = conv.user_name || at("attendant-anonymous", "Anonymous");
+    if (channel) {
+        channel.textContent = conv.channel || "web";
+        channel.className = "channel-tag channel-" + String(conv.channel || "web").toLowerCase();
+    }
+    if (status) {
+        status.textContent = at("attendant-status-" + (conv.status || "waiting"), conv.status || "waiting");
+    }
 
-                document.getElementById("allBadge").textContent =
-                    conversations.length;
-                document.getElementById("waitingBadge").textContent = waiting;
-                document.getElementById("mineBadge").textContent = mine;
-            }
+    const details = document.getElementById("customerDetails");
+    if (details) details.hidden = false;
+    const email = document.getElementById("detailEmail");
+    if (email) email.textContent = conv.user_email || "—";
+    const phone = document.getElementById("detailPhone");
+    if (phone) phone.textContent = "—";
+    const tags = document.getElementById("detailTags");
+    if (tags) tags.innerHTML = "";
 
-            function filterQueue(filter) {
-                document.querySelectorAll(".filter-btn").forEach((btn) => {
-                    btn.classList.toggle(
-                        "active",
-                        btn.dataset.filter === filter,
-                    );
-                });
+    await loadMessages(sessionId);
+    await loadInsights(sessionId);
+    loadHistoricalConversation();
+    if (window.AttendantQueueToggle) window.AttendantQueueToggle(false);
 
-                const items = document.querySelectorAll(".conversation-item");
-                items.forEach((item) => {
-                    const sessionId = item.dataset.sessionId;
-                    const conv = conversations.find(
-                        (c) => c.session_id === sessionId,
-                    );
-                    if (!conv) return;
+    if (!attendantIsJoined(conv.assigned_to)) {
+        await claimConversation(sessionId);
+    }
+}
 
-                    let show = true;
-                    switch (filter) {
-                        case "waiting":
-                            show = conv.status === "waiting";
-                            break;
-                        case "mine":
-                            show = conv.assigned_to === currentAttendantId;
-                            break;
-                        case "high":
-                            show = conv.priority >= 2;
-                            break;
-                    }
-                    item.style.display = show ? "block" : "none";
-                });
-            }
+function startPolling() {
+    if (pollTimer) return;
+    pollTimer = setInterval(() => {
+        if (document.hidden) return;
+        if (!attendantJoined) return;
+        void loadQueue();
+    }, ATTENDANT_POLL_MS);
+}
 
-            async function selectConversation(sessionId) {
-                currentSessionId = sessionId;
-                conversationHistory = [];  
-                const conv = conversations.find(
-                    (c) => c.session_id === sessionId,
-                );
-                if (!conv) return;
+function stopPolling() {
+    if (!pollTimer) return;
+    clearInterval(pollTimer);
+    pollTimer = null;
+}
 
-                document
-                    .querySelectorAll(".conversation-item")
-                    .forEach((item) => {
-                        item.classList.toggle(
-                            "active",
-                            item.dataset.sessionId === sessionId,
-                        );
-                        if (item.dataset.sessionId === sessionId) {
-                            item.classList.remove("unread");
-                        }
-                    });
+document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && attendantJoined) void loadQueue();
+});
 
-                document.getElementById("noConversation").style.display =
-                    "none";
-                document.getElementById("activeChat").style.display = "flex";
+window.addEventListener("online", () => {
+    if (attendantJoined) void loadQueue();
+});
 
-                document.getElementById("customerAvatar").textContent =
-                    (conv.user_name || "A")[0].toUpperCase();
-                document.getElementById("customerName").textContent =
-                    conv.user_name || "Anonymous";
-                document.getElementById("customerChannel").textContent =
-                    conv.channel;
-                document.getElementById("customerChannel").className =
-                    `channel-tag channel-${conv.channel.toLowerCase()}`;
+(function () {
+    const start = async () => {
+        initAttendantConsole();
+    };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+    else start();
+})();
 
-                document.getElementById("customerDetails").style.display =
-                    "block";
-                document.getElementById("detailEmail").textContent =
-                    conv.user_email || "-";
-
-                await loadMessages(sessionId);
-
-                await loadInsights(sessionId);
-
-                try {
-                    const sessionResp = await fetch(
-                        `${API_BASE}/api/attendant/sessions/${encodeURIComponent(sessionId)}`,
-                    );
-                    if (sessionResp.ok) {
-                        const sessionData = await sessionResp.json();
-                        const s = sessionData && sessionData.session ? sessionData.session : null;
-                        if (s) {
-                            const detailEmail = document.getElementById("detailEmail");
-                            const detailPhone = document.getElementById("detailPhone");
-                            const detailLocation = document.getElementById("detailLocation");
-                            const detailTags = document.getElementById("detailTags");
-                            if (detailEmail) {
-                                detailEmail.textContent = s.customer_email || conv.user_email || "-";
-                            }
-                            if (detailPhone) {
-                                detailPhone.textContent = s.customer_phone || "-";
-                            }
-                            if (detailLocation) {
-                                const loc =
-                                    s.metadata && s.metadata.location ? s.metadata.location : "-";
-                                detailLocation.textContent = loc;
-                            }
-                            if (detailTags) {
-                                const tags = Array.isArray(s.tags) ? s.tags : [];
-                                detailTags.innerHTML = tags.length
-                                    ? tags
-                                          .map(
-                                              (t) =>
-                                                  `<span class="tag">${escapeHtml(t)}</span>`,
-                                          )
-                                          .join("")
-                                    : '<span class="tag tag-empty">no tags</span>';
-                            }
-                        }
-                    }
-                } catch (e) {
-                    console.warn("Failed to load customer details", e);
-                }
-
-                loadHistoricalConversation(sessionId);
-
-                if (!conv.assigned_to && currentAttendantId) {
-                    await assignConversation(sessionId, currentAttendantId);
-                }
-            }
-
+/* The shell can close the console window without unloading the page. */
+if (window.GBAppLifecycle && typeof window.GBAppLifecycle.onCleanup === "function") {
+    window.GBAppLifecycle.onCleanup("attendant", function () {
+        stopPolling();
+        if (reconnectTimer) {
+            clearTimeout(reconnectTimer);
+            reconnectTimer = null;
+        }
+        if (ws) {
+            ws.onclose = null;
+            ws.close();
+            ws = null;
+        }
+    });
+}

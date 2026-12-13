@@ -123,7 +123,7 @@
   <rect x="487" y="74" width="217.5" height="82" rx="6" class="line"/>
   <rect x="499" y="88" width="28" height="28" rx="6" class="accent-soft"/>
   <rect x="507" y="98" width="12" height="8" rx="2" class="accent"/>
-  <text x="537" y="108" class="text-main" font-size="13">Clock Widget</text>
+  <text x="537" y="108" class="text-main" font-size="13">Clock</text>
   <text x="499" y="140" class="text-xs" font-size="10">System &amp; Tools</text>
   <rect x="718.5" y="74" width="217.5" height="82" rx="6" class="bg"/>
   <rect x="718.5" y="74" width="217.5" height="82" rx="6" class="line"/>

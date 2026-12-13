@@ -52,7 +52,7 @@ function vibeProjectNotice(kind, message, actions) {
         button.type = "button";
         button.className = action.className || "btn-secondary";
         button.textContent = action.label;
-        button.style.cssText = "min-height:32px;align-self:flex-start;";
+        button.style.cssText = "min-height:44px;padding:0 14px;align-self:flex-start;";
         button.addEventListener("click", action.run);
         box.appendChild(button);
     });
@@ -63,7 +63,7 @@ function vibeProjectNotice(kind, message, actions) {
 function applyProjectSelection(p, persist) {
     if (!p) return;
     var id = p.project_id || p.id;
-    var name = p.name || "Unnamed project";
+    var name = p.name || vibeProjectsT("vibe-projects-unnamed", "Unnamed project");
     if (typeof currentProject !== "undefined") currentProject = name;
     if (typeof currentProjectId !== "undefined") currentProjectId = id;
     window.currentProjectKind = String(p.project_type || "").toLowerCase();
@@ -91,7 +91,7 @@ function vibeRenderProjectList(projects) {
     list.textContent = "";
     projects.forEach(function (p) {
         var id = p.project_id || p.id;
-        var name = p.name || p.project_type || "Unnamed project";
+        var name = p.name || p.project_type || vibeProjectsT("vibe-projects-unnamed", "Unnamed project");
         var status = p.status || "";
         var active = vibeKnownProjectId() && id && String(id) === String(vibeKnownProjectId());
         var item = document.createElement("div");

@@ -57,7 +57,7 @@ left sidebar, then open **Approvals** from the app menu.
 
 ## See Also
 
-- [Compliance](./compliance.md) - Controls and evidence
+- [Admin](./admin.md) — Compliance controls and evidence (API)
 - [Docs](./docs.md) - The documents under review
 - [Consent system](../../13-ai-os/consent-system.md) - Consent and audit storage
 - [Apps overview](./) - Stability classification for the whole suite

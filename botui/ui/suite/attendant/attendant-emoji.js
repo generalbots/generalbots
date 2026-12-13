@@ -1,5 +1,9 @@
+"use strict";
 
-            function emojiHasLabel(emoji, q) {
+/* Emoji picker: labels for search and insertion into the composer. The list
+   itself lives in attendant-websocket.js. */
+
+function emojiHasLabel(emoji, q) {
                 var labels = {
                     "😀": "smile happy grin",
                     "😂": "laugh cry joy",
@@ -109,101 +113,4 @@
                 rememberEmoji(emoji);
                 var picker = document.getElementById("emojiPicker");
                 if (picker) picker.style.display = "none";
-            }
-
-            function escapeHtml(value) {
-              if (window.GBShared && window.GBShared.html) return window.GBShared.html.escape(value);
-              return String(value == null ? "" : value)
-                .replace(/&/g, "&amp;")
-                .replace(/</g, "&lt;")
-                .replace(/>/g, "&gt;")
-                .replace(/"/g, "&quot;")
-                .replace(/'/g, "&#39;");
-            }
-
-            function loadHistoricalConversation(id) {
-                var box = document.getElementById("conversationHistory");
-                if (!box) return;
-                if (!id) {
-                    box.innerHTML =
-                        '<div class="history-item"><div class="history-summary">Select a customer to view their history</div></div>';
-                    return;
-                }
-                box.innerHTML = '<div class="loading-spinner"></div>';
-                fetch("/api/attendant/sessions/" + encodeURIComponent(id))
-                    .then(function (r) {
-                        return r.json();
-                    })
-                    .then(function (data) {
-                        var session = data && data.session ? data.session : null;
-                        var messages =
-                            data && Array.isArray(data.messages) ? data.messages : [];
-                        if (!messages.length) {
-                            box.innerHTML =
-                                '<div class="history-item"><div class="history-summary">No previous conversations</div></div>';
-                            return;
-                        }
-                        box.innerHTML = messages
-                            .map(function (m) {
-                                var when = m.created_at
-                                    ? gbFormatDateTime(new Date(m.created_at))
-                                    : "";
-                                var who = m.sender_type
-                                    ? m.sender_type
-                                    : m.agent_id
-                                      ? "agent"
-                                      : "customer";
-                                return (
-                                    '<div class="history-item" onclick="loadHistoricalConversation(\'' +
-                                    id +
-                                    '\')"><div class="history-header"><span class="history-date">' +
-                                    escapeHtml(when) +
-                                    '</span></div><div class="history-summary">' +
-                                    escapeHtml(m.content || "") +
-                                    '</div><div class="history-meta">' +
-                                    escapeHtml(who) +
-                                    "</div></div>"
-                                );
-                            })
-                            .join("");
-                    })
-                    .catch(function () {
-                        box.innerHTML =
-                            '<div class="history-item"><div class="history-summary">Could not load history</div></div>';
-                    });
-            }
-
-            var __pollQueue = function () {
-                if (currentAttendantStatus === "online") {
-                    if (!ws || ws.readyState !== WebSocket.OPEN) {
-                        loadQueue();
-                    }
-                }
-            };
-            if (window.GBAppLifecycle) {
-                GBAppLifecycle.interval("attendant", __pollQueue, 30000);
-            } else {
-                setInterval(__pollQueue, 30000);
-            }
-
-            function sendWebSocketMessage(data) {
-                if (ws && ws.readyState === WebSocket.OPEN) {
-                    ws.send(JSON.stringify(data));
-                }
-            }
-
-            function sendTypingIndicator() {
-                if (currentSessionId) {
-                    sendWebSocketMessage({
-                        type: "typing",
-                        session_id: currentSessionId,
-                    });
-                }
-            }
-
-            function markAsRead(sessionId) {
-                sendWebSocketMessage({
-                    type: "read",
-                    session_id: sessionId,
-                });
             }

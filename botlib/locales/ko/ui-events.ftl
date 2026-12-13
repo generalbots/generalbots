@@ -1,5 +1,5 @@
-events-title = 이벤트
-events-subtitle = Office 이벤트 스트림, 전송 기록 및 네이티브 자동화
+events-title = 이벤트 스트림(관리자)
+events-subtitle = 관리자 콘솔: 배달 못한 이벤트 재생, 이벤트 게시 및 이벤트 카탈로그
 events-replay-title = 데드레터
 events-replay-desc = 실패한 전송을 재시도합니다. 멱등키가 중복 발송을 막습니다
 events-col-event = 이벤트

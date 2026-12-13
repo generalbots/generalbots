@@ -240,3 +240,25 @@
   .gb-clock-digital.done { animation: none; }
   .gb-clock-fill { transition: none; }
 }
+
+/* #3424 — desktop widget view of the single Clock implementation
+   (/suite/clock/clock.html?widget=1): time and date only. */
+.gb-clock.gb-clock-compact-view {
+  padding: var(--id-space-3);
+  gap: var(--id-space-1);
+}
+
+.gb-clock.gb-clock-compact-view .gb-clock-tabs,
+.gb-clock.gb-clock-compact-view .gb-clock-select {
+  display: none;
+}
+
+.gb-clock.gb-clock-compact-view .gb-clock-digital {
+  font-size: var(--id-text-2xl);
+  line-height: 1.1;
+}
+
+.gb-clock.gb-clock-compact-view .gb-clock-date,
+.gb-clock.gb-clock-compact-view .gb-clock-diff {
+  font-size: var(--id-text-sm);
+}

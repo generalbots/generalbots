@@ -254,6 +254,108 @@
     padding: 0;
 }
 
+/* #3376 — Campaigns loads no XRM modal sheet; keep its dialogs (campaign,
+   list, publish, templates) visible and centred on their own. */
+.xrm-modal {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-top, 1000);
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+.xrm-modal .xrm-modal-overlay {
+    position: absolute;
+    inset: 0;
+    background: var(--id-overlay-heavy, color-mix(in srgb, var(--id-ink) 55%, transparent));
+    backdrop-filter: blur(2px);
+}
+
+.xrm-modal .xrm-modal-content {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 560px;
+    max-height: 90vh;
+    overflow-y: auto;
+    background: var(--surface, var(--id-paper));
+    color: var(--text, var(--id-ink));
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-control);
+    box-shadow: var(--id-shadow-float);
+    padding: 0 0 12px;
+}
+
+.xrm-modal .xrm-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border, var(--id-line));
+}
+
+.xrm-modal .xrm-modal-header h2 {
+    margin: 0;
+    font-size: var(--id-text-lg);
+}
+
+.xrm-modal .xrm-modal-close {
+    border: 0;
+    background: transparent;
+    color: var(--text-secondary, var(--id-muted));
+    font-size: var(--id-text-xl);
+    line-height: 1;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: var(--id-radius-sm);
+}
+
+.xrm-modal .xrm-modal-close:hover {
+    background: var(--id-fill);
+    color: var(--text, var(--id-ink));
+}
+
+.xrm-modal .xrm-form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 12px 20px;
+    min-width: 0;
+}
+
+.xrm-modal .xrm-form-group label {
+    font-size: var(--id-text-xs);
+    font-weight: 600;
+}
+
+.xrm-modal .xrm-form-group :is(input, select, textarea) {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    background: var(--surface, var(--id-surface-solid));
+    color: var(--text, var(--id-ink));
+    font: inherit;
+    font-size: var(--id-text-xs);
+}
+
+.xrm-modal .xrm-form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 12px;
+}
+
+.xrm-modal .xrm-form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 8px 20px 0;
+}
+
 /* #3376 — 390px: keep the three campaign tabs reachable without clipping. */
 @media (max-width: 720px) {
     .xrm-header {
@@ -267,7 +369,15 @@
         width: 100%;
     }
 
+    .xrm-header-left {
+        flex-direction: column;
+        align-items: flex-start;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
     .xrm-tabs {
+        width: 100%;
         overflow-x: auto;
         flex-wrap: nowrap;
         -webkit-overflow-scrolling: touch;

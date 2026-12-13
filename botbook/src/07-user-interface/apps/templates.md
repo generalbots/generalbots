@@ -2,6 +2,12 @@
 
 > **Reusable channel message templates**
 
+> **Where to find it:** the standalone launcher entry was retired in #3376.
+> Open **Campaigns → Templates** (or a saved `/templates` link, which forwards
+> to that tab). The catalog editor keeps the template id, channel, subject,
+> body and AI prompt used by email, WhatsApp, social, bot and notification
+> campaigns.
+
 <figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/templates-screen.svg" alt="Templates Interface Screen" width="960" height="600"></div></figure>
 
 ---

@@ -16,6 +16,9 @@ pub async fn resolve_conversation(
                 .filter(user_sessions::id.eq(session_id))
                 .first(&mut db_conn)
                 .map_err(|e| format!("Session not found: {}", e))?;
+            if !super::needs_human(&session.context_data) {
+                return Err("session is not in the attendant queue".to_string());
+            }
             let mut ctx = session.context_data;
             ctx["status"] = serde_json::json!("resolved");
             ctx["resolved_at"] = serde_json::json!(Utc::now().to_rfc3339());
@@ -32,12 +35,19 @@ pub async fn resolve_conversation(
     })
     .await;
     match result {
-        Ok(Ok(())) => (StatusCode::OK, Json(serde_json::json!({
-            "success": true, "session_id": session_id, "resolved_at": Utc::now().to_rfc3339()
-        }))),
+        Ok(Ok(())) => {
+            crate::events::queue_update(&session_id.to_string());
+            (StatusCode::OK, Json(serde_json::json!({
+                "success": true, "session_id": session_id, "resolved_at": Utc::now().to_rfc3339()
+            })))
+        }
         Ok(Err(e)) => {
             log::warn!("resolve_conversation failed: {e}");
-            api_error(&locale, StatusCode::INTERNAL_SERVER_ERROR, "error-db-unavailable")
+            if e.contains("not in the attendant queue") {
+                api_error(&locale, StatusCode::CONFLICT, "error-attendance-not-queued")
+            } else {
+                api_error(&locale, StatusCode::INTERNAL_SERVER_ERROR, "error-db-unavailable")
+            }
         }
         Err(e) => {
             log::warn!("resolve_conversation task failed: {e}");
@@ -72,12 +82,15 @@ pub async fn get_insights(
                 .map_err(|e| format!("Failed to get bot_id: {}", e))?;
             let key_bytes = derive_scope_key(&master_key, "message", &bot_id);
 
-            let user_messages: Vec<String> = messages.iter()
-                .filter(|(_, r)| *r == 0)
-                .map(|(c, _)| {
-                    decrypt_field(c, &key_bytes)
-                        .unwrap_or_else(|_| c.clone())
+            let user_messages: Vec<String> = messages
+                .iter()
+                .filter(|(_, role)| *role == 1)
+                .filter_map(|(stored, _)| decrypt_field(stored, &key_bytes).ok())
+                .map(|text| match text.find("\0GB_META\0") {
+                    Some(position) => text[..position].trim_end().to_string(),
+                    None => text,
                 })
+                .filter(|text| !text.trim().is_empty())
                 .collect();
 
             let sentiment = if user_messages.iter().any(|m| {
@@ -131,7 +144,7 @@ pub async fn get_kanban(
         });
         let sessions: Vec<UserSession> = user_sessions::table
             .filter(user_sessions::bot_id.eq(resolved_bot_id))
-            .filter(user_sessions::context_data.contains(serde_json::json!({"status": ""})))
+            .filter(user_sessions::context_data.contains(serde_json::json!({"needs_human": true})))
             .load(&mut conn)
             .map_err(|e| api_error_db(&inner_locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
         let mut new_items = Vec::new();

@@ -92,3 +92,13 @@ body:has(> .container[data-gb-app="plugins"]) { background: var(--id-paper); col
 .container[data-gb-app="plugins"] .audit-list li { display: flex; flex-wrap: wrap; gap: 6px; }
 .container[data-gb-app="plugins"] .audit-list strong { color: var(--pm-text); font-weight: 600; }
 .container[data-gb-app="plugins"] .audit-detail { opacity: .8; }
+@media (max-width: 640px) {
+  .container[data-gb-app="plugins"] { padding: 16px; }
+  .container[data-gb-app="plugins"] .header { flex-wrap: wrap; }
+  .container[data-gb-app="plugins"] .plugin-header { flex-direction: column; }
+  .container[data-gb-app="plugins"] .plugin-actions .btn { flex: 1 1 auto; justify-content: center; }
+}
+.container[data-gb-app="plugins"] .plugin-runtime { grid-column: 1 / -1; border: 1px solid var(--pm-border); border-radius: var(--id-radius-card); background: var(--pm-surface); padding: 10px 14px; }
+.container[data-gb-app="plugins"] .plugin-runtime summary { cursor: pointer; font-size: var(--id-text-sm); font-weight: 600; color: var(--pm-text); }
+.container[data-gb-app="plugins"] .runtime-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: var(--text-2xs); color: var(--pm-text-secondary); }
+.container[data-gb-app="plugins"] .runtime-list code { font-family: var(--id-font-mono); overflow-wrap: anywhere; }

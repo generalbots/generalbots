@@ -12,6 +12,7 @@ use super::{
     QUEUE_SELECT,
 };
 use crate::auth::require_actor;
+use diesel::RunQueryDsl;
 
 #[derive(Debug, Deserialize)]
 pub struct TransferRequest {
@@ -181,27 +182,25 @@ pub async fn resolve_item(
         .filter(|value| !value.is_empty())
         .unwrap_or("resolved")
         .to_string();
-    let snapshot = serde_json::to_value(
-        history
-            .iter()
-            .map(|message| {
-                serde_json::json!({
-                    "role": message.role,
-                    "author": message.author,
-                    "content": message.content,
-                    "created_at": message.created_at,
-                })
+    let snapshot = serde_json::to_string(&history
+        .iter()
+        .map(|message| {
+            serde_json::json!({
+                "role": message.role,
+                "author": message.author,
+                "content": message.content,
+                "created_at": message.created_at,
             })
-            .collect::<Vec<_>>(),
-    )
-    .unwrap_or_else(|_| serde_json::json!([]));
+        })
+        .collect::<Vec<_>>())
+    .unwrap_or_else(|_| "[]".to_string());
 
     let transcript_id = Uuid::new_v4();
     diesel::sql_query(
         "INSERT INTO handoff_transcripts (id, session_id, handoff_id, customer, agent, channel, \
          duration_seconds, first_response_seconds, messages, outcome, notes, messages_json, \
          created_at, branch_id) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)",
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13, $14)",
     )
     .bind::<diesel::sql_types::Uuid, _>(transcript_id)
     .bind::<diesel::sql_types::Uuid, _>(row.session_id.unwrap_or(Uuid::nil()))
@@ -214,7 +213,7 @@ pub async fn resolve_item(
     .bind::<diesel::sql_types::BigInt, _>(history.len() as i64)
     .bind::<diesel::sql_types::Text, _>(&outcome)
     .bind::<diesel::sql_types::Text, _>(req.notes.as_deref().unwrap_or(""))
-    .bind::<diesel::sql_types::Jsonb, _>(&snapshot)
+    .bind::<diesel::sql_types::Text, _>(snapshot.as_str())
     .bind::<diesel::sql_types::Timestamptz, _>(now)
     .bind::<diesel::sql_types::Uuid, _>(actor.branch_id)
     .execute(&mut conn)

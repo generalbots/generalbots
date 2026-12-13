@@ -749,3 +749,23 @@ research-save-failed = 저장 실패
 research-share-copied = 공유 링크가 복사됨
 research-share-failed = 공유 실패
 research-shared-title = 연구 결과
+
+# #3463 — direct manipulation and invite confirmation.
+calendar-notify-title = 게스트에게 알리시겠습니까?
+calendar-notify-remember = 이 계정에서 선택 기억
+calendar-notify-never = 보내지 않음
+calendar-notify-send = 보내기
+calendar-notify-invite = 게스트 {count}명에게 초대를 보내시겠습니까?
+calendar-notify-update = 게스트 {count}명에게 업데이트를 보내시겠습니까?
+calendar-notify-cancel = 게스트 {count}명에게 취소를 보내시겠습니까?
+calendar-quick-create-title = 새 일정
+calendar-title-required = 제목을 입력하세요
+calendar-time-range-invalid = 종료는 시작보다 늦어야 합니다
+calendar-saving = 저장 중…
+calendar-created-announce = {title} 생성됨
+calendar-create-announce = {time}에 새 일정
+calendar-moved-announce = {title}이(가) {time}(으)로 이동됨
+calendar-moved-toast = 일정이 이동되었습니다
+calendar-undo = 실행 취소
+calendar-undone = 변경을 취소했습니다
+calendar-delivery-result = 전송 {sent}, 실패 {failed}

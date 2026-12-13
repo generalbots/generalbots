@@ -69,7 +69,21 @@ card with the code read-only; **Approve** posts the card's `approved_hash` to
 run. **Edit** is a new draft (new hash); **Discard** writes nothing.
 
 The Goals › Runs tab offers the same pipeline from a wizard for users who prefer
-a form over chat.
+a form over chat. The wizard binds the consent to the exact objective and key
+result on screen: switching the form to another target hides the card, and a
+stale card cannot post. The consent summary names the objective, key result,
+task, checkpoint schedule and requested access before approval.
+
+## Outcomes become check-ins
+
+A finished checkpoint is evidence, not progress. When the run's measurement
+policy allows it, a value-bearing success writes one `auto` check-in; otherwise
+the value waits in the outcome review (`GET
+/api/goals/key-results/:id/autotask`) until the owner confirms it. Apply and
+reverse are idempotent per `goal-run:<run>:<slot>` and append `review`,
+`review_correction` or `review_reversal` rows to the check-in history, so an
+approval is never an edit. A successful run with no measured value adds
+nothing.
 
 ## Surfaces
 

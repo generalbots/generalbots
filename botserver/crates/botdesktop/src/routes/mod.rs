@@ -77,6 +77,7 @@ mod is_supported_protocol;
 mod create_connection;
 mod handle_connect;
 mod delete_connection;
+mod managed;
 mod router;
 mod from_ref;
 
@@ -84,4 +85,5 @@ use is_supported_protocol::*;
 pub use create_connection::*;
 pub use handle_connect::*;
 pub use delete_connection::*;
+pub use managed::*;
 pub use router::*;

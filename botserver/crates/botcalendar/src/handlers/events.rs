@@ -137,7 +137,7 @@ pub async fn create_event(
     State(state): State<Arc<DbPool>>,
     headers: axum::http::HeaderMap,
     Json(input): Json<CalendarEventInput>,
-) -> Result<Json<CalendarEvent>, StatusCode> {
+) -> Result<Json<serde_json::Value>, StatusCode> {
     let pool = state.clone();
     let scope = write_scope_from_headers(&state, &headers);
     let (org_id, bot_id) = (scope.org_id, scope.bot_id);
@@ -215,9 +215,15 @@ pub async fn create_event(
 
     let event = record_to_event(event_record);
     let draft = invite_draft(&event, organizer, ImipMethod::Request, 0, Utc::now());
-    spawn_invite_delivery(draft, bot_id, "invitation");
+    // #3463 — no mail unless the organizer explicitly chose "Send" in the
+    // console. The previous fire-and-forget invited every guest silently.
+    let delivery = if notify_policy(input.notify.as_deref()) == NotifyPolicy::Always {
+        deliver_invites(draft, bot_id, "invitation").await
+    } else {
+        None
+    };
     info!("Created calendar event: {} ({})", event.title, event.id);
-    Ok(Json(event))
+    Ok(Json(event_json_with_delivery(&event, delivery)))
 }
 
 pub async fn update_event(
@@ -225,7 +231,7 @@ pub async fn update_event(
     State(state): State<Arc<DbPool>>,
     Path(id): Path<Uuid>,
     Json(input): Json<CalendarEventInput>,
-) -> Result<Json<CalendarEvent>, StatusCode> {
+) -> Result<Json<serde_json::Value>, StatusCode> {
     let pool = state.clone();
     let scope = write_scope_from_headers(&state, &headers);
     let (org_id, bot_id) = (scope.org_id, scope.bot_id);
@@ -234,6 +240,9 @@ pub async fn update_event(
     // preserved when the caller has none, so an update never loses it.
     let organizer = organizer_for_input(&input.organizer, &headers);
     let organizer_for_update = organizer.clone();
+    // #3463 — read the delivery decision before the blocking closure consumes
+    // the payload; only the console's explicit "Send" reaches the guests.
+    let notify = input.notify.clone();
 
     // #2894 — validate a client-supplied calendar reference before any write.
     // A nil value keeps the event's current calendar (no cross-tenant move).
@@ -309,19 +318,22 @@ pub async fn update_event(
     crate::invitations::sync_attendees(&state, id, &updated_attendees, true);
 
     let event = record_to_event(updated);
-    if changed {
+    let delivery = if changed && notify_policy(notify.as_deref()) == NotifyPolicy::Always {
         let draft = invite_draft(&event, organizer, ImipMethod::Request, sequence, Utc::now());
-        spawn_invite_delivery(draft, bot_id, "update");
-    }
+        deliver_invites(draft, bot_id, "update").await
+    } else {
+        None
+    };
     info!("Updated calendar event: {} ({})", event.title, event.id);
-    Ok(Json(event))
+    Ok(Json(event_json_with_delivery(&event, delivery)))
 }
 
 pub async fn delete_event(
     headers: axum::http::HeaderMap,
     State(state): State<Arc<DbPool>>,
     Path(id): Path<Uuid>,
-) -> StatusCode {
+    Query(query): Query<DeleteQuery>,
+) -> Response {
     let pool = state.clone();
     let (org_id, bot_id) = scope_from_headers(&state, &headers);
 
@@ -352,7 +364,7 @@ pub async fn delete_event(
 
         if deleted > 0 {
             info!("Deleted calendar event: {id}");
-            Ok((StatusCode::NO_CONTENT, Some((record, sequence))))
+            Ok((StatusCode::OK, Some((record, sequence))))
         } else {
             Ok((StatusCode::NOT_FOUND, None))
         }
@@ -362,17 +374,52 @@ pub async fn delete_event(
     match result {
         Ok(Ok((status, Some((record, sequence))))) => {
             let event = record_to_event(record);
-            let draft = invite_draft(
-                &event,
-                organizer_for_event(&headers, &event),
-                ImipMethod::Cancel,
-                sequence,
-                Utc::now(),
-            );
-            spawn_invite_delivery(draft, bot_id, "cancellation");
-            status
+            // #3463 — a cancellation is e-mailed only when the organizer chose
+            // "Send" in the console prompt; otherwise the delete is silent.
+            if notify_policy(query.notify.as_deref()) == NotifyPolicy::Always {
+                let draft = invite_draft(
+                    &event,
+                    organizer_for_event(&headers, &event),
+                    ImipMethod::Cancel,
+                    sequence,
+                    Utc::now(),
+                );
+                let delivery = deliver_invites(draft, bot_id, "cancellation").await;
+                return (
+                    StatusCode::OK,
+                    Json(serde_json::json!({ "deleted": true, "id": id, "delivery": delivery })),
+                )
+                    .into_response();
+            }
+            status.into_response()
         }
-        Ok(Ok((status, None))) => status,
-        _ => StatusCode::INTERNAL_SERVER_ERROR,
+        Ok(Ok((status, None))) => status.into_response(),
+        Ok(Err(status)) => status.into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
+}
+
+/// Serializes an event and, when the organizer asked to send, the delivery
+/// report. Flattening keeps every existing event field at the top level, so a
+/// client that only reads the event is unaffected.
+fn event_json_with_delivery(
+    event: &CalendarEvent,
+    delivery: Option<NotifyResult>,
+) -> serde_json::Value {
+    let mut body = match serde_json::to_value(event) {
+        Ok(value) => value,
+        Err(error) => {
+            log::warn!("calendar: could not serialize event {}: {error}", event.id);
+            serde_json::json!({})
+        }
+    };
+    if let Some(report) = delivery {
+        if let Some(object) = body.as_object_mut() {
+            object.insert(
+                "delivery".to_string(),
+                serde_json::to_value(report).unwrap_or(serde_json::Value::Null),
+            );
+        }
+    }
+    body
 }

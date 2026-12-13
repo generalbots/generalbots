@@ -170,7 +170,7 @@ pub async fn post_message(
     .bind::<SqlUuid, _>(message_id)
     .bind::<SqlUuid, _>(session_id)
     .bind::<SqlUuid, _>(user_id)
-    .bind::<Text, _>(&encrypted)
+    .bind::<Text, _>(encrypted.as_str())
     .bind::<Timestamptz, _>(now)
     .execute(&mut conn)
     .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("store reply: {e}")))?;

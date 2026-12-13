@@ -136,7 +136,9 @@
 
     // #3328 — the business plan is a JSON view; it must not issue the generic
     // fragment GET (`/api/ui/goals/business-plan` does not exist).
-    if (typeof htmx !== "undefined" && view !== "business-plan") {
+    // #3374 — the weekly review renders from `GET /api/goals/review` itself;
+    // there is no `/api/ui/goals/review` fragment.
+    if (typeof htmx !== "undefined" && view !== "business-plan" && view !== "review") {
       const viewContainer = document.getElementById("goals-content");
       if (viewContainer) {
         htmx.ajax("GET", `/api/ui/goals/${view}`, { target: viewContainer });
@@ -161,6 +163,12 @@
     // #3253 — the gallery is rendered client-side from the JSON API.
     if (view === "templates") {
       loadTemplates();
+    }
+
+    // #3374 — read the review on every entry; the filters live in
+    // `state.review.filters`, so returning to the tab keeps them.
+    if (view === "review" && typeof app.loadWeeklyReview === "function") {
+      app.loadWeeklyReview();
     }
 
     // #3251 — the Tree tab renders `GET /api/goals/alignment/by-level` itself;

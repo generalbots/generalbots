@@ -680,9 +680,8 @@
       "07-user-interface/apps/store.md",
       "12-ecosystem-reference/billing.md"
     ],
-    "standard/06-business/compliance-hr-kyc": [
+    "standard/06-business/hr-kyc-timeclock": [
       "07-user-interface/apps/banking.md",
-      "07-user-interface/apps/compliance.md",
       "07-user-interface/apps/fraud.md",
       "07-user-interface/apps/hr.md",
       "07-user-interface/apps/kyc.md",
@@ -825,8 +824,7 @@
       "07-user-interface/apps/README.md",
       "07-user-interface/apps/about.md",
       "07-user-interface/apps/biometry.md",
-      "07-user-interface/apps/clock-widget.md",
-      "07-user-interface/apps/concierge.md",
+      "07-user-interface/apps/clock.md",
       "07-user-interface/apps/jukebox.md",
       "07-user-interface/apps/lists.md",
       "07-user-interface/apps/photos.md",

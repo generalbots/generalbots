@@ -1,5 +1,5 @@
-events-title = Eventos
-events-subtitle = Flujo de eventos de Office, registro de entregas y automatizaciones nativas
+events-title = Flujo de eventos (Admin)
+events-subtitle = Consola de administrador: replay de mensajes no entregados, publicación de eventos y catálogo de eventos
 events-replay-title = Cartas muertas
 events-replay-desc = Repita una entrega fallida; la clave de idempotencia evita un segundo envío
 events-col-event = Evento

@@ -27,6 +27,7 @@ pub mod brazil;
 pub mod brazil_queries;
 pub mod minutes_app;
 pub mod minutes_app_forms;
+pub mod minutes_meeting;
 pub mod shells;
 pub mod timeclock;
 

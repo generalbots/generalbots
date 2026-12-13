@@ -356,6 +356,14 @@ fn a_configured_footer_wins_over_the_automatic_page_number() {
 }
 
 #[test]
+fn a_footer_start_offset_renumbers_the_first_page() {
+    let html = "<div class=\"docs-footer-zone\" data-gb-page-start=\"3\">Page {page} of {pages}</div>\
+                <p>Corpo</p>";
+    let pdf = stream_text(&html_to_pdf(html));
+    assert!(pdf.contains("Page 3 of 3"), "first page must start at 3 and count from there: {pdf}");
+}
+
+#[test]
 fn jpeg_data_uri_is_embedded_as_an_image_xobject() {
     // Minimal JPEG: SOI, APP0, SOF0 (200×100, 3 components), EOI.
     let jpeg: Vec<u8> = vec![

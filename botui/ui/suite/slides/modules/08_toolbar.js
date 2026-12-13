@@ -194,6 +194,27 @@ window.GBSlidesExport = function (event) {
   var headers = { "Content-Type": "application/json" };
   if (token) headers.Authorization = "Bearer " + token;
 
+  // #3410 — animation timing lives in the deck, not in any of the export
+  // formats this server writes. Say so before handing over the file.
+  function deckHasAnimationData() {
+    var A = window.SlidesAnimation;
+    if (!A || !A.state || !A.state.slides) return false;
+    var keys = Object.keys(A.state.slides);
+    for (var i = 0; i < keys.length; i++) {
+      var slide = A.state.slides[keys[i]];
+      if (slide && ((slide.effects && slide.effects.length) || slide.transition)) return true;
+    }
+    return false;
+  }
+  function discloseAnimationExport() {
+    if (!deckHasAnimationData() || !window.GBToasts) return;
+    var message = window.gbT
+      ? window.gbT("slides-export-animations-omitted",
+        "Animation timing and slide transitions stay in the deck; this export does not include them.")
+      : "Animation timing and slide transitions stay in the deck; this export does not include them.";
+    window.GBToasts.show(window.gbT ? window.gbT("action-export", "Export") : "Export", message, "warn");
+  }
+
   function closeExportModal() {
     var modal = form.closest ? form.closest(".sl-modal") : null;
     if (modal) modal.remove();
@@ -203,6 +224,7 @@ window.GBSlidesExport = function (event) {
     }
   }
 
+  discloseAnimationExport();
   if (format === "pdf") {
     if (typeof gbPrintHtml !== "function") {
       if (window.gbLogError) gbLogError(new Error("gbPrintHtml unavailable"), "GBSlidesExport");

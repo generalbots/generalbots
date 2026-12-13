@@ -408,6 +408,5 @@ Response:
 ## See Also
 
 - [Analytics App](./analytics.md) - Built-in analytics and metrics
-- [Compliance App](./compliance.md) - Compliance dashboards
 - [Research App](./research.md) - Data research tools
 - [Sheet App](./sheet.md) - Spreadsheet data source

@@ -1,7 +1,9 @@
 //! `POST /api/goals/key-results/:id/autotask/apply` (#3375).
 
-use super::scope;
+use super::scope as outcome_scope;
 use super::types::{CheckpointJoinRow, CurrentRow, UuidRow};
+use crate::goals::activity::{insert_activity, ActivityContext, ActivityDraft, OkrActivityType};
+use crate::goals::{recompute_objective, GradeContext};
 use super::{marker, types, CHECKIN_SOURCE_CORRECTION, CHECKIN_SOURCE_REVIEW};
 use crate::goals::*;
 use diesel::sql_types::{BigInt, Double, Nullable, Text, Uuid as SqlUuid};
@@ -41,7 +43,7 @@ pub async fn apply_autotask_outcome(
         let mut conn = pool
             .get()
             .map_err(|error| GoalsError::Database(error.to_string()))?;
-        let scope = scope::load_scope(&mut conn, org_id, branch_id, key_result)?
+        let scope = outcome_scope::load_scope(&mut conn, org_id, branch_id, key_result)?
             .ok_or_else(|| GoalsError::NotFound(key_result.to_string()))?;
         if scope.archived_at.is_some() {
             return Err(GoalsError::ArchivedReadOnly {
@@ -64,6 +66,9 @@ pub async fn apply_autotask_outcome(
         .optional()
         .map_err(|error| GoalsError::Database(error.to_string()))?
         .ok_or_else(|| GoalsError::NotFound("checkpoint".to_string()))?;
+        if checkpoint.objective_id != scope.objective_id {
+            return Err(GoalsError::Forbidden("cross_objective_run".to_string()));
+        }
         if checkpoint.outcome != "succeeded" || checkpoint.finished_at.is_none() {
             return Err(GoalsError::Validation("checkpoint_not_confirmed".to_string()));
         }
@@ -100,7 +105,7 @@ pub async fn apply_autotask_outcome(
                     .bind::<Text, _>(&marker_text)
                     .execute(conn)
                     .map_err(|error| GoalsError::Database(error.to_string()))?;
-                if scope::marker_exists(conn, key_result, &marker_text)?.is_some() {
+                if outcome_scope::marker_exists(conn, key_result, &marker_text)?.is_some() {
                     return Err(GoalsError::Validation("already_applied".to_string()));
                 }
                 let current = diesel::sql_query(
@@ -154,18 +159,20 @@ pub async fn apply_autotask_outcome(
                     "evidence": output.clone(),
                 }));
                 insert_activity(conn, draft)?;
+                // The objective's score/progress is recomputed in the same
+                // transaction as the key result it derives from.
+                recompute_objective(
+                    conn,
+                    &GradeContext {
+                        org_id,
+                        branch_id,
+                        user_id,
+                        today: Utc::now().date_naive(),
+                    },
+                    scope.objective_id,
+                )?;
                 Ok(id)
             })?;
-        let _ = super::recompute_objective(
-            &mut conn,
-            &GradeContext {
-                org_id,
-                branch_id,
-                user_id,
-                today: Utc::now().date_naive(),
-            },
-            scope.objective_id,
-        );
         Ok::<_, GoalsError>(json!({
             "check_in_id": inserted,
             "source": source,

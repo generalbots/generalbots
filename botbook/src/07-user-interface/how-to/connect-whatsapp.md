@@ -530,7 +530,7 @@ Before going live with real customers:
 
 For proactive messages (not replies), you need approved templates:
 
-1. Go to **WhatsApp** → **Message Templates**
+1. Go to **Campaigns** → **Templates** (the former standalone Message Templates app now lives in this tab)
 2. Create templates for notifications, alerts, etc.
 3. Wait for Meta approval (usually 24 hours)
 
@@ -685,4 +685,3 @@ table and the legacy key names the adapter still asks for.
 
 - [Chat App](../apps/chat.md) - Web chat interface
 - [Sources App](../apps/sources.md) - Bot configuration
-- [Compliance App](../apps/compliance.md) - Data privacy for WhatsApp

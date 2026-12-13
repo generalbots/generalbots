@@ -325,6 +325,25 @@ pub async fn create_app_state(
     if plugin_policy.signing_key_hex.is_none() || plugin_policy.allowed_hosts.is_empty() {
         warn!("Plugin registry is fail-closed: set GB_PLUGIN_SIGNING_KEY and GB_PLUGIN_ALLOWED_HOSTS to enable signed plugins");
     }
+    #[cfg(feature = "drive")]
+    if let Some(drive) = drive_initialized.clone() {
+        let plugin_registry = botcorepkg::plugin::init_global_registry_with_policy(plugin_policy);
+        // #3383 — discovery: read executable manifests from the bot bucket once
+        // the Drive service is up, so `PLUGIN_CALL` and the Plugin Manager see
+        // the same registry instead of only installed files.
+        let bucket = cfg.drive.bucket.clone();
+        tokio::spawn(async move {
+            match botcorepkg::plugin::discover_from_drive(&plugin_registry, drive, &bucket).await {
+                Ok(count) => info!(
+                    "Plugin discovery: registered {count} executable manifest(s) from {bucket}/plugins/"
+                ),
+                Err(error) => warn!("Plugin discovery failed: {error}"),
+            }
+        });
+    } else {
+        botcorepkg::plugin::init_global_registry_with_policy(plugin_policy);
+    }
+    #[cfg(not(feature = "drive"))]
     botcorepkg::plugin::init_global_registry_with_policy(plugin_policy);
 
     // #3101 — the sandbox backends (#3093) are built once from the environment

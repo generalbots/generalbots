@@ -1,139 +1,197 @@
 
 (function (app) {
 'use strict';
+const t = app.t;
+
 Object.assign(app, {
     async loadAnalytics() {
         try {
             const data = await this.api('/api/handoff/analytics');
-            this.state.analytics = data || {};
+            this.state.analytics = Array.isArray(data) ? data : [];
             this.renderAnalytics();
         } catch (e) {
-            document.getElementById('analytics-cards').innerHTML = '<div class="loading-row">Failed to load analytics</div>';
+            if (e.status === 401) return;
+            const host = document.getElementById('analytics-cards');
+            if (host) {
+                host.innerHTML = '<div class="empty-state" role="alert"><p>' +
+                    this.esc(t('handoff-analytics-error', 'Analytics unavailable: {error}', { error: e.message })) + '</p></div>';
+            }
         }
     },
 
     renderAnalytics() {
-        const a = this.state.analytics;
-        const hourly = a.hourly || [];
-        const maxH = hourly.length ? Math.max(...hourly.map(h => h.count || 0), 1) : 1;
-        document.getElementById('analytics-cards').innerHTML = `
+        const rows = this.state.analytics || [];
+        const host = document.getElementById('analytics-cards');
+        if (!host) return;
+        if (!rows.length) {
+            host.innerHTML = '<div class="empty-state"><p>' +
+                this.esc(t('handoff-analytics-empty', 'No resolved conversations yet — analytics appears after the first transcript.')) + '</p></div>';
+            return;
+        }
+        const totalTransfers = rows.reduce((sum, row) => sum + (row.total_transfers || 0), 0);
+        const avgWait = rows.reduce((sum, row) => sum + (row.avg_wait_seconds || 0), 0) / rows.length;
+        const avgHandle = rows.reduce((sum, row) => sum + (row.avg_handle_seconds || 0), 0) / rows.length;
+        const satisfaction = rows[0] && rows[0].satisfaction_avg ? parseFloat(rows[0].satisfaction_avg) : 0;
+        host.innerHTML = `
             <div class="analytics-card">
-                <span class="analytics-card-title">Conversations Today</span>
-                <span class="analytics-card-value accent">${a.conversations_today || 0}</span>
-                <span class="analytics-card-detail">${a.conversations_change || ''} vs yesterday</span>
+                <span class="analytics-card-title">${this.esc(t('handoff-analytics-transfers', 'Transfers (stored)'))}</span>
+                <span class="analytics-card-value accent">${totalTransfers}</span>
+                <span class="analytics-card-detail">${this.esc(t('handoff-analytics-periods', '{count} days with activity', { count: rows.length }))}</span>
             </div>
             <div class="analytics-card">
-                <span class="analytics-card-title">Avg Response Time</span>
-                <span class="analytics-card-value">${this.fmtTime(a.avg_response_seconds)}</span>
-                <span class="analytics-card-detail">${a.response_change || ''} vs yesterday</span>
+                <span class="analytics-card-title">${this.esc(t('handoff-analytics-avg-wait', 'Avg wait before an agent'))}</span>
+                <span class="analytics-card-value">${this.fmtTime(avgWait)}</span>
             </div>
             <div class="analytics-card">
-                <span class="analytics-card-title">Resolution Rate</span>
-                <span class="analytics-card-value success">${a.resolution_rate || 0}%</span>
-                <span class="analytics-card-detail">${a.resolved || 0} resolved</span>
+                <span class="analytics-card-title">${this.esc(t('handoff-analytics-avg-handle', 'Avg handling time'))}</span>
+                <span class="analytics-card-value success">${this.fmtTime(avgHandle)}</span>
             </div>
             <div class="analytics-card">
-                <span class="analytics-card-title">Bot Containment</span>
-                <span class="analytics-card-value">${a.bot_containment || 0}%</span>
-                <span class="analytics-card-detail">${a.contained || 0} contained by bot</span>
-            </div>
-            <div class="analytics-chart">
-                <h3>Hourly Conversations</h3>
-                <div class="chart-bars">
-                    ${hourly.map(h => {
-                        const pct = maxH ? ((h.count || 0) / maxH * 100) : 0;
-                        return `<div class="chart-bar" style="height:${Math.max(pct, 2)}%"><span class="chart-bar-value">${h.count || 0}</span><span class="chart-bar-label">${this.esc(h.hour || '')}</span></div>`;
-                    }).join('')}
-                </div>
-            </div>
-        `;
+                <span class="analytics-card-title">${this.esc(t('handoff-analytics-satisfaction', 'Satisfaction'))}</span>
+                <span class="analytics-card-value">${satisfaction ? satisfaction.toFixed(1) : '—'}</span>
+            </div>`;
     },
 
     async loadChannels() {
         try {
             const data = await this.api('/api/handoff/channels');
-            this.state.channels = Array.isArray(data) ? data : (data.items || []);
+            this.state.channels = Array.isArray(data) ? data : [];
             this.renderChannels();
         } catch (e) {
-            document.getElementById('channels-grid').innerHTML = '<div class="loading-row">Failed to load channels</div>';
+            if (e.status === 401) return;
+            this.state.channels = [];
+            const grid = document.getElementById('channels-grid');
+            if (grid) {
+                grid.innerHTML = '<div class="empty-state" role="alert"><p>' +
+                    this.esc(t('handoff-channels-error', 'Channels unavailable: {error}', { error: e.message })) + '</p></div>';
+            }
         }
     },
 
     renderChannels() {
-        const channels = this.state.channels;
-        if (!channels.length) { document.getElementById('channels-grid').innerHTML = '<div class="empty-state"><p>No channels configured</p></div>'; return; }
-        const iconMap = {
-            whatsapp: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>',
-            telegram: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>',
-            teams: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M16 3v4M8 3v4"/></svg>',
-            web: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>'
-        };
-        document.getElementById('channels-grid').innerHTML = channels.map(ch => `
+        const channels = this.state.channels || [];
+        const grid = document.getElementById('channels-grid');
+        if (!grid) return;
+        if (!channels.length) {
+            grid.innerHTML = '<div class="empty-state"><p>' +
+                this.esc(t('handoff-channels-empty', 'No channels yet. A channel appears when a handoff arrives from chat.')) + '</p></div>';
+            return;
+        }
+        grid.innerHTML = channels.map(ch => {
+            const active = ch.status === 'active';
+            return `
             <div class="channel-card">
                 <div class="channel-card-header">
-                    <span class="channel-card-name">${iconMap[ch.type] || ''} ${this.esc(ch.name)}</span>
-                    <span class="badge ${ch.connected ? 'connected' : 'disconnected'}">${ch.connected ? 'Connected' : 'Disconnected'}</span>
+                    <span class="channel-card-name">${this.esc(ch.name || ch.kind || 'chat')}</span>
+                    <span class="badge ${active ? 'connected' : 'disconnected'}">${this.esc(active ? t('handoff-channel-active', 'Active') : ch.status)}</span>
                 </div>
                 <div class="channel-card-body">
-                    <div class="channel-row"><span class="ch-label">Messages Today</span><span class="ch-val">${ch.messages_today || 0}</span></div>
-                    <div class="channel-row"><span class="ch-label">Active Conversations</span><span class="ch-val">${ch.active_conversations || 0}</span></div>
-                    <div class="channel-row"><span class="ch-label">Avg Response</span><span class="ch-val">${this.fmtTime(ch.avg_response_seconds)}</span></div>
-                    <div class="channel-row"><span class="ch-label">Error Rate</span><span class="ch-val">${ch.error_rate || 0}%</span></div>
+                    <div class="channel-row"><span class="ch-label">${this.esc(t('handoff-channel-waiting', 'Waiting'))}</span><span class="ch-val">${ch.pending || 0}</span></div>
+                    <div class="channel-row"><span class="ch-label">${this.esc(t('handoff-channel-agents', 'Agents'))}</span><span class="ch-val">${ch.active_agents || 0}</span></div>
+                    <div class="channel-row"><span class="ch-label">${this.esc(t('handoff-channel-kind', 'Kind'))}</span><span class="ch-val">${this.esc(ch.kind || 'chat')}</span></div>
+                    <div class="channel-row"><span class="ch-label">${this.esc(t('handoff-channel-source', 'Source'))}</span><span class="ch-val">${this.esc(ch.derived ? t('handoff-channel-derived', 'from queue') : t('handoff-channel-configured', 'configured'))}</span></div>
                 </div>
-            </div>
-        `).join('');
+            </div>`;
+        }).join('');
     },
 
     async loadCSAT() {
         try {
             const data = await this.api('/api/handoff/csat');
-            this.state.csat = data || {};
+            this.state.csat = Array.isArray(data) ? data : [];
             this.renderCSAT();
+            this.renderCsatTable();
         } catch (e) {
-            document.getElementById('csat-grid').innerHTML = '<div class="loading-row">Failed to load CSAT</div>';
+            if (e.status === 401) return;
+            this.state.csat = [];
+            const grid = document.getElementById('csat-grid');
+            if (grid) {
+                grid.innerHTML = '<div class="empty-state" role="alert"><p>' +
+                    this.esc(t('handoff-csat-error', 'CSAT unavailable: {error}', { error: e.message })) + '</p></div>';
+            }
         }
     },
 
     renderCSAT() {
-        const c = this.state.csat;
-        const ratings = c.recent_ratings || [];
-        const distribution = c.distribution || [];
-        const maxDist = distribution.length ? Math.max(...distribution.map(d => d.count || 0), 1) : 1;
-        document.getElementById('csat-grid').innerHTML = `
+        const ratings = this.state.csat || [];
+        const grid = document.getElementById('csat-grid');
+        if (!grid) return;
+        const total = ratings.length;
+        const average = total ? ratings.reduce((sum, row) => sum + (row.rating || 0), 0) / total : 0;
+        const solved = total ? ratings.filter(row => row.rating >= 4).length : 0;
+        grid.innerHTML = `
             <div class="csat-score-card">
-                <span class="csat-score-label">Overall Score</span>
-                <div class="csat-score-value">${(c.avg_score || 0).toFixed(1)}</div>
-                <span class="csat-score-label">${c.total_ratings || 0} ratings</span>
+                <span class="csat-score-label">${this.esc(t('handoff-csat-overall', 'Overall score'))}</span>
+                <div class="csat-score-value">${total ? average.toFixed(1) : '—'}</div>
+                <span class="csat-score-label">${this.esc(t('handoff-csat-count', '{count} ratings', { count: total }))}</span>
             </div>
             <div class="csat-score-card">
-                <span class="csat-score-label">Response Score</span>
-                <div class="csat-score-value" style="color:var(--id-success)">${(c.response_score || 0).toFixed(1)}</div>
-                <span class="csat-score-label">Helpfulness</span>
+                <span class="csat-score-label">${this.esc(t('handoff-csat-positive', 'Rated 4 or 5'))}</span>
+                <div class="csat-score-value" style="color:var(--id-success)">${total ? Math.round(solved * 100 / total) + '%' : '—'}</div>
+                <span class="csat-score-label">${this.esc(t('handoff-csat-helpfulness', 'Helpfulness'))}</span>
             </div>
             <div class="csat-score-card">
-                <span class="csat-score-label">Resolution Score</span>
-                <div class="csat-score-value" style="color:var(--id-accent-text)">${(c.resolution_score || 0).toFixed(1)}</div>
-                <span class="csat-score-label">Problem solved</span>
+                <span class="csat-score-label">${this.esc(t('handoff-csat-responses', 'Responses'))}</span>
+                <div class="csat-score-value" style="color:var(--id-accent-text)">${total}</div>
+                <span class="csat-score-label">${this.esc(t('handoff-csat-collected', 'Collected at resolve'))}</span>
             </div>
             <div class="csat-ratings">
-                <h3 style="margin:0;font-size: var(--id-text-sm);font-weight:600">Recent Ratings</h3>
-                ${!ratings.length ? '<div class="empty-state"><p>No ratings yet</p></div>' : ratings.map(r => `
+                <h3 class="csat-ratings-title">${this.esc(t('handoff-csat-recent', 'Recent ratings'))}</h3>
+                ${!total ? '<div class="empty-state"><p>' + this.esc(t('handoff-csat-empty', 'No ratings yet')) + '</p></div>' : ratings.slice(0, 10).map(row => `
                     <div class="csat-rating-item">
-                        <div class="csat-rating-stars">${this.renderStars(r.score)}</div>
+                        <div class="csat-rating-stars">${this.renderStars(row.rating || 0)}</div>
                         <div class="csat-rating-body">
-                            <span class="csat-rating-comment">${this.esc(r.comment || 'No comment')}</span>
-                            <span class="csat-rating-meta">${this.esc(r.user_name || 'Anonymous')} - ${this.esc(r.created_at || '')}</span>
+                            <span class="csat-rating-comment">${this.esc(row.comment || t('handoff-csat-no-comment', 'No comment'))}</span>
+                            <span class="csat-rating-meta">${this.esc(row.customer || row.agent || '')} · ${this.esc((row.submitted_at || '').slice(0, 10))}</span>
                         </div>
-                    </div>
-                `).join('')}
-            </div>
-        `;
+                    </div>`).join('')}
+            </div>`;
+    },
+
+    renderCsatTable() {
+        const rows = this.state.csat || [];
+        const body = document.getElementById('csat-body');
+        if (!body) return;
+        body.innerHTML = rows.length ? rows.map(row => `
+            <tr>
+                <td>${this.esc((row.submitted_at || '').slice(0, 10))}</td>
+                <td>${this.esc(row.customer || '—')}</td>
+                <td>${this.esc(row.agent || '—')}</td>
+                <td>${this.esc(row.channel || '—')}</td>
+                <td>${row.rating || 0} / 5</td>
+                <td>${this.esc(row.comment || t('handoff-csat-no-comment', 'No comment'))}</td>
+            </tr>`).join('')
+            : '<tr><td colspan="6" class="empty-state"><p>' + this.esc(t('handoff-csat-empty', 'No ratings yet')) + '</p></td></tr>';
     },
 
     renderStars(score) {
-        return Array.from({length: 5}, (_, i) =>
-            `<svg class="csat-star ${i < score ? '' : 'empty'}" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`
+        return Array.from({ length: 5 }, (_, i) =>
+            `<svg class="csat-star ${i < score ? '' : 'empty'}" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`
         ).join('');
+    },
+
+    async loadAnalyticsCharts() {
+        try {
+            const data = await this.api('/api/handoff/analytics');
+            const rows = Array.isArray(data) ? data : [];
+            const el = document.getElementById('analytics-charts');
+            if (!el) return;
+            if (!rows.length) {
+                el.innerHTML = '<div class="empty-state"><p>' +
+                    this.esc(t('handoff-analytics-empty', 'No resolved conversations yet — analytics appears after the first transcript.')) + '</p></div>';
+                return;
+            }
+            el.innerHTML = rows.slice(0, 14).map(row => `
+                <div class="analytics-card">
+                    <span class="analytics-card-title">${this.esc(row.period)}</span>
+                    <span class="analytics-card-value accent">${row.total_transfers || 0}</span>
+                    <span class="analytics-card-detail">${this.esc(t('handoff-analytics-day-detail', 'wait {wait} · handle {handle}', { wait: this.fmtTime(row.avg_wait_seconds), handle: this.fmtTime(row.avg_handle_seconds) }))}</span>
+                </div>`).join('');
+        } catch (e) {
+            if (e.status === 401) return;
+            const el = document.getElementById('analytics-charts');
+            if (el) el.innerHTML = '<div class="empty-state"><p>' + this.esc(t('handoff-analytics-error', 'Analytics unavailable: {error}', { error: e.message })) + '</p></div>';
+        }
     }
 });
 })(window.HandoffApp);

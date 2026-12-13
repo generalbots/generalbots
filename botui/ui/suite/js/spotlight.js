@@ -74,7 +74,13 @@ const Spotlight = (() => {
     index = 0;
 
     const apps = window.APPS_REGISTRY || [];
+    const WM = window.__GBWindowManager || {};
     apps.forEach((a) => {
+      // #3377/#3378/#3436 — spotlight is app discovery.
+      if (a.internal === true || a.launcher_visibility === "internal") return;
+      if (a.admin === true || a.launcher_visibility === "admin") {
+        if (!(WM.canSeeAdminApps && WM.canSeeAdminApps())) return;
+      }
       const title = window.gbAppTitle ? window.gbAppTitle(a) : a.title;
       const desc = window.gbAppDesc ? window.gbAppDesc(a) : a.description || "";
       const haystack = title + " " + a.title + " " + a.category + " " + desc;

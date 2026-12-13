@@ -347,3 +347,10 @@ error-goals-automation-forbidden = Seul le responsable de ce résultat clé ou u
 # #3370/#3371 share notifications
 error-collab-unknown-recipient = Aucun compte avec cette adresse n'existe dans cet espace de travail.
 error-collab-recipient-outside-workspace = Ce compte appartient à un autre espace de travail.
+
+# --- #3427 attendant flow errors ---
+error-attendance-not-queued = Cette conversation n'attend pas d'agent.
+error-attendance-already-claimed = Un autre agent a déjà pris cette conversation.
+error-attendance-join-required = Rejoignez le service comme agent avant de prendre cette conversation.
+error-attendance-not-owner = Cette conversation appartient à un autre agent.
+error-attendance-agent-not-found = Cet agent n'a pas rejoint la console.

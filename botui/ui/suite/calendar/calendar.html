@@ -469,6 +469,56 @@
 </div>
 
 
+<div id="calendar-quick-create" class="calendar-quick-create hidden" role="dialog" aria-labelledby="quick-create-heading">
+    <h3 id="quick-create-heading" data-i18n="calendar-quick-create-title">New event</h3>
+    <form id="quick-create-form">
+        <input type="text" id="quick-create-title" class="input-title" required
+               data-i18n-placeholder="calendar-event-title" placeholder="Add title">
+        <div class="quick-create-times">
+            <label><span data-i18n="calendar-event-start">Start</span>
+                <input type="datetime-local" id="quick-create-start" required>
+            </label>
+            <label><span data-i18n="calendar-event-end">End</span>
+                <input type="datetime-local" id="quick-create-end" required>
+            </label>
+        </div>
+        <div class="form-group">
+            <label data-i18n="nav-calendar">Calendar</label>
+            <select name="calendar_id">
+                <option value="" data-i18n="calendar-default-calendar">Default Calendar</option>
+            </select>
+        </div>
+        <div class="form-actions">
+            <button type="button" id="quick-create-cancel" class="btn-secondary" data-i18n="action-cancel">Cancel</button>
+            <button type="submit" class="btn-primary" data-i18n="calendar-save-event">Save Event</button>
+        </div>
+        <p id="quick-create-status" class="quick-create-status" role="status" aria-live="polite"></p>
+    </form>
+</div>
+
+<div id="calendar-notify-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="calendar-notify-title">
+    <div class="modal-content modal-sm">
+        <div class="modal-header">
+            <h3 id="calendar-notify-title" data-i18n="calendar-notify-title">Notify guests?</h3>
+        </div>
+        <div class="modal-body">
+            <p id="calendar-notify-message"></p>
+            <label class="checkbox-label">
+                <input type="checkbox" id="calendar-notify-remember">
+                <span data-i18n="calendar-notify-remember">Remember my choice for this account</span>
+            </label>
+        </div>
+        <div class="form-actions">
+            <button type="button" class="btn-secondary" data-notify-choice="cancel" data-i18n="action-cancel">Cancel</button>
+            <button type="button" class="btn-secondary" data-notify-choice="never" data-i18n="calendar-notify-never">Don't send</button>
+            <button type="button" class="btn-primary" data-notify-choice="always" data-i18n="calendar-notify-send">Send</button>
+        </div>
+    </div>
+</div>
+
+<div id="calendar-toast" class="calendar-toast hidden" role="status" aria-live="polite"></div>
+<div id="calendar-a11y-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+
 <div class="gb-state gb-state-loading" role="status" aria-live="polite"><span class="gb-state-msg" data-i18n="calendar-loading">Loading calendar…</span></div>
 <div class="gb-state gb-state-error" role="alert" aria-live="assertive"><span class="gb-state-msg" data-i18n="calendar-unavailable">Calendar unavailable</span></div>
 <script src="/suite/calendar/calendar-templates.js?v=2"></script>
@@ -482,6 +532,8 @@
 <script src="/suite/calendar/modules/06_links.js?v=1"></script>
 <script src="/suite/calendar/modules/07_ical.js?v=1"></script>
 <script src="/suite/calendar/modules/08_attendee_contacts.js?v=1"></script>
+<script src="/suite/calendar/modules/calendar-direct.js?v=2"></script>
+<script src="/suite/calendar/modules/calendar-invite-prompt.js?v=1"></script>
 <link rel="stylesheet" href="/suite/links/links.css?v=1" />
 <link rel="stylesheet" href="/suite/goals/goal-picker.css?v=1" />
 <script src="/suite/links/links.js?v=1"></script>

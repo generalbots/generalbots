@@ -21,7 +21,7 @@ pub(super) fn load_scope(
                 k.current_value::double precision AS current_value, \
                 k.target_value::double precision AS target_value, \
                 k.weight::double precision AS weight, k.scoring_type, \
-                k.status AS kr_status, o.archived_at, o.department_id, o.team_id, o.visibility \
+                k.status AS kr_status, o.archived_at, o.department_id, o.team_id \
            FROM okr_key_results k \
            JOIN okr_objectives o ON o.id = k.objective_id \
            LEFT JOIN users u ON u.id = k.owner_id \

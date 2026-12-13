@@ -93,13 +93,26 @@
         }
     }
 
-    function removeEvent(id) {
-        fetch("/api/calendar/events/" + encodeURIComponent(id), { method: "DELETE", headers: authHeaders() })
+    function removeEvent(id, notify) {
+        fetch("/api/calendar/events/" + encodeURIComponent(id) + (notify === "always" ? "?notify=always" : ""),
+            { method: "DELETE", headers: authHeaders() })
             .then(function (r) {
                 if (!r.ok) throw new Error("HTTP " + r.status);
+                return notify === "always" ? r.json().catch(function () { return null; }) : null;
+            })
+            .then(function (result) {
                 currentId = null;
                 hidePopup();
                 reload();
+                if (result && result.delivery && window.GBToasts && window.GBToasts.show) {
+                    var sent = result.delivery.sent || 0;
+                    var failed = result.delivery.failed || 0;
+                    window.GBToasts.show(
+                        t("nav-calendar", "Calendar"),
+                        t("calendar-delivery-result", "Sent {sent}, failed {failed}", { sent: sent, failed: failed }),
+                        failed ? "warning" : "success"
+                    );
+                }
             })
             .catch(function (err) {
                 if (window.GBToasts && window.GBToasts.show) {
@@ -114,8 +127,21 @@
 
     function confirmDelete(id) {
         var message = t("calendar-delete-confirm", "Delete this event?");
+        var proceed = function () {
+            var evt = eventById(id);
+            var guests = evt && Array.isArray(evt.attendees) ? evt.attendees.length : 0;
+            // #3463 — a cancellation is a mail; ask before sending it.
+            if (!window.CalendarDirect || typeof window.CalendarDirect.confirmNotify !== "function") {
+                removeEvent(id, "never");
+                return;
+            }
+            window.CalendarDirect.confirmNotify("cancellation", guests).then(function (choice) {
+                if (choice === "cancel") return;
+                removeEvent(id, choice);
+            });
+        };
         if (window.GBModal && typeof window.GBModal.confirm === "function") {
-            window.GBModal.confirm(message, function () { removeEvent(id); }, function () {});
+            window.GBModal.confirm(message, proceed, function () {});
             return;
         }
         // No GBModal means the shell's modal layer never loaded: refusing the
@@ -422,28 +448,41 @@
         if (attendees) {
             payload.attendees = attendees.value.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
         }
-        fetch("/api/calendar/events/" + encodeURIComponent(id), {
-            method: "PUT",
-            headers: jsonHeaders(),
-            body: JSON.stringify(payload)
-        })
-            .then(function (r) {
-                if (!r.ok) throw new Error("HTTP " + r.status);
-                form.removeAttribute("data-edit-event-id");
-                var modal = document.getElementById("event-modal");
-                if (modal) modal.classList.add("hidden");
-                form.reset();
-                currentId = null;
-                reload();
+        // #3463 — updates with guests are mailed only after the organizer says
+        // "Send"; the backend ignores the flag when nothing material changed.
+        var guests = payload.attendees ? payload.attendees.length : 0;
+        var send = function (choice) {
+            if (choice === "cancel") return;
+            payload.notify = choice === "always" ? "always" : "never";
+            fetch("/api/calendar/events/" + encodeURIComponent(id), {
+                method: "PUT",
+                headers: jsonHeaders(),
+                body: JSON.stringify(payload)
             })
-            .catch(function (err) {
-                if (window.GBToasts && window.GBToasts.show) {
-                    window.GBToasts.show(
-                        t("nav-calendar", "Calendar"),
-                        t("calendar-save-failed", "Failed to save event") + " (" + err.message + ")",
-                        "error"
-                    );
-                }
-            });
+                .then(function (r) {
+                    if (!r.ok) throw new Error("HTTP " + r.status);
+                    form.removeAttribute("data-edit-event-id");
+                    var modal = document.getElementById("event-modal");
+                    if (modal) modal.classList.add("hidden");
+                    form.reset();
+                    currentId = null;
+                    reload();
+                })
+                .catch(function (err) {
+                    if (window.GBToasts && window.GBToasts.show) {
+                        window.GBToasts.show(
+                            t("nav-calendar", "Calendar"),
+                            t("calendar-save-failed", "Failed to save event") + " (" + err.message + ")",
+                            "error"
+                        );
+                    }
+                });
+        };
+        if (!window.CalendarDirect || typeof window.CalendarDirect.confirmNotify !== "function") {
+            // Legacy/test context without the confirmation helper: never mail.
+            send("never");
+            return;
+        }
+        window.CalendarDirect.confirmNotify("update", guests).then(send);
     }, true);
 })();

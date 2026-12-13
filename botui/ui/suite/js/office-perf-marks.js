@@ -24,9 +24,9 @@
   var KNOWN_APPS = ("settings about vibe crm campaigns events approvals analytics attendant lists " +
     "templates tasks automations chat terminal preview memory drive editor designer browser canvas " +
     "database desktop player mail meet docs slides paper plan goals project calendar billing products " +
-    "research people tickets social compliance tax video jukebox vision fraud integrations plugins hr " +
-    "banking pos retail handoff kyc clock clock-widget timeclock o365 learn minutes sheet calculator " +
-    "notepad store concierge notes photos timer weather recycle workspace monitoring").split(" ");
+    "research people tickets social tax video jukebox vision fraud integrations plugins hr " +
+    "banking pos retail handoff kyc clock timeclock o365 learn minutes sheet calculator " +
+    "notepad store notes photos timer weather recycle workspace monitoring").split(" ");
   function label(value, maxLength) {
     if (typeof value !== "string" && typeof value !== "number") return NO_LABEL;
     var lower = String(value).trim().toLowerCase();

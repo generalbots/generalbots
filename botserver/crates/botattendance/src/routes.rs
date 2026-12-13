@@ -4,7 +4,7 @@ use axum::{
     extract::{ws::{Message, WebSocket, WebSocketUpgrade}, Query, State},
     http::{HeaderMap, StatusCode},
     response::IntoResponse,
-    routing::{get, post},
+    routing::{get, post, put},
     Json, Router,
 };
 use chrono::Utc;
@@ -14,6 +14,8 @@ use log::{debug, info, warn};
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::Duration;
+use tokio::sync::broadcast::error::RecvError;
 use uuid::Uuid;
 use botsecurity_crypto::encryption::{encrypt_field, derive_scope_key};
 
@@ -67,6 +69,16 @@ pub fn configure_attendance_routes() -> Router<Arc<AttendanceConfig>> {
     let router = Router::new()
         .route("/api/attendance/queue", get(crate::queue_handlers::list_queue))
         .route("/api/attendance/attendants", get(crate::queue_handlers::list_attendants))
+        .route("/api/attendance/join", post(crate::queue_handlers::join_attendant))
+        .route("/api/attendance/agents", get(crate::queue_handlers::list_agents))
+        .route(
+            "/api/attendance/agents/:id/status",
+            put(crate::queue_handlers::update_agent_status),
+        )
+        .route(
+            "/api/attendance/sessions/:id/messages",
+            get(crate::queue_handlers::session_messages),
+        )
         .route("/api/attendance/assign", post(crate::queue_handlers::assign_conversation))
         .route("/api/attendance/assign-by-skill", post(crate::queue_handlers::assign_by_skill))
         .route("/api/attendance/transfer", post(crate::queue_handlers::transfer_conversation))
@@ -166,9 +178,69 @@ pub async fn attendant_respond(
         );
     };
 
+    if !session
+        .context_data
+        .get("needs_human")
+        .and_then(|value| value.as_bool())
+        .unwrap_or(false)
+    {
+        let message = botlib::i18n::get(&locale, "error-attendance-not-queued");
+        return (
+            StatusCode::CONFLICT,
+            Json(AttendantRespondResponse {
+                success: false,
+                message: message.clone(),
+                error: Some(message),
+            }),
+        );
+    }
+
+    if let Some(assigned) = session
+        .context_data
+        .get("assigned_to")
+        .and_then(|value| value.as_str())
+    {
+        if assigned != request.attendant_id {
+            let message = botlib::i18n::get(&locale, "error-attendance-not-owner");
+            return (
+                StatusCode::FORBIDDEN,
+                Json(AttendantRespondResponse {
+                    success: false,
+                    message: message.clone(),
+                    error: Some(message),
+                }),
+            );
+        }
+    }
+
     if let Err(e) = save_attendance_message(&config, &session, &request.message, "attendant").await {
         log::error!("Failed to save attendant message: {}", e);
     }
+
+    {
+        let pool = config.pool.clone();
+        let session_id = session.id;
+        let touched = tokio::task::spawn_blocking(move || {
+            let mut db_conn = pool.get().map_err(|e| format!("pool: {e}"))?;
+            use crate::schema::user_sessions;
+            diesel::update(user_sessions::table.filter(user_sessions::id.eq(session_id)))
+                .set(user_sessions::updated_at.eq(Utc::now()))
+                .execute(&mut db_conn)
+                .map_err(|e| format!("touch: {e}"))
+        })
+        .await;
+        if let Ok(Err(e)) = touched {
+            warn!("Failed to touch attendant session: {e}");
+        }
+    }
+
+    crate::events::publish(serde_json::json!({
+        "type": "attendant_response",
+        "session_id": session.id.to_string(),
+        "content": request.message.clone(),
+        "assigned_to": request.attendant_id.clone(),
+        "timestamp": Utc::now().to_rfc3339(),
+    }));
 
     if let Some(ref send_response) = config.send_bot_response {
         let response = crate::models::BotResponse {
@@ -252,7 +324,6 @@ pub async fn save_attendance_message(
 
 pub async fn attendant_websocket_handler(
     ws: WebSocketUpgrade,
-    State(config): State<Arc<AttendanceConfig>>,
     headers: HeaderMap,
     Query(params): Query<HashMap<String, String>>,
 ) -> impl IntoResponse {
@@ -263,51 +334,66 @@ pub async fn attendant_websocket_handler(
         return api_error(&locale, StatusCode::BAD_REQUEST, "error-attendance-attendant-id-required").into_response();
     };
     info!("Attendant WebSocket connection request from: {}", attendant_id);
-    ws.on_upgrade(move |socket| handle_attendant_websocket(socket, config, attendant_id)).into_response()
+    ws.on_upgrade(move |socket| handle_attendant_websocket(socket, attendant_id)).into_response()
 }
 
-async fn handle_attendant_websocket(socket: WebSocket, _config: Arc<AttendanceConfig>, attendant_id: String) {
+async fn handle_attendant_websocket(socket: WebSocket, attendant_id: String) {
     let (mut sender, mut receiver) = socket.split();
     info!("Attendant WebSocket connected: {}", attendant_id);
     let welcome = serde_json::json!({
-        "type": "connected", "attendant_id": attendant_id,
+        "type": "connected", "attendant_id": attendant_id.clone(),
         "message": "Connected to attendant notification service", "timestamp": Utc::now().to_rfc3339()
     });
-    if let Ok(welcome_str) = serde_json::to_string(&welcome) {
-        if sender.send(Message::Text(welcome_str)).await.is_err() {
-            log::error!("Failed to send welcome message to attendant");
-            return;
-        }
+    if sender.send(Message::Text(welcome.to_string())).await.is_err() {
+        log::error!("Failed to send welcome message to attendant");
+        return;
     }
-    let attendant_id_clone = attendant_id.clone();
-    let mut send_task = tokio::spawn(async move {
-        if let Err(e) = sender.send(Message::Text(serde_json::json!({
-            "type": "keepalive", "timestamp": Utc::now().to_rfc3339()
-        }).to_string())).await {
-            debug!("Keepalive failed for attendant {}: {}", attendant_id_clone, e);
-        }
-    });
-    let attendant_id_for_recv = attendant_id.clone();
-    let mut recv_task = tokio::spawn(async move {
-        while let Some(Ok(msg)) = receiver.next().await {
-            match msg {
-                Message::Text(text) => {
-                    debug!("Received message from attendant {}: {}", attendant_id_for_recv, text);
+
+    let mut events = crate::events::subscribe();
+    let mut keepalive = tokio::time::interval(Duration::from_secs(25));
+    keepalive.tick().await;
+
+    loop {
+        tokio::select! {
+            incoming = receiver.next() => match incoming {
+                Some(Ok(Message::Close(_))) | None => break,
+                Some(Ok(Message::Ping(payload))) => {
+                    if sender.send(Message::Pong(payload)).await.is_err() {
+                        break;
+                    }
                 }
-                Message::Ping(_) => {
-                    debug!("Received ping from attendant {}", attendant_id_for_recv);
-                }
-                Message::Close(_) => {
-                    info!("Attendant {} WebSocket close requested", attendant_id_for_recv);
+                Some(Ok(_)) => {}
+                Some(Err(e)) => {
+                    debug!("Attendant {} receive error: {}", attendant_id, e);
                     break;
                 }
-                _ => {}
+            },
+            event = events.recv() => match event {
+                Ok(value) => {
+                    if sender.send(Message::Text(value.to_string())).await.is_err() {
+                        break;
+                    }
+                }
+                Err(RecvError::Lagged(missed)) => {
+                    let frame = serde_json::json!({
+                        "type": "lagged", "missed": missed,
+                        "timestamp": Utc::now().to_rfc3339()
+                    });
+                    if sender.send(Message::Text(frame.to_string())).await.is_err() {
+                        break;
+                    }
+                }
+                Err(RecvError::Closed) => break,
+            },
+            _ = keepalive.tick() => {
+                let frame = serde_json::json!({
+                    "type": "keepalive", "timestamp": Utc::now().to_rfc3339()
+                });
+                if sender.send(Message::Text(frame.to_string())).await.is_err() {
+                    break;
+                }
             }
         }
-    });
-    tokio::select! {
-        _ = (&mut send_task) => { recv_task.abort(); }
-        _ = (&mut recv_task) => { send_task.abort(); }
     }
     info!("Attendant WebSocket disconnected: {}", attendant_id);
 }

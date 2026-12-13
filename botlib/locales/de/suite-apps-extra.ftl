@@ -248,3 +248,18 @@ tax-sped-last-period = Letzter Zeitraum {period}: {status} — Erzeugung nicht u
 tax-sped-status-unknown = Unbekannter Status
 vision-analysis-unavailable = Analyse nicht verfügbar: Es ist kein Vision-Modell installiert.
 fraud-no-report-data = Keine Berichtsdaten verfügbar
+
+# --- #3377 Minutes embedded in Meet meeting details ---
+minutes-meeting-heading = Protokolle
+minutes-meeting-attendees = Teilnehmende
+minutes-meeting-decisions = Notizen und Entscheidungen
+minutes-meeting-actions = Aufgaben (Verantwortlich, Frist)
+minutes-meeting-signatures = Unterschriften
+minutes-meeting-open = Protokolle öffnen
+minutes-meeting-search = Protokolle suchen
+minutes-meeting-empty-attendees = Keine Teilnehmenden erfasst.
+minutes-meeting-empty-decisions = Kein Protokoll und keine Entscheidung verknüpft.
+minutes-meeting-empty-actions = Keine Aufgabe verknüpft.
+minutes-meeting-empty-signatures = Keine Unterschrift erfasst.
+minutes-meeting-not-found = Besprechung nicht gefunden:
+minutes-meeting-invalid = Ungültige Besprechung:

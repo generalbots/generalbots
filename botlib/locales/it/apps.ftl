@@ -2,8 +2,6 @@
 # Generated from botserver/src/apps/registry; the Rust literal stays the
 # authored fallback, these keys are what the launcher renders.
 
-app-clock-widget-name = Widget orologio
-app-clock-widget-desc = Widget orologio desktop che mostra l'ora e la data locali.
 app-vibe-name = Vibe
 app-vibe-desc = Spazio di lavoro agente generativo per la costruzione e l'esecuzione di assistenti.
 app-automations-name = Automazioni
@@ -66,8 +64,6 @@ app-kyc-name = KYC
 app-kyc-desc = Conoscere i flussi di lavoro di verifica del cliente.
 app-fraud-name = Antifrode
 app-fraud-desc = Rilevamento e governance delle frodi.
-app-compliance-name = Conformità
-app-compliance-desc = Scansione di conformità, registro di controllo e prove.
 app-tax-name = Imposta
 app-tax-desc = Documenti fiscali brasiliani: NF-e, NFS-e e CT-e.
 app-social-name = Sociale
@@ -108,8 +104,6 @@ app-clock-name = Orologio
 app-clock-desc = Ora e data locali con display timezone-aware.
 app-calculator-name = Calcolatrice
 app-calculator-desc = Calcolatrice base e scientifica con conversione di unità e cronologia.
-app-concierge-name = ConciergeCity name (optional, probably does not need a translation)
-app-concierge-desc = Concierge IA: esecuzione di obiettivi in linguaggio naturale in ogni app.
 app-notes-name = Note adesive
 app-notes-desc = Note adesive colorate che persistono sul desktop.
 app-photos-name = Foto
@@ -215,13 +209,10 @@ canvas-loading = Caricamento tela...
 canvas-unavailable = Tela non disponibile
 
 # semantic i18n key (#2542)
-compliance-iso27001-title = Conformità ISO 27001
 
 # semantic i18n key (#2542)
-concierge-title = ConciergeCity name (optional, probably does not need a translation)
 
 # semantic i18n key (#2542)
-concierge-description = Descriva cosa vuole — lo pianificherò e aprirò le app giuste.
 
 # semantic i18n key (#2542)
 preview-save-to-drive = Salva su disco
@@ -1216,7 +1207,6 @@ retail-placeholder-branch-name = Centro città
 retail-placeholder-discount = Ad esempio 10% o R$20
 
 # semantic i18n key (#2542)
-concierge-placeholder-goal = Per esempio, preparare un rapporto XRM, fissare un incontro, controllare il tempo...
 
 # semantic i18n key (#2542)
 browser-url-placeholder = Inserisca un URL o un termine di ricerca...
@@ -1320,8 +1310,8 @@ notes-empty-action = Crei la tua prima nota
 timer-time-up = Tempo scaduto!
 app-preview-name = Anteprima
 app-preview-desc = Anteprima dei contenuti prima della pubblicazione.
-app-events-name = Eventi
-app-events-desc = Gestisci eventi e orari.
+app-events-name = Flusso eventi (Admin)
+app-events-desc = Flusso eventi amministrativo: coda di messaggi non recapitabili, risultati di replay e pubblicazione di eventi.
 app-notepad-name = Tampone per appunti
 app-notepad-desc = Prendere note memorizzate localmente per utente.
 
@@ -1570,3 +1560,10 @@ brazil-validator-nfe-key = Chiave NFe
 brazil-service-unavailable = Il servizio fiscale non ha risposto. Non è stato inviato nulla.
 canvas-boot-error = Impossibile avviare la tela.
 canvas-retry = Riprova
+
+# --- #3424/#3430/#3432/#3436 launcher cleanup ---
+app-removed-title = App rimosso
+app-removed-concierge = Concierge è stato rimosso. Chiedi all'assistente in Chat di pianificare un obiettivo.
+app-removed-compliance = Compliance è stato rimosso. I dati di audit restano disponibili per le funzioni server che li usano.
+app-admin-only-title = Solo amministratore
+app-admin-only-body = Questa console è disponibile solo per gli account amministratore.

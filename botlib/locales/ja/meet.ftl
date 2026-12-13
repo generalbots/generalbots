@@ -235,3 +235,12 @@ meet-msg-mod-op-retention = メッセージの保存期間を設定
 meet-msg-mod-op-hold = 法的保持を設定
 meet-msg-mod-op-purge = ルーム履歴を消去
 meet-msg-mod-op-export = ルームをエクスポート
+
+# --- #3377 Minutes embedded in meeting details ---
+meet-scheduled = 会議と議事録
+meet-recent = 最近の議事録
+meet-minutes = 議事録
+meet-minutes-title = 議事録
+meet-minutes-empty = 会議を開いて議事録を表示します。
+meet-minutes-unavailable = この会議の議事録は利用できません。
+meet-close-minutes-panel = 議事録パネルを閉じる

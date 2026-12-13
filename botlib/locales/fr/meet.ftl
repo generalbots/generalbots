@@ -235,3 +235,12 @@ meet-msg-mod-op-retention = Définir la conservation des messages
 meet-msg-mod-op-hold = Appliquer une conservation légale
 meet-msg-mod-op-purge = Purger l'historique de la salle
 meet-msg-mod-op-export = Exporter la salle
+
+# --- #3377 Minutes embedded in meeting details ---
+meet-scheduled = Réunions et comptes rendus
+meet-recent = Comptes rendus récents
+meet-minutes = Comptes rendus
+meet-minutes-title = Comptes rendus
+meet-minutes-empty = Ouvrez une réunion pour voir ses comptes rendus.
+meet-minutes-unavailable = Les comptes rendus ne sont pas disponibles pour cette réunion.
+meet-close-minutes-panel = Fermer le panneau des comptes rendus

@@ -2,8 +2,6 @@
 # Generated from botserver/src/apps/registry; the Rust literal stays the
 # authored fallback, these keys are what the launcher renders.
 
-app-clock-widget-name = 時計ウィジェット
-app-clock-widget-desc = ローカルの時刻と日付を表示するデスクトップ時計ウィジェット。
 app-vibe-name = Vibe
 app-vibe-desc = アシスタントを構築・実行するための生成型エージェントワークスペース。
 app-automations-name = 自動化
@@ -66,8 +64,6 @@ app-kyc-name = KYC
 app-kyc-desc = 顧客本人確認のワークフロー。
 app-fraud-name = 不正対策
 app-fraud-desc = 不正検知とガバナンス。
-app-compliance-name = コンプライアンス
-app-compliance-desc = コンプライアンススキャン、監査ログ、証拠。
 app-tax-name = 税務
 app-tax-desc = ブラジルの税務書類:NF-e、NFS-e、CT-e。
 app-social-name = ソーシャル
@@ -108,8 +104,6 @@ app-clock-name = 時計
 app-clock-desc = タイムゾーンを考慮したローカルの時刻と日付の表示。
 app-calculator-name = 電卓
 app-calculator-desc = 単位変換と履歴を備えた基本・関数電卓。
-app-concierge-name = コンシェルジュ
-app-concierge-desc = AI コンシェルジュ:すべてのアプリにまたがる自然言語での目標実行。
 app-notes-name = 付箋
 app-notes-desc = デスクトップに残るカラフルな付箋。
 app-photos-name = 写真
@@ -215,13 +209,10 @@ canvas-loading = キャンバスを読み込み中…
 canvas-unavailable = キャンバスを利用できません
 
 # semantic i18n key (#2542)
-compliance-iso27001-title = ISO 27001 コンプライアンス
 
 # semantic i18n key (#2542)
-concierge-title = コンシェルジュ
 
 # semantic i18n key (#2542)
-concierge-description = やりたいことを説明してください。計画して適切なアプリを開きます。
 
 # semantic i18n key (#2542)
 preview-save-to-drive = ドライブに保存
@@ -1216,7 +1207,6 @@ retail-placeholder-branch-name = ダウンタウン
 retail-placeholder-discount = 例: 10% または ¥2000
 
 # semantic i18n key (#2542)
-concierge-placeholder-goal = 例: XRMレポートを作成、会議を予定、天気を確認…
 
 # semantic i18n key (#2542)
 browser-url-placeholder = URLを入力または検索...
@@ -1317,8 +1307,8 @@ notes-empty-action = 最初のメモを作成
 timer-time-up = 時間です！休憩を取りましょう。
 app-preview-name = プレビュー
 app-preview-desc = 公開する前にコンテンツをプレビューします。
-app-events-name = イベント
-app-events-desc = イベントとスケジュールを管理します。
+app-events-name = イベントストリーム（管理者）
+app-events-desc = 管理者向けイベントストリーム：配信不能キュー、リプレイ結果、イベント発行。
 app-notepad-name = メモ帳
 app-notepad-desc = ユーザーごとにローカル保存されるメモを作成します。
 
@@ -1567,3 +1557,10 @@ brazil-validator-nfe-key = NFe キー
 brazil-service-unavailable = 税務サービスが応答しませんでした。何も送信されていません。
 canvas-boot-error = キャンバスを起動できませんでした。
 canvas-retry = 再試行
+
+# --- #3424/#3430/#3432/#3436 launcher cleanup ---
+app-removed-title = アプリは削除されました
+app-removed-concierge = Concierge は削除されました。Chat のアシスタントに目標の計画を依頼してください。
+app-removed-compliance = Compliance は削除されました。監査データは利用するサーバー機能で引き続き利用できます。
+app-admin-only-title = 管理者のみ
+app-admin-only-body = このコンソールは管理者アカウントのみ利用できます。

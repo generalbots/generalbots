@@ -80,7 +80,6 @@ pub const SUITE_DIRS: &[&str] = &[
     "campaigns",
     "events",
     "approvals",
-    "compliance",
     "database",
     "desktop",
     "email",
@@ -120,7 +119,6 @@ pub const SUITE_DIRS: &[&str] = &[
     "clock",
     "notes",
     "store",
-    "concierge",
     "fraud",
     // Desktop widget partials (widget-registry.js loads /suite/widgets/*)
     "widgets",

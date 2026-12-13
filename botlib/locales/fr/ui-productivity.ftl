@@ -743,3 +743,23 @@ research-save-failed = Échec de l'enregistrement
 research-share-copied = Lien de partage copié
 research-share-failed = Échec du partage
 research-shared-title = Résultat de recherche
+
+# #3463 — direct manipulation and invite confirmation.
+calendar-notify-title = Notifier les invités ?
+calendar-notify-remember = Mémoriser mon choix pour ce compte
+calendar-notify-never = Ne pas envoyer
+calendar-notify-send = Envoyer
+calendar-notify-invite = Envoyer les invitations à {count} invités ?
+calendar-notify-update = Envoyer la mise à jour à {count} invités ?
+calendar-notify-cancel = Envoyer l'annulation à {count} invités ?
+calendar-quick-create-title = Nouvel événement
+calendar-title-required = Ajoutez un titre
+calendar-time-range-invalid = La fin doit être après le début
+calendar-saving = Enregistrement…
+calendar-created-announce = {title} créé
+calendar-create-announce = Nouvel événement à {time}
+calendar-moved-announce = {title} déplacé à {time}
+calendar-moved-toast = Événement déplacé
+calendar-undo = Annuler
+calendar-undone = Modification annulée
+calendar-delivery-result = Envoyés {sent}, échecs {failed}

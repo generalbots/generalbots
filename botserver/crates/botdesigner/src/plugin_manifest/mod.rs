@@ -128,7 +128,8 @@ pub fn sign_manifest(manifest: &mut PluginManifest, key_hex: &str) -> Result<(),
     }
     manifest.signature = None;
     let canonical = manifest.canonical_json_without_signature()?;
-    let signature = botcorepkg::plugin::sign_manifest_json_with_hex_key(&canonical, key_hex)?;
+    let signature = botcorepkg::plugin::sign_manifest_json_with_hex_key(&canonical, key_hex)
+        .map_err(|error| error.to_string())?;
     manifest.signature = Some(signature);
     Ok(())
 }

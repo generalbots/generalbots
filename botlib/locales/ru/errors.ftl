@@ -408,3 +408,10 @@ error-goals-automation-forbidden = Автоматизировать этот к�
 # #3370/#3371 share notifications
 error-collab-unknown-recipient = В этом рабочем пространстве нет аккаунта с таким адресом.
 error-collab-recipient-outside-workspace = Этот аккаунт принадлежит другому рабочему пространству.
+
+# --- #3427 attendant flow errors ---
+error-attendance-not-queued = Этот разговор не ожидает оператора.
+error-attendance-already-claimed = Этот разговор уже взял другой оператор.
+error-attendance-join-required = Станьте оператором, чтобы взять этот разговор.
+error-attendance-not-owner = Этот разговор принадлежит другому оператору.
+error-attendance-agent-not-found = Этот оператор не подключился к консоли.

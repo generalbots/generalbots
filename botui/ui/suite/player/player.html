@@ -65,7 +65,7 @@
                     <h3 data-i18n="player-library">Library</h3>
                     <span class="section-count" id="library-count" aria-live="polite"></span>
                 </div>
-                <div id="file-list" class="file-list" role="list" aria-busy="true">
+                <div id="file-list" class="file-list" aria-busy="true">
                     <div class="loading-placeholder" role="status" data-i18n="player-loading-library">Loading media…</div>
                 </div>
             </section>
@@ -74,7 +74,7 @@
                 <div class="section-heading">
                     <h3 id="player-recent-heading" data-i18n="workspace-recent">Recent</h3>
                 </div>
-                <div id="recent-files" class="file-list" role="list">
+                <div id="recent-files" class="file-list">
                     <div class="loading-placeholder" role="status" data-i18n="label-loading">Loading…</div>
                 </div>
             </section>
@@ -147,10 +147,10 @@
                 <div class="supported-formats">
                     <h4 data-i18n="player-supported-formats">Supported formats</h4>
                     <div class="format-grid">
-                        <div class="format-item"><span class="format-label">MP4 · WebM · OGV</span></div>
-                        <div class="format-item"><span class="format-label">MP3 · WAV · OGG · M4A · FLAC</span></div>
-                        <div class="format-item"><span class="format-label">PDF · TXT · MD</span></div>
-                        <div class="format-item"><span class="format-label">PNG · JPG · GIF · WebP</span></div>
+                        <div class="format-item"><span class="format-label" data-i18n="player-formats-video">MP4 · WebM · OGV</span></div>
+                        <div class="format-item"><span class="format-label" data-i18n="player-formats-audio">MP3 · WAV · OGG · M4A · FLAC</span></div>
+                        <div class="format-item"><span class="format-label" data-i18n="player-formats-document">PDF · TXT · MD</span></div>
+                        <div class="format-item"><span class="format-label" data-i18n="player-formats-image">PNG · JPG · GIF · WebP</span></div>
                     </div>
                 </div>
             </div>
@@ -220,6 +220,7 @@
 
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/player/player-layout.css?v=2" />
+<link rel="stylesheet" href="/suite/player/player-stage.css?v=2" />
 <link rel="stylesheet" href="/suite/player/player-controls.css?v=2" />
 <link rel="stylesheet" href="/suite/player/player-responsive.css?v=2" />
 
@@ -231,4 +232,5 @@
 <script src="/suite/player/modules/02_library.js?v=1"></script>
 <script src="/suite/player/modules/03_playback.js?v=1"></script>
 <script src="/suite/player/modules/04_queue.js?v=1"></script>
+<script src="/suite/player/modules/05_playlists.js?v=1"></script>
 <script src="/suite/player/modules/99_init.js?v=1"></script>

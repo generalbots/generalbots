@@ -4,8 +4,10 @@
 //! outcome replaced. The original row is never edited, so the history keeps the
 //! approval and its reversal next to each other.
 
-use super::scope;
+use super::scope as outcome_scope;
 use super::types::{ReverseRow, UuidRow};
+use crate::goals::activity::{insert_activity, ActivityContext, ActivityDraft, OkrActivityType};
+use crate::goals::{recompute_objective, GradeContext};
 use super::{types, CHECKIN_SOURCE_REVERSAL};
 use crate::goals::*;
 use diesel::sql_types::{Double, Nullable, Text, Uuid as SqlUuid};
@@ -34,7 +36,7 @@ pub async fn reverse_autotask_outcome(
         let mut conn = pool
             .get()
             .map_err(|error| GoalsError::Database(error.to_string()))?;
-        let scope = scope::load_scope(&mut conn, org_id, branch_id, key_result)?
+        let scope = outcome_scope::load_scope(&mut conn, org_id, branch_id, key_result)?
             .ok_or_else(|| GoalsError::NotFound(key_result.to_string()))?;
         if scope.archived_at.is_some() {
             return Err(GoalsError::ArchivedReadOnly {
@@ -46,7 +48,7 @@ pub async fn reverse_autotask_outcome(
         }
         let original = diesel::sql_query(
             "SELECT previous_value::double precision AS previous_value, \
-                    new_value::double precision AS new_value, source, note, key_result_id \
+                    new_value::double precision AS new_value, source, note \
                FROM okr_checkins WHERE id = $1 AND key_result_id = $2",
         )
         .bind::<SqlUuid, _>(body.check_in_id)
@@ -71,7 +73,7 @@ pub async fn reverse_autotask_outcome(
                     .bind::<Text, _>(&reversal_marker)
                     .execute(conn)
                     .map_err(|error| GoalsError::Database(error.to_string()))?;
-                if scope::marker_exists(conn, key_result, &reversal_marker)?.is_some() {
+                if outcome_scope::marker_exists(conn, key_result, &reversal_marker)?.is_some() {
                     return Err(GoalsError::Validation("already_reversed".to_string()));
                 }
                 let id = diesel::sql_query(
@@ -115,18 +117,18 @@ pub async fn reverse_autotask_outcome(
                     "original_note": original.note.clone(),
                 }));
                 insert_activity(conn, draft)?;
+                recompute_objective(
+                    conn,
+                    &GradeContext {
+                        org_id,
+                        branch_id,
+                        user_id,
+                        today: Utc::now().date_naive(),
+                    },
+                    scope.objective_id,
+                )?;
                 Ok(id)
             })?;
-        let _ = super::recompute_objective(
-            &mut conn,
-            &GradeContext {
-                org_id,
-                branch_id,
-                user_id,
-                today: Utc::now().date_naive(),
-            },
-            scope.objective_id,
-        );
         Ok::<_, GoalsError>(json!({
             "check_in_id": inserted,
             "source": CHECKIN_SOURCE_REVERSAL,

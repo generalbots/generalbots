@@ -114,7 +114,7 @@ pub async fn handle_toggle_plugin(
         Ok(plugins) => plugins,
         Err(error) => {
             log::error!("Failed to load plugins for toggle: {error}");
-            return handle_list_plugins(State(state)).await;
+            return handle_list_plugins(State(state.clone())).await;
         }
     };
 
@@ -138,7 +138,7 @@ pub async fn handle_toggle_plugin(
                     "warning",
                     "Plugin signing is not configured on the server",
                 );
-                let view = handle_list_plugins(State(state)).await.0;
+                let view = handle_list_plugins(State(state.clone())).await.0;
                 return Html(format!("{notice}{view}"));
             }
         };
@@ -147,7 +147,7 @@ pub async fn handle_toggle_plugin(
             Err(error) => {
                 log::error!("Refusing to save plugin manifest with unsafe name: {error}");
                 audit::record("denied", &updated.name, "unsafe manifest name");
-                let view = handle_list_plugins(State(state)).await.0;
+                let view = handle_list_plugins(State(state.clone())).await.0;
                 return Html(view);
             }
         };
@@ -163,7 +163,7 @@ pub async fn handle_toggle_plugin(
                 "warning",
                 "Could not change the plugin state",
             );
-            let view = handle_list_plugins(State(state)).await.0;
+            let view = handle_list_plugins(State(state.clone())).await.0;
             return Html(format!("{notice}{view}"));
         }
 
@@ -207,7 +207,7 @@ pub async fn handle_toggle_plugin(
         }
     }
 
-    let view = handle_list_plugins(State(state)).await.0;
+    let view = handle_list_plugins(State(state.clone())).await.0;
     Html(format!("{notice}{view}"))
 }
 
@@ -220,7 +220,7 @@ pub async fn handle_remove_plugin(
         Ok(plugins) => plugins,
         Err(error) => {
             log::error!("Failed to load plugins for removal: {error}");
-            return handle_list_plugins(State(state)).await;
+            return handle_list_plugins(State(state.clone())).await;
         }
     };
 
@@ -271,7 +271,7 @@ pub async fn handle_remove_plugin(
         }
     }
 
-    let view = handle_list_plugins(State(state)).await.0;
+    let view = handle_list_plugins(State(state.clone())).await.0;
     Html(format!("{notice}{view}"))
 }
 
@@ -352,7 +352,12 @@ pub async fn handle_upload_manifest(
         manifest.version
     );
     audit::record("install", &manifest.name, &manifest.version);
-    handle_list_plugins(State(state)).await
+    let view = handle_list_plugins(State(state)).await.0;
+    Html(format!(
+        "{}{}",
+        render::oob_status("plugins-install-done", "success", "Plugin installed"),
+        view
+    ))
 }
 
 fn upload_error(message: &str) -> String {

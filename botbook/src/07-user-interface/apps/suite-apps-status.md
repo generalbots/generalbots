@@ -39,7 +39,7 @@ neither. The status split is 27 Supported, 45 Preview, 1 Hidden (`research`) and
   <rect x="180" y="276" width="360" height="16" rx="4" fill="#161b22"/>
   <rect x="180" y="276" width="360" height="16" rx="4" fill="#3fb950"/>
   <text x="556" y="289" fill="#e6edf3" font-size="12">16/16 pages · 16 screens</text>
-  <text x="20" y="336" fill="#8b949e" font-size="11">Counts from all_apps() and OWNERSHIP; the one gap is clock, deprecated and superseded by clock-widget</text>
+  <text x="20" y="336" fill="#8b949e" font-size="11">Counts from all_apps() and OWNERSHIP; clock is the single Clock app and widget</text>
 </svg>
 
 ## Stability
@@ -74,10 +74,7 @@ for removal.
 | `campaigns` | Campaigns | Business | Preview | ✅ | ✅ |
 | `canvas` | Canvas | Office & Productivity | Preview | ✅ | ✅ |
 | `chat` | Chat | AI & Assistants | Supported | ✅ | ✅ |
-| `clock` | Clock | Office & Productivity | Deprecated | ❌ | ❌ |
-| `clock-widget` | Clock Widget | System & Tools | Supported | ✅ | ✅ |
-| `compliance` | Compliance | Business | Preview | ✅ | ✅ |
-| `concierge` | Concierge | AI & Assistants | Preview | ✅ | ✅ |
+| `clock` | Clock | Office & Productivity | Supported | ✅ | ✅ |
 | `crm` | CRM | Business | Supported | ✅ | ✅ |
 | `database` | Database | Development | Preview | ✅ | ✅ |
 | `designer` | Designer | Office & Productivity | Preview | ✅ | ✅ |
@@ -85,7 +82,7 @@ for removal.
 | `docs` | Docs | Office & Productivity | Supported | ✅ | ✅ |
 | `drive` | Explorer | System & Tools | Supported | ✅ | ✅ |
 | `editor` | Editor | Development | Preview | ✅ | ✅ |
-| `events` | Events | Business | Preview | ✅ | ✅ |
+| `events` | Event stream (Admin) | System & Tools | Preview | ✅ | ✅ |
 | `fraud` | Anti-Fraud | Business | Preview | ✅ | ✅ |
 | `goals` | Goals | Office & Productivity | Preview | ✅ | ✅ |
 | `handoff` | Handoff | Business | Preview | ✅ | ✅ |
@@ -111,7 +108,7 @@ for removal.
 | `player` | Player | System & Tools | Supported | ✅ | ✅ |
 | `plugins` | Plugins | Development | Preview | ✅ | ✅ |
 | `pos` | POS | Business | Preview | ✅ | ✅ |
-| `preview` | Preview | Office & Productivity | Supported | ✅ | ✅ |
+| `preview` | Preview | Office & Productivity | Preview | ✅ | ✅ |
 | `products` | Products | Business | Supported | ✅ | ✅ |
 | `project` | Project | Business | Preview | ✅ | ✅ |
 | `recycle` | Recycle Bin | System & Tools | Preview | ✅ | ✅ |
@@ -136,12 +133,15 @@ for removal.
 | `weather` | Weather | System & Tools | Supported | ✅ | ✅ |
 | `workspace` | Workspace | System & Tools | Preview | ✅ | ✅ |
 
-### Why `clock` is the one gap
+### Removed launcher entries
 
-`clock` is registered but deprecated: `clock-widget` supersedes it, and the
-deprecation policy keeps the entry routed for one release without advertising
-it. It has no application page and no screen diagram on purpose. The widget is
-documented at [Clock Widget](./clock-widget.md).
+The duplicate clock widget, `concierge` (dead goal-plan wrapper) and
+`compliance` (empty dashboard) were removed from the launcher (#3424, #3430,
+#3432). `clock` is the single Clock app and desktop widget. Old
+old clock widget links open Clock; `app://concierge` and
+`app://compliance` show the "app removed" window. `Preview` and `Minutes` stay
+routed but are internal: Preview opens a specific file, and Minutes lives in
+Meet's meeting details (#3377, #3378).
 
 ## Documented surfaces that are not launcher apps
 

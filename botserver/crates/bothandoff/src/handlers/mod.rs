@@ -185,14 +185,15 @@ pub(crate) fn append_event(
     payload: &serde_json::Value,
     actor_id: Option<Uuid>,
 ) -> Result<(), ApiError> {
+    let body = serde_json::to_string(payload).unwrap_or_else(|_| "{}".to_string());
     diesel::sql_query(
         "INSERT INTO handoff_events (id, handoff_id, kind, payload, actor_id) \
-         VALUES ($1, $2, $3, $4, $5)",
+         VALUES ($1, $2, $3, $4::jsonb, $5)",
     )
     .bind::<SqlUuid, _>(Uuid::new_v4())
     .bind::<SqlUuid, _>(handoff_id)
     .bind::<Text, _>(kind)
-    .bind::<Jsonb, _>(payload)
+    .bind::<Text, _>(body.as_str())
     .bind::<Nullable<SqlUuid>, _>(actor_id)
     .execute(conn)
     .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("record event: {e}")))?;
@@ -342,7 +343,7 @@ pub(crate) fn transcript_json(row: &TranscriptRow) -> serde_json::Value {
         "messages": row.messages,
         "outcome": row.outcome,
         "notes": row.notes,
-        "messages_json": row.messages_json,
+        "messages_json": row.messages_json.clone(),
         "created_at": row.created_at,
     })
 }

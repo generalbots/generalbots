@@ -115,4 +115,16 @@ h.staticTest("#2961 guard is wired into the harness and stays a small focused st
     "the guard must be registered in webtest-office-fidelity.js to run in CI");
 });
 
+h.staticTest("#3385 live view has no decorative SMIL motion and exposes provenance hooks", function () {
+  var live = h.readRepo(PARTIAL_DIR + "01_live_view.html");
+  h.assertEqual(countIn(live, "<animateMotion"), 0,
+    "decorative packet motion must be removed; movement implies traffic");
+  contains(live, 'data-telemetry-value="sessions"', "metric values must be telemetry targets");
+  contains(live, 'data-telemetry-meta="sessions"', "every tile needs a source/last-sample line");
+  contains(live, 'id="telemetry-status"', "the view needs a live/stale/offline status region");
+  contains(live, 'aria-live="polite"', "status writes must be announced politely");
+  contains(live, "/suite/monitoring/live-telemetry.js", "the telemetry poller must ship with the partial");
+  contains(live, 'data-telemetry-retry', "a stopped feed must offer an explicit retry");
+});
+
 h.note("#2961: static guard only — the 404'd partial ships and is locally served by current code; a stale deployed botui/static root is the host-side cause. No browser, server, cargo or host evidence asserted here. A host-reachable runner must confirm GET /suite/monitoring/partials/01_live_view.html is 200 after the current botui binary and suite tree are deployed.");

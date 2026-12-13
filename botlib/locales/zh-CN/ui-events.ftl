@@ -1,5 +1,5 @@
-events-title = 事件
-events-subtitle = Office 事件流、投递台账与原生自动化
+events-title = 事件流（管理员）
+events-subtitle = 管理员控制台：死信重放、事件发布和事件目录
 events-replay-title = 死信
 events-replay-desc = 重放失败的投递；幂等键防止重复发送
 events-col-event = 事件

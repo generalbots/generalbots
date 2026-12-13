@@ -47,10 +47,10 @@ from product_matrix import (
 # office/business apps are always available in normal (non-preview) sessions.
 # Core apps (about/settings) are implicit and must not appear in apps=.
 EXPECTED_ALWAYS = {
-    "chat", "drive", "browser", "clock-widget", "jukebox", "player",
+    "chat", "drive", "browser", "clock", "jukebox", "player",
     "calculator", "notes", "notepad", "photos", "timer", "weather", "integrations",
     "docs", "sheet", "slides", "paper", "xrm", "billing",
-    "products", "tasks", "calendar", "mail", "preview", "translation",
+    "products", "tasks", "calendar", "mail", "translation",
 }
 
 

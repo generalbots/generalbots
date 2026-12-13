@@ -148,3 +148,16 @@ vibe-db-env-dev = desenvolvimento (gêmeo _dev)
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 vibe-mobile-actions = Ações do projeto
 vibe-mobile-tools-loading = Aguardando a barra de ferramentas…
+
+# #3457 — project discovery: failed vs empty.
+vibe-projects-loading = Carregando projetos…
+vibe-projects-unavailable = Projetos indisponíveis
+vibe-projects-load-failed = Não foi possível carregar seus projetos. Nada foi alterado.
+vibe-projects-signin-hint = Entre para ver seus projetos. Sua seleção foi mantida.
+vibe-projects-signin = Entrar
+vibe-projects-empty = Nenhum projeto ainda — crie seu primeiro projeto.
+vibe-projects-create-first = Criar projeto
+vibe-projects-none = Nenhum projeto
+vibe-projects-info = Informações do projeto
+vibe-projects-delete = Excluir projeto
+vibe-projects-unnamed = Projeto sem nome

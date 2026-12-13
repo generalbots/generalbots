@@ -235,3 +235,12 @@ meet-msg-mod-op-retention = Imposta la conservazione dei messaggi
 meet-msg-mod-op-hold = Applica un blocco legale
 meet-msg-mod-op-purge = Elimina la cronologia della stanza
 meet-msg-mod-op-export = Esporta la stanza
+
+# --- #3377 Minutes embedded in meeting details ---
+meet-scheduled = Riunioni e verbali
+meet-recent = Verbali recenti
+meet-minutes = Verbali
+meet-minutes-title = Verbali
+meet-minutes-empty = Apri una riunione per vedere i suoi verbali.
+meet-minutes-unavailable = I verbali non sono disponibili per questa riunione.
+meet-close-minutes-panel = Chiudi il pannello dei verbali

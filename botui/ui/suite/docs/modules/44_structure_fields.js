@@ -12,7 +12,7 @@
   var KIND_FALLBACKS = {
     heading: "Heading", bookmark: "Bookmark", figure: "Figure", table: "Table",
   };
-  var FORMATS = ["number", "text", "full"];
+  var FORMATS = ["number", "text", "full", "page"];
 
   function kindKey(kind) { return KIND_KEYS[kind] || KIND_KEYS.heading; }
   NS.kindKey = kindKey;
@@ -33,6 +33,7 @@
       text: attr(node, "data-gb-title") || attr(node, "data-gb-caption-title") ||
         attr(node, "data-gb-bookmark") || cleanText(node),
       prefix: spec.kind === "figure" || spec.kind === "table" ? NS.kindLabel(spec.kind) : "",
+      page: attr(node, "data-gb-page"),
       node: node,
     });
   }
@@ -63,7 +64,8 @@
   NS.targets = function () { return NS.targetsFrom(NS.getArticle()); };
 
   NS.label = function (target, format) {
-    if (!target || format === "page") return "";
+    if (!target) return "";
+    if (format === "page") return target.page ? String(target.page) : "";
     var prefix = target.prefix || "";
     var number = target.number || "";
     var text = target.text || "";

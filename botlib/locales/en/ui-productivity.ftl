@@ -753,3 +753,23 @@ research-save-failed = Save failed
 research-share-copied = Share link copied
 research-share-failed = Share failed
 research-shared-title = Research result
+
+# #3463 — direct manipulation and invite confirmation.
+calendar-notify-title = Notify guests?
+calendar-notify-remember = Remember my choice for this account
+calendar-notify-never = Don't send
+calendar-notify-send = Send
+calendar-notify-invite = Send invitations to {count} guests?
+calendar-notify-update = Send update to {count} guests?
+calendar-notify-cancel = Send cancellation to {count} guests?
+calendar-quick-create-title = New event
+calendar-title-required = Add a title
+calendar-time-range-invalid = The end must be after the start
+calendar-saving = Saving…
+calendar-created-announce = {title} created
+calendar-create-announce = New event at {time}
+calendar-moved-announce = {title} moved to {time}
+calendar-moved-toast = Event moved
+calendar-undo = Undo
+calendar-undone = Change undone
+calendar-delivery-result = Sent {sent}, failed {failed}

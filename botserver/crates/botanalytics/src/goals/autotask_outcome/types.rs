@@ -39,8 +39,6 @@ pub(super) struct ScopeRow {
     pub(super) department_id: Option<Uuid>,
     #[diesel(sql_type = Nullable<SqlUuid>)]
     pub(super) team_id: Option<Uuid>,
-    #[diesel(sql_type = Text)]
-    pub(super) visibility: String,
 }
 
 #[derive(Debug, diesel::QueryableByName)]
@@ -195,6 +193,4 @@ pub(super) struct ReverseRow {
     pub(super) source: String,
     #[diesel(sql_type = Nullable<Text>)]
     pub(super) note: Option<String>,
-    #[diesel(sql_type = SqlUuid)]
-    pub(super) key_result_id: Uuid,
 }

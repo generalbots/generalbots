@@ -209,4 +209,37 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("minutes");
             });
         return false;
     };
+
+    // #3377 — a meeting deep link (`app://minutes?meeting_id=…`) opens that
+    // meeting's Minutes directly; the historical/unlinked tabs stay reachable
+    // from the tab bar, so nothing becomes undiscoverable.
+    (function initMeetingDeepLink() {
+        var UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        function deepLinkMeeting() {
+            var id = "";
+            try {
+                var qs = new URLSearchParams(window.location.search);
+                id = qs.get("meeting_id") || "";
+            } catch (_) {   }
+            if (!id && window.__gbAppParams__ && window.__gbAppParams__.meeting_id) {
+                id = String(window.__gbAppParams__.meeting_id);
+            }
+            return UUID_RE.test(id) ? id : "";
+        }
+        function open() {
+            var id = deepLinkMeeting();
+            if (!id) return;
+            var target = document.getElementById("min-content");
+            if (!target) return;
+            var url = "/suite/minutes/fragments/meeting/" + encodeURIComponent(id);
+            if (window.htmx && typeof window.htmx.ajax === "function") {
+                window.htmx.ajax("GET", url, { target: "#min-content", swap: "innerHTML" });
+            }
+        }
+        if (document.readyState === "loading") {
+            document.addEventListener("DOMContentLoaded", open, { once: true });
+        } else {
+            open();
+        }
+    })();
 })();

@@ -19,7 +19,6 @@ REQUIRED_APPS = [
     "notes",
     "notepad",
     "recycle",
-    "concierge",
     "snapshot",
     "calculator",
     "weather",

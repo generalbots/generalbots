@@ -248,3 +248,18 @@ tax-sped-last-period = 最新期間 {period}: {status} — 生成はサポート
 tax-sped-status-unknown = 不明なステータス
 vision-analysis-unavailable = 分析は利用できません: ビジョンモデルがインストールされていません。
 fraud-no-report-data = レポートデータがありません
+
+# --- #3377 Minutes embedded in Meet meeting details ---
+minutes-meeting-heading = 議事録
+minutes-meeting-attendees = 参加者
+minutes-meeting-decisions = メモと決定事項
+minutes-meeting-actions = アクション（担当、期限）
+minutes-meeting-signatures = 署名
+minutes-meeting-open = 議事録を開く
+minutes-meeting-search = 議事録を検索
+minutes-meeting-empty-attendees = 参加者は登録されていません。
+minutes-meeting-empty-decisions = 議事録や決定事項はリンクされていません。
+minutes-meeting-empty-actions = アクションはリンクされていません。
+minutes-meeting-empty-signatures = 署名は登録されていません。
+minutes-meeting-not-found = 会議が見つかりません:
+minutes-meeting-invalid = 無効な会議:

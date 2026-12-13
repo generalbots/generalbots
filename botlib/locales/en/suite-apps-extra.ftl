@@ -256,3 +256,18 @@ tax-sped-last-period = Last period {period}: {status} — generation not support
 tax-sped-status-unknown = Unknown status
 vision-analysis-unavailable = Analysis is unavailable: no vision model is installed.
 fraud-no-report-data = No report data available
+
+# --- #3377 Minutes embedded in Meet meeting details ---
+minutes-meeting-heading = Minutes
+minutes-meeting-attendees = Attendees
+minutes-meeting-decisions = Notes and decisions
+minutes-meeting-actions = Actions (owner, due date)
+minutes-meeting-signatures = Signatures
+minutes-meeting-open = Open Minutes
+minutes-meeting-search = Search minutes
+minutes-meeting-empty-attendees = No attendee recorded.
+minutes-meeting-empty-decisions = No minutes or decision linked.
+minutes-meeting-empty-actions = No action linked.
+minutes-meeting-empty-signatures = No signature recorded.
+minutes-meeting-not-found = Meeting not found:
+minutes-meeting-invalid = Invalid meeting:

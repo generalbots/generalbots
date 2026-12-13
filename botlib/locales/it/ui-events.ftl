@@ -1,5 +1,5 @@
-events-title = Eventi
-events-subtitle = Ufficio eventi flusso, consegna libro mastro e automazioni native
+events-title = Flusso eventi (Admin)
+events-subtitle = Console amministrativa: replay dei messaggi non recapitabili, pubblicazione di eventi e catalogo eventi
 events-replay-title = Lettere morte
 events-replay-desc = Riproduce una consegna fallita; la chiave idempotency impedisce un secondo invio
 events-col-event = Evento

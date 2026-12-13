@@ -1,9 +1,8 @@
 "use strict";
 (function (window) {
   "use strict";
-  // #3363 — Biometry lives outside the shared window-manager registry (the
-  // 75-entry list is owned elsewhere). This module registers it at runtime,
-  // the same way events-launcher.js does, so the entry can be removed without
+  // #3363 — Biometry lives outside the shared window-manager registry. This
+  // module registers it at runtime so the entry can be removed without
   // editing that shared file. Identity/KYC is a restricted surface: it stays
   // preview-gated, and the page plus the API repeat the admin check.
   var APP = {

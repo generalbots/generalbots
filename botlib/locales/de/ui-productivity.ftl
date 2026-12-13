@@ -743,3 +743,23 @@ research-save-failed = Speichern fehlgeschlagen
 research-share-copied = Freigabelink kopiert
 research-share-failed = Freigabe fehlgeschlagen
 research-shared-title = Forschungsergebnis
+
+# #3463 — direct manipulation and invite confirmation.
+calendar-notify-title = Gäste benachrichtigen?
+calendar-notify-remember = Meine Wahl für dieses Konto merken
+calendar-notify-never = Nicht senden
+calendar-notify-send = Senden
+calendar-notify-invite = Einladungen an {count} Gäste senden?
+calendar-notify-update = Aktualisierung an {count} Gäste senden?
+calendar-notify-cancel = Absage an {count} Gäste senden?
+calendar-quick-create-title = Neuer Termin
+calendar-title-required = Titel hinzufügen
+calendar-time-range-invalid = Das Ende muss nach dem Beginn liegen
+calendar-saving = Speichern…
+calendar-created-announce = {title} erstellt
+calendar-create-announce = Neuer Termin um {time}
+calendar-moved-announce = {title} verschoben auf {time}
+calendar-moved-toast = Termin verschoben
+calendar-undo = Rückgängig
+calendar-undone = Änderung rückgängig gemacht
+calendar-delivery-result = Gesendet {sent}, fehlgeschlagen {failed}

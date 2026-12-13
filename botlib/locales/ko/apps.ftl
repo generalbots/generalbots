@@ -2,8 +2,6 @@
 # Generated from botserver/src/apps/registry; the Rust literal stays the
 # authored fallback, these keys are what the launcher renders.
 
-app-clock-widget-name = 시계 위젯
-app-clock-widget-desc = 현지 시간과 날짜를 표시하는 데스크톱 시계 위젯입니다.
 app-vibe-name = Vibe
 app-vibe-desc = 어시스턴트를 구축하고 실행하는 생성형 에이전트 워크스페이스입니다.
 app-automations-name = 자동화
@@ -66,8 +64,6 @@ app-kyc-name = KYC
 app-kyc-desc = 고객 신원 확인 워크플로입니다.
 app-fraud-name = 사기 방지
 app-fraud-desc = 사기 탐지와 거버넌스입니다.
-app-compliance-name = 규정 준수
-app-compliance-desc = 규정 준수 검사, 감사 로그, 증빙입니다.
 app-tax-name = 세무
 app-tax-desc = 브라질 세무 문서:NF-e, NFS-e, CT-e.
 app-social-name = 소셜
@@ -108,8 +104,6 @@ app-clock-name = 시계
 app-clock-desc = 시간대를 반영한 현지 시간과 날짜입니다.
 app-calculator-name = 계산기
 app-calculator-desc = 단위 변환과 기록을 지원하는 기본 및 공학용 계산기입니다.
-app-concierge-name = 컨시어지
-app-concierge-desc = AI 컨시어지:모든 앱에 걸쳐 자연어로 목표를 실행합니다.
 app-notes-name = 메모지
 app-notes-desc = 데스크톱에 유지되는 알록달록한 메모지입니다.
 app-photos-name = 사진
@@ -215,13 +209,10 @@ canvas-loading = 캔버스 불러오는 중…
 canvas-unavailable = 캔버스를 사용할 수 없음
 
 # semantic i18n key (#2542)
-compliance-iso27001-title = ISO 27001 규정 준수
 
 # semantic i18n key (#2542)
-concierge-title = 컨시어지
 
 # semantic i18n key (#2542)
-concierge-description = 원하는 것을 설명하세요 — 계획을 세우고 적절한 앱을 열겠습니다.
 
 # semantic i18n key (#2542)
 preview-save-to-drive = 드라이브에 저장
@@ -1216,7 +1207,6 @@ retail-placeholder-branch-name = 도심점
 retail-placeholder-discount = 예: 10% 또는 ₩20,000
 
 # semantic i18n key (#2542)
-concierge-placeholder-goal = 예: XRM 보고서 준비, 회의 일정 잡기, 날씨 확인…
 
 # semantic i18n key (#2542)
 browser-url-placeholder = URL 입력 또는 검색...
@@ -1317,8 +1307,8 @@ notes-empty-action = 첫 메모 만들기
 timer-time-up = 시간이 다 되었습니다! 잠시 쉬어가세요.
 app-preview-name = 미리보기
 app-preview-desc = 게시하기 전에 콘텐츠를 미리 봅니다.
-app-events-name = 이벤트
-app-events-desc = 이벤트와 일정을 관리합니다.
+app-events-name = 이벤트 스트림(관리자)
+app-events-desc = 관리자 이벤트 스트림: 배달 못한 큐, 재생 결과 및 이벤트 게시.
 app-notepad-name = 메모장
 app-notepad-desc = 사용자별로 로컬에 저장되는 메모를 작성합니다.
 
@@ -1570,3 +1560,10 @@ brazil-validator-nfe-key = NFe 키
 brazil-service-unavailable = 세무 서비스가 응답하지 않았습니다. 아무것도 제출되지 않았습니다.
 canvas-boot-error = 캔버스를 시작할 수 없습니다.
 canvas-retry = 다시 시도
+
+# --- #3424/#3430/#3432/#3436 launcher cleanup ---
+app-removed-title = 앱이 제거되었습니다
+app-removed-concierge = Concierge가 제거되었습니다. Chat의 어시스턴트에게 목표 계획을 요청하세요.
+app-removed-compliance = Compliance가 제거되었습니다. 감사 데이터는 이를 사용하는 서버 기능에서 계속 사용할 수 있습니다.
+app-admin-only-title = 관리자 전용
+app-admin-only-body = 이 콘솔은 관리자 계정에서만 사용할 수 있습니다.

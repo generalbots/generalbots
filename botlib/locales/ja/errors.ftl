@@ -347,3 +347,10 @@ error-goals-automation-forbidden = このキー結果を自動化できるのは
 # #3370/#3371 share notifications
 error-collab-unknown-recipient = このワークスペースにそのメールアドレスのアカウントはありません。
 error-collab-recipient-outside-workspace = そのアカウントは別のワークスペースに属しています。
+
+# --- #3427 attendant flow errors ---
+error-attendance-not-queued = この会話は担当者を待っていません。
+error-attendance-already-claimed = 別の担当者がこの会話を引き受けています。
+error-attendance-join-required = この会話を引き受ける前に担当者として参加してください。
+error-attendance-not-owner = この会話は別の担当者のものです。
+error-attendance-agent-not-found = その担当者はコンソールに参加していません。

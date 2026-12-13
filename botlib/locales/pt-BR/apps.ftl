@@ -1,7 +1,5 @@
 # General Bots — metadados do catálogo de aplicativos (#2089)
 
-app-clock-widget-name = Relógio
-app-clock-widget-desc = Widget de relógio da área de trabalho exibindo hora e data locais.
 app-vibe-name = Vibe
 app-vibe-desc = Espaço de trabalho agêntico generativo para criar e executar assistentes.
 app-automations-name = Automações
@@ -64,8 +62,6 @@ app-kyc-name = KYC
 app-kyc-desc = Fluxos de verificação de identidade do cliente.
 app-fraud-name = Antifraude
 app-fraud-desc = Detecção de fraudes e governança.
-app-compliance-name = Conformidade
-app-compliance-desc = Varredura de conformidade, trilha de auditoria e evidências.
 app-tax-name = Fiscal
 app-tax-desc = Documentos fiscais brasileiros: NF-e, NFS-e e CT-e.
 app-social-name = Social
@@ -106,8 +102,6 @@ app-clock-name = Relógio
 app-clock-desc = Hora e data locais com exibição por fuso horário.
 app-calculator-name = Calculadora
 app-calculator-desc = Calculadora básica e científica com conversão de unidades e histórico.
-app-concierge-name = Concierge
-app-concierge-desc = Concierge de IA: execução de objetivos em linguagem natural em todos os apps.
 app-notes-name = Notas Adesivas
 app-notes-desc = Notas adesivas coloridas que ficam no desktop.
 app-photos-name = Fotos
@@ -213,13 +207,10 @@ canvas-loading = Carregando canvas…
 canvas-unavailable = Canvas indisponível
 
 # semantic i18n key (#2542)
-compliance-iso27001-title = Conformidade ISO 27001
 
 # semantic i18n key (#2542)
-concierge-title = Concierge
 
 # semantic i18n key (#2542)
-concierge-description = Descreva o que você quer — vou planejar e abrir os apps certos.
 
 # semantic i18n key (#2542)
 preview-save-to-drive = Salvar no Drive
@@ -1214,7 +1205,6 @@ retail-placeholder-branch-name = Centro
 retail-placeholder-discount = ex.: 10% ou R$20
 
 # semantic i18n key (#2542)
-concierge-placeholder-goal = ex.: preparar um relatório de XRM, agendar uma reunião, verificar o clima…
 
 # semantic i18n key (#2542)
 browser-url-placeholder = Digite uma URL ou pesquise...
@@ -1318,8 +1308,8 @@ notes-empty-action = Criar sua primeira nota
 timer-time-up = Tempo esgotado! Faça uma pausa.
 app-preview-name = Visualização
 app-preview-desc = Visualize o conteúdo antes de publicar.
-app-events-name = Eventos
-app-events-desc = Gerencie eventos e agendamentos.
+app-events-name = Fluxo de eventos (Admin)
+app-events-desc = Fluxo de eventos administrativo: fila de mensagens não entregues, resultados de replay e publicação de eventos.
 app-notepad-name = Bloco de notas
 app-notepad-desc = Faça anotações armazenadas localmente por usuário.
 
@@ -1568,3 +1558,10 @@ brazil-validator-nfe-key = Chave NFe
 brazil-service-unavailable = O serviço fiscal não respondeu. Nada foi enviado.
 canvas-boot-error = Não foi possível iniciar a tela.
 canvas-retry = Tentar novamente
+
+# --- #3424/#3430/#3432/#3436 launcher cleanup ---
+app-removed-title = Aplicativo removido
+app-removed-concierge = O Concierge foi removido. Peça ao assistente no Chat para planejar um objetivo.
+app-removed-compliance = O Compliance foi removido. Os dados de auditoria continuam disponíveis para os recursos do servidor que os usam.
+app-admin-only-title = Somente administrador
+app-admin-only-body = Este console está disponível apenas para contas de administrador.

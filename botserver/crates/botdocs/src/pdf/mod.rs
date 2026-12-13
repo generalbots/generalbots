@@ -67,6 +67,9 @@ pub struct PdfOptions {
 pub struct HeaderFooter {
     pub header: Option<String>,
     pub footer: Option<String>,
+    /// First page number printed by the header/footer templates. 1 is the
+    /// ordinary case; a footer zone may ask for 3 with `data-gb-page-start`.
+    pub page_start: u32,
 }
 
 impl HeaderFooter {
@@ -75,11 +78,17 @@ impl HeaderFooter {
             && self.footer.as_deref().unwrap_or("").trim().is_empty()
     }
 
+    pub fn page_number(&self, page: usize) -> usize {
+        let start = if self.page_start == 0 { 1 } else { self.page_start as usize };
+        start.saturating_add(page.saturating_sub(1))
+    }
+
     pub fn substitute(&self, page: usize, pages: usize) -> (String, String) {
+        let number = self.page_number(page);
         let replace = |text: &str| {
-            text.replace("{{page}}", &page.to_string())
+            text.replace("{{page}}", &number.to_string())
                 .replace("{{pages}}", &pages.to_string())
-                .replace("{page}", &page.to_string())
+                .replace("{page}", &number.to_string())
                 .replace("{pages}", &pages.to_string())
         };
         (
@@ -170,6 +179,14 @@ fn document_title(html: &str, blocks: &[Block]) -> String {
         .unwrap_or_default()
 }
 
+fn page_start_attribute(tag: &str) -> Option<u32> {
+    let marker = "data-gb-page-start=\"";
+    let start = tag.find(marker)? + marker.len();
+    let rest = &tag[start..];
+    let end = rest.find('"')?;
+    rest[..end].trim().parse::<u32>().ok().filter(|value| *value > 1)
+}
+
 fn split_header_footer(html: &str) -> (String, HeaderFooter) {
     let mut out = String::with_capacity(html.len());
     let mut hf = HeaderFooter::default();
@@ -182,6 +199,9 @@ fn split_header_footer(html: &str) -> (String, HeaderFooter) {
             return (out, hf);
         };
         let tag = &after[..=end_tag];
+        if let Some(value) = page_start_attribute(tag) {
+            hf.page_start = value;
+        }
         let kind = if tag.contains("docs-header-zone") {
             Some("header")
         } else if tag.contains("docs-footer-zone") {
