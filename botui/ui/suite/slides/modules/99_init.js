@@ -48,6 +48,7 @@ function loadDeckById(id) {
     .then(function (presentation) {
       var titleEl = scope.querySelector('#presTitle');
       if (titleEl && presentation && presentation.name) titleEl.value = presentation.name;
+      if (window.SlidesAnimationPersistence) window.SlidesAnimationPersistence.hydrate(presentation);
       setStatus('Opened deck');
       if (window.htmx) {
         htmx.ajax('GET', '/suite/slides/fragments/presentation-view?id=' + encodeURIComponent(id),
@@ -75,6 +76,7 @@ function loadNewBlankDeck() {
     ? window.crypto.randomUUID()
     : "deck-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
   pointDeckAt(id);
+  if (window.SlidesAnimationPersistence) window.SlidesAnimationPersistence.resetDeck();
   if (!window.htmx) return;
   var qs = 'id=' + encodeURIComponent(id) + '&new=1';
   htmx.ajax('GET', '/suite/slides/fragments/presentation-view?' + qs,
@@ -130,6 +132,7 @@ function loadDrivePresentationIntoApp(linkParams) {
       var id = presentation && presentation.id;
       if (!id) throw new Error('import returned no id');
       window.__SLIDES_PRESENTATION_ID = id;
+      if (window.SlidesAnimationPersistence) window.SlidesAnimationPersistence.hydrate(presentation);
       var titleEl = scope.querySelector('#presTitle');
       if (titleEl) {
         titleEl.value = presentation.name || file.split('/').pop();

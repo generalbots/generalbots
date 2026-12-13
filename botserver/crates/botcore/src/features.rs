@@ -35,8 +35,9 @@ pub const COMPILED_FEATURES: &[&str] = &[
     "canvas",
     #[cfg(feature = "chat")]
     "chat",
-    #[cfg(feature = "compliance")]
-    "compliance",
+    // #3432 — the Compliance app is gone; the `botcompliance` crate (and its
+    // audit routes) stays compiled for the surfaces that still use it, but no
+    // launcher app is reported for it.
     #[cfg(feature = "consent")]
     "consent",
     #[cfg(any(feature = "people", feature = "contacts"))]
@@ -142,8 +143,9 @@ pub const COMPILED_FEATURES: &[&str] = &[
     // Apps with no dedicated Cargo feature: the UI and routes are always part
     // of the binary, so their ids must be reported even in a slim build.
     "calculator",
-    "clock-widget",
-    "concierge",
+    // #3424 — one Clock app id (`clock`). #3430 — the Concierge wrapper is
+    // gone; the plan executor (`/api/agent/plan`) is not an app surface.
+    "clock",
     "jukebox",
     "notes",
     "notepad",

@@ -78,8 +78,8 @@ pub(super) fn build_plan(goal: &str, app_hint: Option<&str>) -> Vec<serde_json::
         ("store", "store", "Open App Store", None),
         ("install", "store", "Open App Store", None),
         ("app", "store", "Open App Store", None),
-        ("concierge", "concierge", "Open Concierge", None),
-        ("assistant", "concierge", "Open Concierge", None),
+        ("assistant", "chat", "Open Chat", None),
+        ("concierge", "chat", "Open Chat", None),
     ];
 
     for (keyword, app_id, label, params) in rules {
@@ -89,13 +89,9 @@ pub(super) fn build_plan(goal: &str, app_hint: Option<&str>) -> Vec<serde_json::
     }
 
     if steps.is_empty() {
-        // Default: route to the Concierge so the user can refine the goal.
-        steps.push(step(
-            "concierge",
-            "Concierge",
-            "Refine goal in Concierge",
-            None,
-        ));
+        // #3430 — the Concierge app is gone. An unmatched goal lands in Chat,
+        // where the assistant can refine it, instead of the removed wrapper.
+        steps.push(step("chat", "Chat", "Refine the goal in Chat", None));
     }
 
     // Deduplicate by app id, keeping first occurrence order.
@@ -155,7 +151,6 @@ pub(super) fn is_app_compiled(id: &str) -> bool {
         "campaigns" | "lists" | "marketing" => cfg!(feature = "marketing"),
         "canvas" => cfg!(feature = "canvas"),
         "chat" => cfg!(feature = "chat"),
-        "compliance" => cfg!(feature = "compliance"),
         "xrm" => cfg!(any(feature = "people", feature = "contacts")),
         "database" => cfg!(feature = "database"),
         "designer" => cfg!(feature = "designer"),
@@ -208,8 +203,8 @@ pub(super) fn is_app_compiled(id: &str) -> bool {
         // Apps with no dedicated botserver feature. They have UI and routes in
         // every build and were previously hidden because the map answered
         // `false` for anything it did not recognise (#1381).
-        "calculator" | "clock" | "clock-widget" | "concierge" | "jukebox" | "notes" | "photos"
-        | "plugins" | "recycle" | "store" | "timer" | "weather" | "notepad" | "preview" => true,
+        "calculator" | "clock" | "jukebox" | "notes" | "photos" | "plugins" | "recycle"
+        | "store" | "timer" | "weather" | "notepad" | "preview" => true,
         _ => false,
     }
 }

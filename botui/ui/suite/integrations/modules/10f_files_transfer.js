@@ -206,9 +206,11 @@
             done: 0,
             total: 0,
             failed: 0,
+            skipped: 0,
             message: "",
             url: namespace.filesUrls.sharepointImport,
-            retryRequest: sharepointJob.body
+            retryRequest: sharepointJob.body,
+            provenance: sharepointJob.provenance
         };
         files.jobs = [job];
         files.jobsStatus = "running";
@@ -217,7 +219,8 @@
         namespace.filesAudit("import_start", {
             provider: files.provider,
             items: 1,
-            destination: sharepointJob.body.destination_bucket
+            destination: sharepointJob.body.destination_bucket,
+            conflict: sharepointJob.body.conflict
         });
         namespace.filesRenderTransfer(root);
         try {
@@ -357,6 +360,10 @@
                 job.done = Number(payload.processed_items) || 0;
                 job.total = Number(payload.total_items) || 0;
                 job.failed = Number(payload.failed_items) || 0;
+                job.skipped = Number(payload.skipped_items) || 0;
+                if (Array.isArray(payload.report)) {
+                    job.report = payload.report;
+                }
                 if (payload.error && payload.error.code) {
                     job.message = namespace.filesErrorMessage({
                         code: payload.error.code,

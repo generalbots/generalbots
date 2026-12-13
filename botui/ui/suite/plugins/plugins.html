@@ -63,6 +63,19 @@
                 container.appendChild(list);
                 return list;
             }
+            function syncSigningState() {
+                var list = document.getElementById("plugin-list");
+                var button = document.getElementById("pluginUploadBtn");
+                if (!list || !button) return;
+                var missing = list.getAttribute("data-signing") === "missing";
+                button.disabled = missing;
+                button.setAttribute("aria-disabled", missing ? "true" : "false");
+                if (missing && window.gbT) {
+                    button.title = window.gbT("plugins-signing-missing-title", "Plugin signing is not configured");
+                } else {
+                    button.removeAttribute("title");
+                }
+            }
             function uploadManifest(input) {
                 var file = input && input.files ? input.files[0] : null;
                 if (!file) return;
@@ -98,6 +111,7 @@
                     }
                     list.replaceWith(root);
                     if (window.htmx) htmx.process(document.body);
+                    syncSigningState();
                 }).catch(function (e) {
                     var prefix = window.gbT ? window.gbT("plugins-upload-failed", "Upload failed") : "Upload failed";
                     showErr(prefix + ": " + (e && e.message ? e.message : String(e)));
@@ -111,6 +125,11 @@
                 btn.addEventListener("click", function () { fi.click(); });
                 fi.addEventListener("change", function () { uploadManifest(this); });
             }
+            document.body.addEventListener("htmx:afterSwap", function (event) {
+                if (event.target && event.target.id === "plugin-list") syncSigningState();
+            });
+            document.addEventListener("DOMContentLoaded", syncSigningState);
+            if (!window.htmx) syncSigningState();
         })();
     </script>
 </body>

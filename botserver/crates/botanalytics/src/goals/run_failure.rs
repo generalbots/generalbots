@@ -47,11 +47,19 @@ impl RunFailureNotice {
     /// a retry or a duplicate record is a no-op rather than a second task.
     #[must_use]
     pub fn task_id(&self) -> Uuid {
-        Uuid::new_v5(
-            &RUN_FAILURE_TASK_NAMESPACE,
-            format!("goal-run-failure:{}:{}", self.run_id, self.slot).as_bytes(),
-        )
+        escalation_task_id(&self.run_id, self.slot)
     }
+}
+
+/// The deterministic task id of the escalation of `(run, slot)`. Exposed so the
+/// AutoTask review can link the bound task of a paused run without recreating
+/// the task (#3375).
+#[must_use]
+pub fn escalation_task_id(run_id: &str, slot: i64) -> Uuid {
+    Uuid::new_v5(
+        &RUN_FAILURE_TASK_NAMESPACE,
+        format!("goal-run-failure:{run_id}:{slot}").as_bytes(),
+    )
 }
 
 /// The failure path, as a pure decision: only the attempt that pauses a run at

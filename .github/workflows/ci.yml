@@ -1322,6 +1322,11 @@ jobs:
           # family; the catalog capture is re-checked by the botserver test
           # `integration_catalog::connect_form_fixture`).
           node botui/ui/suite/tests/webtest-integrations-connect.js
+          # #3445 — SharePoint list → GB CSV: the Files tab builds the exact
+          # body the route validates, refuses an unsafe id/path, exposes the
+          # re-import policy and matches the server's safe_id /
+          # safe_destination_key vectors (shared fixture, re-checked in botdrive).
+          node botui/ui/suite/tests/webtest-integrations-sharepoint-transfer.js
           node botui/ui/suite/tests/webtest-ui-mobile-office.js
           # #3301 — a refused DOCX write-back is visible: the untouched file, the
           # reason and the paragraph that could not be preserved, never a raw code.

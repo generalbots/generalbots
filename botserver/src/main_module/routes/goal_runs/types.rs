@@ -159,6 +159,10 @@ pub(super) struct RunRow {
     pub(super) last_slot: Option<i64>,
     #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>)]
     pub(super) last_run_at: Option<DateTime<Utc>>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>)]
+    pub(super) next_checkpoint_at: Option<DateTime<Utc>>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    pub(super) owner_name: Option<String>,
     #[diesel(sql_type = diesel::sql_types::Text)]
     pub(super) schedule_mode: String,
     #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
@@ -176,11 +180,13 @@ pub(super) const RUN_COLUMNS: &str =
     "SELECT r.id::text AS id, r.status, r.mode, r.key_result_id, r.program_ref, r.auto_check_in, r.checkpoints, \
      r.interval_seconds, r.timeout_seconds, \
      r.step_value::double precision AS step_value, r.last_value::double precision AS last_value, \
-     r.reason, r.last_output, r.last_slot, r.last_run_at, \
+     r.reason, r.last_output, r.last_slot, r.last_run_at, r.next_checkpoint_at, \
+     COALESCE(NULLIF(u.username, ''), u.email) AS owner_name, \
      r.schedule_mode, r.cron, r.cron_tz, r.failure_count, r.max_failures, \
      k.target_value::double precision AS target_value";
 pub(super) const RUN_FROM: &str =
-    " FROM goal_runs r LEFT JOIN okr_key_results k ON k.id = r.key_result_id ";
+    " FROM goal_runs r LEFT JOIN okr_key_results k ON k.id = r.key_result_id \
+      LEFT JOIN users u ON u.id = r.user_id ";
 
 #[derive(Debug, diesel::QueryableByName)]
 pub(super) struct ResumeRow {
@@ -260,6 +266,8 @@ pub(super) fn run_json(run: &RunRow) -> Value {
         "last_output": run.last_output,
         "last_slot": run.last_slot,
         "last_run_at": run.last_run_at,
+        "next_checkpoint_at": run.next_checkpoint_at,
+        "owner_name": run.owner_name,
         "schedule_mode": run.schedule_mode,
         "cron": run.cron,
         "cron_tz": run.cron_tz,

@@ -1,8 +1,10 @@
 <!-- Marketing Campaign Studio - Multi-Channel Campaigns (WYSIWYG + unified monitor) -->
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/campaigns/campaigns-studio.css?v=1" />
-<link rel="stylesheet" href="/suite/campaigns/campaigns-publish.css?v=1" />
-<script src="/suite/campaigns/campaigns-templates.js?v=1"></script>
+<link rel="stylesheet" href="/suite/campaigns/campaigns-studio.css?v=2" />
+<link rel="stylesheet" href="/suite/campaigns/campaigns-publish.css?v=2" />
+<link rel="stylesheet" href="/suite/templates/templates.css?v=2" />
+<script src="/suite/campaigns/campaigns-templates.js?v=2"></script>
+<script src="/suite/templates/templates-core.js?v=1"></script>
 <script src="/suite/js/vendor/htmx.min.js"></script>
 <script src="/suite/js/vendor/htmx-json-enc.js"></script>
 <script src="/suite/js/security-bootstrap/01_tokens.js"></script>
@@ -98,20 +100,10 @@
         </div>
     </div>
 
-    <!-- Templates Grid -->
+    <!-- Templates — #3376: the shared Message Templates module (same editor,
+         search, preview, variables, import/export as the retired app). -->
     <div id="templates-view" class="xrm-view">
-        <div class="xrm-view-header" style="padding: 16px 24px; display: flex; justify-content: flex-end;">
-            <button class="btn-primary" onclick="showTemplateModal()">
-                <span data-i18n="campaigns-new-template">New Template</span>
-            </button>
-        </div>
-        <div class="campaigns-grid" id="templatesList">
-            <div class="pipeline-column" style="grid-column: 1 / -1;">
-                <div style="padding: 40px; text-align: center; color: var(--text-secondary);" data-i18n="campaigns-loading-templates">
-                    Loading templates...
-                </div>
-            </div>
-        </div>
+        <div id="campaigns-templates-host" class="campaigns-templates-host"></div>
     </div>
 </div>
 
@@ -274,10 +266,7 @@
     </div>
 </div>
 
-<!-- Create Template Modal -->
-<div id="template-modal" class="xrm-modal" style="display: none;">
-<div id="campaignsTplSlot9"></div>
-</div>
+<!-- Create Template Modal lives in the shared templates module (Campaigns Templates tab). -->
 
 <script>
 function escHtml(s) {
@@ -366,82 +355,9 @@ async function loadLists() {
     }
 }
 
-function showTemplateModal() {
-    document.getElementById('template-modal').style.display = 'flex';
-    document.getElementById('template-modal-title').textContent = t('campaigns-new-template','New Template');
-    document.getElementById('template-form').reset();
-}
-
-function closeTemplateModal() {
-    document.getElementById('template-modal').style.display = 'none';
-}
-
-async function saveTemplate() {
-    var name = document.getElementById('template-name').value.trim();
-    if (!name) { alert(t('campaigns-template-name-required','Template name is required')); return; }
-    var payload = {
-        name: name,
-        channel: document.getElementById('template-channel').value || 'email',
-        subject: document.getElementById('template-subject').value || null,
-        body: document.getElementById('template-body').value || null,
-    };
-    try {
-        await campaignsApi('/api/xrm/templates', { method: 'POST', body: JSON.stringify(payload) });
-        closeTemplateModal();
-        loadTemplates();
-    } catch (err) {
-        console.error('Save template failed:', err);
-        alert(t('campaigns-failed-save-template','Failed to save template'));
-    }
-}
-
-async function deleteTemplate(id) {
-    if (!confirm(t('campaigns-delete-template-confirm','Delete this template?'))) return;
-    try {
-        await campaignsApi('/api/xrm/templates/' + id, { method: 'DELETE' });
-        loadTemplates();
-    } catch (err) { console.error('Delete template failed:', err); alert(t('campaigns-failed-delete-template','Failed to delete template')); }
-}
-
-async function loadTemplates() {
-    var grid = document.getElementById('templatesList');
-    if (!grid) return;
-    try {
-        var templates = await campaignsApi('/api/xrm/templates');
-        if (!Array.isArray(templates) || !templates.length) {
-            grid.innerHTML = '<div class="pipeline-column" style="grid-column: 1 / -1;"><div style="padding: 40px; text-align: center; color: var(--text-secondary);">' + escHtml(t('campaigns-no-templates-yet','No templates yet — create your first one.')) + '</div></div>';
-            return;
-        }
-        grid.innerHTML = templates.map(function (tpl) {
-            return '<div class="campaign-card"><div class="campaign-card-header"><span class="campaign-card-title">' + escHtml(tpl.name) + '</span><span class="campaign-card-badge">' + escHtml(tpl.channel || 'email') + '</span></div><div class="campaign-card-meta">' + escHtml(tpl.subject || '') + '</div><div class="campaign-card-actions"><button class="btn-secondary" onclick="deleteTemplate(\'' + tpl.id + '\')">' + escHtml(t('action-delete','Delete')) + '</button></div></div>';
-        }).join('');
-    } catch (err) {
-        grid.innerHTML = '<div class="pipeline-column" style="grid-column: 1 / -1;"><div style="padding: 40px; text-align: center; color: var(--text-secondary);">' + escHtml(t('campaigns-failed-load-templates','Failed to load templates')) + '</div></div>';
-        console.error('loadTemplates error:', err);
-    }
-}
-
 if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () { loadLists(); loadTemplates(); });
+    document.addEventListener('DOMContentLoaded', loadLists);
 } else {
     loadLists();
-    loadTemplates();
 }
-
-// Tab switching (lists/templates stay HTMX-driven; monitor renders via JS)
-document.querySelectorAll('.xrm-tab[data-view]').forEach(tab => {
-    tab.addEventListener('click', function() {
-        document.querySelectorAll('.xrm-tab[data-view]').forEach(t => t.classList.remove('active'));
-        document.querySelectorAll('.xrm-view').forEach(v => v.classList.remove('active'));
-        this.classList.add('active');
-
-        const view = this.dataset.view;
-        const viewElement = document.getElementById(view + '-view');
-        if (viewElement) viewElement.classList.add('active');
-
-        if (view === 'all' && window.CampStudio) {
-            window.CampStudio.monitor.load();
-        }
-    });
-});
-</script><script src="/suite/campaigns/campaigns-recovery.js?v=1"></script>
+</script><script src="/suite/campaigns/campaigns-tabs.js?v=1"></script><script src="/suite/campaigns/campaigns-recovery.js?v=1"></script>

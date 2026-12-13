@@ -30,6 +30,12 @@ pub enum LauncherVisibility {
     Always,
     /// Withheld from the launchers until Preview mode is on.
     Preview,
+    /// Reachable only through a deep link or another app (#3377, #3378):
+    /// the entry keeps its id, URL and permissions, but no launcher, search,
+    /// shortcut or default pin advertises it.
+    Internal,
+    /// Operator console (#3436): listed only for an administrator account.
+    Admin,
 }
 
 /// Compact render hints for widget-capable apps (#1160).
@@ -143,19 +149,20 @@ fn app(spec: AppSpec) -> AppDefinition {
     definition(spec, AppKind::App, None)
 }
 
-/// A widget-capable entry: rendered as a live desktop tile through `spec`.
-fn widget_app(spec: AppSpec, widget: WidgetSpec) -> AppDefinition {
-    definition(spec, AppKind::Widget, Some(widget))
-}
-
 /// A regular application entry that every launcher always lists (#2097).
 fn app_always(spec: AppSpec) -> AppDefinition {
     always_visible(app(spec))
 }
 
-/// A widget entry that every launcher always lists (#2097).
-fn widget_app_always(spec: AppSpec, widget: WidgetSpec) -> AppDefinition {
-    always_visible(widget_app(spec, widget))
+/// An internal entry (#3377, #3378): kept in the catalog so authorized deep
+/// links and app-to-app opens keep working, never listed by a launcher.
+fn app_internal(spec: AppSpec) -> AppDefinition {
+    internal(app(spec))
+}
+
+/// An operator-only entry (#3436): listed only for an administrator account.
+fn app_admin(spec: AppSpec) -> AppDefinition {
+    admin_only(app(spec))
 }
 
 /// Marks a published app to auto-pin on the launcher when the frontend first
@@ -181,10 +188,27 @@ pub fn always_visible(mut definition: AppDefinition) -> AppDefinition {
     definition
 }
 
+/// Marks an entry as deep-link only (#3377, #3378): no launcher advertises it.
+pub fn internal(mut definition: AppDefinition) -> AppDefinition {
+    definition.launcher_visibility = LauncherVisibility::Internal;
+    definition
+}
+
+/// Marks an entry as admin-only in the launchers (#3436).
+pub fn admin_only(mut definition: AppDefinition) -> AppDefinition {
+    definition.launcher_visibility = LauncherVisibility::Admin;
+    definition
+}
+
 impl AppDefinition {
     /// `true` when launchers must show this app even with Preview mode off.
     pub fn is_always_visible(&self) -> bool {
         self.launcher_visibility == LauncherVisibility::Always
+    }
+
+    /// `true` when no launcher, search or pin surface may advertise the app.
+    pub fn is_internal(&self) -> bool {
+        self.launcher_visibility == LauncherVisibility::Internal
     }
 }
 
@@ -235,7 +259,9 @@ mod launcher_split_guard_tests {
     const ALWAYS_VISIBLE_7_0: &[&str] = &[
         "chat",
         "drive",
-        "clock-widget",
+        // #3424 — one Clock surface: the duplicate `clock-widget` entry is
+        // gone and the app id `clock` takes its place in every launcher.
+        "clock",
         "jukebox",
         "player",
         "calculator",
@@ -257,7 +283,6 @@ mod launcher_split_guard_tests {
         "tasks",
         "calendar",
         "mail",
-        "preview",
         "translation",
     ];
 
@@ -272,10 +297,7 @@ mod launcher_split_guard_tests {
         "automations",
         "banking",
         "campaigns",
-        "compliance",
-        "concierge",
         "designer",
-        "events",
         "fraud",
         "handoff",
         "hr",
@@ -284,7 +306,6 @@ mod launcher_split_guard_tests {
         "lists",
         "meet",
         "memory",
-        "minutes",
         "monitoring",
         "o365",
         "people",
@@ -313,8 +334,18 @@ mod launcher_split_guard_tests {
     /// letting them pass silently) makes a new unclassified registry entry
     /// fail the guard.
     const REGISTRY_ONLY: &[&str] = &[
-        "about", "clock", "database", "desktop", "editor", "research", "terminal",
+        "about", "database", "desktop", "editor", "research", "terminal",
     ];
+
+    /// #3377 — Minutes lives inside Meet's meeting details; the id stays so an
+    /// authorized deep link (and the Minutes tab) still opens it.
+    /// #3378 — Preview is contextual (it opens a specific file), never a
+    /// launcher entry.
+    const INTERNAL_7_0: &[&str] = &["minutes", "preview"];
+
+    /// #3436 — the Office "Events" tile is really the admin event-stream
+    /// console. Only an administrator launcher lists it.
+    const ADMIN_7_0: &[&str] = &["events"];
 
     fn registry_visibility() -> std::collections::HashMap<String, LauncherVisibility> {
         all_apps()
@@ -335,35 +366,33 @@ mod launcher_split_guard_tests {
         let mut unknown: Vec<&str> = Vec::new();
         let mut misplaced: Vec<String> = Vec::new();
 
-        for id in ALWAYS_VISIBLE_7_0 {
-            assert!(seen.insert(*id), "{id} is listed twice in the 7.0 lists");
-            match registry.get(*id) {
-                None => unknown.push(*id),
-                Some(LauncherVisibility::Always) => {}
-                Some(LauncherVisibility::Preview) => {
-                    misplaced.push(format!("{id} (issue: always, registry: preview)"))
-                }
-            }
-        }
-        for id in PREVIEW_7_0 {
-            assert!(seen.insert(*id), "{id} is listed twice in the 7.0 lists");
-            match registry.get(*id) {
-                None => unknown.push(*id),
-                Some(LauncherVisibility::Preview) => {}
-                Some(LauncherVisibility::Always) => {
-                    misplaced.push(format!("{id} (issue: preview, registry: always)"))
+        let classes: [(&str, LauncherVisibility, &[&str]); 4] = [
+            ("always", LauncherVisibility::Always, ALWAYS_VISIBLE_7_0),
+            ("preview", LauncherVisibility::Preview, PREVIEW_7_0),
+            ("internal", LauncherVisibility::Internal, INTERNAL_7_0),
+            ("admin", LauncherVisibility::Admin, ADMIN_7_0),
+        ];
+        for (label, expected, ids) in classes {
+            for id in ids {
+                assert!(seen.insert(*id), "{id} is listed twice in the 7.0 lists");
+                match registry.get(*id) {
+                    None => unknown.push(*id),
+                    Some(actual) if *actual == expected => {}
+                    Some(actual) => misplaced.push(format!(
+                        "{id} (issue: {label}, registry: {actual:?})"
+                    )),
                 }
             }
         }
 
         assert!(
             unknown.is_empty(),
-            "issue #2097 names apps missing from the registry: {}",
+            "the launcher lists name apps missing from the registry: {}",
             unknown.join(", ")
         );
         assert!(
             misplaced.is_empty(),
-            "registry disagrees with issue #2097: {}",
+            "registry disagrees with the launcher lists: {}",
             misplaced.join(", ")
         );
 
@@ -375,7 +404,7 @@ mod launcher_split_guard_tests {
             .collect();
         assert!(
             unclassified.is_empty(),
-            "registry apps in neither 7.0 list nor REGISTRY_ONLY: {}",
+            "registry apps in neither a launcher list nor REGISTRY_ONLY: {}",
             unclassified.join(", ")
         );
         for id in REGISTRY_ONLY {
@@ -385,7 +414,21 @@ mod launcher_split_guard_tests {
                 Some(LauncherVisibility::Always) => {
                     panic!("{id} is registry-only, so it cannot be always visible")
                 }
+                Some(other) => panic!("{id} is registry-only, so it cannot be {other:?}"),
             }
+        }
+    }
+
+    /// #3424/#3430/#3432 — the duplicate widget and the two dead apps are
+    /// gone; a link to any of them must resolve through the frontend alias
+    /// map instead of reappearing in the catalog.
+    #[test]
+    fn removed_apps_are_not_registered() {
+        for removed in ["clock-widget", "concierge", "compliance"] {
+            assert!(
+                all_apps().iter().all(|app| app.id != removed),
+                "`{removed}` was removed from the product but is still registered"
+            );
         }
     }
 

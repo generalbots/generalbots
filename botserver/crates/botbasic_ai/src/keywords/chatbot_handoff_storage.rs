@@ -40,6 +40,21 @@ pub fn ensure_schema(pool: &botlib::db_pool::DbPool) -> Result<(), String> {
     )
     .execute(&mut conn)
     .map_err(|e| format!("handoff_events: {e}"))?;
+    // #3438 — the console reads the tenant and display columns; record them
+    // where the queue row is written so a chat transfer is visible to the
+    // agent whose branch owns the bot.
+    for statement in [
+        "ALTER TABLE handoff_queue ADD COLUMN IF NOT EXISTS user_name TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE handoff_queue ADD COLUMN IF NOT EXISTS channel VARCHAR(50) NOT NULL DEFAULT 'chat'",
+        "ALTER TABLE handoff_queue ADD COLUMN IF NOT EXISTS waiting_since TIMESTAMPTZ NOT NULL DEFAULT NOW()",
+        "ALTER TABLE handoff_queue ADD COLUMN IF NOT EXISTS branch_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000'",
+        "ALTER TABLE handoff_queue ADD COLUMN IF NOT EXISTS first_response_seconds BIGINT",
+        "ALTER TABLE handoff_queue ADD COLUMN IF NOT EXISTS resolved_at TIMESTAMPTZ",
+    ] {
+        diesel::sql_query(statement)
+            .execute(&mut conn)
+            .map_err(|e| format!("handoff_queue column: {e}"))?;
+    }
     Ok(())
 }
 
@@ -104,8 +119,13 @@ pub fn insert_queue_entry(entry: NewQueueEntry<'_>) -> Result<UuidValue, String>
     let body = serde_json::to_string(metadata).map_err(|e| format!("Serialize: {e}"))?;
     diesel::sql_query(
         "INSERT INTO handoff_queue
-            (id, bot_id, session_id, user_id, topic, reason, priority, status, metadata)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, 'queued', $8::jsonb)",
+            (id, bot_id, session_id, user_id, topic, reason, priority, status, metadata,
+             branch_id, channel, user_name, waiting_since)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'queued', $8::jsonb,
+             COALESCE((SELECT branch_id FROM bots WHERE id = $2), '00000000-0000-0000-0000-000000000000'),
+             COALESCE(NULLIF($9::jsonb->>'channel', ''), 'chat'),
+             COALESCE(NULLIF($9::jsonb->>'user_name', ''), ''),
+             NOW())",
     )
     .bind::<Uuid, _>(id)
     .bind::<Uuid, _>(bot_id)
@@ -114,7 +134,8 @@ pub fn insert_queue_entry(entry: NewQueueEntry<'_>) -> Result<UuidValue, String>
     .bind::<Text, _>(topic)
     .bind::<Nullable<Text>, _>(reason)
     .bind::<Text, _>(priority)
-    .bind::<Text, _>(body)
+    .bind::<Text, _>(body.as_str())
+    .bind::<Text, _>(body.as_str())
     .execute(&mut conn)
     .map_err(|e| format!("insert queue: {e}"))?;
     Ok(id)

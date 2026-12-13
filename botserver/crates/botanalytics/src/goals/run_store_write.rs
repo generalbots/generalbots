@@ -43,13 +43,19 @@ pub(super) fn write_check_in(
     key_result: Uuid,
     value: f64,
     source: &str,
+    slot: i64,
 ) -> Result<(), diesel::result::Error> {
     let (org, branch, bot) = scope;
     let previous = key_result_current_value(conn, key_result)?;
+    // The `goal-run:<run>:<slot>` marker is what makes one ledger slot one
+    // check-in, in the history and in the review dedupe (#3375).
+    let marker = format!("goal-run:{}:{}", run.id, slot);
     let note = match source {
-        super::run_policy::CHECKIN_SOURCE_DEMO => "goal run demo checkpoint".to_string(),
+        super::run_policy::CHECKIN_SOURCE_DEMO => {
+            format!("{marker} demo checkpoint")
+        }
         _ => format!(
-            "goal run auto check-in ({})",
+            "{marker} auto check-in ({})",
             run.program_ref
                 .as_ref()
                 .map(|program| program.name.clone())

@@ -247,10 +247,12 @@ pub(super) async fn execute(
             .and_then(Value::as_u64)
             .unwrap_or(DEFAULT_INTERVAL_SECS),
     );
+    // #3375 — auto-updates are opt-in: a draft without an explicit policy
+    // waits for the owner's review after each measured outcome.
     let auto_check_in = obj
         .get("auto_check_in")
         .and_then(Value::as_bool)
-        .unwrap_or(true);
+        .unwrap_or(false);
     let payload = marker_payload(&draft, objective_id, interval_seconds, auto_check_in);
     let goal = match draft.key_result() {
         Some(key_result) => format!("{} › {key_result}", draft.objective()),

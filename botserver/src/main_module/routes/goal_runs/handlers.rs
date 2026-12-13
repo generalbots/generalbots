@@ -146,7 +146,8 @@ pub(super) async fn create(
                    step_value::double precision AS step_value, \
                    last_value::double precision AS last_value, \
                    NULL::double precision AS target_value, \
-                   reason, last_output, last_slot, last_run_at, \
+                   reason, last_output, last_slot, last_run_at, next_checkpoint_at, \
+                   NULL::text AS owner_name, \
                    schedule_mode, cron, cron_tz, failure_count, max_failures",
     )
     .bind::<diesel::sql_types::Uuid, _>(body.objective_id)

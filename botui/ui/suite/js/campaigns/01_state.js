@@ -33,6 +33,7 @@ window.CampStudio.state = {
   channel: "email",
   device: "desktop",
   editingId: null,
+  templateId: null,
   content: "",
   campaigns: [],
   igCampaigns: [],

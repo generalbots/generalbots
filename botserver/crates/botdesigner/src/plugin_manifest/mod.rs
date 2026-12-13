@@ -1,4 +1,7 @@
 pub mod handlers;
+mod audit;
+mod page;
+mod render;
 
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -107,6 +110,28 @@ impl PluginManifest {
 }
 
 pub const DEFAULT_PLUGINS_PREFIX: &str = "plugins";
+
+/// True when the server can sign manifests. The manager uses this to explain
+/// why upload and toggle are refused instead of failing opaquely (#3383).
+pub fn signing_configured() -> bool {
+    std::env::var("GB_PLUGIN_SIGNING_KEY")
+        .map(|value| !value.trim().is_empty())
+        .unwrap_or(false)
+}
+
+/// Signs a manifest in place with the server key. The signature covers every
+/// field except `signature` itself — including `enabled` and `base_url` — so
+/// any later edit must be re-signed through this function (#2833, #3383).
+pub fn sign_manifest(manifest: &mut PluginManifest, key_hex: &str) -> Result<(), String> {
+    if key_hex.trim().is_empty() {
+        return Err("plugin signing key is not configured".to_string());
+    }
+    manifest.signature = None;
+    let canonical = manifest.canonical_json_without_signature()?;
+    let signature = botcorepkg::plugin::sign_manifest_json_with_hex_key(&canonical, key_hex)?;
+    manifest.signature = Some(signature);
+    Ok(())
+}
 
 /// Loads signed manifests using the server-side signing key from
 /// `GB_PLUGIN_SIGNING_KEY`. An unset key rejects every manifest (fail closed).
@@ -326,5 +351,36 @@ mod tests {
         assert!(load_manifests_from_drive_with_key("bot", &loader, KEY_HEX)
             .unwrap()
             .is_empty(), "auth without auth_vault_path must be rejected");
+    }
+
+    #[test]
+    fn toggling_re_signs_so_the_manifest_still_loads() {
+        // Regression for #3383: `enabled` is covered by the signature. Writing
+        // the flipped flag without re-signing made the next load reject the
+        // plugin entirely, so a "disable" silently uninstalled it.
+        let mut manifest = manifest(None, AuthType::None);
+        sign_manifest(&mut manifest, KEY_HEX).expect("sign manifest");
+
+        let mut disabled = manifest.clone();
+        disabled.enabled = false;
+        sign_manifest(&mut disabled, KEY_HEX).expect("re-sign disabled");
+
+        let mut enabled = disabled.clone();
+        enabled.enabled = true;
+        sign_manifest(&mut enabled, KEY_HEX).expect("re-sign enabled");
+
+        let json = serde_json::to_string(&enabled).expect("serialize");
+        let loaded = load_manifests_from_drive_with_key("bot", &loader_for(json), KEY_HEX)
+            .expect("load toggled manifest");
+        assert_eq!(loaded.len(), 1, "re-signed toggle must stay loadable");
+        assert!(loaded[0].manifest.enabled, "toggle state must persist");
+    }
+
+    #[test]
+    fn sign_manifest_refuses_an_unset_key() {
+        let mut manifest = manifest(None, AuthType::None);
+        assert!(sign_manifest(&mut manifest, "").is_err());
+        assert!(sign_manifest(&mut manifest, "   ").is_err());
+        assert!(manifest.signature.is_none());
     }
 }

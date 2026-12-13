@@ -181,6 +181,7 @@ mod tests {
 
 mod activity;
 mod activity_read;
+mod autotask_outcome;
 mod ai_suggest;
 mod alerts;
 mod alerts_apply;
@@ -255,6 +256,7 @@ mod run_ledger_store;
 mod run_policy;
 mod run_state;
 mod run_store;
+mod review;
 mod run_store_write;
 mod scoring;
 mod templates;
@@ -277,6 +279,7 @@ pub(crate) use alignment_edge::{
     ensure_child_alignment, ensure_children_alignment, ensure_parent_assignment,
 };
 pub use archive::*;
+pub use autotask_outcome::{apply_autotask_outcome, get_autotask_outcome, reverse_autotask_outcome};
 pub use check_in::*;
 pub use check_in_form::*;
 pub use comments::*;
@@ -310,6 +313,7 @@ pub use period_handlers::{
 pub use period_roll_run::roll_period;
 // #3252 — the Goals route table (moved out of the AI suggestion handler).
 pub use routes::configure_goals_routes;
+pub use review::{get_weekly_review, ReviewQuery};
 pub use run_ledger::*;
 pub use run_ledger_store::*;
 pub use run_policy::*;

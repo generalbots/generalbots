@@ -11,12 +11,12 @@ name=General Bots
 
 # Always visible: the desktop essentials. Core surfaces (about, admin,
 # settings, auth) are always available without being listed here.
-apps=chat,drive,browser,clock-widget,jukebox,player,calculator,notes,notepad,photos,timer,weather,integrations,docs,sheet,slides,paper,xrm,billing,products,tasks,calendar,mail,preview,translation
+apps=chat,drive,browser,jukebox,player,calculator,notes,notepad,photos,timer,weather,integrations,docs,sheet,slides,paper,xrm,billing,products,tasks,calendar,mail,translation,clock
 
 # Preview applications: revealed only while Preview mode is on. Every registry
 # app not in `apps=` is preview-only, so this list documents the 7.0 split;
 # `hidden_apps` wins over both lists.
-preview_apps=analytics,approvals,attendant,automations,banking,campaigns,canvas,compliance,concierge,designer,events,fraud,goals,handoff,hr,kyc,learn,lists,meet,memory,minutes,monitoring,o365,people,plan,plugins,pos,project,recycle,retail,social,store,tax,templates,tickets,timeclock,vibe,video,vision,workspace,clock,database,desktop,editor,terminal,migration,vault
+preview_apps=analytics,approvals,attendant,automations,banking,campaigns,canvas,designer,events,fraud,goals,handoff,hr,kyc,learn,lists,meet,memory,minutes,monitoring,o365,people,plan,plugins,pos,project,recycle,retail,social,store,tax,templates,tickets,timeclock,vibe,video,vision,workspace,database,desktop,editor,terminal,migration,vault
 
 # Hidden: compiled and routed, but never advertised and refused by the suite
 # shell. Research stays out of the desktop product (#1626); `sources` is the

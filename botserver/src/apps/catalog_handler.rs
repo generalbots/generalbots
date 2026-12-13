@@ -86,8 +86,14 @@ pub async fn catalog_handler(headers: axum::http::HeaderMap) -> Json<serde_json:
             let available = registry::is_available(a.requires, provisioned.as_ref());
             let is_hidden = hidden.contains(id) || !available;
             let always = a.is_always_visible();
+            // #3377/#3378/#3436 — internal and admin entries stay enabled (a
+            // deep link must open them) but are never pinned by a launcher;
+            // the admin gate itself is enforced client-side per account.
+            let is_internal_or_admin = a.is_internal()
+                || a.launcher_visibility == registry::LauncherVisibility::Admin;
             let is_enabled = !is_hidden && (core || always || enabled.contains(id));
-            let is_preview = !core && !is_hidden && !is_enabled;
+            let is_preview =
+                !core && !is_hidden && !is_enabled && !is_internal_or_admin;
             // Merge curated commands with the harvested on-the-fly surface.
             let app_derived: Vec<serde_json::Value> = derived
                 .iter()
@@ -131,7 +137,8 @@ pub async fn catalog_handler(headers: axum::http::HeaderMap) -> Json<serde_json:
                 // sidebar rail hide `launcher_default: false` entries.
                 // Preview-only apps keep the registry default (hidden) until
                 // Preview mode turns them on.
-                "launcher_default": core || always || enabled.contains(id) || a.launcher_default,
+                "launcher_default": !is_internal_or_admin
+                    && (core || always || enabled.contains(id) || a.launcher_default),
                 "enabled": is_enabled,
                 "preview": is_preview,
                 "hidden": is_hidden,

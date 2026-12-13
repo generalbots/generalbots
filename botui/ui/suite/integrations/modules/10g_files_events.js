@@ -278,9 +278,13 @@
             return;
         }
         if (target.matches("[data-files-list-select]")) {
-            var listFiles = namespace.filesState(root);
-            if (listFiles) {
-                listFiles.sharepointListId = target.value;
+            namespace.filesSelectSharepointList(root, target.value);
+            return;
+        }
+        if (target.matches("[data-files-conflict]")) {
+            var policyFiles = namespace.filesState(root);
+            if (policyFiles) {
+                policyFiles.conflict = target.value;
                 namespace.filesRenderTransfer(root);
             }
             return;

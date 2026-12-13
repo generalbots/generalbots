@@ -262,7 +262,17 @@
                                 <span data-i18n="integrations-files-sharepoint-list">SharePoint list</span>
                                 <select data-files-list-select></select>
                             </label>
+                            <label class="integrations-files-field">
+                                <span data-i18n="integrations-jobs-conflict-policy">When the target already exists</span>
+                                <select data-files-conflict>
+                                    <option value="skip" data-i18n="integrations-jobs-policy-skip">Skip it</option>
+                                    <option value="overwrite" data-i18n="integrations-jobs-policy-overwrite">Overwrite it</option>
+                                    <option value="keep_both" data-i18n="integrations-jobs-policy-keep-both">Keep both</option>
+                                </select>
+                            </label>
                         </div>
+                        <p class="integrations-files-sharepoint-provenance" data-files-sharepoint-provenance
+                            role="status" aria-live="polite"></p>
                         <p class="integrations-files-sharepoint-note" data-files-sharepoint-note role="status" aria-live="polite"></p>
                     </div>
                     <div class="integrations-files-transfer-actions">
@@ -450,15 +460,16 @@
 <script src="/suite/integrations/modules/09_lifecycle.js"></script>
 <script src="/suite/integrations/modules/09_connected_controls.js"></script>
 <script src="/suite/integrations/modules/09_sources_trust.js"></script>
-<script src="/suite/integrations/modules/10_files_state.js?v=2"></script>
+<script src="/suite/integrations/modules/10_files_state.js?v=3"></script>
 <script src="/suite/integrations/modules/10b_files_tree.js?v=2"></script>
 <script src="/suite/integrations/modules/10c_files_list.js?v=2"></script>
 <script src="/suite/integrations/modules/10d_files_preview.js?v=1"></script>
 <script src="/suite/integrations/modules/10e_files_destination.js?v=1"></script>
-<script src="/suite/integrations/modules/10f_files_transfer.js?v=3"></script>
-<script src="/suite/integrations/modules/10g_files_events.js?v=2"></script>
-<script src="/suite/integrations/modules/10h_files_sharepoint.js?v=1"></script>
-<script src="/suite/integrations/modules/10i_files_jobs.js?v=1"></script>
+<script src="/suite/integrations/modules/10f_files_transfer.js?v=4"></script>
+<script src="/suite/integrations/modules/10g_files_events.js?v=3"></script>
+<script src="/suite/integrations/modules/10h_files_sharepoint.js?v=2"></script>
+<script src="/suite/integrations/modules/10i_files_jobs.js?v=2"></script>
+<script src="/suite/integrations/modules/10j_files_sharepoint_import.js?v=1"></script>
 <script src="/suite/integrations/modules/11_jobs_state.js?v=2"></script>
 <script src="/suite/integrations/modules/11b_jobs_list.js?v=2"></script>
 <script src="/suite/integrations/modules/11c_jobs_detail.js?v=2"></script>

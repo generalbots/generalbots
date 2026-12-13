@@ -19,10 +19,14 @@ use uuid::Uuid;
 #[path = "plugin_signature.rs"]
 mod plugin_signature;
 
+#[path = "plugin_usage.rs"]
+mod plugin_usage;
+
 pub use plugin_signature::{
     decode_signing_key, is_path_within, sign_manifest_json, sign_manifest_json_with_hex_key,
     verify_manifest_signature, verify_manifest_signature_with_hex_key,
 };
+pub use plugin_usage::{PluginCallStats, PluginUsage};
 
 /// Permission a manifest must grant before `PLUGIN_CALL` will execute it.
 pub const PLUGIN_CALL_PERMISSION: &str = "plugin:call";
@@ -284,6 +288,8 @@ impl std::error::Error for PluginError {}
 pub struct PluginRegistry {
     plugins: RwLock<HashMap<String, PluginManifest>>,
     policy: PluginSecurityPolicy,
+    /// #3383 — who called what, so the manager can prove runtime usage.
+    pub(crate) usage: PluginUsage,
 }
 
 impl PluginRegistry {
@@ -295,6 +301,7 @@ impl PluginRegistry {
         Self {
             plugins: RwLock::new(HashMap::new()),
             policy,
+            usage: PluginUsage::new(),
         }
     }
 

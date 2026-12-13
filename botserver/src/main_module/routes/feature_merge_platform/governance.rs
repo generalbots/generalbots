@@ -42,11 +42,16 @@ pub(super) async fn merge_governance(app_state: &Arc<AppState>, sub_router: &mut
 
         impl crate::monitoring::MonitoringState for MonitoringAppState {
             fn active_session_count(&self) -> usize {
+                self.active_session_sample().unwrap_or(0)
+            }
+
+            fn active_session_sample(&self) -> Result<usize, String> {
                 use diesel::prelude::*;
-                let mut conn = match self.app_state.conn.get() {
-                    Ok(c) => c,
-                    Err(_) => return 0,
-                };
+                let mut conn = self
+                    .app_state
+                    .conn
+                    .get()
+                    .map_err(|error| format!("session count connection failed: {error}"))?;
 
                 #[derive(diesel::QueryableByName)]
                 struct CountResult {
@@ -58,8 +63,8 @@ pub(super) async fn merge_governance(app_state: &Arc<AppState>, sub_router: &mut
                     "SELECT COUNT(*) as count FROM user_sessions WHERE expires_at IS NULL OR expires_at > NOW()",
                 )
                 .get_result::<CountResult>(&mut conn)
-                .map(|r| r.count.max(0) as usize)
-                .unwrap_or(0)
+                .map(|result| result.count.max(0) as usize)
+                .map_err(|error| format!("session count query failed: {error}"))
             }
 
             fn is_db_healthy(&self) -> bool {

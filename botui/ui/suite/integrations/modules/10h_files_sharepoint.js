@@ -1,23 +1,108 @@
 "use strict";
 
-/* Files tab — SharePoint list import (#3361).
+/* Files tab — SharePoint list import (#3445).
    The Files tab browses document libraries, while the transfer route imports a
    SharePoint *list* as a CSV (`routes_sharepoint_transfers.rs`). The operator
    picks the site and the list here; the body then carries the ids the route
    validates, the job is polled like every other transfer and the destination is
-   reopened in Drive once the CSV lands. */
+   reopened in Drive once the CSV lands.
+
+   The id and destination-key checks below mirror `sharepoint::graph::safe_id`
+   and `transfer_rules::safe_destination_key` so an invalid selection is
+   explained before the request leaves the browser. The shared fixture
+   `suite/tests/webtest-integrations-sharepoint-transfer/contract.json` is
+   asserted by both this UI and the botdrive test, so the two cannot drift. */
 
 (function (namespace) {
+    var MAX_ID_CHARS = 400;
+    var MAX_SEGMENT_CHARS = 200;
+    var MAX_KEY_SEGMENTS = 40;
+    var CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
+    var RESERVED = /[?#&"']/;
+    var ID_CHARS = /^[A-Za-z0-9!\-_.=+:,%@~]+$/;
+
     function t(key, fallback, params) {
         return namespace.filesT(key, fallback, params);
     }
 
-    function slug(value) {
-        return String(value || "").trim().toLowerCase()
-            .replace(/[^a-z0-9._-]+/g, "-")
-            .replace(/^-+|-+$/g, "")
-            .slice(0, 60);
+    /* `sharepoint::graph::safe_id` — a selector, never a path. */
+    namespace.filesSharepointSafeId = function (value) {
+        var id = String(value || "").trim();
+        if (!id || Array.from(id).length > MAX_ID_CHARS) {
+            return "";
+        }
+        if (id.indexOf("/") !== -1 || id.indexOf("\\") !== -1 || id.indexOf("..") !== -1) {
+            return "";
+        }
+        if (CONTROL.test(id) || /\s/.test(id) || RESERVED.test(id)) {
+            return "";
+        }
+        return ID_CHARS.test(id) ? id : "";
+    };
+
+    /* `transfer_rules::safe_destination_key` — one GB key or its typed reason. */
+    namespace.filesSharepointSafeKey = function (prefix, relative) {
+        var left = String(prefix || "");
+        var right = String(relative || "");
+        if (left.charAt(0) === "/" || right.charAt(0) === "/") {
+            return { error: "absolute_path" };
+        }
+        if (left.indexOf("\\") !== -1 || right.indexOf("\\") !== -1) {
+            return { error: "backslash_path" };
+        }
+        var parts = left.split("/").concat(right.split("/")).filter(function (part) {
+            return part !== "";
+        });
+        var segments = [];
+        for (var index = 0; index < parts.length; index += 1) {
+            var segment = parts[index].trim();
+            if (!segment) {
+                return { error: "empty_path" };
+            }
+            if (CONTROL.test(segment)) {
+                return { error: "control_character" };
+            }
+            if (segment === "." || segment === "..") {
+                return { error: "parent_segment" };
+            }
+            if (Array.from(segment).length > MAX_SEGMENT_CHARS) {
+                return { error: "segment_too_long" };
+            }
+            segments.push(segment);
+        }
+        if (!segments.length) {
+            return { error: "empty_path" };
+        }
+        if (segments.length > MAX_KEY_SEGMENTS) {
+            return { error: "too_deep" };
+        }
+        return { key: segments.join("/") };
+    };
+
+    /* A list name becomes one CSV file name; separators and controls never
+       reach the key, and a nameless list still gets a deterministic name. */
+    function fileName(value) {
+        var name = String(value || "").trim()
+            .replace(/[\u0000-\u001f\u007f-\u009f]+/g, " ")
+            .replace(/[/\\]+/g, "-")
+            .replace(/\s+/g, "-")
+            .replace(/^[.\-\s]+|[.\-\s]+$/g, "");
+        if (!name) {
+            return "sharepoint-list.csv";
+        }
+        if (!/\.csv$/i.test(name)) {
+            name += ".csv";
+        }
+        var chars = Array.from(name);
+        if (chars.length > MAX_SEGMENT_CHARS) {
+            var suffix = ".csv";
+            name = chars.slice(0, MAX_SEGMENT_CHARS - suffix.length).join("")
+                .replace(/[.\-\s]+$/, "") + suffix;
+        }
+        return name;
     }
+
+    namespace.filesSharepointFileName = fileName;
 
     function fill(select, items, selected, placeholder) {
         if (!select) {
@@ -39,23 +124,43 @@
         select.value = selected || (items.length ? items[0].id : "");
     }
 
+    /* The re-import conflict policy the route parses. */
+    namespace.filesConflict = function (files) {
+        var value = files && files.conflict;
+        return value === "overwrite" || value === "keep_both" ? value : "skip";
+    };
+
     /* The selected site and list, resolved against what the tree loaded. */
     namespace.filesSharepointTarget = function (root) {
         var files = namespace.filesState(root);
         if (!files || files.provider !== "sharepoint") {
             return null;
         }
+        var sites = Array.isArray(files.sites) ? files.sites : [];
+        var site = sites.filter(function (entry) {
+            return entry.id === files.sharepointSiteId;
+        })[0] || null;
         var list = files.sharepointLists.filter(function (entry) {
             return entry.id === files.sharepointListId;
         })[0] || null;
         return {
             siteId: files.sharepointSiteId,
+            siteName: site ? site.name : "",
             listId: files.sharepointListId,
             listName: list ? list.name : "",
             status: files.sharepointStatus,
-            error: files.sharepointError
+            error: files.sharepointError,
+            columnsStatus: files.sharepointColumnsStatus,
+            columnsError: files.sharepointColumnsError,
+            columns: files.sharepointColumns
         };
     };
+
+    function resetColumns(files) {
+        files.sharepointColumns = [];
+        files.sharepointColumnsStatus = "idle";
+        files.sharepointColumnsError = "";
+    }
 
     /* Sites come from `filesLoadTree`; lists need one request per site. */
     namespace.filesLoadLists = async function (root, siteId) {
@@ -76,6 +181,7 @@
             files.sharepointStatus = "empty";
             files.sharepointLists = [];
             files.sharepointListId = "";
+            resetColumns(files);
             namespace.filesRenderTransfer(root);
             return;
         }
@@ -87,6 +193,9 @@
                 namespace.filesUrls.sharepointLists,
                 { site_id: site, page_size: 200 }
             ));
+            if (files.sharepointSiteId !== site) {
+                return;
+            }
             files.sharepointLists = (Array.isArray(payload.lists) ? payload.lists : [])
                 .filter(function (list) {
                     return list && list.is_library !== true;
@@ -106,12 +215,74 @@
             });
             if (!known) {
                 files.sharepointListId = files.sharepointLists.length ? files.sharepointLists[0].id : "";
+                resetColumns(files);
             }
         } catch (error) {
+            if (files.sharepointSiteId !== site) {
+                return;
+            }
             files.sharepointLists = [];
             files.sharepointListId = "";
             files.sharepointStatus = "error";
             files.sharepointError = namespace.filesErrorMessage(error);
+            resetColumns(files);
+            if (error && (error.code === "reconnect_required" || error.code === "not_connected")) {
+                files.errorCode = error.code;
+            }
+        }
+        namespace.filesRenderTransfer(root);
+        if (files.sharepointStatus === "ready" && files.sharepointListId) {
+            await namespace.filesLoadSharepointColumns(root);
+        }
+    };
+
+    /* Provenance before the import: which columns the CSV will carry. */
+    namespace.filesLoadSharepointColumns = async function (root) {
+        var files = namespace.filesState(root);
+        if (!files) {
+            return;
+        }
+        var site = files.sharepointSiteId;
+        var list = files.sharepointListId;
+        if (!site || !list) {
+            resetColumns(files);
+            namespace.filesRenderTransfer(root);
+            return;
+        }
+        files.sharepointColumnsStatus = "loading";
+        files.sharepointColumnsError = "";
+        files.sharepointColumns = [];
+        namespace.filesRenderTransfer(root);
+        try {
+            var payload = await namespace.filesFetch(namespace.filesQuery(
+                namespace.filesUrls.sharepointColumns,
+                { site_id: site, list_id: list }
+            ));
+            if (files.sharepointSiteId !== site || files.sharepointListId !== list) {
+                return;
+            }
+            files.sharepointColumns = (Array.isArray(payload.columns) ? payload.columns : [])
+                .filter(function (column) {
+                    return column && column.hidden !== true;
+                })
+                .map(function (column) {
+                    var internal = namespace.text(column.internal_name, "");
+                    return {
+                        internal: internal,
+                        display: namespace.text(column.display_name, internal)
+                    };
+                })
+                .filter(function (column) {
+                    return !!column.internal;
+                });
+            files.sharepointColumnsStatus = files.sharepointColumns.length ? "ready" : "empty";
+        } catch (error) {
+            if (files.sharepointSiteId !== site || files.sharepointListId !== list) {
+                return;
+            }
+            resetColumns(files);
+            files.sharepointColumnsStatus = "error";
+            files.sharepointColumnsError = namespace.filesErrorMessage(error);
             if (error && (error.code === "reconnect_required" || error.code === "not_connected")) {
                 files.errorCode = error.code;
             }
@@ -130,134 +301,15 @@
         namespace.filesLoadLists(root, site);
     };
 
-    /* Why the SharePoint import is not ready yet, or the ids to send. */
-    namespace.filesSharepointCapability = function (root) {
+    namespace.filesSelectSharepointList = function (root, listId) {
         var files = namespace.filesState(root);
-        if (!files || files.provider !== "sharepoint") {
-            return null;
-        }
-        var target = namespace.filesSharepointTarget(root);
-        if (files.sharepointStatus === "loading") {
-            return {
-                enabled: false,
-                reason: t("integrations-files-sharepoint-loading", "Loading the SharePoint lists…")
-            };
-        }
-        if (files.sharepointStatus === "error") {
-            return {
-                enabled: false,
-                reason: files.sharepointError ||
-                    t("integrations-files-error-provider", "The provider could not complete the request.")
-            };
-        }
-        if (!target.siteId) {
-            return {
-                enabled: false,
-                reason: t("integrations-files-sharepoint-site-required", "Choose a SharePoint site first.")
-            };
-        }
-        if (!target.listId) {
-            return {
-                enabled: false,
-                reason: t("integrations-files-sharepoint-list-required", "Choose a SharePoint list to import.")
-            };
-        }
-        if (!namespace.filesDestinationTarget(root)) {
-            return {
-                enabled: false,
-                reason: t("integrations-files-no-destination", "Choose a destination folder first.")
-            };
-        }
-        return { enabled: true, reason: "", target: target };
-    };
-
-    /* The exact body `routes_sharepoint_transfers.rs` validates. */
-    namespace.filesSharepointJob = function (root) {
-        var target = namespace.filesSharepointTarget(root);
-        var destination = namespace.filesDestinationTarget(root);
-        if (!target || !target.siteId || !target.listId || !destination) {
-            return null;
-        }
-        var name = slug(target.listName) || "sharepoint-list";
-        if (!/\.csv$/i.test(name)) {
-            name += ".csv";
-        }
-        var prefix = namespace.text(destination.prefix, "").replace(/\/+$/, "");
-        return {
-            name: target.listName || name,
-            body: {
-                site_id: target.siteId,
-                list_id: target.listId,
-                destination_bucket: destination.bucket,
-                destination_key: prefix ? prefix + "/" + name : name,
-                conflict: "skip"
-            }
-        };
-    };
-
-    /* Typed failure plus the per-field codes a mapping refusal carries. */
-    namespace.filesSharepointFailure = function (error) {
-        var message = namespace.filesErrorMessage(error);
-        var details = error && error.body && Array.isArray(error.body.errors)
-            ? error.body.errors
-            : [];
-        var fields = details.map(function (entry) {
-            return namespace.text(entry && entry.field, "");
-        }).filter(function (field) {
-            return !!field;
-        });
-        if (!fields.length) {
-            return message;
-        }
-        return message + " · " + fields.slice(0, 5).join(", ");
-    };
-
-    namespace.filesRenderSharepoint = function (root) {
-        var files = namespace.filesState(root);
-        var fieldset = root.querySelector("[data-files-sharepoint-fields]");
-        if (!files || !fieldset) {
+        var list = namespace.text(listId, "");
+        if (!files || files.provider !== "sharepoint" || list === files.sharepointListId) {
             return;
         }
-        var isSharepoint = files.provider === "sharepoint";
-        fieldset.hidden = !isSharepoint;
-        if (!isSharepoint) {
-            return;
-        }
-        var sites = Array.isArray(files.sites) ? files.sites : [];
-        if (!files.sharepointSiteId && sites.length) {
-            files.sharepointSiteId = (files.node && files.node.siteId) ||
-                files.activeSiteId || sites[0].id;
-        }
-        var siteSelect = root.querySelector("[data-files-site-select]");
-        var listSelect = root.querySelector("[data-files-list-select]");
-        var note = root.querySelector("[data-files-sharepoint-note]");
-        fill(siteSelect, sites, files.sharepointSiteId,
-            t("integrations-files-sites", "Sites"));
-        if (siteSelect) {
-            siteSelect.disabled = !sites.length;
-        }
-        fill(listSelect, files.sharepointLists, files.sharepointListId,
-            t("integrations-files-sharepoint-empty", "This site has no list the grant can read."));
-        if (listSelect) {
-            listSelect.disabled = files.sharepointStatus === "loading" || !files.sharepointLists.length;
-        }
-        if (note) {
-            var message = files.sharepointError;
-            if (!message && files.sharepointStatus === "loading") {
-                message = t("integrations-files-sharepoint-loading", "Loading the SharePoint lists…");
-            }
-            if (!message && files.sharepointStatus === "empty") {
-                message = t("integrations-files-sharepoint-empty", "This site has no list the grant can read.");
-            }
-            if (!message) {
-                message = t(
-                    "integrations-files-sharepoint-note",
-                    "A SharePoint list becomes a CSV in the destination folder; library documents stay in SharePoint."
-                );
-            }
-            note.className = "integrations-files-sharepoint-note" +
-                (files.sharepointError ? " is-error" : "");
-            note.textContent = message;
-        }
+        files.sharepointListId = list;
+        resetColumns(files);
+        namespace.filesRenderTransfer(root);
+        namespace.filesLoadSharepointColumns(root);
     };
 })(window.GBIntegrationsCatalog = window.GBIntegrationsCatalog || {});

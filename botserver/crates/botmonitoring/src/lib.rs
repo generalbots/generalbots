@@ -10,6 +10,7 @@ pub mod metrics_panel;
 mod policy;
 pub mod real_time;
 pub mod resources_panel;
+pub mod live_snapshot;
 pub mod tracing;
 
 #[cfg(test)]
@@ -32,6 +33,11 @@ pub struct DependencyStatus {
 
 pub trait MonitoringState: Send + Sync + 'static {
     fn active_session_count(&self) -> usize;
+    /// #3385 — the dashboard must not report a failed session query as zero.
+    /// Implementations that cannot distinguish keep the legacy behaviour.
+    fn active_session_sample(&self) -> Result<usize, String> {
+        Ok(self.active_session_count())
+    }
     fn is_db_healthy(&self) -> bool;
     fn metrics_collector(&self) -> Arc<MetricsCollector> {
         Arc::new(MetricsCollector::new())
@@ -132,6 +138,10 @@ pub fn configure<S: MonitoringState, U: MonitoringUrls>() -> Router<Arc<S>> {
         .route(U::monitoring_rate_messages(), get(panels::rate_messages::<S>))
         .route(U::monitoring_sessions_panel(), get(panels::sessions_panel::<S>))
         .route(U::monitoring_messages_panel(), get(panels::messages_panel::<S>))
+        .route(
+            "/api/monitoring/live/snapshot",
+            get(live_snapshot::snapshot::<S>),
+        )
         .route("/api/monitoring/health/status", get(health_panel::health_status::<S, U>))
         .route("/api/monitoring/health/overview", get(health_panel::overview::<S, U>))
         .route("/api/monitoring/health/uptime", get(health_panel::uptime::<S, U>))

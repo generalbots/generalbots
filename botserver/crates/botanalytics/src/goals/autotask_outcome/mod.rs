@@ -1,0 +1,180 @@
+//! #3375 — AutoTask outcomes as reviewable key-result check-ins.
+//!
+//! A finished checkpoint is not progress by itself. This module reads what a
+//! bound run actually measured (the ledger row, the source output and the
+//! date), proposes a check-in only when the attempt succeeded with a value, and
+//! persists the proposal only when the owner confirms it. `goal_runs`
+//! `auto_check_in` is the explicit measurement policy: a run without it always
+//! waits for review.
+//!
+//! Idempotency has two halves:
+//!   * the ledger slot is unique, so a replayed checkpoint can never become a
+//!     second proposal;
+//!   * every applied check-in carries `goal-run:<run>:<slot>` in its note and
+//!     the apply transaction holds an advisory lock on that marker, so a
+//!     retried or double-clicked approval answers `already_applied` instead of
+//!     moving the key result twice.
+//!
+//! Corrections and reversals are new rows, never edits: the history keeps the
+//! approval (`review`), the correction (`review_correction`) and the reversal
+//! (`review_reversal`) next to the original auto/manual check-ins.
+//!
+//! Split so no file reaches the 450-line limit: `types` (rows and JSON),
+//! `scope` (reads that validate the tenant/branch), `apply` and `reverse`.
+
+mod apply;
+mod reverse;
+mod scope;
+mod types;
+
+pub use apply::{apply_autotask_outcome, ApplyBody};
+pub use reverse::{reverse_autotask_outcome, ReverseBody};
+
+use super::*;
+use serde_json::{json, Value};
+
+/// Source of an owner-approved AutoTask outcome.
+pub const CHECKIN_SOURCE_REVIEW: &str = "review";
+/// Source of a corrected approval.
+pub const CHECKIN_SOURCE_CORRECTION: &str = "review_correction";
+/// Source of a reversal of an approved outcome.
+pub const CHECKIN_SOURCE_REVERSAL: &str = "review_reversal";
+
+/// Stable marker that makes one ledger slot one applied check-in.
+pub(crate) fn marker(run_id: &str, slot: i64) -> String {
+    format!("goal-run:{run_id}:{slot}")
+}
+
+/// `GET /api/goals/key-results/:id/autotask` — everything the review needs.
+pub async fn get_autotask_outcome(
+    State(state): State<(Arc<DbPool>, GetBotContextFn)>,
+    user: AuthenticatedUser,
+    Path(key_result): Path<Uuid>,
+) -> Result<Json<Value>, GoalsError> {
+    let (pool, get_bot_context) = state;
+    let (org_id, branch_id) = get_bot_context();
+    let viewer_id = user.user_id;
+    let is_admin = user.is_admin();
+
+    let payload = tokio::task::spawn_blocking(move || {
+        let mut conn = pool
+            .get()
+            .map_err(|error| GoalsError::Database(error.to_string()))?;
+        let scope = scope::load_scope(&mut conn, org_id, branch_id, key_result)?
+            .ok_or_else(|| GoalsError::NotFound(key_result.to_string()))?;
+        let run = scope::load_run(&mut conn, key_result)?;
+        let checkpoints = match &run {
+            Some(run) => scope::load_checkpoints(&mut conn, &run.id)?,
+            None => Vec::new(),
+        };
+        let history = scope::load_history(&mut conn, key_result)?;
+        let applied: Vec<String> = history
+            .iter()
+            .filter_map(|row| row.note.clone())
+            .collect();
+        let proposal = checkpoints.iter().find(|checkpoint| {
+            checkpoint.outcome == "succeeded"
+                && checkpoint.finished_at.is_some()
+                && checkpoint.value.is_some()
+                && checkpoint.checkin_source.is_none()
+                && run.as_ref().map_or(false, |run| {
+                    !applied.contains(&marker(&run.id, checkpoint.slot))
+                })
+        });
+        let task = match &run {
+            Some(run) if run.status == "paused" && run.reason.as_deref() == Some("failure_limit") => {
+                match run.last_slot {
+                    Some(slot) => {
+                        let task_id = super::run_failure::escalation_task_id(&run.id, slot);
+                        diesel::sql_query("SELECT id, title, status FROM tasks WHERE id = $1")
+                            .bind::<diesel::sql_types::Uuid, _>(task_id)
+                            .get_result::<types::TaskRow>(&mut conn)
+                            .optional()
+                            .map_err(|error| GoalsError::Database(error.to_string()))?
+                    }
+                    None => None,
+                }
+            }
+            _ => None,
+        };
+        let evidence: Vec<Value> = checkpoints
+            .iter()
+            .map(|checkpoint| {
+                let applied_marker = run
+                    .as_ref()
+                    .map(|run| applied.contains(&marker(&run.id, checkpoint.slot)))
+                    .unwrap_or(false);
+                json!({
+                    "slot": checkpoint.slot,
+                    "started_at": checkpoint.started_at,
+                    "finished_at": checkpoint.finished_at,
+                    "outcome": checkpoint.outcome,
+                    "reason": checkpoint.reason,
+                    "output": checkpoint.output,
+                    "value": checkpoint.value,
+                    "checkin_source": checkpoint.checkin_source,
+                    "applied": applied_marker,
+                })
+            })
+            .collect();
+        let proposal = proposal.map(|checkpoint| {
+            json!({
+                "run_id": run.as_ref().map(|run| run.id.clone()),
+                "slot": checkpoint.slot,
+                "measured_at": checkpoint.finished_at,
+                "value": checkpoint.value,
+                "unit": scope.unit,
+                "output": checkpoint.output,
+                "checkin_source": checkpoint.checkin_source,
+                "previous_value": scope.current_value,
+            })
+        });
+        let history: Vec<Value> = history
+            .iter()
+            .map(|row| {
+                json!({
+                    "id": row.id,
+                    "user_id": row.user_id,
+                    "user_name": row.user_name,
+                    "previous_value": row.previous_value,
+                    "new_value": row.new_value,
+                    "note": row.note,
+                    "source": row.source,
+                    "created_at": row.created_at,
+                })
+            })
+            .collect();
+        Ok::<_, GoalsError>(json!({
+            "key_result": {
+                "id": key_result,
+                "title": scope.key_result_title,
+                "objective_id": scope.objective_id,
+                "objective_title": scope.objective_title,
+                "owner_id": scope.key_result_owner,
+                "owner_name": scope.owner_name,
+                "unit": scope.unit,
+                "baseline": scope.start_value,
+                "current": scope.current_value,
+                "target": scope.target_value,
+                "status": scope.kr_status,
+                "archived": scope.archived_at.is_some(),
+                "department_id": scope.department_id,
+                "team_id": scope.team_id,
+            },
+            "run": run.as_ref().map(types::run_json),
+            "evidence": evidence,
+            "proposal": proposal,
+            "history": history,
+            "task": task.map(|task| json!({
+                "id": task.id,
+                "title": task.title,
+                "status": task.status,
+            })),
+            "can_apply": types::can_apply(&scope, viewer_id, is_admin),
+        }))
+    })
+    .await
+    .map_err(|error| GoalsError::Database(error.to_string()))??;
+
+    Ok(Json(payload))
+}

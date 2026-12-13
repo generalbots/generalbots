@@ -1,95 +1,91 @@
 <!-- =============================================================================
-     PLAYER APP - Media Viewer for Documents, Audio, Video, and Presentations
-     Respects Theme Manager - No hardcoded theme
+     PLAYER APP — media browsing, playback and a persistent queue.
+     Every visible label comes from the i18n catalogs; colours, radii and
+     spacing come from the `--id-*` identity tokens only.
      ============================================================================= -->
 
-<div class="gb-app player-app" data-gb-app="player">
-    <!-- Sidebar - File Browser -->
-    <aside class="player-sidebar">
+<div class="gb-app player-app" id="player-app" data-gb-app="player">
+    <button
+        type="button"
+        class="player-drawer-toggle"
+        id="playerDrawerToggle"
+        aria-controls="playerSidebar"
+        aria-expanded="false"
+        data-i18n-aria-label="player-library"
+        data-i18n-title="player-library"
+    >
+        <span class="player-drawer-icon" aria-hidden="true">▤</span>
+        <span data-i18n="player-library">Library</span>
+    </button>
+
+    <!-- Sidebar — media library -->
+    <aside class="player-sidebar" id="playerSidebar" aria-labelledby="player-library-heading">
         <div class="sidebar-header">
-            <h2 data-i18n="player-title">Player</h2>
+            <h2 id="player-library-heading" data-i18n="player-title">Player</h2>
+            <button
+                type="button"
+                class="btn-icon player-sidebar-close"
+                id="playerSidebarClose"
+                data-i18n-aria-label="action-close"
+                data-i18n-title="action-close"
+                aria-label="Close"
+            >✕</button>
         </div>
 
         <div class="sidebar-search">
+            <label class="sr-only" for="playerSearch" data-i18n="player-search-label">Search media</label>
             <input
                 type="search"
+                id="playerSearch"
+                autocomplete="off"
                 data-i18n-placeholder="player-placeholder-search-files"
-                name="q"
-                oninput="if (window.filterFiles) window.filterFiles('all', this.value)"
             />
+            <button
+                type="button"
+                class="search-clear"
+                id="playerSearchClear"
+                hidden
+                data-i18n-aria-label="player-clear-search"
+                data-i18n-title="player-clear-search"
+                aria-label="Clear search"
+            >✕</button>
+        </div>
+
+        <div class="file-type-filters" role="group" data-i18n-aria-label="player-source-filter">
+            <button type="button" class="filter-btn active" data-type="all" aria-pressed="true" data-i18n="player-filter-all">All</button>
+            <button type="button" class="filter-btn" data-type="audio" aria-pressed="false" data-i18n="player-filter-audio-label">Audio</button>
+            <button type="button" class="filter-btn" data-type="video" aria-pressed="false" data-i18n="player-filter-video-label">Video</button>
+            <button type="button" class="filter-btn" data-type="image" aria-pressed="false" data-i18n="player-filter-image-label">Images</button>
+            <button type="button" class="filter-btn" data-type="document" aria-pressed="false" data-i18n="player-filter-document-label">Documents</button>
         </div>
 
         <nav class="sidebar-nav">
-            <div class="nav-section">
-                <h3 data-i18n="workspace-recent">Recent</h3>
-                <div id="recent-files">
-                    <div class="loading-placeholder" data-i18n="label-loading">Loading...</div>
+            <section class="nav-section" aria-labelledby="player-library-heading">
+                <div class="section-heading">
+                    <h3 data-i18n="player-library">Library</h3>
+                    <span class="section-count" id="library-count" aria-live="polite"></span>
                 </div>
-            </div>
+                <div id="file-list" class="file-list" role="list" aria-busy="true">
+                    <div class="loading-placeholder" role="status" data-i18n="player-loading-library">Loading media…</div>
+                </div>
+            </section>
 
-            <div class="nav-section">
-                <h3 data-i18n="player-files">Files</h3>
-                <div class="file-type-filters">
-                    <button
-                        class="filter-btn active"
-                        data-type="all"
-                        onclick="filterFiles('all')"
-                    >
-                        All
-                    </button>
-                    <button
-                        class="filter-btn"
-                        data-type="video"
-                        onclick="filterFiles('video')"
-                        aria-label="Filter videos"
-                        data-i18n-aria-label="player-filter-video"
-                    >
-                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><line x1="8" y1="4.5" x2="8" y2="19.5"/><line x1="16" y1="4.5" x2="16" y2="19.5"/><line x1="2.5" y1="9.5" x2="21.5" y2="9.5"/><line x1="2.5" y1="14.5" x2="21.5" y2="14.5"/></svg>
-                    </button>
-                    <button
-                        class="filter-btn"
-                        data-type="audio"
-                        onclick="filterFiles('audio')"
-                        aria-label="Filter audio"
-                        data-i18n-aria-label="player-filter-audio"
-                    >
-                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>
-                    </button>
-                    <button
-                        class="filter-btn"
-                        data-type="document"
-                        onclick="filterFiles('document')"
-                        aria-label="Filter documents"
-                        data-i18n-aria-label="player-filter-document"
-                    >
-                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><polyline points="14 3 14 8 19 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="13" y2="17"/></svg>
-                    </button>
-                    <button
-                        class="filter-btn"
-                        data-type="image"
-                        onclick="filterFiles('image')"
-                        aria-label="Filter images"
-                        data-i18n-aria-label="player-filter-image"
-                    >
-                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3.5" width="18" height="17" rx="2.5"/><circle cx="8.5" cy="9" r="1.6"/><polyline points="21 16 16 11 5 20.5"/></svg>
-                    </button>
+            <section class="nav-section" aria-labelledby="player-recent-heading">
+                <div class="section-heading">
+                    <h3 id="player-recent-heading" data-i18n="workspace-recent">Recent</h3>
                 </div>
-                <!-- #1953 — /api/files/list is a JSON endpoint; HTMX injected the
-                     raw JSON here and the player looked empty. The list is loaded
-                     and rendered by modules/01_player_media.js. -->
-                <div id="file-list">
-                    <div class="loading-placeholder">Loading files...</div>
+                <div id="recent-files" class="file-list" role="list">
+                    <div class="loading-placeholder" role="status" data-i18n="label-loading">Loading…</div>
                 </div>
-            </div>
+            </section>
         </nav>
     </aside>
 
-    <!-- Main Content - Player Area -->
+    <!-- Main stage -->
     <main class="player-main">
-        <!-- Player Header -->
         <header class="player-header">
             <div class="file-info">
-                <h1 id="file-name">No file selected</h1>
+                <h1 id="file-name">—</h1>
                 <div class="file-meta">
                     <span id="file-type">--</span>
                     <span id="file-size">--</span>
@@ -97,133 +93,72 @@
                 </div>
             </div>
             <div class="player-actions">
-                <button
-                    class="btn-icon"
-                    id="btn-add-playlist"
-                    title="Add to Playlist"
-                    aria-label="Add to playlist"
-                    data-i18n-title="player-playlist-add"
-                    data-i18n-aria-label="player-playlist-add"
-                    disabled
-                    onclick="addCurrentToPlaylist()"
-                >
-                    <span><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></span>
+                <button type="button" class="btn-icon" id="btn-queue" data-i18n-title="player-queue-toggle" data-i18n-aria-label="player-queue-toggle" aria-label="Toggle queue" aria-controls="playlist-panel" aria-expanded="false">
+                    <span aria-hidden="true">☰</span>
                 </button>
-                <button
-                    class="btn-icon"
-                    id="btn-download"
-                    title="Download"
-                    aria-label="Download"
-                    data-i18n-title="action-download"
-                    data-i18n-aria-label="action-download"
-                    disabled
-                    onclick="downloadFile()"
-                >
-                    <span><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span>
+                <button type="button" class="btn-icon" id="btn-add-playlist" data-i18n-title="player-playlist-add" data-i18n-aria-label="player-playlist-add" aria-label="Add to playlist" disabled>
+                    <span aria-hidden="true">＋</span>
                 </button>
-                <button
-                    class="btn-icon"
-                    id="btn-share"
-                    title="Share"
-                    aria-label="Share"
-                    data-i18n-title="action-share"
-                    data-i18n-aria-label="action-share"
-                    disabled
-                    onclick="shareFile()"
-                >
-                    <span><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1-1"/></svg></span>
+                <button type="button" class="btn-icon" id="btn-download" data-i18n-title="action-download" data-i18n-aria-label="action-download" aria-label="Download" disabled>
+                    <span aria-hidden="true">⤓</span>
                 </button>
-                <button
-                    class="btn-icon"
-                    id="btn-fullscreen"
-                    title="Fullscreen"
-                    aria-label="Fullscreen"
-                    data-i18n-title="player-fullscreen"
-                    data-i18n-aria-label="player-fullscreen"
-                    disabled
-                    onclick="toggleFullscreen()"
-                >
-                    <span><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 9 4 4 9 4"/><polyline points="15 4 20 4 20 9"/><polyline points="20 15 20 20 15 20"/><polyline points="9 20 4 20 4 15"/></svg></span>
+                <button type="button" class="btn-icon" id="btn-share" data-i18n-title="action-share" data-i18n-aria-label="action-share" aria-label="Share" disabled>
+                    <span aria-hidden="true">↗</span>
+                </button>
+                <button type="button" class="btn-icon" id="btn-fullscreen" data-i18n-title="player-fullscreen" data-i18n-aria-label="player-fullscreen" aria-label="Fullscreen" disabled>
+                    <span aria-hidden="true">⛶</span>
                 </button>
             </div>
         </header>
 
-        <!-- Player Container -->
-        <div class="player-container" id="player-container">
-            <!-- Video Player -->
+        <div class="player-container" id="player-container" tabindex="0">
             <div id="video-player" class="media-player hidden">
-                <video id="video-element" controls>
-                    <source src="" type="video/mp4" />
-                    Your browser does not support the video tag.
-                </video>
+                <video id="video-element" controls playsinline preload="metadata"></video>
             </div>
 
-            <!-- Audio Player -->
             <div id="audio-player" class="media-player hidden">
-                <div class="audio-visualizer" id="audio-visualizer">
-                    <div class="album-art"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg></div>
+                <div class="audio-visualizer" aria-hidden="true">
+                    <div class="album-art" id="album-art">♪</div>
                 </div>
-                <audio id="audio-element" controls>
-                    <source src="" type="audio/mpeg" />
-                    Your browser does not support the audio tag.
-                </audio>
+                <audio id="audio-element" controls preload="metadata"></audio>
             </div>
 
-            <!-- Document Viewer -->
             <div id="document-viewer" class="media-player hidden">
-                <iframe id="document-frame" src="" frameborder="0"></iframe>
+                <iframe id="document-frame" src="about:blank" sandbox title="Document preview"></iframe>
             </div>
 
-            <!-- Image Viewer -->
             <div id="image-viewer" class="media-player hidden">
                 <img id="image-element" src="" alt="" />
             </div>
 
-            <!-- Presentation Viewer -->
             <div id="presentation-viewer" class="media-player hidden">
-                <div class="slide-container">
-                    <div id="slide-content"></div>
-                </div>
+                <div class="slide-container"><div id="slide-content"></div></div>
                 <div class="slide-navigation">
-                    <button class="nav-btn" onclick="prevSlide()" aria-label="Previous" data-i18n-aria-label="player-previous"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="11 6 5 12 11 18"/></svg></button>
+                    <button type="button" class="nav-btn" id="slide-prev" data-i18n-aria-label="player-previous" aria-label="Previous">‹</button>
                     <span id="slide-counter">1 / 1</span>
-                    <button class="nav-btn" onclick="nextSlide()" aria-label="Next" data-i18n-aria-label="player-next"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="13 6 19 12 13 18"/></svg></button>
+                    <button type="button" class="nav-btn" id="slide-next" data-i18n-aria-label="player-next" aria-label="Next">›</button>
                 </div>
             </div>
 
-            <!-- Empty State -->
             <div id="empty-state" class="empty-state">
-                <div class="empty-state-icon"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><line x1="8" y1="4.5" x2="8" y2="19.5"/><line x1="16" y1="4.5" x2="16" y2="19.5"/><line x1="2.5" y1="9.5" x2="21.5" y2="9.5"/><line x1="2.5" y1="14.5" x2="21.5" y2="14.5"/></svg></div>
-                <h2>No Media Selected</h2>
-                <p>Select a file from the sidebar to start viewing</p>
+                <div class="empty-state-icon" aria-hidden="true">▶</div>
+                <h2 id="empty-title" data-i18n="player-empty-title">No media selected</h2>
+                <p id="empty-hint" data-i18n="player-empty-hint">Pick a file from the library to start playing.</p>
                 <div class="supported-formats">
-                    <h4>Supported Formats</h4>
+                    <h4 data-i18n="player-supported-formats">Supported formats</h4>
                     <div class="format-grid">
-                        <div class="format-item">
-                            <span class="format-icon"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><line x1="8" y1="4.5" x2="8" y2="19.5"/><line x1="16" y1="4.5" x2="16" y2="19.5"/><line x1="2.5" y1="9.5" x2="21.5" y2="9.5"/><line x1="2.5" y1="14.5" x2="21.5" y2="14.5"/></svg></span>
-                            <span class="format-label">MP4, WebM, OGV</span>
-                        </div>
-                        <div class="format-item">
-                            <span class="format-icon"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg></span>
-                            <span class="format-label">MP3, WAV, OGG</span>
-                        </div>
-                        <div class="format-item">
-                            <span class="format-icon"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><polyline points="14 3 14 8 19 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="13" y2="17"/></svg></span>
-                            <span class="format-label">PDF, TXT, MD</span>
-                        </div>
-                        <div class="format-item">
-                            <span class="format-icon"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3.5" width="18" height="17" rx="2.5"/><circle cx="8.5" cy="9" r="1.6"/><polyline points="21 16 16 11 5 20.5"/></svg></span>
-                            <span class="format-label">PNG, JPG, GIF</span>
-                        </div>
+                        <div class="format-item"><span class="format-label">MP4 · WebM · OGV</span></div>
+                        <div class="format-item"><span class="format-label">MP3 · WAV · OGG · M4A · FLAC</span></div>
+                        <div class="format-item"><span class="format-label">PDF · TXT · MD</span></div>
+                        <div class="format-item"><span class="format-label">PNG · JPG · GIF · WebP</span></div>
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- Playback Controls (for video/audio) -->
         <div class="playback-controls hidden" id="playback-controls">
             <div class="progress-bar">
-                <div class="progress-track">
+                <div class="progress-track" id="progressTrack" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-i18n-aria-label="player-seek">
                     <div class="progress-fill" id="progress-fill"></div>
                     <div class="progress-handle" id="progress-handle"></div>
                 </div>
@@ -233,52 +168,20 @@
                 </div>
             </div>
             <div class="control-buttons">
-                <button
-                    class="control-btn" aria-label="Volume" data-i18n-aria-label="player-volume"
-                    onclick="skipBackward()"
-                    data-i18n-title="player-previous"
-                >
-                    <span>⏪</span>
+                <button type="button" class="control-btn" id="btn-prev" data-i18n-title="player-previous" data-i18n-aria-label="player-previous" aria-label="Previous">⏮</button>
+                <button type="button" class="control-btn play-pause" id="play-pause-btn" data-i18n-title="player-play-pause" data-i18n-aria-label="player-play-pause" aria-label="Play or pause">
+                    <span id="play-icon" aria-hidden="true">▶</span>
                 </button>
-                <button
-                    class="control-btn play-pause"
-                    id="play-pause-btn"
-                    onclick="togglePlayPause()"
-                    data-i18n-title="player-play"
-                >
-                    <span id="play-icon" aria-hidden="true" data-icon="play" data-icon-size="18"></span>
-                </button>
-                <button
-                    class="control-btn"
-                    onclick="skipForward()"
-                    data-i18n-title="player-next"
-                >
-                    <span>⏩</span>
-                </button>
+                <button type="button" class="control-btn" id="btn-next" data-i18n-title="player-next" data-i18n-aria-label="player-next" aria-label="Next">⏭</button>
                 <div class="volume-control">
-                    <button
-                        class="control-btn"
-                        onclick="toggleMute()"
-                        aria-label="Volume"
-                        data-i18n-title="player-volume"
-                        data-i18n-aria-label="player-volume"
-                    >
-                        <span id="volume-icon"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 3 9 3 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg></span>
+                    <button type="button" class="control-btn" id="btn-mute" data-i18n-title="player-volume" data-i18n-aria-label="player-volume" aria-label="Volume">
+                        <span id="volume-icon" aria-hidden="true">🔊</span>
                     </button>
-                    <input
-                        type="range"
-                        id="volume-slider"
-                        min="0"
-                        max="100"
-                        value="100"
-                        onchange="setVolume(this.value)"
-                    />
+                    <input type="range" id="volume-slider" min="0" max="100" value="100" data-i18n-aria-label="player-volume" />
                 </div>
                 <div class="playback-speed">
-                    <select
-                        id="speed-select"
-                        onchange="setPlaybackSpeed(this.value)"
-                    >
+                    <label class="sr-only" for="speed-select" data-i18n="player-speed">Speed</label>
+                    <select id="speed-select">
                         <option value="0.5">0.5x</option>
                         <option value="0.75">0.75x</option>
                         <option value="1" selected>1x</option>
@@ -289,34 +192,43 @@
                 </div>
             </div>
         </div>
+
+        <p class="player-status" id="player-status" role="status" aria-live="polite"></p>
     </main>
 
-    <!-- Playlist Panel -->
-    <aside class="playlist-panel collapsed" id="playlist-panel">
-        <button class="panel-toggle" onclick="togglePlaylistPanel()" aria-label="Toggle playlist panel" data-i18n-aria-label="player-toggle-playlist">
-            <span><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1.5"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="13" y2="16"/></svg></span>
-        </button>
+    <!-- Queue panel -->
+    <aside class="playlist-panel" id="playlist-panel" aria-labelledby="playlist-heading">
+        <div class="panel-header">
+            <h3 id="playlist-heading" data-i18n="player-queue">Queue</h3>
+            <button type="button" class="btn-icon" id="playlist-close" data-i18n-aria-label="action-close" data-i18n-title="action-close" aria-label="Close">✕</button>
+        </div>
         <div class="panel-content">
-            <h3>Playlist</h3>
-            <div id="playlist-items">
-                <p class="empty-message">No playlist created</p>
+            <div id="playlist-picker" class="playlist-picker" aria-live="polite"></div>
+            <div id="queue-banner" class="queue-banner" role="alert" hidden></div>
+            <div id="playlist-items" class="playlist-items" aria-live="polite" aria-label="Queue">
+                <p class="empty-message" data-i18n="player-queue-empty">Nothing queued</p>
             </div>
-            <button class="btn-secondary btn-sm" onclick="createPlaylist()">
-                Create Playlist
-            </button>
+            <div class="queue-actions">
+                <button type="button" class="btn-secondary btn-sm" id="btn-create-playlist" data-i18n="player-playlist-create">Create playlist</button>
+                <button type="button" class="btn-secondary btn-sm" id="btn-add-current" data-i18n="player-playlist-add">Add to playlist</button>
+            </div>
         </div>
     </aside>
+
+    <div class="player-drawer-backdrop" id="playerDrawerBackdrop" hidden></div>
 </div>
 
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/player/player-layout.css" />
-<link rel="stylesheet" href="/suite/player/player-controls.css" />
-<link rel="stylesheet" href="/suite/player/player-responsive.css" />
+<link rel="stylesheet" href="/suite/player/player-layout.css?v=2" />
+<link rel="stylesheet" href="/suite/player/player-controls.css?v=2" />
+<link rel="stylesheet" href="/suite/player/player-responsive.css?v=2" />
 
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="status-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/gb-modal.js?v=3"></script>
 <script src="/suite/js/gb-toasts.js?v=4"></script>
-<script src="/suite/player/modules/01_player_media.js"></script>
-<script src="/suite/player/modules/01b_media_list.js"></script>
-<script src="/suite/player/modules/02_player_playlists.js"></script>
+<script src="/suite/player/modules/01_state.js?v=1"></script>
+<script src="/suite/player/modules/02_library.js?v=1"></script>
+<script src="/suite/player/modules/03_playback.js?v=1"></script>
+<script src="/suite/player/modules/04_queue.js?v=1"></script>
+<script src="/suite/player/modules/99_init.js?v=1"></script>

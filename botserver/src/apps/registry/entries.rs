@@ -3,32 +3,24 @@ use super::*;
 /// Catalog entries 1-34 of the application catalog.
 pub(super) fn entries() -> Vec<AppDefinition> {
     vec![
-        // System widgets ship as kind=Widget so launchers can host them in
-        // widget surfaces instead of the start menu (frontend filters them).
-        widget_app_always(
-            AppSpec {
-                id: "clock-widget",
-                title: "Clock Widget",
-                category: "system",
-                color: "#06b6d4",
-                url: "/suite/widgets/clock.html",
-                description: "Desktop clock widget showing local time and date.",
-                keywords: "clock time widget",
-                icon: "<circle cx=\"12\" cy=\"12\" r=\"10\"/><polyline points=\"12 6 12 12 16 14\"/>",
-            },
-            WidgetSpec { url: None, size_w: 2, size_h: 1, refresh_secs: Some(1) },
-        ),
-        // #2503 / #2501 — Office event stream and approval routing ship as
-        // preview apps: no `.product*` profile lists them in `apps=`, so the
-        // registry must not mark them always-visible.
-        app(AppSpec {
+        // #3424 — Clock and its widget are one surface, id `clock`
+        // (entries_extra.rs). The duplicate `clock-widget` tile and
+        // `/suite/widgets/clock.html` are gone; stored widget layouts migrate
+        // to `clock` in the client (widget-registry.js).
+        // #2503 / #2501 — approval routing ships as a preview app: no
+        // `.product*` profile lists it in `apps=`.
+        // #3436 — the "Events" tile was never a calendar: it is the admin
+        // event-stream console (dead letters, replay, publish). It keeps its
+        // id and route but only an administrator launcher lists it, with a
+        // truthful title.
+        app_admin(AppSpec {
             id: "events",
-            title: "Events",
-            category: "business",
+            title: "Event stream (Admin)",
+            category: "system",
             color: "#0ea5e9",
             url: "/suite/events/events.html",
-            description: "Schedule and review events, appointments and reminders.",
-            keywords: "events schedule appointments calendar",
+            description: "Admin event stream: dead-letter queue, replay results and event publishing.",
+            keywords: "events dead letters replay stream admin",
             icon: "<path d=\"M22 12h-4l-3 9L9 3l-3 9H2\"/>",
         }),
         app(AppSpec {
@@ -253,14 +245,17 @@ pub(super) fn entries() -> Vec<AppDefinition> {
             keywords: "okr goals objectives",
             icon: "<path d=\"M22 12h-4l-3 9L9 3l-3 9H2\"/>",
         }),
-        app(AppSpec {
+        // #3377 — Minutes is embedded in Meet's meeting details. The id and
+        // route stay (the minutes deep link must still open), but it is no
+        // longer a standalone launcher tile; pins migrate to Meet.
+        app_internal(AppSpec {
             id: "minutes",
             title: "Minutes",
             category: "office",
             color: "#8b5cf6",
             url: "/suite/minutes/minutes.html",
-            description: "Meeting minutes with action items and summaries.",
-            keywords: "meeting minutes summary",
+            description: "Meeting minutes, attendees, decisions, actions and signatures, bound to a meeting.",
+            keywords: "meeting minutes summary transcript decisions actions signatures",
             icon: "<path d=\"M12 20h9\"/><path d=\"M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z\"/>",
         }),
         app(AppSpec {
