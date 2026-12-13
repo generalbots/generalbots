@@ -16,10 +16,14 @@ Object.assign(app, {
 
     renderSummary() {
         const txs = this.state.transactions;
-        const total = txs.reduce((s, t) => s + (parseFloat(t.amount) || 0), 0);
+        const amounts = txs.map(t => Number(t.amount));
+        const platformAmounts = txs.map(t => Number(t.platform_amount));
+        const total = txs.length === 0 ? 0 : amounts.every(Number.isFinite)
+            ? amounts.reduce((sum, value) => sum + value, 0) : null;
         const matched = txs.filter(t => t.matched).length;
         const unmatched = txs.length - matched;
-        const platformTotal = txs.reduce((s, t) => s + (parseFloat(t.platform_amount) || 0), 0);
+        const platformTotal = txs.length === 0 ? 0 : platformAmounts.every(Number.isFinite)
+            ? platformAmounts.reduce((sum, value) => sum + value, 0) : null;
         const el = document.getElementById('tx-summary');
         if (!el) return;
         el.innerHTML = `

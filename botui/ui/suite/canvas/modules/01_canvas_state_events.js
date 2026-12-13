@@ -203,6 +203,7 @@
         C.points = [{ x: C.startX, y: C.startY }];
         C.isDrawing = true;
         C.dragMoved = false;
+        C.dragCancelled = false;
         if (C.currentTool === "select") {
             const hit = C.findElementAt(C.startX, C.startY);
             if (hit) {
@@ -229,7 +230,7 @@
         } else if (C.currentTool === "pencil" || C.currentTool === "brush" || C.currentTool === "eraser") {
             C.points.push(p);
             C.redraw();
-        } else if (C.currentTool === "select" && C.dragSnapshot && C.dragSnapshot.length) {
+        } else if (C.currentTool === "select" && C.dragSnapshot && C.dragSnapshot.length && !C.dragCancelled) {
             let dx = p.x - C.startX;
             let dy = p.y - C.startY;
             if (C.snapToGrid) {
@@ -238,7 +239,7 @@
             }
             const snap = C.computeSnap ? C.computeSnap(dx, dy) : { dx: dx, dy: dy };
             C.applySelectionMove(snap.dx, snap.dy);
-            C.dragMoved = C.dragMoved || Math.abs(snap.dx) > 0 || Math.abs(snap.dy) > 0;
+            C.dragMoved = Math.abs(snap.dx) > 0.0001 || Math.abs(snap.dy) > 0.0001;
             C.redraw();
         }
     }

@@ -94,8 +94,8 @@ const Spotlight = (() => {
       results.push({
         kind: "goal",
         id: "goal",
-        title: tr("spotlight-goal", "Run goal: “{goal}”", { goal: q.trim().substring(0, 60) }),
-        subtitle: tr("spotlight-goal-subtitle", "Concierge · plan & execute across apps"),
+        title: tr("spotlight-goal", "Plan goal in Chat: “{goal}”", { goal: q.trim().substring(0, 60) }),
+        subtitle: tr("spotlight-goal-subtitle", "Concierge · plan a goal in Chat"),
         icon: '<path d="M12 2l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4L4.2 7.7l5.4-.8z"/>',
         color: "#84d669",
         goal: q.trim(),

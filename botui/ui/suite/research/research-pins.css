@@ -1,6 +1,5 @@
 /* #3513 — pinned evidence and citation focus states. Tokens only. */
 @import url("/suite/css/entity-chat.css");
-@import url("/suite/js/entity-chat.css");
 .sources-pinned {
     margin: 0 12px 12px;
     padding: 10px 12px;

@@ -43,6 +43,8 @@
             "No Microsoft OAuth client is registered for this deployment. Ask an administrator."],
         not_connected: ["o365-connect-hint",
             "Connect the Microsoft account in Settings to sync this service."],
+        not_connected_sharepoint: ["o365-connect-hint-sharepoint",
+            "Connect SharePoint from Drive › External; the Sites read grant is requested there."],
         reconnect_required: ["o365-reconnect-hint",
             "The Microsoft grant expired or was revoked. Reconnect the account to resume syncing."],
         error: ["o365-sync-error-hint",
@@ -93,6 +95,13 @@
         return t("o365-items-count", "{ $count } items", { count: service.items });
     }
 
+    function hintKey(state, service) {
+        if (state === "not_connected" && service && service.service === "sharepoint") {
+            return "not_connected_sharepoint";
+        }
+        return state;
+    }
+
     function infoFor(state, id) {
         var service = serviceOf(state, id);
         var local = (state && state.status && state.status[id]) || {};
@@ -133,7 +142,7 @@
         markup += '<button type="button" class="o365-btn o365-conn-refresh" data-o365-refresh="'
             + esc(id) + '">' + esc(t("o365-refresh-scope", "Refresh this tab")) + '</button>';
         bar.innerHTML = markup;
-        var hint = HINTS[info.state];
+        var hint = HINTS[hintKey(info.state, service)];
         if (hint) {
             var note = document.createElement("span");
             note.className = "o365-conn-hint";

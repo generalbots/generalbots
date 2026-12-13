@@ -305,13 +305,17 @@ pub fn enforce(source: &str, target: &str, terms: &[GlossaryTerm]) -> (String, E
 /// difference while the target lacks the exact form the glossary requires —
 /// either the term is absent or it is present with the wrong casing. The list is
 /// derived from the two texts, never persisted, so editing a segment or a
-/// glossary immediately changes what the reviewer sees.
+/// glossary immediately changes what the reviewer sees. A segment with no target
+/// yet has nothing to compare, so it reports no difference before its first run.
 #[must_use]
 pub fn differences(
     source: &str,
     target: &str,
     terms: &[GlossaryTerm],
 ) -> Vec<GlossaryDifference> {
+    if target.trim().is_empty() {
+        return Vec::new();
+    }
     let mut out: Vec<GlossaryDifference> = Vec::new();
     for term in terms {
         if !contains_ignore_case(source, &term.source, term.case_sensitive) {

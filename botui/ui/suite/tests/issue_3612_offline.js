@@ -66,6 +66,8 @@ check(events.indexOf("A.review.load(null)") !== -1,
   "switching cases clears the visible private material");
 check(events.indexOf("A.review.beforeLeave") !== -1,
   "switching cases saves or warns before leaving");
+check(events.indexOf("approvals-review-lock-expired") !== -1,
+  "an in-flight review lock expires instead of freezing the panel");
 
 var api = source("approvals/modules/02_api.js");
 check(api.indexOf("/review/note") !== -1, "API client saves the private note");

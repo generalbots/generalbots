@@ -10,6 +10,11 @@ ALTER TABLE email_signatures
     ADD COLUMN IF NOT EXISTS image_alt TEXT,
     ADD COLUMN IF NOT EXISTS image_jpeg BYTEA;
 
+-- Signatures are user-scoped; the legacy NOT NULL branch column is still
+-- required by older rows, so new inserts inherit the fallback branch.
+ALTER TABLE email_signatures
+    ALTER COLUMN branch_id SET DEFAULT '00000000-0000-0000-0000-000000000000';
+
 -- List views resolve "the default signature of this account" without scanning
 -- the JPEG, so the output rows stay small.
 CREATE INDEX IF NOT EXISTS idx_email_signatures_user_default

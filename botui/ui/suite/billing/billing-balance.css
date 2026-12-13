@@ -1,6 +1,5 @@
 /* #3511 — invoice balance review pane. Tokens only; no local palette. */
 @import url("/suite/css/entity-chat.css");
-@import url("/suite/js/entity-chat.css");
 .billing-balance-panel {
     margin: 16px 24px 24px;
     padding: 16px;

@@ -433,3 +433,7 @@ fn redirect_to_catalog(
     }
     Redirect::to(&target).into_response()
 }
+
+#[cfg(test)]
+#[path = "callback_tests.rs"]
+mod tests;

@@ -323,10 +323,10 @@
         }
         addAction(t("browser-embed-dismiss", "Dismiss"), "browser-embed-secondary", function () {
             clearNotice(host);
-            var active = activePage();
-            if (active) {
-                setPageStatus(active, active.statusText || t("status-ready", "Ready"), active.statusState || "ready");
-            }
+            page.embedKind = null;
+            setPageStatus(page, t("status-ready", "Ready"), "ready");
+            setPageInfo(page, "");
+            defaultContext();
         });
         box.appendChild(actions);
         if (page === activePage()) {

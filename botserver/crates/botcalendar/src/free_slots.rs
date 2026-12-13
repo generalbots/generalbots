@@ -123,6 +123,21 @@ fn utc_day_start(at: DateTime<Utc>) -> DateTime<Utc> {
     }
 }
 
+/// All-day rows store the civil day at UTC midnight. In the caller's clock the
+/// whole local day is busy, not a 24-hour block shifted by the offset.
+fn busy_interval(
+    record: &CalendarEventRecord,
+    zone_offset: Duration,
+) -> (DateTime<Utc>, DateTime<Utc>) {
+    if record.all_day {
+        if let Some(midnight) = record.start_time.date_naive().and_hms_opt(0, 0, 0) {
+            let start = Utc.from_utc_datetime(&midnight);
+            return (start, start + Duration::days(1));
+        }
+    }
+    (record.start_time + zone_offset, record.end_time + zone_offset)
+}
+
 /// Merges busy intervals after expanding them by the buffer. Touching blocks
 /// (`end == next.start`) merge, which keeps a 0-minute gap from being offered.
 fn merge_busy(
@@ -293,12 +308,7 @@ pub async fn find_free_slots_api(
 
         let intervals: Vec<(DateTime<Utc>, DateTime<Utc>)> = records
             .iter()
-            .map(|record| {
-                (
-                    record.start_time + zone_offset,
-                    record.end_time + zone_offset,
-                )
-            })
+            .map(|record| busy_interval(record, zone_offset))
             .collect();
         let windows = compute_free_slots(&query, &intervals)
             .into_iter()

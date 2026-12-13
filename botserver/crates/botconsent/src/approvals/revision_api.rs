@@ -12,7 +12,8 @@ use axum::{
 use std::sync::Arc;
 use uuid::Uuid;
 
-use super::api::{approvals, domain_error, principal, ApiResult};
+use super::api::{approvals, principal};
+use super::errors::{domain_error, ApiResult};
 use crate::ConsentService;
 
 pub async fn get_revision(

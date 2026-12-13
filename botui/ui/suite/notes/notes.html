@@ -12,8 +12,10 @@
             <button class="notes-add" id="notesAdd" type="button" data-i18n="notes-new-note">+ New Note</button>
             <button class="notes-arrange" id="notesArrange" type="button" data-i18n="notes-arrange">Arrange</button>
             <button class="notes-arrange" id="notesListView" type="button" aria-pressed="false" data-i18n="notes-list-view">List view</button>
-            <button class="notes-arrange" id="notesHideBoard" type="button" data-i18n="notes-hide-board">Hide board</button>
+            <button class="notes-arrange" id="notesHideBoard" type="button" aria-pressed="false" data-i18n="notes-hide-board">Hide board</button>
+            <button class="notes-undo" id="notesUndo" type="button" data-i18n="action-undo" hidden>Undo</button>
             <span class="notes-count" id="notesCount" role="status" aria-live="polite" aria-atomic="true">0 notes</span>
+            <span class="notes-undo-status" id="notesUndoStatus" role="status" aria-live="polite" aria-atomic="true" hidden></span>
         </div>
         <p class="notes-hidden-note" id="notesHiddenNote" role="status" aria-live="polite" hidden></p>
         <div class="notes-board notes-list" id="notesBoard" aria-live="polite" aria-relevant="additions removals text" aria-label="Notes board" data-i18n-aria-label="notes-board"></div>
