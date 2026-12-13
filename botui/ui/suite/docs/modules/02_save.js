@@ -18,7 +18,38 @@ function setSaveStatus(text, isError) {
   }
 }
 
-var saveTimer = null;
+// Keep the queue across desktop window remounts. A delayed response from an
+// earlier revision must never clear a newer draft or change another tab's status.
+var docsWrites = window.docsWrites || (window.docsWrites = new Map());
+function flushDocSave(id) {
+  var entry = docsWrites.get(id);
+  if (!entry) return Promise.resolve();
+  clearTimeout(entry.timer);
+  entry.timer = null;
+  if (entry.running) return entry.running.then(function () { return flushDocSave(id); });
+  var write = entry.next;
+  if (!write) return Promise.resolve();
+  entry.next = null;
+  entry.running = Promise.resolve().then(write).finally(function () {
+    entry.running = null;
+    if (!entry.next && !entry.failed && !entry.sourceUnchanged) docsWrites.delete(id);
+  });
+  return entry.running;
+}
+function flushAllDocSaves() {
+  docsWrites.forEach(function (_, id) { flushDocSave(id); });
+}
+if (!window.docsFlushBound && window.addEventListener) {
+  window.docsFlushBound = true;
+  window.addEventListener("pagehide", flushAllDocSaves);
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) flushAllDocSaves();
+  });
+}
+function docsWriteRequest(url, options) {
+  var session = window.GBSession;
+  return session && session.fetch ? session.fetch(url, options) : fetch(url, options);
+}
 function docDraftKey(id) { return "docs:" + (id || "unknown"); }
 function resolveDocsSaveId(id) {
   var docId = id;
@@ -33,20 +64,30 @@ function resolveDocsSaveId(id) {
   if (!docId || docId === "current") return "";
   return String(docId);
 }
-function scheduleSave(id, content) {
+function scheduleSave(id, content, title) {
   if (typeof docsIsReadOnly === "function" && docsIsReadOnly()) return;
   var docId = resolveDocsSaveId(id);
   if (!docId) {
     setSaveStatus("Save failed: missing document id", true);
     return;
   }
-  clearTimeout(saveTimer);
+  var entry = docsWrites.get(docId) || {};
+  docsWrites.set(docId, entry);
+  if (title !== undefined) entry.title = title;
+  entry.failed = false;
+  clearTimeout(entry.timer);
+  function active() {
+    var article = typeof getActiveArticle === "function" && getActiveArticle();
+    return !entry.next && (!article || article.dataset.docId === docId);
+  }
   setSaveStatus("Saving...", false);
-  saveTimer = setTimeout(function () {
-    fetch("/api/docs/autosave", {
+  entry.next = function () {
+    var payload = JSON.stringify({ id: docId, content: content, title: entry.title });
+    return docsWriteRequest(entry.title === undefined ? "/api/docs/autosave" : "/api/docs/save", {
       method: "POST",
+      keepalive: document.hidden && new Blob([payload]).size < 60000,
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: docId, content: content })
+      body: payload
     })
       .then(function (r) {
         if (r.status === 401 || r.status === 403) {
@@ -58,23 +99,26 @@ function scheduleSave(id, content) {
         return r.json();
       })
       .then(function (saved) {
+        if (!saved || saved.success !== true || saved.id !== docId) throw new Error("Save refused");
+        if (entry.next) return;
+        if (window.GBOfflineDraft) window.GBOfflineDraft.clear(docDraftKey(docId));
         // #3270 — the response names the file that was written and its
         // fidelity; a degraded save must never look like a green check.
-        var degraded = false;
-        if (window.GBOfficeSaveNotice) {
+        var degraded = saved.fidelity === "model_only" || saved.fidelity === "not_written";
+        entry.sourceUnchanged = degraded;
+        if (active() && window.GBOfficeSaveNotice) {
           window.GBOfficeSaveNotice.show(saved, { app: "docs", dedupe: true });
         }
         if (window.GBOfficeOutcome) {
-          degraded = window.GBOfficeOutcome.isDegraded(window.GBOfficeOutcome.normalize(saved));
+          degraded = degraded || window.GBOfficeOutcome.isDegraded(window.GBOfficeOutcome.normalize(saved));
         }
-        setSaveStatus(
+        if (active()) setSaveStatus(
           degraded
             ? docsT("office-save-title-degraded", "Saved with a warning")
             : docsT("docs-all-changes-saved", "All changes saved"),
           false
         );
         if (typeof window.gbPerfSignal === "function") window.gbPerfSignal("docs", "save");
-        if (window.GBOfflineDraft) window.GBOfflineDraft.clear(docDraftKey(docId));
         if (window.GBCollabActivity) {
           window.GBCollabActivity.record({
             resourceType: "docs",
@@ -94,22 +138,43 @@ function scheduleSave(id, content) {
             console.debug("[gb-docs] Collab snapshot failed:", err);
           });
         }
-        if (typeof window.docsRefreshSidebar === "function") {
+        if (active() && typeof window.docsRefreshSidebar === "function") {
           window.docsRefreshSidebar();
         }
       })
       .catch(function (err) {
+        if (entry.next) return;
+        entry.failed = true;
         if (err && err.denied) {
-          setSaveStatus(docsT("docs-save-denied", "You do not have permission to edit this document."), true);
+          if (active()) setSaveStatus(docsT("docs-save-denied", "You do not have permission to edit this document."), true);
           return;
         }
         if (window.GBOfflineDraft) window.GBOfflineDraft.save(docDraftKey(docId), content);
-        setSaveStatus("Offline — saved locally", true);
+        if (!active()) return;
+        setSaveStatus(window.GBOfflineDraft ? "Save failed — draft kept locally" : "Save failed", true);
         if (window.GBOfflineDraft) {
           window.GBOfflineDraft.showBanner("You're offline — changes are saved locally");
         }
       });
-  }, SAVE_DEBOUNCE_MS);
+  };
+  entry.timer = setTimeout(function () { flushDocSave(docId); }, SAVE_DEBOUNCE_MS);
+}
+
+function bindDocsClose(article) {
+  var app = article.closest && article.closest("[data-gb-app]");
+  if (!app) return;
+  app.gbBeforeClose = async function () {
+    var id = article.dataset.docId;
+    await flushDocSave(id);
+    if (!docsWrites.has(id)) return true;
+    var pending = docsWrites.get(id);
+    var warning = pending.sourceUnchanged && !pending.failed
+      ? "The Docs copy was saved, but the original file was not updated. Close anyway?"
+      : "This document was not saved. Close anyway?";
+    if (!window.confirm(warning)) return false;
+    docsWrites.delete(id);
+    return true;
+  };
 }
 
 function restoreDocDraft() {
@@ -121,25 +186,12 @@ function restoreDocDraft() {
   if (!docId || docId === "current" || !window.GBOfflineDraft) return;
   var draft = window.GBOfflineDraft.load(docDraftKey(docId));
   if (!draft) return;
-  if (window.GBOfflineDraft.isOnline()) {
-    fetch("/api/docs/autosave", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: docId, content: draft.c })
-    })
-      .then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.json(); })
-      .then(function () {
-        window.GBOfflineDraft.clear(docDraftKey(docId));
-        window.GBOfflineDraft.hideBanner();
-        setSaveStatus("All changes saved", false);
-      })
-      .catch(function () { setSaveStatus("Still offline — saved locally", true); });
-  } else {
-    var safeDraft = sanitizeDocsDraftHtml(draft.c);
-    article.innerHTML = safeDraft;
-    scheduleSave(docId, safeDraft);
-    if (window.updatePageCount) window.updatePageCount();
-  }
+  if (typeof docsIsReadOnly === "function" && docsIsReadOnly()) return;
+  // Restore what the user will actually see, using the same ordered save path.
+  article.innerHTML = sanitizeDocsDraftHtml(draft.c);
+  scheduleSave(docId, article.innerHTML);
+  if (window.updatePageCount) window.updatePageCount();
+  if (window.GBOfflineDraft.isOnline()) flushDocSave(docId);
 }
 
 function checkDocDraftOnLoad() {
@@ -155,7 +207,7 @@ function checkDocDraftOnLoad() {
     "You have unsaved changes from a previous session",
     { sticky: true, actionLabel: "Restore", onAction: restoreDocDraft }
   );
-  window.GBOfflineDraft.onReconnect(restoreDocDraft);
+
 }
 
 var DocumentAIDriver = {

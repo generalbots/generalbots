@@ -36,7 +36,24 @@
     }
   },
 
-  close(id) {
+  close(id, approvedWindow) {
+    const host = document.getElementById(`window-${id}`);
+    const app = host && host.querySelector && host.querySelector("[data-gb-app]");
+    // Editors may need to finish an in-flight write before losing their DOM.
+    // A second click must not enqueue another save or close a reopened window.
+    if (app && typeof app.gbBeforeClose === "function" && approvedWindow !== host) {
+      if (host.gbClosing) return host.gbClosing;
+      const focused = document.activeElement;
+      if (focused && host.contains(focused)) focused.blur();
+      host.inert = true;
+      host.gbClosing = Promise.resolve().then(() => app.gbBeforeClose())
+        .then(ok => {
+          if (ok === true && document.getElementById(`window-${id}`) === host) this.close(id, host);
+        })
+        .catch(error => console.warn("Could not close editor", error))
+        .finally(() => { host.inert = false; delete host.gbClosing; });
+      return host.gbClosing;
+    }
     if (id === "vibe" && this.getWindow(id)) {
       try {
         localStorage.setItem("gb.vibe.closed", "1");

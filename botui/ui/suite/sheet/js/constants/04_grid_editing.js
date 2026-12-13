@@ -301,19 +301,17 @@
     } catch (e) {   }
     var spanRows = Math.max(endRow - startRow + 1, 1);
     var spanCols = Math.max(endCol - startCol + 1, 1);
-    return fetch("/api/sheet/format", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        sheet_id: D.currentSheetId(inst),
+    var sheetId = D.currentSheetId(inst);
+    return D.SheetAPI.format({
+        sheet_id: sheetId,
         worksheet_index: inst && typeof inst.worksheetIndex === "number" ? inst.worksheetIndex : D.WORKSHEET_INDEX,
         start_row: startRow,
         start_col: startCol,
         end_row: endRow,
         end_col: endCol,
         style: styleProps
-      })
-    }).then(function (r) { return r.json(); }).then(function () {
+    }).then(function () {
+      if (sheetId !== D.currentSheetId(inst)) return;
       for (var r2 = startRow; r2 <= endRow; r2++) {
         for (var c2 = startCol; c2 <= endCol; c2++) {
           var key = r2 + "," + c2;
@@ -326,7 +324,10 @@
         }
       }
       if (typeof self.render === "function" && (spanRows > 1 || spanCols > 1)) self.render();
-    }).catch(function () { return null; });
+    }).catch(function (err) {
+      if (window.sheetNotify) window.sheetNotify(err.message, true);
+      return null;
+    });
   };
 
   var D2 = window.SheetDefaults;

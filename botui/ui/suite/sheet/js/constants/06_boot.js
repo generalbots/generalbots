@@ -69,13 +69,9 @@
     };
     if (payload && payload.style) body.style = payload.style;
     if (payload && payload.format !== undefined) body.format = payload.format;
-    return fetch("/api/sheet/format", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    })
-      .then(function (r) { return r.json(); })
+    return D.SheetAPI.format(body)
       .then(function () {
+        if (body.sheet_id !== D.currentSheetId(inst || grid)) return;
         var key = row + "," + col;
         var existing = grid.cells.get(key) || {};
         if (payload && payload.format !== undefined) existing.format = payload.format;
@@ -87,7 +83,7 @@
         if (grid.requestRange) grid.requestRange();
       })
       .catch(function (err) {
-        console.warn("[sheet] format apply failed", err);
+        if (window.sheetNotify) window.sheetNotify(err.message, true);
       });
   }
 

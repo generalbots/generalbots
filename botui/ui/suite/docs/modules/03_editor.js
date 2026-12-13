@@ -125,7 +125,15 @@ function updatePageCount() {
 function attachEditorHandlers(host) {
   if (!host) return;
   var article = host.querySelector("article[contenteditable]");
-  if (!article) return;
+  if (!article || article.__docsBound) return;
+  article.__docsBound = true;
+  bindDocsClose(article);
+  article.addEventListener("keydown", function (event) {
+    if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "s") return;
+    event.preventDefault();
+    scheduleSave(article.dataset.docId, article.innerHTML);
+    flushDocSave(article.dataset.docId);
+  });
   var lastTextLength = getPlainTextLength(article);
   var pendingEdit = null;
   article.addEventListener("beforeinput", function (e) {
@@ -164,10 +172,7 @@ function attachEditorHandlers(host) {
     pendingEdit = null;
   });
   article.addEventListener("blur", function () {
-    if (saveTimer) {
-      clearTimeout(saveTimer);
-      scheduleSave(article.dataset.docId, article.innerHTML);
-    }
+    flushDocSave(article.dataset.docId);
     if (window.GBCollab && window.GBCollab.isConnected && window.GBCollab.isConnected()) {
       window.GBCollab.sendTypingStop();
     }

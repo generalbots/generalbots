@@ -10,6 +10,7 @@
   var status = root.querySelector("#saveStatus");
   var tail = Promise.resolve();
   var pending = 0;
+  var saveFailed = false;
   var failed = new Set();
 
   function queue(task) {
@@ -71,11 +72,13 @@
     return queue(async function () {
       if (failed.has(id)) throw new Error("An edit failed. Reopen the deck and reapply it.");
       await store(id, name);
+      saveFailed = false;
       if (window.__SLIDES_PRESENTATION_ID === id) {
         var heading = root.querySelector(".sl-view-header h2");
         if (heading) heading.textContent = name;
       }
     }).catch(function (error) {
+      saveFailed = true;
       if (window.GBToasts) window.GBToasts.show("Slides", error.message, "error");
       return false;
     });
@@ -128,6 +131,11 @@
       }
     });
   });
+  root.gbBeforeClose = async function () {
+    if (renamed && !(await save())) return false;
+    await tail;
+    return (!saveFailed && !failed.size) || window.confirm("Some slide edits failed. Discard them and close?");
+  };
   function warn(event) {
     if (!pending && !(root.isConnected && (failed.size || document.activeElement === title ||
       root.querySelector('[contenteditable="true"]')))) return;

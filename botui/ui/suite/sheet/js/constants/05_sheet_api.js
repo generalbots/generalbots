@@ -24,7 +24,49 @@
     return D.WORKSHEET_INDEX;
   }
 
+  // Wait for acknowledged edits before writing the workbook snapshot.
+  // Key by workbook so other windows can save independently.
+  const writes = D.pendingWrites || (D.pendingWrites = new Map());
+  const revisions = D.dirtyRevisions || (D.dirtyRevisions = new Map());
+  function track(id, request) {
+    const pending = writes.get(id) || new Set();
+    writes.set(id, pending);
+    pending.add(request);
+    function done() {
+      pending.delete(request);
+      if (!pending.size) writes.delete(id);
+    }
+    request.then(function (result) {
+      if (result && result.success) revisions.set(id, (revisions.get(id) || 0) + 1);
+      done();
+    }, done);
+    return request;
+  }
+  function post(url, body) {
+    const options = {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    };
+    return window.GBSession && window.GBSession.fetch
+      ? window.GBSession.fetch(url, options) : fetch(url, options);
+  }
   const SheetAPI = {
+    flush: async function (id) {
+      while (writes.has(id)) {
+        const results = await Promise.all(writes.get(id));
+        if (results.some(function (result) { return !result || !result.success; })) {
+          throw new Error("An edit was not saved. Review the affected cells.");
+        }
+      }
+    },
+    format: function (body) {
+      return track(body.sheet_id, post("/api/sheet/format", body).then(async function (response) {
+        const result = await response.json();
+        if (!response.ok || !result.success) throw new Error(result.error || "Format failed");
+        return result;
+      }));
+    },
     updateCell: function (ref, value, ctx) {
       const p = parseCellRef(ref);
       if (!p) return Promise.resolve(null);
@@ -42,11 +84,7 @@
       if (window.SheetVersion && window.SheetVersion.hasCursor(sheetId)) {
         body.since = window.SheetVersion.cursor(sheetId);
       }
-      return fetch("/api/sheet/cell", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body)
-      }).then(function (r) {
+      return track(sheetId, post("/api/sheet/cell", body).then(function (r) {
         if (r.ok) return r.json();
         return r.json().then(function (body) {
           const out = { ok: false };
@@ -81,7 +119,7 @@
           window.GBUndoEngine.enqueue(key, value == null ? "" : String(value));
         }
         return { ok: false, queued: true };
-      });
+      }));
     },
 
     /** Version of the live workbook, used to seed the client cursor. */
@@ -177,4 +215,16 @@
   } catch (_) { window.gbLogError ? gbLogError(_, "renameWorksheet") : console.error("renameWorksheet", _); }
 
   D.SheetAPI = SheetAPI;
+  if (document.querySelectorAll) document.querySelectorAll('[data-gb-app="sheets"]').forEach(function (app) {
+    if (app.gbBeforeClose) return;
+    var title = app.querySelector("#sheetName");
+    if (title) title.addEventListener("input", function () { title.dataset.modified = "true"; });
+    app.gbBeforeClose = async function () {
+      var inst = D.getSheetInstance && D.getSheetInstance(app);
+      var id = sheetIdFor(inst);
+      if (!writes.has(id) && !revisions.has(id) && !(title && title.dataset.modified)) return true;
+      return await window.saveSheet(app) === true ||
+        window.confirm("This workbook was not saved. Discard pending changes and close?");
+    };
+  });
 })();
