@@ -82,10 +82,7 @@ pub(crate) async fn list_visible_presentations<D: DriveOps>(
         if seen.contains(&deck_id) {
             continue;
         }
-        shared_by_owner
-            .entry(owner)
-            .or_default()
-            .push(deck_id);
+        shared_by_owner.entry(owner).or_default().push(deck_id);
     }
 
     for (owner, deck_ids) in shared_by_owner {
@@ -149,7 +146,7 @@ pub async fn handle_load_presentation<D: DriveOps>(
             ))
         }
     };
-    let scope = crate::access::resolve_deck_scope(&state, &deck_id, &user);
+    let scope = crate::access::resolve_deck_scope_with_own(&state, &deck_id, &user).await;
     if !scope.can_read() {
         return Err(crate::handlers::slides_acl_denied());
     }
@@ -170,7 +167,6 @@ pub async fn handle_load_presentation<D: DriveOps>(
     }
 }
 
-
 pub async fn handle_delete_presentation<D: DriveOps>(
     State(state): State<Arc<SlidesState<D>>>,
     user: SlidesUser,
@@ -189,7 +185,7 @@ pub async fn handle_delete_presentation<D: DriveOps>(
         })?;
 
     // Deleting is an owner action; an editor grant covers edits, not removal.
-    let scope = crate::access::resolve_deck_scope(&state, id, &user);
+    let scope = crate::access::resolve_deck_scope_with_own(&state, id, &user).await;
     if scope.role != "owner" {
         return Err(crate::handlers::slides_acl_denied());
     }
@@ -224,7 +220,7 @@ pub async fn handle_get_presentation_by_id<D: DriveOps>(
     user: SlidesUser,
     Path(presentation_id): Path<String>,
 ) -> Result<Json<Presentation>, (StatusCode, Json<serde_json::Value>)> {
-    let scope = crate::access::resolve_deck_scope(&state, &presentation_id, &user);
+    let scope = crate::access::resolve_deck_scope_with_own(&state, &presentation_id, &user).await;
     if !scope.can_read() {
         return Err(crate::handlers::slides_acl_denied());
     }
@@ -244,4 +240,3 @@ pub async fn handle_get_presentation_by_id<D: DriveOps>(
         )),
     }
 }
-

@@ -5,16 +5,14 @@
 //! achieved, so the suite can never show a silent degradation.
 
 use crate::auth::SlidesUser;
-use crate::storage::{create_new_presentation, load_presentation_by_id, save_presentation_to_drive, DriveOps};
+use crate::storage::{
+    create_new_presentation, load_presentation_by_id, save_presentation_to_drive, DriveOps,
+};
 use crate::types::{
     PptxPatchReport, PresentationSaveResponse, SavePresentationRequest, SaveTargetInfo,
 };
 use crate::SlidesState;
-use axum::{
-    extract::State,
-    http::StatusCode,
-    Json,
-};
+use axum::{extract::State, http::StatusCode, Json};
 use chrono::Utc;
 use std::sync::Arc;
 use uuid::Uuid;
@@ -72,7 +70,7 @@ pub async fn handle_save_presentation<D: DriveOps>(
 
     // Only the owner and an editor grant may write; a viewer/commenter save is
     // refused with a typed code instead of being persisted (#3059).
-    let scope = crate::access::resolve_deck_scope(&state, &presentation_id, &user);
+    let scope = crate::access::resolve_deck_scope_with_own(&state, &presentation_id, &user).await;
     if !scope.can_write() {
         return Err(crate::handlers::slides_acl_denied());
     }
@@ -150,7 +148,8 @@ pub async fn handle_save_presentation<D: DriveOps>(
             // rebuilt one to the sibling, and a bucket/path the caller may not
             // write is refused with a typed code instead of being trusted
             // because it was recorded at import time.
-            match crate::pptx::export_presentation_pptx(drive, &storage_owner, &presentation).await {
+            match crate::pptx::export_presentation_pptx(drive, &storage_owner, &presentation).await
+            {
                 Ok(exported) => {
                     let fidelity = exported.fidelity;
                     let reason = exported.reason;
@@ -260,9 +259,7 @@ pub async fn handle_save_presentation<D: DriveOps>(
             PresentationSaveResponse::write_failed(
                 presentation_id,
                 reason,
-                format!(
-                    "Presentation saved, but the Drive copy was not updated ({reason})"
-                ),
+                format!("Presentation saved, but the Drive copy was not updated ({reason})"),
             )
         }
         (None, None) => PresentationSaveResponse::model_only(

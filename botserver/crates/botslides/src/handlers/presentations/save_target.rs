@@ -126,16 +126,28 @@ mod tests {
 
     #[test]
     fn a_preserved_package_goes_back_to_the_opened_object() {
-        let destination = destination(BUCKET, "users/user-1/docs/deck.pptx", OWNER, Some(BUCKET), true)
-            .expect("destination");
+        let destination = destination(
+            BUCKET,
+            "users/user-1/docs/deck.pptx",
+            OWNER,
+            Some(BUCKET),
+            true,
+        )
+        .expect("destination");
         assert_eq!(destination.key, "users/user-1/docs/deck.pptx");
         assert!(destination.in_place);
     }
 
     #[test]
     fn a_rebuilt_package_goes_to_the_sibling() {
-        let destination = destination(BUCKET, "users/user-1/docs/deck.pptx", OWNER, Some(BUCKET), false)
-            .expect("destination");
+        let destination = destination(
+            BUCKET,
+            "users/user-1/docs/deck.pptx",
+            OWNER,
+            Some(BUCKET),
+            false,
+        )
+        .expect("destination");
         assert_eq!(destination.key, "users/user-1/docs/deck.gbslides.pptx");
         assert!(!destination.in_place);
     }
@@ -143,7 +155,13 @@ mod tests {
     #[test]
     fn another_bucket_is_refused_with_a_typed_code() {
         assert_eq!(
-            destination(BUCKET, "users/user-1/deck.pptx", OWNER, Some("other.gbai"), true),
+            destination(
+                BUCKET,
+                "users/user-1/deck.pptx",
+                OWNER,
+                Some("other.gbai"),
+                true
+            ),
             Err(SOURCE_NOT_WRITABLE)
         );
         assert_eq!(
@@ -186,12 +204,22 @@ mod tests {
             .expect("seed sibling");
 
         let destination = destination(BUCKET, source, OWNER, Some(BUCKET), true).expect("in place");
-        write_source_object(&drive, BUCKET, &destination.key, b"patched deck".to_vec(), |_, _| Ok(()))
-            .await
-            .expect("write");
+        write_source_object(
+            &drive,
+            BUCKET,
+            &destination.key,
+            b"patched deck".to_vec(),
+            |_, _| Ok(()),
+        )
+        .await
+        .expect("write");
 
         assert_eq!(drive.get(source), b"patched deck");
-        assert_eq!(drive.get(sibling), b"old sibling", "the sibling is untouched");
+        assert_eq!(
+            drive.get(sibling),
+            b"old sibling",
+            "the sibling is untouched"
+        );
     }
 
     #[tokio::test]
@@ -214,7 +242,14 @@ mod tests {
         .await
         .expect("write");
 
-        assert_eq!(drive.get(source), b"old deck", "the opened file is untouched");
-        assert_eq!(drive.get("users/user-1/deck.gbslides.pptx"), b"rebuilt deck");
+        assert_eq!(
+            drive.get(source),
+            b"old deck",
+            "the opened file is untouched"
+        );
+        assert_eq!(
+            drive.get("users/user-1/deck.gbslides.pptx"),
+            b"rebuilt deck"
+        );
     }
 }

@@ -120,6 +120,29 @@ pub fn resolve_deck_scope<D: DriveOps>(
     }
 }
 
+/// Resolves the deck scope, first honouring a deck that already lives under
+/// the caller's own storage prefix.
+///
+/// Collaboration grants are keyed by the identity shape that created them
+/// (email, UUID or a desktop-local id). A deck stored under the caller's own
+/// prefix is theirs regardless of how the owner grant was recorded, so looking
+/// there first avoids the false "Deck not found" (#3353).
+pub async fn resolve_deck_scope_with_own<D: DriveOps>(
+    state: &SlidesState<D>,
+    deck_id: &str,
+    user: &SlidesUser,
+) -> DeckScope {
+    if let Some(drive) = state.drive.as_ref() {
+        if crate::storage::load_presentation_by_id(drive, user.owner_id(), deck_id)
+            .await
+            .is_ok()
+        {
+            return DeckScope::own(user);
+        }
+    }
+    resolve_deck_scope(state, deck_id, user)
+}
+
 #[derive(QueryableByName)]
 struct SharedGrantRow {
     #[diesel(sql_type = SqlText)]
