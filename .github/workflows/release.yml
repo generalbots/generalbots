@@ -637,6 +637,58 @@ jobs:
           kill "$BOTSERVER_PID" 2>/dev/null || true
           echo "first run is green"
 
+      # #3578 — keep the digest of the exact installer that was unpacked and
+      # provisioned. The publish job refuses to promote any other bytes.
+      - name: Record the tested artifact digest (#3578)
+        env:
+          RELEASE_TAG: ${{ needs.release.outputs.version }}
+          RELEASE_SHA: ${{ needs.release.outputs.sha }}
+        run: |
+          set -euo pipefail
+          python3 - "$RELEASE_TAG" "$RELEASE_SHA" <<'PY'
+          import hashlib
+          import json
+          import os
+          import sys
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          tag, commit = sys.argv[1], sys.argv[2]
+          name = f"generalbots-{tag.removeprefix('v')}-linux-x86_64.tar.gz"
+          artifact = Path("dist") / name
+          if not artifact.is_file() or artifact.stat().st_size == 0:
+              sys.exit(f"tested installer is missing: {artifact}")
+
+          def sha256(path: Path) -> str:
+              digest = hashlib.sha256()
+              with path.open("rb") as handle:
+                  for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                      digest.update(chunk)
+              return digest.hexdigest()
+
+          record = {
+              "schema": 1,
+              "release": tag,
+              "commit": commit,
+              "ref": os.environ["GITHUB_REF"],
+              "run_id": os.environ["GITHUB_RUN_ID"],
+              "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+              "job": os.environ["GITHUB_JOB"],
+              "test": "first-run-provision",
+              "tested_at": datetime.now(timezone.utc)
+              .isoformat(timespec="seconds")
+              .replace("+00:00", "Z"),
+              "assets": {name: sha256(artifact)},
+          }
+          log = Path(os.environ["RUNNER_TEMP"]) / "first-run-provision.log"
+          if log.is_file():
+              record["test_log_sha256"] = sha256(log)
+          (Path("dist") / "TESTED.json").write_text(
+              json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+          )
+          print(f"tested artifact: {name} {record['assets'][name]}")
+          PY
+
       - name: Upload first-run logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -2235,8 +2287,10 @@ jobs:
       - name: Verify the exact artifact before promoting (#3578)
         # Existence is not provenance: a stale `dist/` copied from an older run
         # still satisfies `fail_on_unmatched_files`. This gate binds the bytes
-        # to this tag and commit, and proves MANIFEST.json and SHA256SUMS agree
-        # before anything is uploaded.
+        # to this tag, commit, ref, repository and CI run, and proves that the
+        # exact installer the Linux job unpacked and provisioned still has the
+        # digest TESTED.json recorded. MANIFEST.json and SHA256SUMS must agree,
+        # so nothing is uploaded unless every check passes.
         env:
           RELEASE_TAG: ${{ needs.release.outputs.version }}
         run: |
@@ -2247,6 +2301,11 @@ jobs:
             --manifest dist/MANIFEST.json \
             --tag "$RELEASE_TAG" \
             --commit "$(git rev-parse HEAD)" \
+            --ref "$GITHUB_REF" \
+            --repository "$GITHUB_REPOSITORY" \
+            --run-id "$GITHUB_RUN_ID" \
+            --run-attempt "$GITHUB_RUN_ATTEMPT" \
+            --tested dist/TESTED.json \
             --allow-unlisted sbom.cyclonedx.json \
             --allow-unlisted provenance.json
 

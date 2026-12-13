@@ -9,15 +9,22 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 use uuid::Uuid;
 
+/// Registers the runtime half of `SAVE FROM UNSTRUCTURED`.
+///
+/// Rhai keys custom syntax by the first token, and the plain row upsert already
+/// owns `SAVE`, so registering a second `SAVE …` syntax would silently shadow
+/// one of them. The compiler therefore rewrites both documented spellings —
+/// `SAVE FROM UNSTRUCTURED "table", text` and the older
+/// `SAVE_FROM_UNSTRUCTURED "table", text` — to this function call, which is the
+/// only reachable implementation of the verb. The call returns the new record
+/// id, or an `ERROR:` string when access, extraction or the write fails.
 pub fn register_save_from_unstructured(
     state: Arc<dyn BasicRuntime>,
     user: UserSession,
     engine: &mut Engine,
 ) {
-    // Rhai keys custom syntax by the first token, and `SAVE` already owns that
-    // key for the row upsert. The compiler rewrites
-    // `SAVE FROM UNSTRUCTURED "table", text` to this function call, which is
-    // the only reachable implementation of the documented verb.
+    // The function name is the rewrite target in
+    // `convert_multiword_keywords.rs`; tests pin the two together.
     engine.register_fn(
         "save_from_unstructured",
         move |table_name: &str, text: &str| -> rhai::Dynamic {
@@ -425,24 +432,5 @@ pub fn save_to_table(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    #[test]
-    fn test_clean_value_for_type() {
-        assert_eq!(clean_value_for_type(&json!("test"), "text"), json!("test"));
-        assert_eq!(clean_value_for_type(&json!("42"), "integer"), json!(42));
-        assert_eq!(clean_value_for_type(&json!("3.5"), "numeric"), json!(3.5));
-        assert_eq!(clean_value_for_type(&json!("true"), "boolean"), json!(true));
-    }
-
-    #[test]
-    fn test_get_default_schema() {
-        let leads_schema = get_default_schema("leads");
-        assert!(leads_schema.is_array());
-
-        let tasks_schema = get_default_schema("tasks");
-        assert!(tasks_schema.is_array());
-    }
-}
+#[path = "save_from_unstructured_tests.rs"]
+mod save_from_unstructured_tests;

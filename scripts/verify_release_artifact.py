@@ -243,6 +243,10 @@ def self_test() -> int:
             "schema": 1,
             "release": "v7.0.40",
             "commit": "abc123",
+            "ref": "refs/tags/v7.0.40",
+            "repository": "generalbots/generalbots",
+            "run_id": "42",
+            "run_attempt": "1",
             "assets": {
                 asset.name: {
                     "sha256": sha256_file(asset),
@@ -256,6 +260,37 @@ def self_test() -> int:
             f"{sha256_file(asset)}  {asset.name}\n{sha256_file(extra)}  {extra.name}\n",
             encoding="utf-8",
         )
+        tested = Path(tmp) / "TESTED.json"
+
+        def write_tested(**overrides) -> None:
+            record = {
+                "schema": 1,
+                "release": "v7.0.40",
+                "commit": "abc123",
+                "ref": "refs/tags/v7.0.40",
+                "run_id": "42",
+                "run_attempt": "1",
+                "job": "linux",
+                "test": "first-run-provision",
+                "assets": {asset.name: sha256_file(asset)},
+            }
+            record.update(overrides)
+            tested.write_text(json.dumps(record), encoding="utf-8")
+
+        write_tested()
+
+        def run(tag: str = "v7.0.40", commit: str = "abc123", **overrides) -> list[str]:
+            options = {
+                "ref": "refs/tags/v7.0.40",
+                "repository": "generalbots/generalbots",
+                "run_id": "42",
+                "run_attempt": "1",
+                "tested_path": tested,
+            }
+            options.update(overrides)
+            return verify(
+                dist, manifest_path, tag, commit, {"sbom.cyclonedx.json"}, **options
+            )
 
         def expect_ok(label: str, errors: list[str]) -> None:
             if errors:
@@ -265,46 +300,47 @@ def self_test() -> int:
             if not any(needle in error for error in errors):
                 raise AssertionError(f"{label} should fail with {needle!r}: {errors}")
 
-        expect_ok(
-            "clean artifact",
-            verify(dist, manifest_path, "v7.0.40", "abc123", {"sbom.cyclonedx.json"}),
-        )
-        expect_fail(
-            "wrong tag",
-            verify(dist, manifest_path, "v7.0.41", "abc123", {"sbom.cyclonedx.json"}),
-            "does not match tag",
-        )
-        expect_fail(
-            "wrong commit",
-            verify(dist, manifest_path, "v7.0.40", "def456", {"sbom.cyclonedx.json"}),
-            "does not match checked-out commit",
-        )
+        expect_ok("clean tested artifact", run())
+        expect_fail("wrong tag", run(tag="v7.0.41"), "does not match promotion release")
+        expect_fail("wrong commit", run(commit="def456"), "does not match promotion commit")
+        expect_fail("wrong ref", run(ref="refs/heads/main"), "does not match promotion ref")
+        expect_fail("wrong run", run(run_id="99"), "does not match promotion run_id")
+
+        write_tested(release="v7.0.41")
+        expect_fail("tested tag drift", run(), "TESTED.json release")
+        write_tested(run_id="99")
+        expect_fail("tested run drift", run(), "TESTED.json run_id")
+        write_tested(assets={asset.name: "0" * 64})
+        expect_fail("tested digest drift", run(), "tested build SHA-256")
+        write_tested()
 
         asset.write_bytes(b"tampered")
-        expect_fail(
-            "tampered bytes",
-            verify(dist, manifest_path, "v7.0.40", "abc123", {"sbom.cyclonedx.json"}),
-            "SHA-256",
-        )
+        expect_fail("tampered bytes", run(), "SHA-256")
         asset.write_bytes(b"release payload")
+        write_tested()
+
+        ghost = dist / "ghost.bin"
+        ghost.write_bytes(b"not tested")
+        write_tested(assets={asset.name: sha256_file(asset), "ghost.bin": sha256_file(ghost)})
+        expect_fail("tested file outside manifest", run(), "not covered by MANIFEST.json")
+        ghost.unlink()
+        write_tested()
 
         (dist / "unlisted.bin").write_bytes(b"not in manifest")
-        expect_fail(
-            "unlisted file",
-            verify(dist, manifest_path, "v7.0.40", "abc123", {"sbom.cyclonedx.json"}),
-            "not covered by the manifest",
-        )
+        expect_fail("unlisted file", run(), "not covered by the manifest")
         (dist / "unlisted.bin").unlink()
+
+        sidecar = dist / f"{asset.name}.sig"
+        sidecar.write_bytes(b"signature")
+        expect_fail("sidecar without permission", run(), "not covered by the manifest")
+        expect_ok("sidecar allowed", run(allow_unlisted_suffix=(".sig",)))
+        sidecar.unlink()
 
         (dist / "SHA256SUMS").write_text(
             f"{'0' * 64}  {asset.name}\n{sha256_file(extra)}  {extra.name}\n",
             encoding="utf-8",
         )
-        expect_fail(
-            "checksum drift",
-            verify(dist, manifest_path, "v7.0.40", "abc123", {"sbom.cyclonedx.json"}),
-            "disagrees with MANIFEST.json",
-        )
+        expect_fail("checksum drift", run(), "disagrees with MANIFEST.json")
 
     print("verify_release_artifact: self-test ok")
     return 0
@@ -316,6 +352,16 @@ def main() -> int:
     parser.add_argument("--manifest", type=Path, default=None, help="MANIFEST.json path")
     parser.add_argument("--tag", default=None, help="expected release tag (e.g. v7.0.40)")
     parser.add_argument("--commit", default=None, help="expected source commit")
+    parser.add_argument("--ref", default=None, help="expected build ref ($GITHUB_REF)")
+    parser.add_argument("--repository", default=None, help="expected repository")
+    parser.add_argument("--run-id", default=None, help="expected CI run id")
+    parser.add_argument("--run-attempt", default=None, help="expected CI run attempt")
+    parser.add_argument(
+        "--tested",
+        type=Path,
+        default=None,
+        help="TESTED.json recorded by the job that exercised the artifact",
+    )
     parser.add_argument(
         "--allow-unlisted",
         action="append",
@@ -323,14 +369,31 @@ def main() -> int:
         metavar="NAME",
         help="metadata generated after the manifest (repeatable)",
     )
+    parser.add_argument(
+        "--allow-unlisted-suffix",
+        action="append",
+        default=[],
+        metavar="SUFFIX",
+        help="signature sidecar suffix allowed when re-checking a signed release (repeatable)",
+    )
     parser.add_argument("--self-test", action="store_true", help="prove the gate fails closed")
     args = parser.parse_args()
 
     if args.self_test:
         return self_test()
 
-    if args.dist is None:
-        print("error: --dist is required", file=sys.stderr)
+    required = {
+        "--dist": args.dist,
+        "--tag": args.tag,
+        "--commit": args.commit,
+        "--tested": args.tested,
+    }
+    missing = [flag for flag, value in required.items() if not value]
+    if missing:
+        print(
+            f"error: {', '.join(missing)} required; refusing to promote without a tested build",
+            file=sys.stderr,
+        )
         return 2
     manifest = args.manifest or args.dist / "MANIFEST.json"
     try:
@@ -340,6 +403,12 @@ def main() -> int:
             args.tag,
             args.commit,
             set(args.allow_unlisted),
+            ref=args.ref,
+            repository=args.repository,
+            run_id=args.run_id,
+            run_attempt=args.run_attempt,
+            tested_path=args.tested,
+            allow_unlisted_suffix=tuple(args.allow_unlisted_suffix),
         )
     except (OSError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)

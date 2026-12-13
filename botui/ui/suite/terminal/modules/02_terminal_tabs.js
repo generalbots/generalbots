@@ -292,17 +292,31 @@
         updateTabs();
     }
 
+    function tabCloseLabel(index) {
+        return t('terminal-close-tab', 'Close tab') + ' ' + (index + 1);
+    }
+
+    function focusTab(index) {
+        var select = termTabs.querySelector('.term-tab-select[data-select="' + index + '"]');
+        if (select) select.focus();
+    }
+
     function updateTabs() {
         var html = '';
         for (var i = 0; i < tabs.length; i++) {
             var cls = i === activeTab ? ' active' : '';
-            html += '<div class="term-tab' + cls + '" data-tab="' + i + '" onclick="GBTerminal.switchTab(' + i + ')">'
-                + '<span class="term-tab-label">' + tabLabel(i + 1) + '</span>'
-                + '<span class="term-tab-close" onclick="event.stopPropagation();GBTerminal.closeTab(' + i + ')">&times;</span>'
+            var selected = i === activeTab;
+            html += '<div class="term-tab' + cls + '" data-tab="' + i + '">'
+                + '<button type="button" class="term-tab-select" role="tab" data-select="' + i
+                + '" aria-selected="' + selected + '" tabindex="' + (selected ? 0 : -1) + '">'
+                + '<span class="term-tab-label">' + tabLabel(i + 1) + '</span></button>'
+                + '<button type="button" class="term-tab-close" data-close="' + i
+                + '" aria-label="' + tabCloseLabel(i) + '">&times;</button>'
                 + '</div>';
         }
         if (tabs.length < MAX_TABS) {
-            html += '<button class="term-tab-add" onclick="GBTerminal.addTab()">+</button>';
+            html += '<button class="term-tab-add" data-add="1" aria-label="'
+                + t('terminal-new-tab', 'New tab') + '">+</button>';
         }
         termTabs.innerHTML = html;
         if (statusText.dataset.state) {
@@ -321,6 +335,7 @@
             updateTabs();
         },
         closeTab: function(index) {
+            if (index < 0 || index >= tabs.length) return;
             if (tabs.length <= 1) {
                 tabs[0].cleanup();
                 var fresh = createTerminal(0);
@@ -330,16 +345,21 @@
                 fresh.pane.classList.add('active');
                 fresh.fitAddon.fit();
                 updateTabs();
+                focusTab(0);
                 return;
             }
+            var closedIndex = index;
             tabs[index].cleanup();
             tabs.splice(index, 1);
+            if (index < activeTab) activeTab -= 1;
             if (activeTab >= tabs.length) activeTab = tabs.length - 1;
+            if (activeTab < 0) activeTab = 0;
             for (var i = 0; i < tabs.length; i++) {
                 tabs[i].pane.dataset.pane = i;
             }
             switchTab(activeTab);
             updateTabs();
+            focusTab(Math.min(closedIndex, tabs.length - 1));
         },
         switchTab: switchTab,
         clearCurrent: function() {
@@ -353,6 +373,38 @@
         onVmChange: function() {
             if (tabs[activeTab] && tabs[activeTab].reconnect) tabs[activeTab].reconnect();
         }
+    });
+
+    termTabs.addEventListener('click', function(event) {
+        var close = event.target.closest('[data-close]');
+        if (close) {
+            event.preventDefault();
+            event.stopPropagation();
+            app.closeTab(parseInt(close.getAttribute('data-close'), 10));
+            return;
+        }
+        var add = event.target.closest('[data-add]');
+        if (add) {
+            app.addTab();
+            return;
+        }
+        var select = event.target.closest('[data-select]');
+        if (select) app.switchTab(parseInt(select.getAttribute('data-select'), 10));
+    });
+
+    termTabs.addEventListener('keydown', function(event) {
+        var select = event.target.closest('.term-tab-select');
+        if (!select) return;
+        var index = parseInt(select.getAttribute('data-select'), 10);
+        var next = null;
+        if (event.key === 'ArrowRight') next = Math.min(tabs.length - 1, index + 1);
+        else if (event.key === 'ArrowLeft') next = Math.max(0, index - 1);
+        else if (event.key === 'Home') next = 0;
+        else if (event.key === 'End') next = tabs.length - 1;
+        if (next === null) return;
+        event.preventDefault();
+        app.switchTab(next);
+        focusTab(next);
     });
 
     var firstTab = createTerminal(0);

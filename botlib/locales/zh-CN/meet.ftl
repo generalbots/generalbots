@@ -274,3 +274,19 @@ meet-help-title = 此会议的帮助
 meet-help-context = 此会议的私密协助 — 不会发布给参会者
 meet-help-question = 如何调整会议室面板或我的设备？
 meet-help-denied = 此会议已不再开放。
+
+# #3351 — invite dialog: link, policy, pending invites and revocation
+meet-notification = 通知
+meet-copied-meeting-link = 会议链接已复制
+meet-invite-role = 角色
+meet-invite-expiry = 有效期（小时）
+meet-invite-uses = 最大使用次数
+meet-invite-create = 创建邀请链接
+meet-invite-link = 邀请链接
+meet-invite-list = 待处理的邀请
+meet-invite-none = 没有待处理的邀请
+meet-invite-revoke = 撤销
+meet-invite-revoked = 邀请已撤销
+meet-invite-copied = 邀请链接已复制
+meet-invite-accepted = 已接受邀请
+meet-invite-invalid = 此邀请链接无效或已过期

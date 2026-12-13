@@ -118,6 +118,25 @@ jobs:
           test -s release/MANIFEST.json
           echo "downloaded $(find release -maxdepth 1 -type f | wc -l) assets for $TAG"
 
+      # #3578 — sign nothing that is not the tested build. The record written
+      # by the release job travels with the assets; a rerun on a signed release
+      # may carry .sig/.pem/.bundle sidecars, so those suffixes are ignored.
+      - name: Verify the published bytes are the tested build (#3578)
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+          COMMIT: ${{ steps.release.outputs.commit }}
+        run: |
+          set -euo pipefail
+          python3 scripts/verify_release_artifact.py \
+            --dist release \
+            --manifest release/MANIFEST.json \
+            --tag "$TAG" \
+            --commit "$COMMIT" \
+            --tested release/TESTED.json \
+            --allow-unlisted-suffix .sig \
+            --allow-unlisted-suffix .pem \
+            --allow-unlisted-suffix .bundle
+
       - name: Generate CycloneDX SBOM (Rust, JS, Python and vendored trees)
         run: |
           set -euo pipefail

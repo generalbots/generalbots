@@ -210,6 +210,7 @@ pub fn get_all_keywords() -> Vec<String> {
         "WRITE".to_string(),
         "CLEAR HEADERS".to_string(),
         "DELETE HTTP".to_string(),
+        "GET".to_string(),
         "GRAPHQL".to_string(),
         "PATCH".to_string(),
         "POST".to_string(),

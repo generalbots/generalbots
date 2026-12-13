@@ -274,3 +274,19 @@ meet-help-title = この会議のヘルプ
 meet-help-context = この会議の非公開サポート — 参加者には投稿されません
 meet-help-question = ルームパネルやデバイスを調整するには？
 meet-help-denied = この会議は終了しました。
+
+# #3351 — invite dialog: link, policy, pending invites and revocation
+meet-notification = 通知
+meet-copied-meeting-link = ミーティングリンクをコピーしました
+meet-invite-role = 役割
+meet-invite-expiry = 有効期限（時間）
+meet-invite-uses = 最大使用回数
+meet-invite-create = 招待リンクを作成
+meet-invite-link = 招待リンク
+meet-invite-list = 保留中の招待
+meet-invite-none = 保留中の招待はありません
+meet-invite-revoke = 取り消す
+meet-invite-revoked = 招待を取り消しました
+meet-invite-copied = 招待リンクをコピーしました
+meet-invite-accepted = 招待を承認しました
+meet-invite-invalid = この招待リンクは無効か期限切れです

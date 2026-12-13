@@ -274,3 +274,19 @@ meet-help-title = 이 회의 도움말
 meet-help-context = 이 회의의 비공개 지원 — 참석자에게 게시되지 않음
 meet-help-question = 회의실 패널이나 장치를 어떻게 조정하나요?
 meet-help-denied = 이 회의는 더 이상 열려 있지 않습니다.
+
+# #3351 — invite dialog: link, policy, pending invites and revocation
+meet-notification = 알림
+meet-copied-meeting-link = 회의 링크가 복사되었습니다
+meet-invite-role = 역할
+meet-invite-expiry = 만료(시간)
+meet-invite-uses = 최대 사용 횟수
+meet-invite-create = 초대 링크 만들기
+meet-invite-link = 초대 링크
+meet-invite-list = 대기 중인 초대
+meet-invite-none = 대기 중인 초대가 없습니다
+meet-invite-revoke = 취소
+meet-invite-revoked = 초대가 취소되었습니다
+meet-invite-copied = 초대 링크가 복사되었습니다
+meet-invite-accepted = 초대를 수락했습니다
+meet-invite-invalid = 이 초대 링크는 유효하지 않거나 만료되었습니다

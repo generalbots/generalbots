@@ -1,5 +1,6 @@
 pub mod admin_dashboard;
 pub mod agent_mode;
+pub mod audit_contract;
 pub mod audit_log;
 mod audit_log_redaction;
 pub mod knowledge;

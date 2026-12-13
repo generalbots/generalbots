@@ -74,28 +74,30 @@ var TaxValidation = window.GBTaxValidation || {};
 // The shared validation module owns the messages, but tax.js is also loaded on
 // its own by the offline checks. Fall back to the same catalog keys instead of
 // calling a member that may not be there.
+function spedFallback(name, key, fallback, status) {
+  if (typeof TaxValidation[name] === 'function') {
+    return status === undefined ? TaxValidation[name]() : TaxValidation[name](status);
+  }
+  return t(key, fallback, status === undefined ? undefined : { status: String(status) });
+}
+
 function spedUnavailableReason() {
-  if (TaxValidation.spedUnavailableReason) return TaxValidation.spedUnavailableReason();
-  return t('tax-sped-readonly-reason',
+  return spedFallback('spedUnavailableReason', 'tax-sped-readonly-reason',
     'This server only lists SPED periods (GET /api/tax/sped); it has no route to generate or download the file.');
 }
 
 function spedNoPeriods() {
-  if (TaxValidation.spedNoPeriods) return TaxValidation.spedNoPeriods();
-  return t('tax-sped-no-periods',
+  return spedFallback('spedNoPeriods', 'tax-sped-no-periods',
     'No SPED period recorded — this server cannot generate the file.');
 }
 
 function spedRequestError(status) {
-  if (TaxValidation.spedRequestError) return TaxValidation.spedRequestError(status);
-  if (status === 401 || status === 403) {
-    return t('tax-sped-auth-error',
-      'SPED records unavailable: sign in with permission to read tax data (HTTP {status}).',
-      { status: String(status) });
-  }
-  return t('tax-sped-endpoint-error',
-    'SPED records unavailable: the server has no working SPED list route (HTTP {status}).',
-    { status: String(status) });
+  const denied = status === 401 || status === 403;
+  return spedFallback('spedRequestError',
+    denied ? 'tax-sped-auth-error' : 'tax-sped-endpoint-error',
+    denied ? 'SPED records unavailable: sign in with permission to read tax data (HTTP {status}).'
+      : 'SPED records unavailable: the server has no working SPED list route (HTTP {status}).',
+    status);
 }
 
 // The server exposes exactly one SPED route: `GET /api/tax/sped` lists the

@@ -60,6 +60,26 @@ has(sales, /url=\/suite\/xrm\/xrm\.html\?view=quotes/, "Sales lands on the XRM q
 has(sales, /window\.location\.replace\("\/suite\/xrm\/xrm\.html\?view=quotes"\)/,
   "Sales has a scripted fallback for old links");
 
+// 2 — Detail, pipeline, campaign and prompt edits persist --------------------
+
+const xrmRecords = read("xrm/xrm-records.js");
+has(xrmRecords, /var method = id \? 'PUT' : 'POST';/,
+  "an existing XRM record is updated with PUT, a new one created with POST");
+has(xrmRecords, /refreshEntity\(entity\);/,
+  "a saved record reloads its grid instead of trusting the local row");
+has(xrmRecords, /fetch\('\/api\/ui\/xrm\/records\/' \+ entity \+ '\/' \+ id/,
+  "the detail pane is re-read from the server, not patched from the form");
+const xrmPipeline = read("xrm/xrm-pipeline-move.js");
+has(xrmPipeline, /card\.setAttribute\('tabindex', '0'\)/,
+  "pipeline cards are keyboard reachable");
+has(xrmPipeline, /xrm:stages-rendered/, "pipeline edits survive an HTMX rerender");
+const xrmAutomation = read("xrm/xrm-automation.js");
+has(xrmAutomation, /status === 409/, "a stale prompt version is refused, not overwritten");
+has(xrmAutomation, /record\.version > previous\.version/,
+  "a published prompt must advance the server version");
+has(xrmAutomation, /credentials: "same-origin", cache: "no-store"/,
+  "automation reads and writes bypass a stale browser cache");
+
 // 2/3 — Contextual Chat drafts ---------------------------------------------
 
 const chat = read("js/entity-chat.js");

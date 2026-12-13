@@ -61,11 +61,34 @@ pub fn publish_course(course_id: Uuid) -> Result<Course, String> {
 }
 
 pub fn enroll_user(user_id: Uuid, course_id: Uuid) -> Result<Enrollment, String> {
+    // #3536 — a repeated click cannot enroll the same learner twice.
+    let existing = with_store(|store| {
+        store
+            .enrollments
+            .values()
+            .find(|enrollment| enrollment.user_id == user_id && enrollment.course_id == course_id)
+            .cloned()
+    });
+    if let Some(enrollment) = existing {
+        return Ok(enrollment);
+    }
     let enrollment = CourseService::enroll_user(user_id, course_id)?;
     with_store(|store| {
         store.enrollments.insert(enrollment.id, enrollment.clone());
     });
     Ok(enrollment)
+}
+
+/// Enrollments owned by one learner, used to annotate the catalog (#3536).
+pub fn enrollments_for(user_id: Uuid) -> Vec<Enrollment> {
+    with_store(|store| {
+        store
+            .enrollments
+            .values()
+            .filter(|enrollment| enrollment.user_id == user_id)
+            .cloned()
+            .collect()
+    })
 }
 
 pub fn progress_counts(user_id: Uuid) -> (usize, usize, usize) {

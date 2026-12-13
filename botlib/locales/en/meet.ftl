@@ -274,3 +274,19 @@ meet-help-title = Help with this meeting
 meet-help-context = Private assistance for this meeting — not posted to attendees
 meet-help-question = How do I adjust the room panel or my devices?
 meet-help-denied = This meeting is no longer open.
+
+# #3351 — invite dialog: link, policy, pending invites and revocation
+meet-notification = Notice
+meet-copied-meeting-link = Meeting link copied
+meet-invite-role = Role
+meet-invite-expiry = Expires in (hours)
+meet-invite-uses = Maximum uses
+meet-invite-create = Create invite link
+meet-invite-link = Invite link
+meet-invite-list = Pending invites
+meet-invite-none = No pending invites
+meet-invite-revoke = Revoke
+meet-invite-revoked = Invite revoked
+meet-invite-copied = Invite link copied
+meet-invite-accepted = Invite accepted
+meet-invite-invalid = This invite link is not valid or has expired

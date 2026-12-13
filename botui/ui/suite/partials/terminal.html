@@ -98,7 +98,7 @@
             var action = event.target.closest("[data-term-action]");
             if (!action || !assist) return;
             var key = action.getAttribute("data-term-action");
-            assist.setQuestion(t("terminal-ask-question", "What does {action} do?", {
+            assist.setQuestion(t("terminal-ask-action-question", "What does {action} do?", {
                 action: t(key, action.textContent.trim())
             }));
         });

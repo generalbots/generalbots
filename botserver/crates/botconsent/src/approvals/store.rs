@@ -12,11 +12,11 @@ use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
 use super::engine;
-use super::review::ReviewerState;
+use super::revision::RevisionRegistry;
 use super::signing::{verify_decision, version_hash};
 use super::types::{
     ApprovalRecord, ApprovalStatus, ApprovalStep, DecisionKind, Delegation, PublishedArtifact,
-    ReviewView, SlaEvent,
+    SlaEvent,
 };
 
 pub struct ApprovalStore {
@@ -25,16 +25,14 @@ pub struct ApprovalStore {
     records: RwLock<HashMap<(String, Uuid), ApprovalRecord>>,
     /// Private review state keyed by tenant, case and the server-derived actor.
     /// A note can never be read through another case or another actor's key.
-    reviews: RwLock<HashMap<(String, Uuid, String), ReviewerState>>,
+    pub(super) reviews: RwLock<HashMap<(String, Uuid, String), ReviewerState>>,
+    /// Exact document revision bound to each approval (issue #3476).
+    pub(super) revisions: RevisionRegistry,
     secret: Vec<u8>,
 }
 
 fn key(tenant: &str, id: Uuid) -> (String, Uuid) {
     (tenant.to_string(), id)
-}
-
-fn review_key(tenant: &str, id: Uuid, actor: &str) -> (String, Uuid, String) {
-    (tenant.to_string(), id, actor.to_string())
 }
 
 /// Signing key comes from the environment when configured; otherwise a fresh

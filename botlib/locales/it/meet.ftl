@@ -274,3 +274,19 @@ meet-help-title = Aiuto su questa riunione
 meet-help-context = Assistenza privata per questa riunione — non pubblicata ai partecipanti
 meet-help-question = Come regolo il pannello della stanza o i miei dispositivi?
 meet-help-denied = Questa riunione non è più aperta.
+
+# #3351 — invite dialog: link, policy, pending invites and revocation
+meet-notification = Avviso
+meet-copied-meeting-link = Link riunione copiato
+meet-invite-role = Ruolo
+meet-invite-expiry = Scade tra (ore)
+meet-invite-uses = Utilizzi massimi
+meet-invite-create = Crea link di invito
+meet-invite-link = Link di invito
+meet-invite-list = Inviti in attesa
+meet-invite-none = Nessun invito in attesa
+meet-invite-revoke = Revoca
+meet-invite-revoked = Invito revocato
+meet-invite-copied = Link di invito copiato
+meet-invite-accepted = Invito accettato
+meet-invite-invalid = Questo link di invito non è valido o è scaduto

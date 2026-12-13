@@ -98,6 +98,7 @@ no BASIC form.
 | `SECURITY TOOL STATUS` | no BASIC form; helper-only in botbasic_system | 0 |
 | `SECURITY UPDATE DEFINITIONS` | no BASIC form; helper-only in botbasic_system | 0 |
 | `SIMULATE IMPACT` | impact simulation is a preview API and has no BASIC statement; a preview must never be executed as the real action | 0 |
+| `SMS` | SEND SMS phone, message | 0 |
 | `TRANSFER CONVERSATION` | use `TRANSFER TO HUMAN` to hand a conversation to a person; no bot-to-bot conversation ownership transfer is registered | 0 |
 | `USE MCP` | USE TOOL with a {tool}.mcp.json manifest | 0 |
 | `USER FACTS` | GET USER FACTS() | 0 |

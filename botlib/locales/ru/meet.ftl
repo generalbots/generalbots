@@ -274,3 +274,19 @@ meet-help-title = Справка по этой встрече
 meet-help-context = Личная справка по этой встрече — не публикуется участникам
 meet-help-question = Как настроить панель комнаты или устройства?
 meet-help-denied = Эта встреча больше не открыта.
+
+# #3351 — invite dialog: link, policy, pending invites and revocation
+meet-notification = Уведомление
+meet-copied-meeting-link = Ссылка на встречу скопирована
+meet-invite-role = Роль
+meet-invite-expiry = Истекает через (часов)
+meet-invite-uses = Максимум использований
+meet-invite-create = Создать ссылку-приглашение
+meet-invite-link = Ссылка-приглашение
+meet-invite-list = Ожидающие приглашения
+meet-invite-none = Нет ожидающих приглашений
+meet-invite-revoke = Отозвать
+meet-invite-revoked = Приглашение отозвано
+meet-invite-copied = Ссылка-приглашение скопирована
+meet-invite-accepted = Приглашение принято
+meet-invite-invalid = Эта ссылка-приглашение недействительна или истекла

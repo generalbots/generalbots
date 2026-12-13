@@ -2,7 +2,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("video");
 (function() {
 'use strict';
 const API_BASE = '/api/video';
-const state = { cameras: [], alerts: [], analytics: {}, selectedCamera: null, selectedTime: null, live: true, token: 0 };
+const state = { cameras: [], alerts: [], analytics: {}, selectedCamera: null, selectedTime: null, live: true };
+const review = window.GBVideoReview;
 
 document.querySelectorAll('[data-close]').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -24,8 +25,9 @@ function showToast(message, type = 'success') {
   setTimeout(() => toast.classList.remove('show'), 3000);
 }
 
-function t(key, fallback) {
-  return window.gbT ? window.gbT(key, fallback) : fallback;
+function t(key, fallback, params) {
+  if (!window.gbT) return fallback;
+  return window.gbT(key, fallback, params);
 }
 
 function escapeHtml(str) {
@@ -41,41 +43,14 @@ function escapeHtml(str) {
 function formatTime(dateStr) {
   if (!dateStr) return '-';
   const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return String(dateStr);
   const now = new Date();
-  const diffMs = now - d;
-  const diffMin = Math.floor(diffMs / 60000);
+  const diffMin = Math.floor((now - d) / 60000);
   if (diffMin < 1) return t('video-now', 'now');
   if (diffMin < 60) return `${diffMin} ${t('video-min-ago', 'min ago')}`;
   const diffH = Math.floor(diffMin / 60);
   if (diffH < 24) return `${diffH} ${t('video-hour-ago', 'h ago')}`;
-  return gbFormatDate(d);
-}
-
-// #3519 — a camera is only live when the last confirmed frame is recent. A
-// frozen browser frame must never be presented as live footage.
-function cameraState(cam) {
-  const status = String(cam.status || '').toLowerCase();
-  const lastSeen = cam.last_seen || cam.last_frame_at || cam.last_confirmed_at || cam.updated_at;
-  const ageMs = lastSeen ? Date.now() - new Date(lastSeen).getTime() : null;
-  const hasFreshFrame = ageMs != null && Number.isFinite(ageMs) && ageMs < 90000;
-  const hasRecording = cam.recording === true || cam.has_recording === true || cam.mode === 'recorded';
-  if (status !== 'offline' && hasFreshFrame) return 'live';
-  if (status === 'online') return 'stale';
-  if (hasRecording) return 'recorded';
-  return 'offline';
-}
-
-function cameraStateLabel(kind) {
-  return t('video-state-' + kind, {
-    live: 'Live', recorded: 'Recorded', offline: 'Offline', stale: 'Stale'
-  }[kind] || kind);
-}
-
-function lastConfirmed(cam) {
-  const lastSeen = cam.last_seen || cam.last_frame_at || cam.last_confirmed_at || cam.updated_at;
-  if (!lastSeen) return t('video-no-confirmed-frame', 'No confirmed frame');
-  const date = new Date(lastSeen);
-  return t('video-last-confirmed', 'Last confirmed') + ': ' + (isNaN(date.getTime()) ? String(lastSeen) : gbFormatDateTime(date));
+  return typeof window.gbFormatDate === 'function' ? window.gbFormatDate(d) : d.toLocaleDateString();
 }
 
 function renderCameras(cameras) {
@@ -86,25 +61,30 @@ function renderCameras(cameras) {
     return;
   }
   grid.innerHTML = cameras.map(cam => {
-    const kind = cameraState(cam);
-    const online = kind === 'live';
+    const hasEvents = review.timelineAlerts(state.alerts, cam).length > 0;
+    const kind = review.reviewKind(cam, hasEvents, state);
+    const selected = state.selectedCamera != null && String(state.selectedCamera) === String(cam.id);
+    const reviewing = review.isReviewing(state, cam.id);
     const name = escapeHtml(cam.name || cam.nome || t('video-no-name', 'No name'));
     const loc = escapeHtml(cam.location || cam.localizacao || '');
     const lastAlert = escapeHtml(cam.last_alert || cam.ultimo_alerta || '');
     const cameraId = escapeHtml(cam.id != null ? String(cam.id) : '');
+    const preview = reviewing
+      ? t('video-timeline-selected', 'Selected event at {time}', { time: formatTime(state.selectedTime) })
+      : review.stateLabel(kind);
     return `
-    <div class="camera-card camera-${kind}" data-id="${cameraId}" data-state="${kind}" tabindex="0" role="button" aria-label="${name}">
+    <div class="camera-card camera-${kind}" data-id="${cameraId}" data-state="${kind}" data-selected="${selected}" aria-pressed="${selected}" tabindex="0" role="button" aria-label="${name}">
       <div class="camera-preview">
-        <span class="camera-state-badge ${kind}">${escapeHtml(cameraStateLabel(kind))}</span>
-        <span>${kind === 'live' ? escapeHtml(t('video-live', 'Live feed')) : escapeHtml(cameraStateLabel(kind))}</span>
+        <span class="camera-state-badge ${kind}">${escapeHtml(review.stateLabel(kind))}</span>
+        <span>${escapeHtml(preview)}</span>
       </div>
       <div class="camera-info">
         <span class="camera-name">${name}</span>
         <span class="camera-status">
-          <span class="status-dot ${online ? 'online' : 'offline'}"></span>
-          ${escapeHtml(cameraStateLabel(kind))}
+          <span class="status-dot ${kind}"></span>
+          ${escapeHtml(review.stateLabel(kind))}
         </span>
-        <span class="camera-confirmed">${escapeHtml(lastConfirmed(cam))}</span>
+        <span class="camera-confirmed">${escapeHtml(review.lastConfirmed(cam, window.gbFormatDateTime))}</span>
       </div>
       ${loc ? `<div class="camera-location">📍 ${loc}</div>` : ''}
       ${lastAlert ? `<div class="camera-last-alert">⚠️ ${lastAlert}</div>` : ''}
@@ -124,24 +104,18 @@ function renderAlerts(alerts) {
     const sev = String(a.severity || a.severidade || 'medium').toLowerCase();
     const sevSafe = ['low', 'medium', 'high', 'critical'].includes(sev) ? sev : 'medium';
     const cameraId = a.camera_id || a.cameraId || '';
+    const cameraName = a.camera_name || a.camera || '';
     return `
-    <div class="alert-item" data-camera-id="${escapeHtml(cameraId)}" data-time="${escapeHtml(a.timestamp || '')}">
+    <div class="alert-item" data-camera-id="${escapeHtml(cameraId)}" data-camera-name="${escapeHtml(cameraName)}" data-time="${escapeHtml(a.timestamp || '')}">
       <div class="alert-time">${escapeHtml(formatTime(a.timestamp))}</div>
       <div class="alert-content">
-        <div class="alert-camera">${escapeHtml(a.camera || a.camera_name || t('video-camera', 'Camera'))}</div>
+        <div class="alert-camera">${escapeHtml(cameraName || t('video-camera', 'Camera'))}</div>
         <div class="alert-type">${escapeHtml(a.type || a.tipo || t('video-motion-detected', 'Motion detected'))}</div>
         <span class="severity-badge ${sevSafe}">${escapeHtml(sevSafe.toUpperCase())}</span>
       </div>
     </div>
   `;
   }).join('');
-}
-
-function timelineAlerts(cameraId) {
-  return state.alerts.filter((alert) => {
-    const id = alert.camera_id || alert.cameraId;
-    return cameraId && id && String(id) === String(cameraId);
-  }).sort((left, right) => new Date(left.timestamp) - new Date(right.timestamp));
 }
 
 function renderTimeline() {
@@ -157,36 +131,41 @@ function renderTimeline() {
   const camera = state.cameras.find((item) => String(item.id) === String(state.selectedCamera));
   section.hidden = false;
   label.textContent = (camera && (camera.name || camera.nome)) || t('video-camera', 'Camera');
-  const alerts = timelineAlerts(state.selectedCamera);
-  const kind = camera ? cameraState(camera) : 'offline';
+  const alerts = camera ? review.timelineAlerts(state.alerts, camera) : [];
+  const kind = camera ? review.reviewKind(camera, alerts.length > 0, state) : 'offline';
   if (window.__videoAssistant) {
     window.__videoAssistant.update({
-      context: ((camera && (camera.name || camera.nome)) || t('video-camera', 'Camera')) + ' · ' + cameraStateLabel(kind)
+      context: ((camera && (camera.name || camera.nome)) || t('video-camera', 'Camera')) + ' · ' + review.stateLabel(kind)
     });
   }
   if (!alerts.length) {
     track.innerHTML = '<div class="video-timeline-empty">' +
       escapeHtml(t('video-timeline-no-events', 'No events recorded for this camera.')) + '</div>';
-    status.textContent = t('video-playback-unavailable', 'Recorded playback is unavailable for this time.');
+    status.textContent = state.selectedTime
+      ? t('video-playback-unavailable', 'Recorded playback is unavailable for this time.')
+      : t('video-timeline-no-events', 'No events recorded for this camera.');
     return;
   }
   const start = new Date(alerts[0].timestamp).getTime();
   const end = new Date(alerts[alerts.length - 1].timestamp).getTime();
   const span = Math.max(1, end - start);
-  track.innerHTML = alerts.map((alert) => {
+  const selectedIndex = review.selectedEventIndex(alerts, state.selectedTime);
+  track.innerHTML = alerts.map((alert, index) => {
     const at = new Date(alert.timestamp).getTime();
     const left = span ? Math.round(((at - start) / span) * 100) : 0;
-    return '<button type="button" class="video-timeline-event" style="left:' + left + '%" ' +
-      'data-timestamp="' + escapeHtml(alert.timestamp) + '" ' +
+    const selected = index === selectedIndex;
+    return '<button type="button" class="video-timeline-event' + (selected ? ' selected' : '') + '" style="left:' + left + '%" ' +
+      'data-timestamp="' + escapeHtml(alert.timestamp) + '" aria-pressed="' + selected + '" ' +
+      'aria-label="' + escapeHtml(formatTime(alert.timestamp)) + '" ' +
       'title="' + escapeHtml(formatTime(alert.timestamp)) + '">' +
       '<span class="video-timeline-dot"></span></button>';
   }).join('');
-  if (state.selectedTime) {
-    const selected = new Date(state.selectedTime).getTime();
-    const nearest = alerts.some((alert) => Math.abs(new Date(alert.timestamp).getTime() - selected) < 30000);
-    status.textContent = nearest
-      ? t('video-timeline-selected', 'Selected event at {time}', { time: formatTime(state.selectedTime) })
-      : t('video-playback-unavailable', 'Recorded playback is unavailable for this time.');
+  if (selectedIndex >= 0) {
+    status.textContent = t('video-timeline-selected', 'Selected event at {time}', {
+      time: formatTime(alerts[selectedIndex].timestamp)
+    });
+  } else if (state.selectedTime) {
+    status.textContent = t('video-playback-unavailable', 'Recorded playback is unavailable for this time.');
   } else {
     status.textContent = kind === 'live'
       ? t('video-timeline-live', 'Showing the live edge. Choose an event to review the recording.')

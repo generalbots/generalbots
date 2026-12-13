@@ -147,14 +147,15 @@
         host.appendChild(row);
     }
 
-    function readLinks() {
+    function readLinks(strict) {
         var links = [];
         document.querySelectorAll("#sig-links .signature-link-row").forEach(function (row) {
             var href = String((row.querySelector(".sig-link-url") || {}).value || "").trim();
             var label = String((row.querySelector(".sig-link-label") || {}).value || "").trim();
             if (!href) return;
             if (!/^(https?:|mailto:|tel:)/i.test(href)) {
-                throw new Error("signature-design-invalid-link");
+                if (strict) throw new Error("signature-design-invalid-link");
+                return;
             }
             links.push({ label: label, href: href });
         });
@@ -168,7 +169,7 @@
             .map(function (option) { return option.value; });
     }
 
-    function buildDesign(placeholders) {
+    function buildDesign(placeholders, strict) {
         var sample = function (candidate, fallback) {
             if (candidate) return candidate;
             return placeholders ? fallback : "";
@@ -182,7 +183,7 @@
             role: sample(value("sig-role"), "Your Role"),
             email: sample(value("sig-email"), "you@example.com"),
             phone: sample(value("sig-phone"), "+00 000 000 000"),
-            links: readLinks().map(function (link) {
+            links: readLinks(strict).map(function (link) {
                 return { label: sample(link.label, "Website"), href: link.href };
             }),
             accounts: selectedAccounts(),
@@ -196,7 +197,7 @@
         if (!pane) return;
         var design;
         try {
-            design = buildDesign(true);
+            design = buildDesign(true, false);
         } catch (error) {
             status(mailT("signature-design-invalid-link", "A link must start with https://, mailto: or tel:"), "error");
             return;
@@ -294,7 +295,7 @@
         }
         var design;
         try {
-            design = buildDesign(false);
+            design = buildDesign(false, true);
         } catch (error) {
             status(mailT(error.message, "A link must start with https://, mailto: or tel:"), "error");
             return;
@@ -310,6 +311,10 @@
             }
         }
         status(mailT("mail-signature-rendering", "Rendering the image…"), "working");
+        if (!vector().renderJpeg || !vector().sanitize) {
+            status(mailT("signature-image-encode-failed", "The signature image could not be encoded."), "error");
+            return;
+        }
         vector().renderJpeg(design, sourceSvg).then(function (dataUrl) {
             var payload = {
                 name: name,

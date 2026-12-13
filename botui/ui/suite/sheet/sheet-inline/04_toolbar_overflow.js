@@ -43,7 +43,7 @@
   function buildMenu(container, menu) {
     menu.innerHTML = "";
     var btn = menu.__tbBtn;
-    var reservedRight = btn && !btn.hidden
+    var reservedRight = btn && btn.classList.contains("visible")
       ? btn.getBoundingClientRect().width + 8
       : 0;
     var items = menuSources(container).reduce(function (all, source) {

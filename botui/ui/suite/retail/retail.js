@@ -307,20 +307,7 @@ function backToAlerts(){
 }
 
 function askChat(){
-    var host=document.getElementById('retail-chat-host');
-    if(!host || !window.GBEntityChat || typeof window.GBEntityChat.attach!=='function') return;
-    window.GBEntityChat.attach(host,{
-        id:'retail',
-        entity:{type:'app',id:'retail',name:label('retail-ask-chat','Retail stock')},
-        context:state.currentBranch && state.currentBranch!=='all'?branchLabel(state.currentBranch):'',
-        question:label('retail-chat-question','Explain this stock warning.'),
-        recheck:function(){
-            return fetch('/api/retail/branches',{credentials:'same-origin'}).then(function(r){return r.ok;}).catch(function(){return false;});
-        }
-    });
-    host.scrollIntoView({block:'nearest'});
-    var field=host.querySelector('.gb-entity-question');
-    if(field) field.focus();
+    if(window.GBRetailChat && typeof window.GBRetailChat.open==='function') window.GBRetailChat.open();
 }
 
 function searchStock(q){
@@ -458,6 +445,6 @@ function init(){
     loadAll();
 }
 
-window._retail={switchTab:switchTab,filterBranch:filterBranch,searchStock:searchStock,showCreateBranch:showCreateBranch,showCreatePromo:showCreatePromo,showCreateSupplier:showCreateSupplier,editBranch:editBranch,loadAll:loadAll,submitBranch:submitBranch,submitPromo:submitPromo,submitSupplier:submitSupplier,openModal:openModal,closeModal:closeModal};
+window._retail={state:state,switchTab:switchTab,filterBranch:filterBranch,searchStock:searchStock,showCreateBranch:showCreateBranch,showCreatePromo:showCreatePromo,showCreateSupplier:showCreateSupplier,editBranch:editBranch,loadAll:loadAll,submitBranch:submitBranch,submitPromo:submitPromo,submitSupplier:submitSupplier,openModal:openModal,closeModal:closeModal};
 init();
 })();

@@ -97,4 +97,3 @@ approvals-stale-blocked = La revisi처n del documento cambi처. Compare la revisi�
 approvals-chat-question = Resuma los cambios y las condiciones pendientes.
 approvals-chat-context = Aprobaci처n {title} ({id}), documento {doc}, revisi처n {revision}, estado {status}. La autoridad para firmar o decidir permanece en la app.
 approvals-impact = Aprobar avanza la ruta; Solicitar cambios la devuelve al propietario; Delegar reasigna el paso actual. Toda decisi처n se firma.
-approvals-impact = Aprobar avanza la ruta; Solicitar cambios la devuelve al propietario; Delegar reasigna el paso actual. Toda decisi처n se firma.

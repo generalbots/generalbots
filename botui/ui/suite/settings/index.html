@@ -28,7 +28,7 @@
         <!-- #1881 — key information first: who am I, where am I, and what is
              this deployment. Read-only status only; every chip deep-links into
              the surface that owns the value. -->
-        <section id="workspace-card" class="workspace-card" aria-labelledby="workspace-card-title">
+        <section id="workspace-card" class="workspace-card" data-tour="settings.workspace" aria-labelledby="workspace-card-title">
             <div class="workspace-card-head">
                 <div>
                     <h2 id="workspace-card-title" data-i18n="settings-this-workspace">This workspace</h2>
@@ -70,7 +70,7 @@
 
         <!-- #3470 — Apply / Revert / Cancel for previewed appearance changes.
              Always visible so pending work can never look saved by accident. -->
-        <div class="settings-preview-footer" id="settings-preview-footer" role="group"
+        <div class="settings-preview-footer" id="settings-preview-footer" data-tour="settings.preview" role="group"
              aria-labelledby="settings-preview-pending">
             <div class="settings-preview-footer-copy">
                 <span class="settings-preview-pending" id="settings-preview-pending" role="status"
@@ -102,6 +102,7 @@
 <script src="/suite/settings/settings-preview.js?v=1"></script>
 <script src="/suite/js/entity-chat.js?v=1"></script>
 <script src="/suite/settings/context-chat.js?v=1"></script>
+<script src="/suite/settings/tour.js?v=1"></script>
 
 <!-- gbgov parity modules: text helpers first, then the runtime card and licenses.
      Additive only — settings-ai-accounts.js, settings-memory.js and

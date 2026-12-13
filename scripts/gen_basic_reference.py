@@ -20,6 +20,8 @@ from pathlib import Path
 
 from basic_parse import REPO, build_inventory
 from basic_report import report
+from basic_bindings import RUST_BINDINGS, RUST_FIXTURES, build_bindings
+from basic_bindings_render import binding_rows, rust_bindings, rust_fixtures
 from catalog_common import insert_toc
 
 OUT_DIR = REPO / "botbook" / "src" / "04-basic-scripting" / "generated"
@@ -110,7 +112,7 @@ def category_pages(inv: dict) -> dict[str, str]:
     return pages
 
 
-def index_page(inv: dict, pages: dict[str, str]) -> str:
+def index_page(inv: dict, pages: dict[str, str], bindings: dict) -> str:
     keywords, functions = inv["keywords"], inv["functions"]
     syntax = [k for k in keywords if k["status"] != "directive"]
     counts: dict[str, list[int]] = {}
@@ -160,6 +162,16 @@ def index_page(inv: dict, pages: dict[str, str]) -> str:
             lines.append(f"| `{name}` | {inv['template_usage'].get(name, 0)} |")
     else:
         lines.append("None: every advertised name has a registration.")
+    lines += ["", "## Verified bindings (default build)", "",
+              "Every advertised spelling, the registration that owns it, the exact",
+              "arity, the Cargo feature that compiles it and the fixture the Rust",
+              "adapter test compiles and executes. `verified` means parser acceptance",
+              "plus a dispatch target; `compile-time-directive` is consumed by",
+              "`preprocess_basic.rs` and never reaches Rhai; `engine-builtin` comes",
+              "from Rhai itself. Run `python3 scripts/check_basic_bindings.py` to",
+              "fail on a missing binding, a wrong argument count or a prefix-only",
+              "match (a name that only starts a longer registration).", ""]
+    lines += binding_rows(bindings)
     lines += ["", "## Unavailable (not registered)", "",
               "`get_unavailable_keywords()` lists verbs that were removed from the catalog",
               "because no `register_custom_syntax`, `register_fn`, directive or rewrite",
@@ -237,12 +249,21 @@ def grammar_page(inv: dict) -> str:
     return "\n".join(lines).rstrip() + "\n"
 
 
-def render(inv: dict) -> dict[Path, str]:
+def render(inv: dict, bindings: dict | None = None) -> dict[Path, str]:
+    bindings = bindings or build_bindings(inv)
     pages = category_pages(inv)
     files = {OUT_DIR / name: body for name, body in pages.items()}
-    files[OUT_DIR / "index.md"] = index_page(inv, pages)
+    files[OUT_DIR / "index.md"] = index_page(inv, pages, bindings)
     files[OUT_DIR / "grammar-summary.md"] = grammar_page(inv)
     return {path: insert_toc(body) for path, body in files.items()}
+
+
+def extra_files(bindings: dict) -> dict[Path, str]:
+    """Generated Rust catalog and the fixtures the adapter test compiles."""
+    return {
+        RUST_BINDINGS: rust_bindings(bindings),
+        RUST_FIXTURES: rust_fixtures(bindings),
+    }
 
 
 def main() -> int:

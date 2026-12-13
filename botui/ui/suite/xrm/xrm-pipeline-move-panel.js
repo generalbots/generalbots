@@ -250,10 +250,15 @@
         }
         if (data.contact && data.contact.email) {
             var subject = t('xrm-move-email-subject', 'Following up on {deal}', { deal: data.title });
-            rows += '<div class="xrm-stage-context-row"><a class="btn-sm xrm-stage-email" href="mailto:' +
-                esc(data.contact.email) + '?subject=' + encodeURIComponent(subject) + '">' +
+            // #3487 — the suite's one Send email action replaces the bare
+            // mailto: link, so the draft is reviewed and sent inside Mail.
+            rows += '<div class="xrm-stage-context-row"><button type="button" class="btn-sm xrm-stage-email"' +
+                ' data-gb-send-email data-to="' + esc(data.contact.email) + '"' +
+                ' data-subject="' + esc(subject) + '" data-app="xrm" data-entity="deal"' +
+                ' data-record-id="' + esc(data.deal_id || data.id || '') + '"' +
+                ' data-record-label="' + esc(data.title || '') + '">' +
                 (window.GBIcons ? window.GBIcons.html('message', 14) : '') +
-                '<span>' + esc(t('xrm-move-email', 'Email')) + '</span></a>' +
+                '<span>' + esc(t('xrm-move-email', 'Email')) + '</span></button>' +
                 '<span class="xrm-stage-panel-hint-inline">' + esc(data.contact.email) + '</span></div>';
         }
         if (window.GBEntityChat && typeof window.GBEntityChat.mount === 'function') {

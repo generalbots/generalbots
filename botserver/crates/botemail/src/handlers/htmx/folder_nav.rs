@@ -23,7 +23,7 @@ struct SystemFolder {
     href: &'static str,
 }
 
-const SYSTEM: [SystemFolder; 7] = [
+const SYSTEM: [SystemFolder; 8] = [
     SystemFolder {
         id: "inbox",
         label_key: "email-inbox",
@@ -51,6 +51,13 @@ const SYSTEM: [SystemFolder; 7] = [
         label: "Sent",
         icon: r#"<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>"#,
         href: "/api/ui/email/list?folder=sent",
+    },
+    SystemFolder {
+        id: "tracking",
+        label_key: "email-tracking",
+        label: "Tracking",
+        icon: r#"<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>"#,
+        href: "/api/ui/email/tracking",
     },
     SystemFolder {
         id: "archive",

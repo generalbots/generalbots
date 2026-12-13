@@ -89,7 +89,7 @@ def self_test() -> int:
                 f"reviewed={reviewed}" if reviewed else "",
                 f"expires={expires}" if expires else "",
                 "evidence=SECURITY.md#accepted-residual-risk",
-                "ticket=#2553",
+                "ticket=https://github.com/generalbots/generalbots/issues/2553",
                 f"decision={decision}" if decision else "",
             ]
             return (
@@ -133,9 +133,10 @@ def self_test() -> int:
             write(
                 "deny.toml",
                 '[advisories]\nignore = [{id = "RUSTSEC-2026-0003", reason = '
-                '"unmaintained, build time only. scope=cargo-deny '
+                '"unmaintained, build time only. scope=cargo-deny owner=@security-team '
                 'category=unmaintained reviewed=2026-11-19 expires=2027-11-19 '
-                'evidence=SECURITY.md#accepted-residual-risk ticket=#2553"}]\n',
+                'evidence=SECURITY.md#accepted-residual-risk '
+                'ticket=https://github.com/generalbots/generalbots/issues/2553"}]\n',
             )
             write(
                 "scripts/security_directives_exemptions.toml",

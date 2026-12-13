@@ -135,6 +135,13 @@
     host.innerHTML = html;
   }
 
+  function audienceText(kind, fallback) {
+    if (window.GBReviewQueue && typeof window.GBReviewQueue.audienceText === "function") {
+      return window.GBReviewQueue.audienceText(kind);
+    }
+    return fallback;
+  }
+
   function renderTrail(record) {
     var host = document.getElementById("apprTrail");
     if (!host) return;
@@ -159,8 +166,12 @@
       return '<div class="gb-appr-trail-row">' +
         '<div><strong>' + esc(decision.actor) + '</strong> ' + esc(label) +
         ' · ' + esc(decision.step_id) + '</div>' +
-        (decision.reason ? '<div>' + esc(decision.reason) + '</div>' : "") +
-        (decision.comment ? '<div>' + esc(decision.comment) + '</div>' : "") +
+        (decision.reason ? '<div class="gb-appr-trail-field"><span class="gb-appr-trail-label">' +
+          esc(audienceText("decision", t("approvals-review-decision-reason"))) +
+          '</span> ' + esc(decision.reason) + '</div>' : "") +
+        (decision.comment ? '<div class="gb-appr-trail-field"><span class="gb-appr-trail-label">' +
+          esc(audienceText("outward", t("approvals-review-outward-message"))) +
+          '</span> ' + esc(decision.comment) + '</div>' : "") +
         '<div class="gb-appr-mono">' + esc(t("approvals-label-version")) + ': ' + esc(shortHash(decision.version_hash)) +
         ' · ' + esc(t("approvals-label-signature")) + ': ' + esc(decision.signature) + '</div>' +
         '</div>';
@@ -175,8 +186,13 @@
     var actor = step && step.approvers && step.approvers.length ? step.approvers[0] : record.owner;
     var disabled = record.status === "published" || record.status === "invalidated";
     var stale = Boolean(A.revision && A.revision.blocked && A.revision.blocked());
+    var allow = function (action) {
+      if (!A.review || typeof A.review.allowed !== "function") return true;
+      return A.review.allowed(action);
+    };
+    var blocked = function (action) { return disabled || !allow(action); };
     var block = function (disabledFlag) { return disabled || disabledFlag ? " disabled" : ""; };
-    var staleBlock = function () { return disabled || stale ? " disabled" : ""; };
+    var staleBlock = function (action) { return disabled || stale || !allow(action) ? " disabled" : ""; };
     host.innerHTML =
       (stale
         ? '<p class="gb-appr-rev-warning" role="alert">' +
@@ -184,22 +200,32 @@
             "The document revision changed. Approve, sign and publish are blocked until you compare the fresh revision.")) +
           "</p>"
         : "") +
-      '<div class="gb-appr-actions-row">' +
+      '<div class="gb-appr-actions-row gb-appr-fields">' +
+      '<div class="gb-appr-field">' +
       '<label for="apprActor">' + esc(t("approvals-field-actor")) + '</label>' +
       '<input id="apprActor" type="text" value="' + esc(actor) + '" />' +
+      '</div>' +
+      '<div class="gb-appr-field">' +
       '<label for="apprReason">' + esc(t("approvals-field-reason")) + '</label>' +
+      '<span class="gb-appr-field-audience" data-audience="decision">' + esc(audienceText("decision", t("approvals-review-audience-decision"))) + '</span>' +
       '<input id="apprReason" type="text" />' +
+      '</div>' +
+      '<div class="gb-appr-field">' +
       '<label for="apprComment">' + esc(t("approvals-field-comment")) + '</label>' +
+      '<span class="gb-appr-field-audience" data-audience="outward">' + esc(audienceText("outward", t("approvals-review-audience-outward"))) + '</span>' +
       '<input id="apprComment" type="text" />' +
+      '</div>' +
+      '<div class="gb-appr-field">' +
       '<label for="apprHash">' + esc(t("approvals-field-version-hash")) + '</label>' +
       '<input id="apprHash" type="text" value="' + esc(record.version_hash) + '" />' +
       '</div>' +
+      '</div>' +
       '<div class="gb-appr-actions-row">' +
-      '<button type="button" class="gb-appr-btn gb-appr-btn-primary" data-action="approve"' + staleBlock() + '>' + esc(t("approvals-action-approve")) + '</button>' +
-      '<button type="button" class="gb-appr-btn gb-appr-btn-danger" data-action="reject"' + block() + '>' + esc(t("approvals-action-reject")) + '</button>' +
-      '<button type="button" class="gb-appr-btn" data-action="changes"' + block() + '>' + esc(t("approvals-action-request-changes")) + '</button>' +
-      '<button type="button" class="gb-appr-btn" data-action="sign"' + staleBlock() + '>' + esc(t("approvals-action-sign")) + '</button>' +
-      '<button type="button" class="gb-appr-btn" data-action="publish"' + (disabled || stale || record.status !== "signed" ? " disabled" : "") + '>' + esc(t("approvals-action-publish")) + '</button>' +
+      '<button type="button" class="gb-appr-btn gb-appr-btn-primary" data-action="approve"' + staleBlock("approve") + '>' + esc(t("approvals-action-approve")) + '</button>' +
+      '<button type="button" class="gb-appr-btn gb-appr-btn-danger" data-action="reject"' + block(blocked("reject")) + '>' + esc(t("approvals-action-reject")) + '</button>' +
+      '<button type="button" class="gb-appr-btn" data-action="changes"' + block(blocked("request_changes")) + '>' + esc(t("approvals-action-request-changes")) + '</button>' +
+      '<button type="button" class="gb-appr-btn" data-action="sign"' + staleBlock("sign") + '>' + esc(t("approvals-action-sign")) + '</button>' +
+      '<button type="button" class="gb-appr-btn" data-action="publish"' + (disabled || stale || !allow("publish") || record.status !== "signed" ? " disabled" : "") + '>' + esc(t("approvals-action-publish")) + '</button>' +
       '<button type="button" class="gb-appr-btn" data-action="verify"' + block() + '>' + esc(t("approvals-action-verify")) + '</button>' +
       '<button type="button" class="gb-appr-btn" data-action="breach"' + block() + '>' + esc(t("approvals-action-simulate-breach")) + '</button>' +
       '<button type="button" class="gb-appr-btn" data-action="edit"' + block() + '>' + esc(t("approvals-action-edit-content")) + '</button>' +

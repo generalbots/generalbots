@@ -10,7 +10,7 @@
  */
 (function (window, document) {
   var SELECTED_KEY = "gb-automations-run";
-  var STATE = { runId: "", run: null, preview: false, busy: false, bound: false, notice: "", lastFocus: null };
+  var STATE = { runId: "", run: null, preview: false, bound: false, notice: "", lastFocus: null };
 
   function t(key, fallback, params) {
     if (typeof window.gbT === "function") return window.gbT(key, fallback, params || {});
@@ -337,11 +337,6 @@
       return;
     }
     if (target.hasAttribute("data-auto-run-retry")) {
-      if (STATE.busy) {
-        STATE.notice = t("automations-retry-running", "A retry is already running.");
-        render();
-        return;
-      }
       STATE.notice = t("automations-retry-unsupported", "Targeted retry is not available for this run. Run the workflow again after reviewing the side effects.");
       render();
       return;

@@ -34,6 +34,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
 
 from basic_parse import build_inventory  # noqa: E402  (path set above)
+import basic_sms  # noqa: E402  (path set above)
 
 REFERENCE = REPO / "botserver" / "src" / "basic" / "keywords" / "keyword_reference.rs"
 TEMPLATES = REPO / "bottemplates"
@@ -175,6 +176,10 @@ def main() -> int:
 
     for path, number, phantom, replacement in template_offenders():
         problems.append(f"{path}:{number}: '{phantom}' has no handler; use {replacement}")
+
+    # SMS has three separate facts (bare spelling, rewrite, message arguments);
+    # keep them in one small module so this guard stays readable (#3561).
+    problems.extend(basic_sms.audit(inv))
 
     if verbose:
         print(

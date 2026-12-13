@@ -65,8 +65,27 @@ pub fn configure_learn_api_routes() -> Router<Arc<GamificationService>> {
         .route("/api/learn/badges", get(get_badge_definitions_handler))
 }
 
-async fn list_courses_handler() -> Result<Json<Vec<Course>>, (StatusCode, String)> {
-    Ok(Json(content_store::list_courses()))
+async fn list_courses_handler(
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
+) -> Result<Json<Vec<serde_json::Value>>, (StatusCode, String)> {
+    // #3536 — the catalog carries the caller's enrollment state and progress so
+    // a card can say Enrolled/Continue and the console can resume the last
+    // confirmed course without inventing a lesson position.
+    let user_id = resolved_user_id(&headers, &user);
+    let enrollments = content_store::enrollments_for(user_id);
+    let courses = content_store::list_courses();
+    Ok(Json(courses.into_iter().map(|course| {
+        let enrollment = enrollments.iter().find(|e| e.course_id == course.id);
+        let mut value = serde_json::to_value(&course).unwrap_or_else(|_| serde_json::json!({}));
+        if let Some(map) = value.as_object_mut() {
+            map.insert("enrolled".into(), serde_json::json!(enrollment.is_some()));
+            map.insert("enrollment_id".into(), serde_json::json!(enrollment.map(|e| e.id)));
+            map.insert("progress".into(), serde_json::json!(enrollment.map(|e| e.progress_percent).unwrap_or(0.0)));
+            map.insert("completed".into(), serde_json::json!(enrollment.map(|e| e.completed_at.is_some()).unwrap_or(false)));
+        }
+        value
+    }).collect()))
 }
 
 async fn create_course_handler(

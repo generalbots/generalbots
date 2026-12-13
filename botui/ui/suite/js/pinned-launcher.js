@@ -128,6 +128,10 @@
         if (app && (app.admin === true || app.launcher_visibility === "admin") &&
             !(WM.canSeeAdminApps && WM.canSeeAdminApps())) return;
         if (app && (app.internal === true || app.launcher_visibility === "internal")) return;
+        // #3555 — a stored id with no registry entry must not render a blank
+        // chip (blank icon, blank window). Migration reports/drops it first;
+        // this guards against a catalog that has not loaded yet.
+        if (!app && (window.APPS_REGISTRY || []).length) return;
       }
       var chip = document.createElement("div");
       chip.className = "taskbar-pinned-item";

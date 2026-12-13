@@ -4,12 +4,21 @@
 
 <div class="gb-app term-root" data-gb-app="terminal">
     <div class="term-toolbar">
-        <div class="term-tabs" id="term-tabs">
+        <div class="term-tabs" id="term-tabs" role="tablist"
+             aria-label="Terminal sessions" data-i18n-aria-label="terminal-tabs-label">
             <div class="term-tab active" data-tab="0">
-                <span class="term-tab-label" data-i18n="terminal-tab-label" data-i18n-params='{"number":"1"}'>Terminal 1</span>
-                <span class="term-tab-close" onclick="GBTerminal.closeTab(0)">&times;</span>
+                <button type="button" class="term-tab-select" role="tab" data-select="0"
+                        aria-selected="true" tabindex="0">
+                    <span class="term-tab-label" data-i18n="terminal-tab-label"
+                          data-i18n-params='{"number":"1"}'>Terminal 1</span>
+                </button>
+                <button type="button" class="term-tab-close" data-close="0"
+                        aria-label="Close tab" data-i18n-aria-label="terminal-close-tab"
+                        title="Close tab" data-i18n-title="terminal-close-tab">&times;</button>
             </div>
-            <button class="term-tab-add" id="btn-add-tab" title="New tab" data-i18n-title="terminal-new-tab">+</button>
+            <button class="term-tab-add" id="btn-add-tab" data-add="1"
+                    title="New tab" data-i18n-title="terminal-new-tab"
+                    aria-label="New tab" data-i18n-aria-label="terminal-new-tab">+</button>
         </div>
         <div class="term-actions">
             <label class="term-vm-picker" title="Shell inside a workspace or project VM" data-i18n-title="terminal-vm-picker-title">

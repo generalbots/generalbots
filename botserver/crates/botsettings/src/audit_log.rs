@@ -83,7 +83,7 @@ pub(crate) fn persist_event(state: &Arc<AppState>, row: AuditRow<'_>) -> Result<
         return Err("database unavailable".to_string());
     };
 
-    let details_owned = row.details.map(redact_details);
+    let details_owned = row.details.map(safe_details);
     let event_type_owned = row.event_type.to_string();
     let actor_type_owned = row.actor_type.to_string();
     let action_owned = row.action.to_string();
@@ -109,6 +109,19 @@ pub(crate) fn persist_event(state: &Arc<AppState>, row: AuditRow<'_>) -> Result<
     .execute(&mut conn)
     .map(|_rows| ())
     .map_err(|e| e.to_string())
+}
+
+/// Returns the stored form of a `details` value.
+///
+/// A versioned contract envelope is already field-name-only and is kept
+/// verbatim; legacy prose is redacted again on read so an old row cannot
+/// re-expose a token.
+fn safe_details(details: &str) -> String {
+    if crate::audit_contract::event_version(details).is_some() {
+        details.to_string()
+    } else {
+        redact_details(details)
+    }
 }
 
 /// Reads the most recent audit events from the `audit_log` table.
@@ -154,6 +167,10 @@ pub fn list_audit_events(state: &Arc<AppState>, limit: i64) -> Vec<serde_json::V
 
     rows.into_iter()
         .map(|r| {
+            let details = r.details.as_deref().map(safe_details);
+            let version = details
+                .as_deref()
+                .and_then(crate::audit_contract::event_version);
             serde_json::json!({
                 "id": r.id,
                 "timestamp": r.timestamp,
@@ -165,7 +182,8 @@ pub fn list_audit_events(state: &Arc<AppState>, limit: i64) -> Vec<serde_json::V
                 "success": r.outcome_success,
                 // Legacy rows written before #3577 may still carry a token;
                 // redact on read as well so the trail never re-exposes it.
-                "details": r.details.as_deref().map(redact_details),
+                "details": details,
+                "event_version": version,
             })
         })
         .collect()
