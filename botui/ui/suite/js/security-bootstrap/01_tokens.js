@@ -65,14 +65,26 @@
     },
 
     getCsrfToken: function () {
+      // A host and a parent domain can both hold `csrf_token`; the server
+      // rotates the pair independently. The token format carries its issue
+      // timestamp, so pick the newest one instead of whichever cookie the
+      // browser happens to list first.
       var cookies = document.cookie.split(';');
+      var best = null;
+      var bestIssued = -1;
       for (var i = 0; i < cookies.length; i++) {
         var c = cookies[i].trim();
-        if (c.indexOf('csrf_token=') === 0) {
-          return c.substring('csrf_token='.length, c.length);
+        if (c.indexOf('csrf_token=') !== 0) continue;
+        var value = c.substring('csrf_token='.length, c.length);
+        var parts = value.split('.');
+        var issued = parseInt(parts[1], 10);
+        if (!Number.isFinite(issued)) issued = 0;
+        if (issued >= bestIssued) {
+          bestIssued = issued;
+          best = value;
         }
       }
-      return null;
+      return best;
     },
 
     setTokens: function (accessToken, refreshToken, expiresIn, persistent) {
