@@ -1,6 +1,6 @@
 (function(){
 if (window.GBAppLifecycle) GBAppLifecycle.begin("retail");
-var state={branches:[],stock:[],promos:[],suppliers:[],topProducts:[],currentTab:'dashboard',currentBranch:'all',editingBranchId:null,editingPromoId:null};
+var state={branches:[],stock:[],promos:[],suppliers:[],topProducts:[],currentTab:'dashboard',currentBranch:'all',currentPeriod:'today',editingBranchId:null,editingPromoId:null,branchDenied:false,stockTicket:0,alertReturnSearch:''};
 
 var kit = window.GBAppKit;
 function escapeHtml(value){ return kit.escapeHtml(value); }
@@ -25,12 +25,57 @@ function getFilteredBranches(){
     return (state.branches || []).filter(function(b){ return String(b.id) === String(state.currentBranch) || String(b.code) === String(state.currentBranch); });
 }
 
+function scopeQuery(){
+    var q=[];
+    if(state.currentBranch && state.currentBranch!=='all') q.push('branch_id='+encodeURIComponent(state.currentBranch));
+    q.push('period='+encodeURIComponent(state.currentPeriod));
+    return q.length?'?'+q.join('&'):'';
+}
+
 function filterBranch(branchId){
     state.currentBranch=branchId;
+    state.stockTicket+=1;
     loadStock();
     updateStats();
     renderDashboard();
     renderPricing();
+    var note=document.getElementById('retail-stock-scope');
+    if(note) note.textContent=branchLabel(branchId)+' · '+periodLabel(state.currentPeriod);
+}
+
+function branchLabel(id){
+    if(!id || id==='all') return window.gbT?window.gbT('retail-all-branches','All branches'):'All branches';
+    var match=(state.branches||[]).filter(function(b){return String(b.id)===String(id)})[0];
+    return match?(match.name||match.code||String(id)):String(id);
+}
+
+function periodLabel(value){
+    var key=value==='30d'?'retail-period-30d':value==='7d'?'retail-period-7d':'retail-period-today';
+    var fallback=value==='30d'?'Last 30 days':value==='7d'?'Last 7 days':'Today';
+    return window.gbT?window.gbT(key,fallback):fallback;
+}
+
+function populateBranchFilter(){
+    var select=document.getElementById('retail-branch-filter');
+    if(!select) return;
+    if(state.branchDenied){
+        select.innerHTML='<option value="" selected>'+escapeHtml(window.gbT?window.gbT('retail-branches-denied','Branch access was denied. The filter stays empty instead of showing every branch.'):'Branches unavailable')+'</option>';
+        select.disabled=true;
+        return;
+    }
+    var options=['<option value="all"'+(state.currentBranch==='all'?' selected':'')+'>'+escapeHtml(window.gbT?window.gbT('retail-all-branches','All branches'):'All branches')+'</option>'];
+    (state.branches||[]).forEach(function(b){
+        var value=String(b.id==null?b.code||'':b.id);
+        if(!value) return;
+        options.push('<option value="'+escapeHtml(value)+'"'+(String(state.currentBranch)===value?' selected':'')+'>'+escapeHtml(b.name||b.code||value)+'</option>');
+    });
+    if(!state.branches.length){
+        options=['<option value="" selected>'+escapeHtml(window.gbT?window.gbT('retail-branches-empty','No authorized branches'):'No authorized branches')+'</option>'];
+    }
+    select.innerHTML=options.join('');
+    select.disabled=!state.branches.length;
+    if(!state.branches.length) state.currentBranch='';
+    else if(state.currentBranch!=='all' && !state.branches.some(function(b){return String(b.id)===String(state.currentBranch)})) state.currentBranch='all';
 }
 
 function updateStats(){
@@ -50,7 +95,10 @@ function updateStats(){
         'stat-revenue': '$'+(Number(rev)||0).toFixed(2),
         'stat-orders': hasOrders ? String(Math.round(orders)) : '—',
         'stat-low-stock': String(filteredStock.filter(function(s){return (Number(s.available)||0) <= (Number(s.min)||0)}).length),
-        'stat-promos': String((state.promos||[]).filter(function(p){return p.status==='active'}).length)
+        'stat-promos': String((state.promos||[]).filter(function(p){
+            var scoped=!p.branch_id || state.currentBranch==='all' || String(p.branch_id)===String(state.currentBranch);
+            return scoped && p.status==='active';
+        }).length)
     };
     if (window.GBAppKit && window.GBAppKit.setStatValues) return window.GBAppKit.setStatValues(values);
     Object.keys(values).forEach(function(id){ var el=document.getElementById(id); if(el) el.textContent=String(values[id]); });
@@ -71,8 +119,14 @@ function renderDashboard(){
     var saEl=document.getElementById('stock-alerts');
     if(saEl){
         var lowStock=getFilteredStock().filter(function(s){return Number(s.available||0)<=Number(s.min||0)});
-        if(lowStock.length===0){saEl.innerHTML='<div class="retail-empty">All stock OK</div>'}
-        else{saEl.innerHTML=lowStock.slice(0,5).map(function(s){return '<div class="retail-list-row"><span>'+escapeHtml(s.product||'')+' ('+escapeHtml(s.sku||'')+')</span><span class="retail-list-value retail-alert">'+escapeHtml(String(s.available||0))+' left</span></div>'}).join('')}
+        if(lowStock.length===0){saEl.innerHTML='<div class="retail-empty">'+(state.branchDenied?escapeHtml(label('retail-branches-denied','Branch access was denied.')):escapeHtml(label('retail-no-alerts','All stock OK')))+'</div>'}
+        else{saEl.innerHTML=lowStock.slice(0,5).map(function(s){
+            return '<button type="button" class="retail-list-row retail-alert-link" data-retail-stock-link="'+escapeHtml(String(s.sku||s.product_id||''))+'">'+
+                '<span>'+escapeHtml(s.product||'')+' ('+escapeHtml(s.sku||'')+')</span>'+
+                '<span class="retail-list-value retail-alert">'+escapeHtml(String(s.available||0))+' '+
+                escapeHtml(label('retail-left-suffix','left'))+'</span>'+
+                '<span class="sr-only">'+escapeHtml(label('retail-alert-link','Open inventory row'))+'</span></button>';
+        }).join('')}
     }
 }
 

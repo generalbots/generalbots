@@ -9,7 +9,7 @@
 //! plus the exact calling convention of the keywords a generated automation
 //! realistically uses; anything not listed must not be emitted.
 
-use super::get_all_keywords;
+use super::{get_all_keywords, get_unavailable_keywords};
 
 /// `(keyword, signature)` for the keywords worth generating. Kept short on
 /// purpose: a long, wrong list is worse than a short, right one, and the
@@ -183,6 +183,32 @@ mod tests {
             let known = catalog.iter().any(|k| k == &lowered)
                 || catalog.iter().any(|k| k.starts_with(&lowered));
             assert!(known, "signature for unknown keyword '{name}'");
+        }
+    }
+
+    #[test]
+    fn unavailable_verbs_are_never_advertised() {
+        // The catalog is the closed set the model may emit. A verb that has no
+        // registration belongs in `get_unavailable_keywords()`, never here.
+        let catalog: Vec<String> = get_all_keywords().iter().map(|k| k.to_lowercase()).collect();
+        let reference = basic_keyword_reference();
+        let mut seen = std::collections::HashSet::new();
+        for (name, alternative) in get_unavailable_keywords() {
+            let lowered = name.to_lowercase();
+            assert!(!alternative.is_empty(), "'{name}' needs an alternative");
+            assert!(seen.insert(lowered.clone()), "'{name}' is listed twice");
+            assert!(
+                !catalog.iter().any(|k| k == &lowered),
+                "unavailable verb '{name}' must not be in the catalog"
+            );
+            assert!(
+                !reference.contains(name),
+                "the generator reference advertises unavailable verb '{name}'"
+            );
+            assert!(
+                signature_of(name).is_none(),
+                "unavailable verb '{name}' must not teach a signature"
+            );
         }
     }
 }

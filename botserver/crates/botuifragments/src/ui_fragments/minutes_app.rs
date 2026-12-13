@@ -140,6 +140,8 @@ fn render_meeting_card(card: &MeetingCard<'_>) -> String {
   <footer class="min-card-actions">
 <button class="gb-btn gb-btn-primary" hx-post="/api/minutes/forms/meeting/start/{id}" hx-swap="none">Iniciar</button>
 <button class="gb-btn" hx-get="/suite/minutes/fragments/attendance/{id}" hx-target="#min-attendance-modal" hx-swap="innerHTML">Presença</button>
+<button class="gb-btn" type="button" data-i18n="minutes-meeting-open"
+  onclick="if(window.minutesOpenMeeting){{window.minutesOpenMeeting('{id}')}}else if(window.openDeepLink){{window.openDeepLink('minutes',{{meeting_id:'{id}'}})}}else{{location.href='/suite/minutes/minutes.html?meeting_id={id}'}}">Open Minutes</button>
   </footer>
   <!-- #3377 — Minutes embedded in the meeting details: notes/decisions,
        attendees, owners/due dates and signatures are bound to this meeting. -->

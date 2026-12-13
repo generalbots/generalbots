@@ -388,6 +388,30 @@
         color: var(--id-muted);
     }
 
+    .workspace-app #workspace-undo-btn[hidden] {
+        display: none;
+    }
+
+    .workspace-app #page-tree .page-row {
+        cursor: grab;
+    }
+
+    .workspace-app #page-tree .page-row.dragging {
+        cursor: grabbing;
+        opacity: 0.5;
+    }
+
+    .workspace-app #page-tree .page-row.drop-target {
+        background: var(--id-accent-soft);
+        border-radius: var(--id-radius-sm);
+        box-shadow: inset 0 0 0 1px var(--id-accent);
+    }
+
+    .workspace-app #page-tree.drop-root {
+        border-radius: var(--id-radius-sm);
+        box-shadow: inset 0 0 0 2px var(--id-accent);
+    }
+
     .workspace-app #favorite-page-btn[data-favorite="true"] {
         color: var(--id-accent-text);
     }

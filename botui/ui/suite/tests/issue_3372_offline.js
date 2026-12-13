@@ -282,7 +282,7 @@ async function main() {
     const requests = [];
     const pending = [];
     let deferDrafts = false;
-    global.fetch = window.fetch = async (url, options) => {
+    sandbox.fetch = async (url, options) => {
         if (url === "/api/autotask/compile") {
             return {
                 ok: true,
@@ -295,7 +295,6 @@ async function main() {
         const response = respond(body);
         return new Promise((resolve) => pending.push(() => resolve(response)));
     };
-    app.fetch = global.fetch;
 
     // The helpers agree that the target is the (objective, key result) pair.
     const kr1 = app.autotaskConsentTarget("obj-1", "kr-1");

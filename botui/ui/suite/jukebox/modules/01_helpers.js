@@ -85,6 +85,33 @@
     return String(Math.floor(value / 60)).padStart(2, "0") + ":" + String(value % 60).padStart(2, "0");
   }
 
+  function loadGenre(key) {
+    try { return localStorage.getItem(key) || "ambient"; }
+    catch (error) { return "ambient"; }
+  }
+
+  function saveGenre(key, value) {
+    try { localStorage.setItem(key, value); }
+    catch (error) { /* ignore blocked storage */ }
+  }
+
+  function buildPayload(genre, sequence) {
+    return {
+      title: genre.label + " Radio " + String(sequence).padStart(2, "0"),
+      simple_mode: false,
+      prompt: genre.prompt + ". Instrumental music only. No vocals, no singing, no spoken word, no voice, no choir, and no vocal samples.",
+      description: "",
+      lyrics: "",
+      instrumental: true,
+      duration: 60,
+      batch_size: 1,
+      inference_steps: sequence === 1 ? 4 : 2,
+      thinking: false,
+      enhance: false,
+      audio_format: "wav"
+    };
+  }
+
   window.GBJukeboxHelpers = {
     resizeHostWindow: resizeHostWindow,
     loadVolume: loadVolume,
@@ -92,6 +119,9 @@
     apiFetch: apiFetch,
     audioBlob: audioBlob,
     escapeHtml: escapeHtml,
-    formatTime: formatTime
+    formatTime: formatTime,
+    buildPayload: buildPayload,
+    loadGenre: loadGenre,
+    saveGenre: saveGenre
   };
 })(window);

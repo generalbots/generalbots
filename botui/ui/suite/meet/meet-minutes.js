@@ -10,7 +10,10 @@
   function roomMeetingId() {
     var input = document.getElementById("room-id-input");
     var id = input ? String(input.value || "").trim() : "";
-    return UUID_RE.test(id) ? id : "";
+    if (UUID_RE.test(id)) return id;
+    var params = window.__gbAppParams__;
+    var fromParams = params && params.meeting_id ? String(params.meeting_id).trim() : "";
+    return UUID_RE.test(fromParams) ? fromParams : "";
   }
 
   function show(message) {
@@ -48,4 +51,12 @@
         show(tr("meet-minutes-unavailable", "Minutes are unavailable for this meeting."));
       });
   };
+
+  // #3377 — the meeting details panel follows the meeting the room is bound to.
+  document.addEventListener("gb-meet-joined", function (event) {
+    var detail = event && event.detail;
+    var input = document.getElementById("room-id-input");
+    if (input && detail && detail.room_id) input.value = String(detail.room_id);
+    if (window.loadMeetMinutes) window.loadMeetMinutes();
+  });
 })(window);

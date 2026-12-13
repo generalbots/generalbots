@@ -239,6 +239,7 @@ window.CampStudio.audience = {
       if (excluded) excluded.textContent = "—";
       this.setStatus(this.t("campaigns-audience-pick-list",
         "Pick a list to calculate exclusions exactly."));
+      window.CampStudio.events.emit("audience-changed", null);
       this.validate();
       return;
     }
@@ -255,6 +256,7 @@ window.CampStudio.audience = {
       self.setStatus(self.t("campaigns-audience-ready",
         "Eligibility recalculated: {eligible} eligible, {excluded} suppressed.",
         { eligible: preview.matched_count || 0, excluded: preview.suppressed_count || 0 }));
+      window.CampStudio.events.emit("audience-changed", preview);
       self.validate();
     }).catch(function (error) {
       if (current !== self.requestId) return;
@@ -268,6 +270,7 @@ window.CampStudio.audience = {
           "Not authorized to preview this audience. Scheduling stays blocked.")
         : self.t("campaigns-audience-unavailable",
           "Audience preview is unavailable. Scheduling stays blocked until it returns."), true);
+      window.CampStudio.events.emit("audience-changed", null);
       self.validate();
     });
   },

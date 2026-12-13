@@ -125,10 +125,8 @@ pub(crate) async fn workspace_page_move(
     };
     let current = PagePlacement::from_page(&page);
 
-    if let Some(expected) = req.expected {
-        if expected != current {
-            return conflict("stale", current);
-        }
+    if req.expected.is_some_and(|expected| expected != current) {
+        return conflict("stale", current);
     }
 
     let Ok(mut conn) = state.pool.get() else {

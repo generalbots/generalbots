@@ -44,34 +44,16 @@ pub(crate) fn render_element_svg(element: &DbCanvasElement) -> String {
         String::new()
     };
 
-    let fill = element
-        .properties
-        .get("fill_color")
-        .and_then(|v| v.as_str())
-        .unwrap_or("transparent");
-    let stroke = element
-        .properties
-        .get("stroke_color")
-        .and_then(|v| v.as_str())
-        .unwrap_or("#000000");
-    let stroke_width = element
-        .properties
-        .get("stroke_width")
-        .and_then(|v| v.as_f64())
-        .unwrap_or(2.0);
-    let opacity = element
-        .properties
-        .get("opacity")
-        .and_then(|v| v.as_f64())
-        .unwrap_or(1.0);
+    let kind = ElementType::from_code(element.element_type);
+    let properties = crate::properties_codec::decode(&element.properties);
+    let fill = properties.fill_color.as_deref().unwrap_or("transparent");
+    let stroke = properties.stroke_color.as_deref().unwrap_or("#000000");
+    let stroke_width = properties.stroke_width.unwrap_or(2.0);
+    let opacity = properties.opacity.unwrap_or(1.0);
 
-    match element.element_type.as_str() {
+    match kind.as_str() {
         "rectangle" => {
-            let corner_radius = element
-                .properties
-                .get("corner_radius")
-                .and_then(|v| v.as_f64())
-                .unwrap_or(0.0);
+            let corner_radius = properties.corner_radius.unwrap_or(0.0);
             format!(
                 r##"<rect data-element-id="{id}" x="{x}" y="{y}" width="{width}" height="{height}" rx="{corner_radius}" fill="{fill}" stroke="{stroke}" stroke-width="{stroke_width}" opacity="{opacity}"{transform} class="canvas-element"/>"##
             )
@@ -88,7 +70,7 @@ pub(crate) fn render_element_svg(element: &DbCanvasElement) -> String {
         "line" | "arrow" => {
             let x2 = x + width;
             let y2 = y + height;
-            let marker = if element.element_type == "arrow" {
+            let marker = if kind == ElementType::Arrow {
                 r##" marker-end="url(#arrowhead)""##
             } else {
                 ""
@@ -98,21 +80,9 @@ pub(crate) fn render_element_svg(element: &DbCanvasElement) -> String {
             )
         }
         "text" => {
-            let text = element
-                .properties
-                .get("text")
-                .and_then(|v| v.as_str())
-                .unwrap_or("");
-            let font_size = element
-                .properties
-                .get("font_size")
-                .and_then(|v| v.as_f64())
-                .unwrap_or(16.0);
-            let font_family = element
-                .properties
-                .get("font_family")
-                .and_then(|v| v.as_str())
-                .unwrap_or("sans-serif");
+            let text = properties.text.as_deref().unwrap_or("");
+            let font_size = properties.font_size.unwrap_or(16.0);
+            let font_family = properties.font_family.as_deref().unwrap_or("sans-serif");
             let text_y = y + font_size;
             format!(
                 r##"<text data-element-id="{id}" x="{x}" y="{text_y}" font-size="{font_size}" font-family="{font_family}" fill="{fill}" opacity="{opacity}"{transform} class="canvas-element">{text}</text>"##,
@@ -120,26 +90,14 @@ pub(crate) fn render_element_svg(element: &DbCanvasElement) -> String {
             )
         }
         "freehand_path" => {
-            let path_data = element
-                .properties
-                .get("path_data")
-                .and_then(|v| v.as_str())
-                .unwrap_or("");
+            let path_data = properties.path_data.as_deref().unwrap_or("");
             format!(
                 r##"<path data-element-id="{id}" d="{path_data}" fill="none" stroke="{stroke}" stroke-width="{stroke_width}" opacity="{opacity}"{transform} class="canvas-element"/>"##
             )
         }
         "sticky" => {
-            let text = element
-                .properties
-                .get("text")
-                .and_then(|v| v.as_str())
-                .unwrap_or("");
-            let bg = element
-                .properties
-                .get("fill_color")
-                .and_then(|v| v.as_str())
-                .unwrap_or("#ffeb3b");
+            let text = properties.text.as_deref().unwrap_or("");
+            let bg = properties.fill_color.as_deref().unwrap_or("#ffeb3b");
             format!(
                 r##"<g data-element-id="{id}" class="canvas-element sticky-note"{transform}>
 <rect x="{x}" y="{y}" width="{width}" height="{height}" fill="{bg}" stroke="#000" stroke-width="1"/>

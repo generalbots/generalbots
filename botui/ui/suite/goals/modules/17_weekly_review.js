@@ -102,9 +102,11 @@
     const teams = {};
     items.forEach((item) => {
       if (item.period) periods[item.period] = true;
-      if (item.owner_id) owners[item.owner_id] = item.owner_name || item.owner_id;
-      if (item.team_id) teams[item.team_id] = item.team_id;
-      if (item.department_id) teams[item.department_id] = item.department_id;
+      if (item.owner_id) owners[item.owner_id] = item.owner_name || item.owner_id.slice(0, 8);
+      if (item.team_id) teams[item.team_id] = item.team_name || item.team_id.slice(0, 8);
+      if (item.department_id) {
+        teams[item.department_id] = item.department_name || item.department_id.slice(0, 8);
+      }
     });
     const periodSelect = document.getElementById("goals-review-period");
     if (periodSelect) {
@@ -124,7 +126,7 @@
     if (teamSelect) {
       teamSelect.innerHTML = optionHtml("", reviewT("goals-review-all-teams", "All teams"), !filters.team) +
         Object.keys(teams).sort().map((id) =>
-          optionHtml(id, id.slice(0, 8), filters.team === id)).join("");
+          optionHtml(id, teams[id], filters.team === id)).join("");
       filters.team = teamSelect.value;
     }
   }
@@ -142,8 +144,12 @@
   }
 
   function primaryAction(item) {
-    if (item.next_action === "review_outcome") return "review_outcome";
-    if (item.next_action === "fix_run") return "fix_run";
+    // The server names the next action (`review_outcome`, `fix_run`,
+    // `open_task`, `check_in`, `review`); the row must run that action, not
+    // collapse every unknown one into a check-in.
+    const action = item && item.next_action;
+    if (action === "review_outcome" || action === "fix_run" || action === "open_task" ||
+        action === "check_in" || action === "review") return action;
     return "check_in";
   }
 
@@ -190,7 +196,7 @@
       'data-review-do="' + action + '">' + escapeHtml(reviewT(label[0], label[1])) + "</button>" +
       (item.run_id ? '<button class="btn-run review-run" type="button" data-review-run="' +
         escapeHtml(item.run_id) + '">' + escapeHtml(reviewT("goals-review-open-run", "Open run")) + "</button>" : "") +
-      (item.task_id ? '<button class="btn-run review-task" type="button" data-review-task="' +
+      (item.task_id && action !== "open_task" ? '<button class="btn-run review-task" type="button" data-review-task="' +
         escapeHtml(item.task_id) + '">' + escapeHtml(reviewT("goals-review-action-task", "Open task")) + "</button>" : "") +
       "</div></article>";
   }
@@ -320,9 +326,13 @@
   }
 
   // Keyboard: arrows move between rows, Enter opens the row's primary action.
+  // A focused button inside the row keeps its native Enter/Space activation.
   function onKeydown(event) {
     const item = event.target.closest && event.target.closest("[data-review-item]");
     if (!item) return;
+    const interactive = event.target.closest &&
+      event.target.closest("button, a, input, select, textarea");
+    if (interactive && (event.key === "Enter" || event.key === " ")) return;
     const items = Array.prototype.slice.call(
       document.querySelectorAll("#goals-review-list [data-review-item]"),
     );

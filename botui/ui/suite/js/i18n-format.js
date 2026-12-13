@@ -9,9 +9,22 @@
     }
   }
 
+  function toDate(value) {
+    // A date-only value names a civil day; parsing it as UTC midnight shifts
+    // the day west of UTC. The shared date layer owns that distinction.
+    if (window.GBDateTime && typeof window.GBDateTime.toDate === "function") {
+      return window.GBDateTime.toDate(value);
+    }
+    if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())) {
+      var parts = value.trim().split("-");
+      return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 12, 0, 0, 0);
+    }
+    return value instanceof Date ? value : new Date(value);
+  }
+
   function formatDate(value, options) {
     try {
-      return new Intl.DateTimeFormat(activeLocale(), options).format(new Date(value));
+      return new Intl.DateTimeFormat(activeLocale(), options).format(toDate(value));
     } catch (e) {
       return String(value);
     }

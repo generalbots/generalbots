@@ -46,6 +46,16 @@ pub(crate) fn marker(run_id: &str, slot: i64) -> String {
     format!("goal-run:{run_id}:{slot}")
 }
 
+/// Whether the applied check-ins already carry this ledger slot's marker.
+///
+/// A note is `goal-run:<run>:<slot> reviewed …` (or the auto variant), never
+/// the bare marker, so the comparison has to be a substring match — exactly
+/// what `marker_exists` does in SQL (#3375).
+fn note_has_marker(notes: &[String], run_id: &str, slot: i64) -> bool {
+    let marker_text = marker(run_id, slot);
+    notes.iter().any(|note| note.contains(marker_text.as_str()))
+}
+
 /// `GET /api/goals/key-results/:id/autotask` — everything the review needs.
 pub async fn get_autotask_outcome(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
@@ -73,14 +83,22 @@ pub async fn get_autotask_outcome(
             .iter()
             .filter_map(|row| row.note.clone())
             .collect();
+        let reversed: std::collections::HashSet<String> = history
+            .iter()
+            .filter(|row| row.source == CHECKIN_SOURCE_REVERSAL)
+            .filter_map(|row| row.note.as_deref())
+            .filter_map(|note| note.strip_prefix("reversal-of:"))
+            .filter_map(|rest| rest.split_whitespace().next())
+            .map(str::to_string)
+            .collect();
         let proposal = checkpoints.iter().find(|checkpoint| {
             checkpoint.outcome == "succeeded"
                 && checkpoint.finished_at.is_some()
                 && checkpoint.value.is_some()
                 && checkpoint.checkin_source.is_none()
-                && run.as_ref().map_or(false, |run| {
-                    !applied.contains(&marker(&run.id, checkpoint.slot))
-                })
+                && run
+                    .as_ref()
+                    .map_or(false, |run| !note_has_marker(&applied, &run.id, checkpoint.slot))
         });
         let task = match &run {
             Some(run) if run.status == "paused" && run.reason.as_deref() == Some("failure_limit") => {
@@ -101,10 +119,11 @@ pub async fn get_autotask_outcome(
         let evidence: Vec<Value> = checkpoints
             .iter()
             .map(|checkpoint| {
-                let applied_marker = run
-                    .as_ref()
-                    .map(|run| applied.contains(&marker(&run.id, checkpoint.slot)))
-                    .unwrap_or(false);
+                let applied_marker = checkpoint.checkin_source.is_some()
+                    || run
+                        .as_ref()
+                        .map(|run| note_has_marker(&applied, &run.id, checkpoint.slot))
+                        .unwrap_or(false);
                 json!({
                     "slot": checkpoint.slot,
                     "started_at": checkpoint.started_at,
@@ -141,6 +160,7 @@ pub async fn get_autotask_outcome(
                     "new_value": row.new_value,
                     "note": row.note,
                     "source": row.source,
+                    "reversed": reversed.contains(&row.id.to_string()),
                     "created_at": row.created_at,
                 })
             })

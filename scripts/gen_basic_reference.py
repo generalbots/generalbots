@@ -166,6 +166,19 @@ def index_page(inv: dict, pages: dict[str, str]) -> str:
                   "use it, no registration exists, and `USE TOOL` is the implemented form.",
                   "Either implement it as an alias of `USE TOOL` or migrate those templates;",
                   "until then the reference never marks it implemented."]
+    lines += ["", "## Unavailable (not registered)", "",
+              "`get_unavailable_keywords()` lists verbs that were removed from the catalog",
+              "because no `register_custom_syntax`, `register_fn`, directive or rewrite",
+              "executes them. A script using one fails at compile time; the last column",
+              "names the registered surface to use instead.", ""]
+    if inv["unavailable"]:
+        lines += ["| Verb | Alternative | `.bas` templates using it |", "|---|---|---|"]
+        for entry in inv["unavailable"]:
+            name = entry["name"]
+            lines.append(f"| `{name}` | {entry['alternative'] or '—'} | "
+                         f"{inv['template_usage'].get(name, 0)} |")
+    else:
+        lines.append("None: every previously unavailable verb is registered.")
     lines += ["", "## See also", "",
               "- [Keyword overview](./../keywords.md)",
               "- [Grammar summary](./grammar-summary.md)",
@@ -256,7 +269,14 @@ def main() -> int:
         for claim in inv["doc_claims"]:
             print(f"documented but not registered: {claim['name']} "
                   f"(botbook/src/04-basic-scripting/{claim['page']})")
-        return 1 if stale or unregistered or inv["doc_claims"] else 0
+        for name in inv["reactivated"]:
+            print(f"registered but still listed unavailable: {name} "
+                  "(move it into get_all_keywords and delete the entry)")
+        for name in inv["advertised_unavailable"]:
+            print(f"advertised and listed unavailable: {name} "
+                  "(a name cannot be both)")
+        return 1 if (stale or unregistered or inv["doc_claims"]
+                     or inv["reactivated"] or inv["advertised_unavailable"]) else 0
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     for path, body in sorted(files.items()):
         path.write_text(body, encoding="utf-8")

@@ -31,6 +31,7 @@ function plRenderQueue() {
     const host = plElement("playlist-items");
     if (!host) return;
     host.innerHTML = "";
+    plRenderNowPlaying();
     const items = PL.playlist && Array.isArray(PL.playlist.items) ? PL.playlist.items : [];
     if (!items.length) {
         const empty = document.createElement("p");
@@ -39,11 +40,22 @@ function plRenderQueue() {
         host.appendChild(empty);
         return;
     }
+    const currentPath = PL.current ? PL.current.path : "";
+    let currentIndex = items.findIndex((item) => (item.media_path || "") === currentPath);
+    let nextIndex = -1;
+    const from = currentIndex === -1 ? 0 : currentIndex + 1;
+    for (let i = from; i < items.length; i += 1) {
+        if (plIsPlayable(items[i])) {
+            nextIndex = i;
+            break;
+        }
+    }
     items.forEach((item, index) => {
         const path = item.media_path || "";
         const label = item.title || plBaseName(path);
         const row = document.createElement("div");
         row.className = "playlist-item";
+        if (index === nextIndex) row.classList.add("up-next");
         row.setAttribute("data-id", item.id);
         row.setAttribute("data-path", path);
         row.setAttribute("draggable", "true");
@@ -58,6 +70,22 @@ function plRenderQueue() {
         title.className = "playlist-item-title";
         title.textContent = label;
         title.addEventListener("click", () => plPlayQueueIndex(index));
+
+        if (index === nextIndex) {
+            const badge = document.createElement("span");
+            badge.className = "queue-next-badge";
+            badge.textContent = plTr("player-up-next-label", "Up next");
+            row.appendChild(order);
+            row.appendChild(title);
+            const playable = document.createElement("span");
+            playable.className = "queue-next-state";
+            playable.textContent = plTr("player-playable", "Playable");
+            row.appendChild(badge);
+            row.appendChild(playable);
+        } else {
+            row.appendChild(order);
+            row.appendChild(title);
+        }
 
         const up = document.createElement("button");
         up.type = "button";
@@ -102,13 +130,23 @@ function plRenderQueue() {
             plQueueMoveBefore(dragged, item.id);
         });
 
-        row.appendChild(order);
-        row.appendChild(title);
         row.appendChild(up);
         row.appendChild(down);
         row.appendChild(remove);
         host.appendChild(row);
     });
+}
+
+function plRenderNowPlaying() {
+    const node = plElement("queue-now-playing");
+    if (!node) return;
+    if (!PL.current) {
+        node.hidden = true;
+        node.textContent = "";
+        return;
+    }
+    node.hidden = false;
+    node.textContent = plTr("player-queue-now-playing", "Now playing: {name}", { name: PL.current.name });
 }
 
 function plQueueSnapshot() {

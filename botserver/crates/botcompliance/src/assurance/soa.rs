@@ -216,7 +216,7 @@ pub fn statement_of_applicability(
         }
         for risk in linked {
             for control_id in &risk.current_controls {
-                if control_key(control_id) == *key {
+                if control_key(control_id) == key.as_str() {
                     missing_controls.push(MissingControl {
                         risk_id: risk.id.clone(),
                         control_id: control_id.clone(),

@@ -166,6 +166,24 @@ clock-tab-stopwatch = Cronometro
 clock-tab-timer = Timer
 weather-search-prompt = Cerca una città per vedere le condizioni attuali.
 
+# weather search failure states (#3548)
+weather-searching = Ricerca…
+weather-locating = Localizzazione…
+weather-search-failed = Impossibile trovare “{ $city }”.
+weather-keeping-last = Sono mostrate le ultime previsioni confermate per { $city }.
+weather-keeping-last-plain = Sono mostrate le ultime previsioni confermate.
+weather-stale-notice = Aggiornato alle { $time } — impossibile aggiornare.
+weather-time-earlier = una visita precedente
+weather-offline-hint = Riprova più tardi o cerca un’altra città.
+weather-location-unavailable = Posizione non disponibile — { $reason }.
+weather-location-timeout = la ricerca della posizione è scaduta
+weather-location-denied = il browser ha negato o non ha trovato la tua posizione
+weather-location-hint = digita il nome di una città
+weather-week-empty = Nessuna previsione settimanale disponibile.
+weather-day-fallback = Giorno { $day }
+weather-conditions-fallback = Condizioni attuali
+weather-current-location = Posizione attuale
+
 # semantic i18n key (#2542)
 goals-loading-objectives = Caricamento obiettivi...
 
@@ -1567,3 +1585,13 @@ app-removed-concierge = Concierge è stato rimosso. Chiedi all'assistente in Cha
 app-removed-compliance = Compliance è stato rimosso. I dati di audit restano disponibili per le funzioni server che li usano.
 app-admin-only-title = Solo amministratore
 app-admin-only-body = Questa console è disponibile solo per gli account amministratore.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+clock-ask-timezone = Aiuto sui fusi orari
+clock-ask-title = Aiuto sui fusi orari
+clock-ask-question = Come cambio il fuso orario mostrato in Orologio e come leggo la differenza rispetto alla mia ora locale?
+clock-ask-context = Orologio · {mode}
+clock-chat-unavailable = Chat non è disponibile qui. Apri Chat dal desktop per chiedere informazioni sui fusi orari.
+clock-lap = Giro {n}

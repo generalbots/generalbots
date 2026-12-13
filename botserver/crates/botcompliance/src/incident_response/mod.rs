@@ -421,6 +421,8 @@ mod incident_response_service;
 mod new_incident;
 mod check_sla_breaches;
 
+pub mod exercise;
+
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;
@@ -428,3 +430,7 @@ mod tests;
 #[cfg(test)]
 #[path = "listing_tests.rs"]
 mod listing_tests;
+
+#[cfg(test)]
+#[path = "exercise/tests.rs"]
+mod exercise_tests;

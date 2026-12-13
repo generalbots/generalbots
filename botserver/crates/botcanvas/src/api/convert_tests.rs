@@ -25,11 +25,11 @@ fn db_canvas(background_color: Option<&str>) -> DbCanvas {
     }
 }
 
-fn db_element(element_type: &str, properties: serde_json::Value) -> DbCanvasElement {
+fn db_element(element_type: ElementType, properties: serde_json::Value) -> DbCanvasElement {
     DbCanvasElement {
         id: Uuid::nil(),
         canvas_id: Uuid::nil(),
-        element_type: element_type.to_string(),
+        element_type: element_type.code(),
         x: 1.0,
         y: 2.0,
         width: 3.0,
@@ -59,8 +59,8 @@ fn missing_background_falls_back_to_white() {
 #[test]
 fn canvas_fields_and_element_order_are_preserved() {
     let elements = vec![
-        db_to_canvas_element(db_element("text", serde_json::json!({}))),
-        db_to_canvas_element(db_element("ellipse", serde_json::json!({}))),
+        db_to_canvas_element(db_element(ElementType::Text, serde_json::json!({}))),
+        db_to_canvas_element(db_element(ElementType::Ellipse, serde_json::json!({}))),
     ];
     let canvas = db_to_canvas(db_canvas(Some("#000000")), elements);
     assert_eq!(canvas.width, 640);
@@ -81,7 +81,7 @@ fn canvas_fields_and_element_order_are_preserved() {
 #[test]
 fn element_rows_map_every_column() {
     let element = db_to_canvas_element(db_element(
-        "sticky",
+        ElementType::Sticky,
         serde_json::json!({ "fill_color": "#fde68a", "text": "note" }),
     ));
     assert_eq!(element.element_type, ElementType::Sticky);
@@ -97,8 +97,10 @@ fn element_rows_map_every_column() {
 }
 
 #[test]
-fn invalid_properties_and_unknown_labels_degrade_without_panicking() {
-    let element = db_to_canvas_element(db_element("not-a-type", serde_json::json!("nope")));
+fn invalid_properties_and_unknown_codes_degrade_without_panicking() {
+    let mut row = db_element(ElementType::Rectangle, serde_json::json!("nope"));
+    row.element_type = 0;
+    let element = db_to_canvas_element(row);
     assert_eq!(element.element_type, ElementType::Rectangle);
     assert_eq!(element.properties.fill_color, None);
     assert_eq!(element.properties.text, None);

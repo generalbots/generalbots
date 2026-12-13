@@ -1399,6 +1399,16 @@ jobs:
           python3 scripts/check_laptop_gate_audit.py
           python3 scripts/check_secure_boot_audit.py
 
+      # #3588/#3589 — production change provenance and record retention are
+      # asserted from the committed sources: request -> deploy -> rollback on
+      # both rollback paths, and bounded/disposed primary, copy and derived
+      # records. No live Vibe VM, database or disk is touched here.
+      - name: "Guard: change trace and record retention (#3588/#3589)"
+        run: |
+          set -euo pipefail
+          python3 scripts/check_production_change_trace_audit.py
+          python3 scripts/check_record_retention_audit.py
+
       # #2119 — flake policy. The committed registry must be complete and
       # inside its 14-day SLA on every PR. The history scan needs CI logs, so it
       # is a documented manual/nightly run:

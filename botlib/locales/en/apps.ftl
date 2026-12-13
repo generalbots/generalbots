@@ -166,6 +166,24 @@ clock-tab-stopwatch = Stopwatch
 clock-tab-timer = Timer
 weather-search-prompt = Search for a city to see current conditions.
 
+# weather search failure states (#3548)
+weather-searching = Searching…
+weather-locating = Locating…
+weather-search-failed = Couldn't find “{ $city }”.
+weather-keeping-last = Still showing the last confirmed forecast for { $city }.
+weather-keeping-last-plain = Still showing the last confirmed forecast.
+weather-stale-notice = As of { $time } — couldn't refresh.
+weather-time-earlier = an earlier visit
+weather-offline-hint = Try again later or search another city.
+weather-location-unavailable = Location unavailable — { $reason }.
+weather-location-timeout = location lookup timed out
+weather-location-denied = the browser denied or could not find your location
+weather-location-hint = type a city name
+weather-week-empty = No week forecast available.
+weather-day-fallback = Day { $day }
+weather-conditions-fallback = Current conditions
+weather-current-location = Current location
+
 # semantic i18n key (#2542)
 goals-loading-objectives = Loading objectives...
 
@@ -1567,3 +1585,13 @@ app-removed-concierge = Concierge was removed. Ask the assistant in Chat to plan
 app-removed-compliance = Compliance was removed. Audit data stays available to the server features that use it.
 app-admin-only-title = Administrator only
 app-admin-only-body = This console is available to administrator accounts only.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+clock-ask-timezone = Time zone help
+clock-ask-title = Time zone help
+clock-ask-question = How do I change the time zone shown in Clock, and how do I read the offset versus my local time?
+clock-ask-context = Clock · {mode}
+clock-chat-unavailable = Chat is not available here. Open Chat from the desktop to ask about time zones.
+clock-lap = Lap {n}

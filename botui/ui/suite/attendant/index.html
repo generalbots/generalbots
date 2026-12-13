@@ -99,6 +99,24 @@
             </div>
         </div>
 
+        <div class="queue-claim-next" id="queueClaimNext" hidden>
+            <button type="button" class="action-btn primary queue-claim-next-btn" id="claimNextBtn"
+                aria-keyshortcuts="N"
+                data-i18n-title="attendant-claim-next-title"
+                data-i18n-aria-label="attendant-claim-next-title">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="2" aria-hidden="true">
+                    <path d="M5 12h14" />
+                    <path d="M13 6l6 6-6 6" />
+                </svg>
+                <span data-i18n="attendant-claim-next">Claim next</span>
+            </button>
+            <p class="queue-claim-next-state" id="claimNextState" role="status" aria-live="polite" hidden></p>
+            <p class="queue-claim-next-hint" data-i18n="attendant-claim-next-hint">
+                Next in queue · press N
+            </p>
+        </div>
+
         <div class="queue-filters" role="group" data-i18n-aria-label="attendant-filter-queue">
             <button type="button" class="filter-btn active" data-filter="all" aria-pressed="true">
                 <span data-i18n="attendant-filter-all">All</span> <span class="badge" id="allBadge">0</span>

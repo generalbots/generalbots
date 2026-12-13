@@ -13,9 +13,10 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::conversation::{build_conversations, Conversation, MessageFacts};
+use crate::conversation_labels::{by_conversation, matches_filter};
 use crate::conversation_render::{list_rows, styles_from};
 use crate::conversation_store::{
-    account_rows, load_user_messages, StoredMessage, CONVERSATION_SCAN_LIMIT,
+    account_rows, label_assignments, load_user_messages, StoredMessage, CONVERSATION_SCAN_LIMIT,
 };
 use crate::models::AppState;
 
@@ -60,11 +61,24 @@ pub(crate) async fn render_mail_list(
     user_id: Uuid,
     folder: &str,
 ) -> Html<String> {
+    render_mail_list_filtered(state, user_id, folder, None).await
+}
+
+/// The same list narrowed to one category (#3482). The category names the
+/// view; the conversation itself still spans every folder of the account.
+pub(crate) async fn render_mail_list_filtered(
+    state: &Arc<AppState>,
+    user_id: Uuid,
+    folder: &str,
+    label: Option<&str>,
+) -> Html<String> {
     let folder = folder.to_string();
+    let label = label.map(str::to_string);
     let pool = state.pool.clone();
     let loaded = tokio::task::spawn_blocking(move || {
         let messages = load_user_messages(&pool, user_id, CONVERSATION_SCAN_LIMIT)?;
         let accounts = account_rows(&pool, user_id)?;
+        let labels = label_assignments(&pool, user_id)?;
         let mut conn = pool.get().map_err(|error| format!("DB connection error: {error}"))?;
         let health = diesel::sql_query(
             "SELECT id, email, last_sync_at, last_error FROM user_email_accounts \
@@ -74,11 +88,11 @@ pub(crate) async fn render_mail_list(
         .bind::<diesel::sql_types::Uuid, _>(user_id)
         .load::<HealthRow>(&mut conn)
         .map_err(|error| format!("Mailbox health query failed: {error}"))?;
-        Ok::<_, String>((messages, accounts, health))
+        Ok::<_, String>((messages, accounts, health, labels))
     })
     .await;
 
-    let (messages, accounts, health) = match loaded {
+    let (messages, accounts, health, labels) = match loaded {
         Ok(Ok(value)) => value,
         Ok(Err(error)) => {
             log::error!("Email list query error: {error}");
@@ -116,22 +130,34 @@ pub(crate) async fn render_mail_list(
         .collect();
     let conversations = build_conversations(&facts);
     let styles = styles_from(&accounts);
+    let category = label.clone().unwrap_or_default();
     let visible: Vec<Conversation> = conversations
         .into_iter()
         .filter(|conversation| matches_view(conversation, &folder))
+        .filter(|conversation| matches_filter(conversation, &labels, &category))
         .collect();
+    let chips = by_conversation(&labels, &visible);
 
     let mut html = state_marker(&health);
     html.push_str(&banner_html(&health, &folder));
-    html.push_str(&list_rows(&visible, &styles, &folder));
+    html.push_str(&list_rows(&visible, &styles, &folder, &chips));
 
     if visible.is_empty() {
-        html.push_str(&empty_state(
-            "mail-state-empty-title",
-            "This folder is empty",
-            "mail-state-empty-desc",
-            "New messages arrive here. Write one yourself if you need to start the conversation.",
-        ));
+        if category.trim().is_empty() {
+            html.push_str(&empty_state(
+                "mail-state-empty-title",
+                "This folder is empty",
+                "mail-state-empty-desc",
+                "New messages arrive here. Write one yourself if you need to start the conversation.",
+            ));
+        } else {
+            html.push_str(&empty_state(
+                "mail-category-empty-title",
+                "No messages carry this category",
+                "mail-category-empty-desc",
+                "Apply the category to a message, or choose another category in the navigation.",
+            ));
+        }
     }
 
     Html(html)

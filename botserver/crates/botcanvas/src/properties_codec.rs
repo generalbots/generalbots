@@ -89,3 +89,7 @@ pub(crate) fn decode(value: &Value) -> ElementProperties {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "properties_codec_tests.rs"]
+mod tests;

@@ -369,3 +369,23 @@ xrm-task-open-failed = Could not open the Browser
 xrm-task-no-url = This task has no URL
 xrm-task-no-run = This task has no fill run
 xrm-task-record-failed = Could not record the outcome
+
+# #3473 — pipeline move with forecast preview
+xrm-move-stage = Move to stage
+xrm-move-from = From
+xrm-move-to = To
+xrm-move-value = Deal value
+xrm-move-probability = Win probability
+xrm-move-expected-close = Expected close
+xrm-move-forecast-change = Forecast change
+xrm-move-no-date = Not set
+xrm-move-email = Email
+xrm-move-email-subject = Following up on {$deal}
+xrm-move-confirm = Move deal
+xrm-move-moving = Moving…
+xrm-move-saved = Moved to {$stage}
+xrm-move-failed = The move was not saved. Check your access and try again.
+xrm-move-required = Required fields
+xrm-move-missing = Missing required fields: {$fields}
+xrm-move-preview-failed = Preview unavailable. Try again.
+xrm-move-same-stage = Already in this stage

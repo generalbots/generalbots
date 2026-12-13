@@ -31,7 +31,7 @@ mod tests;
 
 pub use api::routes;
 pub use handoff::{browser_link, HandoffInput, HandoffResult, XrmFormFillRun};
-pub use harvest::{harvest, Harvest, HarvestedEmail};
+pub use harvest::{Harvest, HarvestedEmail};
 pub use map::{FieldMap, MappedField, TrickHint};
 pub use scan::{Field, FieldOption};
 pub use tasks::XrmTask;

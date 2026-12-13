@@ -10,6 +10,7 @@ use std::fmt::Write;
 use uuid::Uuid;
 
 use crate::conversation::{sender_label, split_quoted_html, split_quoted_text, Conversation};
+use crate::conversation_labels::LabelChip;
 use crate::conversation_store::{AccountRow, StoredMessage};
 
 const ACCOUNT_COLORS: [&str; 8] = [
@@ -104,6 +105,36 @@ fn action_buttons(conversation: &Conversation, folder: &str) -> String {
     )
 }
 
+/// A category marker: the name is always readable, the colour is decorative.
+/// Only a `#rgb`/`#rrggbb` value from the catalogue is used as a colour; any
+/// other stored value falls back to the identity accent (#3482).
+fn label_chips_html(chips: &[LabelChip]) -> String {
+    if chips.is_empty() {
+        return String::new();
+    }
+    let mut html = String::from(r#"<span class="mail-labels">"#);
+    for chip in chips {
+        let candidate = chip.color.trim();
+        let valid = candidate.len() == 4 || candidate.len() == 7;
+        let is_hex = candidate.starts_with('#')
+            && candidate[1..].chars().all(|c| c.is_ascii_hexdigit());
+        let color = if valid && is_hex {
+            candidate
+        } else {
+            "var(--id-accent)"
+        };
+        if let Err(e) = write!(
+            html,
+            r##"<span class="mail-label" style="--label-color:{color}">{}</span>"##,
+            escape(&chip.name)
+        ) {
+            log::warn!("Failed to render a category chip: {e}");
+        }
+    }
+    html.push_str("</span>");
+    html
+}
+
 /// One row per conversation. `folder` is only a view filter: a row appears when
 /// the conversation has a message in it, while the counts cover every message
 /// of the conversation so the list never disagrees with the pane.
@@ -111,6 +142,7 @@ pub(crate) fn list_rows(
     conversations: &[Conversation],
     styles: &AccountStyles,
     folder: &str,
+    labels: &HashMap<Uuid, Vec<LabelChip>>,
 ) -> String {
     let mut html = String::new();
     for conversation in conversations {
@@ -153,16 +185,21 @@ pub(crate) fn list_rows(
             escape(folder)
         );
         let date = conversation.newest_at.format("%b %d, %H:%M").to_string();
+        let chips = labels
+            .get(&conversation.id)
+            .map(|chips| label_chips_html(chips))
+            .unwrap_or_default();
 
         if let Err(e) = write!(
             html,
-            r##"<div class="mail-item mail-item-thread{unread_class}" data-account-id="{account}" data-thread-id="{thread_id}" hx-get="{href}" hx-target="#mail-content" hx-swap="innerHTML"><input type="checkbox" class="mail-item-checkbox" data-id="{thread_id}" data-kind="thread" onclick="event.stopPropagation()" aria-label="{subject}" /><div class="mail-header"><span class="account-dot" style="background:{color};" title="{account_label}"></span><span class="mail-from">{senders}</span><span class="mail-thread-count">{count}</span>{unread_count}<span class="mail-time">{date}</span></div><div class="mail-subject">{subject}{flagged}{attachment}</div><div class="mail-preview">{preview}</div>{actions}</div>"##,
+            r##"<div class="mail-item mail-item-thread{unread_class}" data-account-id="{account}" data-thread-id="{thread_id}" tabindex="0" hx-get="{href}" hx-target="#mail-content" hx-swap="innerHTML"><input type="checkbox" class="mail-item-checkbox" data-id="{thread_id}" data-kind="thread" onclick="event.stopPropagation()" data-i18n-aria-label="mail-thread-select" data-i18n-params='{{"subject":"{subject}"}}' aria-label="{subject}" /><div class="mail-header"><span class="account-dot" style="background:{color};" title="{account_label}"></span><span class="mail-from">{senders}</span><span class="mail-thread-count">{count}</span>{unread_count}<span class="mail-time">{date}</span></div><div class="mail-subject">{subject}{flagged}{attachment}</div><div class="mail-preview">{preview}</div>{chips}{actions}</div>"##,
             account = conversation.account_id,
             senders = join_senders(conversation, self_email),
             count = count,
             date = escape(&date),
             subject = escape(&conversation.subject),
             preview = escape(&conversation.preview),
+            chips = chips,
             actions = action_buttons(conversation, folder),
             color = color,
             account_label = account_label,
@@ -263,6 +300,7 @@ pub(crate) fn detail_html(
     messages: &[StoredMessage],
     styles: &AccountStyles,
     folder: &str,
+    labels: &[LabelChip],
 ) -> String {
     if messages.is_empty() {
         return empty_state("mail-thread-empty", "No messages in this conversation");
@@ -305,12 +343,13 @@ pub(crate) fn detail_html(
         ),
     };
     let mut html = format!(
-        r##"<div class="thread-view" data-thread-id="{id}" data-account-id="{account}"><div class="thread-header"><div class="thread-heading"><h2>{subject}</h2><p class="thread-meta">{count}{unread}</p></div><div class="thread-header-actions">{refresh}{actions}</div></div>"##,
+        r##"<div class="thread-view" data-thread-id="{id}" data-account-id="{account}"><div class="thread-header"><div class="thread-heading"><h2>{subject}</h2><p class="thread-meta">{count}{unread}</p>{chips}</div><div class="thread-header-actions">{refresh}{actions}</div></div>"##,
         id = conversation.id,
         account = conversation.account_id,
         subject = escape(&conversation.subject),
         count = count,
         unread = unread,
+        chips = label_chips_html(labels),
         actions = action_buttons(conversation, folder),
     );
 
@@ -319,14 +358,32 @@ pub(crate) fn detail_html(
         let date = message.received_at.format("%b %d, %Y %H:%M").to_string();
         let open = if index == newest_index { " open" } else { "" };
         let unread = if message.is_read { "" } else { " unread" };
+        // #3502 — the answer controls sit next to the message they answer, so
+        // replying to an earlier turn never needs a second look at the bottom
+        // of the conversation. The capture handler in the mail app opens the
+        // JSON compose modal from these data attributes.
+        let (reply_to, reply_cc) = reply_targets(message, account_email);
+        let in_reply_to = message
+            .message_id_header
+            .as_deref()
+            .map(escape)
+            .unwrap_or_default();
+        let subject = escape(&conversation.subject);
         if let Err(e) = write!(
             html,
-            r##"<details class="thread-message{unread}"{open} data-id="{id}"><summary class="thread-msg-header"><span class="account-dot" style="background:{color};"></span><span class="thread-sender">{sender}</span><span class="thread-from text-sm text-gray">&lt;{from}&gt;</span><span class="thread-date text-sm text-gray">{date}</span></summary>{body}</details>"##,
+            r##"<details class="thread-message{unread}"{open} data-id="{id}"><summary class="thread-msg-header"><span class="account-dot" style="background:{color};"></span><span class="thread-sender">{sender}</span><span class="thread-from text-sm text-gray">&lt;{from}&gt;</span><span class="thread-date text-sm text-gray">{date}</span></summary><div class="thread-msg-actions"><button type="button" class="thread-msg-action" data-reply-from="{reply_from}" data-reply-subject="{subject}" data-in-reply-to="{in_reply_to}" data-i18n="email-reply">Reply</button><button type="button" class="thread-msg-action" data-reply-from="{reply_from}" data-reply-to="{reply_to}" data-reply-cc="{reply_cc}" data-reply-subject="{subject}" data-in-reply-to="{in_reply_to}" data-i18n="email-reply-all">Reply all</button><button type="button" class="thread-msg-action" data-forward-from="{reply_from}" data-forward-subject="{subject}" data-i18n="mail-thread-forward">Forward</button><details class="thread-more"><summary class="thread-more-toggle" data-i18n-title="mail-thread-more" data-i18n-aria-label="mail-thread-more" title="More" aria-label="More">&#8943;</summary><div class="thread-more-menu"><button type="button" hx-post="/api/ui/email/thread/{thread}/archive?folder={folder}" hx-target="#mail-list" hx-swap="innerHTML" data-i18n="mail-thread-archive">Archive</button><button type="button" onclick="mailMoveTo('{id}')" data-i18n="mail-move-to">Move to…</button><button type="button" onclick="mailCategorize('{id}')" data-i18n="mail-categorize">Categorize…</button><button type="button" hx-delete="/api/ui/email/{id}/delete" hx-target="#mail-list" hx-swap="innerHTML" data-i18n="action-delete">Delete</button></div></details></div>{body}</details>"##,
             id = message.id,
             color = color,
             sender = escape(&sender_label(&message.from_address)),
             from = escape(&message.from_address),
             date = escape(&date),
+            reply_from = escape(&reply_to),
+            reply_to = escape(&reply_to),
+            reply_cc = escape(&reply_cc),
+            subject = subject,
+            in_reply_to = in_reply_to,
+            thread = conversation.id,
+            folder = botsecurity_core::validation::sanitize_html(folder),
             body = message_body(message),
         ) {
             log::warn!("Failed to render a conversation message: {e}");

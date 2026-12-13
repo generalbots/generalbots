@@ -172,11 +172,11 @@
 </section>
 <section class="tab-panel" id="panel-attendance">
 <div class="section-header">
-<h2 data-i18n="hr-todays-attendance">Today's Attendance</h2>
+<h2 id="hr-attendance-heading" data-i18n="hr-todays-attendance">Today's Attendance</h2>
 <div class="attendance-stats" id="attendanceStats"></div>
 </div>
-<table class="data-table" id="attendanceTable">
-<thead><tr><th data-i18n="hr-col-employee">Employee</th><th data-i18n="contacts-field-department">Department</th><th data-i18n="hr-col-clock-in">Clock In</th><th data-i18n="hr-col-clock-out">Clock Out</th><th data-i18n="hr-col-hours">Hours</th><th data-i18n="label-status">Status</th></tr></thead>
+<table class="data-table" id="attendanceTable" data-gb-table aria-labelledby="hr-attendance-heading">
+<thead><tr><th data-i18n="hr-col-employee">Employee</th><th data-i18n="contacts-field-department">Department</th><th data-i18n="hr-col-clock-in">Clock In</th><th data-i18n="hr-col-clock-out">Clock Out</th><th data-i18n="hr-col-hours" data-unit="hours">Hours</th><th data-i18n="label-status">Status</th></tr></thead>
 <tbody></tbody>
 </table>
 <div class="section-header" style="margin-top:24px">

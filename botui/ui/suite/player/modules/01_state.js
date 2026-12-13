@@ -59,6 +59,8 @@ const PL = {
     playlist: null,
     queue: [],
     queueIndex: -1,
+    skippedMissing: 0,
+    positionSavedAt: 0,
     loadingLibrary: false,
     libraryRequest: 0,
     observer: null,
@@ -213,7 +215,43 @@ function plVolumeIcon(muted) {
 
 function plOffline() {
     return typeof navigator !== "undefined" && navigator.onLine === false;
-}function plIsNetworkError(error) {
+}
+
+/* #3501 — resume positions live in the browser only; the server keeps the
+   analytics events. Missing media falls back to a clean start. */
+const PL_POSITION_PREFIX = "gb-player-position:";
+
+function plPositionKey(path) {
+    return PL_POSITION_PREFIX + String(path || "");
+}
+
+function plReadPosition(path) {
+    if (!path) return 0;
+    try {
+        const value = Number(window.localStorage.getItem(plPositionKey(path)));
+        return isFinite(value) && value > 0 ? value : 0;
+    } catch (e) {
+        return 0;
+    }
+}
+
+function plWritePosition(path, seconds) {
+    if (!path) return;
+    const value = Number(seconds);
+    try {
+        if (isFinite(value) && value > 1) window.localStorage.setItem(plPositionKey(path), String(Math.floor(value)));
+        else window.localStorage.removeItem(plPositionKey(path));
+    } catch (e) {
+        /* storage disabled: resume is simply unavailable */
+    }
+}
+
+function plClearPosition(path) {
+    if (!path) return;
+    try { window.localStorage.removeItem(plPositionKey(path)); } catch (e) { /* storage disabled */ }
+}
+
+function plIsNetworkError(error) {
     if (!error) return false;
     if (error.name === "TypeError") return true;
     return /failed to fetch|networkerror|load failed/i.test(String(error.message || ""));

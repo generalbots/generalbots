@@ -95,7 +95,8 @@
     return '<h4>' + escapeHtml(tr("goals-outcome-history", "History")) + "</h4>" +
       '<ul class="goals-outcome-history" role="list">' + history.map((entry) => {
         const label = sourceLabel(entry.source);
-        const reversible = entry.source === "review";
+        const reversible = !entry.reversed &&
+          (entry.source === "review" || entry.source === "auto" || entry.source === "review_correction");
         return '<li class="outcome-history-item" data-source="' + escapeHtml(entry.source) + '">' +
           '<span class="outcome-chip">' + escapeHtml(tr(label[0], label[1])) + "</span> " +
           '<span class="outcome-history-value">' + escapeHtml(num(entry.previous_value)) + " → " +
@@ -120,7 +121,9 @@
     const previous = proposal.previous_value;
     const proposed = proposal.value;
     return '<div class="goals-outcome-proposal" data-proposal-slot="' +
-      escapeHtml(String(proposal.slot)) + '" data-outcome-run-id="' +
+      escapeHtml(String(proposal.slot)) + '" data-proposal-value="' +
+      escapeHtml(proposed === null || proposed === undefined ? "" : String(proposed)) +
+      '" data-outcome-run-id="' +
       escapeHtml(String(proposal.run_id || "")) + '">' +
       '<p class="outcome-proposal-title">' + escapeHtml(tr(
         "goals-outcome-proposal-title",
@@ -141,7 +144,8 @@
         escapeHtml(proposal.output) + "</pre>" : "") +
       '<label class="outcome-field">' + escapeHtml(tr("goals-outcome-value", "Check-in value")) +
       '<input type="number" step="any" name="outcome_value" value="' +
-      escapeHtml(num(proposed)) + '"' + (data.can_apply ? "" : " disabled") + " /></label>" +
+      escapeHtml(proposed === null || proposed === undefined ? "" : String(proposed)) +
+      '"' + (data.can_apply ? "" : " disabled") + " /></label>" +
       '<label class="outcome-field">' + escapeHtml(tr("goals-outcome-note", "Review note")) +
       '<input type="text" name="outcome_note" maxlength="400"' +
       (data.can_apply ? "" : " disabled") + " /></label>" +
@@ -268,6 +272,17 @@
     const runId = form.getAttribute("data-outcome-run-id") || "";
     const valueInput = form.querySelector("[name=outcome_value]");
     const noteInput = form.querySelector("[name=outcome_note]");
+    // Omitting the value approves the measurement; the server only audits a
+    // correction when the number actually differs (#3375).
+    let value;
+    if (valueInput && valueInput.value !== "") {
+      const typed = Number(valueInput.value);
+      const proposedText = form.getAttribute("data-proposal-value");
+      const proposed = proposedText === null || proposedText === "" ? NaN : Number(proposedText);
+      if (Number.isFinite(typed) && !(Number.isFinite(proposed) && typed === proposed)) {
+        value = typed;
+      }
+    }
     if (button) button.disabled = true;
     setStatus(tr("goals-outcome-applying", "Saving the check-in…"), "loading");
     try {
@@ -276,7 +291,7 @@
         {
           run_id: runId,
           slot: slot,
-          value: valueInput && valueInput.value !== "" ? Number(valueInput.value) : undefined,
+          value: value,
           note: noteInput ? noteInput.value : "",
         },
       );

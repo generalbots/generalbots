@@ -369,3 +369,23 @@ xrm-task-open-failed = Impossibile aprire il Browser
 xrm-task-no-url = Questo task non ha un URL
 xrm-task-no-run = Questo task non ha un'esecuzione di compilazione
 xrm-task-record-failed = Impossibile registrare l'esito
+
+# #3473 — pipeline move with forecast preview
+xrm-move-stage = Sposta alla fase
+xrm-move-from = Da
+xrm-move-to = A
+xrm-move-value = Valore dell'affare
+xrm-move-probability = Probabilità di chiusura
+xrm-move-expected-close = Chiusura prevista
+xrm-move-forecast-change = Variazione previsione
+xrm-move-no-date = Non impostato
+xrm-move-email = E-mail
+xrm-move-email-subject = Follow-up su {$deal}
+xrm-move-confirm = Sposta l'affare
+xrm-move-moving = Spostamento…
+xrm-move-saved = Spostato in {$stage}
+xrm-move-failed = Lo spostamento non è stato salvato. Controlla i permessi e riprova.
+xrm-move-required = Campi obbligatori
+xrm-move-missing = Campi obbligatori mancanti: {$fields}
+xrm-move-preview-failed = Anteprima non disponibile. Riprova.
+xrm-move-same-stage = Già in questa fase

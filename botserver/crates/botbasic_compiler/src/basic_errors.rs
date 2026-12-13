@@ -36,6 +36,8 @@ impl fmt::Display for BasicError {
     }
 }
 
+impl std::error::Error for BasicError {}
+
 // ============================================================================
 // CÓDIGO: E-BAS-0001 — Diretivas mutuamente exclusivas
 // ============================================================================

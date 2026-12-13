@@ -20,9 +20,13 @@ python3 scripts/gen_basic_reference.py --check    # fail on drift
 A row may claim `Implemented` only when a registration exists:
 `register_custom_syntax`, `register_fn`, a compiler directive, or a rewrite in
 `convert_multiword_keywords.rs`. `get_all_keywords()` is a list of names, not a
-list of features — `ADD TOOL`, `USE MCP`, `BOT REFLECTION`, `SECURITY …`,
-`PLAN START` and others appear there with nothing behind them, and the generated
-index lists every one of those.
+list of features — a name with nothing behind it is moved to
+`get_unavailable_keywords()` instead of staying in the catalog, and the
+generated index renders both lists. `ADD TOOL` is still advertised but
+unregistered; `USE MCP`, `BOT REFLECTION`, `USER FACTS`, `SECURITY …`,
+`PLAN START`/`PLAN END` and the other phantom verbs were removed from the
+catalog and now appear under "Unavailable (not registered)" with the real
+alternative.
 
 ---
 

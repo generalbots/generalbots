@@ -365,3 +365,23 @@ xrm-task-open-failed = 브라우저를 열 수 없습니다
 xrm-task-no-url = 이 작업에는 URL이 없습니다
 xrm-task-no-run = 이 작업에는 채우기 실행이 없습니다
 xrm-task-record-failed = 결과를 기록할 수 없습니다
+
+# #3473 — pipeline move with forecast preview
+xrm-move-stage = 스테이지로 이동
+xrm-move-from = 이동 전
+xrm-move-to = 이동 후
+xrm-move-value = 거래 금액
+xrm-move-probability = 성사 확률
+xrm-move-expected-close = 예상 종료
+xrm-move-forecast-change = 예측 변화
+xrm-move-no-date = 설정 안 됨
+xrm-move-email = 이메일
+xrm-move-email-subject = {$deal} 후속 조치
+xrm-move-confirm = 거래 이동
+xrm-move-moving = 이동 중…
+xrm-move-saved = {$stage}(으)로 이동됨
+xrm-move-failed = 이동이 저장되지 않았습니다. 권한을 확인하고 다시 시도하세요.
+xrm-move-required = 필수 항목
+xrm-move-missing = 필수 항목 누락: {$fields}
+xrm-move-preview-failed = 미리보기를 사용할 수 없습니다. 다시 시도하세요.
+xrm-move-same-stage = 이미 이 스테이지에 있습니다

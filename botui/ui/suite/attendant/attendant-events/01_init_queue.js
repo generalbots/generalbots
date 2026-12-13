@@ -78,6 +78,20 @@ function setupEventListeners() {
     const joinButton = document.getElementById("attendantJoinBtn");
     if (joinButton) joinButton.addEventListener("click", () => joinAsAttendant());
 
+    const claimNextButton = document.getElementById("claimNextBtn");
+    if (claimNextButton) claimNextButton.addEventListener("click", () => claimNextConversation());
+
+    document.addEventListener("keydown", (event) => {
+        if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (event.key !== "n" && event.key !== "N") return;
+        if (isTypingTarget(event.target)) return;
+        if (!attendantJoined) return;
+        const button = document.getElementById("claimNextBtn");
+        if (!button || button.disabled) return;
+        event.preventDefault();
+        void claimNextConversation();
+    });
+
     const transferClose = document.getElementById("transferClose");
     if (transferClose) transferClose.addEventListener("click", () => closeTransferModal());
     const transferCancel = document.getElementById("transferCancel");
@@ -105,6 +119,7 @@ async function loadQueue() {
         conversations = Array.isArray(rows) ? rows : [];
         renderConversations();
         updateStats();
+        updateClaimNextButton();
         if (ws && ws.readyState === WebSocket.OPEN) setConnectionState("live");
         else setConnectionState(navigator.onLine === false ? "offline" : "polling");
     } catch (error) {
@@ -142,6 +157,92 @@ async function claimConversation(sessionId) {
     } catch (error) {
         showToast(attendantApiError(error), "error");
         await loadQueue();
+    }
+}
+
+function isTypingTarget(target) {
+    if (!target) return false;
+    if (target.isContentEditable) return true;
+    return /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName || "");
+}
+
+function setClaimNextState(message, tone) {
+    const state = document.getElementById("claimNextState");
+    if (!state) return;
+    state.textContent = message || "";
+    if (message) state.removeAttribute("hidden");
+    else state.setAttribute("hidden", "");
+    if (tone) state.setAttribute("data-tone", tone);
+}
+
+function updateClaimNextButton() {
+    const box = document.getElementById("queueClaimNext");
+    const button = document.getElementById("claimNextBtn");
+    if (!box || !button) return;
+    const waiting = conversations.filter((c) => c.status === "waiting" || c.status === "queued").length;
+    box.hidden = !attendantJoined;
+    button.disabled = !attendantJoined || waiting === 0 || claimNextInFlight;
+    button.setAttribute("aria-busy", claimNextInFlight ? "true" : "false");
+}
+
+/* Take the head of the queue in one atomic server call. The server keeps the
+   customer's position and wait time; the console only renders the outcome. */
+async function claimNextConversation() {
+    if (claimNextInFlight) return;
+    if (!attendantJoined || !currentAttendantId) {
+        const denied = at("attendant-claim-next-denied", "Join as an attendant before claiming the next conversation.");
+        setClaimNextState(denied, "denied");
+        showToast(denied, "warning");
+        return;
+    }
+    claimNextInFlight = true;
+    setClaimNextState(at("attendant-claim-next-in-progress", "Claiming the next conversation…"), "busy");
+    updateClaimNextButton();
+    try {
+        const result = await attendantApi("/api/attendance/claim-next", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ attendant_id: currentAttendantId }),
+        });
+        if (!result || result.status === "empty") {
+            setClaimNextState(at("attendant-claim-next-empty", "No conversations are waiting. The queue is empty."), "empty");
+            showToast(at("attendant-claim-next-empty", "No conversations are waiting. The queue is empty."), "info");
+            await loadQueue();
+            return;
+        }
+        if (result.status !== "claimed" || !result.session_id) {
+            throw new Error(at("attendant-claim-next-unavailable", "The queue is unavailable right now. Try again."));
+        }
+        await loadQueue();
+        const claimed = conversations.find((item) => item.session_id === result.session_id);
+        const name = (claimed && claimed.user_name) || at("attendant-anonymous", "Anonymous");
+        setClaimNextState("", "idle");
+        showToast(
+            at("attendant-claim-next-success", "Claimed {name} · queue position {position}", {
+                name: name,
+                position: result.queue_position || 1,
+            }),
+            "success",
+        );
+        await selectConversation(result.session_id);
+    } catch (error) {
+        if (error.status === 409) {
+            const taken = at("attendant-claim-next-taken", "Another attendant claimed that conversation. The queue was refreshed.");
+            setClaimNextState(taken, "denied");
+            showToast(taken, "warning");
+            await loadQueue();
+        } else if (error.status === 403) {
+            const denied = at("attendant-claim-next-denied", "Join as an attendant before claiming the next conversation.");
+            setClaimNextState(denied, "denied");
+            showToast(denied, "error");
+        } else {
+            const unavailable = at("attendant-claim-next-unavailable", "The queue is unavailable right now. Try again.");
+            setClaimNextState(unavailable, "unavailable");
+            showToast(unavailable, "error");
+        }
+    } finally {
+        claimNextInFlight = false;
+        updateClaimNextButton();
     }
 }
 

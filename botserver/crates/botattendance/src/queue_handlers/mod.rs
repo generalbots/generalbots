@@ -18,12 +18,14 @@ pub use queue_csv::{ find_attendant_by_identifier, find_attendants_by_channel, f
 
 mod agents;
 mod assign_by_skill;
+mod claim_next;
 mod list_queue;
 mod messages;
 mod resolve_conversation;
 
 pub use agents::*;
 pub use assign_by_skill::*;
+pub use claim_next::*;
 pub use list_queue::*;
 pub use messages::*;
 pub use resolve_conversation::*;

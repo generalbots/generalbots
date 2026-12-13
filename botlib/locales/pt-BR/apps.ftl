@@ -164,6 +164,24 @@ clock-tab-stopwatch = Cronômetro
 clock-tab-timer = Temporizador
 weather-search-prompt = Pesquise uma cidade para ver as condições atuais.
 
+# weather search failure states (#3548)
+weather-searching = Pesquisando…
+weather-locating = Localizando…
+weather-search-failed = Não foi possível encontrar “{ $city }”.
+weather-keeping-last = Exibindo a última previsão confirmada para { $city }.
+weather-keeping-last-plain = Exibindo a última previsão confirmada.
+weather-stale-notice = Atualizado em { $time } — não foi possível atualizar.
+weather-time-earlier = uma visita anterior
+weather-offline-hint = Tente novamente mais tarde ou pesquise outra cidade.
+weather-location-unavailable = Localização indisponível — { $reason }.
+weather-location-timeout = a busca pela localização expirou
+weather-location-denied = o navegador negou ou não encontrou sua localização
+weather-location-hint = digite o nome de uma cidade
+weather-week-empty = Não há previsão semanal disponível.
+weather-day-fallback = Dia { $day }
+weather-conditions-fallback = Condições atuais
+weather-current-location = Localização atual
+
 # semantic i18n key (#2542)
 goals-loading-objectives = Carregando objetivos...
 
@@ -1565,3 +1583,13 @@ app-removed-concierge = O Concierge foi removido. Peça ao assistente no Chat pa
 app-removed-compliance = O Compliance foi removido. Os dados de auditoria continuam disponíveis para os recursos do servidor que os usam.
 app-admin-only-title = Somente administrador
 app-admin-only-body = Este console está disponível apenas para contas de administrador.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+clock-ask-timezone = Ajuda com fuso horário
+clock-ask-title = Ajuda com fuso horário
+clock-ask-question = Como altero o fuso horário mostrado no Relógio e como leio a diferença em relação ao meu horário local?
+clock-ask-context = Relógio · {mode}
+clock-chat-unavailable = O Chat não está disponível aqui. Abra o Chat na área de trabalho para perguntar sobre fusos horários.
+clock-lap = Volta {n}

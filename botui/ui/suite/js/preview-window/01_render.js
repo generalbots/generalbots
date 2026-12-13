@@ -16,10 +16,80 @@
     stable: 0,
     objectUrl: null,
     bound: false,
+    files: [],
+    index: -1,
+    generation: 0,
+    zoom: 1,
+    fit: true,
+    closed: false,
+    renderedMime: "",
   };
 
   function byId(id) {
     return document.getElementById(id);
+  }
+
+  function label(key, fallback) {
+    try {
+      return window.gbT ? window.gbT(key, fallback) : fallback;
+    } catch (e) {
+      return fallback;
+    }
+  }
+
+  function siblingPaths(list) {
+    var seen = {};
+    var out = [];
+    (Array.isArray(list) ? list : []).forEach(function (entry) {
+      var path = typeof entry === "string" ? entry : (entry && (entry.path || entry.file));
+      if (!path || seen[path]) return;
+      seen[path] = true;
+      out.push(path);
+    });
+    return out;
+  }
+
+  /* Order and filter come from the calling attachment list (DOM order). */
+  function discoverSiblings(currentPath) {
+    var nodes = document.querySelectorAll("#messages .gb-attachment[data-path]");
+    var list = Array.prototype.map.call(nodes, function (node) {
+      return node.getAttribute("data-path") || "";
+    }).filter(function (path) { return !!path; });
+    if (!list.length && currentPath) list = [currentPath];
+    return siblingPaths(list);
+  }
+
+  function isImageMime(mime) {
+    return String(mime || "").indexOf("image/") === 0;
+  }
+
+  function applyView() {
+    var body = byId("gbPreviewBody");
+    if (!body) return;
+    var image = body.querySelector(".gb-preview-image");
+    var zoomLabel = byId("gbPreviewZoom");
+    var fitBtn = byId("gbPreviewFit");
+    if (zoomLabel) zoomLabel.textContent = Math.round(state.zoom * 100) + "%";
+    if (fitBtn) fitBtn.setAttribute("aria-pressed", state.fit ? "true" : "false");
+    if (!image) return;
+    if (state.fit) {
+      image.style.width = "";
+      image.style.height = "";
+      image.style.maxWidth = "100%";
+      image.style.maxHeight = "100%";
+      image.style.transform = "";
+      return;
+    }
+    image.style.maxWidth = "none";
+    image.style.maxHeight = "none";
+    image.style.transform = "scale(" + state.zoom + ")";
+    image.style.transformOrigin = "top left";
+  }
+
+  function setZoom(next, fit) {
+    state.fit = !!fit;
+    state.zoom = Math.max(0.25, Math.min(4, next));
+    applyView();
   }
 
   function token() {
@@ -154,6 +224,7 @@
     if (!body) return;
     revoke();
     body.innerHTML = "";
+    state.renderedMime = mime;
 
     if (mime === "text/html") {
       var html = new TextDecoder("utf-8", { fatal: false }).decode(bytes);

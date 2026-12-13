@@ -158,6 +158,26 @@
 .min-container .gb-empty{padding:40px 20px;text-align:center;color:var(--id-muted);font-size:var(--id-text-sm)}
 .min-container .gb-empty-icon{font-size:var(--id-text-3xl);margin-bottom:8px}
 
+/* == One meeting's Minutes embedded in Meet (#3377) ======================
+ * The same fragment renders inside a Minutes card and in Meet's meeting
+ * details, where the .min-container scope above is absent. */
+.min-meeting{display:flex;flex-direction:column;gap:12px;margin-top:12px;padding:12px;background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-control)}
+.min-meeting-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.min-meeting-head h4{margin:0;font-size:var(--id-text-sm);font-weight:600;color:var(--id-ink)}
+.min-meeting-head time{margin-inline-start:auto;font-size:var(--text-2xs);color:var(--id-muted)}
+.min-meeting-panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.min-meeting-panels section{display:flex;flex-direction:column;gap:6px;min-width:0}
+.min-meeting-panels h5{margin:0;font-size:var(--text-2xs);font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--id-muted)}
+.min-meeting-panels ul{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
+.min-meeting-panels li{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;font-size:var(--id-text-xs);color:var(--id-text)}
+.min-meeting-panels li time{font-size:var(--text-2xs);color:var(--id-muted)}
+.min-meeting .min-card-actions{margin-top:0}
+.min-meeting .gb-table-wrapper{overflow:hidden;background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-control)}
+.min-meeting .gb-table{width:100%;border-collapse:collapse}
+.min-meeting .gb-table th{padding:8px 10px;text-align:left;font-size:var(--text-2xs);font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--id-muted);border-bottom:1px solid var(--id-line)}
+.min-meeting .gb-table td{padding:8px 10px;font-size:var(--id-text-xs);color:var(--id-text);border-bottom:1px solid var(--id-line-soft)}
+.min-meeting .gb-table tbody tr:hover td{background:var(--id-fill)}
+
 @media(max-width:768px){.min-stats{grid-template-columns:1fr 1fr}.min-grid{grid-template-columns:1fr}.min-keyboard-help,.min-status-bar{display:none}}
 @media(max-width:480px){.min-stats{grid-template-columns:1fr}}
 @media (prefers-reduced-motion: reduce) {

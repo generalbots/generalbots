@@ -184,6 +184,32 @@ pub async fn update_template(
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query error: {e}")))?
         .ok_or((StatusCode::NOT_FOUND, "Template not found".to_string()))?;
 
+    // #3614 — a content change reaches every scheduled message that still
+    // resolves this template. The editor shows the impact list and confirms;
+    // an automated caller without that confirmation is refused instead of
+    // changing live schedules silently. A rename or approval toggle is not a
+    // content change and keeps working without the acknowledgement.
+    let content_change = req.channel.is_some()
+        || req.subject.is_some()
+        || req.body.is_some()
+        || req.media_url.is_some()
+        || req.ai_prompt.is_some()
+        || req.variables.is_some();
+    if content_change && !req.acknowledge_impact.unwrap_or(false) {
+        let impact = crate::template_impact::affected_for_template(&mut conn, branch_id, id)
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query error: {e}")))?;
+        if !impact.is_empty() {
+            let payload = serde_json::json!({
+                "code": "template_impact_pending",
+                "message": "Template changes affect scheduled messages; confirm the impact before saving.",
+                "template_id": id,
+                "count": impact.len(),
+                "affected": impact,
+            });
+            return Err((StatusCode::CONFLICT, payload.to_string()));
+        }
+    }
+
     let now = Utc::now();
 
     if let Some(name) = req.name {

@@ -9,6 +9,7 @@
 
 pub mod api;
 pub mod cron;
+pub mod delayed_authorization;
 pub mod delivery;
 pub mod engine;
 pub mod merge;

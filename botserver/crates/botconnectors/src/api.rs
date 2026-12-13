@@ -62,15 +62,29 @@ fn db_conn(
     state.conn.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB pool: {e}")))
 }
 
+/// Workspace (organization) that owns a connector connection (#3580).
+///
+/// Every read and mutation is bound to the admin's verified `org_id`. A
+/// connector id is not a capability: holding one from another workspace must
+/// not list it, sync it, or disconnect it. The claim is taken from the signed
+/// token only — never from the request path or body.
+fn admin_org(admin: &VerifiedJwt) -> Result<Uuid, (StatusCode, String)> {
+    admin
+        .org_id
+        .ok_or_else(|| (StatusCode::BAD_REQUEST, "Organization claim required".to_string()))
+}
+
 async fn list_connections(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
 ) -> Result<Json<Value>, (StatusCode, String)> {
-    verified_admin(&headers)?;
+    let admin = verified_admin(&headers)?;
+    let org = admin_org(&admin)?;
     let mut conn = db_conn(&state)?;
     use schema::connector_connections::dsl::*;
 
     let rows: Vec<crate::models::ConnectionRow> = connector_connections
+        .filter(org_id.eq(org))
         .order(created_at.desc())
         .limit(200)
         .load(&mut conn)
@@ -104,9 +118,7 @@ async fn create_connection(
         ));
     }
     // Tenant scope comes from the verified token, never from the request body.
-    let org = admin.org_id.ok_or_else(|| {
-        (StatusCode::BAD_REQUEST, "Organization claim required".to_string())
-    })?;
+    let org = admin_org(&admin)?;
     if body.credentials.as_object().is_none() {
         return Err((StatusCode::BAD_REQUEST, "Credentials must be a JSON object".to_string()));
     }
@@ -139,12 +151,60 @@ async fn create_connection(
     })))
 }
 
+/// A connector id only addresses a row inside the caller's workspace (#3580).
+///
+/// The id comes from the URL, so it is checked against `org_id` before any
+/// grant is refreshed, any item is purged or any credential is deleted.
+fn connection_in_workspace(
+    conn: &mut PgConnection,
+    connection_id: Uuid,
+    org_id: Uuid,
+) -> Result<bool, (StatusCode, String)> {
+    #[derive(diesel::QueryableByName)]
+    struct Present {
+        #[diesel(sql_type = diesel::sql_types::Integer)]
+        present: i32,
+    }
+    diesel::sql_query(
+        "SELECT 1 AS present FROM connector_connections \
+         WHERE id = $1 AND org_id = $2 AND status = 'connected'",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(connection_id)
+    .bind::<diesel::sql_types::Uuid, _>(org_id)
+    .get_result::<Present>(conn)
+    .optional()
+    .map(|row| row.is_some())
+    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Scope connector: {e}")))
+}
+
+/// Purge only rows whose connection is in the caller's workspace. The
+/// `EXISTS` guard keeps the deletion harmless when the id is foreign.
+pub(crate) const PURGE_ITEMS_SCOPED_SQL: &str = "DELETE FROM indexed_items \
+     WHERE connection_id = $1 AND EXISTS (SELECT 1 FROM connector_connections c \
+     WHERE c.id = $1 AND c.org_id = $2)";
+
+/// Disconnect only the caller's row; an affected count of zero is a 404.
+pub(crate) const DISCONNECT_SCOPED_SQL: &str = "UPDATE connector_connections \
+     SET status = 'disconnected', updated_at = NOW() \
+     WHERE id = $1 AND org_id = $2";
+
+/// Resolve the grant to delete only inside the caller's workspace.
+pub(crate) const LOAD_VAULT_REF_SCOPED_SQL: &str = "SELECT vault_token_ref \
+     FROM connector_connections WHERE id = $1 AND org_id = $2";
+
 async fn sync_connection_route(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
     Path(connection_id): Path<Uuid>,
 ) -> Result<Json<Value>, (StatusCode, String)> {
-    verified_admin(&headers)?;
+    let admin = verified_admin(&headers)?;
+    let org = admin_org(&admin)?;
+    let mut conn = db_conn(&state)?;
+    if !connection_in_workspace(&mut conn, connection_id, org)? {
+        return Err((StatusCode::NOT_FOUND, format!("Connector connection {connection_id} not found")));
+    }
+    drop(conn);
+
     let outcome = sync::sync_connection(&state, connection_id).await?;
     Ok(Json(serde_json::to_value(outcome)
         .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "Outcome encode failed".to_string()))?))
@@ -155,19 +215,19 @@ async fn delete_connection(
     headers: HeaderMap,
     Path(connection_id): Path<Uuid>,
 ) -> Result<Json<Value>, (StatusCode, String)> {
-    verified_admin(&headers)?;
+    let admin = verified_admin(&headers)?;
+    let org = admin_org(&admin)?;
     let mut conn = db_conn(&state)?;
 
-    let purged = diesel::sql_query("DELETE FROM indexed_items WHERE connection_id = $1")
+    let purged = diesel::sql_query(PURGE_ITEMS_SCOPED_SQL)
         .bind::<diesel::sql_types::Uuid, _>(connection_id)
+        .bind::<diesel::sql_types::Uuid, _>(org)
         .execute(&mut conn)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Purge items: {e}")))?;
 
-    let updated =
-        diesel::sql_query(
-            "UPDATE connector_connections SET status = 'disconnected', updated_at = NOW() WHERE id = $1",
-        )
+    let updated = diesel::sql_query(DISCONNECT_SCOPED_SQL)
         .bind::<diesel::sql_types::Uuid, _>(connection_id)
+        .bind::<diesel::sql_types::Uuid, _>(org)
         .execute(&mut conn)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Disconnect: {e}")))?;
 
@@ -175,7 +235,7 @@ async fn delete_connection(
         return Err((StatusCode::NOT_FOUND, format!("Connector connection {connection_id} not found")));
     }
 
-    if let Some(row) = load_vault_ref(&mut conn, connection_id) {
+    if let Some(row) = load_vault_ref(&mut conn, connection_id, org) {
         registry::delete_credentials(&row).await;
     }
 
@@ -184,14 +244,19 @@ async fn delete_connection(
     })))
 }
 
-fn load_vault_ref(conn: &mut PgConnection, connection_id: Uuid) -> Option<String> {
+fn load_vault_ref(
+    conn: &mut PgConnection,
+    connection_id: Uuid,
+    org_id: Uuid,
+) -> Option<String> {
     #[derive(diesel::QueryableByName)]
     struct RefRow {
         #[diesel(sql_type = diesel::sql_types::Text)]
         vault_token_ref: String,
     }
-    diesel::sql_query("SELECT vault_token_ref FROM connector_connections WHERE id = $1")
+    diesel::sql_query(LOAD_VAULT_REF_SCOPED_SQL)
         .bind::<diesel::sql_types::Uuid, _>(connection_id)
+        .bind::<diesel::sql_types::Uuid, _>(org_id)
         .get_result::<RefRow>(conn)
         .optional()
         .ok()

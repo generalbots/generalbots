@@ -1,4 +1,6 @@
 <!-- Dialog Designer - General Bots (.bas Visual Editor) -->
+<link rel="stylesheet" href="/suite/designer.css" />
+<link rel="stylesheet" href="/suite/js/entity-chat.css" />
 <!-- Note: ws-connect="/ws/designer" removed until backend WebSocket endpoint is implemented --> <div class="gb-app designer-container" data-gb-app="designer">
 <!-- Header --> <header class="designer-header">
 <div class="designer-logo"> <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -48,6 +50,8 @@ Edit Text </button>
 <script src="/suite/designer-file-context.js?v=1"></script>
 <script src="/suite/designer-inline-state.js?v=1"></script> <script src="/suite/designer-inline-nodes.js?v=1"></script>
 <script src="/suite/designer-inline-context-menu.js?v=1"></script> <script src="/suite/designer-inline-search.js?v=1"></script>
+<script src="/suite/js/entity-chat.js?v=1"></script>
+<script src="/suite/designer-inline-guides.js?v=1"></script>
 <div class="toolbar-separator"></div> <button class="toolbar-btn magic" id="btn-magic" onclick="showMagicPanel()" title="AI Improvements (Ctrl+M)">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"> <path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z"/>
 </svg> Magic
@@ -164,6 +168,15 @@ Edit Text </button>
 </div> </div>
 </aside> <!-- Canvas Area -->
 <div class="canvas-container" id="canvas-container"> <div class="canvas-grid"></div>
+<div class="designer-align-toolbar" id="designer-align-toolbar" role="toolbar" aria-label="Align selection">
+  <span class="designer-align-label" data-i18n="designer-align-title">Align</span>
+  <button type="button" class="designer-align-btn" onclick="GBDesignerGuides.align('left')" title="Align left" data-i18n-title="designer-align-left" aria-label="Align left" data-i18n-aria-label="designer-align-left">&#8676;</button>
+  <button type="button" class="designer-align-btn" onclick="GBDesignerGuides.align('center')" title="Align center" data-i18n-title="designer-align-center" aria-label="Align center" data-i18n-aria-label="designer-align-center">&#8596;</button>
+  <button type="button" class="designer-align-btn" onclick="GBDesignerGuides.align('right')" title="Align right" data-i18n-title="designer-align-right" aria-label="Align right" data-i18n-aria-label="designer-align-right">&#8677;</button>
+  <button type="button" class="designer-align-btn" onclick="GBDesignerGuides.align('top')" title="Align top" data-i18n-title="designer-align-top" aria-label="Align top" data-i18n-aria-label="designer-align-top">&#8679;</button>
+  <button type="button" class="designer-align-btn" onclick="GBDesignerGuides.align('middle')" title="Align middle" data-i18n-title="designer-align-middle" aria-label="Align middle" data-i18n-aria-label="designer-align-middle">&#8597;</button>
+  <button type="button" class="designer-align-btn" onclick="GBDesignerGuides.align('bottom')" title="Align bottom" data-i18n-title="designer-align-bottom" aria-label="Align bottom" data-i18n-aria-label="designer-align-bottom">&#8681;</button>
+</div>
 <div class="canvas" id="canvas"> <svg class="connections-layer" id="connections-layer">
 <defs> <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
 <polygon points="0 0, 10 3.5, 0 7" fill="var(--border, #334155)"/> </marker>
@@ -188,8 +201,13 @@ Edit Text </button>
 <circle cx="12" cy="12" r="3"/> <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
 </svg> Properties
 </div> <div class="properties-content" id="properties-content">
-<div class="properties-empty"> Select a node to edit its properties
+<div class="properties-empty" id="properties-empty"> Select a node to edit its properties
 </div> </div>
+<div class="designer-hierarchy-block">
+  <h4 data-i18n="designer-hierarchy-title">Components on canvas</h4>
+  <div class="designer-hierarchy" id="designer-hierarchy" role="list"></div>
+</div>
+<div id="designer-chat-mount"></div>
 </aside> <!-- Status Bar -->
 <footer class="status-bar"> <div class="status-item">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"> <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>

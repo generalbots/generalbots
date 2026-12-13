@@ -1,0 +1,35 @@
+/* #3505 — filmstrip multi-selection, insertion marker and action bar. */
+#sidebar-thumbs .sl-thumb.is-selected {
+  outline: 2px solid var(--id-accent);
+  outline-offset: 1px;
+  box-shadow: var(--id-focus);
+}
+.sl-filmstrip-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--id-space-1);
+  padding: var(--id-space-2);
+  margin-bottom: var(--id-space-2);
+  background: var(--id-surface-solid);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  font-size: var(--id-text-xs);
+}
+.sl-filmstrip-bar[hidden] { display: none; }
+.sl-filmstrip-count { color: var(--id-ink); font-weight: 600; }
+.sl-filmstrip-bar .btn-primary,
+.sl-filmstrip-bar .btn-secondary {
+  padding: 2px var(--id-space-2);
+  font-size: var(--id-text-xs);
+}
+.sl-filmstrip-status { flex-basis: 100%; color: var(--id-muted); }
+.sl-filmstrip-status[data-tone="error"] { color: var(--id-danger); }
+.sl-filmstrip-status[data-tone="success"] { color: var(--id-success); }
+.sl-drop-marker {
+  height: 3px;
+  margin: 2px 4px;
+  border-radius: var(--id-radius-sm);
+  background: var(--id-accent);
+  box-shadow: var(--id-accent-glow);
+}

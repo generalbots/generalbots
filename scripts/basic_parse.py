@@ -270,6 +270,21 @@ def parse_advertised() -> list[str]:
     return sorted({" ".join(s.split()) for s in re.findall(r'"([^"]+)"', body)})
 
 
+def parse_unavailable() -> list[dict]:
+    """`get_unavailable_keywords()` pairs: name -> implemented alternative."""
+    if not KEYWORDS_MOD.is_file():
+        return []
+    text = read(KEYWORDS_MOD)
+    m = re.search(r"fn get_unavailable_keywords\(\)[^{]*\{", text)
+    if not m:
+        return []
+    end = text.find("\n}", m.end())
+    body = text[m.end():end if end > 0 else len(text)]
+    pairs = re.findall(r'\(\s*"([^"]+)"\s*,\s*"([^"]*)"\s*,?\s*\)', body, re.S)
+    return [{"name": " ".join(name.split()), "alternative": " ".join(alt.split())}
+            for name, alt in sorted(pairs)]
+
+
 def parse_builtins() -> list[str]:
     """Rhai engine keywords: provided by the engine, not registered by us."""
     path = CRATES / "botbasic_compiler" / "src" / "syntax_transforms" / "convert_while_wend_syntax.rs"
@@ -376,7 +391,8 @@ def build_inventory() -> dict:
         if any(signature_matches(sig, normalized.split()) for sig in signatures):
             continue
         missing.append(name)
-    usage = template_usage(set(missing))
+    unavailable = parse_unavailable()
+    usage = template_usage(set(missing) | {e["name"] for e in unavailable})
     for entry in keywords:
         entry["status"] = "registered"
     alias_targets = {a["function"] for a in aliases}
@@ -398,6 +414,18 @@ def build_inventory() -> dict:
         })
     missing = [a for a in missing
                if " ".join(a.replace("_", " ").upper().split()) not in implemented]
+    reactivated = []
+    for entry in unavailable:
+        normalized = " ".join(entry["name"].replace("_", " ").upper().split())
+        if normalized in implemented or any(
+                signature_matches(sig, normalized.split()) for sig in signatures):
+            reactivated.append(entry["name"])
+    advertised_unavailable = [
+        entry["name"] for entry in unavailable
+        if any(" ".join(name.replace("_", " ").upper().split())
+               == " ".join(entry["name"].replace("_", " ").upper().split())
+               for name in advertised)
+    ]
     titles: dict[str, str] = {}
     for page in sorted(DOCS.glob("keyword-*.md")):
         body = read(page)
@@ -425,5 +453,8 @@ def build_inventory() -> dict:
         "doc_claims": claims,
         "advertised": advertised,
         "documented_only": missing,
+        "unavailable": unavailable,
+        "reactivated": reactivated,
+        "advertised_unavailable": advertised_unavailable,
         "template_usage": usage,
     }

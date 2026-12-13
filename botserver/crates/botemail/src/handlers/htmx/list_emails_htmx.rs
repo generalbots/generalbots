@@ -7,12 +7,14 @@ pub async fn list_emails_htmx(
     axum::extract::Query(params): axum::extract::Query<std::collections::HashMap<String, String>>,
 ) -> impl IntoResponse {
     let folder = params.get("folder").cloned().unwrap_or_else(|| "inbox".to_string());
+    // #3482 — `label` filters by category without changing the folder.
+    let label = params.get("label").cloned().filter(|value| !value.trim().is_empty());
     let user_id = match extract_user_from_session(&headers) {
         Ok(id) => id,
-        Err(_) => return axum::response::Html(r#"<div class="empty-state"><h3>Authentication required</h3><p>Please sign in to view your emails</p></div>"#.to_string()),
+        Err(_) => return axum::response::Html(r#"<div class="empty-state"><h3 data-i18n="mail-thread-signin-required">Sign in to change this conversation</h3></div>"#.to_string()),
     };
 
-    super::mail_list_render::render_mail_list(&state, user_id, &folder).await
+    super::mail_list_render::render_mail_list_filtered(&state, user_id, &folder, label.as_deref()).await
 }
 #[cfg(not(feature = "mail"))]
 pub async fn list_emails_htmx(

@@ -5,14 +5,22 @@
     }
 
     var GRIDS = {
-        opportunities: { body: 'opportunities-table-body', all: 'opps-check-all', count: 'opps-bulk-count', result: 'opps-bulk-result' },
-        deals: { body: 'deals-table-body', all: 'deals-check-all', count: 'deals-bulk-count', result: 'deals-bulk-result' },
-        contacts: { body: 'contacts-table-body', all: 'contacts-check-all', count: 'contacts-bulk-count', result: 'contacts-bulk-result' }
+        opportunities: { body: 'opportunities-table-body', all: 'opps-check-all', count: 'opps-bulk-count', result: 'opps-bulk-result', bar: 'opps-bulk-bar' },
+        deals: { body: 'deals-table-body', all: 'deals-check-all', count: 'deals-bulk-count', result: 'deals-bulk-result', bar: 'deals-bulk-bar' },
+        contacts: { body: 'contacts-table-body', all: 'contacts-check-all', count: 'contacts-bulk-count', result: 'contacts-bulk-result', bar: 'contacts-bulk-bar' }
     };
+
+    var selections = {};
 
     function config(grid) { return GRIDS[grid]; }
 
+    function selection(grid) {
+        return selections[grid] || (window.GBBulkSelection ? window.GBBulkSelection.get(grid) : null);
+    }
+
     function selectedIds(grid) {
+        var sel = selection(grid);
+        if (sel) return sel.ids();
         var cfg = config(grid);
         var body = document.getElementById(cfg.body);
         if (!body) return [];
@@ -22,14 +30,23 @@
             .filter(Boolean);
     }
 
-    function refreshCount(grid) {
-        var el = document.getElementById(config(grid).count);
-        if (el) {
-            el.setAttribute('role', 'status');
-            el.setAttribute('aria-live', 'polite');
-            el.setAttribute('aria-atomic', 'true');
-            el.textContent = selectedIds(grid).length + ' selected';
-        }
+    function previewDelete(grid) {
+        var sel = selection(grid);
+        return sel ? sel.previewDelete() : 'Delete the selected records? This cannot be undone.';
+    }
+
+    function registerSelections() {
+        if (!window.GBBulkSelection) return;
+        Object.keys(GRIDS).forEach(function(grid) {
+            var cfg = config(grid);
+            selections[grid] = window.GBBulkSelection.register(grid, {
+                body: cfg.body,
+                bar: cfg.bar,
+                count: cfg.count,
+                selectAll: cfg.all,
+                notice: function(text) { notice(grid, text); }
+            });
+        });
     }
 
     function notice(grid, text) {

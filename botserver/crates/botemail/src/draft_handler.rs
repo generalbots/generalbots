@@ -234,6 +234,7 @@ mod tests {
             body_html: None,
             body_text: None,
             draft_id: None,
+            attachments: None,
         };
         assert!(req.cc.is_none());
         assert!(req.draft_id.is_none());

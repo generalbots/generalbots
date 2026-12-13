@@ -41,6 +41,10 @@ struct ReviewRow {
     department_id: Option<Uuid>,
     #[diesel(sql_type = Nullable<SqlUuid>)]
     team_id: Option<Uuid>,
+    #[diesel(sql_type = Nullable<Text>)]
+    team_name: Option<String>,
+    #[diesel(sql_type = Nullable<Text>)]
+    department_name: Option<String>,
     #[diesel(sql_type = Text)]
     objective_status: String,
     #[diesel(sql_type = SqlUuid)]
@@ -105,6 +109,8 @@ pub struct ReviewItem {
     unit: Option<String>,
     department_id: Option<Uuid>,
     team_id: Option<Uuid>,
+    team_name: Option<String>,
+    department_name: Option<String>,
     baseline: f64,
     current: f64,
     target: f64,
@@ -228,6 +234,7 @@ pub async fn get_weekly_review(
         let rows = diesel::sql_query(
             "SELECT o.id AS objective_id, o.title AS objective_title, o.period, o.level, \
                     o.visibility, o.owner_id AS objective_owner, o.department_id, o.team_id, \
+                    tu.name AS team_name, du.name AS department_name, \
                     o.status AS objective_status, \
                     k.id AS key_result_id, k.title AS key_result_title, \
                     k.owner_id AS key_result_owner, \
@@ -244,6 +251,8 @@ pub async fn get_weekly_review(
                     t.id AS task_id, t.title AS task_title \
                FROM okr_key_results k \
                JOIN okr_objectives o ON o.id = k.objective_id \
+               LEFT JOIN okr_org_units tu ON tu.id = o.team_id \
+               LEFT JOIN okr_org_units du ON du.id = o.department_id \
                LEFT JOIN users u ON u.id = k.owner_id \
                LEFT JOIN LATERAL ( \
                     SELECT c.created_at, c.source, c.new_value \
@@ -329,6 +338,8 @@ pub async fn get_weekly_review(
                     unit: row.unit,
                     department_id: row.department_id,
                     team_id: row.team_id,
+                    team_name: row.team_name,
+                    department_name: row.department_name,
                     baseline: row.baseline,
                     current: row.current,
                     target: row.target,

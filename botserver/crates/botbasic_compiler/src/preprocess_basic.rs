@@ -16,6 +16,13 @@ impl BasicCompiler {
         let bot_uuid = bot_id;
         let mut result = String::new();
 
+        // Refuse advertised-but-unregistered statements before any callback,
+        // trigger cleanup or database write. They have no dispatch and must not
+        // look like an accepted guard or a recorded audit event.
+        if let Some(diagnostic) = unsupported_syntax::diagnose(source) {
+            return Err(Box::new(diagnostic));
+        }
+
         let source = if goto_transform::has_goto_constructs(source) {
             trace!("GOTO constructs detected, transforming to state machine");
             goto_transform::transform_goto(source)

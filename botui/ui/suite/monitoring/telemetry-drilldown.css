@@ -1,0 +1,223 @@
+/* #3551 — per-tile drilldown for the Monitoring live view.
+   Every colour, radius and spacing value is an identity token; semantic
+   status colours reuse the same tokens as the live view legend. */
+
+.live-visualization .live-svg [data-drillable="1"] {
+    cursor: pointer;
+}
+
+.live-visualization .live-svg [data-drillable="1"]:focus-visible {
+    filter: drop-shadow(0 0 3px var(--id-accent));
+}
+
+.telemetry-drilldown {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-3);
+    margin-top: var(--id-space-2);
+    padding: var(--id-space-4);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-card);
+    background: var(--id-surface);
+    color: var(--id-text);
+    font-family: var(--id-font-sans);
+    font-size: var(--id-text-sm);
+}
+
+.telemetry-drilldown[hidden] {
+    display: none;
+}
+
+.telemetry-drilldown-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--id-space-3);
+}
+
+.telemetry-drilldown-header h3 {
+    margin: 0;
+    font-family: var(--id-font-heading);
+    font-size: var(--id-text-lg);
+    color: var(--id-text);
+}
+
+.telemetry-drilldown-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-control);
+    background: var(--id-paper);
+    color: var(--id-text);
+    cursor: pointer;
+}
+
+.telemetry-drilldown-close:hover {
+    border-color: var(--id-accent);
+}
+
+.telemetry-drilldown-close:focus-visible {
+    box-shadow: var(--id-focus);
+}
+
+.telemetry-drilldown-status {
+    margin: 0;
+    padding: var(--id-space-2) var(--id-space-3);
+    border-left: 3px solid var(--id-muted);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-paper);
+    color: var(--id-muted);
+}
+
+.telemetry-drilldown[data-drilldown-state="live"] .telemetry-drilldown-status {
+    border-left-color: var(--id-success);
+    color: var(--id-success-text);
+}
+
+.telemetry-drilldown[data-drilldown-state="stale"] .telemetry-drilldown-status {
+    border-left-color: var(--id-warn);
+    color: var(--id-warn-text);
+}
+
+.telemetry-drilldown[data-drilldown-state="offline"] .telemetry-drilldown-status {
+    border-left-color: var(--id-danger);
+    color: var(--id-danger-text);
+}
+
+.telemetry-drilldown-body {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    gap: var(--id-space-3);
+}
+
+.telemetry-drilldown section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-2);
+    min-width: 0;
+}
+
+.telemetry-drilldown h4 {
+    margin: 0;
+    font-family: var(--id-font-heading);
+    font-size: var(--id-text-sm);
+    color: var(--id-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.telemetry-drilldown-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--id-space-2);
+    margin: 0;
+}
+
+.telemetry-drilldown-summary dt {
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+.telemetry-drilldown-summary dd {
+    margin: 0;
+    color: var(--id-text);
+    font-family: var(--id-font-mono);
+    font-size: var(--id-text-sm);
+}
+
+.telemetry-drilldown-list {
+    display: flex;
+    flex-direction: column;
+    max-height: 14rem;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+    border: 1px solid var(--id-line-soft);
+    border-radius: var(--id-radius-sm);
+}
+
+.telemetry-drilldown-list li {
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr) auto;
+    gap: var(--id-space-2);
+    align-items: baseline;
+    padding: var(--id-space-1) var(--id-space-2);
+    border-bottom: 1px solid var(--id-line-soft);
+}
+
+.telemetry-drilldown-list li:last-child {
+    border-bottom: 0;
+}
+
+.telemetry-drilldown-list .drilldown-time {
+    color: var(--id-muted);
+    font-family: var(--id-font-mono);
+    font-size: var(--id-text-xs);
+    white-space: nowrap;
+}
+
+.telemetry-drilldown-list .drilldown-detail {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.telemetry-drilldown-list .drilldown-badge {
+    padding: 0 var(--id-space-1);
+    border-radius: var(--id-radius-pill);
+    background: var(--id-paper);
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+    white-space: nowrap;
+}
+
+.telemetry-drilldown-list .drilldown-badge[data-status="live"] {
+    background: var(--id-success-soft);
+    color: var(--id-success-text);
+}
+
+.telemetry-drilldown-list .drilldown-badge[data-status="stale"] {
+    background: var(--id-warn-soft);
+    color: var(--id-warn-text);
+}
+
+.telemetry-drilldown-list .drilldown-badge[data-status="offline"] {
+    background: var(--id-danger-soft);
+    color: var(--id-danger-text);
+}
+
+.telemetry-drilldown-empty {
+    margin: 0;
+    padding: var(--id-space-2);
+    color: var(--id-muted);
+    font-style: italic;
+}
+
+.telemetry-drilldown-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--id-space-2);
+}
+
+.telemetry-drilldown-actions button {
+    padding: var(--id-space-1) var(--id-space-3);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-control);
+    background: var(--id-paper);
+    color: var(--id-text);
+    font-family: var(--id-font-sans);
+    font-size: var(--id-text-sm);
+    cursor: pointer;
+}
+
+.telemetry-drilldown-actions button:hover {
+    border-color: var(--id-accent);
+    color: var(--id-accent-text);
+}
+
+.telemetry-drilldown-actions button:focus-visible {
+    box-shadow: var(--id-focus);
+}

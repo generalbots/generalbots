@@ -5,6 +5,8 @@ use uuid::Uuid;
 
 use botcore::shared::state::AppState;
 
+use crate::audit_log_redaction::redact_details;
+
 /// One administrative action to record.
 ///
 /// The fields are named because several are the same shape (`actor_id` and
@@ -40,7 +42,10 @@ pub fn record_audit_event(event: AuditEvent<'_>) {
         return;
     };
 
-    let details_owned = details.map(|d| d.to_string());
+    // #3577 — the trail records the action, never a copy of the protected
+    // value it touched. Redaction happens here so every call site is covered
+    // and a new caller cannot bypass it by accident.
+    let details_owned = details.map(redact_details);
     let event_type_owned = event_type.to_string();
     let actor_type = "user".to_string();
     let action_owned = action.to_string();
@@ -122,7 +127,9 @@ pub fn list_audit_events(state: &Arc<AppState>, limit: i64) -> Vec<serde_json::V
                 "target_type": r.target_type,
                 "target_id": r.target_id,
                 "success": r.outcome_success,
-                "details": r.details,
+                // Legacy rows written before #3577 may still carry a token;
+                // redact on read as well so the trail never re-exposes it.
+                "details": r.details.as_deref().map(redact_details),
             })
         })
         .collect()

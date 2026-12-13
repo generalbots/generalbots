@@ -58,11 +58,17 @@ function attachMessageActions(div, sender, content) {
   bar.setAttribute("role", "toolbar");
   bar.setAttribute("aria-label", gbChatText("chat-message-actions", "Message actions"));
 
-  function makeBtn(action, label, handler) {
+  function makeBtn(action, label, handler, icon) {
     var b = document.createElement("button");
     b.type = "button";
     b.className = "message-action-btn message-action-" + action;
-    b.textContent = label;
+    if (icon && window.GBIcons && typeof window.GBIcons.html === "function") {
+      b.innerHTML = window.GBIcons.html(icon, 12) + " " +
+        '<span class="message-action-label"></span>';
+      b.querySelector(".message-action-label").textContent = label;
+    } else {
+      b.textContent = label;
+    }
     b.title = label;
     b.setAttribute("aria-label", label);
     b.addEventListener("click", function (e) {
@@ -73,6 +79,22 @@ function attachMessageActions(div, sender, content) {
     bar.appendChild(b);
     return b;
   }
+
+  makeBtn("reply", gbChatText("chat-reply", "Reply"), function () {
+    if (window.GBChatAskAbout && typeof window.GBChatAskAbout.replyTo === "function") {
+      window.GBChatAskAbout.replyTo(div, sender);
+    } else {
+      chatNotice(gbChatText("chat-ask-about-unavailable", "Reply is unavailable here"), "warning");
+    }
+  }, "chat");
+
+  makeBtn("ask", gbChatText("chat-ask-about", "Ask about this"), function () {
+    if (window.GBChatAskAbout && typeof window.GBChatAskAbout.askAbout === "function") {
+      window.GBChatAskAbout.askAbout(div, sender);
+    } else {
+      chatNotice(gbChatText("chat-ask-about-unavailable", "Quote is unavailable here"), "warning");
+    }
+  }, "message");
 
   makeBtn("copy", gbChatText("chat-copy", "Copy"), function (btn) {
     var t = getChatMessageText(div) || text || "";

@@ -365,3 +365,23 @@ xrm-task-open-failed = 无法打开浏览器
 xrm-task-no-url = 此任务没有 URL
 xrm-task-no-run = 此任务没有填写运行记录
 xrm-task-record-failed = 无法记录结果
+
+# #3473 — pipeline move with forecast preview
+xrm-move-stage = 移动到阶段
+xrm-move-from = 从
+xrm-move-to = 到
+xrm-move-value = 交易金额
+xrm-move-probability = 赢单概率
+xrm-move-expected-close = 预计成交
+xrm-move-forecast-change = 预测变化
+xrm-move-no-date = 未设置
+xrm-move-email = 电子邮件
+xrm-move-email-subject = 跟进 {$deal}
+xrm-move-confirm = 移动交易
+xrm-move-moving = 正在移动…
+xrm-move-saved = 已移动到 {$stage}
+xrm-move-failed = 移动未保存。请检查权限后重试。
+xrm-move-required = 必填字段
+xrm-move-missing = 缺少必填字段：{$fields}
+xrm-move-preview-failed = 预览不可用。请重试。
+xrm-move-same-stage = 已在该阶段

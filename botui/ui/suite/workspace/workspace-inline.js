@@ -232,10 +232,34 @@
     function scheduleBlockSave() {
         clearTimeout(saveTimer);
         saveTimer = setTimeout(function () {
+            saveTimer = null;
             savePage({ blocks: collectBlocks() }).catch(function () {
                 status(wsT("workspace-save-failed", "Save failed"));
             });
         }, 600);
+    }
+
+    // Tree moves flush any debounced block edit first, so the move never races
+    // a pending save and the server can keep writing placement columns only (#3550).
+    function flushPendingSave() {
+        if (!saveTimer) return Promise.resolve();
+        clearTimeout(saveTimer);
+        saveTimer = null;
+        return savePage({ blocks: collectBlocks() }).catch(function () {
+            status(wsT("workspace-save-failed", "Save failed"));
+            var error = new Error("save-failed");
+            error.code = "save-failed";
+            throw error;
+        });
+    }
+
+    function refreshPageTree() {
+        var host = document.getElementById("page-tree");
+        if (!host || !window.htmx) return;
+        htmx.ajax("GET", host.getAttribute("hx-get"), {
+            target: host,
+            swap: "innerHTML",
+        });
     }
 
     document.addEventListener("click", function (e) {
@@ -336,6 +360,11 @@
     }
 
     window.openWorkspacePage = openWorkspacePage;
+    window.WorkspaceEditor = {
+        flushSave: flushPendingSave,
+        status: status,
+        refreshTree: refreshPageTree,
+    };
     window.closeWorkspaceModal = function () {
         var modal = document.getElementById("workspace-modal");
         if (modal) modal.innerHTML = "";

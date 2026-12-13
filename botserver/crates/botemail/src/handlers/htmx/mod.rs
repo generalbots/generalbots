@@ -52,7 +52,7 @@ mod search_emails_htmx;
 
 pub use folder_nav::*;
 pub use list_emails_htmx::*;
-pub(crate) use mail_list_render::render_mail_list;
+pub(crate) use mail_list_render::{render_mail_list, render_mail_list_filtered};
 pub use list_labels_htmx::*;
 pub use list_templates_htmx::*;
 pub use search_emails_htmx::*;

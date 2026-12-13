@@ -316,6 +316,9 @@ pub fn configure_marketing_routes() -> Router<Arc<AppState>> {
         .route("/api/xrm/lists/:id/refresh", post(crate::lists::refresh_marketing_list))
 
         .route("/api/xrm/templates", get(crate::templates::list_templates).post(crate::templates::create_template))
+        // #3614 — impact preview must be registered next to the template
+        // routes so the editor can list scheduled messages before saving.
+        .route("/api/xrm/templates/:id/impact", get(crate::template_impact::template_impact))
         .route("/api/xrm/templates/:id", get(crate::templates::get_template).put(crate::templates::update_template).delete(crate::templates::delete_template))
 
         .route("/api/xrm/email/track/open", post(crate::triggers::track_email_open))

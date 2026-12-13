@@ -181,6 +181,7 @@ pub(super) async fn handle_invoices(
                 billing_invoices::total,
                 billing_invoices::amount_due,
                 billing_invoices::currency,
+                billing_invoices::updated_at,
             ))
             .load::<(
                 Uuid,
@@ -193,6 +194,7 @@ pub(super) async fn handle_invoices(
                 BigDecimal,
                 BigDecimal,
                 String,
+                DateTime<Utc>,
             )>(&mut conn)
             .ok()
     })
@@ -203,12 +205,13 @@ pub(super) async fn handle_invoices(
     match result {
         Some(invoices) if !invoices.is_empty() => {
             let mut html = String::new();
-            for (id, number, customer_name, customer_email, status, issue_date, due_date, total, amount_due, currency) in invoices {
+            for (id, number, customer_name, customer_email, status, issue_date, due_date, total, amount_due, currency, updated_at) in invoices {
                 let name = if customer_name.is_empty() { customer_email.unwrap_or_else(|| "Unknown".to_string()) } else { customer_name };
                 let total_str = format_currency(bd_to_f64(&total), &currency);
                 let due_str = format_currency(bd_to_f64(&amount_due), &currency);
                 let issue_str = issue_date.format("%Y-%m-%d").to_string();
                 let due_date_str = due_date.format("%Y-%m-%d").to_string();
+                let revision = updated_at.to_rfc3339();
 
                 let status_class = match status.as_str() {
                     "paid" => "status-paid",
@@ -217,9 +220,13 @@ pub(super) async fn handle_invoices(
                     "void" => "status-void",
                     _ => "status-draft",
                 };
+                let number_attr = html_escape(&number);
+                let currency_attr = html_escape(&currency);
+                let total_raw = total.to_string();
+                let due_raw = amount_due.to_string();
 
                 html.push_str(&format!(
-                    r##"<tr class="invoice-row" data-id="{id}"><td class="invoice-number">{}</td><td class="invoice-customer">{}</td><td class="invoice-date">{}</td><td class="invoice-due">{}</td><td class="invoice-total">{}</td><td class="invoice-balance">{}</td><td class="invoice-status"><span class="{}">{}</span></td><td class="invoice-actions"><button class="btn-sm" hx-get="/api/billing/invoices/{id}" hx-target="#invoice-detail">View</button></td></tr>"##,
+                    r##"<tr class="invoice-row" data-id="{id}" data-invoice-number="{number_attr}" data-total="{total_raw}" data-due="{due_raw}" data-currency="{currency_attr}" data-revision="{revision}"><td class="invoice-number">{}</td><td class="invoice-customer">{}</td><td class="invoice-date">{}</td><td class="invoice-due">{}</td><td class="invoice-total">{}</td><td class="invoice-balance">{}</td><td class="invoice-status"><span class="{}">{}</span></td><td class="invoice-actions"><button type="button" class="btn-sm invoice-review" data-i18n="billing-review-balance">Review balance</button></td></tr>"##,
                     html_escape(&number),
                     html_escape(&name),
                     issue_str,
@@ -264,6 +271,7 @@ pub(super) async fn handle_payments(
         db_query
             .select((
                 billing_payments::id,
+                billing_payments::invoice_id,
                 billing_payments::payment_number,
                 billing_payments::amount,
                 billing_payments::currency,
@@ -272,9 +280,12 @@ pub(super) async fn handle_payments(
                 billing_payments::payer_email,
                 billing_payments::status,
                 billing_payments::paid_at,
+                billing_payments::refunded_at,
+                billing_payments::refund_amount,
             ))
             .load::<(
                 Uuid,
+                Option<Uuid>,
                 String,
                 BigDecimal,
                 String,
@@ -283,6 +294,8 @@ pub(super) async fn handle_payments(
                 Option<String>,
                 String,
                 DateTime<Utc>,
+                Option<DateTime<Utc>>,
+                Option<BigDecimal>,
             )>(&mut conn)
             .ok()
     })
@@ -293,7 +306,7 @@ pub(super) async fn handle_payments(
     match result {
         Some(payments) if !payments.is_empty() => {
             let mut html = String::new();
-            for (id, number, amount, currency, method, payer_name, payer_email, status, paid_at) in payments {
+            for (id, invoice_id, number, amount, currency, method, payer_name, payer_email, status, paid_at, refunded_at, refund_amount) in payments {
                 let amount_str = format_currency(bd_to_f64(&amount), &currency);
                 let payer = payer_name.or(payer_email).unwrap_or_else(|| "Unknown".to_string());
                 let date_str = paid_at.format("%Y-%m-%d %H:%M").to_string();
@@ -305,9 +318,18 @@ pub(super) async fn handle_payments(
                     "failed" => "status-failed",
                     _ => "status-default",
                 };
+                let invoice_attr = invoice_id.map(|value| value.to_string()).unwrap_or_default();
+                let amount_raw = amount.to_string();
+                let currency_attr = html_escape(&currency);
+                let status_attr = html_escape(&status);
+                let refunded_raw = refund_amount
+                    .as_ref()
+                    .map(std::string::ToString::to_string)
+                    .unwrap_or_default();
+                let refunded_attr = if refunded_at.is_some() { "true" } else { "false" };
 
                 html.push_str(&format!(
-                    r##"<tr class="payment-row" data-id="{id}"><td class="payment-number">{}</td><td class="payment-payer">{}</td><td class="payment-amount">{}</td><td class="payment-method">{}</td><td class="payment-date">{}</td><td class="payment-status"><span class="{}">{}</span></td><td class="payment-actions"><button class="btn-sm" hx-get="/api/billing/payments/{id}" hx-target="#payment-detail">View</button></td></tr>"##,
+                    r##"<tr class="payment-row" data-id="{id}" data-invoice-id="{invoice_attr}" data-amount="{amount_raw}" data-currency="{currency_attr}" data-status="{status_attr}" data-refunded="{refunded_attr}" data-refund-amount="{refunded_raw}"><td class="payment-number">{}</td><td class="payment-payer">{}</td><td class="payment-amount">{}</td><td class="payment-method">{}</td><td class="payment-date">{}</td><td class="payment-status"><span class="{}">{}</span></td><td class="payment-actions"><button class="btn-sm" hx-get="/api/billing/payments/{id}" hx-target="#payment-detail">View</button></td></tr>"##,
                     html_escape(&number),
                     html_escape(&payer),
                     amount_str,

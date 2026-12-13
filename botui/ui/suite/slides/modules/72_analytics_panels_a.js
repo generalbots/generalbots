@@ -48,12 +48,22 @@
     section.appendChild(A.metric("slides-analytics-console-poll", "Poll status",
       A.tr("slides-analytics-polls-status-" + snapshot.pollStatus,
         snapshot.pollStatus === "none" ? "No active poll" : snapshot.pollStatus)));
+    // #3505 — only a successful reading may show a zero; a preview with no
+    // audience feed reports unavailable instead of a fake live audience.
+    var readOk = snapshot.report.views > 0;
+    var liveFeeds = !!(state.follow && state.follow.liveFeed === true);
     section.appendChild(A.metric("slides-analytics-report-unique", "Unique viewers",
-      snapshot.report.uniqueViewers));
+      readOk ? snapshot.report.uniqueViewers : A.tr("slides-analytics-unavailable", "Unavailable")));
     section.appendChild(A.metric("slides-analytics-report-completion", "Completion rate",
-      snapshot.report.completionRate + "%"));
+      readOk ? snapshot.report.completionRate + "%" : A.tr("slides-analytics-unavailable", "Unavailable")));
     section.appendChild(A.metric("slides-analytics-follow-devices", "Audience devices",
-      snapshot.devices.connected + "/" + snapshot.devices.total));
+      liveFeeds
+        ? snapshot.devices.connected + "/" + snapshot.devices.total
+        : A.tr("slides-analytics-follow-disconnected", "Disconnected — no live audience feed")));
+    section.appendChild(A.metric("slides-analytics-follow-mode", "Follow-along source",
+      liveFeeds
+        ? A.tr("slides-analytics-follow-live", "Live feed")
+        : A.tr("slides-analytics-follow-simulated", "Local simulation only")));
     api.body.appendChild(section);
     api.body.appendChild(A.el("p", "sa-hint", "slides-analytics-deferred",
       "Server telemetry, live transport and multi-device sync are not available in this local preview."));

@@ -18,16 +18,18 @@
         acoustic: { label: "Acoustic", prompt: "warm acoustic guitar composition, fingerpicked patterns, gentle piano, light hand percussion, organic intimate recording" },
         chillhouse: { label: "Chill House", prompt: "sunset chill house, soft four-on-the-floor groove, rounded bass, airy synth chords, understated melodic lead" }
     };
-    var NO_VOICE = "Instrumental music only. No vocals, no singing, no spoken word, no voice, no choir, and no vocal samples.";
     var BUFFER_TARGET = 2;
     var HELPERS = window.GBJukeboxHelpers || {};
     var apiFetch = HELPERS.apiFetch;
     var audioBlob = HELPERS.audioBlob;
     var escapeHtml = HELPERS.escapeHtml;
     var formatTime = HELPERS.formatTime;
+    var buildPayload = HELPERS.buildPayload;
     var loadVolume = HELPERS.loadVolume;
     var saveVolume = HELPERS.saveVolume;
     var resizeHostWindow = HELPERS.resizeHostWindow;
+    var loadGenre = function () { return HELPERS.loadGenre(STORAGE_KEY); };
+    var saveGenre = function () { HELPERS.saveGenre(STORAGE_KEY, state.genre); };
     var savedGenre = loadGenre();
     var state = {
         genre: GENRES[savedGenre] ? savedGenre : "ambient",
@@ -56,16 +58,6 @@
 
     function t(key, fallback, params) {
         return window.gbT ? window.gbT(key, fallback, params) : fallback;
-    }
-
-    function loadGenre() {
-        try { return localStorage.getItem(STORAGE_KEY) || "ambient"; }
-        catch (_error) { return "ambient"; }
-    }
-
-    function saveGenre() {
-        try { localStorage.setItem(STORAGE_KEY, state.genre); }
-        catch (_error) {   }
     }
 
     function setBuffer(message) {
@@ -131,30 +123,15 @@
         genreMenu.querySelectorAll("[data-genre]").forEach(function (button) {
             button.setAttribute("aria-selected", String(button.dataset.genre === state.highlighted));
         });
-    }
-
-    function buildPayload() {
-        var genre = GENRES[state.genre];
-        state.sequence += 1;
-        return {
-            title: genre.label + " Radio " + String(state.sequence).padStart(2, "0"),
-            simple_mode: false,
-            prompt: genre.prompt + ". " + NO_VOICE,
-            description: "",
-            lyrics: "",
-            instrumental: true,
-            duration: 60,
-            batch_size: 1,
-            inference_steps: state.sequence === 1 ? 4 : 2,
-            thinking: false,
-            enhance: false,
-            audio_format: "wav"
-        };
+        if (window.__jukeboxAssistant) {
+            window.__jukeboxAssistant.setContext(t("jukebox-genre-station-label", "GENRE STATION") + ": " + genre.label);
+        }
     }
 
     async function generateNext() {
         if (state.pending || state.queue.length >= BUFFER_TARGET) return;
-        var payload = buildPayload();
+        state.sequence += 1;
+        var payload = buildPayload(GENRES[state.genre], state.sequence);
         var requestedGenre = state.genre;
         var token = state.token;
         state.pending = { title: payload.title, genre: requestedGenre, status: "queued", job_id: null };
@@ -453,8 +430,18 @@
         }, 3500);
     }
 
-    resizeHostWindow();
+    resizeHostWindow(root);
     updateGenreDisplay();
     renderQueue();
     checkEngine();
+
+    var assistantHost = document.getElementById("jukeboxAssistant");
+    if (window.GBEntityChat && assistantHost) {
+        window.__jukeboxAssistant = window.GBEntityChat.mount(assistantHost, {
+            entity: "jukebox",
+            label: t("jukebox-station", "Station"),
+            context: t("jukebox-genre-station-label", "GENRE STATION") + ": " + GENRES[state.highlighted].label,
+            question: t("jukebox-assistant-question", "Suggest a station for this activity")
+        });
+    }
 })();

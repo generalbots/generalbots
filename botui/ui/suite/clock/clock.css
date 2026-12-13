@@ -262,3 +262,43 @@
 .gb-clock.gb-clock-compact-view .gb-clock-diff {
   font-size: var(--id-text-sm);
 }
+
+/* #3533 — one Clock action for time-zone help and its inline status. */
+.gb-clock-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--id-space-2);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.gb-clock-status {
+  margin: 0;
+  font-size: var(--id-text-sm);
+  color: var(--id-muted);
+  text-align: center;
+}
+
+.gb-clock-compact-view .gb-clock-actions {
+  display: none;
+}
+
+/* #3533 — one Clock action for time-zone help and its inline status. */
+.gb-clock-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--id-space-2);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.gb-clock-status {
+  margin: 0;
+  font-size: var(--id-text-sm);
+  color: var(--id-muted);
+  text-align: center;
+}
+
+.gb-clock-compact-view .gb-clock-actions {
+  display: none;
+}

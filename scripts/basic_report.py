@@ -25,6 +25,15 @@ def report(inv: dict) -> None:
     print(f"advertised but NOT registered: {len(inv['documented_only'])}")
     for name in inv["documented_only"]:
         print(f"  {name} (used by {inv['template_usage'].get(name, 0)} .bas templates)")
+    print(f"removed from the catalog as unavailable: {len(inv['unavailable'])}")
+    for entry in inv["unavailable"]:
+        print(f"  {entry['name']} -> {entry['alternative'] or 'no BASIC alternative'}")
+    if inv["reactivated"]:
+        print("ERROR: unavailable names that are now registered: "
+              + ", ".join(inv["reactivated"]))
+    if inv["advertised_unavailable"]:
+        print("ERROR: names both advertised and unavailable: "
+              + ", ".join(inv["advertised_unavailable"]))
     by_category: dict[str, int] = {}
     for k in keywords:
         by_category[k["category"]] = by_category.get(k["category"], 0) + 1

@@ -62,7 +62,11 @@ async fn do_history(pool: DbPool, args: Value) -> Result<Value, String> {
     let pid = Uuid::parse_str(&str_arg(&args, "project_id")?).map_err(|e| format!("invalid project_id: {e}"))?;
     let env = args.get("env").and_then(|v| v.as_str());
     let rows = ProjectRegistry::new(pool).list_deployments(pid, env)?;
-    Ok(json!({ "deployments": rows }))
+    // #3588 — the request→deploy→rollback trace is validated offline against
+    // the same records the rollback reads, so a broken chain is visible before
+    // anyone rolls a production env back.
+    let provenance = crate::change_trace::validate_trace(&rows);
+    Ok(json!({ "deployments": rows, "provenance": provenance }))
 }
 
 async fn do_rollback(pool: DbPool, args: Value) -> Result<Value, String> {
@@ -74,26 +78,23 @@ async fn do_rollback(pool: DbPool, args: Value) -> Result<Value, String> {
     let target = rows
         .get(index)
         .ok_or_else(|| format!("deployment index {index} not found (have {})", rows.len()))?;
+    // #3588 — only a recorded deploy can be restored; a rollback record names
+    // an unknown revision and would break the provenance chain.
+    crate::change_trace::validate_rollback_target(target, &env)?;
     let domain = target.get("domain").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let _redeploy = crate::publish::do_publish(
-        json!({ "project_id": pid.to_string(), "env": env, "domain": domain }),
+        json!({ "project_id": pid.to_string(), "env": env.clone(), "domain": domain }),
         pool.clone(),
     )
     .await?;
-    let note = json!({
-        "env": env,
-        "at": chrono::Utc::now().to_rfc3339(),
-        "url": target.get("url").and_then(|v| v.as_str()).unwrap_or(""),
-        "container": target.get("container").and_then(|v| v.as_str()).unwrap_or(""),
-        "domain": domain,
-        "track": "rollback",
-    });
+    let note = crate::change_trace::rollback_record(&env, target, index);
     registry.append_deployment(pid, &note).map_err(|e| format!("record rollback: {e}"))?;
     Ok(json!({
         "rolled_back": true,
         "to_index": index,
         "from": target,
         "redeployed": true,
+        "rollback": note,
     }))
 }
 

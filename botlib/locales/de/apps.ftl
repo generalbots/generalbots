@@ -166,6 +166,24 @@ clock-tab-stopwatch = Stoppuhr
 clock-tab-timer = Timer
 weather-search-prompt = Suchen Sie nach einer Stadt, um die aktuellen Bedingungen zu sehen.
 
+# weather search failure states (#3548)
+weather-searching = Suche…
+weather-locating = Standort wird ermittelt…
+weather-search-failed = „{ $city }“ wurde nicht gefunden.
+weather-keeping-last = Zuletzt bestätigte Vorhersage für { $city } wird weiterhin angezeigt.
+weather-keeping-last-plain = Zuletzt bestätigte Vorhersage wird weiterhin angezeigt.
+weather-stale-notice = Stand { $time } — Aktualisierung nicht möglich.
+weather-time-earlier = einem früheren Besuch
+weather-offline-hint = Versuchen Sie es später erneut oder suchen Sie eine andere Stadt.
+weather-location-unavailable = Standort nicht verfügbar — { $reason }.
+weather-location-timeout = Zeitüberschreitung bei der Standortsuche
+weather-location-denied = der Browser hat Ihren Standort verweigert oder nicht gefunden
+weather-location-hint = geben Sie einen Stadtnamen ein
+weather-week-empty = Keine Wochenvorhersage verfügbar.
+weather-day-fallback = Tag { $day }
+weather-conditions-fallback = Aktuelle Bedingungen
+weather-current-location = Aktueller Standort
+
 # semantic i18n key (#2542)
 goals-loading-objectives = Ziele werden geladen...
 
@@ -1564,3 +1582,13 @@ app-removed-concierge = Concierge wurde entfernt. Bitte den Assistenten im Chat,
 app-removed-compliance = Compliance wurde entfernt. Auditdaten bleiben für die Serverfunktionen verfügbar, die sie nutzen.
 app-admin-only-title = Nur für Administratoren
 app-admin-only-body = Diese Konsole ist nur für Administratorkonten verfügbar.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+clock-ask-timezone = Hilfe zur Zeitzone
+clock-ask-title = Hilfe zur Zeitzone
+clock-ask-question = Wie ändere ich die in der Uhr angezeigte Zeitzone und wie lese ich den Versatz zu meiner Ortszeit?
+clock-ask-context = Uhr · {mode}
+clock-chat-unavailable = Chat ist hier nicht verfügbar. Öffnen Sie Chat vom Desktop aus, um nach Zeitzonen zu fragen.
+clock-lap = Runde {n}

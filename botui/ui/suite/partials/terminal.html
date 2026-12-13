@@ -2,17 +2,13 @@
 <link rel="stylesheet" href="/suite/css/terminal.css" />
 <link rel="stylesheet" href="/suite/css/vendor/xterm.css" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css" />
+<link rel="stylesheet" href="/suite/css/entity-chat-app.css" />
 
 <div class="botcoder-terminal-container" data-gb-app="terminal">
     <div class="botcoder-terminal-header">
         <div class="botcoder-terminal-tabs" id="botcoderTerminalTabs" role="tablist"
              aria-label="Terminal sessions" data-i18n-aria-label="terminal-tabs-label"></div>
         <div class="botcoder-terminal-actions">
-            <button class="botcoder-btn-icon" id="termNewTab" type="button"
-                    title="New terminal (Ctrl+T)" data-i18n-title="terminal-new-tab-shortcut"
-                    aria-label="New terminal" data-i18n-aria-label="terminal-new-terminal">
-                <span data-icon="plus" aria-hidden="true"></span>
-            </button>
             <button class="botcoder-btn-icon" data-entity-chat-trigger type="button" id="termAskAssistant"
                     title="Ask assistant" data-i18n-title="terminal-ask-assistant"
                     aria-label="Ask assistant" data-i18n-aria-label="terminal-ask-assistant">
@@ -75,26 +71,35 @@
 <script src="/suite/js/vendor/xterm/addon-fit.js"></script>
 <script src="/suite/terminal/modules/00_terminal_theme.js?v=2"></script>
 <script src="/suite/js/entity-chat.js?v=1"></script>
+<script src="/suite/js/entity-chat-app.js?v=1"></script>
 <script src="/suite/js/terminal.js?v=6"></script>
 <script>
 (function () {
     "use strict";
-    function t(key, fallback) {
-        return window.gbT ? window.gbT(key, fallback) : fallback;
+    function t(key, fallback, params) {
+        return window.gbT ? window.gbT(key, fallback, params) : fallback;
     }
+    var root = document.querySelector(".botcoder-terminal-container");
     var button = document.getElementById("termAskAssistant");
-    if (!button) return;
-    button.addEventListener("click", function () {
-        if (!window.GBEntityChat || typeof window.GBEntityChat.panel !== "function") return;
-        var last = document.querySelector(".term-toolbar-btn:focus") || document.getElementById("termFindToggle");
-        var action = last ? t(last.getAttribute("data-term-action") || "terminal-find", "this toolbar action") : "this toolbar";
-        window.GBEntityChat.panel({
-            app: "terminal",
-            appLabel: t("terminal-title", "Terminal"),
-            context: "",
-            question: t("terminal-ask-question", "What does {action} do?", { action: action }),
-            note: t("terminal-ask-note", "No session, command, selection, host, path or output is shared.")
-        });
+    if (!root || !button || !window.GBAppAssist) return;
+    var assist = window.GBAppAssist.mount(root, {
+        app: "terminal-help",
+        appName: t("terminal-title", "Terminal"),
+        button: button,
+        context: "",
+        question: t("terminal-ask-question", "What does this terminal toolbar do?"),
+        optIn: false
     });
+    var toolbar = root.querySelector(".botcoder-terminal-toolbar");
+    if (toolbar) {
+        toolbar.addEventListener("click", function (event) {
+            var action = event.target.closest("[data-term-action]");
+            if (!action || !assist) return;
+            var key = action.getAttribute("data-term-action");
+            assist.setQuestion(t("terminal-ask-question", "What does {action} do?", {
+                action: t(key, action.textContent.trim())
+            }));
+        });
+    }
 })();
 </script>

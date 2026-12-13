@@ -81,12 +81,13 @@ pub(super) async fn handle_products_items(
                 if cat_id.is_empty() { "Uncategorized".to_string() } else { cat_id }
             });
             let price_str = format_currency(bd_to_f64(&price), &currency);
+            let price_raw = price.to_string();
             let stock_str = if stock == -1 { "Unlimited".to_string() } else { stock.to_string() };
             let status_class = if is_active { "status-active" } else { "status-inactive" };
             let status_text = if is_active { "Active" } else { "Inactive" };
 
             html.push_str(&format!(
-                "<div class=\"product-card\" data-id=\"{id}\">\
+                "<div class=\"product-card\" data-id=\"{id}\" data-name=\"{name_attr}\" data-sku=\"{sku_attr}\" data-price=\"{price_raw}\" data-currency=\"{currency_attr}\" data-unit=\"unit\" data-category=\"{cat_attr}\">\
                 <div class=\"product-header\">\
                 <span class=\"product-name\">{}</span>\
                 <span class=\"product-sku\">{}</span>\
@@ -101,6 +102,7 @@ pub(super) async fn handle_products_items(
                 </div>\
                 </div>\
                 <div class=\"product-actions\">\
+                <button class=\"btn-sm btn-compare\" type=\"button\" data-compare-product=\"{id}\" data-i18n=\"products-compare-action\">Compare prices</button>\
                 <button class=\"btn-sm\" hx-get=\"/api/ui/products/items/{id}/detail\" hx-target=\"#products-modal-content\" hx-on::after-request=\"openProductsModal()\">View</button>\
                 <button class=\"btn-sm btn-secondary\" hx-get=\"/api/ui/products/items/{id}/edit\" hx-target=\"#products-modal-content\" hx-on::after-request=\"openProductsModal()\">Edit</button>\
                 </div>\
@@ -112,7 +114,11 @@ pub(super) async fn handle_products_items(
                 price_str,
                 stock_str,
                 status_class,
-                status_text
+                status_text,
+                name_attr = html_escape(&name),
+                sku_attr = html_escape(&sku_str),
+                currency_attr = html_escape(&currency),
+                cat_attr = html_escape(&cat_str)
             ));
         }
         Some(html)

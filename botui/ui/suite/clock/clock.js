@@ -233,7 +233,7 @@ window.GBClockApp = window.GBClockApp || {};
     } else {
       state.swStartTs = Date.now();
       state.swRunning = true;
-      if (btn) btn.textContent = "Pause";
+      if (btn) btn.textContent = t("action-pause", "Pause");
       state.swTimer = setInterval(renderStopwatch, 100);
     }
     renderStopwatch();
@@ -247,7 +247,7 @@ window.GBClockApp = window.GBClockApp || {};
     state.swTimer = null;
     var box = root();
     var btn = box ? box.querySelector("#gb-clock-sw-start") : null;
-    if (btn) btn.textContent = "Start";
+    if (btn) btn.textContent = t("action-start", "Start");
     var laps = box ? box.querySelector("#gb-clock-sw-laps") : null;
     if (laps) laps.innerHTML = "";
     renderStopwatch();
@@ -264,7 +264,7 @@ window.GBClockApp = window.GBClockApp || {};
     state.swLaps.push({ split: split, total: total });
     var li = document.createElement("li");
     var name = document.createElement("span");
-    name.textContent = "Lap " + state.swLaps.length;
+    name.textContent = t("clock-lap", "Lap {n}", { n: state.swLaps.length });
     var value = document.createElement("span");
     value.textContent = formatStopwatch(split);
     li.appendChild(name);
@@ -341,7 +341,7 @@ window.GBClockApp = window.GBClockApp || {};
     }
     state.tDeadline = Date.now() + state.tRemainingMs;
     state.tRunning = true;
-    if (btn) btn.textContent = "Pause";
+    if (btn) btn.textContent = t("action-pause", "Pause");
     state.tTimer = setInterval(timerTick, 200);
     timerTick();
   }
@@ -352,7 +352,7 @@ window.GBClockApp = window.GBClockApp || {};
     state.tTimer = null;
     var box = root();
     var btn = box ? box.querySelector("#gb-clock-t-start") : null;
-    if (btn) btn.textContent = "Start";
+    if (btn) btn.textContent = t("action-start", "Start");
   }
 
   function resetTimer() {

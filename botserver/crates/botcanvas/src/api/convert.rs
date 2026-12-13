@@ -1,14 +1,12 @@
 use super::super::*;
+use crate::properties_codec;
 
 pub(crate) fn db_to_canvas_element(db: DbCanvasElement) -> CanvasElement {
-    let properties: ElementProperties = serde_json::from_value(db.properties).unwrap_or_else(|e| {
-        log::warn!("canvas: invalid element properties: {e}");
-        ElementProperties::default()
-    });
+    let properties = properties_codec::decode(&db.properties);
     CanvasElement {
         id: db.id,
         canvas_id: db.canvas_id,
-        element_type: ElementType::from_label(&db.element_type),
+        element_type: ElementType::from_code(db.element_type),
         x: db.x,
         y: db.y,
         width: db.width,

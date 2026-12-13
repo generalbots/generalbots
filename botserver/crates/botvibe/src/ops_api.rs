@@ -222,7 +222,10 @@ async fn history(
         Err(e) => return forbidden(e),
     }
     match routes.registry.list_deployments(pid, None) {
-        Ok(rows) => ok(json!({ "deployments": rows })),
+        Ok(rows) => {
+            let provenance = crate::change_trace::validate_trace(&rows);
+            ok(json!({ "deployments": rows, "provenance": provenance }))
+        }
         Err(e) => err(e),
     }
 }
@@ -246,7 +249,7 @@ async fn rollback(
         Ok(i) => i,
         Err(_) => return err(format!("invalid deployment index '{index}'")),
     };
-    let rows = match routes.registry.list_deployments(pid, None) {
+    let rows = match routes.registry.list_deployments(pid, Some("production")) {
         Ok(rows) => rows,
         Err(e) => return err(e),
     };
@@ -254,6 +257,12 @@ async fn rollback(
         Some(t) => t.clone(),
         None => return err(format!("deployment index {idx} not found (have {})", rows.len())),
     };
+    // #3588 — the HTTP rollback path must apply the same provenance gate as
+    // the `publish/rollback` tool: a recorded deploy for production, never a
+    // rollback record (which does not name a revision).
+    if let Err(e) = crate::change_trace::validate_rollback_target(&target, "production") {
+        return err(e);
+    }
     let domain = target.get("domain").and_then(|v| v.as_str()).unwrap_or("").to_string();
     // Admin-gated revert of a recorded deployment: an explicit operator
     // action, so it may write a site project's public slug. The stamp is
@@ -267,7 +276,15 @@ async fn rollback(
     }
     match crate::publish::do_publish(args, routes.pool.clone()).await
     {
-        Ok(published) => ok(json!({ "rolled_back": true, "to_index": idx, "published": published })),
+        Ok(published) => {
+            // #3588 — a production rollback is itself a change: record it so
+            // the history shows request → deploy → rollback on this path too.
+            let note = crate::change_trace::rollback_record("production", &target, idx);
+            if let Err(e) = routes.registry.append_deployment(pid, &note) {
+                return err(format!("record rollback: {e}"));
+            }
+            ok(json!({ "rolled_back": true, "to_index": idx, "published": published, "rollback": note }))
+        }
         Err(e) => err(e),
     }
 }

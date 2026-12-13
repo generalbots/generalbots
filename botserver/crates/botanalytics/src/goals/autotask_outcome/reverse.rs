@@ -8,7 +8,7 @@ use super::scope as outcome_scope;
 use super::types::{ReverseRow, UuidRow};
 use crate::goals::activity::{insert_activity, ActivityContext, ActivityDraft, OkrActivityType};
 use crate::goals::{recompute_objective, GradeContext};
-use super::{types, CHECKIN_SOURCE_REVERSAL};
+use super::{types, CHECKIN_SOURCE_CORRECTION, CHECKIN_SOURCE_REVIEW, CHECKIN_SOURCE_REVERSAL};
 use crate::goals::*;
 use diesel::sql_types::{Double, Nullable, Text, Uuid as SqlUuid};
 use serde::Deserialize;
@@ -57,7 +57,10 @@ pub async fn reverse_autotask_outcome(
         .optional()
         .map_err(|error| GoalsError::Database(error.to_string()))?
         .ok_or_else(|| GoalsError::NotFound("check_in".to_string()))?;
-        if original.source != super::CHECKIN_SOURCE_REVIEW && original.source != "auto" {
+        if original.source != CHECKIN_SOURCE_REVIEW
+            && original.source != CHECKIN_SOURCE_CORRECTION
+            && original.source != "auto"
+        {
             return Err(GoalsError::Validation("reversal_not_allowed".to_string()));
         }
         let restore = original.previous_value.unwrap_or(0.0);

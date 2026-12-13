@@ -43,6 +43,7 @@ mod auth;
 mod collaboration;
 mod export;
 mod models;
+mod properties_codec;
 mod tenant_scope;
 mod ui;
 mod ui_views;

@@ -166,6 +166,24 @@ clock-tab-stopwatch = 秒表
 clock-tab-timer = 计时器
 weather-search-prompt = 搜索城市以查看当前天气状况。
 
+# weather search failure states (#3548)
+weather-searching = 正在搜索…
+weather-locating = 正在定位…
+weather-search-failed = 找不到“{ $city }”。
+weather-keeping-last = 仍显示 { $city } 最后确认的预报。
+weather-keeping-last-plain = 仍显示最后确认的预报。
+weather-stale-notice = 截至 { $time } — 无法刷新。
+weather-time-earlier = 之前的一次访问
+weather-offline-hint = 请稍后重试或搜索其他城市。
+weather-location-unavailable = 位置不可用 — { $reason }。
+weather-location-timeout = 定位超时
+weather-location-denied = 浏览器拒绝或无法找到您的位置
+weather-location-hint = 输入城市名称
+weather-week-empty = 暂无每周预报。
+weather-day-fallback = 第 { $day } 天
+weather-conditions-fallback = 当前天气状况
+weather-current-location = 当前位置
+
 # semantic i18n key (#2542)
 goals-loading-objectives = 正在加载目标...
 
@@ -1564,3 +1582,13 @@ app-removed-concierge = Concierge 已移除。请在 Chat 中让助手规划目�
 app-removed-compliance = Compliance 已移除。审计数据仍可供使用它的服务器功能使用。
 app-admin-only-title = 仅限管理员
 app-admin-only-body = 此控制台仅限管理员账户使用。
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+clock-ask-timezone = 时区帮助
+clock-ask-title = 时区帮助
+clock-ask-question = 如何更改时钟显示的时区，以及如何查看与我本地时间的偏差？
+clock-ask-context = 时钟 · {mode}
+clock-chat-unavailable = 此处无法使用聊天。请从桌面打开聊天，咨询时区问题。
+clock-lap = 第 {n} 圈

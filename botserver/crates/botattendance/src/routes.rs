@@ -80,6 +80,10 @@ pub fn configure_attendance_routes() -> Router<Arc<AttendanceConfig>> {
             get(crate::queue_handlers::session_messages),
         )
         .route("/api/attendance/assign", post(crate::queue_handlers::assign_conversation))
+        .route(
+            "/api/attendance/claim-next",
+            post(crate::queue_handlers::claim_next_conversation),
+        )
         .route("/api/attendance/assign-by-skill", post(crate::queue_handlers::assign_by_skill))
         .route("/api/attendance/transfer", post(crate::queue_handlers::transfer_conversation))
         .route("/api/attendance/resolve", post(crate::queue_handlers::resolve_conversation))

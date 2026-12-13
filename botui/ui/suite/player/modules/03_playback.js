@@ -50,6 +50,7 @@ function plRevokeBlob() {
 function plStopPlayback() {
     const video = plElement("video-element");
     const audio = plElement("audio-element");
+    plSaveCurrentPosition();
     [video, audio].forEach((media) => {
         if (!media) return;
         media.onerror = null;
@@ -94,6 +95,103 @@ function plResetProgress() {
     if (duration) duration.textContent = "--";
 }
 
+function plSaveCurrentPosition() {
+    const media = PL.player;
+    if (!media || !PL.current || !PL.current.path) return;
+    const duration = isFinite(media.duration) ? media.duration : 0;
+    if (duration && media.currentTime >= duration - 5) {
+        plClearPosition(PL.current.path);
+        return;
+    }
+    plWritePosition(PL.current.path, media.currentTime);
+}
+
+function plMaybeSavePosition(media) {
+    const now = Date.now();
+    if (PL.positionSavedAt && now - PL.positionSavedAt < 4000) return;
+    PL.positionSavedAt = now;
+    plSaveCurrentPosition();
+}
+
+function plRestorePosition(media) {
+    if (!PL.current || !PL.current.path || !isFinite(media.duration) || media.duration <= 6) return;
+    const saved = plReadPosition(PL.current.path);
+    if (saved <= 0 || saved >= media.duration - 5) return;
+    media.currentTime = saved;
+    plAnnounce(plTr("player-resumed-at", "Resuming at {time}.", { time: plFormatTime(saved) }));
+}
+
+function plUpdateCaptionsButton() {
+    const button = plElement("btn-captions");
+    const media = PL.player;
+    const tracks = media && media.textTracks ? media.textTracks : null;
+    if (!button) return;
+    const count = tracks ? tracks.length : 0;
+    let showing = false;
+    for (let i = 0; count && i < count; i += 1) {
+        if (tracks[i].mode === "showing") showing = true;
+    }
+    button.disabled = count === 0;
+    button.setAttribute("aria-pressed", showing ? "true" : "false");
+}
+
+function plToggleCaptions() {
+    const media = PL.player;
+    const tracks = media && media.textTracks ? media.textTracks : null;
+    if (!tracks || !tracks.length) {
+        plAnnounce(plTr("player-captions-none", "No captions are available for this media."));
+        return;
+    }
+    let showing = false;
+    for (let i = 0; i < tracks.length; i += 1) {
+        if (tracks[i].mode === "showing") showing = true;
+    }
+    for (let i = 0; i < tracks.length; i += 1) {
+        tracks[i].mode = showing ? "disabled" : "showing";
+    }
+    plUpdateCaptionsButton();
+    plAnnounce(showing
+        ? plTr("player-captions-off", "Captions off")
+        : plTr("player-captions-on", "Captions on"));
+}
+
+function plItemName(item) {
+    return item.title || item.name || plBaseName(item.media_path || item.path || "");
+}
+
+function plIsPlayable(item) {
+    if (!item) return false;
+    const path = item.media_path || item.path || "";
+    if (!path) return false;
+    const name = plItemName(item);
+    const kind = item.kind || plKindFor(name);
+    if (!kind) return false;
+    if (kind === "document") return PL_INLINE_DOCS.indexOf(plExtension(name)) !== -1;
+    return kind === "audio" || kind === "video" || kind === "image";
+}
+
+function plNextPlayable() {
+    if (!PL.queue || !PL.queue.length) return null;
+    for (let i = PL.queueIndex + 1; i < PL.queue.length; i += 1) {
+        if (plIsPlayable(PL.queue[i])) return PL.queue[i];
+    }
+    return null;
+}
+
+function plRenderNext() {
+    const node = plElement("player-next");
+    if (!node) return;
+    const next = plNextPlayable();
+    if (!next) {
+        node.hidden = true;
+        node.textContent = "";
+        return;
+    }
+    node.hidden = false;
+    node.textContent = plTr("player-up-next", "Up next: {name}", { name: plItemName(next) }) +
+        " · " + plTr("player-playable", "Playable");
+}
+
 function plBindMedia(media) {
     media.onloadedmetadata = () => {
         const total = plElement("total-time");
@@ -102,8 +200,13 @@ function plBindMedia(media) {
         if (duration) duration.textContent = plFormatTime(media.duration);
         const track = plElement("progressTrack");
         if (track) track.setAttribute("aria-valuemax", "100");
+        plRestorePosition(media);
+        plUpdateCaptionsButton();
     };
-    media.ontimeupdate = () => plUpdateProgress(media);
+    media.ontimeupdate = () => {
+        plUpdateProgress(media);
+        plMaybeSavePosition(media);
+    };
     media.onplay = () => {
         const icon = plElement("play-icon");
         if (icon) icon.innerHTML = window.GBIcons ? window.GBIcons.html("pause", 18) : "❚❚";
@@ -112,8 +215,12 @@ function plBindMedia(media) {
     media.onpause = () => {
         const icon = plElement("play-icon");
         if (icon) icon.innerHTML = window.GBIcons ? window.GBIcons.html("play", 18) : "▶";
+        plSaveCurrentPosition();
     };
-    media.onended = () => plQueueStep(1, true);
+    media.onended = () => {
+        if (PL.current) plClearPosition(PL.current.path);
+        plQueueStep(1, true);
+    };
     media.onerror = () => {
         if (!PL.current) return;
         plShowError(
@@ -211,6 +318,8 @@ async function plPlayEntry(entry) {
     } else {
         PL.queueIndex = queued;
     }
+    PL.skippedMissing = 0;
+    plRenderNext();
 
     const name = plElement("file-name");
     const type = plElement("file-type");
@@ -275,9 +384,34 @@ async function plPlayEntry(entry) {
             }
         }
     } catch (error) {
+        if (error && error.status === 404) {
+            plClearPosition(entry.path);
+            plHandleMissingItem(entry);
+            return;
+        }
         plShowError(error && error.message ? error.message : String(error));
         plAnnounce(error && error.message ? error.message : String(error), "error");
     }
+}
+
+/* A file removed from Drive must not trap the queue: drop it from the run and
+   continue with the next playable item, with a hard stop on a missing run. */
+function plHandleMissingItem(entry) {
+    const path = entry && entry.path;
+    PL.queue = (PL.queue || []).filter((item) => (item.path || item.media_path) !== path);
+    PL.skippedMissing = (PL.skippedMissing || 0) + 1;
+    if (PL.current && PL.current.path === path) PL.current = null;
+    plMarkCurrent();
+    if (PL.skippedMissing > 5 || !PL.queue.length) {
+        PL.skippedMissing = 0;
+        plShowError(plTr("player-item-missing", "This item is no longer available. Choose another file from the library."));
+        plAnnounce(plTr("player-item-missing", "This item is no longer available. Choose another file from the library."), "error");
+        return;
+    }
+    plAnnounce(plTr("player-item-skipped", "This item is no longer available. Skipping to the next playable item."), "error");
+    PL.queueIndex = Math.max(-1, PL.queueIndex - 1);
+    plRenderNext();
+    plQueueStep(1, true);
 }
 
 function plSyncActions(enabled) {
@@ -296,6 +430,8 @@ function plSyncControls() {
     if (!hasMedia) {
         const controls = plElement("playback-controls");
         if (controls) controls.classList.add("hidden");
+    } else {
+        plUpdateCaptionsButton();
     }
 }
 
@@ -310,6 +446,8 @@ function plMarkCurrent() {
     document.querySelectorAll(".playlist-item").forEach((row) => {
         row.classList.toggle("playing", PL.current && row.getAttribute("data-path") === PL.current.path);
     });
+    if (typeof plRenderNowPlaying === "function") plRenderNowPlaying();
+    if (typeof plRenderNext === "function") plRenderNext();
 }
 
 function plUpdateProgress(media) {

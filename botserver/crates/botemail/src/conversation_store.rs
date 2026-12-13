@@ -259,3 +259,49 @@ pub fn owned_message_ids(
     .map_err(|error| format!("Failed to scope the bulk update: {error}"))?;
     Ok(owned.into_iter().map(|row| row.id).collect())
 }
+
+/// One category applied to one message (#3482). Rendering and filtering read
+/// this list; labels never move a message between folders.
+#[derive(Debug, Clone)]
+pub struct LabelAssignment {
+    pub message_id: Uuid,
+    pub name: String,
+    pub color: String,
+}
+
+/// Every category of the caller applied to any of their messages, in
+/// alphabetical order so a row's chips are stable across reloads.
+pub fn label_assignments(pool: &DbPool, user_id: Uuid) -> Result<Vec<LabelAssignment>, String> {
+    let mut conn = pool.get().map_err(|error| format!("DB pool error: {error}"))?;
+    #[derive(diesel::QueryableByName)]
+    struct Row {
+        #[diesel(sql_type = diesel::sql_types::Varchar)]
+        email_message_id: String,
+        #[diesel(sql_type = diesel::sql_types::Varchar)]
+        name: String,
+        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Varchar>)]
+        color: Option<String>,
+    }
+    let rows: Vec<Row> = diesel::sql_query(
+        "SELECT a.email_message_id, l.name, l.color \
+         FROM email_label_assignments a \
+         JOIN email_labels l ON l.id = a.label_id \
+         WHERE l.user_id = $1 \
+         ORDER BY l.name ASC",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(user_id)
+    .load(&mut conn)
+    .map_err(|error| format!("Label assignment query failed: {error}"))?;
+    Ok(rows
+        .into_iter()
+        .filter_map(|row| {
+            Uuid::parse_str(&row.email_message_id)
+                .ok()
+                .map(|message_id| LabelAssignment {
+                    message_id,
+                    name: row.name,
+                    color: row.color.unwrap_or_default(),
+                })
+        })
+        .collect())
+}

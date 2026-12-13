@@ -21,6 +21,7 @@ let attendantIdentity = null;
 let attendantJoined = false;
 let connectionState = "offline";
 let queueInFlight = false;
+let claimNextInFlight = false;
 let conversationHistory = [];
 
 let llmAssistConfig = {

@@ -166,6 +166,24 @@ clock-tab-stopwatch = 스톱워치
 clock-tab-timer = 타이머
 weather-search-prompt = 도시를 검색하여 현재 날씨를 확인하세요.
 
+# weather search failure states (#3548)
+weather-searching = 검색 중…
+weather-locating = 위치 확인 중…
+weather-search-failed = “{ $city }”을(를) 찾을 수 없습니다.
+weather-keeping-last = { $city }의 마지막으로 확인된 예보를 표시합니다.
+weather-keeping-last-plain = 마지막으로 확인된 예보를 표시합니다.
+weather-stale-notice = { $time } 기준 — 새로 고칠 수 없습니다.
+weather-time-earlier = 이전 방문
+weather-offline-hint = 나중에 다시 시도하거나 다른 도시를 검색하세요.
+weather-location-unavailable = 위치를 사용할 수 없습니다 — { $reason }.
+weather-location-timeout = 위치 조회 시간이 초과되었습니다
+weather-location-denied = 브라우저가 위치를 거부했거나 찾지 못했습니다
+weather-location-hint = 도시 이름을 입력하세요
+weather-week-empty = 주간 예보를 사용할 수 없습니다.
+weather-day-fallback = { $day }일차
+weather-conditions-fallback = 현재 조건
+weather-current-location = 현재 위치
+
 # semantic i18n key (#2542)
 goals-loading-objectives = 목표 불러오는 중...
 
@@ -1567,3 +1585,13 @@ app-removed-concierge = Concierge가 제거되었습니다. Chat의 어시스턴
 app-removed-compliance = Compliance가 제거되었습니다. 감사 데이터는 이를 사용하는 서버 기능에서 계속 사용할 수 있습니다.
 app-admin-only-title = 관리자 전용
 app-admin-only-body = 이 콘솔은 관리자 계정에서만 사용할 수 있습니다.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+clock-ask-timezone = 시간대 도움말
+clock-ask-title = 시간대 도움말
+clock-ask-question = 시계에 표시되는 시간대를 어떻게 변경하며, 현지 시간과의 차이는 어떻게 읽나요?
+clock-ask-context = 시계 · {mode}
+clock-chat-unavailable = 여기서는 채팅을 사용할 수 없습니다. 데스크톱에서 채팅을 열어 시간대에 대해 문의하세요.
+clock-lap = 랩 {n}

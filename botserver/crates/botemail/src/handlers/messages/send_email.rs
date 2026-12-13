@@ -348,8 +348,19 @@ pub async fn send_email(
                 .as_deref()
                 .unwrap_or("application/octet-stream");
             let content_type = ContentType::parse(mime).unwrap_or(ContentType::TEXT_PLAIN);
-            mixed = mixed
-                .singlepart(Attachment::new(attachment.filename.clone()).body(bytes, content_type));
+            let inline_id = attachment
+                .content_id
+                .as_deref()
+                .map(str::trim)
+                .filter(|cid| !cid.is_empty() && attachment.disposition.as_deref() == Some("inline"));
+            mixed = match inline_id {
+                Some(cid) => mixed.singlepart(
+                    Attachment::new_inline(cid.to_string()).body(bytes, content_type),
+                ),
+                None => mixed.singlepart(
+                    Attachment::new(attachment.filename.clone()).body(bytes, content_type),
+                ),
+            };
         }
         email_builder
             .multipart(mixed)

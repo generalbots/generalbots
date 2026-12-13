@@ -382,8 +382,9 @@
   document.addEventListener("selectionchange", function () {
     if (!state.tag) return;
     var select = document.getElementById("docStyleSelect");
-    if (select) {
-      var block = blockFor(window.getSelection().anchorNode);
+    var sel = window.getSelection ? window.getSelection() : null;
+    if (select && sel) {
+      var block = blockFor(sel.anchorNode);
       if (block && block !== state.block) revert(false);
     }
   });

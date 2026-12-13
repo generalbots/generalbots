@@ -15,9 +15,11 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::conversation::is_conversation_id;
+use crate::conversation_labels::for_messages;
 use crate::conversation_render::{detail_html, empty_state, styles_from};
 use crate::conversation_store::{
-    account_rows, conversation_by_subject, conversation_messages, mark_conversation_read,
+    account_rows, conversation_by_subject, conversation_messages, label_assignments,
+    mark_conversation_read,
 };
 use crate::models::{extract_user_from_session, AppState};
 
@@ -37,6 +39,7 @@ pub async fn get_thread(
     let pool = state.pool.clone();
     let loaded = tokio::task::spawn_blocking(move || -> Result<_, String> {
         let styles = styles_from(&account_rows(&pool, user_id)?);
+        let labels = label_assignments(&pool, user_id)?;
         // The id is the canonical address. A legacy link carried the normalised
         // subject instead; both end in the same grouped conversation.
         let conversation = match Uuid::parse_str(&thread_id) {
@@ -54,7 +57,8 @@ pub async fn get_thread(
                         message.is_read = true;
                     }
                 }
-                Ok((styles, Some((summary, messages))))
+                let chips = for_messages(&labels, &summary.message_ids);
+                Ok((styles, Some((summary, messages, chips))))
             }
             None => Ok((styles, None)),
         }
@@ -65,8 +69,8 @@ pub async fn get_thread(
 
     let (styles, conversation) = loaded;
     match conversation {
-        Some((summary, messages)) => Ok(axum::response::Html(detail_html(
-            &summary, &messages, &styles, &folder,
+        Some((summary, messages, chips)) => Ok(axum::response::Html(detail_html(
+            &summary, &messages, &styles, &folder, &chips,
         ))),
         None => Ok(axum::response::Html(empty_state(
             "mail-thread-empty",

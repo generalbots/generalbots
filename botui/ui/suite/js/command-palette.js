@@ -3,25 +3,22 @@
 /*
  * Command palette (#3464 / #3599).
  *
- * Discovery surface over the authorized app catalog. The ranking contract:
- *   1. exact label / exact app title (or exact alias) wins over a prefix;
- *   2. a prefix wins over a word-start, a word-start over a substring, and a
- *      loose subsequence match loses to all of them;
- *   3. ties prefer an applicable action of the focused app, then the stable
- *      order action → application → help, then localized title order, then
- *      the command name/id so two identically titled rows never swap;
- * Any unavailable/internal entry is filtered out before scoring, so a
- * higher-ranked but forbidden row can never occupy a slot.
+ * Discovery surface over the authorized app catalog. Ordering lives in
+ * js/command-palette-rank.js (exact label/title first, then prefix, word-start,
+ * substring and finally loose subsequence; ties prefer the focused app, the
+ * stable application → action → help order and the localized title). Rows are
+ * grouped by kind, show their destination and any required selection, and the
+ * list can be widened past the page limit or narrowed with an app filter.
  *
  * Typing only narrows the list. Nothing runs until the user presses Enter or
- * clicks a row; a command that needs a value asks for it instead of guessing.
+ * clicks a row; a command that needs a value asks for it instead of guessing,
+ * and closing restores the focus and the typed draft.
  */
 (function () {
   if (window.GBCommandPalette) return;
   window.GBCommandPalette = {};
 
   var PAGE = 40;
-  var GROUP_ORDER = { application: 0, action: 1, help: 2 };
 
   var state = {
     catalog: [],
@@ -33,6 +30,10 @@
     appFilter: "",
     opener: null,
   };
+
+  function rank() {
+    return window.GBPaletteRank;
+  }
 
   function tr(key, fallback, params) {
     var text = window.gbT ? window.gbT(key, fallback, params) : fallback;
@@ -50,60 +51,10 @@
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
-  /** Lowercase + strip diacritics so "Configurações" matches "configuracoes". */
-  function fold(s) {
-    var text = String(s == null ? "" : s).toLowerCase();
-    if (typeof text.normalize === "function") {
-      text = text.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-    }
-    return text.replace(/\s+/g, " ").trim();
-  }
-
-  function locale() {
-    if (document.documentElement && document.documentElement.lang) return document.documentElement.lang;
-    if (typeof navigator !== "undefined" && navigator.language) return navigator.language;
-    return "en";
-  }
-
   function compareText(a, b) {
-    try {
-      return String(a).localeCompare(String(b), locale(), { sensitivity: "base" });
-    } catch (e) {
-      return String(a).localeCompare(String(b));
-    }
-  }
-
-  /** Score one candidate text against the needle. 0 means "no match". */
-  function scoreText(text, needle) {
-    if (!needle) return 1;
-    var hay = fold(text);
-    if (!hay) return 0;
-    if (hay === needle) return 1000;
-    if (hay.indexOf(needle + " ") === 0 || hay.indexOf(needle + ".") === 0) return 760;
-    if (hay.indexOf(needle) === 0) return 700;
-    var words = hay.split(/[\s._/()-]+/);
-    for (var i = 0; i < words.length; i++) {
-      if (words[i] === needle) return 640;
-      if (words[i].indexOf(needle) === 0) return 560;
-    }
-    if (hay.indexOf(needle) !== -1) return 380;
-    // Loose subsequence ("cpsl" → "Command palette"): always weakest.
-    var at = 0;
-    for (var c = 0; c < needle.length; c++) {
-      at = hay.indexOf(needle.charAt(c), at);
-      if (at === -1) return 0;
-      at += 1;
-    }
-    return 120;
-  }
-
-  function bestScore(candidates, needle) {
-    var best = 0;
-    candidates.forEach(function (text) {
-      var value = scoreText(text, needle);
-      if (value > best) best = value;
-    });
-    return best;
+    var api = rank();
+    if (api) return api.compareText(a, b);
+    return String(a).localeCompare(String(b));
   }
 
   function loadCatalog() {
@@ -141,125 +92,31 @@
     return String(WM.activeWindowId || window.__GBActiveAppId || "");
   }
 
-  function commandAliases(command) {
-    var names = [];
-    if (command.name) {
-      names.push(String(command.name).split(".").pop());
-    }
-    if (Array.isArray(command.aliases)) command.aliases.forEach(function (a) { names.push(a); });
-    if (typeof command.alias === "string") names.push(command.alias);
-    return names;
-  }
-
-  function commandNeeds(command) {
-    var link = command.deep_link;
-    if (!link) return [];
-    return (link.match(/\{([^}]+)\}/g) || [])
-      .map(function (p) { return p.slice(1, -1).trim(); })
-      .filter(function (p) { return p.charAt(p.length - 1) !== "?"; });
-  }
-
-  function collect(query) {
-    var needle = fold(query);
-    var focused = focusedAppId();
-    var apps = authorizedApps();
-    var cmdByApp = {};
-    (state.catalog || []).forEach(function (a) { cmdByApp[a.id] = a.commands || []; });
-
-    var rows = [];
-    apps.forEach(function (app) {
-      if (state.appFilter && app.id !== state.appFilter) return;
-      var title = app.title || app.id;
-      var appScore = bestScore([title, app.id].concat(app.aliases || []), needle);
-      var appBroad = bestScore([app.keywords || "", app.description || ""], needle);
-      // A description/keyword hit ranks below a title hit of the same class.
-      var score = Math.max(appScore, appBroad > 0 ? appBroad - 100 : 0);
-      if (!needle) score = 1;
-      if (score <= 0) return;
-      rows.push({
-        type: "app",
-        group: "application",
-        appId: app.id,
-        title: title,
-        appTitle: title,
-        score: score,
-        exact: appScore === 1000,
-        focused: app.id === focused,
-        order: String(app.title || app.id) + "\u0000" + app.id,
-        destination: tr("palette-open-app", "Open {app}", { app: title }),
-        needs: [],
-        app: app,
-      });
-
-      (cmdByApp[app.id] || []).forEach(function (command) {
-        var label = command.label || command.name || "";
-        var labelScore = bestScore([label], needle);
-        var aliasScore = bestScore(commandAliases(command), needle);
-        var summaryScore = Math.min(bestScore([command.summary || ""], needle), 300);
-        var score2 = Math.max(labelScore, aliasScore, summaryScore ? summaryScore - 100 : 0);
-        if (!needle) score2 = 1;
-        if (score2 <= 0) return;
-        var help = command.category === "help" || command.kind === "help";
-        rows.push({
-          type: "command",
-          group: help ? "help" : "action",
-          appId: app.id,
-          appTitle: title,
-          command: command,
-          title: label,
-          summary: command.summary,
-          score: score2,
-          exact: labelScore === 1000 || aliasScore === 1000,
-          focused: app.id === focused,
-          order: label + "\u0000" + String(command.name || ""),
-          destination: title + (command.name ? " · " + command.name : ""),
-          needs: commandNeeds(command),
-          deepLink: command.deep_link || null,
-        });
-      });
-    });
-
-    var tourIds = (window.GBTour && typeof window.GBTour.definitionIds === "function")
+  function tours() {
+    var ids = (window.GBTour && typeof window.GBTour.definitionIds === "function")
       ? window.GBTour.definitionIds()
       : [];
-    tourIds.forEach(function (id) {
-      if (state.appFilter && id !== state.appFilter) return;
-      var app = (window.APPS_REGISTRY || []).filter(function (a) { return a.id === id; })[0] || { id: id, title: id };
-      var title = tr("palette-show-tour", "Show tour: {app}", { app: app.title || id });
-      var score = bestScore([title, id, app.title || ""], needle);
-      if (!needle) score = 1;
-      if (score <= 0) return;
-      rows.push({
-        type: "tour",
-        group: "help",
-        appId: id,
-        appTitle: app.title || id,
-        title: title,
-        summary: tr("palette-show-tour-hint", "Replay the guided tour"),
-        score: score,
-        exact: false,
-        focused: id === focused,
-        order: title + "\u0000" + id,
-        destination: app.title || id,
-        needs: [],
-      });
+    return ids.map(function (id) {
+      var app = (window.APPS_REGISTRY || []).filter(function (a) { return a.id === id; })[0] ||
+        { id: id, title: id };
+      return {
+        id: id,
+        title: tr("palette-show-tour", "Show tour: {app}", { app: app.title || id }),
+      };
     });
-
-    rows.sort(function (a, b) {
-      if (b.score !== a.score) return b.score - a.score;
-      if (a.exact !== b.exact) return a.exact ? -1 : 1;
-      if (a.focused !== b.focused) return a.focused ? -1 : 1;
-      var group = GROUP_ORDER[a.group] - GROUP_ORDER[b.group];
-      if (group !== 0) return group;
-      var byTitle = compareText(a.title, b.title);
-      if (byTitle !== 0) return byTitle;
-      return a.order < b.order ? -1 : (a.order > b.order ? 1 : 0);
-    });
-    return rows;
   }
 
   function computeResults(query) {
-    var rows = collect(query);
+    var api = rank();
+    if (!api) return [];
+    var rows = api.rank({
+      query: query,
+      apps: authorizedApps(),
+      catalog: state.catalog,
+      tours: tours(),
+      focused: focusedAppId(),
+      appFilter: state.appFilter,
+    });
     state.total = rows.length;
     return rows.slice(0, state.limit);
   }
@@ -276,7 +133,7 @@
     });
     var html = '<option value="">' + escapeHtml(tr("palette-filter-all-apps", "All apps")) + "</option>";
     apps.forEach(function (app) {
-      var selected = state.appFilter === app.id ? " selected" : "";
+      var selected = state.appFilter === app.id ? ' selected="selected"' : "";
       html += '<option value="' + escapeHtml(app.id) + '"' + selected + ">" +
         escapeHtml(app.title || app.id) + "</option>";
     });
@@ -285,18 +142,18 @@
 
   function rowHtml(r, index) {
     var active = index === state.selected ? " gb-palette-item-active" : "";
-    var label = r.title + (r.destination && r.type !== "app" ? " — " + r.destination : "");
+    var described = r.title + (r.destination && r.type !== "app" ? " — " + r.destination : "");
+    if (r.summary) described += " — " + r.summary;
     var html = '<div class="gb-palette-item' + active + '" role="option" id="gb-palette-option-' + index +
       '" data-index="' + index + '" aria-selected="' + (index === state.selected ? "true" : "false") +
-      '" aria-label="' + escapeHtml(label) + '" title="' + escapeHtml(label) + '">';
+      '" aria-label="' + escapeHtml(described) + '" title="' + escapeHtml(described) + '">';
     if (r.type === "app") {
       html += '<span class="gb-palette-icon" style="color:' + escapeHtml(r.app.color) + '">' +
         (r.app.icon ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">' + r.app.icon + "</svg>" : "") + "</span>";
       html += '<span class="gb-palette-label">' + escapeHtml(r.title) + "</span>";
       html += '<span class="gb-palette-kind">' + tr("palette-kind-app", "App") + "</span>";
     } else if (r.type === "tour") {
-      html += '<span class="gb-palette-label"><b>' + escapeHtml(r.title) + "</b>" +
-        '<span class="gb-palette-app">' + escapeHtml(r.destination) + "</span></span>";
+      html += '<span class="gb-palette-label"><b>' + escapeHtml(r.title) + "</b></span>";
       html += '<span class="gb-palette-kind">' + tr("palette-kind-tour", "Tour") + "</span>";
     } else {
       html += '<span class="gb-palette-label"><b>' + escapeHtml(r.title) + "</b>" +
@@ -311,10 +168,19 @@
     return html;
   }
 
+  function truncateHint() {
+    if (state.query.trim() || state.appFilter) {
+      return tr("palette-empty", "No matching apps or commands");
+    }
+    return tr("palette-empty-hint", "Start typing an app or command name. Nothing runs until you press Enter.");
+  }
+
   function renderPalette(root) {
     var results = computeResults(state.query);
     state.results = results;
-    if (state.selected == null || state.selected >= results.length) state.selected = results.length ? 0 : null;
+    if (state.selected == null || state.selected >= results.length) {
+      state.selected = results.length ? 0 : null;
+    }
 
     var html = '<div class="gb-palette-head">';
     html += '<input id="gb-palette-input" type="text" role="combobox" aria-expanded="true" ' +
@@ -328,8 +194,7 @@
     html += '<div class="gb-palette-body" id="gb-palette-body" role="listbox" aria-label="' +
       escapeHtml(tr("palette-results-label", "Results")) + '">';
     if (!results.length) {
-      html += '<div class="gb-palette-empty" role="status" aria-live="polite">' +
-        truncateHint() + "</div>";
+      html += '<div class="gb-palette-empty" role="status" aria-live="polite">' + escapeHtml(truncateHint()) + "</div>";
     } else {
       var group = "";
       results.forEach(function (r, i) {
@@ -358,7 +223,7 @@
     root.innerHTML = html;
     var input = root.querySelector("#gb-palette-input");
     if (input) {
-      input.focus();
+      if (typeof input.focus === "function") input.focus();
       input.value = state.query;
       var len = input.value.length;
       try { input.setSelectionRange(len, len); } catch (e) { /* input type differs */ }
@@ -396,14 +261,7 @@
     if (active && typeof active.scrollIntoView === "function") active.scrollIntoView({ block: "nearest" });
   }
 
-  function truncateHint() {
-    if (state.query.trim() || state.appFilter) {
-      return tr("palette-empty", "No matching apps or commands");
-    }
-    return tr("palette-empty-hint", "Start typing an app or command name. Nothing runs until you press Enter.");
-  }
-
-  function runResult(idx, overlay) {
+  function runResult(idx) {
     var r = state.results[idx];
     if (!r) return;
     closePalette();
@@ -420,8 +278,10 @@
       }
       return;
     }
-    if (r.type === "command" && r.deepLink) {
-      var required = r.needs || [];
+    if (!r.command) return;
+    if (r.deepLink) {
+      var api = rank();
+      var required = (api ? api.commandNeeds(r.command) : r.needs) || [];
       if (!required.length) {
         window.openDeepLink(r.appId, {});
         return;
@@ -433,7 +293,7 @@
         if (index >= required.length) { window.openDeepLink(r.appId, params); return; }
         var key = required[index];
         var promptText = tr("palette-value-prompt", "{name}: {summary} — value for {key}:", {
-          name: (r.command && r.command.name) || "",
+          name: r.command.name || "",
           summary: r.summary || "",
           key: key,
         });
@@ -445,7 +305,7 @@
       })(0);
       return;
     }
-    execCommand(r);
+    sendToChat(r.command);
   }
 
   function sendToChat(cmd) {
@@ -519,7 +379,7 @@
     else if (e.key === "End") { e.preventDefault(); select(state.results.length - 1, overlay); }
     else if (e.key === "Enter") {
       e.preventDefault();
-      if (state.selected != null) runResult(state.selected, overlay);
+      if (state.selected != null) runResult(state.selected);
     }
   }
 
@@ -539,8 +399,7 @@
 
   function move(dir, overlay) {
     if (!state.results.length) return;
-    var next = (state.selected + dir + state.results.length) % state.results.length;
-    select(next, overlay);
+    select((state.selected + dir + state.results.length) % state.results.length, overlay);
   }
 
   document.addEventListener("keydown", function (e) {

@@ -365,3 +365,23 @@ xrm-task-open-failed = ブラウザを開けませんでした
 xrm-task-no-url = このタスクには URL がありません
 xrm-task-no-run = このタスクには入力実行がありません
 xrm-task-record-failed = 結果を記録できませんでした
+
+# #3473 — pipeline move with forecast preview
+xrm-move-stage = ステージへ移動
+xrm-move-from = 移動元
+xrm-move-to = 移動先
+xrm-move-value = 案件金額
+xrm-move-probability = 受注確度
+xrm-move-expected-close = 完了予定
+xrm-move-forecast-change = 予測の変化
+xrm-move-no-date = 未設定
+xrm-move-email = メール
+xrm-move-email-subject = {$deal} のフォローアップ
+xrm-move-confirm = 案件を移動
+xrm-move-moving = 移動中…
+xrm-move-saved = {$stage} へ移動しました
+xrm-move-failed = 移動は保存されませんでした。権限を確認して再試行してください。
+xrm-move-required = 必須項目
+xrm-move-missing = 必須項目が不足しています: {$fields}
+xrm-move-preview-failed = プレビューを利用できません。再試行してください。
+xrm-move-same-stage = すでにこのステージにあります

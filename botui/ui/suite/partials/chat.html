@@ -4,6 +4,7 @@
 <link rel="stylesheet" href="/suite/chat/chat-projector.css?v=1" />
 <link rel="stylesheet" href="/suite/chat/chat-empty-state.css?v=1" />
 <link rel="stylesheet" href="/suite/chat/chat-message-states.css?v=2" />
+<link rel="stylesheet" href="/suite/chat/chat-ask-about.css?v=1" />
 <link rel="stylesheet" href="/suite/chat/chat-turn-indicator.css?v=1" />
 <link rel="stylesheet" href="/suite/chat/chat-tool-cards.css?v=1" />
 <!-- save-menu.css is loaded once by desktop.html (shell), not duplicated here. -->
@@ -264,6 +265,10 @@
 <script defer src="/suite/chat/chat-export.js?v=1"></script>
 <script src="/suite/chat/chat-conversation-header.js?v=1"></script>
 <script src="/suite/chat/chat-edit-last.js?v=1"></script>
+<!-- #3490 — entity handoff + anchored Ask-about quote chip. It only seeds an
+     empty composer, so an existing draft is kept; nothing is auto-sent. -->
+<script src="/suite/js/entity-chat.js?v=1"></script>
+<script src="/suite/chat/chat-ask-about.js?v=1"></script>
 <script defer src="/suite/chat/chat-feedback.js?v=1"></script>
 <script src="/suite/chat/chat-staged-files.js?v=1"></script>
 <script src="/suite/chat/chat-theme.js?v=6"></script>

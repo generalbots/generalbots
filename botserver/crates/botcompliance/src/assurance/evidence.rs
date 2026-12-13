@@ -32,9 +32,12 @@ pub enum EvidenceKind {
 /// Highest assurance tier reached by a control.
 ///
 /// Ordering is intentional: `None < Documented < Tested < Operating`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum AssuranceStage {
+    #[default]
     None,
     Documented,
     Tested,
@@ -49,12 +52,6 @@ impl AssuranceStage {
             Self::Tested => "tested",
             Self::Operating => "operating",
         }
-    }
-}
-
-impl Default for AssuranceStage {
-    fn default() -> Self {
-        Self::None
     }
 }
 

@@ -1,0 +1,131 @@
+{
+  "schema": "generalbots.assurance.evidence-index/1.0",
+  "classification": "restricted",
+  "as_of": "2026-12-13",
+  "entries": [
+    {
+      "id": "AC-2026Q3",
+      "scope": "repository:standard+ops",
+      "claim_area": "access_control",
+      "control": "A.5.15 access control",
+      "period": {"start": "2026-07-01", "end": "2026-09-30"},
+      "owner_role": "Security lead",
+      "test_method": "automated_test",
+      "revision": "f710a9657",
+      "result": "pass",
+      "next_review": "2027-01-15",
+      "restricted_artifact_ref": "restricted://assurance/AC-2026Q3",
+      "states": {
+        "documented": true,
+        "implemented": true,
+        "independently_tested": true,
+        "operating_over_time": false,
+        "expired": false,
+        "unverified": true
+      },
+      "claims": {
+        "code_reference": "botserver/crates/botsecurity-auth/src/rbac_middleware/",
+        "ci_result": "unit-tests: RBAC and tenant-isolation suites pass",
+        "approved_process": "09-security/security-policy-admin.md access review",
+        "operating_record": {
+          "state": "unverified",
+          "reference": "restricted://assurance/AC-2026Q3-operating",
+          "period": {"start": "2026-10-01", "end": "2026-12-31"}
+        }
+      }
+    },
+    {
+      "id": "REL-2026Q3",
+      "scope": "repository:standard+ops",
+      "claim_area": "release_signing",
+      "control": "A.8.32 change management and signed release provenance",
+      "period": {"start": "2026-07-01", "end": "2026-09-30"},
+      "owner_role": "Release manager",
+      "test_method": "ci_run",
+      "revision": "f710a9657",
+      "result": "pass",
+      "next_review": "2027-01-15",
+      "restricted_artifact_ref": "restricted://assurance/REL-2026Q3",
+      "states": {
+        "documented": true,
+        "implemented": true,
+        "independently_tested": true,
+        "operating_over_time": false,
+        "expired": false,
+        "unverified": true
+      },
+      "claims": {
+        "code_reference": ".github/workflows/release-provenance.yml",
+        "ci_result": "release-provenance: manifest, SBOM, provenance and Sigstore checks pass",
+        "approved_process": "09-security/signed-releases-provenance.md release approval",
+        "operating_record": {
+          "state": "unverified",
+          "reference": "restricted://assurance/REL-2026Q3-operating",
+          "period": {"start": "2026-10-01", "end": "2026-12-31"}
+        }
+      }
+    },
+    {
+      "id": "BAK-2026Q3",
+      "scope": "repository:standard+ops",
+      "claim_area": "backups",
+      "control": "A.8.13 information backup and restore verification",
+      "period": {"start": "2026-07-01", "end": "2026-09-30"},
+      "owner_role": "Operations lead",
+      "test_method": "skipped",
+      "revision": "f710a9657",
+      "result": "unverified",
+      "next_review": "2026-12-31",
+      "restricted_artifact_ref": "restricted://assurance/BAK-2026Q3",
+      "states": {
+        "documented": true,
+        "implemented": true,
+        "independently_tested": false,
+        "operating_over_time": false,
+        "expired": false,
+        "unverified": true
+      },
+      "claims": {
+        "code_reference": "scripts/restore_drill.sh",
+        "ci_result": "static guard only; no restore drill ran for this period",
+        "approved_process": "08-data/backup-restore runbook and quarterly drill",
+        "operating_record": {
+          "state": "unverified",
+          "reference": "none",
+          "period": {"start": "2026-10-01", "end": "2026-12-31"}
+        }
+      }
+    },
+    {
+      "id": "MON-2026Q3",
+      "scope": "repository:standard+ops",
+      "claim_area": "monitoring",
+      "control": "A.8.16 monitoring activities",
+      "period": {"start": "2026-07-01", "end": "2026-09-30"},
+      "owner_role": "Operations lead",
+      "test_method": "automated_test",
+      "revision": "f710a9657",
+      "result": "pass",
+      "next_review": "2027-01-15",
+      "restricted_artifact_ref": "restricted://assurance/MON-2026Q3",
+      "states": {
+        "documented": true,
+        "implemented": true,
+        "independently_tested": true,
+        "operating_over_time": false,
+        "expired": false,
+        "unverified": true
+      },
+      "claims": {
+        "code_reference": "scripts/check_metrics_wiring.py",
+        "ci_result": "unit-tests: metrics router and RBAC wiring check pass",
+        "approved_process": "09-security/security-policy-admin.md monitoring review",
+        "operating_record": {
+          "state": "unverified",
+          "reference": "restricted://assurance/MON-2026Q3-operating",
+          "period": {"start": "2026-10-01", "end": "2026-12-31"}
+        }
+      }
+    }
+  ]
+}

@@ -20,7 +20,7 @@
     };
 
     if (!window.__gbLiveTelemetry) {
-        window.__gbLiveTelemetry = { root: null, timer: null, controller: null, lastOk: null, attached: false };
+        window.__gbLiveTelemetry = { root: null, timer: null, controller: null, lastOk: null, attached: false, poll: null };
     }
     var state = window.__gbLiveTelemetry;
 
@@ -268,6 +268,7 @@
     state.attached = true;
     setRootState("unknown");
     bindRetry();
+    state.poll = poll;
     poll();
     state.timer = setInterval(poll, POLL_MS);
     if (!state.listenersBound) {

@@ -292,6 +292,8 @@
     var wasPending = !!pending;
     clearPending();
     hideStatus();
+    var emptyButton = document.getElementById("recycleEmpty");
+    if (emptyButton) emptyButton.disabled = false;
     if (wasPending) {
       toast("recycle-empty-cancelled", "Empty Trash cancelled. Nothing was deleted.", "info");
     }
@@ -318,8 +320,10 @@
   }
 
   function beginEmptyCountdown() {
-    if (running) return;
+    if (running || pending) return;
     clearPending();
+    var emptyButton = document.getElementById("recycleEmpty");
+    if (emptyButton) emptyButton.disabled = true;
     pending = { ids: currentItems.map(function (item) { return item.id; }), seconds: CONFIRM_SECONDS - 1 };
     renderCountdown();
     pending.timer = window.setInterval(function () {

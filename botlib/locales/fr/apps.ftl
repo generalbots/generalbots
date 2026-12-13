@@ -166,6 +166,24 @@ clock-tab-stopwatch = Chronomètre
 clock-tab-timer = Minuteur
 weather-search-prompt = Recherchez une ville pour voir les conditions actuelles.
 
+# weather search failure states (#3548)
+weather-searching = Recherche…
+weather-locating = Localisation…
+weather-search-failed = Impossible de trouver « { $city } ».
+weather-keeping-last = Affichage des dernières prévisions confirmées pour { $city }.
+weather-keeping-last-plain = Affichage des dernières prévisions confirmées.
+weather-stale-notice = Mise à jour à { $time } — impossible d’actualiser.
+weather-time-earlier = une visite précédente
+weather-offline-hint = Réessayez plus tard ou recherchez une autre ville.
+weather-location-unavailable = Localisation indisponible — { $reason }.
+weather-location-timeout = la recherche de localisation a expiré
+weather-location-denied = le navigateur a refusé ou n’a pas trouvé votre position
+weather-location-hint = saisissez le nom d’une ville
+weather-week-empty = Aucune prévision hebdomadaire disponible.
+weather-day-fallback = Jour { $day }
+weather-conditions-fallback = Conditions actuelles
+weather-current-location = Position actuelle
+
 # semantic i18n key (#2542)
 goals-loading-objectives = Chargement des objectifs...
 
@@ -1564,3 +1582,13 @@ app-removed-concierge = Concierge a été supprimé. Demandez à l'assistant dan
 app-removed-compliance = Compliance a été supprimé. Les données d'audit restent disponibles pour les fonctions serveur qui les utilisent.
 app-admin-only-title = Réservé aux administrateurs
 app-admin-only-body = Cette console est réservée aux comptes administrateur.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+clock-ask-timezone = Aide sur les fuseaux horaires
+clock-ask-title = Aide sur les fuseaux horaires
+clock-ask-question = Comment changer le fuseau horaire affiché dans l’Horloge et comment lire le décalage par rapport à mon heure locale ?
+clock-ask-context = Horloge · {mode}
+clock-chat-unavailable = Le Chat n’est pas disponible ici. Ouvrez le Chat depuis le bureau pour poser une question sur les fuseaux horaires.
+clock-lap = Tour {n}

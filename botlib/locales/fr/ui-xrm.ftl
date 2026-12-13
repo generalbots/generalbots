@@ -365,3 +365,23 @@ xrm-task-open-failed = Impossible d'ouvrir le navigateur
 xrm-task-no-url = Cette tâche n'a pas d'URL
 xrm-task-no-run = Cette tâche n'a pas d'exécution de remplissage
 xrm-task-record-failed = Impossible d'enregistrer le résultat
+
+# #3473 — pipeline move with forecast preview
+xrm-move-stage = Déplacer vers l'étape
+xrm-move-from = De
+xrm-move-to = Vers
+xrm-move-value = Valeur de l'affaire
+xrm-move-probability = Probabilité de conclusion
+xrm-move-expected-close = Clôture prévue
+xrm-move-forecast-change = Variation de la prévision
+xrm-move-no-date = Non défini
+xrm-move-email = E-mail
+xrm-move-email-subject = Relance pour {$deal}
+xrm-move-confirm = Déplacer l'affaire
+xrm-move-moving = Déplacement…
+xrm-move-saved = Déplacé vers {$stage}
+xrm-move-failed = Le déplacement n'a pas été enregistré. Vérifiez vos droits et réessayez.
+xrm-move-required = Champs obligatoires
+xrm-move-missing = Champs obligatoires manquants : {$fields}
+xrm-move-preview-failed = Aperçu indisponible. Réessayez.
+xrm-move-same-stage = Déjà à cette étape

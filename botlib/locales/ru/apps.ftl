@@ -166,6 +166,24 @@ clock-tab-stopwatch = Стоп-кадр
 clock-tab-timer = Таймер
 weather-search-prompt = Ищите город, чтобы увидеть текущие условия.
 
+# weather search failure states (#3548)
+weather-searching = Поиск…
+weather-locating = Определение местоположения…
+weather-search-failed = Не удалось найти «{ $city }».
+weather-keeping-last = Показан последний подтверждённый прогноз для { $city }.
+weather-keeping-last-plain = Показан последний подтверждённый прогноз.
+weather-stale-notice = По состоянию на { $time } — не удалось обновить.
+weather-time-earlier = предыдущего посещения
+weather-offline-hint = Повторите попытку позже или найдите другой город.
+weather-location-unavailable = Местоположение недоступно — { $reason }.
+weather-location-timeout = время поиска местоположения истекло
+weather-location-denied = браузер отклонил запрос или не смог определить ваше местоположение
+weather-location-hint = введите название города
+weather-week-empty = Прогноз на неделю недоступен.
+weather-day-fallback = День { $day }
+weather-conditions-fallback = Текущие условия
+weather-current-location = Текущее местоположение
+
 # semantic i18n key (#2542)
 goals-loading-objectives = Загрузка целей...
 
@@ -1567,3 +1585,13 @@ app-removed-concierge = Concierge удалён. Попросите ассист�
 app-removed-compliance = Compliance удалён. Данные аудита остаются доступны серверным функциям, которые их используют.
 app-admin-only-title = Только для администратора
 app-admin-only-body = Эта консоль доступна только учётным записям администратора.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+clock-ask-timezone = Помощь с часовыми поясами
+clock-ask-title = Помощь с часовыми поясами
+clock-ask-question = Как изменить часовой пояс в Часах и как понять смещение относительно моего местного времени?
+clock-ask-context = Часы · {mode}
+clock-chat-unavailable = Чат здесь недоступен. Откройте Чат на рабочем столе, чтобы спросить о часовых поясах.
+clock-lap = Круг {n}

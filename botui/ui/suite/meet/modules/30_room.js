@@ -159,6 +159,8 @@
         var participant = (nameEl && nameEl.value ? nameEl.value.trim() : '') || 'Guest';
         var hidden = document.getElementById('room-id-input');
         if (hidden && roomId) hidden.value = roomId;
+        // #3377 — keep the embedded Minutes panel bound to the meeting room.
+        if (window.loadMeetMinutes) window.loadMeetMinutes();
         var label = document.getElementById('room-id');
         if (label && roomId) label.textContent = window.gbT ? window.gbT('meet-room-label', 'Room: { $name }', { name: roomId }) : 'Room: ' + roomId;
         var socket = window._meetState.signalingSocket;

@@ -358,8 +358,12 @@ pub(crate) async fn create_version(
         .flatten();
 
     let now = Utc::now();
+    let snapshot_elements: Vec<CanvasElement> = db_elements
+        .into_iter()
+        .map(db_to_canvas_element)
+        .collect();
     let elements_snapshot =
-        serde_json::to_value(&db_elements).unwrap_or_else(|_| serde_json::json!([]));
+        serde_json::to_value(&snapshot_elements).unwrap_or_else(|_| serde_json::json!([]));
 
     let version = DbCanvasVersion {
         id: Uuid::new_v4(),

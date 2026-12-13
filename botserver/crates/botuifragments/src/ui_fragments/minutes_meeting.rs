@@ -212,7 +212,7 @@ pub(super) async fn meeting_minutes(
   </div>
   <footer class="min-card-actions">
     <button class="gb-btn gb-btn-primary" type="button"
-      onclick="if(window.openDeepLink){window.openDeepLink('minutes',{meeting_id:'{id}'})}else{location.href='/suite/minutes/minutes.html?meeting_id={id}'}" data-i18n="minutes-meeting-open">Open Minutes</button>
+      onclick="if(window.openDeepLink){{window.openDeepLink('minutes',{{meeting_id:'{id}'}})}}else{{location.href='/suite/minutes/minutes.html?meeting_id={id}'}}" data-i18n="minutes-meeting-open">Open Minutes</button>
     <a class="gb-btn" href="/suite/minutes/minutes.html?meeting_id={id}" data-i18n="minutes-meeting-search">Search minutes</a>
   </footer>
 </section>"##,

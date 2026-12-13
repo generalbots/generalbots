@@ -166,6 +166,24 @@ clock-tab-stopwatch = ストップウォッチ
 clock-tab-timer = タイマー
 weather-search-prompt = 都市を検索して現在の状況を確認してください。
 
+# weather search failure states (#3548)
+weather-searching = 検索中…
+weather-locating = 位置情報を取得中…
+weather-search-failed = 「{ $city }」が見つかりませんでした。
+weather-keeping-last = { $city } の最後に確認された予報を表示しています。
+weather-keeping-last-plain = 最後に確認された予報を表示しています。
+weather-stale-notice = { $time } 時点 — 更新できませんでした。
+weather-time-earlier = 以前の訪問
+weather-offline-hint = 後でもう一度試すか、別の都市を検索してください。
+weather-location-unavailable = 位置情報を利用できません — { $reason }。
+weather-location-timeout = 位置情報の取得がタイムアウトしました
+weather-location-denied = ブラウザが位置情報を拒否したか、見つかりませんでした
+weather-location-hint = 都市名を入力してください
+weather-week-empty = 週間予報はありません。
+weather-day-fallback = { $day } 日目
+weather-conditions-fallback = 現在の状況
+weather-current-location = 現在地
+
 # semantic i18n key (#2542)
 goals-loading-objectives = 目標を読み込み中...
 
@@ -1564,3 +1582,13 @@ app-removed-concierge = Concierge は削除されました。Chat のアシス�
 app-removed-compliance = Compliance は削除されました。監査データは利用するサーバー機能で引き続き利用できます。
 app-admin-only-title = 管理者のみ
 app-admin-only-body = このコンソールは管理者アカウントのみ利用できます。
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+clock-ask-timezone = タイムゾーンのヘルプ
+clock-ask-title = タイムゾーンのヘルプ
+clock-ask-question = 時計に表示されるタイムゾーンを変更する方法と、ローカル時刻との差の読み方を教えてください。
+clock-ask-context = 時計 · {mode}
+clock-chat-unavailable = ここではチャットを利用できません。デスクトップからチャットを開いてタイムゾーンについて質問してください。
+clock-lap = ラップ {n}

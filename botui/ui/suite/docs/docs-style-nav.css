@@ -1,0 +1,67 @@
+/* #3504 — paragraph-style preview bar and heading navigator. */
+.docs-style-preview-bar {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--id-space-2);
+  padding: var(--id-space-2) var(--id-space-4);
+  background: var(--id-accent-soft);
+  color: var(--id-ink);
+  border-bottom: 1px solid var(--id-line);
+  font-size: var(--id-text-xs);
+}
+.docs-style-preview-actions {
+  display: inline-flex;
+  gap: var(--id-space-2);
+}
+.docs-style-preview-bar .btn-primary,
+.docs-style-preview-bar .btn-secondary {
+  padding: 2px var(--id-space-2);
+  font-size: var(--id-text-xs);
+}
+.docs-heading-nav {
+  position: relative;
+  z-index: 5;
+  margin: var(--id-space-2) var(--id-space-4) 0;
+  padding: var(--id-space-2);
+  max-height: 42vh;
+  overflow-y: auto;
+  background: var(--id-surface-solid);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  box-shadow: var(--id-shadow-sm);
+}
+.docs-heading-nav-title {
+  margin: 0 0 var(--id-space-1);
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+  font-weight: 600;
+}
+.docs-heading-nav-item {
+  display: block;
+  width: 100%;
+  padding: var(--id-space-1) var(--id-space-2);
+  border: 0;
+  border-radius: var(--id-radius-sm);
+  background: transparent;
+  color: var(--id-ink);
+  text-align: left;
+  font: inherit;
+  font-size: var(--id-text-sm);
+  cursor: pointer;
+}
+.docs-heading-nav-item:hover,
+.docs-heading-nav-item:focus-visible {
+  background: var(--id-fill);
+  outline: none;
+  box-shadow: var(--id-focus);
+}
+.docs-heading-nav-empty {
+  margin: 0;
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+  font-style: italic;
+}

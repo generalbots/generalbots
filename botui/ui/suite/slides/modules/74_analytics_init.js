@@ -57,10 +57,14 @@
     return dialog;
   };
 
-  function seedDevices(state) {
-    if (!state.follow || !Array.isArray(state.follow.devices) || state.follow.devices.length) return;
-    A.follow.addDevice(state, { id: "device-local-1", ts: Date.now() });
-    A.follow.addDevice(state, { id: "device-local-2", ts: Date.now() });
+  function markSimulated(state) {
+    // #3505 — a local follow-along preview is not a live audience. Never seed
+    // devices on boot: until a real feed answers, the console must report
+    // unavailable/disconnected rather than inventing a connected audience.
+    if (!state.follow) state.follow = { presenterSlide: 0, devices: [] };
+    state.follow.mode = "simulated";
+    state.follow.liveFeed = false;
+    return state.follow;
   }
 
   function bind() {
@@ -82,7 +86,7 @@
     if (state.console && state.console.startedAt === A.BASE_TS) {
       state.console.startedAt = Date.now();
     }
-    seedDevices(state);
+    markSimulated(state);
     A.save(state);
     bind();
   };

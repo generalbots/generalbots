@@ -69,11 +69,48 @@ pub struct RenderSignatureRequest {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SaveDraftRequest {
     pub account_id: String,
+    #[serde(default)]
     pub to: String,
+    #[serde(default)]
     pub cc: Option<String>,
+    #[serde(default)]
     pub bcc: Option<String>,
-    pub subject: String,
-    pub body: String,
+    #[serde(default)]
+    pub subject: Option<String>,
+    /// The composer posts `body_html`; older callers post `body`.
+    #[serde(default)]
+    pub body: Option<String>,
+    #[serde(default)]
+    pub body_html: Option<String>,
+    #[serde(default)]
+    pub body_text: Option<String>,
+    /// Present when the composer already saved this draft once; the same row is
+    /// updated instead of creating a duplicate.
+    #[serde(default)]
+    pub draft_id: Option<String>,
+    /// Metadata for unsent files, kept so the composer can ask for them again.
+    #[serde(default)]
+    pub attachments: Option<Value>,
+}
+
+impl SaveDraftRequest {
+    /// One stored body: the HTML the composer sends, falling back to the plain
+    /// text field or the legacy `body` key.
+    pub fn body_combined(&self) -> String {
+        match (
+            self.body_html.as_deref(),
+            self.body_text.as_deref(),
+            self.body.as_deref(),
+        ) {
+            (Some(html), Some(text), _) if !text.trim().is_empty() => {
+                format!("<!--html-->{html}\n{text}")
+            }
+            (Some(html), _, _) if !html.trim().is_empty() => html.to_string(),
+            (_, Some(text), _) => text.to_string(),
+            (_, _, Some(body)) => body.to_string(),
+            _ => String::new(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -230,6 +267,12 @@ pub struct EmailAttachment {
     pub mime: Option<String>,
     /// Standard base64 of the file bytes.
     pub content_base64: String,
+    /// #3483 — an image the body references with `cid:` travels inline; a
+    /// missing value keeps the ordinary attachment disposition.
+    #[serde(default)]
+    pub content_id: Option<String>,
+    #[serde(default)]
+    pub disposition: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
