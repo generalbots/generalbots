@@ -156,3 +156,23 @@
 .transcript-notes{margin:8px 0 0;font-size:var(--id-text-xs);color:var(--id-muted)}
 .csat-ratings-title{margin:0;font-size:var(--id-text-sm);font-weight:600;color:var(--id-ink)}
 @media(max-width:640px){.handoff-reply{grid-template-columns:1fr}.handoff-modal-dialog--wide{width:100%;max-height:94vh}.handoff-thread{max-height:38vh}}
+
+/* #3530 — ownership, transfer preview and timeline event. */
+.handoff-conversation-context{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 0 10px;border-bottom:1px solid var(--id-line-soft);font-size:var(--text-2xs);color:var(--id-muted)}
+.handoff-conversation-context strong{color:var(--id-ink);font-weight:600}
+.handoff-context-control{flex-basis:100%;color:var(--id-accent-text)}
+.handoff-readonly-note{font-size:var(--text-2xs);color:var(--id-muted);flex:1 1 100%}
+.handoff-item[data-owner-state="other"] .handoff-item-actions{opacity:.8}
+.handoff-transfer-preview{margin-top:12px;padding:10px;border:1px solid var(--id-line);border-radius:var(--id-radius-sm);background:var(--id-fill)}
+.handoff-transfer-preview h3{margin:0 0 8px;font-size:var(--id-text-xs);font-weight:600}
+.handoff-transfer-preview dl{display:grid;gap:6px;margin:0}
+.handoff-transfer-preview dl div{display:flex;justify-content:space-between;gap:12px;font-size:var(--text-2xs)}
+.handoff-transfer-preview dt{color:var(--id-muted)}
+.handoff-transfer-preview dd{margin:0;color:var(--id-ink);text-align:end}
+#transfer-preview-state[data-state="proposed"]{color:var(--id-warn-text)}
+#transfer-preview-state[data-state="pending"]{color:var(--id-accent-text)}
+#transfer-preview-state[data-state="accepted"]{color:var(--id-success-text)}
+.handoff-timeline-event{border-top:1px dashed var(--id-line);padding-top:8px;margin-top:8px}
+.handoff-timeline-event .handoff-message-body{font-style:italic;color:var(--id-muted)}
+.handoff-chat-host{margin:0 24px 16px}
+@media(max-width:640px){.handoff-chat-host{margin:0 12px 12px}.handoff-conversation-context{gap:4px 10px}}

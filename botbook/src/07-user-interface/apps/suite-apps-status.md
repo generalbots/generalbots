@@ -121,7 +121,6 @@ for removal.
 | `store` | App Store | System & Tools | Preview | ✅ | ✅ |
 | `tasks` | Tasks | Office & Productivity | Supported | ✅ | ✅ |
 | `tax` | Tax | Business | Preview | ✅ | ✅ |
-| `templates` | Message Templates | Office & Productivity | Preview | ✅ | ✅ |
 | `terminal` | Terminal | Development | Preview | ✅ | ✅ |
 | `tickets` | Tickets | Business | Preview | ✅ | ✅ |
 | `timeclock` | Time Clock | Office & Productivity | Preview | ✅ | ✅ |
@@ -162,7 +161,7 @@ redirect notes. Each states what it is at the top of the page.
 | `sheet-parity-plan` | build plan for the Sheet app, tracked in the issue tracker |
 | `sources` | feature-flagged with no catalogue entry, so it cannot be launched today |
 | `suite` | the suite shell itself, not an app running inside it |
-| `templates-app` | not in the catalogue — the launcher entry for templates is `templates` |
+| `templates-app` | not in the catalogue — Message Templates moved into Campaigns' Templates tab |
 | `tools` | security dashboard without a catalogue entry |
 | `vdi` | virtual-desktop view of the `desktop` app |
 | `vibe-db` | Vibe database view, reached from the Vibe app |

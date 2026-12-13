@@ -69,6 +69,21 @@
   font-weight: 600;
 }
 
+.vibe-review-optin {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+  cursor: pointer;
+}
+
+.vibe-review-optin input {
+  width: 16px;
+  height: 16px;
+}
+
 .vibe-review-toolbar button,
 .vibe-run-recovery button {
   min-height: 32px;

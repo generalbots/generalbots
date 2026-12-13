@@ -7,8 +7,12 @@
   var readout = null;
   var drag = null;
 
-  function t(key, fallback) {
-    return window.gbT ? window.gbT(key, fallback) : fallback;
+  function t(key, fallback, params) {
+    var text = window.gbT ? window.gbT(key, fallback) : fallback;
+    Object.keys(params || {}).forEach(function (name) {
+      text = text.split("{" + name + "}").join(String(params[name]));
+    });
+    return text;
   }
 
   function nodeEl(id) {
@@ -230,6 +234,7 @@
     });
     saveToHistory();
     renderHierarchy();
+    updateChat();
   }
 
   function cancel() {
@@ -367,32 +372,95 @@
     });
   }
 
+  var chatHandle = null;
+
+  function inlinePreviewApi() {
+    var box = document.getElementById("designer-align-preview");
+    function render(preview) {
+      if (!box) return;
+      box.innerHTML = "";
+      box.hidden = !preview;
+      if (!preview) return;
+      var text = document.createElement("p");
+      text.className = "designer-align-preview-text";
+      text.textContent = preview.message || "";
+      box.appendChild(text);
+      if (preview.onApply) {
+        var apply = document.createElement("button");
+        apply.type = "button";
+        apply.className = "designer-align-apply";
+        apply.textContent = preview.applyLabel || t("entity-chat-apply-preview", "Apply preview");
+        apply.addEventListener("click", function () { preview.onApply(); render(null); });
+        box.appendChild(apply);
+      }
+      if (preview.onDiscard) {
+        var discard = document.createElement("button");
+        discard.type = "button";
+        discard.className = "designer-align-discard";
+        discard.textContent = t("entity-chat-discard-preview", "Discard");
+        discard.addEventListener("click", function () { preview.onDiscard(); render(null); });
+        box.appendChild(discard);
+      }
+    }
+    return { showPreview: render };
+  }
+
+  function contextString() {
+    var node = S.nodes.get(primary());
+    if (!node) return t("designer-context-none", "No component selected");
+    return t("designer-context-line", "Designer component {type} {id} at x={x}, y={y}, revision {rev}", {
+      type: node.type, id: node.id, x: Math.round(node.x), y: Math.round(node.y), rev: S.historyIndex
+    });
+  }
+
   function mountChat() {
-    if (!window.GBEntityChat) return;
+    if (!window.GBEntityChat || !window.GBEntityChat.attach) return;
     mount = document.getElementById("designer-chat-mount");
-    if (!mount) return;
-    window.GBEntityChat.mount({
-      appId: "designer",
-      root: mount,
-      getContext: function () {
-        var node = S.nodes.get(primary());
-        if (!node) return null;
-        return {
-          label: node.type + " · " + node.id,
-          detail: "x=" + Math.round(node.x) + " y=" + Math.round(node.y) + " · revision " + S.historyIndex
-        };
-      },
-      resolve: function (ctx) {
-        if (!ctx) return null;
-        var id = ctx.label.split("·").pop().trim();
-        return S.nodes.has(id) ? ctx : { unavailable: true, label: ctx.label };
-      },
-      suggestions: [
-        {
-          label: t("designer-suggest-alignment", "Suggest a better alignment"),
-          onSelect: function (api) { suggestAlignment(api); }
+    if (!mount || mount.__gbChatBound) return;
+    mount.__gbChatBound = true;
+    mount.innerHTML = "";
+    var wrap = document.createElement("div");
+    wrap.className = "designer-chat-inline";
+    var actions = document.createElement("div");
+    actions.className = "designer-chat-actions";
+    var suggest = document.createElement("button");
+    suggest.type = "button";
+    suggest.className = "designer-align-suggest";
+    suggest.textContent = t("designer-suggest-alignment", "Suggest a better alignment");
+    suggest.addEventListener("click", function () { suggestAlignment(inlinePreviewApi()); });
+    actions.appendChild(suggest);
+    var preview = document.createElement("div");
+    preview.id = "designer-align-preview";
+    preview.className = "designer-align-preview";
+    preview.hidden = true;
+    preview.setAttribute("role", "status");
+    preview.setAttribute("aria-live", "polite");
+    var target = document.createElement("div");
+    wrap.appendChild(actions);
+    wrap.appendChild(target);
+    wrap.appendChild(preview);
+    mount.appendChild(wrap);
+    var config = {
+      id: "designer",
+      entity: { type: "app", id: "designer", name: "Designer" },
+      question: t("designer-chat-question", "Suggest a better alignment for this component."),
+      recheck: function () {
+        if (!S.nodes.get(primary())) {
+          return { allowed: false, message: t("designer-context-unavailable", "This component is no longer available. Select it again.") };
         }
-      ]
+        return { allowed: true };
+      }
+    };
+    Object.defineProperty(config, "context", { get: contextString });
+    chatHandle = window.GBEntityChat.attach(target, config);
+  }
+
+  function updateChat() {
+    if (!chatHandle) return;
+    var node = S.nodes.get(primary());
+    chatHandle.update({
+      entity: { name: node ? ("Designer · " + node.type + " " + node.id) : "Designer" },
+      context: "selection"
     });
   }
 
@@ -462,6 +530,7 @@
     });
     updatePropertiesPanel();
     renderHierarchy();
+    updateChat();
   }
 
   function startNodeDrag(e, node, el) {

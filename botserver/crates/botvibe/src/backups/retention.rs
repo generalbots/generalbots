@@ -13,6 +13,7 @@ use diesel::prelude::*;
 use uuid::Uuid;
 
 use super::{backup_root, sanitize_for_path, Backups};
+use crate::vm_lifecycle::VmLifecycle;
 
 /// Tarballs kept per project (newest first).
 pub(crate) const DEFAULT_KEEP_COUNT: usize = 5;
@@ -50,9 +51,10 @@ pub(crate) fn select_prunable(
 }
 
 impl Backups {
-    /// Delete tarballs + rows that fall outside the retention window. Returns
-    /// the number of backups removed. Errors are returned (not swallowed) so
-    /// the caller can log them without failing the whole export.
+    /// Delete the Incus snapshots, tarballs and rows that fall outside the
+    /// retention window. Returns the number of backups removed. Errors are
+    /// returned (not swallowed) so the caller can log them without failing the
+    /// whole export.
     pub fn apply_retention(&self, project_id: Uuid) -> Result<usize, String> {
         let records = self.list(project_id)?;
         let candidates: Vec<(Uuid, DateTime<Utc>)> = records
@@ -64,10 +66,24 @@ impl Backups {
             return Ok(0);
         }
         let root = Path::new(&backup_root()).join(project_id.to_string());
+        let lifecycle = VmLifecycle::new(self.pool.clone());
         let mut conn = self.conn()?;
         let mut removed = 0usize;
         for id in &prunable {
             if let Some(record) = records.iter().find(|record| record.id == *id) {
+                // #3589 — the row is only the index; the Incus snapshot is the
+                // primary artifact. A dev host without Incus reports
+                // `vm-skip:` and the row/tarball are still pruned.
+                match lifecycle.linux_snapshot_delete(&record.container_name, &record.tag) {
+                    Ok(()) => {}
+                    Err(e) if e.contains("vm-skip:") => {}
+                    Err(e) => {
+                        log::warn!(
+                            "backup retention: snapshot {} not deleted: {e}",
+                            record.tag
+                        );
+                    }
+                }
                 let tarball = root.join(format!(
                     "{}-{}.tar.gz",
                     sanitize_for_path(&record.tag),

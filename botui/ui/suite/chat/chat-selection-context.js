@@ -11,6 +11,11 @@
 (function (window, document) {
   var selection = window.GBSelection;
   if (!selection) return;
+  if (window.__gbChatSelectionLoaded) {
+    if (window.GBChatSelection) window.GBChatSelection.mount();
+    return;
+  }
+  window.__gbChatSelectionLoaded = true;
 
   var inputEl = null;
   var chipEl = null;
@@ -44,7 +49,9 @@
   }
 
   function ensureChip(input) {
-    if (chipEl && chipEl.parentNode) return chipEl;
+    if (chipEl && document.getElementById("chatSelectionContext") === chipEl) return chipEl;
+    chipEl = null;
+    chipLabel = null;
     var form = document.getElementById("chatForm") || input;
     var footer = document.querySelector("#chat-app footer") || (form && form.parentNode);
     if (!footer || !footer.insertBefore) return null;

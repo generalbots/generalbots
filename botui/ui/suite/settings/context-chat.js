@@ -70,8 +70,9 @@
   function contextLabel(ctx) {
     var section = escapeText(ctx.section || ctx.type || "");
     var key = escapeText(ctx.key || "");
-    if (!key) return section;
-    return t("settings-context-chip", "{section} · {key}", { section: section, key: key });
+    var extra = escapeText(ctx.context || "");
+    var base = key ? t("settings-context-chip", "{section} · {key}", { section: section, key: key }) : section;
+    return extra ? base + " · " + extra.slice(0, 160) : base;
   }
 
   function sharedEntityId(ctx) {

@@ -257,7 +257,9 @@ pub fn folder_nav_html(
     custom: &[String],
     current: &str,
 ) -> String {
-    let mut html = String::from(r#"<div class="mail-folder-group" role="group" aria-label="Mailboxes">"#);
+    let mut html = String::from(
+        r#"<button type="button" class="mail-folder-new" data-mail-folder-create data-i18n="mail-folder-new">New folder</button><div class="mail-folder-group" role="group" aria-label="Mailboxes" data-i18n-aria-label="mail-folders-aria">"#,
+    );
     for folder in &SYSTEM {
         html.push_str(&folder_row(
             folder.id,
@@ -281,20 +283,26 @@ pub fn folder_nav_html(
         r#"<p class="mail-folder-title" data-i18n="mail-folders-title">Your folders</p>"#,
     );
     for name in custom {
-        let href = format!(
-            "/api/ui/email/list?folder={}",
-            encode_query(name)
-        );
-        html.push_str(&folder_row(
-            name,
-            None,
-            name,
-            r#"<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>"#,
-            &href,
-            counts.get(&name.to_ascii_lowercase()),
-            current,
-            true,
-        ));
+        let href = format!("/api/ui/email/list?folder={}", encode_query(name));
+        let is_current = name.eq_ignore_ascii_case(current);
+        let active = if is_current { " active" } else { "" };
+        let current_attr = if is_current {
+            r#" aria-current="page""#
+        } else {
+            ""
+        };
+        let chips = count_chips(counts.get(&name.to_ascii_lowercase()));
+        if let Err(e) = write!(
+            html,
+            r##"<div class="nav-row" data-folder="{}"><button type="button" class="nav-item{active}" data-folder="{}" data-custom="1"{current_attr} hx-get="{}" hx-target="#mail-list" hx-swap="innerHTML"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span class="nav-label">{}</span>{chips}</button><button type="button" class="folder-menu-btn" data-folder-menu="{}" data-i18n-title="mail-folder-actions" data-i18n-aria-label="mail-folder-actions" title="Folder actions" aria-label="Folder actions">&#8943;</button></div>"##,
+            escape(name),
+            escape(name),
+            escape(&href),
+            escape(name),
+            escape(name),
+        ) {
+            log::warn!("Failed to render a custom folder row: {e}");
+        }
     }
     html.push_str("</div>");
     html

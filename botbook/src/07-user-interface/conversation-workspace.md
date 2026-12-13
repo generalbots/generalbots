@@ -221,9 +221,10 @@ An app publishes what is selected through one shared contract in
 | `title` | short display label |
 
 `window.GBSelection.set({ app, id, type, title })` normalizes and caps the four
-strings, keeps the selection in `sessionStorage` so a Chat window opened later
-still sees it, and shows the shell's floating "Ask Chat" button. The shell owns
-the direct-manipulation affordances, so an app never has to build its own:
+strings, keeps the active selection in memory for the desktop document (so a
+Chat window opened later still sees it, and nothing is written to storage), and
+shows the shell's floating "Ask Chat" button. The shell owns the
+direct-manipulation affordances, so an app never has to build its own:
 
 - right-click on selected text, or on a row that exposes the selection
   attributes, opens the desktop context menu with `Ask Chat about this`;

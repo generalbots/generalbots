@@ -20,6 +20,7 @@
     preview: null,
     notice: "",
     inFlight: {},
+    restoring: false,
     loading: false
   };
 
@@ -171,6 +172,10 @@
 
   function load(taskId) {
     if (!taskId) return Promise.resolve();
+    if (STATE.taskId && STATE.taskId !== String(taskId)) {
+      STATE.stepId = "";
+      STATE.notice = "";
+    }
     STATE.taskId = String(taskId);
     STATE.loading = true;
     STATE.preview = null;
@@ -295,13 +300,15 @@
   function restoreSelection() {
     var saved = null;
     try { saved = JSON.parse(sessionStorage.getItem(SELECTION_KEY) || "null"); } catch (error) { saved = null; }
-    if (!saved || !saved.taskId) return;
+    if (!saved || !saved.taskId || STATE.restoring) return;
+    STATE.restoring = true;
     STATE.stepId = saved.stepId || "";
     var tries = 0;
     var timer = window.setInterval(function () {
       var card = document.querySelector('.task-card[data-task-id="' + cssEscape(saved.taskId) + '"]');
       if (card || ++tries > 40) {
         window.clearInterval(timer);
+        STATE.restoring = false;
         if (card && typeof window.selectTask === "function") window.selectTask(saved.taskId);
         else load(saved.taskId);
       }

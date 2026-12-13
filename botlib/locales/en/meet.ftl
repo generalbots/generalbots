@@ -244,3 +244,33 @@ meet-minutes-title = Minutes
 meet-minutes-empty = Open a meeting to see its minutes.
 meet-minutes-unavailable = Minutes are unavailable for this meeting.
 meet-close-minutes-panel = Close minutes panel
+
+# input-surface labels shared with the input guard
+meet-input-destination = the meeting
+
+# #3500/#3501/#3503 interaction improvements
+meet-device-check = Check your devices
+meet-device-start = Test devices
+meet-device-mic = Microphone
+meet-device-camera = Camera
+meet-device-output = Speaker
+meet-device-retry = Retry
+meet-device-limited = Join with limited audio and video
+meet-device-default-mic = System default microphone
+meet-device-default-camera = System default camera
+meet-device-default-output = System default speaker
+meet-device-unsupported = This browser cannot use a microphone or camera.
+meet-device-list-failed = Could not list devices. Allow access and refresh.
+meet-device-checking = Checking devices…
+meet-device-ready = Devices are ready. You can join.
+meet-device-denied = Microphone or camera permission is denied. Allow access in the browser, then retry — or join with limited audio and video.
+meet-device-missing = The selected device is unavailable. Pick another device, retry, or join with limited audio and video.
+meet-device-failed = Could not start the preview: {error}
+meet-device-switched = Device changed. The call was not restarted.
+meet-device-output-changed = Speaker changed.
+meet-device-limited-pending = Join with limited audio and video was selected.
+meet-device-limited-joined = Joined with limited audio and video
+meet-help-title = Help with this meeting
+meet-help-context = Private assistance for this meeting — not posted to attendees
+meet-help-question = How do I adjust the room panel or my devices?
+meet-help-denied = This meeting is no longer open.

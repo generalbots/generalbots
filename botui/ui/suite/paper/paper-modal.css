@@ -75,6 +75,13 @@
         font-weight: 500;
     }
 
+    .paper-export-status {
+        min-height: 1.25rem;
+        margin: var(--id-space-3) 0 0;
+        color: var(--id-muted);
+        font-size: var(--id-text-xs);
+    }
+
     /* Responsive */
     @media (max-width: 768px) {
         .paper-sidebar {

@@ -286,10 +286,10 @@ apps-menu-aria-close = 앱 메뉴 닫기
 # --- #2921 missing keys added to every locale catalogue ---
 palette-kind-tour = 둘러보기
 palette-show-tour = 둘러보기 표시
-palette-show-tour-hint = 건너뛰기: { $app } 제품 둘러보기 표시
+palette-show-tour-hint = 제품 둘러보기 표시
 palette-resume-tour = 둘러보기 이어서: { $app }
 palette-restart-tour = 둘러보기 다시 시작: { $app }
-palette-skip-tour = 둘러보기
+palette-skip-tour = 둘러보기 건너뛰기: { $app }
 sidebar-app-hide = 이 표시줄에서 { $app } 숨기기
 sidebar-apps-count-off = { $count }개 숨김
 sidebar-apps-empty = 표시할 앱이 없습니다

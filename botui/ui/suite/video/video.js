@@ -2,7 +2,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("video");
 (function() {
 'use strict';
 const API_BASE = '/api/video';
-const state = { cameras: [], alerts: [], analytics: {} };
+const state = { cameras: [], alerts: [], analytics: {}, selectedCamera: null, selectedTime: null, live: true, token: 0 };
 
 document.querySelectorAll('[data-close]').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -51,6 +51,33 @@ function formatTime(dateStr) {
   return gbFormatDate(d);
 }
 
+// #3519 — a camera is only live when the last confirmed frame is recent. A
+// frozen browser frame must never be presented as live footage.
+function cameraState(cam) {
+  const status = String(cam.status || '').toLowerCase();
+  const lastSeen = cam.last_seen || cam.last_frame_at || cam.last_confirmed_at || cam.updated_at;
+  const ageMs = lastSeen ? Date.now() - new Date(lastSeen).getTime() : null;
+  const hasFreshFrame = ageMs != null && Number.isFinite(ageMs) && ageMs < 90000;
+  const hasRecording = cam.recording === true || cam.has_recording === true || cam.mode === 'recorded';
+  if (status === 'online' && hasFreshFrame) return 'live';
+  if (status === 'online' || (hasRecording && status !== 'offline')) return status === 'online' ? 'stale' : 'recorded';
+  if (hasRecording) return 'recorded';
+  return 'offline';
+}
+
+function cameraStateLabel(kind) {
+  return t('video-state-' + kind, {
+    live: 'Live', recorded: 'Recorded', offline: 'Offline', stale: 'Stale'
+  }[kind] || kind);
+}
+
+function lastConfirmed(cam) {
+  const lastSeen = cam.last_seen || cam.last_frame_at || cam.last_confirmed_at || cam.updated_at;
+  if (!lastSeen) return t('video-no-confirmed-frame', 'No confirmed frame');
+  const date = new Date(lastSeen);
+  return t('video-last-confirmed', 'Last confirmed') + ': ' + (isNaN(date.getTime()) ? String(lastSeen) : gbFormatDateTime(date));
+}
+
 function renderCameras(cameras) {
   const grid = document.getElementById('camerasGrid');
   if (!grid) return;
@@ -59,22 +86,25 @@ function renderCameras(cameras) {
     return;
   }
   grid.innerHTML = cameras.map(cam => {
-    const status = (cam.status === 'online') ? 'online' : 'offline';
+    const kind = cameraState(cam);
+    const online = kind === 'live';
     const name = escapeHtml(cam.name || cam.nome || t('video-no-name', 'No name'));
     const loc = escapeHtml(cam.location || cam.localizacao || '');
     const lastAlert = escapeHtml(cam.last_alert || cam.ultimo_alerta || '');
+    const cameraId = escapeHtml(cam.id != null ? String(cam.id) : '');
     return `
-    <div class="camera-card" data-id="${escapeHtml(cam.id != null ? String(cam.id) : '')}">
+    <div class="camera-card camera-${kind}" data-id="${cameraId}" data-state="${kind}" tabindex="0" role="button" aria-label="${name}">
       <div class="camera-preview">
-        ${status === 'online' ? '<span class="live-badge">' + escapeHtml(t('video-live', 'Live feed')) + '</span>' : ''}
-        <span>📷 ${status === 'online' ? escapeHtml(t('video-live', 'Live feed')) : escapeHtml(t('video-offline', 'Offline'))}</span>
+        <span class="camera-state-badge ${kind}">${escapeHtml(cameraStateLabel(kind))}</span>
+        <span>${kind === 'live' ? escapeHtml(t('video-live', 'Live feed')) : escapeHtml(cameraStateLabel(kind))}</span>
       </div>
       <div class="camera-info">
         <span class="camera-name">${name}</span>
         <span class="camera-status">
-          <span class="status-dot ${status}"></span>
-          ${escapeHtml(status === 'online' ? t('status-online', 'Online') : t('video-offline', 'Offline'))}
+          <span class="status-dot ${online ? 'online' : 'offline'}"></span>
+          ${escapeHtml(cameraStateLabel(kind))}
         </span>
+        <span class="camera-confirmed">${escapeHtml(lastConfirmed(cam))}</span>
       </div>
       ${loc ? `<div class="camera-location">📍 ${loc}</div>` : ''}
       ${lastAlert ? `<div class="camera-last-alert">⚠️ ${lastAlert}</div>` : ''}
@@ -93,8 +123,9 @@ function renderAlerts(alerts) {
   list.innerHTML = alerts.map(a => {
     const sev = String(a.severity || a.severidade || 'medium').toLowerCase();
     const sevSafe = ['low', 'medium', 'high', 'critical'].includes(sev) ? sev : 'medium';
+    const cameraId = a.camera_id || a.cameraId || '';
     return `
-    <div class="alert-item">
+    <div class="alert-item" data-camera-id="${escapeHtml(cameraId)}" data-time="${escapeHtml(a.timestamp || '')}">
       <div class="alert-time">${escapeHtml(formatTime(a.timestamp))}</div>
       <div class="alert-content">
         <div class="alert-camera">${escapeHtml(a.camera || a.camera_name || t('video-camera', 'Camera'))}</div>
@@ -104,6 +135,58 @@ function renderAlerts(alerts) {
     </div>
   `;
   }).join('');
+}
+
+function timelineAlerts(cameraId) {
+  return state.alerts.filter((alert) => {
+    const id = alert.camera_id || alert.cameraId;
+    return cameraId && id && String(id) === String(cameraId);
+  }).sort((left, right) => new Date(left.timestamp) - new Date(right.timestamp));
+}
+
+function renderTimeline() {
+  const section = document.getElementById('videoTimeline');
+  const track = document.getElementById('videoTimelineTrack');
+  const status = document.getElementById('videoTimelineStatus');
+  const label = document.getElementById('videoTimelineCamera');
+  if (!section || !track) return;
+  if (!state.selectedCamera) {
+    section.hidden = true;
+    return;
+  }
+  const camera = state.cameras.find((item) => String(item.id) === String(state.selectedCamera));
+  section.hidden = false;
+  label.textContent = (camera && (camera.name || camera.nome)) || t('video-camera', 'Camera');
+  const alerts = timelineAlerts(state.selectedCamera);
+  const kind = camera ? cameraState(camera) : 'offline';
+  if (!alerts.length) {
+    track.innerHTML = '<div class="video-timeline-empty">' +
+      escapeHtml(t('video-timeline-no-events', 'No events recorded for this camera.')) + '</div>';
+    status.textContent = t('video-playback-unavailable', 'Recorded playback is unavailable for this time.');
+    return;
+  }
+  const start = new Date(alerts[0].timestamp).getTime();
+  const end = new Date(alerts[alerts.length - 1].timestamp).getTime();
+  const span = Math.max(1, end - start);
+  track.innerHTML = alerts.map((alert) => {
+    const at = new Date(alert.timestamp).getTime();
+    const left = span ? Math.round(((at - start) / span) * 100) : 0;
+    return '<button type="button" class="video-timeline-event" style="left:' + left + '%" ' +
+      'data-timestamp="' + escapeHtml(alert.timestamp) + '" ' +
+      'title="' + escapeHtml(formatTime(alert.timestamp)) + '">' +
+      '<span class="video-timeline-dot"></span></button>';
+  }).join('');
+  if (state.selectedTime) {
+    const selected = new Date(state.selectedTime).getTime();
+    const nearest = alerts.some((alert) => Math.abs(new Date(alert.timestamp).getTime() - selected) < 30000);
+    status.textContent = nearest
+      ? t('video-timeline-selected', 'Selected event at {time}', { time: formatTime(state.selectedTime) })
+      : t('video-playback-unavailable', 'Recorded playback is unavailable for this time.');
+  } else {
+    status.textContent = kind === 'live'
+      ? t('video-timeline-live', 'Showing the live edge. Choose an event to review the recording.')
+      : t('video-timeline-recorded', 'Showing recorded events for this camera.');
+  }
 }
 
 function renderAnalytics(analytics) {
@@ -143,6 +226,7 @@ async function loadCameras() {
     const data = await resp.json();
     state.cameras = Array.isArray(data) ? data : (data.cameras || data.items || data.data || []);
     renderCameras(state.cameras);
+    if (state.selectedCamera) renderTimeline();
   } catch (err) {
     console.error('Erro ao carregar câmeras:', err);
     renderCameras([]);
@@ -156,6 +240,7 @@ async function loadAlerts() {
     const data = await resp.json();
     state.alerts = Array.isArray(data) ? data : (data.items || data.data || []);
     renderAlerts(state.alerts);
+    if (state.selectedCamera) renderTimeline();
   } catch (err) {
     console.error('Failed to load alerts:', err);
     renderAlerts([]);
@@ -250,9 +335,90 @@ if (btnSaveCamera) btnSaveCamera.addEventListener('click', addCamera);
 if (btnRefreshCameras) btnRefreshCameras.addEventListener('click', loadCameras);
 if (btnRefreshAlerts) btnRefreshAlerts.addEventListener('click', loadAlerts);
 
+const camerasGrid = document.getElementById('camerasGrid');
+if (camerasGrid) {
+  const selectFromCard = (card) => {
+    if (!card || !card.dataset.id) return;
+    state.token += 1;
+    state.selectedCamera = card.dataset.id;
+    state.selectedTime = null;
+    state.live = false;
+    renderCameras(state.cameras);
+    renderTimeline();
+  };
+  camerasGrid.addEventListener('click', (event) => selectFromCard(event.target.closest('.camera-card')));
+  camerasGrid.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    const card = event.target.closest('.camera-card');
+    if (card) { event.preventDefault(); selectFromCard(card); }
+  });
+}
+
+const alertsList = document.getElementById('alertsList');
+if (alertsList) {
+  alertsList.addEventListener('click', (event) => {
+    const item = event.target.closest('.alert-item');
+    if (!item) return;
+    const cameraId = item.dataset.cameraId;
+    if (cameraId) state.selectedCamera = cameraId;
+    state.selectedTime = item.dataset.time || null;
+    state.live = false;
+    state.token += 1;
+    renderCameras(state.cameras);
+    renderTimeline();
+  });
+}
+
+const timelineTrack = document.getElementById('videoTimelineTrack');
+if (timelineTrack) {
+  timelineTrack.addEventListener('click', (event) => {
+    const marker = event.target.closest('.video-timeline-event');
+    if (!marker) return;
+    state.selectedTime = marker.dataset.timestamp || null;
+    state.live = false;
+    renderTimeline();
+  });
+}
+
+const returnLive = document.getElementById('videoReturnLive');
+if (returnLive) {
+  returnLive.addEventListener('click', () => {
+    state.token += 1;
+    state.live = true;
+    state.selectedTime = null;
+    state.selectedCamera = null;
+    renderTimeline();
+    renderCameras(state.cameras);
+  });
+}
+
+window.addEventListener('resize', () => {
+  if (state.selectedCamera) renderTimeline();
+});
+
+document.addEventListener('gb-window-close', (event) => {
+  if (!event || !event.detail || event.detail.id !== 'video') return;
+  document.querySelectorAll('#videoApp video, #videoApp audio').forEach((media) => {
+    media.pause();
+    media.removeAttribute('src');
+    media.load();
+  });
+  state.token += 1;
+});
+
 loadAll();
 if (window.__videoPollTimer) clearInterval(window.__videoPollTimer);
 window.__videoPollTimer = window.GBAppLifecycle
   ? GBAppLifecycle.interval("video", loadAlerts, 30000)
   : setInterval(loadAlerts, 30000);
+
+const videoAssistantHost = document.getElementById('videoAssistant');
+if (window.GBEntityChat && videoAssistantHost) {
+  window.__videoAssistant = window.GBEntityChat.mount(videoAssistantHost, {
+    entity: 'video',
+    label: t('video-connection-state', 'Connection state'),
+    context: t('video-state-live', 'Live'),
+    question: t('video-assistant-question', 'Explain the playback controls and connection state')
+  });
+}
 })();

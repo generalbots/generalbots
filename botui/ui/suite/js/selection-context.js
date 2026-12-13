@@ -16,11 +16,10 @@
   if (!window || !document) return;
   if (window.GBSelection) return;
 
-  var STORAGE_KEY = "gb-selection:active";
   var EVENT = "gb:selection";
   var PILL_ID = "gb-selection-pill";
   var LIMITS = { app: 48, id: 200, type: 48, title: 200 };
-  var active = read();
+  var active = null;
 
   function t(key, fallback, params) {
     if (typeof window.gbT === "function") return window.gbT(key, fallback, params || {});
@@ -58,32 +57,6 @@
   function same(a, b) {
     return !!a && !!b && a.app === b.app && a.id === b.id &&
       a.type === b.type && a.title === b.title;
-  }
-
-  function storage() {
-    try { return window.sessionStorage; } catch (e) { return null; }
-  }
-
-  function read() {
-    var store = storage();
-    if (!store) return null;
-    try {
-      var raw = store.getItem(STORAGE_KEY);
-      return raw ? normalize(JSON.parse(raw)) : null;
-    } catch (e) {
-      return null;
-    }
-  }
-
-  function write(value) {
-    var store = storage();
-    if (!store) return;
-    try {
-      if (value) store.setItem(STORAGE_KEY, JSON.stringify(value));
-      else store.removeItem(STORAGE_KEY);
-    } catch (e) {
-      if (window.gbLogError) window.gbLogError(e, "GBSelection.write");
-    }
   }
 
   function appLabel(app) {
@@ -298,7 +271,6 @@
     if (!next) return null;
     var changed = !same(active, next);
     active = next;
-    write(active);
     if (!opts || opts.pill !== false) renderPill(active);
     if (changed || (opts && opts.force)) emit(active);
     return active;
@@ -315,7 +287,6 @@
   function clear(opts) {
     var had = !!active;
     active = null;
-    write(null);
     renderPill(null);
     if (had || (opts && opts.force)) emit(null);
     return null;

@@ -139,6 +139,7 @@
   }
 
   function invalidate() {
+    var hadProposal = !!state.proposal;
     state.proposal = null;
     var panels = document.querySelectorAll("." + PANEL);
     for (var i = 0; i < panels.length; i += 1) {
@@ -147,7 +148,7 @@
         "The selection changed. Open this key result again to review its proposal.")) + '</p>';
     }
     document.dispatchEvent(new CustomEvent("goals:key-result-selected", {
-      detail: { key_result_id: state.selected },
+      detail: { key_result_id: state.selected, had_proposal: hadProposal },
     }));
   }
 
@@ -201,10 +202,11 @@
     select(row.getAttribute("data-kr-id"));
   });
 
-  document.addEventListener("goals:key-result-selected", function () {
+  document.addEventListener("goals:key-result-selected", function (event) {
     // The outcome modal owns its own copy; a selection change invalidates the
-    // approval it was showing.
-    if (typeof app.closeAutotaskOutcome === "function" && state.proposal) app.closeAutotaskOutcome();
+    // approval it was showing, even though the proposal card is already gone.
+    var hadProposal = event.detail && event.detail.had_proposal;
+    if (typeof app.closeAutotaskOutcome === "function" && hadProposal) app.closeAutotaskOutcome();
   });
 
   function objectiveFor(id) {

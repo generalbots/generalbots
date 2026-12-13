@@ -295,13 +295,14 @@
   function onPointerDown(e) {
     if (e.pointerType === "mouse" || !e.isPrimary) return;
     var target = e.target;
-    if (!candidate(target)) return;
+    var selected = candidate(target);
+    if (!selected) return;
     var startX = e.clientX;
     var startY = e.clientY;
     var timer = setTimeout(function () {
       cleanup();
       suppressContextUntil = Date.now() + 900;
-      buildMenu(startX, startY, { trigger: target, selection: candidate(target) });
+      buildMenu(startX, startY, { trigger: target, selection: selected });
     }, 550);
     function cleanup() {
       clearTimeout(timer);

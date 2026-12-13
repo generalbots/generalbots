@@ -6,6 +6,7 @@ use diesel::RunQueryDsl;
 use serde::Deserialize;
 
 use crate::analytics_types::*;
+use crate::series_payload::render_series;
 use crate::DbPool;
 
 #[derive(Debug, Deserialize)]
@@ -106,12 +107,23 @@ pub async fn handle_timeseries_messages(
     let max_count = counts.iter().max().copied().unwrap_or(1).max(1);
 
     let chart_type = query.chart_type.as_deref().unwrap_or("bar");
+    let series = render_series(
+        "messages",
+        "messages",
+        "sum",
+        &counts.iter().map(|c| *c as f64).collect::<Vec<f64>>(),
+        &labels,
+        &["messages.timeseries"],
+    );
     if chart_type == "line" {
         let norm: Vec<f64> = counts.iter().map(|c| *c as f64 / max_count as f64).collect();
-        return Html(render_line_chart(&norm, 1.0, &labels, false));
+        let mut html = render_line_chart(&norm, 1.0, &labels, false);
+        html.push_str(&series);
+        return Html(html);
     }
 
     let mut html = String::new();
+    html.push_str(&series);
     html.push_str("<div class=\"chart-container\">");
     html.push_str("<div class=\"chart-bars\">");
 
@@ -203,7 +215,15 @@ pub async fn handle_timeseries_response(
     let chart_type = query.chart_type.as_deref().unwrap_or("area");
     let fill = chart_type != "line";
 
-    let html = render_line_chart(&avgs, max_avg, &labels, fill);
+    let mut html = render_line_chart(&avgs, max_avg, &labels, fill);
+    html.push_str(&render_series(
+        "response_time",
+        "s",
+        "avg",
+        &avgs,
+        &labels,
+        &["messages.timeseries", "role=user"],
+    ));
     Html(html)
 }
 

@@ -93,6 +93,14 @@ class IncidentChecklistTests(unittest.TestCase):
             self.assertEqual(detection.severity, "critical")
             self.assertEqual(detection.response_minutes, 15)
 
+    def test_authenticated_readiness_names_the_failing_dependency(self) -> None:
+        with HealthFixture() as fixture:
+            fixture.fail_vault()
+            detection = detect(fixture.base_url, token="fixture-token")
+            self.assertFalse(detection.healthy)
+            self.assertIn("vault: probe failed", detection.signals)
+            self.assertEqual(detection.severity, "critical")
+
     def test_phase_order_cannot_be_skipped(self) -> None:
         checklist = IncidentChecklist()
         checklist.record("detect", "vault: sealed", "monitor", automated=True)

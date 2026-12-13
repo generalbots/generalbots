@@ -244,3 +244,33 @@ meet-minutes-title = 纪要
 meet-minutes-empty = 打开会议以查看其纪要。
 meet-minutes-unavailable = 此会议暂无纪要。
 meet-close-minutes-panel = 关闭纪要面板
+
+# input-surface labels shared with the input guard
+meet-input-destination = 会议
+
+# #3500/#3501/#3503 interaction improvements
+meet-device-check = 检查设备
+meet-device-start = 测试设备
+meet-device-mic = 麦克风
+meet-device-camera = 摄像头
+meet-device-output = 扬声器
+meet-device-retry = 重试
+meet-device-limited = 以受限的音频和视频加入
+meet-device-default-mic = 系统默认麦克风
+meet-device-default-camera = 系统默认摄像头
+meet-device-default-output = 系统默认扬声器
+meet-device-unsupported = 此浏览器无法使用麦克风或摄像头。
+meet-device-list-failed = 无法列出设备。请允许访问并刷新。
+meet-device-checking = 正在检查设备…
+meet-device-ready = 设备已就绪，可以加入。
+meet-device-denied = 麦克风或摄像头权限被拒绝。请在浏览器中允许访问后重试，或以受限的音频和视频加入。
+meet-device-missing = 所选设备不可用。请选择其他设备、重试，或以受限的音频和视频加入。
+meet-device-failed = 无法启动预览：{error}
+meet-device-switched = 已切换设备。通话未重新启动。
+meet-device-output-changed = 已切换扬声器。
+meet-device-limited-pending = 已选择以受限的音频和视频加入。
+meet-device-limited-joined = 已以受限的音频和视频加入
+meet-help-title = 此会议的帮助
+meet-help-context = 此会议的私密协助 — 不会发布给参会者
+meet-help-question = 如何调整会议室面板或我的设备？
+meet-help-denied = 此会议已不再开放。

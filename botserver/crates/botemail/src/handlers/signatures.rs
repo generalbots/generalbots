@@ -93,9 +93,9 @@ fn row_json(row: &EmailSignatureRow) -> Value {
 
 fn design_error(error: &DesignError) -> (StatusCode, Json<Value>) {
     let code = error.0.clone();
-    let fallback = if code.starts_with("signature.image") {
+    let fallback = if code.starts_with("signature-image-") {
         "The signature image could not be accepted."
-    } else if code.starts_with("signature.source") {
+    } else if code.starts_with("signature-source-") {
         "The signature source contains unsupported or external content."
     } else {
         "The signature design is not valid."

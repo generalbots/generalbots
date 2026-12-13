@@ -244,3 +244,33 @@ meet-minutes-title = Протоколы
 meet-minutes-empty = Откройте встречу, чтобы увидеть её протокол.
 meet-minutes-unavailable = Протоколы для этой встречи недоступны.
 meet-close-minutes-panel = Закрыть панель протоколов
+
+# input-surface labels shared with the input guard
+meet-input-destination = встречу
+
+# #3500/#3501/#3503 interaction improvements
+meet-device-check = Проверьте устройства
+meet-device-start = Проверить устройства
+meet-device-mic = Микрофон
+meet-device-camera = Камера
+meet-device-output = Динамик
+meet-device-retry = Повторить
+meet-device-limited = Войти с ограниченным звуком и видео
+meet-device-default-mic = Микрофон системы по умолчанию
+meet-device-default-camera = Камера системы по умолчанию
+meet-device-default-output = Динамик системы по умолчанию
+meet-device-unsupported = Этот браузер не может использовать микрофон или камеру.
+meet-device-list-failed = Не удалось получить список устройств. Разрешите доступ и обновите страницу.
+meet-device-checking = Проверка устройств…
+meet-device-ready = Устройства готовы. Можно входить.
+meet-device-denied = Доступ к микрофону или камере запрещён. Разрешите доступ в браузере и повторите — или войдите с ограниченным звуком и видео.
+meet-device-missing = Выбранное устройство недоступно. Выберите другое, повторите или войдите с ограниченным звуком и видео.
+meet-device-failed = Не удалось запустить предпросмотр: {error}
+meet-device-switched = Устройство изменено. Звонок не перезапускался.
+meet-device-output-changed = Динамик изменён.
+meet-device-limited-pending = Выбран вход с ограниченным звуком и видео.
+meet-device-limited-joined = Вход с ограниченным звуком и видео
+meet-help-title = Справка по этой встрече
+meet-help-context = Личная справка по этой встрече — не публикуется участникам
+meet-help-question = Как настроить панель комнаты или устройства?
+meet-help-denied = Эта встреча больше не открыта.

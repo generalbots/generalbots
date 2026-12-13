@@ -244,3 +244,33 @@ meet-minutes-title = 회의록
 meet-minutes-empty = 회의를 열어 회의록을 확인하세요.
 meet-minutes-unavailable = 이 회의의 회의록을 사용할 수 없습니다.
 meet-close-minutes-panel = 회의록 패널 닫기
+
+# input-surface labels shared with the input guard
+meet-input-destination = 회의
+
+# #3500/#3501/#3503 interaction improvements
+meet-device-check = 장치 확인
+meet-device-start = 장치 테스트
+meet-device-mic = 마이크
+meet-device-camera = 카메라
+meet-device-output = 스피커
+meet-device-retry = 다시 시도
+meet-device-limited = 제한된 오디오 및 비디오로 참여
+meet-device-default-mic = 시스템 기본 마이크
+meet-device-default-camera = 시스템 기본 카메라
+meet-device-default-output = 시스템 기본 스피커
+meet-device-unsupported = 이 브라우저에서는 마이크나 카메라를 사용할 수 없습니다.
+meet-device-list-failed = 장치를 나열할 수 없습니다. 액세스를 허용하고 새로 고치세요.
+meet-device-checking = 장치 확인 중…
+meet-device-ready = 장치가 준비되었습니다. 참여할 수 있습니다.
+meet-device-denied = 마이크 또는 카메라 권한이 거부되었습니다. 브라우저에서 액세스를 허용한 뒤 다시 시도하거나 제한된 오디오 및 비디오로 참여하세요.
+meet-device-missing = 선택한 장치를 사용할 수 없습니다. 다른 장치를 선택하거나 다시 시도하거나 제한된 오디오 및 비디오로 참여하세요.
+meet-device-failed = 미리보기를 시작할 수 없습니다: {error}
+meet-device-switched = 장치가 변경되었습니다. 통화는 다시 시작되지 않았습니다.
+meet-device-output-changed = 스피커가 변경되었습니다.
+meet-device-limited-pending = 제한된 오디오 및 비디오로 참여가 선택되었습니다.
+meet-device-limited-joined = 제한된 오디오 및 비디오로 참여함
+meet-help-title = 이 회의 도움말
+meet-help-context = 이 회의의 비공개 지원 — 참석자에게 게시되지 않음
+meet-help-question = 회의실 패널이나 장치를 어떻게 조정하나요?
+meet-help-denied = 이 회의는 더 이상 열려 있지 않습니다.

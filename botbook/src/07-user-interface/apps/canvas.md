@@ -99,7 +99,9 @@ rows: the element type is the `smallint` code from
 JSONB property keys use the compact codes in
 `botserver/crates/botcanvas/src/properties_codec.rs`. Geometry columns stay
 `DOUBLE PRECISION`; migration
-`botserver/migrations/6.9.46-canvas-element-storage` is reversible.
+`botserver/migrations/6.9.46-canvas-element-storage` is reversible. The legacy
+`whiteboard_elements` table stores its `ShapeType` label as the same kind of
+small integer code, with the original label preserved for the down migration.
 
 ### Collaborate
 

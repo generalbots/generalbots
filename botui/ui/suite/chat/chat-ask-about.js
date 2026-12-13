@@ -12,7 +12,7 @@
   var HANDOFF_KEY = "gb-entity-chat-handoff";
   var RETURN_KEY = "gb-chat-return-context";
   var HANDOFF_TTL = 10 * 60 * 1000;
-  var STATE = { ctx: null, announcing: false, bound: false };
+  var STATE = { ctx: null, announcing: false, applying: false, bound: false };
 
   function t(key, fallback, params) {
     if (typeof window.gbT === "function") return window.gbT(key, fallback, params || {});
@@ -269,18 +269,21 @@
       applyContext(ctx);
       return;
     }
+    STATE.applying = true;
     var result = helper.handoff("chat-message:" + ctx.messageId, ctx.excerpt, ctx.question, {
       noNavigate: true,
       checkAccess: function () { return div.isConnected && checkAccess(ctx); }
     });
+    STATE.applying = false;
     if (!result || !result.ok) {
       announce((result && result.reason) || t("chat-ask-about-unavailable", "This message is no longer available."), "error");
       return;
     }
-    if (!STATE.ctx || STATE.ctx.messageId !== ctx.messageId) {
-      consumePayload(result.payload || ctx, { silent: true });
-      applyContext(STATE.ctx);
+    var store = storage("sessionStorage");
+    if (store) {
+      try { store.setItem(RETURN_KEY, JSON.stringify(ctx.return)); } catch (error) { /* ignore */ }
     }
+    consumePayload(result.payload || { context: ctx.excerpt, question: ctx.question });
   }
 
   function replyTo(div, sender) {
@@ -381,7 +384,7 @@
     if (!STATE.bound) {
       STATE.bound = true;
       window.addEventListener("gb:entity-chat-handoff", function (event) {
-        if (event && event.detail) consumePayload(event.detail);
+        if (event && event.detail && !STATE.applying) consumePayload(event.detail);
       });
       document.addEventListener("gb:deep-link", function (event) {
         var appId = String((event.detail && event.detail.appId) || "");

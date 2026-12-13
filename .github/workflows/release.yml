@@ -2241,6 +2241,7 @@ jobs:
           RELEASE_TAG: ${{ needs.release.outputs.version }}
         run: |
           set -euo pipefail
+          python3 scripts/verify_release_artifact.py --self-test
           python3 scripts/verify_release_artifact.py \
             --dist dist \
             --manifest dist/MANIFEST.json \

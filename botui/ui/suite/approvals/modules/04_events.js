@@ -22,6 +22,14 @@
     A.render.renderAll();
   }
 
+  function announce(record) {
+    try {
+      window.dispatchEvent(new CustomEvent("gb:approvals:selected", { detail: record }));
+    } catch (error) {
+      console.warn("Approvals: selection event unavailable", error);
+    }
+  }
+
   function refresh() {
     var recovering = A.state.listState === "denied" || A.state.listState === "unavailable";
     setListState("loading");
@@ -42,6 +50,7 @@
         A.state.selectedId = target;
         A.state.record = detail.approval;
         A.render.renderAll();
+        announce(detail.approval);
         if (A.revision) A.revision.load(detail.approval);
         return detail.approval;
       }).catch(function (err) {
@@ -73,6 +82,7 @@
       A.state.selectedId = id;
       A.state.record = payload.approval;
       A.render.renderAll();
+      announce(payload.approval);
       if (A.revision) A.revision.load(payload.approval);
     }).catch(function (err) { A.setStatus(err.message, true); });
   }

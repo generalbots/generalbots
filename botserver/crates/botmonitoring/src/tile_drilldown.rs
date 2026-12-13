@@ -11,7 +11,7 @@ use axum::{
     http::StatusCode,
     response::Json,
 };
-use chrono::{DateTime, Utc};
+use chrono::Utc;
 use serde::Serialize;
 use std::sync::Arc;
 

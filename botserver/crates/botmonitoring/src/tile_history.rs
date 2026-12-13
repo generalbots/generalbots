@@ -171,7 +171,7 @@ pub(super) fn transitions(readings: &[Reading]) -> Vec<Transition> {
     let mut changes = Vec::new();
     let mut previous: Option<&Reading> = None;
     for reading in readings {
-        if reading.status == SAMPLED_STATUS {
+        if reading.status.as_str() == SAMPLED_STATUS {
             continue;
         }
         match previous {

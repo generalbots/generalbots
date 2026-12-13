@@ -116,8 +116,10 @@ async function showDecisionHistory(id){
     var body=lines.length?lines.join('\n'):gbT('xrm-kyc-history-empty','No decisions recorded for this case.');
     if(window.GBModal && typeof window.GBModal.alert==='function'){
         window.GBModal.alert(body, gbT('xrm-kyc-history','Decision history'));
+    } else if(window.GBToasts && typeof window.GBToasts.show==='function'){
+        window.GBToasts.show(gbT('xrm-kyc-history','Decision history'), body, 'info');
     } else {
-        window.alert(body);
+        showFeedback(body,'info');
     }
 }
 
@@ -138,7 +140,7 @@ async function loadCertificates(){
 
 function confirmDecision(message, onConfirm){
     if(window.GBModal && typeof window.GBModal.confirm==='function'){ window.GBModal.confirm(message, onConfirm); return; }
-    if(window.confirm(message)) onConfirm();
+    showFeedback(gbT('app-service-unavailable','Service unavailable'),'error');
 }
 
 async function verifyUser(id){
@@ -164,7 +166,7 @@ async function rejectUser(id){
         }).then(function(data){ if(data){showFeedback(gbT('xrm-kyc-rejected','User rejected'),'success');loadVerifications();} });
     }
     if(window.GBModal && typeof window.GBModal.prompt==='function'){ window.GBModal.prompt(message,'',submit); return; }
-    submit(window.prompt(message,''));
+    showFeedback(gbT('app-service-unavailable','Service unavailable'),'error');
 }
 
 var signaturePad=null;

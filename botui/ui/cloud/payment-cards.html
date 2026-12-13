@@ -137,7 +137,11 @@
   };
 
   window.deleteCard = async function(pmId) {
-    if (!confirm(gbT('cloud-cards-remove-confirm', 'Remove this card?'))) return;
+    var question = gbT('cloud-cards-remove-confirm', 'Remove this card?');
+    var confirmed = (window.GBModal && typeof window.GBModal.confirm === 'function')
+      ? await window.GBModal.confirm(question, { destructive: true })
+      : false;
+    if (!confirmed) return;
     try {
       const res = await fetch('/api/cloud/payment-cards/' + pmId, {
         method: 'DELETE',

@@ -70,9 +70,9 @@
     function isTextBlock(block) {
         var type = blockType(block);
         return [
-            "text", "paragraph", "heading1", "heading2", "heading3", "quote",
-            "callout", "code", "toggle", "bulleted_list", "bulletedlist",
-            "numbered_list", "numberedlist"
+            "text", "paragraph", "heading1", "heading_1", "heading2", "heading_2",
+            "heading3", "heading_3", "quote", "callout", "code", "toggle",
+            "bulleted_list", "bulletedlist", "numbered_list", "numberedlist"
         ].indexOf(type) !== -1;
     }
 

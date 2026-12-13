@@ -287,3 +287,4 @@ plan-move-question = What changes if I move this task? Name the linked tasks and
 plan-move-placeholder = Ask about this task or the proposed move
 plan-move-lost = The task changed, so the draft was not created.
 plan-move-chat-short = Move impact
+plan-move-rejected = The server rejected the move. The previous placement was restored; retry or cancel.

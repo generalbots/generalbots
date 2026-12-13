@@ -4,7 +4,7 @@
 -- keys are expanded to the long names.
 
 ALTER TABLE canvas_elements
-    ALTER COLUMN element_type TYPE VARCHAR(50)
+    ALTER COLUMN element_type TYPE VARCHAR(255)
     USING CASE element_type
         WHEN 1 THEN 'rectangle'
         WHEN 2 THEN 'ellipse'
@@ -22,7 +22,7 @@ ALTER TABLE canvas_elements
 
 UPDATE canvas_elements
 SET properties = properties - '$type'
-WHERE properties ? '$type';
+WHERE jsonb_typeof(properties) = 'object' AND properties ? '$type';
 
 UPDATE canvas_elements
 SET properties = COALESCE((
@@ -47,4 +47,29 @@ SET properties = COALESCE((
         )
         FROM jsonb_each(properties)
     ), '{}'::jsonb)
-WHERE properties <> '{}'::jsonb;
+WHERE properties <> '{}'::jsonb
+  AND jsonb_typeof(properties) = 'object';
+
+-- Meeting whiteboard element types (codes 1..12 from the `ShapeType` enum).
+ALTER TABLE whiteboard_elements
+    ALTER COLUMN element_type TYPE VARCHAR(255)
+    USING CASE element_type
+        WHEN 1 THEN 'Rectangle'
+        WHEN 2 THEN 'Ellipse'
+        WHEN 3 THEN 'Line'
+        WHEN 4 THEN 'Arrow'
+        WHEN 5 THEN 'Freehand'
+        WHEN 6 THEN 'Text'
+        WHEN 7 THEN 'Image'
+        WHEN 8 THEN 'Sticky'
+        WHEN 9 THEN 'Polygon'
+        WHEN 10 THEN 'Triangle'
+        WHEN 11 THEN 'Diamond'
+        WHEN 12 THEN 'Star'
+        WHEN 0 THEN COALESCE(properties->>'$type', 'Rectangle')
+        ELSE 'Rectangle'
+    END;
+
+UPDATE whiteboard_elements
+SET properties = properties - '$type'
+WHERE jsonb_typeof(properties) = 'object' AND properties ? '$type';

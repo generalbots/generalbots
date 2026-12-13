@@ -115,7 +115,7 @@ and `$block$` are the only argument forms the registrations use.
 | `MOVE` | `MOVE $expr$ , $expr$` |
 | `NEXT` | `NEXT IN QUEUE` |
 | `OCR` | `OCR $expr$` |
-| `ON` | `ON $ident$ OF $string$`<br>`ON EMAIL $string$`<br>`ON EMAIL $string$ FROM $string$`<br>`ON EMAIL $string$ SUBJECT $string$`<br>`ON ERROR $block$`<br>`ON ERROR CALL $expr$`<br>`ON ERROR GOTO $ident$`<br>`ON ERROR RESUME NEXT`<br>`ON EVENT`<br>`ON UPDATE OF` |
+| `ON` | `ON $ident$ OF $string$`<br>`ON EMAIL $string$`<br>`ON EMAIL $string$ FROM $string$`<br>`ON EMAIL $string$ SUBJECT $string$`<br>`ON ERROR $block$`<br>`ON ERROR CALL $expr$`<br>`ON ERROR GOTO $ident$`<br>`ON ERROR RESUME NEXT` |
 | `OPEN` | `OPEN POS SESSION $expr$ , $expr$` |
 | `ORCHESTRATE` | `ORCHESTRATE WORKFLOW $string$` |
 | `PARALLEL` | `PARALLEL $block$ AND $block$ END PARALLEL`<br>`PARALLEL $expr$ WITH $expr$ AND $expr$` |
@@ -158,7 +158,7 @@ and `$block$` are the only argument forms the registrations use.
 | `SEND_SMS` | `SEND_SMS $expr$ , $expr$ , $expr$`<br>`SEND_SMS $expr$ , $expr$ , $expr$ , $expr$` |
 | `SEND_TEMPLATE` | `SEND_TEMPLATE $expr$ , $expr$ , $expr$` |
 | `SENTIMENT` | `SENTIMENT $expr$` |
-| `SET` | `SET $expr$ , $expr$ , $expr$`<br>`SET ANSWER MODE $expr$`<br>`SET ATTENDANT STATUS $expr$ TO $expr$`<br>`SET BOT MEMORY $expr$ , $expr$`<br>`SET BOT PRIORITY $expr$ , $expr$`<br>`SET BOT REFLECTION $expr$`<br>`SET CONTEXT $expr$ AS $expr$`<br>`SET HEADER $expr$ , $expr$`<br>`SET MODEL ROUTING $expr$`<br>`SET PRICE $expr$ , $expr$ , $expr$`<br>`SET PRIORITY $expr$ TO $expr$`<br>`SET SCHEDULE`<br>`SET STOCK $expr$ , $expr$ , $expr$`<br>`SET USER $expr$`<br>`SET USER MEMORY $expr$ , $expr$` |
+| `SET` | `SET $expr$ , $expr$ , $expr$`<br>`SET ANSWER MODE $expr$`<br>`SET ATTENDANT STATUS $expr$ TO $expr$`<br>`SET BOT MEMORY $expr$ , $expr$`<br>`SET BOT PRIORITY $expr$ , $expr$`<br>`SET BOT REFLECTION $expr$`<br>`SET CONTEXT $expr$ AS $expr$`<br>`SET HEADER $expr$ , $expr$`<br>`SET MODEL ROUTING $expr$`<br>`SET PRICE $expr$ , $expr$ , $expr$`<br>`SET PRIORITY $expr$ TO $expr$`<br>`SET STOCK $expr$ , $expr$ , $expr$`<br>`SET USER $expr$`<br>`SET USER MEMORY $expr$ , $expr$` |
 | `SET_HEADER` | `SET_HEADER $expr$ , $expr$` |
 | `SOAP` | `SOAP $expr$ , $expr$ , $expr$` |
 | `SPEECH` | `SPEECH TO TEXT $expr$` |
@@ -176,12 +176,12 @@ and `$block$` are the only argument forms the registrations use.
 | `TRANSLATE` | `TRANSLATE $expr$ , $expr$` |
 | `UPDATE` | `UPDATE $expr$ , $expr$ , $expr$` |
 | `UPLOAD` | `UPLOAD $expr$ , $expr$` |
-| `USE` | `USE ACCOUNT $expr$`<br>`USE KB $expr$`<br>`USE MODEL $expr$`<br>`USE TOOL $expr$`<br>`USE WEBSITE`<br>`USE WEBSITE $expr$`<br>`USE WEBSITE $expr$ REFRESH $expr$` |
+| `USE` | `USE ACCOUNT $expr$`<br>`USE KB $expr$`<br>`USE MODEL $expr$`<br>`USE TOOL $expr$`<br>`USE WEBSITE $expr$`<br>`USE WEBSITE $expr$ REFRESH $expr$` |
 | `VALIDATE` | `VALIDATE $expr$ , $expr$`<br>`VALIDATE DOCUMENT $expr$ , $expr$` |
 | `VERIFY` | `VERIFY FACE $expr$ , $expr$` |
 | `WAIT` | `WAIT $expr$`<br>`WAIT FOR EVENT $string$ TIMEOUT $int$` |
 | `WEATHER` | `WEATHER $expr$` |
-| `WEBHOOK` | `WEBHOOK`<br>`WEBHOOK $expr$` |
+| `WEBHOOK` | `WEBHOOK $expr$` |
 | `WHILE` | `WHILE $expr$ $block$ WEND` |
 | `WRITE` | `WRITE $expr$ , $expr$` |
 
@@ -218,7 +218,7 @@ the ones that must be checked against `convert_multiword_keywords.rs`.
 | `LIST` | `LIST $expr$`<br>`LIST BOTS` |
 | `LLM` | `LLM $expr$`<br>`LLM $string$` |
 | `MERGE` | `MERGE $expr$`<br>`MERGE $expr$ , $expr$ , $expr$`<br>`MERGE PDF $expr$ , $expr$` |
-| `ON` | `ON $ident$ OF $string$`<br>`ON EMAIL $string$`<br>`ON EMAIL $string$ FROM $string$`<br>`ON EMAIL $string$ SUBJECT $string$`<br>`ON ERROR $block$`<br>`ON ERROR CALL $expr$`<br>`ON ERROR GOTO $ident$`<br>`ON ERROR RESUME NEXT`<br>`ON EVENT`<br>`ON UPDATE OF` |
+| `ON` | `ON $ident$ OF $string$`<br>`ON EMAIL $string$`<br>`ON EMAIL $string$ FROM $string$`<br>`ON EMAIL $string$ SUBJECT $string$`<br>`ON ERROR $block$`<br>`ON ERROR CALL $expr$`<br>`ON ERROR GOTO $ident$`<br>`ON ERROR RESUME NEXT` |
 | `PARALLEL` | `PARALLEL $block$ AND $block$ END PARALLEL`<br>`PARALLEL $expr$ WITH $expr$ AND $expr$` |
 | `PLAY` | `PLAY $expr$`<br>`PLAY $expr$ WITH OPTIONS $expr$` |
 | `POLISH` | `POLISH MESSAGE $expr$`<br>`POLISH MESSAGE $expr$ $expr$` |
@@ -234,15 +234,14 @@ the ones that must be checked against `convert_multiword_keywords.rs`.
 | `SEARCH` | `SEARCH $expr$ , $expr$`<br>`SEARCH PRODUCTS $expr$`<br>`SEARCH PRODUCTS $expr$ , $expr$` |
 | `SEND` | `SEND FILE TO $expr$ , $expr$`<br>`SEND FILE TO $expr$ , $expr$ , $expr$`<br>`SEND MAIL $expr$ , $expr$ , $expr$ , $expr$`<br>`SEND MAIL $expr$ , $expr$ , $expr$ USING $expr$`<br>`SEND TO $expr$ , $expr$` |
 | `SEND_SMS` | `SEND_SMS $expr$ , $expr$ , $expr$`<br>`SEND_SMS $expr$ , $expr$ , $expr$ , $expr$` |
-| `SET` | `SET $expr$ , $expr$ , $expr$`<br>`SET ANSWER MODE $expr$`<br>`SET ATTENDANT STATUS $expr$ TO $expr$`<br>`SET BOT MEMORY $expr$ , $expr$`<br>`SET BOT PRIORITY $expr$ , $expr$`<br>`SET BOT REFLECTION $expr$`<br>`SET CONTEXT $expr$ AS $expr$`<br>`SET HEADER $expr$ , $expr$`<br>`SET MODEL ROUTING $expr$`<br>`SET PRICE $expr$ , $expr$ , $expr$`<br>`SET PRIORITY $expr$ TO $expr$`<br>`SET SCHEDULE`<br>`SET STOCK $expr$ , $expr$ , $expr$`<br>`SET USER $expr$`<br>`SET USER MEMORY $expr$ , $expr$` |
+| `SET` | `SET $expr$ , $expr$ , $expr$`<br>`SET ANSWER MODE $expr$`<br>`SET ATTENDANT STATUS $expr$ TO $expr$`<br>`SET BOT MEMORY $expr$ , $expr$`<br>`SET BOT PRIORITY $expr$ , $expr$`<br>`SET BOT REFLECTION $expr$`<br>`SET CONTEXT $expr$ AS $expr$`<br>`SET HEADER $expr$ , $expr$`<br>`SET MODEL ROUTING $expr$`<br>`SET PRICE $expr$ , $expr$ , $expr$`<br>`SET PRIORITY $expr$ TO $expr$`<br>`SET STOCK $expr$ , $expr$ , $expr$`<br>`SET USER $expr$`<br>`SET USER MEMORY $expr$ , $expr$` |
 | `STEP` | `STEP $int$ : BOT $string$ $string$`<br>`STEP $int$ : BOT $string$ $string$ ON ERROR $string$`<br>`STEP $int$ : BOT $string$ $string$ PARALLEL` |
 | `TALK` | `TALK $expr$`<br>`TALK TO $expr$ , $expr$` |
 | `TRANSFER` | `TRANSFER STOCK $expr$ , $expr$ , $expr$ , $expr$`<br>`TRANSFER TO HUMAN REASON $expr$` |
 | `TRANSLATE` | `TRANSLATE $expr$ , $expr$`<br>`TRANSLATE $expr$ , $expr$` |
-| `USE` | `USE ACCOUNT $expr$`<br>`USE KB $expr$`<br>`USE MODEL $expr$`<br>`USE TOOL $expr$`<br>`USE WEBSITE`<br>`USE WEBSITE $expr$`<br>`USE WEBSITE $expr$ REFRESH $expr$` |
+| `USE` | `USE ACCOUNT $expr$`<br>`USE KB $expr$`<br>`USE MODEL $expr$`<br>`USE TOOL $expr$`<br>`USE WEBSITE $expr$`<br>`USE WEBSITE $expr$ REFRESH $expr$` |
 | `VALIDATE` | `VALIDATE $expr$ , $expr$`<br>`VALIDATE DOCUMENT $expr$ , $expr$` |
 | `WAIT` | `WAIT $expr$`<br>`WAIT FOR EVENT $string$ TIMEOUT $int$` |
-| `WEBHOOK` | `WEBHOOK`<br>`WEBHOOK $expr$` |
 
 ## Compiler directives
 

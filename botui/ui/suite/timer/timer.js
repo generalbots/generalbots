@@ -112,7 +112,6 @@
       m.classList.toggle("active", parseInt(m.dataset.min, 10) === currentModeMin);
     });
   }
-
   function formatDuration(seconds) {
     var value = Math.max(0, Math.floor(seconds));
     return String(Math.floor(value / 60)).padStart(2, "0") + ":" + String(value % 60).padStart(2, "0");

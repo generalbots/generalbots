@@ -387,8 +387,8 @@ calls do not match the request structs:
 |---|---|
 | ISO 27001 / SOC 2 control catalogues, seeded controls, clause text | No seed and no table of clauses; a framework starts empty. |
 | Per-domain or per-control scoring, maturity levels, `compliance_admin` role | Not implemented; access is any authenticated user, with the audit-log POST as the only role check. |
-| Check scheduling, frequencies, due dates, owners | No columns and no scheduler. |
-| Issue comments, attachments, SLA timers, resolution notes | No storage; `resolution_notes` is dropped. |
+| Check scheduling, frequencies, due dates, owners | Audits and reviews have planned dates and are flagged overdue, but nothing runs a scheduler. |
+| Issue comments, attachments, SLA timers | No storage; resolution notes are stored and enforced by the closure gate. |
 | Training enrollment, assignment, completion webhooks | None; only record creation and listing. |
 | Evidence upload storage, file download, retention | The multipart route stores nothing; `file_path` is a string the caller supplies. |
 | PDF report, CSV report of issues/audit, scheduled reports | The report is JSON; the only CSV is the checks export and the framework scorecard. |

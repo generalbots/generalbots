@@ -71,15 +71,15 @@
 
   function contextBlock(ref, question) {
     return [
-      t("entity-chat-context-prefix", "Context: {type} {label}", {
-        type: t("entity-chat-type-mail", "mail"),
+      t("mail-chat-context-prefix", "Context: {type} {label}", {
+        type: t("mail-chat-type-mail", "mail"),
         label: ref.subject,
       }),
       "- " + t("mail-chat-reference", "Message: {subject}", { subject: ref.subject }),
       "- " + t("mail-chat-sender", "From: {sender}", { sender: ref.sender || "—" }),
       "- " + t("mail-chat-messages", "Messages in the conversation: {count}", { count: ref.count }),
       "",
-      t("entity-chat-question-prefix", "Question: {question}", { question: question }),
+      t("mail-chat-question-prefix", "Question: {question}", { question: question }),
     ].join("\n");
   }
 
@@ -120,7 +120,7 @@
       '<div class="mail-chat-context-head">' +
       '<span class="gb-entity-chip-label">' + esc(t("mail-chat-reference", "Message: {subject}", { subject: ref.subject })) + "</span>" +
       '<button type="button" class="gb-entity-chip-remove" data-mail-chat-remove aria-label="' +
-      esc(t("entity-chat-remove-chip", "Remove context")) + '">&times;</button></div>' +
+      esc(t("mail-chat-remove-context", "Remove context")) + '">&times;</button></div>' +
       '<p class="mail-chat-context-facts">' + esc(t("mail-chat-from-line", "From {sender} · {count} messages in this conversation", {
         sender: ref.sender || "—",
         count: ref.count,
@@ -147,12 +147,12 @@
       status.textContent = t("mail-chat-checking", "Checking access…");
       verifyAccess(ref).then(function (allowed) {
         if (!allowed) {
-          status.textContent = t("entity-chat-access-denied", "You no longer have access to this item.");
+          status.textContent = t("mail-chat-access-denied", "You no longer have access to this item.");
           return;
         }
         var body = composeBody();
         if (!body) {
-          status.textContent = t("entity-chat-unavailable", "The chat is not available right now. Open Chat and try again.");
+          status.textContent = t("mail-chat-unavailable", "The chat is not available right now. Open Chat and try again.");
           return;
         }
         var block = contextBlock(ref, String(question.value || "").trim());
@@ -166,12 +166,12 @@
       status.textContent = t("mail-chat-checking", "Checking access…");
       verifyAccess(ref).then(function (allowed) {
         if (!allowed) {
-          status.textContent = t("entity-chat-access-denied", "You no longer have access to this item.");
+          status.textContent = t("mail-chat-access-denied", "You no longer have access to this item.");
           return;
         }
         var shared = window.GBEntityChat;
         if (!shared || typeof shared.open !== "function") {
-          status.textContent = t("entity-chat-unavailable", "The chat is not available right now. Open Chat and try again.");
+          status.textContent = t("mail-chat-unavailable", "The chat is not available right now. Open Chat and try again.");
           return;
         }
         shared.open({

@@ -62,6 +62,52 @@ async fn test_people_routes_match_and_allow_authenticated() {
 }
 
 #[tokio::test]
+async fn test_hr_writes_are_admin_only_and_reads_reach_authenticated_employees() {
+    let routes = build_default_route_permissions();
+    let manager = RbacManager::with_defaults();
+    manager.register_routes(routes).await;
+    let user = AuthenticatedUser::new(Uuid::new_v4(), "employee@example.com".to_string())
+        .with_role(Role::User);
+    let admin = AuthenticatedUser::new(Uuid::new_v4(), "hr@example.com".to_string())
+        .with_role(Role::Admin);
+
+    for method in ["POST", "PUT", "DELETE"] {
+        for path in [
+            "/api/hr/employees",
+            "/api/hr/employees/123",
+            "/api/hr/candidates/00000000-0000-0000-0000-000000000001",
+            "/api/hr/payroll/run",
+            "/api/hr/recruitment",
+        ] {
+            assert!(
+                !manager
+                    .check_route_access(path, method, &user)
+                    .await
+                    .is_allowed(),
+                "{method} {path} must be denied for a non-admin"
+            );
+            assert!(
+                manager
+                    .check_route_access(path, method, &admin)
+                    .await
+                    .is_allowed(),
+                "{method} {path} must be allowed for an HR administrator"
+            );
+        }
+    }
+
+    for path in ["/api/hr/employees", "/api/hr/candidates", "/api/hr/payroll"] {
+        assert!(
+            manager
+                .check_route_access(path, "GET", &user)
+                .await
+                .is_allowed(),
+            "GET {path} must stay readable for an authenticated employee"
+        );
+    }
+}
+
+#[tokio::test]
 async fn test_tenant_cloud_reads_allowed_and_admin_surfaces_stay_denied() {
     let routes = build_default_route_permissions();
     let manager = RbacManager::with_defaults();

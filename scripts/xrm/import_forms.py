@@ -110,13 +110,16 @@ def adapt_run(raw: dict) -> tuple[dict | None, list[str]]:
         # A submitted status with submitted=false is contradictory; keep the
         # run reviewable instead of claiming a send that never happened.
         status = "handoff"
+    field_map = pick(raw, "field_map", "fields")
+    if isinstance(field_map, list):
+        field_map = {"fields": field_map}
     return {
         "legacy_id": legacy_id,
         "url": url,
         "status": status,
         "vendor": text(pick(raw, "vendor", "form_vendor")) or "native",
         "page_fingerprint": text(pick(raw, "page_fingerprint", "fingerprint")),
-        "field_map": json_text(pick(raw, "field_map", "fields"), "{}"),
+        "field_map": json_text(field_map, "{}"),
         "missing_facts": json_text(string_list(pick(raw, "missing_facts", "blockers")), "[]"),
         "evidence": json_text(pick(raw, "evidence", "outcome"), "{}"),
         "browser_session_id": text(pick(raw, "browser_session_id", "session_id")),

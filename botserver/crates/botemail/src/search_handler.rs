@@ -110,9 +110,14 @@ pub async fn search_emails(
     axum::extract::Query(params): axum::extract::Query<std::collections::HashMap<String, String>>,
 ) -> Result<axum::response::Html<String>, SearchError> {
     let query = params.get("q").cloned().unwrap_or_else(String::new);
-    if query.trim().is_empty() {
+    // #3466 — the search chips (unread, attachment, date, folder) are useful
+    // on their own; only a search with no text and no chip asks for a term.
+    let has_chip = ["unread_only", "has_attachment", "date_from", "date_to", "folder", "account"]
+        .iter()
+        .any(|key| params.get(*key).is_some());
+    if query.trim().is_empty() && !has_chip {
         return Ok(axum::response::Html(
-            r#"<div class="empty-state"><p>Enter a search term to find emails</p></div>"#.into(),
+            r#"<div class="empty-state" role="status"><p data-i18n="mail-list-empty-search-title">No messages match this search</p><p data-i18n="mail-list-empty-search-desc">Clear a filter or try another sender, date or attachment.</p></div>"#.into(),
         ));
     }
 

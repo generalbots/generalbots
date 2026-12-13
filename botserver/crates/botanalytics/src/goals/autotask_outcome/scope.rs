@@ -105,7 +105,7 @@ pub(super) fn marker_exists(
     .map_err(|error| GoalsError::Database(error.to_string()))
 }
 
-/// Every marker note of a key result, independent of the UI history window.
+/// Every check-in note of a key result, independent of the UI history window.
 ///
 /// The review proves a checkpoint was applied from these notes, so it must not
 /// miss a marker just because twenty newer check-ins pushed it out of

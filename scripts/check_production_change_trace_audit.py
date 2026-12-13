@@ -150,10 +150,15 @@ def check_tool_rollback_path() -> str:
     record = line_of(body, r"change_trace::rollback_record\(&env, target, index\)")
     append = line_of(body, r"append_deployment\(pid, &note\)")
     require(
-        0 < gate < publish < revision < record < append,
+        0 < gate < revision < publish < record < append,
         assertion,
-        "rollback order must be gate -> publish(recorded revision) -> record -> append "
-        f"(got {gate}/{publish}/{revision}/{record}/{append})",
+        "rollback order must be gate -> recorded revision -> redeploy -> record -> append "
+        f"(got {gate}/{revision}/{publish}/{record}/{append})",
+    )
+    require(
+        line_of(body, r"PUBLISH_PRODUCTION_STAMP") > 0,
+        assertion,
+        "the tool rollback does not stamp production approval on the redeploy",
     )
     history = source(OPS_TOOLS)
     require(

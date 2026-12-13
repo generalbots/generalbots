@@ -1,4 +1,5 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
+<link rel="stylesheet" href="/suite/css/entity-chat.css" />
 <link rel="stylesheet" href="/suite/kyc/kyc.css?v=3">
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
@@ -11,6 +12,8 @@
     <header class="kyc-header">
         <h1 data-i18n="kyc-dashboard-title">KYC Dashboard</h1>
         <div class="kyc-header-actions">
+            <button type="button" class="gb-entity-chat-trigger" id="kyc-ask-chat"
+                    data-i18n="kyc-ask-chat" data-i18n-aria-label="kyc-ask-chat">Ask about this step</button>
             <button type="button" class="kyc-btn" data-kyc-action="refresh-all">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 11-6.22-8.56"/><path d="M21 3v6h-6"/></svg>
                 Refresh
@@ -33,8 +36,11 @@
 
     <div class="kyc-content">
         <div class="kyc-panel active" id="panel-verifications" role="tabpanel" aria-labelledby="kyc-tab-verifications">
-            <div class="kyc-grid" id="verifications-grid">
-                <div class="kyc-empty"><div class="kyc-empty-icon" aria-hidden="true" data-icon="search" data-icon-size="34"></div><h3 data-i18n="label-loading">Loading...</h3><p data-i18n="kyc-loading-verification-data">Fetching verification data</p></div>
+            <div class="kyc-review-layout">
+                <div class="kyc-grid" id="verifications-grid">
+                    <div class="kyc-empty"><div class="kyc-empty-icon" aria-hidden="true" data-icon="search" data-icon-size="34"></div><h3 data-i18n="label-loading">Loading...</h3><p data-i18n="kyc-loading-verification-data">Fetching verification data</p></div>
+                </div>
+                <aside class="kyc-review-detail" id="kyc-review-detail" aria-live="polite" hidden></aside>
             </div>
         </div>
 

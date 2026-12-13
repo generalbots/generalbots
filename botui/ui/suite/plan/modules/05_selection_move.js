@@ -117,7 +117,11 @@
     var affected = dependents(taskId);
     var blockedBy = blockers(taskId);
     state.selectedId = taskId;
-    state.preview = { id: taskId, patch: patch };
+    state.preview = {
+      id: taskId,
+      patch: patch,
+      before: { status: task.status, start: task.start, end: task.end },
+    };
     var bar = ensureBar();
     if (!bar) return;
     bar.querySelector(".plan-move-title").textContent = t("plan-move-preview", "Preview: {task}", { task: task.title });
@@ -161,7 +165,20 @@
       tags: task.tags || [],
       start: pending.patch.start || task.start,
       end: pending.patch.end || task.end,
-    }), "update");
+    }), "update", {
+      onError: function () {
+        // #3507 — a rejected move puts the previous placement back and keeps
+        // the preview bar open so the user can retry or cancel.
+        app.Store.updateTask(pending.id, pending.before);
+        preview(pending.id, pending.patch);
+        var current = document.getElementById(BAR_ID);
+        var region = current && current.querySelector(".plan-move-status");
+        if (region) region.textContent = t("plan-move-rejected",
+          "The server rejected the move. The previous placement was restored; retry or cancel.");
+      },
+    });
+    var modal = document.getElementById("plan-modal-container");
+    if (modal) modal.innerHTML = "";
     hideBar();
     select(pending.id);
   }

@@ -450,3 +450,16 @@ people-created = Contacto añadido.
 people-deleted = Contacto eliminado.
 people-activity = Actividad
 people-email-disabled = Las acciones de correo están desactivadas
+
+# #3511-#3514 contextual handoff and app review panes
+people-kind-employee = Empleado
+people-kind-candidate = Candidato
+people-kind-directory = Contacto del directorio
+people-message-contact = Escribir al contacto
+people-ask-profile = Preguntar sobre el perfil
+people-missing-email = No hay dirección de email en este perfil. Añade una o pregunta al asistente sobre el perfil autorizado.
+people-add-email = Añadir email
+people-ask-destination = Destino: Chat — ayuda sobre el perfil autorizado, no un mensaje a la persona.
+people-chat-profile-context = Authorized profile: {name} ({kind}). Use only fields visible on this profile; do not reveal private HR fields, addresses, phone numbers or notes.
+people-chat-profile-question = ¿Qué dice este perfil sobre el puesto y la organización de la persona?
+people-message-draft = Prepara un mensaje para {name} para mi revisión. No lo envíes.

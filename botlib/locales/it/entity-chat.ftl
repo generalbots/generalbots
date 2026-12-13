@@ -13,3 +13,19 @@ entity-chat-context-unavailable = Questa selezione non è più disponibile. Sele
 entity-chat-question-required = Scrivi una domanda prima di aprire la Chat.
 entity-chat-signin-required = Accedi di nuovo per continuare nella Chat.
 entity-chat-chat-unavailable = La Chat non è disponibile qui. La tua domanda è stata conservata.
+
+# #3511-#3514 contextual handoff and app review panes
+entity-chat-ask = Chiedi in Chat
+entity-chat-context = Contesto: {context}
+entity-chat-context-chip = {type}: {name}
+entity-chat-context-removed = Contesto rimosso — questo messaggio non farà riferimento al record.
+entity-chat-followup = Prepara un seguito per la mia revisione. Non inviarlo.
+entity-chat-handed-off = Aggiunto a Chat come bozza. Nulla viene inviato da qui.
+entity-chat-update = Aiutami ad aggiornare questo record. Chiedimi quali campi cambiare prima di salvare.
+entity-chat-checking = Verifica della selezione…
+entity-chat-access-lost = Non hai più accesso a questo record.
+
+# #3491-#3495 contextual panels.
+entity-chat-context-added = Un elemento allegato. Rivedilo prima di aprire Chat.
+entity-chat-optin-required = Scegli prima l’elemento per allegarlo.
+entity-chat-use-context = Usa questo elemento come contesto

@@ -270,11 +270,15 @@
   }
 
   async function openLightbox(tile, file) {
+    const path = (tile && tile.getAttribute("data-path")) || (file && file.path) || "";
+    const name = (file && file.name) || path;
+    if (window.GBPhotosLightbox) {
+      window.GBPhotosLightbox.open({ path: path, name: name });
+      return;
+    }
     const lightbox = document.getElementById("photosLightbox");
     const img = document.getElementById("photosLbImg");
     if (!lightbox || !img) return;
-    const path = (tile && tile.getAttribute("data-path")) || (file && file.path) || "";
-    const name = (file && file.name) || path;
     const existing = path ? objectUrls.get(path) : null;
     try {
       if (existing) {
@@ -289,6 +293,16 @@
     } catch (_) {
       renderError(new Error(t("photos-load-failed", "This image could not be loaded from Drive.")));
     }
+  }
+
+  async function blobUrlFor(path, name) {
+    const key = String(path || "");
+    if (!key) throw new Error("No image path");
+    if (objectUrls.has(key)) return objectUrls.get(key);
+    const blob = await fetchImageBlob(key, name || key);
+    const url = URL.createObjectURL(blob);
+    objectUrls.set(key, url);
+    return url;
   }
 
   function renderError(err) {
@@ -367,5 +381,5 @@
     bootPhotos();
   }
 
-  window.GBPhotos = { load: load };
+  window.GBPhotos = { load: load, blobUrlFor: blobUrlFor };
 })();

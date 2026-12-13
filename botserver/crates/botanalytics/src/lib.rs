@@ -16,6 +16,7 @@ pub mod ops_slo_windows;
 pub mod reports;
 pub mod routes;
 pub mod schema;
+pub mod series_payload;
 
 #[cfg(feature = "goals")]
 pub mod business_plan;

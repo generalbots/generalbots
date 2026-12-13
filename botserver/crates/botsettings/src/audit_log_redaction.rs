@@ -64,11 +64,15 @@ fn redact_urls(input: &str) -> String {
         out.push_str(&rest[..start]);
         let candidate = &rest[start..];
         let end = candidate
-            .find(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '<' | '>' | ')' | ']'))
+            .find(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '<' | '>' | ')'))
             .unwrap_or(candidate.len());
         let url = &candidate[..end];
-        out.push_str(&origin(url));
-        if url.chars().any(|c| c == '/' || c == '?' || c == '#') {
+        let origin = origin(url);
+        let tail = &url[origin.len()..];
+        out.push_str(&origin);
+        // Any path/query/fragment is replaced by one marker, including an
+        // already-redacted tail, so a second pass is a no-op.
+        if !tail.is_empty() {
             out.push_str(URL_TAIL);
         }
         rest = &candidate[end..];

@@ -133,7 +133,9 @@
         : '<p class="project-status-empty">' + esc(t("project-no-linked-tasks", "No tasks are linked by a dependency yet.")) + "</p>") +
       "</section>" +
       '<section class="project-status-blockers"><h3>' + esc(t("project-blockers", "Blockers")) + "</h3>" +
-      blockedHtml + "</section>" +
+      blockedHtml +
+      '<button type="button" class="btn-secondary project-blockers-chat" data-blockers-chat>' +
+      esc(t("project-blockers-chat", "Summarize the blockers for this milestone")) + "</button></section>" +
       "</div>" +
       '<p class="project-status-counts">' + esc(t("project-status-counts",
         "{open} open · {done} complete · {total} total",
@@ -143,6 +145,32 @@
       button.addEventListener("click", function () {
         if (typeof window.showTaskDetail === "function") window.showTaskDetail(button.getAttribute("data-project-task"));
       });
+    });
+    var chatButton = panel.querySelector("[data-blockers-chat]");
+    if (chatButton) chatButton.addEventListener("click", openBlockerChat);
+  }
+
+  function openBlockerChat() {
+    if (!window.GBEntityChat || typeof window.GBEntityChat.open !== "function") return;
+    if (!loaded()) return;
+    var current = project();
+    var milestone = nextMilestone(tasks());
+    window.GBEntityChat.open({
+      app: "project",
+      title: t("project-blockers-chat", "Summarize the blockers for this milestone"),
+      context: {
+        label: t("project-blockers-context", "Project {project} · milestone {milestone}", {
+          project: (current && (current.name || current.title)) || "—",
+          milestone: (milestone && (milestone.name || milestone.title)) || "—",
+        }),
+      },
+      question: t("project-blockers-question", "Summarize the blockers for this milestone. Use only this project and its tasks."),
+      placeholder: t("project-blockers-placeholder", "Ask about the blockers in this project"),
+      resolve: function () {
+        return loaded() && window.currentProjectId
+          ? { allowed: true }
+          : { allowed: false, message: t("project-blockers-stale", "The project changed, so the draft was not created.") };
+      },
     });
   }
 

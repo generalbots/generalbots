@@ -27,6 +27,7 @@
                     <button type="button" class="photos-retry" id="photosWallpaperCrop" aria-pressed="true" data-i18n="photos-wallpaper-crop">Crop</button>
                     <button type="button" class="photos-retry" id="photosWallpaperFit" aria-pressed="false" data-i18n="photos-wallpaper-fit">Fit</button>
                     <button type="button" class="photos-retry" id="photosWallpaperSet" data-i18n="photos-wallpaper-set">Set as background</button>
+                    <button type="button" class="photos-retry" id="photosWallpaperUndo" data-i18n="action-undo" hidden>Undo</button>
                     <button type="button" class="photos-retry" id="photosWallpaperReset" data-i18n="photos-wallpaper-reset">Reset background</button>
                 </div>
             </div>
@@ -42,7 +43,26 @@
         </section>
         <div class="photos-lightbox" id="photosLightbox" style="display:none">
             <button class="photos-lb-close" id="photosLbClose" type="button" data-i18n-aria-label="action-close" data-i18n-title="action-close"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
-            <img id="photosLbImg" alt="" />
+            <div class="photos-lb-desktop" id="photosLbDesktop" aria-label="Desktop preview" data-i18n-aria-label="photos-lb-preview">
+                <img id="photosLbImg" alt="" />
+            </div>
+            <div class="photos-lb-tools" role="toolbar" aria-label="Wallpaper fit" data-i18n-aria-label="photos-lb-tools">
+                <button type="button" class="photos-retry" id="photosLbFit" data-i18n="photos-wallpaper-fit">Fit</button>
+                <button type="button" class="photos-retry" id="photosLbFill" data-i18n="photos-wallpaper-fill">Fill</button>
+                <label class="photos-lb-position">
+                    <span data-i18n="photos-lb-position">Position</span>
+                    <select id="photosLbPosition">
+                        <option value="center" data-i18n="photos-lb-center">Center</option>
+                        <option value="top" data-i18n="photos-lb-top">Top</option>
+                        <option value="bottom" data-i18n="photos-lb-bottom">Bottom</option>
+                        <option value="left" data-i18n="photos-lb-left">Left</option>
+                        <option value="right" data-i18n="photos-lb-right">Right</option>
+                    </select>
+                </label>
+                <button type="button" class="photos-retry" id="photosLbApply" data-i18n="photos-wallpaper-set">Set as background</button>
+                <button type="button" class="photos-retry" id="photosLbUndo" data-i18n="action-undo" hidden>Undo</button>
+            </div>
+            <p class="photos-lb-status" id="photosLbStatus" role="status" aria-live="polite" aria-atomic="true"></p>
         </div>
     </div>
     <script src="/suite/photos/modules/01_wallpapers.js?v=1"></script>

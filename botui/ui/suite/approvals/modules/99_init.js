@@ -5,6 +5,7 @@
   function init() {
     A.applyI18n(document.querySelector('[data-gb-app="approvals"]') || document);
     A.events.bind();
+    if (A.chat && typeof A.chat.init === "function") A.chat.init();
     A.render.renderAll();
     A.events.refresh();
   }

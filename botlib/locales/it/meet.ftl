@@ -244,3 +244,33 @@ meet-minutes-title = Verbali
 meet-minutes-empty = Apri una riunione per vedere i suoi verbali.
 meet-minutes-unavailable = I verbali non sono disponibili per questa riunione.
 meet-close-minutes-panel = Chiudi il pannello dei verbali
+
+# input-surface labels shared with the input guard
+meet-input-destination = la riunione
+
+# #3500/#3501/#3503 interaction improvements
+meet-device-check = Controlla i tuoi dispositivi
+meet-device-start = Prova dispositivi
+meet-device-mic = Microfono
+meet-device-camera = Fotocamera
+meet-device-output = Altoparlante
+meet-device-retry = Riprova
+meet-device-limited = Partecipa con audio e video limitati
+meet-device-default-mic = Microfono predefinito di sistema
+meet-device-default-camera = Fotocamera predefinita di sistema
+meet-device-default-output = Altoparlante predefinito di sistema
+meet-device-unsupported = Questo browser non può usare microfono o fotocamera.
+meet-device-list-failed = Impossibile elencare i dispositivi. Consenti l’accesso e aggiorna.
+meet-device-checking = Controllo dei dispositivi…
+meet-device-ready = I dispositivi sono pronti. Puoi partecipare.
+meet-device-denied = L’autorizzazione a microfono o fotocamera è negata. Consenti l’accesso nel browser, poi riprova — oppure partecipa con audio e video limitati.
+meet-device-missing = Il dispositivo selezionato non è disponibile. Scegline un altro, riprova o partecipa con audio e video limitati.
+meet-device-failed = Impossibile avviare l’anteprima: {error}
+meet-device-switched = Dispositivo cambiato. La chiamata non è stata riavviata.
+meet-device-output-changed = Altoparlante cambiato.
+meet-device-limited-pending = È stata scelta la partecipazione con audio e video limitati.
+meet-device-limited-joined = Ha partecipato con audio e video limitati
+meet-help-title = Aiuto su questa riunione
+meet-help-context = Assistenza privata per questa riunione — non pubblicata ai partecipanti
+meet-help-question = Come regolo il pannello della stanza o i miei dispositivi?
+meet-help-denied = Questa riunione non è più aperta.

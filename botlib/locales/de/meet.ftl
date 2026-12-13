@@ -244,3 +244,33 @@ meet-minutes-title = Protokolle
 meet-minutes-empty = Öffne eine Besprechung, um ihre Protokolle zu sehen.
 meet-minutes-unavailable = Für diese Besprechung sind keine Protokolle verfügbar.
 meet-close-minutes-panel = Protokollfenster schließen
+
+# input-surface labels shared with the input guard
+meet-input-destination = das Meeting
+
+# #3500/#3501/#3503 interaction improvements
+meet-device-check = Geräte prüfen
+meet-device-start = Geräte testen
+meet-device-mic = Mikrofon
+meet-device-camera = Kamera
+meet-device-output = Lautsprecher
+meet-device-retry = Erneut versuchen
+meet-device-limited = Mit eingeschränktem Audio und Video teilnehmen
+meet-device-default-mic = Systemstandard-Mikrofon
+meet-device-default-camera = Systemstandard-Kamera
+meet-device-default-output = Systemstandard-Lautsprecher
+meet-device-unsupported = Dieser Browser kann Mikrofon und Kamera nicht nutzen.
+meet-device-list-failed = Geräte konnten nicht aufgelistet werden. Zugriff erlauben und neu laden.
+meet-device-checking = Geräte werden geprüft…
+meet-device-ready = Die Geräte sind bereit. Sie können teilnehmen.
+meet-device-denied = Die Mikrofon- oder Kameraberechtigung wurde verweigert. Erlauben Sie den Zugriff im Browser und versuchen Sie es erneut — oder nehmen Sie mit eingeschränktem Audio und Video teil.
+meet-device-missing = Das gewählte Gerät ist nicht verfügbar. Wählen Sie ein anderes, versuchen Sie es erneut oder nehmen Sie mit eingeschränktem Audio und Video teil.
+meet-device-failed = Die Vorschau konnte nicht gestartet werden: {error}
+meet-device-switched = Gerät gewechselt. Der Anruf wurde nicht neu gestartet.
+meet-device-output-changed = Lautsprecher gewechselt.
+meet-device-limited-pending = Teilnahme mit eingeschränktem Audio und Video wurde gewählt.
+meet-device-limited-joined = Mit eingeschränktem Audio und Video teilgenommen
+meet-help-title = Hilfe zu diesem Meeting
+meet-help-context = Private Hilfe zu diesem Meeting — nicht an Teilnehmer veröffentlicht
+meet-help-question = Wie passe ich das Raumfenster oder meine Geräte an?
+meet-help-denied = Dieses Meeting ist nicht mehr geöffnet.

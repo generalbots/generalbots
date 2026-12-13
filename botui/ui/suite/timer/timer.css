@@ -61,3 +61,36 @@
 }
 .gb-timer .timer-optin input { accent-color: var(--id-accent); }
 .gb-timer .timer-sessions { font-size: var(--text-2xs); color: var(--id-muted); min-height: 1em; }
+
+/* #3547 — active phase, expected finish, next interval and inline mode prompt. */
+.timer-phase,
+.timer-ends,
+.timer-next {
+  font-size: var(--id-text-sm);
+  color: var(--id-muted);
+  text-align: center;
+}
+
+.timer-mode-prompt {
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-card);
+  background: var(--id-surface-solid);
+  padding: var(--id-space-3);
+  max-width: 34ch;
+}
+
+.timer-mode-prompt p {
+  margin: 0 0 var(--id-space-2);
+  font-size: var(--id-text-sm);
+  color: var(--id-ink);
+}
+
+.timer-mode-prompt-actions {
+  display: flex;
+  gap: var(--id-space-2);
+  justify-content: center;
+}
+
+.timer-plan {
+  margin-top: var(--id-space-1);
+}

@@ -162,9 +162,9 @@
     el.setAttribute("data-state", "error");
   }
 
-  function syncTaskToBackend(task, mode) {
+  function syncTaskToBackend(task, mode, options) {
     if (!isServerPlanId(Store.data.id)) {
-      ensureServerPlan().then(function (id) { if (id) syncTaskToBackend(task, mode); });
+      ensureServerPlan().then(function (id) { if (id) syncTaskToBackend(task, mode, options); });
       return;
     }
     const payload = {
@@ -183,16 +183,22 @@
       headers: authHeaders(),
       body: JSON.stringify(payload)
     }).then(function (resp) {
-      if (!resp.ok) { markSyncFailed(resp.status); return; }
+      if (!resp.ok) {
+        markSyncFailed(resp.status);
+        if (options && typeof options.onError === "function") options.onError(resp.status);
+        return;
+      }
       const el = document.getElementById("saveStatus");
       if (el) {
         el.setAttribute("data-i18n", "plan-status-all-saved");
         el.textContent = window.gbT ? window.gbT("plan-status-all-saved", "All saved") : "All saved";
         el.removeAttribute("data-state");
       }
+      if (options && typeof options.onSuccess === "function") options.onSuccess();
     }).catch(function (e) {
       console.error("plan task sync failed", e);
       markSyncFailed(0);
+      if (options && typeof options.onError === "function") options.onError(0);
     });
   }
 

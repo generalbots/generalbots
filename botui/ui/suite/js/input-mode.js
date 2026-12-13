@@ -361,17 +361,17 @@
     return true;
   }
 
-  function confirm(message) {
+  function confirmDialog(message) {
     if (window.GBModal && typeof window.GBModal.confirm === "function") {
       return new Promise(function (resolve) {
         try {
           window.GBModal.confirm(message, function () { resolve(true); }, function () { resolve(false); });
         } catch (error) {
-          resolve(typeof window.confirm === "function" ? window.confirm(message) : false);
+          resolve(false);
         }
       });
     }
-    return Promise.resolve(typeof window.confirm === "function" ? window.confirm(message) : false);
+    return Promise.resolve(false);
   }
 
   function onKey(event) {
@@ -418,7 +418,7 @@
     isKeyboardReleased: isKeyboardReleased,
     releaseKeyboard: releaseKeyboard,
     setFullscreen: setFullscreen,
-    confirm: confirm,
+    confirm: confirmDialog,
     top: top,
     stack: function () { return stack.slice(); }
   };

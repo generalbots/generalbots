@@ -43,10 +43,13 @@ pub fn list_html(records: &[TrackingStatusResponse]) -> String {
     );
     for record in records {
         let (label_key, label) = match record.estimated_opens {
-            Some(0) | None if record.read_count == 0 => ("mail-tracking-none", "No activity"),
-            Some(1) => ("mail-tracking-one", "Possible open"),
-            Some(count) => ("mail-tracking-many", "{count} possible opens"),
-            None => ("mail-tracking-unknown", "Activity — unknown"),
+            None if record.read_count == 0 => ("mail-tracking-none", "No activity".to_string()),
+            Some(1) => ("mail-tracking-one", "Possible open".to_string()),
+            Some(count) => (
+                "mail-tracking-many",
+                format!("{count} possible opens"),
+            ),
+            None | Some(_) => ("mail-tracking-unknown", "Activity — unknown".to_string()),
         };
         let params = format!(
             r#" data-i18n-params='{{"count":{}}}'"#,
@@ -66,7 +69,7 @@ pub fn list_html(records: &[TrackingStatusResponse]) -> String {
         if let Err(error) = std::fmt::Write::write_fmt(
             &mut html,
             format_args!(
-                r##"<button type="button" class="mail-tracking-row" role="listitem" data-token="{token}" hx-get="/api/ui/email/tracking/{token}" hx-target="#mail-content" hx-swap="innerHTML"><span class="mail-tracking-subject">{subject}</span><span class="mail-tracking-estimate" data-i18n="{label_key}"{params}>{label}</span>{confidence}{revoked}<span class="mail-tracking-last" data-i18n="mail-tracking-last">Last activity: {last}</span></button>"##,
+                r##"<button type="button" class="mail-tracking-row" role="listitem" data-token="{token}" hx-get="/api/ui/email/tracking/{token}" hx-target="#mail-content" hx-swap="innerHTML"><span class="mail-tracking-subject">{subject}</span><span class="mail-tracking-estimate" data-i18n="{label_key}"{params}>{label}</span>{confidence}{revoked}<span class="mail-tracking-last" data-i18n="mail-tracking-last" data-i18n-params='{{"date":"{last}"}}'>Last activity: {last}</span></button>"##,
                 token = escape(&record.tracking_id),
                 subject = subject,
                 label_key = label_key,

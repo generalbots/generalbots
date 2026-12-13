@@ -216,7 +216,8 @@ assert.strictEqual(
 const first = GB.set({ app: "calendar", id: "42", type: "event", title: "Week planning" });
 assert.strictEqual(first.title, "Week planning");
 assert.strictEqual(JSON.stringify(GB.snapshot()), JSON.stringify(first), "snapshot exposes the wire contract");
-assert(storage["gb-selection:active"], "the active selection survives a Chat window open");
+assert.strictEqual(GB.get().id, "42", "the active selection is readable by a Chat window in the same document");
+assert.strictEqual(JSON.stringify(storage), "{}", "no name, id or title is written to storage");
 assert(shellDoc.body.children.some((child) => child.id === "gb-selection-pill"), "the pill is the shell affordance");
 
 let opened = 0;

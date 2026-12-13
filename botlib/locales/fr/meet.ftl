@@ -244,3 +244,33 @@ meet-minutes-title = Comptes rendus
 meet-minutes-empty = Ouvrez une réunion pour voir ses comptes rendus.
 meet-minutes-unavailable = Les comptes rendus ne sont pas disponibles pour cette réunion.
 meet-close-minutes-panel = Fermer le panneau des comptes rendus
+
+# input-surface labels shared with the input guard
+meet-input-destination = la réunion
+
+# #3500/#3501/#3503 interaction improvements
+meet-device-check = Vérifiez vos appareils
+meet-device-start = Tester les appareils
+meet-device-mic = Microphone
+meet-device-camera = Caméra
+meet-device-output = Haut-parleur
+meet-device-retry = Réessayer
+meet-device-limited = Rejoindre avec audio et vidéo limités
+meet-device-default-mic = Microphone par défaut du système
+meet-device-default-camera = Caméra par défaut du système
+meet-device-default-output = Haut-parleur par défaut du système
+meet-device-unsupported = Ce navigateur ne peut pas utiliser de microphone ni de caméra.
+meet-device-list-failed = Impossible de lister les appareils. Autorisez l’accès et actualisez.
+meet-device-checking = Vérification des appareils…
+meet-device-ready = Les appareils sont prêts. Vous pouvez rejoindre.
+meet-device-denied = L’autorisation du microphone ou de la caméra est refusée. Autorisez l’accès dans le navigateur, puis réessayez — ou rejoignez avec audio et vidéo limités.
+meet-device-missing = L’appareil sélectionné est indisponible. Choisissez-en un autre, réessayez ou rejoignez avec audio et vidéo limités.
+meet-device-failed = Impossible de démarrer l’aperçu : {error}
+meet-device-switched = Appareil changé. L’appel n’a pas été redémarré.
+meet-device-output-changed = Haut-parleur changé.
+meet-device-limited-pending = Rejoindre avec audio et vidéo limités a été sélectionné.
+meet-device-limited-joined = A rejoint avec audio et vidéo limités
+meet-help-title = Aide pour cette réunion
+meet-help-context = Aide privée pour cette réunion — non publiée aux participants
+meet-help-question = Comment ajuster le panneau de la salle ou mes appareils ?
+meet-help-denied = Cette réunion n’est plus ouverte.

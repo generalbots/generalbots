@@ -127,9 +127,8 @@
         var header = '';
         if (scope) {
             header = '<div class="recipient-suggestions-scope" role="presentation">' +
-                '<span data-i18n="mail-recipient-scope">' +
                 escapeText(mailT("mail-recipient-scope", "Suggestions for {account}", { account: scope })) +
-                "</span></div>";
+                "</div>";
         }
         panel.innerHTML = header + data.map(function (item, index) {
             return '<div class="recipient-suggestion" role="option" aria-selected="false" ' +

@@ -13,3 +13,19 @@ entity-chat-context-unavailable = This selection is no longer available. Choose 
 entity-chat-question-required = Type a question before opening Chat.
 entity-chat-signin-required = Sign in again to continue in Chat.
 entity-chat-chat-unavailable = Chat is not available here. Your question was kept.
+
+# #3511-#3514 contextual handoff and app review panes
+entity-chat-ask = Ask in Chat
+entity-chat-context = Context: {context}
+entity-chat-context-chip = {type}: {name}
+entity-chat-context-removed = Context removed — this message will not reference the record.
+entity-chat-followup = Draft a follow-up for my review. Do not send it.
+entity-chat-handed-off = Added to Chat as a draft. Nothing is sent from here.
+entity-chat-update = Help me update this record. Ask me which fields to change before saving.
+entity-chat-checking = Checking this selection…
+entity-chat-access-lost = You no longer have access to this record.
+
+# #3491-#3495 contextual panels.
+entity-chat-context-added = One item attached. Review it before opening Chat.
+entity-chat-optin-required = Choose the item first to attach it.
+entity-chat-use-context = Use this item as context

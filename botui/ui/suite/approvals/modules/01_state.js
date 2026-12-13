@@ -73,7 +73,30 @@ window.GBApprovals = (function () {
     "approvals-label-signed-hash": "Signed hash",
     "approvals-label-records": "Records entry",
     "approvals-label-step": "Current step",
-    "approvals-label-due": "Due"
+    "approvals-label-due": "Due",
+    "approvals-due-overdue": "Overdue",
+    "approvals-due-today": "Due today",
+    "approvals-due-week": "Due this week",
+    "approvals-due-later": "Due later",
+    "approvals-due-none": "No due date",
+    "approvals-revision-loading": "Comparing the document revision…",
+    "approvals-revision-no-document": "This request has no document reference to compare.",
+    "approvals-revision-no-selection": "Select an approval to compare its document revision.",
+    "approvals-revision-denied": "Not authorized to read this document revision.",
+    "approvals-revision-unavailable": "The document revision could not be read. Approval stays available, but compare it first.",
+    "approvals-revision-match": "Revision matches",
+    "approvals-revision-mismatch": "Revision changed",
+    "approvals-revision-current": "Current",
+    "approvals-revision-blocked": "The document changed after this route was created. Approve, request changes and sign stay blocked; request a fresh comparison.",
+    "approvals-revision-first": "First comparison for this session. The next external change is shown here.",
+    "approvals-revision-diff": "Changes since your last comparison",
+    "approvals-revision-refresh": "Refresh comparison",
+    "approvals-revision-reviewed": "I have reviewed this revision",
+    "approvals-revision-marked": "Comparison baseline updated to the revision you just reviewed.",
+    "approvals-revision-fetched": "Compared {time}",
+    "approvals-stale-blocked": "The document revision changed. Compare the fresh revision before approving, signing or publishing.",
+    "approvals-chat-question": "Summarize changes and outstanding conditions.",
+    "approvals-chat-context": "Approval {title} ({id}), document {doc}, revision {revision}, status {status}. Authority to sign or decide stays in the app."
   };
 
   function t(key, fallback) {

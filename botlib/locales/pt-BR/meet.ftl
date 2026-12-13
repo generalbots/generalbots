@@ -244,3 +244,33 @@ meet-minutes-title = Atas
 meet-minutes-empty = Abra uma reunião para ver as atas.
 meet-minutes-unavailable = As atas não estão disponíveis para esta reunião.
 meet-close-minutes-panel = Fechar o painel de atas
+
+# input-surface labels shared with the input guard
+meet-input-destination = a reunião
+
+# #3500/#3501/#3503 interaction improvements
+meet-device-check = Verifique seus dispositivos
+meet-device-start = Testar dispositivos
+meet-device-mic = Microfone
+meet-device-camera = Câmera
+meet-device-output = Alto-falante
+meet-device-retry = Tentar novamente
+meet-device-limited = Entrar com áudio e vídeo limitados
+meet-device-default-mic = Microfone padrão do sistema
+meet-device-default-camera = Câmera padrão do sistema
+meet-device-default-output = Alto-falante padrão do sistema
+meet-device-unsupported = Este navegador não pode usar microfone ou câmera.
+meet-device-list-failed = Não foi possível listar os dispositivos. Permita o acesso e atualize.
+meet-device-checking = Verificando dispositivos…
+meet-device-ready = Os dispositivos estão prontos. Você pode entrar.
+meet-device-denied = A permissão de microfone ou câmera foi negada. Permita o acesso no navegador e tente novamente — ou entre com áudio e vídeo limitados.
+meet-device-missing = O dispositivo selecionado não está disponível. Escolha outro, tente novamente ou entre com áudio e vídeo limitados.
+meet-device-failed = Não foi possível iniciar a prévia: {error}
+meet-device-switched = Dispositivo alterado. A chamada não foi reiniciada.
+meet-device-output-changed = Alto-falante alterado.
+meet-device-limited-pending = Entrar com áudio e vídeo limitados foi selecionado.
+meet-device-limited-joined = Entrou com áudio e vídeo limitados
+meet-help-title = Ajuda com esta reunião
+meet-help-context = Ajuda privada para esta reunião — não publicada aos participantes
+meet-help-question = Como ajusto o painel da sala ou meus dispositivos?
+meet-help-denied = Esta reunião não está mais aberta.

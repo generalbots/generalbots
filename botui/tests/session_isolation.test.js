@@ -164,6 +164,34 @@ function seeded() {
   check(iso.identityOf({ id: "u1", org_id: "o1" }) === "o1|u1", "identity includes scope");
 }
 
+// The auth service honors the persistence choice and clears both stores.
+{
+  const auth = fs.readFileSync(
+    path.join(__dirname, "..", "ui", "suite", "js", "auth-service", "02_users.js"),
+    "utf8",
+  );
+  check(
+    auth.indexOf("const storage = remember ? localStorage : sessionStorage;") !== -1,
+    "storeTokens keeps the persistence choice",
+  );
+  check(
+    /storage\.setItem\(\s*AUTH_STORAGE_KEYS\.ACCESS_TOKEN/.test(auth),
+    "access token goes to the chosen store",
+  );
+  check(
+    /localStorage\.setItem\(\s*AUTH_STORAGE_KEYS\.ACCESS_TOKEN/.test(auth) === false,
+    "access token is never forced into localStorage",
+  );
+  check(
+    auth.indexOf("GBSessionIsolation.clearAll") !== -1,
+    "logout clears identity-scoped local state",
+  );
+  check(
+    auth.indexOf("GBSessionIsolation.applyIdentity") !== -1,
+    "identity refresh applies isolation",
+  );
+}
+
 console.log(
   "session_isolation: " + (failed === 0 ? "ALL PASS" : failed + " FAILED"),
 );

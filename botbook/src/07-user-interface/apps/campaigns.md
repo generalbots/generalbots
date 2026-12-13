@@ -43,13 +43,18 @@ record with a name, channel, subject, body and optional AI prompt.
 
 | Action | Description |
 |--------|-------------|
-| Design | Visual drag-and-drop editor |
-| Preview | Desktop and mobile preview |
-| Variables | Dynamic content placeholders |
+| Browse | Templates tab, filtered by channel (All, Email, WhatsApp, Social, Bot, Notification) |
+| Search | Filter by template name or body text |
+| Variables | Insert `{{contact.name}}`, `{{contact.email}}`, `{{company}}`, … into the body |
+| Duplicate | Copy a template and edit the copy |
+| Import / Export | Export the catalog as JSON; import posts each record back |
+| Use in campaign | Prefills the campaign editor with the template channel, subject and body |
 | Impact preview | Before a content change is saved, lists the scheduled campaigns that still send with the template and requires explicit confirmation |
-| Import | Upload HTML template |
-| Gallery | Browse template library |
-| Save | Save as reusable template |
+
+The tab is addressable directly as `/campaigns?tab=templates`. A saved
+`/templates?template=<id>` link (optionally `mode=preview`) redirects to the same
+tab with the template open, and the `app://templates?template_id=<id>` deep link
+resolves there through the retired-app alias.
 
 ### Lists
 
@@ -165,20 +170,23 @@ record with a name, channel, subject, body and optional AI prompt.
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/api/crm/campaigns` | GET | List all campaigns |
-| `/api/crm/campaigns` | POST | Create new campaign |
-| `/api/crm/campaigns/:id` | GET | Get campaign details |
-| `/api/crm/campaigns/:id` | PATCH | Update campaign |
-| `/api/crm/campaigns/:id` | DELETE | Delete campaign |
-| `/api/crm/campaigns/:id/send` | POST | Send/Schedule campaign |
-| `/api/crm/campaigns/:id/pause` | POST | Pause campaign |
-| `/api/crm/campaigns/:id/resume` | POST | Resume campaign |
-| `/api/crm/campaigns/:id/stats` | GET | Get campaign analytics |
-| `/api/crm/campaigns/:id/contacts` | GET | Get campaign contacts |
-| `/api/crm/campaigns/templates` | GET | List templates |
-| `/api/crm/campaigns/templates` | POST | Create template |
-| `/api/crm/lists` | GET | List contact lists |
-| `/api/crm/lists` | POST | Create contact list |
+| `/api/xrm/campaigns` | GET | List all campaigns |
+| `/api/xrm/campaigns` | POST | Create new campaign |
+| `/api/xrm/campaigns/:id` | GET | Get campaign details |
+| `/api/xrm/campaigns/:id` | PUT | Update campaign |
+| `/api/xrm/campaigns/:id` | DELETE | Delete campaign |
+| `/api/xrm/campaigns/:id/send` | POST | Send/Schedule campaign |
+| `/api/xrm/campaigns/:id/publish` | POST | Publish to the selected channels |
+| `/api/xrm/campaigns/:id/control/:action` | POST | Pause, resume or stop the campaign |
+| `/api/xrm/campaigns/:id/recipients` | GET | Get campaign recipients |
+| `/api/xrm/metrics/campaign/:id` | GET | Get campaign analytics |
+| `/api/xrm/templates` | GET | List message templates (Templates tab) |
+| `/api/xrm/templates` | POST | Create a message template |
+| `/api/xrm/templates/:id` | PUT | Update a message template |
+| `/api/xrm/templates/:id` | DELETE | Delete a message template |
+| `/api/xrm/templates/:id/impact` | GET | Scheduled messages still using the template |
+| `/api/xrm/lists` | GET | List contact lists |
+| `/api/xrm/lists` | POST | Create contact list |
 
 ### Create Campaign Request
 

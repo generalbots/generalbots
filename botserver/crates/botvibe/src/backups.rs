@@ -290,13 +290,25 @@ impl Backups {
     }
 
     /// #3589 — dispose of every backup record and its exported copy for a
-    /// project that is being deleted: tarballs in `{backup_root}/{project}`,
-    /// the `vm_backups` rows, then the now-empty directory. Retrying the purge
-    /// is safe (missing files/directories are treated as already disposed).
+    /// project that is being deleted: Incus snapshots, tarballs in
+    /// `{backup_root}/{project}`, the `vm_backups` rows, then the now-empty
+    /// directory. Retrying the purge is safe (missing files/directories are
+    /// treated as already disposed).
     pub fn purge_project(&self, project_id: Uuid) -> Result<usize, String> {
         let records = self.list(project_id)?;
         let root = Path::new(&backup_root()).join(project_id.to_string());
+        let lifecycle = VmLifecycle::new(self.pool.clone());
         for record in &records {
+            match lifecycle.linux_snapshot_delete(&record.container_name, &record.tag) {
+                Ok(()) => {}
+                Err(e) if e.contains("vm-skip:") => {}
+                Err(e) => {
+                    return Err(format!(
+                        "remove incus snapshot {}/{}: {e}",
+                        record.container_name, record.tag
+                    ))
+                }
+            }
             let tarball = root.join(format!(
                 "{}-{}.tar.gz",
                 sanitize_for_path(&record.tag),

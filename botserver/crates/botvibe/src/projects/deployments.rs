@@ -4,8 +4,9 @@
 //! JSONB document. #3588 records the request → deploy → rollback provenance
 //! here; #3589 bounds the derived history so it cannot grow forever.
 
+use uuid::Uuid;
+
 use super::registry::ProjectRegistry;
-use super::*;
 
 impl ProjectRegistry {
     /// Append a deployment record to the project payload (deploy history;

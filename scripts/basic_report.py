@@ -24,7 +24,7 @@ def report(inv: dict) -> None:
     print(f"names advertised by get_all_keywords(): {len(inv['advertised'])}")
     print(f"advertised but NOT registered: {len(inv['documented_only'])}")
     for name in inv["documented_only"]:
-        print(f"  {name} (used by {inv['template_usage'].get(name, 0)} .bas templates)")
+        print(f"  {name} (statement in {inv['template_usage'].get(name, 0)} .bas files)")
     print(f"removed from the catalog as unavailable: {len(inv['unavailable'])}")
     for entry in inv["unavailable"]:
         print(f"  {entry['name']} -> {entry['alternative'] or 'no BASIC alternative'}")

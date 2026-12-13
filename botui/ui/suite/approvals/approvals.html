@@ -1,5 +1,6 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/approvals/approvals.css" />
+<link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" />
 <div class="gb-app gb-approvals" data-gb-app="approvals">
   <header class="gb-appr-header">
     <div>
@@ -48,9 +49,12 @@
     <section class="gb-appr-panel gb-appr-detail" aria-labelledby="apprDetailHeading">
       <h2 id="apprDetailHeading" data-i18n="approvals-section-detail"></h2>
       <div id="apprDetail"></div>
+      <h3 data-i18n="approvals-revision-title">Document revision</h3>
+      <div id="apprRevision" class="gb-appr-revision" role="status" aria-live="polite"></div>
       <h3 data-i18n="approvals-section-trail"></h3>
       <div id="apprTrail"></div>
       <div id="apprActions"></div>
+      <div id="apprChatContext"></div>
       <form id="apprDelegateForm" class="gb-appr-delegate" autocomplete="off">
         <label for="apprDelegateTo" data-i18n="approvals-field-owner"></label>
         <input id="apprDelegateTo" type="text" required />
@@ -62,8 +66,11 @@
     </section>
   </div>
 </div>
+<script src="/suite/js/entity-chat.js?v=1"></script>
 <script src="/suite/approvals/modules/01_state.js"></script>
 <script src="/suite/approvals/modules/02_api.js"></script>
 <script src="/suite/approvals/modules/03_render.js"></script>
 <script src="/suite/approvals/modules/04_events.js"></script>
+<script src="/suite/approvals/modules/05_revision.js"></script>
+<script src="/suite/approvals/modules/06_chat.js"></script>
 <script src="/suite/approvals/modules/99_init.js"></script>

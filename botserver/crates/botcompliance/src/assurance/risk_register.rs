@@ -89,20 +89,20 @@ impl RiskLifecycle {
 pub struct RiskRecord {
     pub id: String,
     pub title: String,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     pub category: String,
     pub likelihood_score: u8,
     pub impact_score: u8,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub risk_score: Option<u8>,
     #[serde(alias = "treatment_strategy")]
     pub treatment: TreatmentStrategy,
     #[serde(alias = "status")]
     pub lifecycle: RiskLifecycle,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub owner: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub due_date: Option<NaiveDate>,
     #[serde(default)]
     pub current_controls: Vec<String>,

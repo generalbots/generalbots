@@ -1,4 +1,5 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
+<link rel="stylesheet" href="/suite/css/entity-chat.css" />
 <link rel="stylesheet" href="/suite/handoff/handoff.css?v=3">
 <div class="handoff-container gb-app" data-gb-app="handoff">
     <header class="handoff-header">
@@ -15,6 +16,8 @@
             </nav>
         </div>
         <div class="handoff-header-right">
+            <button class="btn-secondary gb-entity-chat-trigger" type="button" id="handoff-ask-chat"
+                    data-i18n="handoff-ask-chat" data-i18n-aria-label="handoff-ask-chat">Prepare handoff summary</button>
             <div class="handoff-search">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
                 <input type="text" id="handoffSearch" data-i18n-placeholder="handoff-placeholder-search-conversations">
@@ -194,6 +197,17 @@
             <label><span data-i18n="handoff-internal-note">Internal note</span>
                 <textarea id="transferNote" rows="3" data-i18n-placeholder="handoff-placeholder-transfer-note"></textarea>
             </label>
+            <section class="handoff-transfer-preview" id="transferPreview" aria-live="polite">
+                <h3 data-i18n="handoff-transfer-preview">Transfer preview</h3>
+                <dl>
+                    <div><dt data-i18n="handoff-preview-recipient">Recipient</dt><dd id="transfer-preview-recipient">—</dd></div>
+                    <div><dt data-i18n="handoff-preview-channel">Channel</dt><dd id="transfer-preview-channel">—</dd></div>
+                    <div><dt data-i18n="handoff-preview-reason">Reason</dt><dd id="transfer-preview-reason">—</dd></div>
+                    <div><dt data-i18n="label-status">Status</dt><dd id="transfer-preview-state" data-state="proposed">
+                        <span data-i18n="handoff-state-proposed">Proposed</span></dd></div>
+                </dl>
+                <p id="transfer-preview-status" role="status" aria-live="polite"></p>
+            </section>
         </div>
         <footer class="handoff-modal-footer">
             <button class="btn-secondary" onclick="HandoffApp.closeTransferModal()" data-i18n="action-cancel">Cancel</button>
@@ -209,6 +223,12 @@
             <button data-handoff-close-conversation aria-label="Close" data-i18n-aria-label="action-close">&times;</button>
         </header>
         <div class="handoff-modal-body">
+            <section class="handoff-conversation-context" id="handoff-conversation-context" aria-live="polite">
+                <span><span data-i18n="handoff-age">Queue age</span>: <strong id="handoff-context-age">—</strong></span>
+                <span><span data-i18n="handoff-owner">Current owner</span>: <strong id="handoff-context-owner">—</strong></span>
+                <span><span data-i18n="handoff-availability">Availability</span>: <strong id="handoff-context-availability">—</strong></span>
+                <span id="handoff-context-control" class="handoff-context-control" role="status"></span>
+            </section>
             <div id="conversation-thread" class="handoff-thread" role="log" aria-live="polite" aria-relevant="additions"></div>
             <div id="conversation-status" role="status" aria-live="polite" class="handoff-status"></div>
             <form id="conversation-reply-form" class="handoff-reply">
@@ -251,9 +271,12 @@
 
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
+<div id="handoff-chat-host" class="handoff-chat-host" aria-live="polite"></div>
+<script src="/suite/js/entity-chat.js"></script>
 <script src="/suite/js/data-table.js?v=1"></script>
 <script src="/suite/handoff/modules/01_core.js?v=2"></script>
 <script src="/suite/handoff/modules/02_queue_agents.js?v=3"></script>
 <script src="/suite/handoff/modules/03_sla_transcripts.js?v=3"></script>
 <script src="/suite/handoff/modules/04_analytics_channels.js?v=3"></script>
 <script src="/suite/handoff/modules/05_helpers_boot.js?v=2"></script>
+<script src="/suite/handoff/modules/06_ownership_transfer.js?v=1"></script>

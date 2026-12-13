@@ -98,6 +98,24 @@ pub(super) async fn send_to_specific_channel(
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     send_message_to_recipient(state, user, target, message).await
 }
+/// Read the recipients of `BROADCAST message TO recipients`.
+///
+/// The registered form takes a list. A single string is not a broadcast and
+/// must not be sent to anyone: fail closed with an explicit error instead of
+/// returning an empty success that looks like delivery.
+pub(super) fn broadcast_recipients(recipients: Dynamic) -> Result<Vec<String>, String> {
+    if !recipients.is_array() {
+        return Err(
+            "BROADCAST requires a list of recipients; no message was delivered".to_string(),
+        );
+    }
+    match recipients.into_array() {
+        Ok(list) => Ok(list.into_iter().map(|recipient| recipient.to_string()).collect()),
+        Err(_) => Err("BROADCAST could not read the recipient list; no message was delivered"
+            .to_string()),
+    }
+}
+
 pub(super) async fn broadcast_message(
     state: Arc<AppState>,
     user: &UserSession,
@@ -105,35 +123,51 @@ pub(super) async fn broadcast_message(
     recipients: Dynamic,
 ) -> Result<Dynamic, Box<dyn std::error::Error>> {
     let mut results = Vec::new();
+    let recipient_list = broadcast_recipients(recipients)?;
 
-    if recipients.is_array() {
-        let recipient_list = match recipients.into_array() {
-            Ok(arr) => arr,
-            Err(_) => return Ok(Dynamic::from("[]")),
-        };
-
-        for recipient in recipient_list {
-            let recipient_str = recipient.to_string();
-
-            match send_message_to_recipient(state.clone(), user, &recipient_str, message).await {
-                Ok(_) => {
-                    results.push(json!({
-                        "recipient": recipient_str,
-                        "status": "sent"
-                    }));
-                }
-                Err(e) => {
-                    results.push(json!({
-                        "recipient": recipient_str,
-                        "status": "failed",
-                        "error": botsecurity::error_sanitizer::log_and_sanitize_json(&e.to_string(), "botbasic_comms::keywords::universal_messaging::send_file_to_recipient", None)
-                    }));
-                }
+    for recipient_str in recipient_list {
+        match send_message_to_recipient(state.clone(), user, &recipient_str, message).await {
+            Ok(_) => {
+                results.push(json!({
+                    "recipient": recipient_str,
+                    "status": "sent"
+                }));
+            }
+            Err(e) => {
+                results.push(json!({
+                    "recipient": recipient_str,
+                    "status": "failed",
+                    "error": botsecurity::error_sanitizer::log_and_sanitize_json(&e.to_string(), "botbasic_comms::keywords::universal_messaging::send_file_to_recipient", None)
+                }));
             }
         }
     }
 
     Ok(Dynamic::from(serde_json::to_string(&results)?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::broadcast_recipients;
+    use rhai::Dynamic;
+
+    #[test]
+    fn a_single_recipient_is_not_a_broadcast() {
+        let error = broadcast_recipients(Dynamic::from("+5511999999999".to_string()))
+            .expect_err("a string recipient must not be delivered");
+        assert!(error.contains("list of recipients"), "{error}");
+        assert!(error.contains("no message was delivered"), "{error}");
+    }
+
+    #[test]
+    fn an_array_of_recipients_is_accepted() {
+        let recipients = Dynamic::from(vec![
+            "+5511999999999".to_string(),
+            "web:session-42".to_string(),
+        ]);
+        let parsed = broadcast_recipients(recipients).expect("an array is a valid broadcast");
+        assert_eq!(parsed, vec!["+5511999999999", "web:session-42"]);
+    }
 }
 pub(super) async fn send_whatsapp_file(
     state: Arc<AppState>,

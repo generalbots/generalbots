@@ -297,6 +297,23 @@ impl VmLifecycle {
         Ok(())
     }
 
+    /// `incus snapshot delete {name}/{tag}` — the primary artifact behind a
+    /// retained backup row (#3589). Deleting the row alone left the snapshot
+    /// on the VM disk forever.
+    pub(crate) fn linux_snapshot_delete(&self, name: &str, tag: &str) -> Result<(), String> {
+        self.skip_if_unavailable()?;
+        self.incus_run(
+            &[
+                "snapshot".to_string(),
+                "delete".to_string(),
+                format!("{name}/{tag}"),
+            ],
+            60,
+        )
+        .map_err(|e| format!("incus snapshot delete {name}/{tag}: {e}"))?;
+        Ok(())
+    }
+
     /// `incus restore {name} {tag}` — applies a snapshot; the container must
     /// be stopped, so stop first and let the caller restart it.
     pub(crate) fn linux_restore_snapshot(&self, name: &str, tag: &str) -> Result<(), String> {

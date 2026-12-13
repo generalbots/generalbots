@@ -99,7 +99,7 @@
             'You are sharing your screen with the meeting. Stop sharing?');
         var confirmed = window.GBInputMode
             ? window.GBInputMode.confirm(question)
-            : Promise.resolve(window.confirm(question));
+            : Promise.resolve(false);
         confirmed.then(function(ok) {
             if (ok) stopScreenShare();
             else if (state.isScreenSharing) enterShareMode();

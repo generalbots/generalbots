@@ -105,3 +105,20 @@ fn the_shipped_example_register_is_valid() {
     assert!(parsed.is_valid(), "{:?}", parsed.validate());
     assert_eq!(parsed.risks.len(), 3);
 }
+
+#[test]
+fn optional_fields_are_omitted_from_the_export() {
+    let mut risk = valid_risk();
+    risk.lifecycle = RiskLifecycle::Closed;
+    risk.description = None;
+    risk.risk_score = None;
+    risk.owner = None;
+    risk.due_date = None;
+    let value = serde_json::to_value(&risk).expect("risk serializes");
+    for optional in ["description", "risk_score", "owner", "due_date"] {
+        assert!(
+            value.get(optional).is_none(),
+            "{optional} must be absent, not null, in the export"
+        );
+    }
+}

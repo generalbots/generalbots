@@ -244,3 +244,33 @@ meet-minutes-title = 議事録
 meet-minutes-empty = 会議を開いて議事録を表示します。
 meet-minutes-unavailable = この会議の議事録は利用できません。
 meet-close-minutes-panel = 議事録パネルを閉じる
+
+# input-surface labels shared with the input guard
+meet-input-destination = 会議
+
+# #3500/#3501/#3503 interaction improvements
+meet-device-check = デバイスを確認
+meet-device-start = デバイスをテスト
+meet-device-mic = マイク
+meet-device-camera = カメラ
+meet-device-output = スピーカー
+meet-device-retry = 再試行
+meet-device-limited = 音声と映像を制限して参加
+meet-device-default-mic = システム既定のマイク
+meet-device-default-camera = システム既定のカメラ
+meet-device-default-output = システム既定のスピーカー
+meet-device-unsupported = このブラウザではマイクやカメラを使用できません。
+meet-device-list-failed = デバイスを一覧表示できませんでした。アクセスを許可して更新してください。
+meet-device-checking = デバイスを確認中…
+meet-device-ready = デバイスの準備ができました。参加できます。
+meet-device-denied = マイクまたはカメラの権限が拒否されました。ブラウザでアクセスを許可してから再試行するか、音声と映像を制限して参加してください。
+meet-device-missing = 選択したデバイスは利用できません。別のデバイスを選ぶか、再試行するか、音声と映像を制限して参加してください。
+meet-device-failed = プレビューを開始できませんでした: {error}
+meet-device-switched = デバイスを変更しました。通話は再開されていません。
+meet-device-output-changed = スピーカーを変更しました。
+meet-device-limited-pending = 音声と映像を制限して参加が選択されました。
+meet-device-limited-joined = 音声と映像を制限して参加しました
+meet-help-title = この会議のヘルプ
+meet-help-context = この会議の非公開サポート — 参加者には投稿されません
+meet-help-question = ルームパネルやデバイスを調整するには？
+meet-help-denied = この会議は終了しました。

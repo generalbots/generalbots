@@ -156,7 +156,7 @@
         row.classList.add("dragging");
         if (event.dataTransfer) {
             event.dataTransfer.effectAllowed = "move";
-            event.dataTransfer.setData("text/plain", dragging.id);
+            event.dataTransfer.setData("application/x-gb-workspace-page", dragging.id);
         }
     });
 
@@ -167,7 +167,11 @@
     });
 
     document.addEventListener("dragover", function (event) {
-        if (!dragging || !inTree(event.target)) return;
+        if (!dragging) return;
+        if (!inTree(event.target)) {
+            if (event.dataTransfer) event.dataTransfer.dropEffect = "none";
+            return;
+        }
         var row = rowOf(event.target);
         if (row && canDrop(row)) {
             event.preventDefault();
@@ -181,9 +185,17 @@
     });
 
     document.addEventListener("drop", function (event) {
-        if (!dragging || !inTree(event.target)) return;
-        var row = rowOf(event.target);
+        if (!dragging) return;
         var moved = dragging;
+        if (!inTree(event.target)) {
+            // A page drag outside the tree must not become a text drop in the
+            // block editor; the page only moves inside the tree (#3550).
+            event.preventDefault();
+            clearMarkers();
+            dragging = null;
+            return;
+        }
+        var row = rowOf(event.target);
         if (!row) {
             event.preventDefault();
             clearMarkers();
@@ -192,6 +204,7 @@
             return;
         }
         if (!canDrop(row)) {
+            event.preventDefault();
             clearMarkers();
             dragging = null;
             return;

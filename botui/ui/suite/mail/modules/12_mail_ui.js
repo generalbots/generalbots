@@ -319,6 +319,27 @@
       handle.addEventListener("pointerup", savePaneSize);
       handle.addEventListener("keyup", savePaneSize);
     }
+    // The rail is re-rendered by htmx, so a listener on the old buttons would
+    // miss every folder after the first swap. One delegated listener keeps the
+    // current folder, the highlight and the title in step with the list.
+    if (!document.documentElement.dataset.mailNavBound) {
+      document.documentElement.dataset.mailNavBound = "1";
+      document.addEventListener("click", function (event) {
+        var item = event.target.closest
+          ? event.target.closest("#mail-folders .nav-item[data-folder]")
+          : null;
+        if (!item) return;
+        var folder = item.getAttribute("data-folder") || "inbox";
+        window.currentFolder = folder;
+        Array.prototype.slice.call(document.querySelectorAll("#mail-folders .nav-item")).forEach(function (node) {
+          var on = node === item;
+          node.classList.toggle("active", on);
+          if (on) node.setAttribute("aria-current", "page");
+          else node.removeAttribute("aria-current");
+        });
+        updateFolderTitle();
+      }, true);
+    }
     window.addEventListener("offline", offline);
     window.addEventListener("online", online);
   }

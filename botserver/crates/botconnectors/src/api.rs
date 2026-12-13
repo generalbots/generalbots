@@ -339,6 +339,7 @@ async fn search_connectors(
 ) -> Result<Json<Value>, (StatusCode, String)> {
     let admin = verified_admin(&headers)?;
     let user_id = verified_user_id(&admin)?;
+    let org = admin_org(&admin)?;
 
     let q = params
         .get("q")
@@ -366,13 +367,13 @@ async fn search_connectors(
     };
 
     let mut conn = db_conn(&state)?;
-    let items: Vec<ItemRow> = acl::search_visible(&mut conn, user_id, &q, sources.clone(), limit)
-        .map_err(|e| {
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Search failed: {e}"),
-        )
-    })?;
+    let items: Vec<ItemRow> =
+        acl::search_visible(&mut conn, user_id, org, &q, sources.clone(), limit).map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Search failed: {e}"),
+            )
+        })?;
 
     let sources_hit: Vec<String> = sources.unwrap_or_else(|| {
         registry::registered_kinds()

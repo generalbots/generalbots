@@ -305,9 +305,7 @@ pub async fn list_email_accounts_htmx(
 
     if accounts.is_empty() {
         return axum::response::Html(
-            r#"<div class="account-item" onclick="document.getElementById('add-account-modal').showModal()">
-                <span>+ Add email account</span>
-            </div>"#.to_string(),
+            r#"<button type="button" class="account-item account-item-add" onclick="openAddAccount()" data-i18n="mail-empty-setup-action">Add a mailbox</button>"#.to_string(),
         );
     }
 
@@ -336,13 +334,24 @@ pub async fn list_email_accounts_htmx(
             _ => String::new(),
         };
         use std::fmt::Write;
+        let safe_name = botsecurity_core::validation::sanitize_html(&name);
+        let safe_email = botsecurity_core::validation::sanitize_html(&account.email);
+        let primary_class = if account.is_primary {
+            " is-primary"
+        } else {
+            ""
+        };
         if let Err(e) = write!(
             html,
-            r#"<div class="account-item" data-account-id="{}">
-                <span>{}</span>
-                {}{}
-            </div>"#,
-            account.id, name, primary_badge, health_badge
+            r#"<button type="button" class="account-item{primary_class}" data-account-id="{id}">
+                <span class="account-name">{name}</span>
+                <span class="account-email text-sm text-gray">{email}</span>
+                {primary_badge}{health_badge}
+            </button>"#,
+            id = account.id,
+            primary_class = primary_class,
+            name = safe_name,
+            email = safe_email,
         ) {
             log::warn!("Failed to render mail account row: {e}");
         }

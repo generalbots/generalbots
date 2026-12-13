@@ -180,7 +180,7 @@
         return row.kind + " ×" + row.count;
       });
       protectedRegion.textContent = parts.length
-        ? toneT("mail-tone-protected-list", "Kept unchanged: ") + parts.join(", ")
+        ? toneT("mail-tone-protected-list", "Kept unchanged: ") + " " + parts.join(", ")
         : toneT("mail-tone-protected-none", "Nothing needed protection in this draft.");
     }
     if (source) {

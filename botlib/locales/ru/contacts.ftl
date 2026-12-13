@@ -450,3 +450,16 @@ people-created = Контакт добавлен.
 people-deleted = Контакт удалён.
 people-activity = Активность
 people-email-disabled = Действия с электронной почтой отключены
+
+# #3511-#3514 contextual handoff and app review panes
+people-kind-employee = Сотрудник
+people-kind-candidate = Кандидат
+people-kind-directory = Контакт справочника
+people-message-contact = Написать контакту
+people-ask-profile = Спросить о профиле
+people-missing-email = В профиле нет адреса электронной почты. Добавьте его или спросите ассистента об авторизованном профиле.
+people-add-email = Добавить email
+people-ask-destination = Назначение: Чат — помощь по авторизованному профилю, а не сообщение человеку.
+people-chat-profile-context = Authorized profile: {name} ({kind}). Use only fields visible on this profile; do not reveal private HR fields, addresses, phone numbers or notes.
+people-chat-profile-question = Что этот профиль говорит о роли и организации человека?
+people-message-draft = Подготовь сообщение для {name} на мою проверку. Не отправляй.

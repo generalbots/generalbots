@@ -5,7 +5,7 @@
   var PREVIEW_BAR = "docs-style-preview-bar";
   var PREVIEW_CLASS = "docs-style-preview";
   var NAV_ID = "docs-heading-nav";
-  var state = { tag: null, block: null, style: null, range: null, opener: null };
+  var state = { tag: null, originalTag: null, block: null, style: null, range: null, opener: null };
 
   function t(key, fallback) {
     return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
@@ -147,6 +147,7 @@
       return false;
     }
     state.tag = tag;
+    state.originalTag = String(block.tagName || "").toLowerCase();
     state.block = block;
     state.style = block.getAttribute("style");
     state.range = range.cloneRange();
@@ -171,7 +172,8 @@
       try { state.opener.focus(); } catch (error) { /* detached toolbar */ }
     }
     state.opener = null;
-    syncSelect("p");
+    syncSelect(state.originalTag || "p");
+    state.originalTag = null;
   }
 
   function commit() {

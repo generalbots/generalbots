@@ -46,6 +46,12 @@ function makeSandbox(handler, confirmAnswer) {
     }
   };
   sandbox.window = sandbox;
+  sandbox.GBModal = {
+    confirm: function () {
+      calls.push({ url: "confirm-dialog", method: "UI", body: null });
+      return Promise.resolve(confirmAnswer !== false);
+    }
+  };
   sandbox.gbT = function (key, fallback) { return fallback || key; };
   sandbox.loadXrmTasks = function () {};
   sandbox.open = function () { return { focus: function () {} }; };
@@ -158,11 +164,7 @@ tests.push(test("cancelling the confirmation stops before submit", function () {
 
 tests.push(test("the legacy manual confirmation still records an outcome", function () {
   var harness = makeSandbox(handlerFor(plan()), true);
-  console.log("DEBUG confirm type: " + typeof harness.sandbox.confirm +
-    " same: " + (harness.sandbox.window.confirm === harness.sandbox.confirm));
   return harness.sandbox.xrmConfirmRun(task(), true).then(function (result) {
-    console.log("DEBUG calls: " + JSON.stringify(harness.calls));
-    console.log("DEBUG result: " + JSON.stringify(result));
     check(result && result.submitted === true, "the manual record reached the API");
     var confirm = harness.calls.find(function (call) {
       return call.url.indexOf("/api/xrm/forms/runs/run-1/confirm") !== -1;

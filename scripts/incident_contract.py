@@ -87,6 +87,7 @@ CONTAIN_RUNBOOKS = {
 SIGNAL_SEVERITY = (
     ("vault: sealed", "Critical"),
     ("vault: uninitialized", "Critical"),
+    ("vault", "Critical"),
     ("postgres: probe failed", "Critical"),
     ("status: unavailable", "Critical"),
     ("database", "Critical"),

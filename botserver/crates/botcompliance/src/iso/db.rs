@@ -13,9 +13,9 @@ use diesel::result::QueryResult;
 use serde::de::DeserializeOwned;
 use uuid::Uuid;
 
-use super::audit::{
-    AuditStatus, ClosureEvidence, CorrectionSource, CorrectionStatus, CorrectiveAction,
-    InternalAudit, ManagementReview, ReviewStatus,
+use super::audit::{AuditStatus, InternalAudit, ManagementReview, ReviewStatus};
+use super::corrective::{
+    ClosureEvidence, CorrectionSource, CorrectionStatus, CorrectiveAction,
 };
 use super::roles::RoleRegistry;
 use super::{AUDIT_CHECK_TYPE, REVIEW_CHECK_TYPE};

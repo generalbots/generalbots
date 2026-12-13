@@ -13,3 +13,19 @@ entity-chat-context-unavailable = この選択は利用できなくなりまし�
 entity-chat-question-required = チャットを開く前に質問を入力してください。
 entity-chat-signin-required = チャットを続けるには再サインインしてください。
 entity-chat-chat-unavailable = ここではチャットを利用できません。質問は保持されています。
+
+# #3511-#3514 contextual handoff and app review panes
+entity-chat-ask = Chatで質問
+entity-chat-context = コンテキスト: {context}
+entity-chat-context-chip = {type}: {name}
+entity-chat-context-removed = コンテキストを削除しました — このメッセージはレコードを参照しません。
+entity-chat-followup = 確認用のフォローアップを作成してください。送信しないでください。
+entity-chat-handed-off = Chatに下書きとして追加しました。ここからは送信されません。
+entity-chat-update = このレコードの更新を手伝ってください。保存前に変更する項目を確認してください。
+entity-chat-checking = 選択内容を確認中…
+entity-chat-access-lost = このレコードへのアクセス権がなくなりました。
+
+# #3491-#3495 contextual panels.
+entity-chat-context-added = 項目を1件添付しました。Chat を開く前に確認してください。
+entity-chat-optin-required = 先に項目を選択してください。
+entity-chat-use-context = この項目をコンテキストとして使用

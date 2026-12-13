@@ -169,8 +169,8 @@ def index_page(inv: dict, pages: dict[str, str]) -> str:
     lines += ["", "## Unavailable (not registered)", "",
               "`get_unavailable_keywords()` lists verbs that were removed from the catalog",
               "because no `register_custom_syntax`, `register_fn`, directive or rewrite",
-              "executes them. A script using one fails at compile time; the last column",
-              "names the registered surface to use instead.", ""]
+              "executes them. A script using one fails at compile time; the alternative",
+              "column names the surface to use instead, or says there is no BASIC form.", ""]
     if inv["unavailable"]:
         lines += ["| Verb | Alternative | `.bas` files with a statement |", "|---|---|---|"]
         for entry in inv["unavailable"]:
@@ -187,7 +187,9 @@ def index_page(inv: dict, pages: dict[str, str]) -> str:
 
 
 def grammar_page(inv: dict) -> str:
-    keywords = inv["keywords"]
+    # Directive-only syntax is a file-level declaration, not an executable
+    # statement: keep it out of the "runtime dispatch unit" tables below.
+    keywords = [k for k in inv["keywords"] if k["status"] != "directive"]
     blocks = sorted((k for k in keywords if k["block"]), key=lambda k: k["signature"])
     first_tokens: dict[str, list[dict]] = {}
     for k in keywords:

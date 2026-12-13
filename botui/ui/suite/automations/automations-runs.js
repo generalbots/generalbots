@@ -143,6 +143,14 @@
     return Math.floor(m / 60) + "h " + (m % 60) + "m";
   }
 
+  function fmtSeconds(value) {
+    if (value == null || isNaN(Number(value))) return "";
+    var secs = Math.max(0, Math.round(Number(value)));
+    if (secs < 60) return secs + "s";
+    var m = Math.floor(secs / 60);
+    return m + "m " + (secs % 60) + "s";
+  }
+
   function sideEffects(run) {
     var seen = {};
     var out = [];
@@ -197,7 +205,7 @@
       html += '<p class="auto-run-empty">' + esc(t("automations-run-no-path", "No steps recorded for this run.")) + "</p>";
     } else {
       html += '<ol class="auto-run-path">' + nodes.map(function (node) {
-        var dur = node.duration != null ? '<span class="auto-run-node-time">' + esc(duration(null, null) || (node.duration + "s")) + "</span>" : "";
+        var dur = node.duration != null ? '<span class="auto-run-node-time">' + esc(fmtSeconds(node.duration)) + "</span>" : "";
         var tokens = (node.tokensIn != null || node.tokensOut != null)
           ? '<span class="auto-run-node-tokens">' + esc((node.tokensIn || 0) + "/" + (node.tokensOut || 0)) + "</span>" : "";
         var detail = node.error ? '<details class="auto-run-node-error"><summary>' +
@@ -347,7 +355,7 @@
     });
     var saved = "";
     try { saved = sessionStorage.getItem(SELECTED_KEY) || ""; } catch (error) { saved = ""; }
-    if (saved && findRun(saved)) show(saved, { preview: false });
+    if (saved) { STATE.runId = saved; if (findRun(saved)) show(saved, { preview: false }); }
     return true;
   }
 

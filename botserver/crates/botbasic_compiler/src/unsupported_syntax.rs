@@ -94,11 +94,7 @@ fn is_comment_line(line: &str) -> bool {
     let upper = trimmed.to_ascii_uppercase();
     upper.starts_with('\'')
         || upper.starts_with("//")
-        || (upper.starts_with("REM")
-            && upper[3..]
-                .chars()
-                .next()
-                .is_none_or(|c| !is_ident_char(c)))
+        || (upper.starts_with("REM") && upper[3..].chars().next().is_none_or(|c| !is_ident_char(c)))
 }
 
 /// Blank out comments and the contents of string literals so quoted text and
@@ -225,7 +221,10 @@ mod tests {
             "SIMULATE IMPACT",
         ] {
             let text = message(phrase);
-            assert!(text.contains("not a registered BASIC statement"), "{phrase}: {text}");
+            assert!(
+                text.contains("not a registered BASIC statement"),
+                "{phrase}: {text}"
+            );
             assert!(text.starts_with("line 1:"), "{phrase}: {text}");
         }
     }

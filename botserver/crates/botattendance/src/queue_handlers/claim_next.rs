@@ -60,6 +60,11 @@ impl From<diesel::result::Error> for ClaimError {
     }
 }
 
+/// SQL guards mirroring [`is_claimable`] so the lock only covers live rows.
+const UNASSIGNED_SQL: &str = "COALESCE(context_data->>'assigned_to', '') = ''";
+const OPEN_STATUS_SQL: &str =
+    "COALESCE(context_data->>'status', 'queued') NOT IN ('resolved', 'closed', 'abandoned')";
+
 /// The priority the console renders for a session.
 fn priority_of(context: &serde_json::Value) -> i32 {
     context
@@ -134,6 +139,8 @@ fn claim_in_transaction(
                 .filter(
                     user_sessions::context_data.contains(serde_json::json!({"needs_human": true})),
                 )
+                .filter(sql::<Bool>(UNASSIGNED_SQL))
+                .filter(sql::<Bool>(OPEN_STATUS_SQL))
                 .order(user_sessions::updated_at.desc())
                 .then_order_by(user_sessions::id.asc())
                 .for_update()
@@ -144,6 +151,8 @@ fn claim_in_transaction(
                     user_sessions::context_data.contains(serde_json::json!({"needs_human": true})),
                 )
                 .filter(user_sessions::branch_id.eq(branch))
+                .filter(sql::<Bool>(UNASSIGNED_SQL))
+                .filter(sql::<Bool>(OPEN_STATUS_SQL))
                 .order(user_sessions::updated_at.desc())
                 .then_order_by(user_sessions::id.asc())
                 .for_update()

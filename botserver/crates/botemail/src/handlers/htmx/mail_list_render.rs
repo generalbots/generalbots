@@ -208,6 +208,15 @@ pub(crate) async fn render_mail_list_filtered(
         }
     };
 
+    // #3466 — a first mailbox needs a plain-language way in, before any
+    // folder can be called empty. The action opens the account dialog.
+    if accounts.is_empty() {
+        return Html(
+            r#"<div class="empty-state mail-setup-state" role="status"><h3 data-i18n="mail-empty-setup-title">Connect your first mailbox</h3><p data-i18n="mail-empty-setup-desc">Mail needs a mailbox to read from. Add your address and the provider's server names; the connection is tested before it is saved.</p><button type="button" class="btn-primary" onclick="openAddAccount()" data-i18n="mail-empty-setup-action">Add a mailbox</button></div>"#
+                .to_string(),
+        );
+    }
+
     let health: Vec<MailboxState> = health
         .into_iter()
         .map(|row| MailboxState {

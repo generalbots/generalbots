@@ -79,7 +79,8 @@ const PosApp = {
     updateTaxLabel() {
         // The tax row owns the label; the first `.pos-cart-total-row span` is
         // the Subtotal label, so target the translated tax span explicitly.
-        const label = document.querySelector('.pos-cart-total-row [data-i18n="pos-tax"], .pos-cart-total-row .pos-tax-label');
+        const label = document.querySelector('[data-i18n="pos-tax"]') ||
+            document.querySelector('.pos-tax-label');
         if (!label) return;
         if (this.state.taxRate > 0) {
             label.removeAttribute('data-i18n');
@@ -243,7 +244,7 @@ const PosApp = {
         this.renderCart();
         this.flashRow(id);
         const search = document.getElementById('posSearch');
-        if (search) search.select();
+        if (search && typeof search.select === 'function') search.select();
     },
 
     flashRow(id) {

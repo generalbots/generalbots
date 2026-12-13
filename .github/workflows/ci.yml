@@ -495,6 +495,19 @@ jobs:
           python3 scripts/test_guards.py --check
           python3 scripts/test_guards.py --self-test
 
+      # #3586/#3587 — recovery and incident response are executable evidence:
+      # the declared RTO/RPO objectives must still match the health routes and
+      # runbooks, the incident phases must still match the compliance crate,
+      # and both offline drills fail closed on a planted breach.
+      - name: Recovery and incident checklists (#3586, #3587)
+        run: |
+          set -euo pipefail
+          python3 scripts/recovery_objectives.py
+          python3 scripts/recovery_objectives.py --self-test
+          python3 scripts/incident_response_checklist.py
+          python3 scripts/incident_response_checklist.py --self-test
+          python3 -m unittest scripts.tests.test_recovery_checklists
+
       # #2125 — no unverified JWT decoder and no payload-only identity read
       # outside the shared verifier. Pure Python, fails in under a second with
       # file:line; the allowlist is shrink-only.

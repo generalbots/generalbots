@@ -178,7 +178,9 @@ pub(crate) fn resource_deep_params(resource_type: &str, resource_id: &str) -> se
     }
 }
 
-/// Query parameter that addresses the resource on its app page.
+/// Query parameter that addresses the resource on its app page. Only the
+/// email half builds a URL, so a build without a transport does not carry it.
+#[cfg(any(test, feature = "mail", feature = "digest"))]
 pub(crate) fn resource_query_param(resource_type: &str) -> &'static str {
     match resource_type {
         "tasks" | "task" => "task_id",

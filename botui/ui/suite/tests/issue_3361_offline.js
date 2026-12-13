@@ -42,6 +42,21 @@ class Element {
         this.hidden = false;
         this.style = {};
         this.id = "";
+        this.classList = {
+            _owner: this,
+            add(name) { this._owner.className = (String(this._owner.className || "") + " " + name).trim(); },
+            remove(name) {
+                this._owner.className = (" " + this._owner.className + " ")
+                    .replace(" " + name + " ", " ").trim();
+            },
+            toggle(name, force) {
+                if (force === false) this.remove(name);
+                else if (force === true) this.add(name);
+                else if (this.contains(name)) this.remove(name);
+                else this.add(name);
+            },
+            contains(name) { return (" " + this._owner.className + " ").indexOf(" " + name + " ") !== -1; },
+        };
     }
     setAttribute(name, value) {
         this.attributes[name] = String(value);
@@ -61,6 +76,11 @@ class Element {
     appendChild(child) {
         child.parentNode = this;
         this.children.push(child);
+        return child;
+    }
+    insertBefore(child) {
+        child.parentNode = this;
+        this.children.unshift(child);
         return child;
     }
     remove() {
@@ -171,11 +191,10 @@ function bootPlugins(signing) {
     const list = new Element("div");
     list.setAttribute("data-signing", signing);
     const button = new Element("button");
-    const timers = [];
     const sandbox = {
         document,
         console: { log() {}, warn() {}, error() {} },
-        setTimeout(callback) { timers.push(callback); return timers.length; },
+        setTimeout() { return 0; },
         FormData: class { append() {} },
         htmx: null,
         gbT: translate,
@@ -200,7 +219,7 @@ function testPluginSigningGate() {
     assert.strictEqual(configured.button.disabled, false, "upload is available with a signing key");
     assert.strictEqual(configured.button.getAttribute("aria-disabled"), "false");
     assert.strictEqual(configured.button.title, undefined, "the warning title is removed");
-    assert(/\/api\/ui\/plugins\/upload/.test(source("plugins/plugins.html")), "the signed upload route is used");
+    assert(/\/api\/ui\/plugins\/upload/.test(source("plugins/plugins-workflow.js")), "the signed upload route is used");
 }
 
 // --------------------------------------------------------------- POS tax/order
@@ -230,7 +249,7 @@ function bootPos(options) {
     taxLabel.textContent = "Tax";
     document.querySelector = (selector) => {
         if (selector === '[data-gb-app="pos"]') return root;
-        if (selector === '[data-i18n="pos-tax"]') return taxLabel;
+        if (selector.indexOf('[data-i18n="pos-tax"]') !== -1 || selector.indexOf('.pos-tax-label') !== -1) return taxLabel;
         if (selector === ".pos-cart-total-row span") return subtotalLabel;
         return null;
     };
@@ -312,7 +331,13 @@ function bootO365(connectResult) {
         download() {},
         showModal() {},
         hideModal() {},
-        apiCall: async () => null,
+        apiCall: async (appId, url) => {
+            if (/\/api\/o365\/settings$/.test(url)) {
+                settingsLoads += 1;
+                return { connected: false };
+            }
+            return [];
+        },
         apiRaw: async (url) => {
             calls.push(url);
             if (/\/api\/o365\/connect$/.test(url)) {
@@ -367,7 +392,7 @@ function testO365Connect() {
 
                 const connected = bootO365({ ok: true, status: 200, data: { connected: true } });
                 const before = connected.settingsLoads();
-                return connected.app.connectAccount().then(() => {
+                return connected.app.connectAccount().then(() => flush()).then(() => {
                     assert(connected.settingsLoads() > before, "an already-connected account reloads the panels");
                 });
             });
@@ -387,9 +412,20 @@ function bootTimeclock(fetchImpl) {
     placeholder.textContent = "Choose an employee…";
     select.options = [placeholder];
     select.appendChild(placeholder);
+    select.appendChild = function (child) {
+        this.children.push(child);
+        if (child && child.tagName === "OPTION") this.options.push(child);
+        return child;
+    };
     select.remove = function (index) {
         const removed = this.options.splice(index, 1)[0];
         this.children = this.children.filter((node) => node !== removed);
+    };
+    select.appendChild = function (child) {
+        child.parentNode = this;
+        this.children.push(child);
+        if (String(child.tagName || "").toUpperCase() === "OPTION") this.options.push(child);
+        return child;
     };
     select.removeAttribute = function (name) {
         delete this.attributes[name];

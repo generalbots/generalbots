@@ -24,50 +24,48 @@ Templates is a content management system within General Bots Suite that enables 
 
 | Action | Description |
 |--------|-------------|
-| **Create** | Build new templates from scratch or presets |
-| **Edit** | Modify existing template content |
+| **Browse** | List the catalog in Campaigns → Templates, filtered by channel |
+| **Search** | Filter by template name or body text |
+| **Create** | Build a template with name, channel, subject, body and AI prompt |
+| **Edit** | Modify an existing template |
+| **Preview** | Render the body with sample variable values |
+| **Duplicate** | Copy a template and edit the copy |
+| **Delete** | Remove a template after confirmation |
 | **Impact preview** | Before a content change is saved, lists the scheduled campaigns that still send with the template and requires explicit confirmation |
-| **Clone** | Duplicate templates for variations |
-| **Delete** | Remove unused templates |
-| **Organize** | Categorize by type or purpose |
+| **Use in campaign** | Prefill the campaign editor with the template channel, subject and body |
 
-### Types
+### Channels
 
-| Type | Description |
-|------|-------------|
-| **Email** | HTML email templates with responsive design |
-| **WhatsApp** | WhatsApp Business API compliant templates |
-| **Social** | Social media post templates |
-| **Bot** | Bot conversation response templates |
-| **SMS** | Short message service templates |
+The channel filter offers All, Email, WhatsApp, Social, Bot and Notification.
+Instagram and Facebook campaigns publish through the Social template channel.
+
+| Channel | Description |
+|---------|-------------|
+| **Email** | Subject and body used by email campaigns |
+| **WhatsApp** | Message body for WhatsApp campaigns |
+| **Social** | Post body for Instagram and Facebook campaigns |
+| **Bot** | Response templates used by the bot |
+| **Notification** | Multi-channel notification text |
 
 ### Variables
 
 | Feature | Description |
 |---------|-------------|
-| **Dynamic Fields** | Insert placeholder variables |
-| **Conditionals** | Show/hide content based on conditions |
-| **Loops** | Iterate over collections |
-| **Default Values** | Fallback when variable is missing |
-| **Validation** | Check variable syntax before sending |
+| **Insert** | Click a variable chip to insert `{{contact.name}}`, `{{contact.email}}`, `{{company}}`, `{{date}}`, `{{bot.name}}` or `{{user.name}}` |
+| **Preview** | Sample values replace the variables in the preview (for example `{{company}}` becomes `Acme Corp`) |
+| **Unknown variables** | A placeholder with no sample value renders as `[variable]` instead of failing |
 
 ### Import/Export
 
 | Action | Description |
 |--------|-------------|
-| **Import JSON** | Load templates from JSON files |
-| **Export JSON** | Save templates as JSON |
-| **Import CSV** | Bulk create from spreadsheet |
-| **Export CSV** | Export for spreadsheet editing |
-| **API Sync** | Sync with external systems |
+| **Export JSON** | Download the whole catalog as `templates-export.json` |
+| **Import JSON** | Pick a JSON array; each record is posted back to `/api/xrm/templates` |
 
 ### Preview
 
 | Feature | Description |
 |---------|-------------|
-| **Live Preview** | See rendered template in real-time |
-| **Mobile Preview** | View on mobile device dimensions |
-| **Send Test** | Send test to email/phone |
-| **Version History** | View previous template versions |
-| **Compare** | Diff between template versions |
+| **Inline preview** | The editor renders the body as you type |
+| **Full preview** | Open a template's rendered body in a read-only dialog |
 

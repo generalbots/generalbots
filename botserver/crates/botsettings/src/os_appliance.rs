@@ -614,7 +614,7 @@ mod tests {
             let redacted = redact(text);
             for secret in leaked {
                 assert!(
-                    !redacted.contains(secret),
+                    !redacted.contains(*secret),
                     "{surface} leaked <{secret}>: {redacted}"
                 );
             }

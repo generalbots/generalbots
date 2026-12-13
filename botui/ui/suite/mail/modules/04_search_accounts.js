@@ -45,26 +45,80 @@
     }
   }
 
+  function mailT(key, fallback, params) {
+    return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+  }
+
+  function currentSearchAccount() {
+    var select = document.getElementById("mail-account-select");
+    return select && select.value ? select.value : "";
+  }
+
+  function currentSearchFolder() {
+    if (typeof currentFolder === "string" && currentFolder) return currentFolder;
+    var active = document.querySelector("#mail-folders .nav-item.active");
+    return active ? active.getAttribute("data-folder") || "inbox" : "inbox";
+  }
+
+  function searchParams(query) {
+    var params = new URLSearchParams();
+    if (query && query.trim()) params.set("q", query.trim());
+    var from = document.getElementById("filter-from");
+    if (from && from.value.trim()) {
+      var existing = params.get("q") || "";
+      params.set("q", (existing ? existing + " " : "") + from.value.trim());
+    }
+    var unread = document.getElementById("filter-unread");
+    if (unread && unread.checked) params.set("unread_only", "1");
+    var attachment = document.getElementById("filter-has-attachment");
+    if (attachment && attachment.checked) params.set("has_attachment", "1");
+    var date = document.getElementById("filter-date");
+    if (date && date.value) params.set("date_from", date.value);
+    var folder = currentSearchFolder();
+    if (folder && folder !== "inbox") params.set("folder", folder);
+    var account = currentSearchAccount();
+    if (account) params.set("account", account);
+    return params;
+  }
+
+  function renderSearchChips(query) {
+    var host = document.getElementById("mail-search-chips");
+    if (!host) return;
+    var chips = [];
+    if (query && query.trim()) chips.push(query.trim());
+    var from = document.getElementById("filter-from");
+    if (from && from.value.trim()) chips.push(mailT("mail-filter-from", "From") + ": " + from.value.trim());
+    var unread = document.getElementById("filter-unread");
+    if (unread && unread.checked) chips.push(mailT("mail-filter-unread", "Unread"));
+    var attachment = document.getElementById("filter-has-attachment");
+    if (attachment && attachment.checked) chips.push(mailT("mail-filter-attachment", "Has attachment"));
+    var date = document.getElementById("filter-date");
+    if (date && date.value) chips.push(mailT("mail-filter-date", "Since") + " " + date.value);
+    chips.push(currentSearchFolder());
+    while (host.firstChild) host.removeChild(host.firstChild);
+    if (!chips.length) {
+      host.hidden = true;
+      return;
+    }
+    host.hidden = false;
+    var text = document.createElement("span");
+    text.className = "mail-chip-label";
+    text.textContent = chips.join(" \u00b7 ");
+    host.appendChild(text);
+    var clear = document.createElement("button");
+    clear.type = "button";
+    clear.className = "mail-chip-clear";
+    clear.textContent = mailT("mail-category-clear", "Clear filter");
+    clear.addEventListener("click", function () {
+      if (typeof window.mailClearSearch === "function") window.mailClearSearch();
+    });
+    host.appendChild(clear);
+  }
+
   function applySearchFilters() {
     var qInput = document.getElementById("email-search");
     var query = qInput ? qInput.value : "";
-    var parts = [];
-    if (query && query.trim()) {
-      parts.push(query.trim());
-    }
-    var unread = document.getElementById("filter-unread");
-    if (unread && unread.checked) {
-      parts.push("is:unread");
-    }
-    var hasAttachment = document.getElementById("filter-has-attachment");
-    if (hasAttachment && hasAttachment.checked) {
-      parts.push("has:attachment");
-    }
-    var fromInput = document.getElementById("filter-from");
-    if (fromInput && fromInput.value && fromInput.value.trim()) {
-      parts.push("from:" + fromInput.value.trim());
-    }
-    searchAllAccounts(parts.join(" "));
+    searchAllAccounts(query);
   }
 
   function loadUnifiedInbox() {
@@ -78,18 +132,19 @@
   }
 
   function searchAllAccounts(query) {
-    if (!query || query.trim().length === 0) {
+    if (typeof htmx === "undefined") return;
+    var params = searchParams(query);
+    renderSearchChips(query);
+    if (!params.get("q") && !params.get("unread_only") && !params.get("has_attachment") &&
+        !params.get("date_from") && currentSearchFolder() === "inbox") {
       loadUnifiedInbox();
       return;
     }
-    var mailList = document.getElementById("mail-list");
-    if (mailList && typeof htmx !== "undefined") {
-      htmx.ajax("GET", "/api/ui/email/search-all?q=" + encodeURIComponent(query), {
-        target: "#mail-list",
-        swap: "innerHTML",
-        source: "#email-search",
-      });
-    }
+    htmx.ajax("GET", "/api/ui/email/search-all?" + params.toString(), {
+      target: "#mail-list",
+      swap: "innerHTML",
+      source: "#email-search",
+    });
   }
 
   var searchDebounceTimer = null;

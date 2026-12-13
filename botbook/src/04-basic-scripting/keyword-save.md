@@ -45,5 +45,20 @@ Implementation: `botserver/crates/botbasic_data/src/keywords/data_operations/reg
 (`execute_save`); the positional rewrite is in
 `botserver/crates/botbasic_compiler/src/save_conversion/`.
 
+## SAVE FROM UNSTRUCTURED
+
+`SAVE FROM UNSTRUCTURED "table", text` extracts one record from free text with
+the bot LLM and inserts it into `table`. It is a different verb from `SAVE`: the
+compiler rewrites it to `save_from_unstructured(table, text)`, which returns the
+new record id (or an `ERROR:` string). The same verb spelled `SAVE_FROM_UNSTRUCTURED`
+in older scripts is accepted.
+
+```basic
+id = SAVE FROM UNSTRUCTURED "leads", "Maria Silva, ACME, maria@acme.test"
+```
+
+The table must exist and the session role needs write access. The schema drives
+the extraction prompt; columns the model cannot fill are left at their defaults.
+
 See also [INSERT](./keyword-insert.md), [UPDATE](./keyword-update.md) and
 [the generated data reference](./generated/data.md).
