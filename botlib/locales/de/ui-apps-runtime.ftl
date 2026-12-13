@@ -934,3 +934,13 @@ templates-context-unresolved = Nicht aufgelöste Felder: {fields}
 templates-context-body = Aktueller Text: {body}
 templates-access = Sie haben keinen Zugriff mehr auf diese Vorlage.
 templates-import-title = Importieren
+
+# Missing keys restored from the UI fallbacks (#i18n gate)
+campaigns-delete-list-title = Delete list?
+collab-undo-worksheet = Worksheet { $index }
+collab-undo-cell = that cell
+collab-undo-element = element
+collab-undo-slide = Slide { $index }
+collab-undo-present = present
+collab-undo-deleted = deleted
+collab-undo-element-change = Element change

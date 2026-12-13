@@ -19,3 +19,18 @@ canvas-chat-group-q = Erkläre diese Gruppe und wie sie zusammengestellt wurde.
 canvas-drag-cancelled = Verschieben abgebrochen
 canvas-selection-locked = Die Ebene oder das Element ist gesperrt. Entsperre es zum Verschieben oder Löschen.
 canvas-selection-hint = Pfeiltasten verschieben · Umschalt verschiebt 10 px
+
+# Missing keys restored from the UI fallbacks (#i18n gate)
+outline-title = Outline
+outline-search-placeholder = Search nodes and links
+outline-search-label = Search the diagram outline
+outline-link = link
+outline-group-links = Links ({ $count })
+outline-unavailable = unavailable
+outline-empty = Nothing matches.
+outline-no-items = No objects to list.
+outline-unavailable-target = { $name } is not available
+outline-selected = { $name } selected
+outline-followed = Moved to { $name }
+outline-returned = Back to { $name }
+outline-no-outgoing = No outgoing links

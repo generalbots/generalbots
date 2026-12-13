@@ -333,6 +333,7 @@ mail-signature-links = Ссылки
 mail-signature-add-link = Добавить ссылку
 mail-signature-link-label = Название ссылки
 mail-signature-link-url = Адрес ссылки
+mail-signature-link-placeholder = https://
 mail-signature-remove-link = Удалить ссылку
 mail-signature-logo = Логотип (SVG)
 mail-signature-logo-alt = Описание логотипа

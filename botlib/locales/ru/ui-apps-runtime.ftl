@@ -1133,3 +1133,13 @@ templates-context-unresolved = Неразрешённые поля: {fields}
 templates-context-body = Текущий текст: {body}
 templates-access = У вас больше нет доступа к этому шаблону.
 templates-import-title = Импорт
+
+# Missing keys restored from the UI fallbacks (#i18n gate)
+campaigns-delete-list-title = Delete list?
+collab-undo-worksheet = Worksheet { $index }
+collab-undo-cell = that cell
+collab-undo-element = element
+collab-undo-slide = Slide { $index }
+collab-undo-present = present
+collab-undo-deleted = deleted
+collab-undo-element-change = Element change

@@ -191,10 +191,14 @@ function resetScene(booted, layers) {
 function select(C, elements) {
     C.selectedElements = new Set(elements);
     C.selectedElement = elements[0] || null;
-    C.dragSnapshot = elements.map((el) => ({
-        el, x: el.x, y: el.y, w: el.width || 0, h: el.height || 0,
-        points: el.points ? el.points.map((point) => ({ x: point.x, y: point.y })) : null
-    }));
+    C.dragSnapshot = elements.map((el) => {
+        const box = C.elementBox(el);
+        return {
+            el, x: el.x, y: el.y, w: el.width || 0, h: el.height || 0,
+            bx: box.x, by: box.y, bw: box.w, bh: box.h,
+            points: el.points ? el.points.map((point) => ({ x: point.x, y: point.y })) : null
+        };
+    });
 }
 
 const checks = [];
@@ -291,6 +295,17 @@ check("undo and redo keep the selection, coordinates and rotation", () => {
     C.redo();
     assert.strictEqual(C.elements[0].x, 20, "redo reapplies the move");
     assert.strictEqual(C.elements[1].x, 60, "redo moves the whole group");
+
+    for (let cycle = 0; cycle < 3; cycle += 1) {
+        select(C, [C.elements[0], C.elements[1]]);
+        C.applySelectionMove(5, 5);
+        C.saveHistory();
+        C.undo();
+        assert.strictEqual(C.elements[0].x, 20, `cycle ${cycle + 1}: undo restores x`);
+        assert.strictEqual(C.elements[1].x, 60, `cycle ${cycle + 1}: undo restores the group`);
+        assert.strictEqual(C.elements[0].rotation, 45, `cycle ${cycle + 1}: rotation survives`);
+        assert.strictEqual(C.selectedElements.size, 2, `cycle ${cycle + 1}: selection survives`);
+    }
 });
 
 check("a locked layer blocks moves and deletes", () => {

@@ -158,3 +158,7 @@ vibe-projects-delete = Projekt löschen
 vibe-projects-unnamed = Unbenanntes Projekt
 vibe-graph-outline-title = Gliederung
 vibe-graph-outline-toggle = Gliederung ein- oder ausblenden
+
+# Missing keys restored from the UI fallbacks (#i18n gate)
+vibe-project-type-required = Please select a project type
+vibe-project-name-required = Please enter a project name

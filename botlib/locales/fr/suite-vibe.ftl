@@ -158,3 +158,7 @@ vibe-projects-delete = Supprimer le projet
 vibe-projects-unnamed = Projet sans nom
 vibe-graph-outline-title = Plan
 vibe-graph-outline-toggle = Afficher ou masquer le plan
+
+# Missing keys restored from the UI fallbacks (#i18n gate)
+vibe-project-type-required = Please select a project type
+vibe-project-name-required = Please enter a project name

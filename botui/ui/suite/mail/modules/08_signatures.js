@@ -136,7 +136,7 @@
         urlInput.type = "url";
         urlInput.className = "sig-link-url";
         urlInput.value = href || "";
-        urlInput.placeholder = "https://";
+        urlInput.placeholder = mailT("mail-signature-link-placeholder", "https://");
         urlInput.setAttribute("aria-label", mailT("mail-signature-link-url", "Link address"));
         var remove = el("button", "btn-link", "\u00d7");
         remove.type = "button";

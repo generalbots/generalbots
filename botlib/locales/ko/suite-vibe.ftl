@@ -163,3 +163,7 @@ vibe-projects-delete = 프로젝트 삭제
 vibe-projects-unnamed = 이름 없는 프로젝트
 vibe-graph-outline-title = 개요
 vibe-graph-outline-toggle = 개요 표시/숨기기
+
+# Missing keys restored from the UI fallbacks (#i18n gate)
+vibe-project-type-required = Please select a project type
+vibe-project-name-required = Please enter a project name

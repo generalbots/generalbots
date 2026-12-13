@@ -326,7 +326,7 @@ pub async fn render_signature(
             Err(error) => return design_error(&error).into_response(),
         }
     };
-    let design = match sanitize_design(payload.design.as_ref().unwrap_or(&Value::Null)) {
+    let mut design = match sanitize_design(payload.design.as_ref().unwrap_or(&Value::Null)) {
         Ok(design) => design,
         Err(error) => return design_error(&error).into_response(),
     };
@@ -339,6 +339,9 @@ pub async fn render_signature(
         Ok(image) => image,
         Err(error) => return design_error(&error).into_response(),
     };
+    if let Some(object) = design.as_object_mut() {
+        object.insert("logo_alt".to_string(), Value::String(image.alt.clone()));
+    }
     let html = crate::signature_design::design_html(&design, Some(&image.content_id));
     let source_text = sanitised_source
         .as_ref()

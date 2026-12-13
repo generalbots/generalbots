@@ -89,3 +89,6 @@ slides-trans-status-applied = 이 슬라이드에 전환 효과를 적용했습�
 slides-trans-status-all = 모든 슬라이드에 전환 효과를 적용했습니다
 slides-trans-status-preview = 전환 효과 미리 보기 중
 slides-export-animations-omitted = 애니메이션 타이밍과 화면 전환은 프레젠테이션에 남으며 이 내보내기에는 포함되지 않습니다.
+
+# Missing keys restored from the UI fallbacks (#i18n gate)
+slides-anim-save-failed = Could not save to the deck

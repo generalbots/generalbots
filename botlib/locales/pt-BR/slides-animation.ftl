@@ -89,3 +89,6 @@ slides-trans-status-applied = Transição aplicada a este slide
 slides-trans-status-all = Transição aplicada a todos os slides
 slides-trans-status-preview = Pré-visualizando a transição
 slides-export-animations-omitted = A temporização das animações e as transições ficam na apresentação; esta exportação não as inclui.
+
+# Missing keys restored from the UI fallbacks (#i18n gate)
+slides-anim-save-failed = Could not save to the deck

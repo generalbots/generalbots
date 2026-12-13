@@ -18,11 +18,13 @@
 
     function snapshotBox(snap, dx, dy) {
         var el = snap.el || {};
+        var baseX = snap.bx !== undefined ? snap.bx : snap.x;
+        var baseY = snap.by !== undefined ? snap.by : snap.y;
         return {
-            x: snap.x + dx,
-            y: snap.y + dy,
-            w: snap.w !== undefined ? snap.w : (el.width || 0),
-            h: snap.h !== undefined ? snap.h : (el.height || 0)
+            x: baseX + dx,
+            y: baseY + dy,
+            w: snap.bw !== undefined ? snap.bw : (snap.w !== undefined ? snap.w : (el.width || 0)),
+            h: snap.bh !== undefined ? snap.bh : (snap.h !== undefined ? snap.h : (el.height || 0))
         };
     }
 
@@ -64,7 +66,11 @@
 
     C.computeSnap = function computeSnap(dx, dy) {
         var box = movingBox(dx, dy);
-        if (!box) return { dx: dx, dy: dy };
+        if (!box) {
+            C.snapGuides = [];
+            C.gapHints = [];
+            return { dx: dx, dy: dy };
+        }
 
         var view = C.visibleWorldRect();
         var targets = [{ x: view.x, y: view.y, w: view.w, h: view.h, canvas: true }];
@@ -81,14 +87,10 @@
         var snapY = best.y && Math.abs(best.y.delta) <= threshold ? best.y.delta : 0;
 
         C.snapGuides = [];
-        if (best.x && snapX !== 0) {
-            C.snapGuides.push({ axis: "x", at: best.x.at, canvas: best.x.canvas });
-        } else if (best.x && best.x.delta === 0) {
+        if (best.x && Math.abs(best.x.delta) <= threshold) {
             C.snapGuides.push({ axis: "x", at: best.x.at, canvas: best.x.canvas });
         }
-        if (best.y && snapY !== 0) {
-            C.snapGuides.push({ axis: "y", at: best.y.at, canvas: best.y.canvas });
-        } else if (best.y && best.y.delta === 0) {
+        if (best.y && Math.abs(best.y.delta) <= threshold) {
             C.snapGuides.push({ axis: "y", at: best.y.at, canvas: best.y.canvas });
         }
 
@@ -171,6 +173,7 @@
         C.dragSnapshot.forEach(function (snap) {
             var el = snap.el;
             if (!el || el.x == null) return;
+            if (C.isElementLocked && C.isElementLocked(el)) return;
             var box = snapshotBox(snap, 0, 0);
             boxes.push(box);
             C.ctx.strokeRect(box.x, box.y, box.w || 40, box.h || 30);

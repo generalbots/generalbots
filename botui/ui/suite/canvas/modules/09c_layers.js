@@ -169,6 +169,11 @@
                     el = C.elements[index];
                 }
                 if (el) {
+                    var layer = C.layerFor(el);
+                    if (layer && layer.hidden) {
+                        layer.hidden = false;
+                        C.redraw();
+                    }
                     C.selectElement(el, !!(e.shiftKey || e.ctrlKey || e.metaKey));
                 }
             });

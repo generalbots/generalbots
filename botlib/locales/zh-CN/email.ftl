@@ -333,6 +333,7 @@ mail-signature-links = 链接
 mail-signature-add-link = 添加链接
 mail-signature-link-label = 链接文字
 mail-signature-link-url = 链接地址
+mail-signature-link-placeholder = https://
 mail-signature-remove-link = 移除链接
 mail-signature-logo = 标志 (SVG)
 mail-signature-logo-alt = 标志说明

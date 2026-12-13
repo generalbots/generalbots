@@ -112,7 +112,7 @@ pub fn prepare(payload: &SignaturePayload<'_>) -> Result<PreparedSignature, Desi
 
 fn prepare_with_design(
     payload: &SignaturePayload<'_>,
-    design: Value,
+    mut design: Value,
     source_svg: String,
 ) -> Result<PreparedSignature, DesignError> {
     let image = prepared_image(
@@ -120,6 +120,10 @@ fn prepare_with_design(
         payload.image_background,
         payload.image_alt,
     )?;
+    // The HTML and the inline part must describe the image with the same text.
+    if let (Some(prepared), Some(object)) = (image.as_ref(), design.as_object_mut()) {
+        object.insert("logo_alt".to_string(), Value::String(prepared.alt.clone()));
+    }
     let content_id = image.as_ref().map(|prepared| prepared.content_id.clone());
     let html = match payload.content_html {
         Some(html) if !html.trim().is_empty() => sanitize_output_html(html)?,

@@ -19,3 +19,18 @@ canvas-chat-group-q = このグループとその構成方法を説明してく�
 canvas-drag-cancelled = 移動をキャンセルしました
 canvas-selection-locked = レイヤーまたは要素がロックされています。移動または削除するにはロックを解除してください。
 canvas-selection-hint = 矢印キーで移動 · Shift で 10 px
+
+# Missing keys restored from the UI fallbacks (#i18n gate)
+outline-title = Outline
+outline-search-placeholder = Search nodes and links
+outline-search-label = Search the diagram outline
+outline-link = link
+outline-group-links = Links ({ $count })
+outline-unavailable = unavailable
+outline-empty = Nothing matches.
+outline-no-items = No objects to list.
+outline-unavailable-target = { $name } is not available
+outline-selected = { $name } selected
+outline-followed = Moved to { $name }
+outline-returned = Back to { $name }
+outline-no-outgoing = No outgoing links

@@ -89,3 +89,6 @@ slides-trans-status-applied = このスライドにトランジションを適�
 slides-trans-status-all = すべてのスライドにトランジションを適用しました
 slides-trans-status-preview = トランジションをプレビュー中
 slides-export-animations-omitted = アニメーションのタイミングと画面切り替え効果はプレゼンテーションに残り、このエクスポートには含まれません。
+
+# Missing keys restored from the UI fallbacks (#i18n gate)
+slides-anim-save-failed = Could not save to the deck

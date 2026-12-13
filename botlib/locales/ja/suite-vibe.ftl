@@ -158,3 +158,7 @@ vibe-projects-delete = プロジェクトを削除
 vibe-projects-unnamed = 無題のプロジェクト
 vibe-graph-outline-title = アウトライン
 vibe-graph-outline-toggle = アウトラインの表示/非表示
+
+# Missing keys restored from the UI fallbacks (#i18n gate)
+vibe-project-type-required = Please select a project type
+vibe-project-name-required = Please enter a project name

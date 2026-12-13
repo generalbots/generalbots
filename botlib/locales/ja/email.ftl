@@ -333,6 +333,7 @@ mail-signature-links = リンク
 mail-signature-add-link = リンクを追加
 mail-signature-link-label = リンク名
 mail-signature-link-url = リンク先
+mail-signature-link-placeholder = https://
 mail-signature-remove-link = リンクを削除
 mail-signature-logo = ロゴ (SVG)
 mail-signature-logo-alt = ロゴの説明

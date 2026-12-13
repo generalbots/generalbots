@@ -19,3 +19,18 @@ canvas-chat-group-q = 이 그룹과 조립 방법을 설명하세요.
 canvas-drag-cancelled = 이동 취소됨
 canvas-selection-locked = 레이어나 요소가 잠겨 있습니다. 이동하거나 삭제하려면 잠금을 해제하세요.
 canvas-selection-hint = 화살표 키로 이동 · Shift로 10 px
+
+# Missing keys restored from the UI fallbacks (#i18n gate)
+outline-title = Outline
+outline-search-placeholder = Search nodes and links
+outline-search-label = Search the diagram outline
+outline-link = link
+outline-group-links = Links ({ $count })
+outline-unavailable = unavailable
+outline-empty = Nothing matches.
+outline-no-items = No objects to list.
+outline-unavailable-target = { $name } is not available
+outline-selected = { $name } selected
+outline-followed = Moved to { $name }
+outline-returned = Back to { $name }
+outline-no-outgoing = No outgoing links

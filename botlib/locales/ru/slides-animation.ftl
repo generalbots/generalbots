@@ -89,3 +89,6 @@ slides-trans-status-applied = Перенос на этот слайд
 slides-trans-status-all = Перенос всех слайдов
 slides-trans-status-preview = Обзор переходного периода
 slides-export-animations-omitted = Тайминги анимаций и переходы остаются в презентации; этот экспорт их не включает.
+
+# Missing keys restored from the UI fallbacks (#i18n gate)
+slides-anim-save-failed = Could not save to the deck

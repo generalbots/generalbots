@@ -19,3 +19,18 @@ canvas-chat-group-q = Explain this group and how it was assembled.
 canvas-drag-cancelled = Move cancelled
 canvas-selection-locked = The layer or element is locked. Unlock it to move or delete.
 canvas-selection-hint = Arrow keys nudge · Shift moves 10 px
+
+# Missing keys restored from the UI fallbacks (#i18n gate)
+outline-title = Outline
+outline-search-placeholder = Search nodes and links
+outline-search-label = Search the diagram outline
+outline-link = link
+outline-group-links = Links ({ $count })
+outline-unavailable = unavailable
+outline-empty = Nothing matches.
+outline-no-items = No objects to list.
+outline-unavailable-target = { $name } is not available
+outline-selected = { $name } selected
+outline-followed = Moved to { $name }
+outline-returned = Back to { $name }
+outline-no-outgoing = No outgoing links

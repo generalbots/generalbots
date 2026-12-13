@@ -88,12 +88,17 @@
 
     C.snapshotSelection = function snapshotSelection() {
         return selectedList().map(function (el) {
+            var box = C.elementBox ? C.elementBox(el) : { x: el.x, y: el.y, w: el.width || 0, h: el.height || 0 };
             return {
                 el: el,
                 x: el.x,
                 y: el.y,
                 w: el.width || 0,
                 h: el.height || 0,
+                bx: box.x,
+                by: box.y,
+                bw: box.w,
+                bh: box.h,
                 points: el.points ? el.points.map(function (p) { return { x: p.x, y: p.y }; }) : null
             };
         });

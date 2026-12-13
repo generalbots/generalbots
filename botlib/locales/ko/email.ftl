@@ -333,6 +333,7 @@ mail-signature-links = 링크
 mail-signature-add-link = 링크 추가
 mail-signature-link-label = 링크 이름
 mail-signature-link-url = 링크 주소
+mail-signature-link-placeholder = https://
 mail-signature-remove-link = 링크 제거
 mail-signature-logo = 로고 (SVG)
 mail-signature-logo-alt = 로고 설명

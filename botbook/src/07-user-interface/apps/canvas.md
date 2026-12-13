@@ -49,6 +49,26 @@ Canvas is the collaborative whiteboard in General Bots Suite. Draw diagrams, cre
 | Lock | Prevent edits to layer |
 | Rename | Label layers for clarity |
 
+### Selection, snapping and grouping
+
+Clicking a grouped element selects the whole group; Shift-click adds or removes
+a group from the selection. A drag moves the whole selection, and the union box
+of that selection is what snaps — to the visible viewport edges, to visible
+elements, and to equal gaps. The tolerance is six screen pixels, converted to
+world units with the current zoom, so the same gesture snaps the same way at
+10% and at 500%, on a panned canvas as well as at the origin.
+
+A drag previews the original boxes and a group outline. Escape cancels it and
+restores the exact coordinates. One completed drag is one undo step; undo and
+redo keep the selection, rotation, connectors and layer order.
+
+Hidden layers are not drawn, hit-tested or used as snap targets. A locked layer
+or element stays selectable but refuses moves, resizes and deletes; the inline
+selection note explains why. The layer list selects the exact element by id,
+independent of zoom and pan, and returns keyboard focus to the row that
+replaced the re-rendered one. The numeric X and Y fields move the whole
+selection, and the arrow keys nudge it by 1 px (Shift: 10 px).
+
 ### Export
 
 | Format | Description |
@@ -83,10 +103,13 @@ in `botui/ui/suite/canvas/modules/00_draw_codec.js`: `i` (id), `t` (numeric
 type code), `x`/`y`, `w`/`h`, `a`/`b`/`c`/`d` (line endpoints), `s`/`f`
 (stroke/fill), `k` (stroke width), `r` (rotation), `o` (opacity), `z` (font
 size), `e` (text), `p` (flat path points), `m` (image source) and `l`
-(layer). Unknown fields are kept under `"$x"`, so loading and saving a document
-never drops a value the codec does not recognise. Numbers are passed through
-unchanged; `NaN`, the infinities and negative zero use the sentinels
-`"~nan"`, `"~inf"`, `"~-inf"` and `"~-0"`.
+(layer). The document also carries `layers` (id, name, hidden, locked, in
+stacking order) and `activeLayerId`, so reopening a board keeps the same layer
+list. Per-element extras such as `group` and `locked` are kept under `"$x"`
+because they are not one of the short keys. Unknown fields are kept under
+`"$x"`, so loading and saving a document never drops a value the codec does not
+recognise. Numbers are passed through unchanged; `NaN`, the infinities and
+negative zero use the sentinels `"~nan"`, `"~inf"`, `"~-inf"` and `"~-0"`.
 
 Loading accepts version 2 and version 3 and keeps the in-memory element shape
 (`type` label, `width`, `height`, `strokeWidth`, `points` as `{x, y}` objects).
@@ -132,6 +155,9 @@ small integer code, with the original label preserved for the down migration.
 | `Ctrl+A` | Select all |
 | `Ctrl+G` | Group selected elements |
 | `Ctrl+Shift+G` | Ungroup elements |
+| Arrow keys | Nudge the selection by 1 px |
+| `Shift`+Arrow keys | Nudge the selection by 10 px |
+| `Escape` | Cancel the current drag and restore its coordinates |
 | `Delete` | Delete selected |
 | `Ctrl+S` | Save board |
 

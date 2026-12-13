@@ -89,3 +89,6 @@ slides-trans-status-applied = 切换效果已应用到此幻灯片
 slides-trans-status-all = 切换效果已应用到所有幻灯片
 slides-trans-status-preview = 正在预览切换效果
 slides-export-animations-omitted = 动画计时和幻灯片切换效果保留在演示文稿中；此导出不包含它们。
+
+# Missing keys restored from the UI fallbacks (#i18n gate)
+slides-anim-save-failed = Could not save to the deck

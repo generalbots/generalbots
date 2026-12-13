@@ -5,8 +5,8 @@
     const pageSize = 100;
     const esc = value => String(value ?? "").replace(/[&<>"']/g,
         char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
-    const t = (key, fallback) => esc(window.gbT?.("xrm-" + key, fallback) || fallback);
-    const label = (key, fallback) => t("rel-" + key, fallback);
+    const xrmT = (key, fallback) => esc(window.gbT?.("xrm-" + key, fallback) || fallback);
+    const label = (key, fallback) => xrmT("rel-" + key, fallback);
     const options = (entries, selected) => entries.map(([key, name]) =>
         `<option value="${esc(key)}" ${key === selected ? "selected" : ""}>${name}</option>`).join("");
     const displayName = row => row.name || [row.first_name, row.last_name].filter(Boolean).join(" ")
@@ -43,7 +43,7 @@
         active = state;
         const live = () => state === active && root.isConnected;
         const find = selector => root.querySelector(selector);
-        const waiting = t("loading", "Loading…");
+        const waiting = xrmT("loading", "Loading…");
         const retry = () => `${label("failed", "Unable to load this portfolio. Please retry.")}
             <button type="button" data-action="retry">${label("retry", "Retry")}</button>`;
         root.innerHTML = `<section class="xr-wrap">
@@ -55,14 +55,14 @@
                 <select class="xr-category" aria-label="${label("portfolio", "Portfolio")}">
                     ${options(Object.entries(portfolios()), category)}</select>
                 <select class="xr-kind" aria-label="${label("kind", "Record type")}" disabled>
-                    ${options([["accounts", t("accounts", "Accounts")], ["contacts", t("contacts", "Contacts")]])}</select>
+                    ${options([["accounts", xrmT("accounts", "Accounts")], ["contacts", xrmT("contacts", "Contacts")]])}</select>
                 <input type="search" placeholder="${label("search", "Search this portfolio")}"
                     aria-label="${label("search", "Search this portfolio")}" disabled>
                 <div class="xr-switch">
                     <button type="button" data-action="board" aria-pressed="true">${label("board", "Board")}</button>
                     <button type="button" data-action="list" aria-pressed="false">${label("list", "List")}</button>
                 </div>
-                <button type="button" data-action="campaign" hidden>${t("campaigns-empty-action", "Create a campaign")}</button>
+                <button type="button" data-action="campaign" hidden>${xrmT("campaigns-empty-action", "Create a campaign")}</button>
                 <button type="button" data-action="edit">${label("edit-pipeline", "Edit pipeline")}</button>
                 <button type="button" class="xr-primary" data-action="new" disabled>+</button>
             </div>
@@ -136,7 +136,7 @@
             const rows = state.rows;
             if (state.mode === "list" && rows.length) {
                 results.innerHTML = `<div class="xr-list">
-                    <div class="xr-head"><span>${t("col-name", "Name")}</span><span>${t("stage", "Stage")}</span>
+                    <div class="xr-head"><span>${xrmT("col-name", "Name")}</span><span>${xrmT("stage", "Stage")}</span>
                     <span>${label("next-step", "Next action")}</span><span>${label("due", "Follow-up date")}</span></div>
                     ${rows.map(record).join("")}</div>`;
                 return;
@@ -259,16 +259,16 @@
         const heading = row ? esc(displayName(row)) :
             account ? label("new-account", "New account") : label("new-contact", "New contact");
         const base = account ? [
-            ["name", t("col-name", "Name")], ["industry", t("col-industry", "Industry")],
+            ["name", xrmT("col-name", "Name")], ["industry", xrmT("col-industry", "Industry")],
             ["website", label("website", "Website")]
         ] : [
             ["first_name", label("first", "First name")], ["last_name", label("last", "Last name")],
-            ["company", t("company", "Company")], ["job_title", label("title", "Job title")]
+            ["company", xrmT("company", "Company")], ["job_title", label("title", "Job title")]
         ];
-        base.push(["email", t("email", "Email"), "email"], ["phone", t("phone", "Phone"), "tel"]);
+        base.push(["email", xrmT("email", "Email"), "email"], ["phone", xrmT("phone", "Phone"), "tel"]);
         const fields = new Map(base.map(([key, name, type]) => [key, { name, type, value: row?.[key] }]));
         const notes = account ? "description" : "notes";
-        fields.set(notes, { name: t("notes", "Notes"), type: "textarea", value: row?.[notes] });
+        fields.set(notes, { name: xrmT("notes", "Notes"), type: "textarea", value: row?.[notes] });
         function add(key, name, type) {
             if (fields.has(key) || ["pipeline_id", "stage", "__proto__", "constructor", "prototype"].includes(key)) return;
             fields.set(key, { name, type, value: custom[key], custom: true });
@@ -299,10 +299,10 @@
         dialog.innerHTML = `<form>
             <header><small>${portfolios()[category]}</small><h2 id="xr-heading">${heading}</h2></header>
             <div class="xr-grid">
-                <label>${t("pipeline", "Pipeline")}<select class="xr-pipe" ${!row ? "disabled" : ""}>
+                <label>${xrmT("pipeline", "Pipeline")}<select class="xr-pipe" ${!row ? "disabled" : ""}>
                     ${options([...(view ? [] : [["", unassignedOption()]]),
                         ...views.map(item => [item.pipeline.id, esc(item.pipeline.name)])], lane?.pipeline || view?.pipeline.id)}</select></label>
-                <label>${t("stage", "Stage")}<select class="xr-stage" ${!row ? "disabled" : ""}></select></label>
+                <label>${xrmT("stage", "Stage")}<select class="xr-stage" ${!row ? "disabled" : ""}></select></label>
                 ${inputs.join("")}
             </div>
             <footer><span role="status" aria-live="polite"></span>

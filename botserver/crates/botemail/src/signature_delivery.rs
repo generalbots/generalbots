@@ -142,7 +142,11 @@ pub fn for_send(
         }
         let is_default = row.is_default.unwrap_or(false);
         let delivery = delivery_from(row);
-        if body.contains(&format!("cid:{}", delivery.content_id)) {
+        // The composer wraps an inserted signature in SIGNATURE_MARKER; only
+        // then is the cid in the body the signature for this message.
+        if body.contains(SIGNATURE_MARKER)
+            && body.contains(&format!("cid:{}", delivery.content_id))
+        {
             return Some(delivery);
         }
         if is_default && default.is_none() {

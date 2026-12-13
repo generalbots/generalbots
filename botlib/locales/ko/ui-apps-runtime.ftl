@@ -1108,3 +1108,13 @@ templates-context-unresolved = 해결되지 않은 필드: {fields}
 templates-context-body = 현재 본문: {body}
 templates-access = 더 이상 이 템플릿에 접근할 수 없습니다.
 templates-import-title = 가져오기
+
+# Missing keys restored from the UI fallbacks (#i18n gate)
+campaigns-delete-list-title = Delete list?
+collab-undo-worksheet = Worksheet { $index }
+collab-undo-cell = that cell
+collab-undo-element = element
+collab-undo-slide = Slide { $index }
+collab-undo-present = present
+collab-undo-deleted = deleted
+collab-undo-element-change = Element change

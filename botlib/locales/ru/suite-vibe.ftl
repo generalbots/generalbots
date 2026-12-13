@@ -163,3 +163,7 @@ vibe-projects-delete = Удалить проект
 vibe-projects-unnamed = Проект без названия
 vibe-graph-outline-title = Структура
 vibe-graph-outline-toggle = Показать или скрыть структуру
+
+# Missing keys restored from the UI fallbacks (#i18n gate)
+vibe-project-type-required = Please select a project type
+vibe-project-name-required = Please enter a project name

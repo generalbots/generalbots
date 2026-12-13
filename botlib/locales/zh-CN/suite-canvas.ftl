@@ -19,3 +19,18 @@ canvas-chat-group-q = 解释此组及其组合方式。
 canvas-drag-cancelled = 移动已取消
 canvas-selection-locked = 图层或元素已锁定。请解锁后再移动或删除。
 canvas-selection-hint = 方向键微移 · Shift 移动 10 px
+
+# Missing keys restored from the UI fallbacks (#i18n gate)
+outline-title = Outline
+outline-search-placeholder = Search nodes and links
+outline-search-label = Search the diagram outline
+outline-link = link
+outline-group-links = Links ({ $count })
+outline-unavailable = unavailable
+outline-empty = Nothing matches.
+outline-no-items = No objects to list.
+outline-unavailable-target = { $name } is not available
+outline-selected = { $name } selected
+outline-followed = Moved to { $name }
+outline-returned = Back to { $name }
+outline-no-outgoing = No outgoing links
