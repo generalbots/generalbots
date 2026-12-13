@@ -13,6 +13,7 @@ use uuid::Uuid;
 
 use super::engine;
 use super::revision::RevisionRegistry;
+use super::review::ReviewerState;
 use super::signing::{verify_decision, version_hash};
 use super::types::{
     ApprovalRecord, ApprovalStatus, ApprovalStep, DecisionKind, Delegation, PublishedArtifact,
@@ -56,6 +57,7 @@ impl ApprovalStore {
         Self {
             records: RwLock::new(HashMap::new()),
             reviews: RwLock::new(HashMap::new()),
+            revisions: RevisionRegistry::default(),
             secret: signing_secret(),
         }
     }

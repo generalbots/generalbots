@@ -180,6 +180,8 @@ function loadLiveModule() {
     },
   };
   window.GBToasts = { show: function () {} };
+  const gbT = function (key, fallback) { return fallback || key; };
+  window.gbT = gbT;
   window.GBLiveSvg = {
     render: function (state, block) {
       state.root = {

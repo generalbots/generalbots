@@ -17,6 +17,7 @@ use super::*;
 use botbasic_types::{BasicRuntime, UserSession};
 use diesel::r2d2::{ConnectionManager, Pool};
 use rhai::{Dynamic, Engine};
+use serde_json::json;
 use std::collections::HashMap;
 use std::sync::Mutex;
 use uuid::Uuid;

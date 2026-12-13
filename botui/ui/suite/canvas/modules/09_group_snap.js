@@ -204,6 +204,20 @@
         C.ctx.restore();
     };
 
+    C.drawDragOrigins = function drawDragOrigins() {
+        if (!C.ctx || !C.dragSnapshot || !C.dragSnapshot.length) return;
+        C.ctx.save();
+        C.ctx.strokeStyle = "var(--id-muted)";
+        C.ctx.lineWidth = 1 / C.zoom;
+        C.ctx.setLineDash([4 / C.zoom, 4 / C.zoom]);
+        C.dragSnapshot.forEach(function (snap) {
+            var el = snap.el;
+            if (el.x == null) return;
+            C.ctx.strokeRect(snap.x, snap.y, el.width || 40, el.height || 30);
+        });
+        C.ctx.restore();
+    };
+
     C.drawSelectionSet = function drawSelectionSet() {
         selectedList().forEach(function (el) {
             C.drawSelection(el);

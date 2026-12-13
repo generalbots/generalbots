@@ -393,7 +393,7 @@
         if (appId.indexOf("chat") !== 0) return;
         window.setTimeout(function () { consumeStoredHandoff(); bindComposerQuestion(); }, 60);
       });
-      document.addEventListener("gb-chat-message-sent", function () {
+      window.addEventListener("gb-chat-message-sent", function () {
         STATE.ctx = null;
         var store = storage("sessionStorage");
         if (store) store.removeItem(RETURN_KEY);

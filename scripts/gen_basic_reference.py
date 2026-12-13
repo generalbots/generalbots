@@ -272,10 +272,18 @@ def main() -> int:
     ap.add_argument("--check", action="store_true", help="fail when pages are stale")
     args = ap.parse_args()
     inv = build_inventory()
+    bindings = build_bindings(inv)
     if args.report:
         report(inv)
+        statuses: dict[str, int] = {}
+        for row in bindings["rows"]:
+            status = row["profiles"]["default"]["status"]
+            statuses[status] = statuses.get(status, 0) + 1
+        print("\nadvertised bindings (default profile):")
+        for status in sorted(statuses):
+            print(f"  {status}: {statuses[status]}")
         return 0
-    files = render(inv)
+    files = render(inv, bindings)
     if args.check:
         stale = [p for p, body in files.items() if not p.is_file() or read(p) != body]
         summary = REPO / "botbook" / "src" / "SUMMARY.md"
@@ -295,6 +303,9 @@ def main() -> int:
             print(f"not in SUMMARY.md: {p.relative_to(book_src)}")
         for source in missing_sources:
             print(f"source does not exist: {source}")
+        for path, body in extra_files(bindings).items():
+            if not path.is_file() or read(path) != body:
+                print(f"stale: {path.relative_to(REPO)}")
         for claim in inv["doc_claims"]:
             print(f"documented but not registered: {claim['name']} "
                   f"(botbook/src/04-basic-scripting/{claim['page']})")
@@ -307,7 +318,9 @@ def main() -> int:
         return 1 if (stale or unregistered or missing_sources or inv["doc_claims"]
                      or inv["reactivated"] or inv["advertised_unavailable"]) else 0
     OUT_DIR.mkdir(parents=True, exist_ok=True)
+    files.update(extra_files(bindings))
     for path, body in sorted(files.items()):
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(body, encoding="utf-8")
     over = [p for p, b in files.items() if b.count("\n") > 450]
     syntax = sum(1 for k in inv["keywords"] if k["status"] != "directive")

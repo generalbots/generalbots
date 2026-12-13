@@ -99,7 +99,7 @@ fn linked_html(context: &ContextData, folder: &str) -> String {
             context.thread_id
         );
         let href = format!(
-            "/crm?record_type={}&record_id={}&return={}",
+            "/xrm?record_type={}&record_id={}&return={}",
             escape(&row.kind),
             row.record_id,
             escape(&return_path)

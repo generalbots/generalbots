@@ -53,6 +53,7 @@
         } else if (C.selectedElement) {
             C.drawSelection(C.selectedElement);
         }
+        if (C.drawDragOrigins) C.drawDragOrigins();
         if (C.drawSnapGuides) C.drawSnapGuides();
         C.ctx.restore();
         C.drawMiniMap();

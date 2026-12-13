@@ -22,6 +22,16 @@
         <div class="learn-app-stat-card"><span class="learn-app-stat-label" data-i18n="learn-app-badges">Badges</span><span class="learn-app-stat-value purple" id="la-stat-badges">0</span></div>
     </div>
 
+    <section class="learn-app-continue" id="la-continue" hidden aria-labelledby="la-continue-title">
+        <div class="learn-app-continue-body">
+            <p class="learn-app-continue-eyebrow" data-i18n="learn-app-continue-eyebrow">Continue learning</p>
+            <h2 id="la-continue-title"></h2>
+            <p class="learn-app-continue-meta" id="la-continue-meta"></p>
+            <div class="learn-app-progress" id="la-continue-progress" hidden><div class="learn-app-progress-fill" id="la-continue-fill" style="width:0%"></div></div>
+        </div>
+        <button type="button" class="learn-app-btn learn-app-btn-primary" id="la-continue-run" data-i18n="learn-app-resume">Resume</button>
+    </section>
+
     <nav class="learn-app-tabs">
         <button class="learn-app-tab active" data-tab="courses" onclick="window._learnApp.switchTab('courses',this)" data-i18n="learn-app-tab-courses">Courses</button>
         <button class="learn-app-tab" data-tab="certifications" onclick="window._learnApp.switchTab('certifications',this)" data-i18n="learn-app-tab-certifications">Certifications</button>

@@ -203,18 +203,9 @@ pub struct AuditBoundary {
     pub claim: &'static str,
 }
 
-const VERSION_SOURCE: &str = "Cargo.toml workspace version and the release MANIFEST.json";
-
-/// Events that require the scope statement to be reviewed again.
-pub const REVIEW_TRIGGERS: [&str; 4] = [
-    "a release tag that changes the deployed version",
-    "a new supplier, data category or processing location",
-    "a product-matrix change that moves an app between tiers",
-    "a connector or workflow that changes the data flow",
-];
-
 mod data;
 
+pub use data::REVIEW_TRIGGERS;
 use data::{CLOUD, DESKTOP, OS};
 
 impl AuditBoundary {
