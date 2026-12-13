@@ -81,7 +81,7 @@ column names the surface to use instead, or says there is no BASIC form.
 | `DECIDE` | no BASIC form; decisions run through the AutoTask decide API | 0 |
 | `MCP INVOKE` | USE TOOL with a {tool}.mcp.json manifest | 0 |
 | `MCP LIST TOOLS` | USE TOOL with a {tool}.mcp.json manifest | 0 |
-| `ON CHANGE` | no BASIC form; folder monitoring is configured in the app/API | 0 |
+| `ON CHANGE` | folder and record monitoring is configured in the app/API; no Rhai statement or compiler directive with this name exists | 0 |
 | `OPTION A OR B` | HEAR menu + IF, or the AutoTask decide API | 0 |
 | `PLAN END` | ORCHESTRATE WORKFLOW + STEP … BOT … | 0 |
 | `PLAN START` | ORCHESTRATE WORKFLOW + STEP … BOT … | 0 |

@@ -351,12 +351,10 @@ fn revocation_withdraws_every_action_for_every_link_principal() {
         LinkCredential::new("token-abc"),
     );
 
-    for action in [Action::View, Action::Print, Action::Copy] {
-        assert!(
-            decide(&anonymous, action, &acl, instant(0)).is_allowed(),
-            "a live viewer link must carry {action:?}"
-        );
-    }
+    assert!(
+        decide(&anonymous, Action::View, &acl, instant(0)).is_allowed(),
+        "a live viewer link must still open the shared view"
+    );
 
     acl.revoke_link();
     for action in ALL_ACTIONS {

@@ -236,5 +236,9 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
         if (e.key === "Escape") closeTicketsModal();
     });
 
+    if (window.GBTicketsPane && typeof window.GBTicketsPane.mount === "function") {
+        window.GBTicketsPane.mount();
+    }
+
     if (window.i18n && window.i18n.translatePage) window.i18n.translatePage();
 })();

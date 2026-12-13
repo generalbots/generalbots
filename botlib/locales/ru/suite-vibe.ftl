@@ -161,3 +161,5 @@ vibe-projects-none = Нет проектов
 vibe-projects-info = Информация о проекте
 vibe-projects-delete = Удалить проект
 vibe-projects-unnamed = Проект без названия
+vibe-graph-outline-title = Структура
+vibe-graph-outline-toggle = Показать или скрыть структуру

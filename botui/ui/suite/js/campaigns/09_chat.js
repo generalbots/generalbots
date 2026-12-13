@@ -8,6 +8,7 @@ window.CampStudio = window.CampStudio || {};
 
 window.CampStudio.chat = {
   mounted: false,
+  bound: false,
   controller: null,
   campaign: null,
 

@@ -362,45 +362,11 @@
         compareEl.hidden = true;
     }
 
-    async function saveBuffer(buffer, force) {
-        if (!buffer) return;
-        if (!force) {
-            var check = await api(fileUrl(buffer.path));
-            if (check.ok) {
-                var data = await check.json();
-                var disk = data && typeof data.content === "string" ? data.content : "";
-                if (disk !== buffer.saved) {
-                    buffer.server = disk;
-                    showConflict(buffer);
-                    showState(t("editor-concurrent-change", "This file changed on disk. Compare both versions before saving."), true);
-                    return;
-                }
-            }
+    function saveActive(force) {
+        if (window.GBEditorChanges && typeof window.GBEditorChanges.saveBuffer === "function") {
+            return window.GBEditorChanges.saveBuffer(buffers[activePath], force);
         }
-        var spinner = document.getElementById("save-spinner");
-        if (spinner) spinner.style.display = "inline-block";
-        try {
-            var response = await api("/api/vibe/projects/" + encodeURIComponent(projectId()) + "/files", {
-                method: "POST",
-                body: JSON.stringify({ path: buffer.path, content: buffer.value })
-            });
-            if (!response.ok) throw new Error("HTTP " + response.status);
-            buffer.saved = buffer.value;
-            buffer.server = buffer.value;
-            conflictEl.hidden = true;
-            if (typeof window.showSaveNotification === "function") {
-                window.showSaveNotification({ detail: { successful: true } });
-            }
-            showState(t("editor-file-saved", "Saved."), false);
-            renderTabs(); renderChangedList(); updateBar(); syncDirtyIndicator();
-        } catch (err) {
-            if (typeof window.showSaveNotification === "function") {
-                window.showSaveNotification({ detail: { successful: false } });
-            }
-            showState(t("editor-save-failed-inline", "Save failed: {error}. Your draft is kept.", { error: err.message }), true);
-        } finally {
-            if (spinner) spinner.style.display = "none";
-        }
+        return undefined;
     }
 
     function buildUi() {
@@ -462,7 +428,7 @@
             renderTabs(); renderChangedList(); updateBar(); syncDirtyIndicator();
         });
         conflictEl.querySelector("[data-editor-keep-mine]").addEventListener("click", function () {
-            saveBuffer(buffers[activePath], true);
+            saveActive(true);
         });
         conflictEl.querySelector("[data-editor-later]").addEventListener("click", function () {
             conflictEl.hidden = true;

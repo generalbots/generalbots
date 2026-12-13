@@ -134,7 +134,7 @@
         [["products-sku", "SKU", product.sku || "—"],
             ["products-category", "Category", product.category || "—"],
             ["products-compare-base", "Base price", money(product.price, product.currency)],
-            ["products-currency", "Currency", product.currency || ""],
+            ["billing-currency", "Currency", product.currency || ""],
             ["products-unit", "Unit", product.unit || ""]].forEach(([key, fallback, value]) => {
             const row = el("div", "products-compare-fact");
             row.append(el("span", "products-compare-fact-label", t(key, fallback)));

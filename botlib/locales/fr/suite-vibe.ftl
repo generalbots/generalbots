@@ -156,3 +156,5 @@ vibe-projects-none = Aucun projet
 vibe-projects-info = Informations du projet
 vibe-projects-delete = Supprimer le projet
 vibe-projects-unnamed = Projet sans nom
+vibe-graph-outline-title = Plan
+vibe-graph-outline-toggle = Afficher ou masquer le plan

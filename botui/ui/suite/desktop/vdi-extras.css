@@ -174,6 +174,13 @@ select.input {
     margin-left: auto;
 }
 
+#vdi-session-confirm {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--id-space-2);
+}
+
 .session-toolbar {
     position: sticky;
     top: 0;

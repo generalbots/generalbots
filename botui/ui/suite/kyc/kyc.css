@@ -113,3 +113,27 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* #3531 — grouped review queue beside a checklist detail. */
+.kyc-review-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,38%);gap:14px;align-items:start}
+.kyc-review-detail{position:sticky;top:0;padding:14px;border:1px solid var(--id-line);border-radius:var(--id-radius-control);background:var(--id-surface-solid);box-shadow:var(--id-shadow-card)}
+.kyc-review-detail[hidden]{display:none}
+.kyc-review-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.kyc-review-head h2{margin:0;font-size:var(--id-text-md)}
+.kyc-review-group h3{margin:12px 0 8px;font-size:var(--text-2xs);text-transform:uppercase;letter-spacing:.5px;color:var(--id-muted)}
+.kyc-review-card{cursor:pointer}
+.kyc-review-card.is-selected{border-color:var(--id-accent);box-shadow:var(--id-focus)}
+.kyc-review-why{margin:6px 0;color:var(--id-warn-text);font-size:var(--text-2xs)}
+.kyc-review-meta{color:var(--id-muted);font-size:var(--text-2xs)}
+.kyc-review-evidence-note{padding:8px;border:1px dashed var(--id-line);border-radius:var(--id-radius-sm);color:var(--id-muted);font-size:var(--text-2xs)}
+.kyc-checklist{list-style:none;display:grid;gap:6px;margin:0;padding:0}
+.kyc-checklist-step{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--id-line-soft);border-radius:var(--id-radius-sm);font-size:var(--id-text-xs)}
+.kyc-checklist-mark{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:var(--id-radius-pill);background:var(--id-fill);color:var(--id-muted);font-weight:700}
+.kyc-checklist-step[data-step-state="verified"] .kyc-checklist-mark{background:var(--id-success-soft);color:var(--id-success-text)}
+.kyc-checklist-step[data-step-state="missing"] .kyc-checklist-mark,.kyc-checklist-step[data-step-state="expired"] .kyc-checklist-mark{background:var(--id-danger-soft);color:var(--id-danger-text)}
+.kyc-checklist-state{margin-left:auto;color:var(--id-muted);font-size:var(--text-2xs)}
+.kyc-review-history{display:grid;gap:4px;font-size:var(--text-2xs);color:var(--id-muted)}
+.kyc-history-row{display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid var(--id-line-soft);padding-bottom:4px}
+.kyc-review-actions{display:flex;gap:8px;margin-top:12px}
+.kyc-chat-host{margin:12px 20px}
+@media (max-width:900px){.kyc-review-layout{grid-template-columns:1fr}.kyc-review-detail{position:static}}

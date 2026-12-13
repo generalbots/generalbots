@@ -156,3 +156,5 @@ vibe-projects-none = 无项目
 vibe-projects-info = 项目信息
 vibe-projects-delete = 删除项目
 vibe-projects-unnamed = 未命名项目
+vibe-graph-outline-title = 大纲
+vibe-graph-outline-toggle = 显示或隐藏大纲

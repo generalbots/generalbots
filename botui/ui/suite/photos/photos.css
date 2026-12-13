@@ -167,19 +167,6 @@
     background: var(--id-paper);
     box-shadow: var(--id-shadow-float);
 }
-.gb-photos .photos-lightbox {
-    flex-direction: column;
-    gap: var(--id-space-3);
-}
-.gb-photos .photos-lb-desktop {
-    width: min(90vw, 960px);
-    height: min(70vh, 560px);
-    border: 1px solid var(--id-line);
-    border-radius: var(--id-radius-card);
-    overflow: hidden;
-    background: var(--id-paper);
-    box-shadow: var(--id-shadow-float);
-}
 .gb-photos .photos-lightbox img {
     width: 100%;
     height: 100%;

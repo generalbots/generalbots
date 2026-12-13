@@ -161,3 +161,5 @@ vibe-projects-none = Nenhum projeto
 vibe-projects-info = Informações do projeto
 vibe-projects-delete = Excluir projeto
 vibe-projects-unnamed = Projeto sem nome
+vibe-graph-outline-title = Estrutura
+vibe-graph-outline-toggle = Mostrar ou ocultar a estrutura

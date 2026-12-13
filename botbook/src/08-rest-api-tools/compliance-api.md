@@ -10,7 +10,7 @@ all mounted together by the `compliance` feature
 
 | Surface | Route table |
 |---|---|
-| JSON API | `botcompliance/src/lib.rs:86-114` (21 route entries, 28 method/path pairs) |
+| JSON API | `botcompliance/src/lib.rs:93-137` (28 route entries, 47 method/path pairs) |
 | Dashboard fragments, scan, export | `botcompliance/src/dashboard/mod.rs:36-45` (7 routes) |
 | Server-rendered pages | `botcompliance/src/ui/handle_compliance_framework_page.rs:230-235` |
 

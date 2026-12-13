@@ -80,11 +80,10 @@ function runHandoff(withChat) {
 
 const seeded = runHandoff(true);
 assert.strictEqual(seeded.calls.length, 1, "one click seeds one draft");
-assert.deepStrictEqual(seeded.calls[0], {
-  type: "person",
-  id: "50000000-0000-4000-8000-000000000001",
-  name: "Ana Souza"
-}, "the draft names the record the user clicked");
+assert.strictEqual(seeded.calls[0].type, "person", "the draft is a person context");
+assert.strictEqual(seeded.calls[0].id, "50000000-0000-4000-8000-000000000001",
+  "the draft carries the clicked record id");
+assert.strictEqual(seeded.calls[0].name, "Ana Souza", "the draft names the record the user clicked");
 
 const unavailable = runHandoff(false);
 assert.strictEqual(unavailable.calls.length, 0, "no draft when Chat is absent");

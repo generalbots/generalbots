@@ -486,12 +486,36 @@ function disconnectSession(sessionId) {
 }
 
 function confirmEnd(session) {
-    var question = t("vdi-end-confirm", "End this session? Unsaved work inside the desktop is lost.");
-    if (window.GBModal && typeof window.GBModal.confirm === "function") {
-        window.GBModal.confirm(question, function () { endSession(session.id); }, function () {});
+    var region = document.getElementById("vdi-session-confirm");
+    if (!region) {
+        endSession(session.id);
         return;
     }
-    window.gbLogError ? window.gbLogError(new Error("GBModal unavailable"), "vdi:end-confirm") : null;
+    region.textContent = "";
+    var text = document.createElement("span");
+    text.textContent = t("vdi-end-confirm", "End this session? Unsaved work inside the desktop is lost.");
+    var confirm = document.createElement("button");
+    confirm.type = "button";
+    confirm.className = "btn btn-danger btn-xs";
+    confirm.textContent = t("vdi-end-session", "End session");
+    var cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "btn btn-secondary btn-xs";
+    cancel.textContent = t("action-cancel", "Cancel");
+    confirm.addEventListener("click", function () {
+        region.classList.add("hidden");
+        region.textContent = "";
+        endSession(session.id);
+    });
+    cancel.addEventListener("click", function () {
+        region.classList.add("hidden");
+        region.textContent = "";
+    });
+    region.appendChild(text);
+    region.appendChild(confirm);
+    region.appendChild(cancel);
+    region.classList.remove("hidden");
+    confirm.focus();
 }
 
 async function endSession(sessionId) {

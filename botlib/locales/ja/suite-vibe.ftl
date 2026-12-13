@@ -156,3 +156,5 @@ vibe-projects-none = プロジェクトなし
 vibe-projects-info = プロジェクト情報
 vibe-projects-delete = プロジェクトを削除
 vibe-projects-unnamed = 無題のプロジェクト
+vibe-graph-outline-title = アウトライン
+vibe-graph-outline-toggle = アウトラインの表示/非表示

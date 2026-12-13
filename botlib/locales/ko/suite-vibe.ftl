@@ -161,3 +161,5 @@ vibe-projects-none = 프로젝트 없음
 vibe-projects-info = 프로젝트 정보
 vibe-projects-delete = 프로젝트 삭제
 vibe-projects-unnamed = 이름 없는 프로젝트
+vibe-graph-outline-title = 개요
+vibe-graph-outline-toggle = 개요 표시/숨기기

@@ -156,3 +156,5 @@ vibe-projects-none = Keine Projekte
 vibe-projects-info = Projektinformationen
 vibe-projects-delete = Projekt löschen
 vibe-projects-unnamed = Unbenanntes Projekt
+vibe-graph-outline-title = Gliederung
+vibe-graph-outline-toggle = Gliederung ein- oder ausblenden
