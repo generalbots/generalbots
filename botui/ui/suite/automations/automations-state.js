@@ -21,9 +21,27 @@ async function autoApi(endpoint, options = {}) {
     const response = await fetch(endpoint, Object.assign({}, options, { headers }));
     if (!response.ok) {
         const body = await response.json().catch(() => ({}));
-        throw new Error(body.error || "Request failed (" + response.status + ")");
+        throw new Error(body.error || autoT("ann-api-failed", "Request failed ({status})", { status: response.status }));
     }
     return response.json();
+}
+
+function autoT(key, fallback, params) {
+    return window.gbT ? window.gbT(key, fallback, params) : fallback;
+}
+
+function autoLocale() {
+    return document.documentElement.lang || undefined;
+}
+
+function autoWeekdayName(day) {
+    const date = new Date(Date.UTC(2024, 0, 1 + ((day + 6) % 7)));
+    return date.toLocaleDateString(autoLocale(), { weekday: "long", timeZone: "UTC" });
+}
+
+function autoMonthName(month) {
+    const date = new Date(Date.UTC(2024, Math.max(0, month - 1), 1));
+    return date.toLocaleDateString(autoLocale(), { month: "long", timeZone: "UTC" });
 }
 
 function autoEsc(value) {
@@ -46,9 +64,7 @@ const AUTO_TIMEZONES = [
     "Asia/Tokyo", "Asia/Singapore", "Australia/Sydney"
 ];
 
-const AUTO_DOW_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const AUTO_MONTH_NAMES = ["January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December"];
+
 
 function autoParseField(field, domain) {
     const values = new Set();
@@ -116,33 +132,40 @@ function autoDescribeCron(expr) {
         if (i === 4) return v.map(d => (d === 0 ? 7 : d)).sort((a, b) => a - b);
         return v;
     });
-    const dowNames = [...new Set(dows)].map(d => AUTO_DOW_NAMES[d % 7]).join(", ");
+    const dowNames = [...new Set(dows)].map(autoWeekdayName).join(", ");
     const timeText = hours.length === 1 && mins.length === 1
-        ? "at " + autoPad2(hours[0]) + ":" + autoPad2(mins[0])
-        : "at minute " + mins.join(", ") + " past hour " + hours.join(", ");
+        ? autoT("ann-at-time", "at {time}", { time: autoPad2(hours[0]) + ":" + autoPad2(mins[0]) })
+        : autoT("ann-at-minute-hour", "at minute {minutes} past hour {hours}", {
+            minutes: mins.join(", "), hours: hours.join(", "),
+        });
     const minStep = autoStepSize(mins, 60);
     if (hours.length === 24 && minStep > 0) {
-        return "Every " + minStep + " minutes";
+        return autoT("ann-every-minutes-summary", "Every {step} minutes", { step: minStep });
     }
     if (hours.length === 24 && mins.length === 1) {
-        return "Hourly at :" + autoPad2(mins[0]);
+        return autoT("ann-hourly-summary", "Hourly at :{minute}", { minute: autoPad2(mins[0]) });
     }
     if (autoIsFull(doms, 31) && autoIsFull(months, 12) && autoIsFull(dows, 7)) {
-        return "Every day " + timeText;
+        return autoT("ann-daily-summary", "Every day {time}", { time: timeText });
     }
     if (autoIsFull(doms, 31) && autoIsFull(months, 12)) {
-        return "Weekly on " + dowNames + " " + timeText;
+        return autoT("ann-weekly-summary", "Weekly on {days} {time}", { days: dowNames, time: timeText });
     }
     if (autoIsFull(months, 12) && dows.length === 7) {
         const dayLabel = autoIsFull(doms, 31)
-            ? "every day"
-            : "on day " + doms.join(", ") + " of the month";
-        return "Monthly — " + dayLabel + " " + timeText;
+            ? autoT("ann-every-day", "every day")
+            : autoT("ann-on-day-of-month", "on day {days} of the month", { days: doms.join(", ") });
+        return autoT("ann-monthly-summary", "Monthly — {day} {time}", { day: dayLabel, time: timeText });
     }
     if (doms.length === 1 && months.length === 1 && dows.length === 7) {
-        return "Yearly on " + AUTO_MONTH_NAMES[months[0]] + " " + doms[0] + " " + timeText;
+        return autoT("ann-yearly-summary", "Yearly on {month} {day} {time}", {
+            month: autoMonthName(months[0]), day: doms[0], time: timeText,
+        });
     }
-    return "Runs " + timeText + (dows.length < 7 ? " on " + dowNames : "");
+    return autoT("ann-runs-summary", "Runs {time}{days}", {
+        time: timeText,
+        days: dows.length < 7 ? autoT("ann-on-days", " on {days}", { days: dowNames }) : "",
+    });
 }
 
 function autoTwo(n) { return String(n).padStart(2, "0"); }
@@ -220,25 +243,26 @@ function autoBuildCron() {
 }
 
 const AUTO_FIELD_RANGES = [
-    [0, 59, "Minute"],
-    [0, 23, "Hour"],
-    [1, 31, "Day"],
-    [1, 12, "Month"],
-    [0, 7, "Weekday"],
+    [0, 59, "ann-field-minute", "Minute"],
+    [0, 23, "ann-field-hour", "Hour"],
+    [1, 31, "ann-field-day", "Day"],
+    [1, 12, "ann-field-month", "Month"],
+    [0, 7, "ann-field-weekday", "Weekday"],
 ];
 
 function autoCronRangeError(expr) {
     const fields = String(expr || "").trim().split(/\s+/);
-    if (fields.length !== 5) return "A cron expression needs exactly 5 fields.";
+    if (fields.length !== 5) return autoT("ann-cron-five-fields", "A cron expression needs exactly 5 fields.");
     for (let i = 0; i < 5; i++) {
-        const [min, max, label] = AUTO_FIELD_RANGES[i];
+        const [min, max, key, fallback] = AUTO_FIELD_RANGES[i];
+        const label = autoT(key, fallback);
         for (const raw of fields[i].split(",")) {
             let part = raw;
             const slash = part.indexOf("/");
             if (slash !== -1) {
                 const step = parseInt(part.slice(slash + 1), 10);
                 if (!Number.isFinite(step) || step < 1) {
-                    return label + " step must be 1 or greater.";
+                    return autoT("ann-cron-step", "{field} step must be 1 or greater.", { field: label });
                 }
                 part = part.slice(0, slash);
             }
@@ -247,10 +271,10 @@ function autoCronRangeError(expr) {
             const lo = parseInt(dash === -1 ? part : part.slice(0, dash), 10);
             const hi = parseInt(dash === -1 ? part : part.slice(dash + 1), 10);
             if (!Number.isFinite(lo) || !Number.isFinite(hi)) {
-                return label + " must be a number.";
+                return autoT("ann-cron-number", "{field} must be a number.", { field: label });
             }
             if (lo < min || hi > max || lo > hi) {
-                return label + " must be " + min + "–" + max + ".";
+                return autoT("ann-cron-range", "{field} must be {min}–{max}.", { field: label, min: min, max: max });
             }
         }
     }
@@ -259,14 +283,14 @@ function autoCronRangeError(expr) {
 
 function autoValidationMessage(preset, cron) {
     if (!cron) {
-        if (preset === "minutes") return "Every N minutes needs a value between 1 and 59.";
-        if (preset === "monthly" || preset === "yearly") return "Day must be between 1 and 31.";
-        return "Choose a repeat option.";
+        if (preset === "minutes") return autoT("ann-error-minutes", "Every N minutes needs a value between 1 and 59.");
+        if (preset === "monthly" || preset === "yearly") return autoT("ann-error-day", "Day must be between 1 and 31.");
+        return autoT("ann-error-choose", "Choose a repeat option.");
     }
     const rangeError = autoCronRangeError(cron);
     if (rangeError) return rangeError;
     if (!autoCronValues(cron)) {
-        return "The schedule is invalid.";
+        return autoT("ann-error-invalid", "The schedule is invalid.");
     }
     return "";
 }
@@ -325,7 +349,7 @@ function updateCronPreview() {
             });
         }).catch(function (err) {
             if (seq !== autoPreviewSeq || !error) return;
-            error.textContent = err.message || "Could not preview the schedule.";
+            error.textContent = err.message || autoT("ann-preview-failed", "Could not preview the schedule.");
         });
     }, 250);
 }
@@ -355,7 +379,7 @@ function openScheduleModal(scheduleId) {
     const schedule = scheduleId ? AutoState.schedules.find(s => s.id === scheduleId) : null;
     const presetSelect = document.getElementById("auto-f-preset");
     if (schedule) {
-        document.getElementById("auto-modal-title").textContent = "Edit Schedule";
+        document.getElementById("auto-modal-title").textContent = autoT("ann-edit-schedule", "Edit Schedule");
         document.getElementById("auto-f-title").value = schedule.title || "";
         document.getElementById("auto-f-goal").value = schedule.goal || "";
         const parsed = autoPresetForCron(schedule.cron_expr);
@@ -386,7 +410,7 @@ function openScheduleModal(scheduleId) {
         document.getElementById("auto-f-sms").checked = !!delivery.sms;
         document.getElementById("auto-delete").classList.remove("hidden");
     } else {
-        document.getElementById("auto-modal-title").textContent = "New Schedule";
+        document.getElementById("auto-modal-title").textContent = autoT("ann-new-schedule-title", "New Schedule");
         document.getElementById("auto-delete").classList.add("hidden");
         presetSelect.value = "daily";
         const localTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -428,7 +452,7 @@ async function saveSchedule(event) {
     const message = autoValidationMessage(preset, cron);
     document.getElementById("auto-cron-error").textContent = message;
     if (!payload.title || !payload.goal || message) {
-        autoSetState("Fix the highlighted fields before saving.", true);
+        autoSetState(autoT("ann-error-fix", "Fix the highlighted fields before saving."), true);
         return;
     }
     const saveBtn = document.getElementById("auto-save");
@@ -448,8 +472,8 @@ async function saveSchedule(event) {
         closeScheduleModal();
         await loadSchedulesAndRender();
     } catch (err) {
-        document.getElementById("auto-cron-error").textContent = err.message || "Save failed";
-        autoSetState("Save failed: " + err.message, true);
+        document.getElementById("auto-cron-error").textContent = err.message || autoT("ann-save-failed", "Save failed");
+        autoSetState(autoT("ann-save-failed-detail", "Save failed: {error}", { error: err.message }), true);
     } finally {
         saveBtn.disabled = false;
     }
@@ -458,13 +482,13 @@ async function saveSchedule(event) {
 async function deleteSelectedSchedule() {
     if (!AutoState.editingId) return;
     const id = AutoState.editingId;
-    if (!(window.GBModal||{confirm:confirm}).confirm("Delete this schedule? Its run history will be kept." )) return;
+    if (!(window.GBModal||{confirm:confirm}).confirm(autoT("ann-delete-confirm", "Delete this schedule? Its run history will be kept."))) return;
     try {
         await autoApi("/api/automations/schedules/" + encodeURIComponent(id), { method: "DELETE" });
         closeScheduleModal();
         await loadSchedulesAndRender();
     } catch (err) {
-        autoSetState("Delete failed: " + err.message, true);
+        autoSetState(autoT("ann-delete-failed", "Delete failed: {error}", { error: err.message }), true);
     }
 }
 

@@ -867,3 +867,11 @@ protection-load-error = Статус сканера недоступен.
 protection-clamav = Клэмав
 protection-lmd = ЛМД
 protection-quarantined-count = {count}карантин
+
+# semantic i18n keys (UI audit)
+workspace-saved = Saved
+workspace-opened = Opened
+workspace-open-failed = Could not open page
+workspace-save-failed = Save failed
+workspace-untitled = Untitled
+workspace-start-typing = Start typing…

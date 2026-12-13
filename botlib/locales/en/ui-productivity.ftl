@@ -724,3 +724,12 @@ calendar-importing = Importing…
 calendar-import-success = Imported {$count} event(s).
 calendar-import-failed = Import failed: {$error}
 calendar-create-failed = Could not create the calendar.
+
+# semantic i18n keys (UI audit)
+research-search-first = Run a search first
+research-export-failed = Export failed
+research-bibtex-copied = BibTeX for {count} results copied
+meet-join-room-first = Join a room first
+meet-invite-created = Invite created
+meet-invite-failed = Invite failed
+meet-invite-failed-status = Invite failed ({status})

@@ -720,3 +720,12 @@ calendar-importing = 가져오는 중…
 calendar-import-success = 일정 {$count}개를 가져왔습니다.
 calendar-import-failed = 가져오기 실패: {$error}
 calendar-create-failed = 캘린더를 만들 수 없습니다.
+
+# semantic i18n keys (UI audit)
+research-search-first = Run a search first
+research-export-failed = Export failed
+research-bibtex-copied = BibTeX for {count} results copied
+meet-join-room-first = Join a room first
+meet-invite-created = Invite created
+meet-invite-failed = Invite failed
+meet-invite-failed-status = Invite failed ({status})

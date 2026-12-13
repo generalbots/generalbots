@@ -867,3 +867,11 @@ protection-load-error = Scanner status is unavailable.
 protection-clamav = ClamAV
 protection-lmd = LMD
 protection-quarantined-count = {count} en cuarentena
+
+# semantic i18n keys (UI audit)
+workspace-saved = Guardado
+workspace-opened = Abierto
+workspace-open-failed = No se pudo abrir la página
+workspace-save-failed = Error al guardar
+workspace-untitled = Sin título
+workspace-start-typing = Empieza a escribir…

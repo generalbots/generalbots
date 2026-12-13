@@ -400,3 +400,10 @@ people-export-pack = 导出打包文件 (ZIP)
 people-export-done = 已导出 { $count } 个联系人
 people-export-failed = 导出失败 (HTTP { $status })
 people-export-too-large = 此次导出包含 { $count } 个联系人，超过上限 { $max }
+
+# semantic i18n keys (UI audit)
+people-no-match = No people match your search
+people-no-directory = No directory entries
+people-loading-directory = Loading directory…
+people-chat = Chat
+people-chat-draft-prefix = About {name}:

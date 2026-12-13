@@ -27,7 +27,7 @@ async function loadSchedulesAndRender() {
         AutoState.schedules = data.items || data.schedules || [];
         await loadRuns();
     } catch (err) {
-        autoSetState("Failed to load schedules: " + err.message, true);
+        autoSetState(autoT("ann-load-schedules-failed", "Failed to load schedules: {error}", { error: err.message }), true);
         renderBoard();
     }
     await loadConversationJobs();
@@ -47,7 +47,7 @@ async function loadRuns() {
         autoSetState("");
         renderBoard();
     } catch (err) {
-        autoSetState("Failed to load runs: " + err.message, true);
+        autoSetState(autoT("ann-load-runs-failed", "Failed to load runs: {error}", { error: err.message }), true);
         renderBoard();
     }
 }
@@ -86,7 +86,7 @@ function renderConversationJobs() {
     if (!container) return;
     const jobs = AutoState.conversationJobs || [];
     if (!jobs.length) {
-        container.innerHTML = '<div class="auto-empty">No conversation jobs.</div>';
+        container.innerHTML = '<div class="auto-empty">' + autoT("ann-no-chat-jobs", "No conversation jobs.") + "</div>";
         return;
     }
     container.innerHTML = jobs.map(autoConversationJobHtml).join("");
@@ -96,9 +96,9 @@ function renderBoard() {
     const board = document.getElementById("auto-board");
     if (!board) return;
     document.getElementById("auto-count").textContent =
-        AutoState.schedules.length + " schedule" + (AutoState.schedules.length === 1 ? "" : "s");
+        autoT("ann-count", "{count} schedules", { count: AutoState.schedules.length });
     if (!AutoState.schedules.length) {
-        board.innerHTML = '<div class="auto-empty">No schedules yet. Create one with the New Schedule button.</div>';
+        board.innerHTML = '<div class="auto-empty">' + autoT("ann-empty-schedules", "No schedules yet. Create one with the New Schedule button.") + "</div>";
         return;
     }
     board.innerHTML = AutoState.schedules.map(autoLaneHtml).join("");
@@ -118,9 +118,9 @@ function autoRunCardHtml(run) {
     if (run.error) html += '<div class="auto-run-error">' + autoEsc(run.error) + "</div>";
     html += '<div class="auto-run-actions">';
     if (isRunning || status === "queued") {
-        html += '<button type="button" class="auto-link-btn danger" data-auto-cancel="' + autoEsc(run.id) + '">Cancel</button>';
+        html += '<button type="button" class="auto-link-btn danger" data-auto-cancel="' + autoEsc(run.id) + '">' + autoT("action-cancel", "Cancel") + "</button>";
     } else {
-        html += '<button type="button" class="auto-link-btn" data-auto-expand="' + autoEsc(run.id) + '">Steps</button>';
+        html += '<button type="button" class="auto-link-btn" data-auto-expand="' + autoEsc(run.id) + '">' + autoT("ann-steps", "Steps") + "</button>";
     }
     html += "</div>";
     html += '<div class="auto-steps hidden" data-steps-for="' + autoEsc(run.id) + '"></div>';
@@ -131,32 +131,32 @@ function autoRunCardHtml(run) {
 function autoLaneHtml(schedule) {
     const delivery = schedule.delivery || {};
     const channels = [];
-    if (delivery.email !== false && delivery.email) channels.push("email");
-    if (delivery.sms) channels.push("SMS");
+    if (delivery.email !== false && delivery.email) channels.push(autoT("ann-channel-email", "email"));
+    if (delivery.sms) channels.push(autoT("ann-channel-sms", "SMS"));
     if (Array.isArray(delivery.channels)) channels.push(...delivery.channels);
     const runs = (AutoState.runs[schedule.id] || []).slice(0, 8);
-    let html = '<section class="auto-lane" aria-label="Schedule ' + autoEsc(schedule.title) + '">';
+    let html = '<section class="auto-lane" aria-label="' + autoT("ann-schedule-label", "Schedule {title}", { title: autoEsc(schedule.title) }) + '">';
     html += '<div class="auto-lane-head">';
     html += '<div class="auto-lane-title-row">';
     html += '<h4 class="auto-lane-name">' + autoEsc(schedule.title) + "</h4>";
-    html += '<span class="auto-enabled-badge' + (schedule.enabled ? "" : " off") + '">' + (schedule.enabled ? "Active" : "Paused") + "</span>";
+    html += '<span class="auto-enabled-badge' + (schedule.enabled ? "" : " off") + '">' + (schedule.enabled ? autoT("ann-active", "Active") : autoT("ann-paused", "Paused")) + "</span>";
     html += "</div>";
     html += '<div class="auto-lane-meta">';
     html += "<span>" + autoEsc(autoDescribeCron(schedule.cron_expr) || schedule.cron_expr) + "</span>";
     html += "<span>" + autoEsc(schedule.timezone || "UTC") + "</span>";
-    if (schedule.next_run_at) html += "<span>next: " + autoEsc(autoFmtWhen(schedule.next_run_at)) + "</span>";
-    if (channels.length) html += "<span>via " + autoEsc(channels.join(", ")) + "</span>";
+    if (schedule.next_run_at) html += "<span>" + autoT("ann-next", "next: {time}", { time: autoEsc(autoFmtWhen(schedule.next_run_at)) }) + "</span>";
+    if (channels.length) html += "<span>" + autoT("ann-via", "via {channels}", { channels: autoEsc(channels.join(", ")) }) + "</span>";
     html += "</div>";
-    html += '<details class="auto-lane-advanced"><summary>Advanced</summary><span class="auto-lane-cron">' + autoEsc(schedule.cron_expr) + "</span></details>";
+    html += '<details class="auto-lane-advanced"><summary>' + autoT("ann-advanced", "Advanced") + '</summary><span class="auto-lane-cron">' + autoEsc(schedule.cron_expr) + "</span></details>";
     html += '<div class="auto-lane-actions">';
-    html += '<button type="button" class="auto-btn small" data-auto-run-now="' + autoEsc(schedule.id) + '">Run now</button>';
-    html += '<button type="button" class="auto-btn small ghost" data-auto-toggle-enable="' + autoEsc(schedule.id) + '">' + (schedule.enabled ? "Pause" : "Resume") + "</button>";
-    html += '<button type="button" class="auto-btn small ghost" data-auto-edit="' + autoEsc(schedule.id) + '">Edit</button>';
+    html += '<button type="button" class="auto-btn small" data-auto-run-now="' + autoEsc(schedule.id) + '">' + autoT("ann-run-now", "Run now") + "</button>";
+    html += '<button type="button" class="auto-btn small ghost" data-auto-toggle-enable="' + autoEsc(schedule.id) + '">' + (schedule.enabled ? autoT("ann-pause", "Pause") : autoT("ann-resume", "Resume")) + "</button>";
+    html += '<button type="button" class="auto-btn small ghost" data-auto-edit="' + autoEsc(schedule.id) + '">' + autoT("action-edit", "Edit") + "</button>";
     html += "</div></div>";
     html += '<div class="auto-lane-body">';
     html += runs.length
         ? runs.map(autoRunCardHtml).join("")
-        : '<div class="auto-lane-empty">No recent runs.</div>';
+        : '<div class="auto-lane-empty">' + autoT("ann-no-recent-runs", "No recent runs.") + "</div>";
     html += "</div></section>";
     return html;
 }
@@ -191,7 +191,7 @@ function openRunEvents(runId) {
     }
     closeAllEventSources();
     AutoState.expandedRun = runId;
-    renderStepsFor(runId, [{ name: "Waiting for events…", status: "running" }]);
+    renderStepsFor(runId, [{ name: autoT("ann-waiting-events", "Waiting for events…"), status: "running" }]);
     const token = autoToken();
     const url = "/api/automations/runs/" + encodeURIComponent(runId) + "/events" + (token ? "?token=" + encodeURIComponent(token) : "");
     const source = new EventSource(url);
@@ -250,7 +250,7 @@ async function cancelRun(runId) {
         await autoApi("/api/automations/runs/" + encodeURIComponent(runId) + "/cancel", { method: "POST", body: "{}" });
         await loadRuns();
     } catch (err) {
-        autoSetState("Cancel failed: " + err.message, true);
+        autoSetState(autoT("ann-cancel-failed", "Cancel failed: {error}", { error: err.message }), true);
     }
 }
 
@@ -260,18 +260,18 @@ async function cancelConversationJob(jobId) {
         await loadConversationJobs();
         renderConversationJobs();
     } catch (err) {
-        autoSetState("Cancel failed: " + err.message, true);
+        autoSetState(autoT("ann-cancel-failed", "Cancel failed: {error}", { error: err.message }), true);
     }
 }
 
 async function deleteConversationJob(jobId) {
-    if (!(window.GBModal || { confirm: confirm }).confirm("Delete this conversation job?")) return;
+    if (!(window.GBModal || { confirm: confirm }).confirm(autoT("ann-delete-job-confirm", "Delete this conversation job?"))) return;
     try {
         await autoApi("/api/conversation-autotasks/" + encodeURIComponent(jobId), { method: "DELETE" });
         await loadConversationJobs();
         renderConversationJobs();
     } catch (err) {
-        autoSetState("Delete failed: " + err.message, true);
+        autoSetState(autoT("ann-delete-failed", "Delete failed: {error}", { error: err.message }), true);
     }
 }
 
@@ -295,7 +295,7 @@ async function runScheduleNow(scheduleId) {
         await autoApi("/api/automations/schedules/" + encodeURIComponent(scheduleId) + "/run", { method: "POST", body: "{}" });
         await loadRuns();
     } catch (err) {
-        autoSetState("Manual run failed: " + err.message, true);
+        autoSetState(autoT("ann-manual-run-failed", "Manual run failed: {error}", { error: err.message }), true);
     }
 }
 
@@ -309,7 +309,7 @@ async function toggleScheduleEnabled(scheduleId) {
         });
         await loadSchedulesAndRender();
     } catch (err) {
-        autoSetState("Update failed: " + err.message, true);
+        autoSetState(autoT("ann-update-failed", "Update failed: {error}", { error: err.message }), true);
     }
 }
 

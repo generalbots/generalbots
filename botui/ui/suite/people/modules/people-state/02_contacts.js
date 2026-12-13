@@ -250,6 +250,10 @@
             }
         }
 
+        function peopleT(key, fallback, params) {
+            return window.gbT ? window.gbT(key, fallback, params) : fallback;
+        }
+
         function startChat(contactId) {
             const person = (state.contacts || []).concat(state.directory || [])
                 .find((item) => item.id === contactId);
@@ -267,7 +271,7 @@
                 // Existing text belongs to another draft; never overwrite it.
                 if (!input.value.trim()) {
                     const stored = sessionStorage.getItem(draftKey) || "";
-                    input.value = stored || (name ? `About ${name}: ` : "");
+                    input.value = stored || (name ? peopleT("people-chat-draft-prefix", "About {name}:", { name: name }) + " " : "");
                     input.focus();
                 }
                 if (!input.dataset.personDraftBound) {

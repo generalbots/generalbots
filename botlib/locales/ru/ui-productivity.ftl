@@ -724,3 +724,12 @@ calendar-importing = Импорт…
 calendar-import-success = Импортировано событий: {$count}.
 calendar-import-failed = Не удалось импортировать: {$error}
 calendar-create-failed = Не удалось создать календарь.
+
+# semantic i18n keys (UI audit)
+research-search-first = Run a search first
+research-export-failed = Export failed
+research-bibtex-copied = BibTeX for {count} results copied
+meet-join-room-first = Join a room first
+meet-invite-created = Invite created
+meet-invite-failed = Invite failed
+meet-invite-failed-status = Invite failed ({status})

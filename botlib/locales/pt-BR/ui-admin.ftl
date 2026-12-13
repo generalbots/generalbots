@@ -867,3 +867,11 @@ protection-load-error = O estado do verificador não está disponível.
 protection-clamav = ClamAV
 protection-lmd = LMD
 protection-quarantined-count = {count} em quarentena
+
+# semantic i18n keys (UI audit)
+workspace-saved = Salvo
+workspace-opened = Aberto
+workspace-open-failed = Não foi possível abrir a página
+workspace-save-failed = Falha ao salvar
+workspace-untitled = Sem título
+workspace-start-typing = Comece a digitar…

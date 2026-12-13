@@ -2,6 +2,10 @@
 
 if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
 (function () {
+        function researchT(key, fallback, params) {
+            return window.gbT ? window.gbT(key, fallback, params) : fallback;
+        }
+
         const searchInput = document.getElementById("search-input");
         const suggestionsPanel = document.getElementById("suggestions-panel");
         const resultsContainer = document.getElementById("main-results");
@@ -92,7 +96,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
                 const query = searchInput.value.trim();
                 if (!query) {
                     if (window.showNotification) {
-                        window.showNotification("Run a search first");
+                        window.showNotification(researchT("research-search-first", "Run a search first"));
                     }
                     return;
                 }
@@ -101,7 +105,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
                     { credentials: "same-origin" },
                 )
                     .then((response) => {
-                        if (!response.ok) throw new Error("Export failed");
+                        if (!response.ok) throw new Error(researchT("research-export-failed", "Export failed"));
                         return response.json();
                     })
                     .then((data) => {
@@ -110,14 +114,14 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
                             .then(() => {
                                 if (window.showNotification) {
                                     window.showNotification(
-                                        `BibTeX for ${data.count || 0} results copied`,
+                                        researchT("research-bibtex-copied", "BibTeX for {count} results copied", { count: data.count || 0 }),
                                     );
                                 }
                             });
                     })
                     .catch(() => {
                         if (window.showNotification) {
-                            window.showNotification("Export failed");
+                            window.showNotification(researchT("research-export-failed", "Export failed"));
                         }
                     });
             });

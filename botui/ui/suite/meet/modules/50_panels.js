@@ -1,6 +1,10 @@
 (function () {
     "use strict";
 
+    function meetT(key, fallback, params) {
+        return window.gbT ? window.gbT(key, fallback, params) : fallback;
+    }
+
     window.showModal = function(id) {
         var modal = document.getElementById(id);
         if (modal) modal.showModal();
@@ -51,7 +55,7 @@
         var room = document.getElementById('room-id-input');
         var roomId = room ? room.value : '';
         if (!roomId) {
-            if (window.showNotification) window.showNotification('Join a room first');
+            if (window.showNotification) window.showNotification(meetT('meet-join-room-first', 'Join a room first'));
             return;
         }
         var request = (window.GBSession && typeof window.GBSession.fetch === 'function')
@@ -68,16 +72,16 @@
             });
         request.then(function(r) {
             return r.json().catch(function() { return {}; }).then(function(data) {
-                if (!r.ok) throw new Error(data.error || ('Invite failed (' + r.status + ')'));
+                if (!r.ok) throw new Error(data.error || meetT('meet-invite-failed-status', 'Invite failed ({status})', { status: r.status }));
                 return data;
             });
         }).then(function(data) {
             var input = document.getElementById('meeting-link');
             if (input && data.link) input.value = location.origin + data.link;
             window.hideModal('invite-modal');
-            if (window.showNotification) window.showNotification('Invite created');
+            if (window.showNotification) window.showNotification(meetT('meet-invite-created', 'Invite created'));
         }).catch(function(err) {
-            if (window.showNotification) window.showNotification(err.message || 'Invite failed');
+            if (window.showNotification) window.showNotification(err.message || meetT('meet-invite-failed', 'Invite failed'));
         });
     };
 

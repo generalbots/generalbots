@@ -710,3 +710,12 @@ calendar-importing = 正在导入…
 calendar-import-success = 已导入 {$count} 个事件。
 calendar-import-failed = 导入失败：{$error}
 calendar-create-failed = 无法创建日历。
+
+# semantic i18n keys (UI audit)
+research-search-first = Run a search first
+research-export-failed = Export failed
+research-bibtex-copied = BibTeX for {count} results copied
+meet-join-room-first = Join a room first
+meet-invite-created = Invite created
+meet-invite-failed = Invite failed
+meet-invite-failed-status = Invite failed ({status})

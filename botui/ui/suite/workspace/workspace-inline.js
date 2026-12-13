@@ -1,6 +1,10 @@
 (function () {
     "use strict";
 
+    function wsT(key, fallback, params) {
+        return window.gbT ? window.gbT(key, fallback, params) : fallback;
+    }
+
     var currentPageId = null;
     var currentBlocks = [];
     var saveTimer = null;
@@ -20,7 +24,7 @@
         var container = document.getElementById("blocks-container");
         if (!container) return;
         container.innerHTML =
-            '<div class="empty-page"><p>Press <kbd>/</kbd> for commands or start typing...</p></div>';
+            '<div class="empty-page"><p>' + wsT("workspace-empty-command-hint", "Press / for commands or start typing...") + "</p></div>";
     }
 
     function renderBlocks(blocks) {
@@ -39,7 +43,7 @@
             item.className = "block block-" + type;
             item.dataset.blockIndex = String(index);
             item.setAttribute("contenteditable", "true");
-            item.setAttribute("data-placeholder", "Start typing…");
+            item.setAttribute("data-placeholder", wsT("workspace-start-typing", "Start typing…"));
             item.textContent = (block && block.content) || "";
             list.appendChild(item);
         });
@@ -91,19 +95,19 @@
             headers: { Accept: "application/json" },
         })
             .then(function (response) {
-                if (!response.ok) throw new Error("Could not open page");
+                if (!response.ok) throw new Error(wsT("workspace-open-failed", "Could not open page"));
                 return response.json();
             })
             .then(function (page) {
                 var title = document.getElementById("page-title");
-                if (title) title.value = page.title || "Untitled";
+                if (title) title.value = page.title || wsT("workspace-untitled", "Untitled");
                 renderBlocks(page.blocks || []);
                 updateFavorite(Boolean(page.favorite));
-                status("Opened");
+                status(wsT("workspace-opened", "Opened"));
                 refreshSidebar();
             })
             .catch(function () {
-                status("Could not open page");
+                status(wsT("workspace-open-failed", "Could not open page"));
             });
     }
 
@@ -115,8 +119,8 @@
             headers: { "Content-Type": "application/json", Accept: "application/json" },
             body: JSON.stringify(payload),
         }).then(function (response) {
-            if (!response.ok) throw new Error("Save failed");
-            status("Saved");
+            if (!response.ok) throw new Error(wsT("workspace-save-failed", "Save failed"));
+            status(wsT("workspace-saved", "Saved"));
             return response.json();
         });
     }
@@ -125,7 +129,7 @@
         clearTimeout(saveTimer);
         saveTimer = setTimeout(function () {
             savePage({ blocks: collectBlocks() }).catch(function () {
-                status("Save failed");
+                status(wsT("workspace-save-failed", "Save failed"));
             });
         }, 600);
     }
@@ -149,8 +153,8 @@
         var title = document.getElementById("page-title");
         if (title) {
             title.addEventListener("blur", function () {
-                savePage({ title: title.value.trim() || "Untitled" }).catch(function () {
-                    status("Save failed");
+                savePage({ title: title.value.trim() || wsT("workspace-untitled", "Untitled") }).catch(function () {
+                    status(wsT("workspace-save-failed", "Save failed"));
                 });
             });
             title.addEventListener("keydown", function (e) {
@@ -170,7 +174,7 @@
                     .then(refreshSidebar)
                     .catch(function () {
                         updateFavorite(!next);
-                        status("Save failed");
+                        status(wsT("workspace-save-failed", "Save failed"));
                     });
             });
         }

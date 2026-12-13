@@ -400,3 +400,10 @@ people-export-pack = Экспорт пакета (ZIP)
 people-export-done = Экспортировано контактов: { $count }
 people-export-failed = Не удалось выполнить экспорт (HTTP { $status })
 people-export-too-large = В этом экспорте было бы { $count } контактов — больше предела { $max }
+
+# semantic i18n keys (UI audit)
+people-no-match = No people match your search
+people-no-directory = No directory entries
+people-loading-directory = Loading directory…
+people-chat = Chat
+people-chat-draft-prefix = About {name}:

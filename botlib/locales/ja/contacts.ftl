@@ -400,3 +400,10 @@ people-export-pack = パックをエクスポート (ZIP)
 people-export-done = { $count } 件の連絡先をエクスポートしました
 people-export-failed = エクスポートに失敗しました (HTTP { $status })
 people-export-too-large = このエクスポートは { $count } 件の連絡先を含み、上限 { $max } を超えています
+
+# semantic i18n keys (UI audit)
+people-no-match = No people match your search
+people-no-directory = No directory entries
+people-loading-directory = Loading directory…
+people-chat = Chat
+people-chat-draft-prefix = About {name}:

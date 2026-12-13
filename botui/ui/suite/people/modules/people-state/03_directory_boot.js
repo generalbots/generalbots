@@ -1,4 +1,8 @@
 (function () {
+        function peopleT(key, fallback, params) {
+            return window.gbT ? window.gbT(key, fallback, params) : fallback;
+        }
+
         const scope = window.__peopleScope;
         const state = scope.state;
         const loadContacts = scope.loadContacts;
@@ -152,7 +156,7 @@
             });
             if (!items.length) {
                 el.innerHTML = '<div class="empty-state"><p>' +
-                    (people.length ? "No people match your search" : "No directory entries") +
+                    (people.length ? peopleT("people-no-match", "No people match your search") : peopleT("people-no-directory", "No directory entries")) +
                     "</p></div>";
                 return;
             }
@@ -165,7 +169,7 @@
                     '<div class="directory-name">' + escapeHtml(name) + "</div>" +
                     '<div class="directory-meta">' + escapeHtml(meta) + "</div>" +
                     '<button type="button" class="icon-btn small directory-chat" data-person-id="' +
-                    escapeHtml(String(id)) + '" title="Chat">Chat</button>' +
+                    escapeHtml(String(id)) + '" title="' + peopleT("people-chat", "Chat") + '">' + peopleT("people-chat", "Chat") + "</button>" +
                     "</div>";
             }).join("");
         }
@@ -173,7 +177,7 @@
         async function loadDirectory() {
             var el = document.getElementById("directory-tree");
             if (!el) return;
-            el.innerHTML = '<div class="empty-state"><p>Loading directory…</p></div>';
+            el.innerHTML = '<div class="empty-state"><p>' + peopleT("people-loading-directory", "Loading directory…") + "</p></div>";
             try {
                 var people = await apiGetPeople("/directory?limit=500");
                 people = Array.isArray(people) ? people : (people && (people.items || people.contacts)) || [];
