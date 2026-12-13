@@ -51,6 +51,12 @@ function makeCalendar() {
         this.dispatchEvent({ type: "click", target: this, preventDefault: function () {} });
       },
       appendChild: function (child) { this.children.push(child); return child; },
+      before: function (node) {
+        if (node.id) registry[node.id] = node;
+      },
+      remove: function () {
+        if (registry[this.id] === this) delete registry[this.id];
+      },
       getBoundingClientRect: function () {
         return { top: 0, left: 0, width: 100, height: 40 };
       },
@@ -68,7 +74,10 @@ function makeCalendar() {
     documentElement: el("html"),
     body: el("body"),
     __listeners: listeners,
-    getElementById: get,
+    getElementById: function (id) {
+      if (id === "calendar-events-status") return registry[id] || null;
+      return get(id);
+    },
     querySelector: function () { return null; },
     querySelectorAll: function () { return []; },
     createElement: function (tag) { var node = el(""); node.tagName = tag.toUpperCase(); return node; },

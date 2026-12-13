@@ -21,6 +21,7 @@ function baseSandbox(doc, store, extra) {
     window: null,
     document: doc,
     localStorage: store ? store.api : makeStore().api,
+    sessionStorage: makeStore().api,
     gbT: function (key, fallback) { return fallback === undefined ? key : fallback; },
     gbFormatDate: function () { return "stub-date"; },
     gbFormatDateTime: function () { return "stub-date-time"; },
