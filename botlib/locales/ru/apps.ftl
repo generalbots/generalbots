@@ -1728,3 +1728,20 @@ o365-setup-title = Помогите настроить эту службу
 o365-setup-question = Помогите настроить эту службу и разобраться в её разрешениях.
 o365-setup-context = {service} · {status}
 o365-chat-unavailable = Чат здесь недоступен. Откройте Чат на рабочем столе для помощи с настройкой.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+sheet-fill-menu = Заполнить
+sheet-fill-copy = Копировать
+sheet-fill-series = Ряд
+sheet-fill-protected = {count} защищённых
+sheet-fill-empty = Сначала выберите диапазон.
+sheet-fill-preview = {mode} до {range}
+sheet-fill-cells = {count} ячеек
+sheet-fill-applied = Заполнено: {range}.
+sheet-fill-down-copy = Заполнить вниз · копия
+sheet-fill-down-series = Заполнить вниз · ряд
+sheet-fill-right-copy = Заполнить вправо · копия
+sheet-fill-right-series = Заполнить вправо · ряд
+sheet-fill-hint = Выберите вариант, чтобы увидеть диапазон назначения.

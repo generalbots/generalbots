@@ -97,17 +97,30 @@ fn admin_org(admin: &VerifiedJwt) -> Result<Uuid, (StatusCode, String)> {
     })
 }
 
+/// Workspace plus owner: a grant belongs to both, so an id that names a
+/// connection in someone else's workspace (or another admin's grant in the
+/// same workspace) matches no row.
+fn admin_scope(admin: &VerifiedJwt) -> Result<(Uuid, Uuid), (StatusCode, String)> {
+    Ok((admin_org(admin)?, verified_user_id(admin)?))
+}
+
+/// Vault path of a grant. Both the workspace and the owner are in the path, so
+/// two users can never collide on the same connection id.
+fn vault_ref_for(org: Uuid, owner: Uuid, connection_id: Uuid) -> String {
+    format!("secret/gbo/connectors/{org}/{owner}/{connection_id}")
+}
+
 async fn list_connections(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
 ) -> Result<Json<Value>, (StatusCode, String)> {
     let admin = verified_admin(&headers)?;
-    let org = admin_org(&admin)?;
+    let (org, owner) = admin_scope(&admin)?;
     let mut conn = db_conn(&state)?;
     use schema::connector_connections::dsl::*;
 
     let rows: Vec<crate::models::ConnectionRow> = connector_connections
-        .filter(org_id.eq(org))
+        .filter(org_id.eq(org).and(user_id.eq(owner)))
         .order(created_at.desc())
         .limit(200)
         .load(&mut conn)

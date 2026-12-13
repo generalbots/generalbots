@@ -85,16 +85,44 @@ def statements(line: str) -> list[str]:
     return [code[start:] for start in sorted(set(starts))]
 
 
+def _starts_with_phrase(statement: str, phrase: str) -> bool:
+    if not statement.upper().startswith(phrase):
+        return False
+    rest = statement[len(phrase):]
+    return not rest or not _is_ident(rest[0])
+
+
+def _is_broadcast_to_bots(statement: str) -> bool:
+    """`BROADCAST ... TO BOTS` — destination is the removed multi-bot form."""
+    if not _starts_with_phrase(statement, "BROADCAST"):
+        return False
+    upper = statement.upper()
+    trimmed = upper.rstrip(" \t\r\n;)")
+    offset = trimmed.rfind("TO BOTS")
+    if offset < 0:
+        return False
+    before = trimmed[offset - 1] if offset else ""
+    after = trimmed[offset + len("TO BOTS"):offset + len("TO BOTS") + 1]
+    return not (before and _is_ident(before)) and not (after and _is_ident(after))
+
+
+def _matches_statement(statement: str, phrase: str) -> bool:
+    if phrase == "BROADCAST TO BOTS":
+        return _is_broadcast_to_bots(statement)
+    return _starts_with_phrase(statement, phrase)
+
+
 def uses_statement(source: str, name: str) -> bool:
-    """True when ``name`` begins an executable statement in ``source``."""
+    """True when ``name`` is an executable statement in ``source``.
+
+    Most names are a literal prefix. `BROADCAST TO BOTS` is the exception: the
+    registered form puts the destination after the message, so the check runs
+    on the statement's masked text (comments and quoted strings are blank).
+    """
     phrase = " ".join(name.upper().split())
     for line in source.splitlines():
         for statement in statements(line):
-            upper = statement.upper()
-            if not upper.startswith(phrase):
-                continue
-            rest = upper[len(phrase):]
-            if not rest or not _is_ident(rest[0]):
+            if _matches_statement(statement, phrase):
                 return True
     return False
 

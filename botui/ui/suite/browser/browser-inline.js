@@ -125,17 +125,31 @@
         return page;
     }
 
+    function tabCloseLabel(index) {
+        return t("browser-close-tab", "Close tab") + " " + (index + 1);
+    }
+
+    function focusTab(index) {
+        var tab = root.querySelector('.browser-tab-select[data-select="' + index + '"]');
+        if (tab) tab.focus();
+    }
+
     function updateTabs() {
         var tabsBar = q("browser-tabs-bar");
         if (!tabsBar) return;
         var html = "";
         for (var i = 0; i < state.pages.length; i++) {
-            var cls = i === state.activePage ? " active" : "";
+            var selected = i === state.activePage;
+            var cls = selected ? " active" : "";
             var title = state.pages[i].title || t("browser-new-tab", "New Tab");
-            html += '<div class="browser-tab' + cls + '" data-idx="' + i + '" role="tab" tabindex="' + (i === state.activePage ? '0' : '-1') + '" aria-selected="' + (i === state.activePage) + '">' +
-                '<span class="browser-tab-title">' + sanitizeHtml(title) + "</span>" +
-                '<button type="button" class="browser-tab-close" data-close="' + i + '" aria-label="' +
-                sanitizeHtml(t("browser-close-tab", "Close tab")) + '">&times;</button></div>';
+            var closeLabel = sanitizeHtml(tabCloseLabel(i));
+            html += '<div class="browser-tab' + cls + '" data-idx="' + i + '">' +
+                '<button type="button" class="browser-tab-select" role="tab" data-select="' + i +
+                '" aria-selected="' + selected + '" tabindex="' + (selected ? 0 : -1) +
+                '" title="' + sanitizeHtml(title) + '">' +
+                '<span class="browser-tab-title">' + sanitizeHtml(title) + "</span></button>" +
+                '<button type="button" class="browser-tab-close" data-close="' + i +
+                '" aria-label="' + closeLabel + '" title="' + closeLabel + '">&times;</button></div>';
         }
         if (state.pages.length < 10) {
             html += '<button type="button" class="browser-tab-add" data-add="1" aria-label="' +
@@ -224,6 +238,16 @@
         var iframe = ensureIframe(host);
         if (!iframe) return false;
         clearNotice(host);
+        setLoading(true);
+        iframe.onload = function () {
+            iframe.onload = null;
+            setLoading(false);
+            setBrowserStatus(t("browser-done", "Done"), "ready");
+        };
+        iframe.onerror = function () {
+            iframe.onerror = null;
+            showEmbedFailure(host, "blocked", t("browser-embed-failed", "The page did not load."), url);
+        };
         iframe.removeAttribute("srcdoc");
         iframe.src = url;
         var page = activePage();
@@ -233,8 +257,6 @@
         }
         updateTabs();
         if (pageInfo) pageInfo.textContent = activePage().title;
-        setLoading(false);
-        setBrowserStatus(t("browser-done", "Done"), "ready");
         return true;
     }
 
@@ -594,7 +616,7 @@
         host.appendChild(wrap);
         var config = {
             id: "browser-" + winId,
-            entity: { type: "app", id: "browser", name: "Browser navigation" },
+            entity: { type: "app", id: "browser-ui", name: "Browser navigation" },
             question: t("browser-chat-controls-q", "Explain the Back, Forward and Reload controls and their keyboard shortcuts."),
             recheck: function () { return { allowed: true }; }
         };

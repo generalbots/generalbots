@@ -179,12 +179,11 @@ pub async fn search_emails(
         .map_err(SearchError)?;
 
     if messages.is_empty() {
+        // #3466 — the empty search state names the query it escaped and offers
+        // the catalogue copy instead of an inline English sentence.
+        let escaped_query = botsecurity_core::validation::sanitize_html(&query);
         return Ok(axum::response::Html(format!(
-            r#"<div class="empty-state"><svg width="48" height="48" viewBox="0 0 24 24" \
-                fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="8"/>\
-                <path d="m21 21-4.35-4.35"/></svg>\
-                <h3>No results for &quot;{query}&quot;</h3>\
-                <p>Try different keywords or adjust filters.</p></div>"#,
+            r#"<div class="empty-state" role="status"><h3 data-i18n="mail-list-empty-search-title">No messages match this search</h3><p data-i18n="mail-list-empty-search-desc">Clear a filter or try another sender, date or attachment.</p><p class="search-query">&quot;{escaped_query}&quot;</p></div>"#,
         )));
     }
 
@@ -192,9 +191,11 @@ pub async fn search_emails(
     use std::fmt::Write;
     if let Err(e) = write!(
         html,
-        r#"<div class="result-stats">Found {} results for &quot;{}&quot;</div>"#,
+        r#"<div class="result-stats" data-i18n="mail-search-results" data-i18n-params='{{"count":{},"query":"{}"}}'>{} results for &quot;{}&quot;</div>"#,
         messages.len(),
-        query
+        botsecurity_core::validation::sanitize_html(&query),
+        messages.len(),
+        botsecurity_core::validation::sanitize_html(&query)
     ) {
         log::warn!("Failed to render email search stats: {e}");
     }

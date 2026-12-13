@@ -160,12 +160,6 @@ def index_page(inv: dict, pages: dict[str, str]) -> str:
             lines.append(f"| `{name}` | {inv['template_usage'].get(name, 0)} |")
     else:
         lines.append("None: every advertised name has a registration.")
-    add_tool = inv["template_usage"].get("ADD TOOL", 0)
-    if add_tool:
-        lines += ["", f"`ADD TOOL` is template-only: {add_tool} `.bas` files under `bottemplates/`",
-                  "use it, no registration exists, and `USE TOOL` is the implemented form.",
-                  "Either implement it as an alias of `USE TOOL` or migrate those templates;",
-                  "until then the reference never marks it implemented."]
     lines += ["", "## Unavailable (not registered)", "",
               "`get_unavailable_keywords()` lists verbs that were removed from the catalog",
               "because no `register_custom_syntax`, `register_fn`, directive or rewrite",

@@ -5,6 +5,11 @@ pub fn convert_multiword_keywords(script: &str) -> String {
         (r#"USE\s+WEBSITE"#, 1, 2, vec!["url", "refresh"]),
         (r#"USE\s+MODEL"#, 1, 1, vec!["model"]),
         (r#"USE\s+KB"#, 1, 1, vec!["kb_name"]),
+        // `USE TOOL` is the only registered spelling. The pre-release
+        // `ADD TOOL` form is deliberately absent: `unsupported_syntax::diagnose`
+        // rejects it with E-BAS-0002 before this table runs, so it can neither
+        // be silently aliased here nor associate a tool twice when a migrated
+        // template also contains `USE TOOL` (#3559).
         (r#"USE\s+TOOL"#, 1, 1, vec!["tool_path"]),
 
         (r#"SET\s+BOT\s+MEMORY"#, 2, 2, vec!["key", "value"]),

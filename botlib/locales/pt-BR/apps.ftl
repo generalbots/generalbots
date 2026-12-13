@@ -1726,3 +1726,20 @@ o365-setup-title = Ajude-me a configurar este serviço
 o365-setup-question = Ajude-me a configurar este serviço e entender suas permissões.
 o365-setup-context = {service} · {status}
 o365-chat-unavailable = O Chat não está disponível aqui. Abra o Chat na área de trabalho para ajuda na configuração.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+sheet-fill-menu = Preencher
+sheet-fill-copy = Copiar
+sheet-fill-series = Série
+sheet-fill-protected = {count} protegida(s)
+sheet-fill-empty = Selecione um intervalo primeiro.
+sheet-fill-preview = {mode} até {range}
+sheet-fill-cells = {count} células
+sheet-fill-applied = Preenchido {range}.
+sheet-fill-down-copy = Preencher para baixo · copiar
+sheet-fill-down-series = Preencher para baixo · série
+sheet-fill-right-copy = Preencher para a direita · copiar
+sheet-fill-right-series = Preencher para a direita · série
+sheet-fill-hint = Escolha uma opção para visualizar o intervalo de destino.

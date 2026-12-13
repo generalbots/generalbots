@@ -25,7 +25,7 @@
   border-radius: var(--id-radius-pill);
   background: var(--id-fill);
   color: var(--id-muted);
-  font-size: var(--id-text-2xs);
+  font-size: var(--id-text-2xs, 10px);
   text-transform: lowercase;
 }
 .gb-task-inspector-desc {
@@ -37,7 +37,7 @@
 .gb-task-inspector-label {
   margin: var(--id-space-2) 0 0;
   color: var(--id-muted);
-  font-size: var(--id-text-2xs);
+  font-size: var(--id-text-2xs, 10px);
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -55,7 +55,7 @@
 .gb-step-kicker {
   margin: 0;
   color: var(--id-danger-text);
-  font-size: var(--id-text-2xs);
+  font-size: var(--id-text-2xs, 10px);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -81,7 +81,7 @@
 .gb-step-btn.ghost { border-color: transparent; background: transparent; color: var(--id-muted); font-size: var(--id-text-md); }
 .gb-step-btn:hover,
 .gb-step-btn:focus-visible { box-shadow: var(--id-focus); outline: none; }
-.gb-step-btn:disabled { opacity: var(--id-disabled-opacity); cursor: default; box-shadow: none; }
+.gb-step-btn:disabled { opacity: var(--id-disabled-opacity, 0.5); cursor: default; box-shadow: none; }
 .gb-step-icon { display: inline-flex; align-items: center; vertical-align: -2px; }
 .gb-step-preview {
   padding: var(--id-space-2);
@@ -144,8 +144,8 @@
 .gb-step-body { flex: 1; min-width: 0; }
 .gb-step-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--id-space-2); }
 .gb-step-name { font-size: var(--id-text-xs); font-weight: 600; overflow-wrap: anywhere; }
-.gb-step-status { color: var(--id-muted); font-size: var(--id-text-2xs); text-transform: lowercase; }
-.gb-step-duration { margin-left: auto; color: var(--id-muted); font-size: var(--id-text-2xs); }
+.gb-step-status { color: var(--id-muted); font-size: var(--id-text-2xs, 10px); text-transform: lowercase; }
+.gb-step-duration { margin-left: auto; color: var(--id-muted); font-size: var(--id-text-2xs, 10px); }
 .gb-step-reason { margin: 2px 0 0; color: var(--id-muted); font-size: var(--id-text-xs); line-height: 1.45; overflow-wrap: anywhere; }
 .gb-step-decisions { padding: var(--id-space-2); border-top: 1px solid var(--id-line); }
 .gb-step-decisions h4 { margin: 0 0 var(--id-space-2); font-size: var(--id-text-xs); }

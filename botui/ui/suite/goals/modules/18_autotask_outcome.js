@@ -225,6 +225,22 @@
     region.dataset.kind = kind || "";
   }
 
+  function setStatusCheckIn(message, checkInId) {
+    const node = host();
+    if (!node) return;
+    const region = node.querySelector(".goals-outcome-status");
+    if (!region) return;
+    region.textContent = message + " ";
+    if (!checkInId) return;
+    const link = document.createElement("button");
+    link.type = "button";
+    link.className = "btn-secondary";
+    link.setAttribute("data-outcome-checkin", checkInId);
+    link.textContent = tr("goals-outcome-checkin-link", "View the linked check-in");
+    region.appendChild(link);
+    region.dataset.kind = "success";
+  }
+
   async function load(keyResultId) {
     const node = host();
     if (!node) return;
@@ -302,7 +318,7 @@
     if (button) button.disabled = true;
     setStatus(tr("goals-outcome-applying", "Saving the check-in…"), "loading");
     try {
-      await post(
+      const saved = await post(
         "/api/goals/key-results/" + encodeURIComponent(currentKeyResult) + "/autotask/apply",
         {
           run_id: runId,
@@ -315,7 +331,11 @@
         detail: { key_result_id: currentKeyResult },
       }));
       await load(currentKeyResult);
-      setStatus(tr("goals-outcome-applied-ok", "Check-in saved."), "success");
+      // #3508 — the accepted run points at the check-in it created.
+      setStatusCheckIn(
+        tr("goals-outcome-applied-ok", "Check-in saved."),
+        saved && saved.check_in_id,
+      );
     } catch (error) {
       if (button) button.disabled = false;
       const message = String(error.message || "");
@@ -351,6 +371,24 @@
     if (!target || !target.closest) return;
     if (target.closest("[data-outcome-close]")) {
       close();
+      return;
+    }
+    const linkedCheckIn = target.closest("[data-outcome-checkin]");
+    if (linkedCheckIn) {
+      event.preventDefault();
+      const keyResult = currentKeyResult;
+      const checkInId = linkedCheckIn.getAttribute("data-outcome-checkin");
+      close();
+      if (window.GBGoalsKeyResultPanel && keyResult) {
+        window.GBGoalsKeyResultPanel.select(keyResult);
+        window.setTimeout(function () {
+          const row = document.querySelector('.kr-history-item[data-checkin-id="' + checkInId + '"]');
+          if (row) {
+            row.scrollIntoView({ block: "nearest" });
+            row.classList.add("is-linked");
+          }
+        }, 400);
+      }
       return;
     }
     const task = target.closest("[data-task-id]");

@@ -167,9 +167,21 @@
     window.dispatchEvent(new CustomEvent("gb:mail-send-permission", {
       detail: { allowed: allowed }
     }));
-    if (allowed) return;
     var buttons = document.querySelectorAll("[data-gb-send-email]");
+    if (allowed) {
+      Array.prototype.forEach.call(buttons, function (button) {
+        if (button.dataset.gbSendEmailHidden !== "1") return;
+        delete button.dataset.gbSendEmailHidden;
+        button.hidden = false;
+        button.setAttribute("aria-disabled", "false");
+      });
+      return;
+    }
     Array.prototype.forEach.call(buttons, function (button) {
+      // A record without an address is hidden by its own app; mark only the
+      // buttons this gate hides so a late session can restore them.
+      if (button.hidden) return;
+      button.dataset.gbSendEmailHidden = "1";
       button.hidden = true;
       button.setAttribute("aria-disabled", "true");
     });

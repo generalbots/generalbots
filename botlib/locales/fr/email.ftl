@@ -617,3 +617,4 @@ mail-tracking-prefs-save = Enregistrer les réglages de notification
 mail-tracking-prefs-saved = Réglages de notification enregistrés.
 mail-tracking-prefs-failed = Les réglages de notification n'ont pas été enregistrés.
 mail-count-selected = { $count } sélectionnés
+mail-search-results = { $count } résultats pour « { $query } »

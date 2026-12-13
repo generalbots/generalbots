@@ -266,6 +266,7 @@
       if (this.disconnectBtn) this.disconnectBtn.hidden = !canDisconnect;
       if (this.reconnectBtn) this.reconnectBtn.hidden = !canReconnect;
       this.updateLive();
+      this.updateStatus();
     },
 
     updateLive: function () {

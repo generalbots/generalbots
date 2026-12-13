@@ -17,3 +17,9 @@ entity-chat-access-lost = You no longer have access to this record.
 entity-chat-context-added = One item attached. Review it before opening Chat.
 entity-chat-optin-required = Choose the item first to attach it.
 entity-chat-use-context = Use this item as context
+
+entity-chat-ask = Ask in Chat
+entity-chat-context = Context: {context}
+entity-chat-context-chip = {type}: {name}
+entity-chat-type-app = App
+entity-chat-handed-off = Added to Chat as a draft. Nothing is sent from here.

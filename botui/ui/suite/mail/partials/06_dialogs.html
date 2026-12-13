@@ -385,7 +385,7 @@
             <input type="checkbox" id="tone-review-confirm-input" />
             <span data-i18n="mail-tone-sensitive-confirm">This draft may contain sensitive material. I agree to send it to the AI provider for this rewrite.</span>
         </label>
-        <button type="button" class="btn-secondary" id="tone-confirm-sensitive-btn" hidden data-i18n="mail-tone-continue">Continue</button>
+        <button type="button" class="btn-secondary" id="tone-confirm-sensitive-btn" hidden onclick="MailTone.confirmSensitive()" data-i18n="mail-tone-continue">Continue</button>
         <div class="modal-footer">
             <button type="button" class="btn-secondary" onclick="MailTone.discard()" data-i18n="mail-tone-discard">Discard</button>
             <button type="button" class="btn-secondary" id="tone-review-undo" onclick="MailTone.undo()" disabled data-i18n="mail-tone-undo">Undo previous apply</button>

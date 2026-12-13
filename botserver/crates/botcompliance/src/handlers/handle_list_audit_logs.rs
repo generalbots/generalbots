@@ -4,6 +4,18 @@ use super::*;
 const MAX_AUDIT_LOG_LIMIT: i64 = 500;
 const DEFAULT_AUDIT_LOG_LIMIT: i64 = 100;
 
+/// #3577 — metadata is an audit note, not a copy of the record. A value longer
+/// than this is refused rather than stored, and every shorter value passes the
+/// shared credential redactor before it reaches the trail.
+const MAX_AUDIT_METADATA_VALUE: usize = 256;
+
+fn audit_metadata_value(value: &str) -> String {
+    if value.chars().count() > MAX_AUDIT_METADATA_VALUE {
+        return "[omitted: value too long]".to_string();
+    }
+    botsecurity_core::redaction::redact_secrets(value)
+}
+
 /// Effective tenant filter. `None` means "no filter" and is only ever produced
 /// for an administrator who explicitly asked for `all_tenants`.
 struct AuditLogScope {
@@ -167,9 +179,16 @@ pub async fn handle_create_audit_log(
             req.target_type.clone(),
             req.target_id,
         );
-        let mut metadata = req.metadata.unwrap_or_default();
+        // #3577 — a caller-supplied note is bounded and credential-redacted;
+        // it is never a place to persist the content of the record it names.
+        let mut metadata: HashMap<String, String> = req
+            .metadata
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(key, value)| (key, audit_metadata_value(&value)))
+            .collect();
         if !req.target_type.trim().is_empty() && req.target_type != resource_type {
-            metadata.insert("target_type".to_string(), req.target_type);
+            metadata.insert("target_type".to_string(), audit_metadata_value(&req.target_type));
         }
         if let Some(target_id) = req.target_id {
             metadata.insert("target_id".to_string(), target_id.to_string());

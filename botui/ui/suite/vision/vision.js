@@ -53,7 +53,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     state.status = status;
     var assistant = window.__visionAssistant;
     if (assistant) {
-      assistant.setContext(tabLabel(state.tab) + " · " + statusLabel(status, extra));
+      assistant.update({ context: tabLabel(state.tab) + " · " + statusLabel(status, extra) });
     }
   }
 
@@ -317,16 +317,15 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     state.previewUrl = null;
     if (fileInput) fileInput.value = "";
     if (window.__visionAssistant) {
-      window.__visionAssistant.setContext(tabLabel(state.tab) + " · " + statusLabel("idle"));
+      window.__visionAssistant.update({ context: tabLabel(state.tab) + " · " + statusLabel("idle") });
     }
   });
 
   loadHistory();
   var assistantHost = document.getElementById("visionAssistant");
   if (window.GBEntityChat && assistantHost) {
-    window.__visionAssistant = window.GBEntityChat.mount(assistantHost, {
-      entity: "vision",
-      label: t("vision-analysis-mode", "Mode"),
+    window.__visionAssistant = window.GBEntityChat.attach(assistantHost, {
+      entity: { type: "app", id: "vision", name: t("vision-analysis-mode", "Mode") },
       context: tabLabel(state.tab) + " · " + statusLabel("idle"),
       question: t("vision-assistant-question", "Explain this analysis mode")
     });

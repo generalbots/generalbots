@@ -1725,3 +1725,20 @@ o365-setup-title = このサービスの設定を手伝ってください
 o365-setup-question = このサービスの設定と権限について説明してください。
 o365-setup-context = {service} · {status}
 o365-chat-unavailable = ここではチャットを利用できません。デスクトップからチャットを開いて設定のヘルプを利用してください。
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+sheet-fill-menu = フィル
+sheet-fill-copy = コピー
+sheet-fill-series = 連続
+sheet-fill-protected = {count} 件保護
+sheet-fill-empty = 先に範囲を選択してください。
+sheet-fill-preview = {mode}: {range} まで
+sheet-fill-cells = {count} セル
+sheet-fill-applied = {range} をフィルしました。
+sheet-fill-down-copy = 下方向にフィル · コピー
+sheet-fill-down-series = 下方向にフィル · 連続
+sheet-fill-right-copy = 右方向にフィル · コピー
+sheet-fill-right-series = 右方向にフィル · 連続
+sheet-fill-hint = オプションを選ぶと、適用先の範囲をプレビューします。

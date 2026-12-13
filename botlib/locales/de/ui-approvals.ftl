@@ -97,3 +97,4 @@ approvals-stale-blocked = Die Dokumentfassung hat sich geändert. Vergleichen Si
 approvals-chat-question = Fassen Sie Änderungen und offene Bedingungen zusammen.
 approvals-chat-context = Freigabe {title} ({id}), Dokument {doc}, Fassung {revision}, Status {status}. Die Entscheidungsbefugnis bleibt in der App.
 approvals-impact = Genehmigen bringt die Route weiter; Änderungen anfordern gibt sie an den Eigentümer zurück; Delegieren weist den aktuellen Schritt neu zu. Jede Entscheidung wird signiert.
+approvals-impact = Genehmigen bringt die Route weiter; Änderungen anfordern gibt sie an den Eigentümer zurück; Delegieren weist den aktuellen Schritt neu zu. Jede Entscheidung wird signiert.

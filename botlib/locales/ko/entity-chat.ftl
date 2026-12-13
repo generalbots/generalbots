@@ -17,3 +17,9 @@ entity-chat-access-lost = 이 레코드에 대한 액세스 권한이 없습니�
 entity-chat-context-added = 항목 1개가 첨부되었습니다. Chat을 열기 전에 검토하세요.
 entity-chat-optin-required = 먼저 항목을 선택하세요.
 entity-chat-use-context = 이 항목을 컨텍스트로 사용
+
+entity-chat-ask = Ask in Chat
+entity-chat-context = Context: {context}
+entity-chat-context-chip = {type}: {name}
+entity-chat-type-app = App
+entity-chat-handed-off = Added to Chat as a draft. Nothing is sent from here.

@@ -225,3 +225,26 @@ body[data-screen="drive"] .gb-shell-status .gb-status-line { display: none; }
 body[data-screen="drive"] .gb-main::before, body[data-screen="drive"] .gb-main::after { display: none; }
 body[data-screen="settings"] .gb-breadcrumb { border-radius: 0; }
 body:not([data-screen="chat"]) .gb-rail-middle { overflow-x: hidden; }
+
+/* #3613 — a narrow window or a coarse pointer gets the 44px touch class while
+   the glyphs and the desktop density stay unchanged. Every rule only grows the
+   control's box; no desktop declaration is overridden. */
+@media (max-width: 760px), (pointer: coarse) {
+    #gbSidebarToggle,
+    .gb-account-tools .gb-settings-link,
+    .gb-account-tools #gbNavAppearance,
+    .gb-breadcrumb .gb-export-btn {
+        width: 44px; height: 44px; touch-action: manipulation;
+    }
+    .gb-app-switch .gb-nav-item,
+    .gb-sidebar.collapsed .gb-app-switch button,
+    .gb-rail-chat .gb-new-chat-btn,
+    .gb-rail-chat .gb-sidebar-search,
+    .gb-rail-chat .gb-conv-item { min-height: 44px; touch-action: manipulation; }
+    .gb-rail-chat .gb-new-chat-btn,
+    .gb-rail-chat .gb-sidebar-search { height: 44px; }
+    .gb-breadcrumb { height: 44px; min-height: 44px; }
+    .gb-breadcrumb .gb-export-actions { gap: 0; }
+    /* The collapsed rail must stay wide enough for the enlarged toggle. */
+    .gb-sidebar.collapsed { width: 56px; min-width: 56px; }
+}

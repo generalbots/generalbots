@@ -28,7 +28,8 @@ pub use enforce::{
 };
 pub use approvals::{
     content_hash, ApprovalRecord, ApprovalStatus, ApprovalStep, ApprovalStore, DecisionKind,
-    Delegation, PublishedArtifact, SignedDecision, SlaEvent, SlaEventKind, StepKind, StepMode,
+    Delegation, PrivateNote, PublishedArtifact, ReviewAcknowledgement, ReviewComparison, ReviewView,
+    SignedDecision, SlaEvent, SlaEventKind, StepKind, StepMode,
 };
 pub use models::{AppPermissionRow, ConsentScope, Decision, GrantBody, ResolveBody};
 

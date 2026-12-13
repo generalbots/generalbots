@@ -19,6 +19,7 @@
   var applyView = N.applyView;
   var setZoom = N.setZoom;
   var assistRef = null;
+  var closeObserver = null;
 
   function t(key, fallback, params) {
     var text = window.gbT ? window.gbT(key, fallback, params) : fallback;

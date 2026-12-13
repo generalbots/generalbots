@@ -17,3 +17,9 @@ entity-chat-access-lost = 您已无权访问此记录。
 entity-chat-context-added = 已附加一个项目。打开 Chat 前请检查。
 entity-chat-optin-required = 请先选择项目。
 entity-chat-use-context = 将此项目用作上下文
+
+entity-chat-ask = Ask in Chat
+entity-chat-context = Context: {context}
+entity-chat-context-chip = {type}: {name}
+entity-chat-type-app = App
+entity-chat-handed-off = Added to Chat as a draft. Nothing is sent from here.

@@ -617,3 +617,4 @@ mail-tracking-prefs-save = 通知設定を保存
 mail-tracking-prefs-saved = 通知設定を保存しました。
 mail-tracking-prefs-failed = 通知設定を保存できませんでした。
 mail-count-selected = { $count } 件選択中
+mail-search-results = 「{ $query }」の結果 { $count } 件

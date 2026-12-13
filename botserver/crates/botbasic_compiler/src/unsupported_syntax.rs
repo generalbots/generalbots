@@ -11,6 +11,12 @@
 //! explicit diagnostic. Leaving it to Rhai produced an opaque "variable not
 //! found" (or, worse, could look like an accepted guard) and did not tell the
 //! author which form is supported.
+//!
+//! `ADD TOOL` belongs here too (issue #3559): it was a pre-release spelling of
+//! `USE TOOL` and never had a registration, so a legacy script compiled to a
+//! call that did not exist. The shipped templates were migrated to `USE TOOL`;
+//! a Drive/ALM copy that still uses `ADD TOOL` stops here with the replacement
+//! instead of silently missing the tool association.
 
 use crate::basic_errors::BasicError;
 
@@ -19,6 +25,12 @@ use crate::basic_errors::BasicError;
 /// `BROADCAST message TO recipients` (recipients must be a list); a bare
 /// `TO BOTS` is not a recipient collection.
 pub const UNAVAILABLE_STATEMENTS: &[(&str, &str)] = &[
+    (
+        "ADD TOOL",
+        "use `USE TOOL` followed by the tool name as its single argument; \
+         `ADD TOOL` never had a registration, so no tool was associated with \
+         the session",
+    ),
     (
         "AUDIT LOG",
         "audit entries are written by the compliance/audit API after an action \
@@ -222,6 +234,31 @@ mod tests {
                 "{phrase}: {text}"
             );
             assert!(text.starts_with("line 1:"), "{phrase}: {text}");
+        }
+    }
+
+    #[test]
+    fn add_tool_is_retired_with_the_use_tool_replacement() {
+        // #3559: the old spelling must stop compilation with the replacement,
+        // and it must not match the registered `USE TOOL` form.
+        for source in [
+            "ADD TOOL \"weather\"",
+            "add tool \"weather\"",
+            "IF ready THEN ADD TOOL \"weather\"",
+        ] {
+            let text = message(source);
+            assert!(text.contains("`ADD TOOL`"), "{source}: {text}");
+            assert!(text.contains("USE TOOL"), "{source}: {text}");
+            assert!(text.starts_with("line 1:"), "{source}: {text}");
+        }
+        for source in [
+            "USE TOOL \"weather\"",
+            "use tool \"weather\"",
+            "TALK \"ADD TOOL is retired\"",
+            "' ADD TOOL was the old spelling",
+            "ADD TOOLBOX \"x\"",
+        ] {
+            assert!(diagnose(source).is_none(), "{source}");
         }
     }
 

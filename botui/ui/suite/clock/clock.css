@@ -302,3 +302,27 @@
 .gb-clock-compact-view .gb-clock-actions {
   display: none;
 }
+
+/* #3532 — shared instant, pinned zones and reviewed calendar draft. */
+.gb-clock-compare{display:grid;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--id-line-soft)}
+.gb-clock-compare-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.gb-clock-compare-head h2{margin:0;font-size:var(--id-text-sm);font-weight:600;color:var(--id-ink)}
+.gb-clock-compare-actions{display:flex;gap:6px;flex-wrap:wrap}
+.gb-clock-cursor,.gb-clock-exact{display:flex;align-items:center;gap:8px;font-size:var(--text-2xs);color:var(--id-muted)}
+.gb-clock-cursor input[type="range"]{flex:1;min-width:120px;accent-color:var(--id-accent)}
+.gb-clock-exact input{padding:5px 8px;border:1px solid var(--id-line);border-radius:var(--id-radius-sm);background:var(--id-surface-solid);color:var(--id-ink);font:inherit;font-size:var(--id-text-xs)}
+.gb-clock-zones{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.gb-clock-zone{padding:8px;border:1px solid var(--id-line);border-radius:var(--id-radius-sm);background:var(--id-surface-solid)}
+.gb-clock-zone-head{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:var(--text-2xs);color:var(--id-muted)}
+.gb-clock-zone-head strong{color:var(--id-ink);font-size:var(--id-text-xs)}
+.gb-clock-zone-remove{border:0;background:transparent;color:var(--id-muted);font-size:var(--id-text-md);cursor:pointer;line-height:1}
+.gb-clock-zone-time{font-size:var(--id-text-lg);font-weight:700;color:var(--id-ink)}
+.gb-clock-zone-meta{font-size:var(--text-2xs);color:var(--id-muted)}
+.gb-clock-day-marker{margin-inline-start:4px;padding:1px 6px;border-radius:var(--id-radius-pill);background:var(--id-warn-soft);color:var(--id-warn-text);font-size:var(--text-2xs);font-weight:600}
+.gb-clock-pin-empty{margin:0;color:var(--id-muted);font-size:var(--text-2xs)}
+.gb-clock-calendar-draft{display:grid;gap:6px;margin-top:8px;padding:8px;border:1px solid var(--id-line);border-radius:var(--id-radius-sm);background:var(--id-fill)}
+.gb-clock-calendar-draft h3{margin:0;font-size:var(--id-text-xs)}
+.gb-clock-calendar-draft p{margin:0;font-size:var(--text-2xs);color:var(--id-muted)}
+.gb-clock-calendar-draft textarea{width:100%;padding:8px;border:1px solid var(--id-line);border-radius:var(--id-radius-sm);background:var(--id-surface-solid);color:var(--id-ink);font:inherit;font-size:var(--id-text-xs)}
+.gb-clock-chat-host{margin-top:10px}
+@media(max-width:520px){.gb-clock-compare-head{flex-direction:column;align-items:stretch}.gb-clock-compare-actions .gb-clock-btn{flex:1 1 auto}}

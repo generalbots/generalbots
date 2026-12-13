@@ -617,3 +617,4 @@ mail-tracking-prefs-save = Benachrichtigungseinstellungen speichern
 mail-tracking-prefs-saved = Benachrichtigungseinstellungen gespeichert.
 mail-tracking-prefs-failed = Benachrichtigungseinstellungen wurden nicht gespeichert.
 mail-count-selected = { $count } ausgewählt
+mail-search-results = { $count } Ergebnisse für „{ $query }“

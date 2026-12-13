@@ -96,24 +96,20 @@ async function runImport(dryRun) {
 }
 
 document.addEventListener("click", function (event) {
-    const target = event.target.closest("[data-mem-close],[data-mem-pin],[data-mem-edit],[data-mem-delete],[data-mem-kind],[data-mem-more]");
+    const target = event.target.closest("[data-mem-close],[data-mem-pin],[data-mem-kind],[data-mem-more]");
     if (!target) return;
     if (target.hasAttribute("data-mem-close")) { memCloseModals(); return; }
     if (target.hasAttribute("data-mem-pin")) { togglePin(target.getAttribute("data-mem-pin")); return; }
-    if (target.hasAttribute("data-mem-edit")) { startInlineEdit(target.getAttribute("data-mem-edit")); return; }
-    if (target.hasAttribute("data-mem-delete")) { deleteItem(target.getAttribute("data-mem-delete")); return; }
     if (target.hasAttribute("data-mem-more")) { loadMoreItems(); return; }
     if (target.hasAttribute("data-mem-kind")) {
         MemState.kindFilter = target.getAttribute("data-mem-kind");
         loadItems();
-        return;
     }
 });
 
 (function initMemoryApp() {
     const root = document.getElementById("memory-app");
     if (!root) return;
-    document.getElementById("mem-add").addEventListener("click", openAddModal);
     document.getElementById("mem-save-item").addEventListener("click", saveNewItem);
     document.getElementById("mem-export").addEventListener("click", exportMemories);
     document.getElementById("mem-import").addEventListener("click", function () {
@@ -123,13 +119,4 @@ document.addEventListener("click", function (event) {
     document.getElementById("mem-import-run").addEventListener("click", function () {
         runImport(document.getElementById("mem-dry-run").checked);
     });
-    const search = document.getElementById("mem-search");
-    search.addEventListener("input", function () {
-        clearTimeout(MemState.searchTimer);
-        MemState.searchTimer = setTimeout(function () {
-            MemState.query = search.value.trim();
-            loadItems();
-        }, 350);
-    });
-    loadItems();
 })();

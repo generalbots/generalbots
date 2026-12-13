@@ -8,7 +8,7 @@
 use axum::{
     extract::{Path, State},
     http::{HeaderMap, StatusCode},
-    routing::{get, post},
+    routing::{get, post, put},
     Json, Router,
 };
 use chrono::{DateTime, Utc};
@@ -26,7 +26,9 @@ fn status_for(error: &str) -> StatusCode {
     match error {
         "approval not found" => StatusCode::NOT_FOUND,
         "published approval is immutable" | "already published" => StatusCode::CONFLICT,
-        "version_mismatch" | "invalidated" => StatusCode::CONFLICT,
+        "version_mismatch" | "invalidated" | "stale_review" | "review_required" => {
+            StatusCode::CONFLICT
+        }
         "owner_cannot_approve"
         | "not_an_assignee"
         | "out_of_turn"
@@ -212,11 +214,37 @@ struct SlaBody {
     at: Option<DateTime<Utc>>,
 }
 
+#[derive(Debug, Deserialize)]
+struct NoteBody {
+    #[serde(default)]
+    text: String,
+    #[serde(default)]
+    revision: String,
+    #[serde(default)]
+    decision_count: usize,
+}
+
+#[derive(Debug, Deserialize)]
+struct AcknowledgeBody {
+    revision: String,
+    #[serde(default)]
+    decision_count: usize,
+}
+
 pub fn router() -> Router<Arc<ConsentService>> {
     Router::new()
         .route("/api/approvals", post(create).get(list))
         .route("/api/approvals/sla-sweep", post(sla_sweep))
         .route("/api/approvals/:id", get(get_approval))
+        .route("/api/approvals/:id/review", get(review))
+        .route(
+            "/api/approvals/:id/review/note",
+            put(save_private_note).delete(clear_private_note),
+        )
+        .route(
+            "/api/approvals/:id/review/acknowledge",
+            post(acknowledge_review),
+        )
         .route("/api/approvals/:id/route", post(route))
         .route("/api/approvals/:id/delegate", post(delegate))
         .route("/api/approvals/:id/decide", post(decide))
@@ -276,6 +304,81 @@ pub async fn get_approval(
     Ok(Json(serde_json::json!({ "approval": record })))
 }
 
+/// `GET /api/approvals/:id/review` — the caller's private review point:
+/// their own note, the case revision, the comparison and the permitted
+/// actions. Another reviewer's working text is never part of this response.
+pub async fn review(
+    State(service): State<Arc<ConsentService>>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+) -> ApiResult<Json<serde_json::Value>> {
+    let caller = principal(&service, &headers)?;
+    let view = approvals(&service)
+        .review(&caller.tenant, id, &caller.actor)
+        .map_err(|e| domain_error(&e))?;
+    Ok(Json(serde_json::json!({ "review": view })))
+}
+
+/// `PUT /api/approvals/:id/review/note` — saves only the caller's private
+/// working note. `revision` and `decision_count` are the values the reviewer
+/// had on screen; a mismatch is preserved and reported as a comparison.
+pub async fn save_private_note(
+    State(service): State<Arc<ConsentService>>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+    Json(body): Json<NoteBody>,
+) -> ApiResult<Json<serde_json::Value>> {
+    let caller = principal(&service, &headers)?;
+    let view = approvals(&service)
+        .save_private_note(
+            &caller.tenant,
+            id,
+            &caller.actor,
+            &body.text,
+            &body.revision,
+            body.decision_count,
+        )
+        .map_err(|e| domain_error(&e))?;
+    Ok(Json(serde_json::json!({ "review": view })))
+}
+
+/// `DELETE /api/approvals/:id/review/note` — discards the caller's private
+/// note without changing the case or its trail.
+pub async fn clear_private_note(
+    State(service): State<Arc<ConsentService>>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+) -> ApiResult<Json<serde_json::Value>> {
+    let caller = principal(&service, &headers)?;
+    let view = approvals(&service)
+        .clear_private_note(&caller.tenant, id, &caller.actor)
+        .map_err(|e| domain_error(&e))?;
+    Ok(Json(serde_json::json!({ "review": view })))
+}
+
+/// `POST /api/approvals/:id/review/acknowledge` — records that the reviewer
+/// has seen exactly this revision and decision count. Any later peer decision
+/// makes the acknowledgement stale and blocks a consequential action until the
+/// comparison is reviewed again.
+pub async fn acknowledge_review(
+    State(service): State<Arc<ConsentService>>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+    Json(body): Json<AcknowledgeBody>,
+) -> ApiResult<Json<serde_json::Value>> {
+    let caller = principal(&service, &headers)?;
+    let view = approvals(&service)
+        .acknowledge_review(
+            &caller.tenant,
+            id,
+            &caller.actor,
+            &body.revision,
+            body.decision_count,
+        )
+        .map_err(|e| domain_error(&e))?;
+    Ok(Json(serde_json::json!({ "review": view })))
+}
+
 pub async fn route(
     State(service): State<Arc<ConsentService>>,
     headers: HeaderMap,
@@ -318,6 +421,9 @@ pub async fn decide(
     Json(body): Json<DecideBody>,
 ) -> ApiResult<Json<serde_json::Value>> {
     let caller = principal(&service, &headers)?;
+    approvals(&service)
+        .ensure_renewed_review(&caller.tenant, id, &caller.actor)
+        .map_err(|e| domain_error(&e))?;
     let reason = body.reason.unwrap_or_else(String::new);
     let comment = body.comment.unwrap_or_else(String::new);
     let record = approvals(&service)
@@ -341,6 +447,9 @@ pub async fn sign(
     Json(body): Json<SignBody>,
 ) -> ApiResult<Json<serde_json::Value>> {
     let caller = principal(&service, &headers)?;
+    approvals(&service)
+        .ensure_renewed_review(&caller.tenant, id, &caller.actor)
+        .map_err(|e| domain_error(&e))?;
     let comment = body.comment.unwrap_or_else(String::new);
     let record = approvals(&service)
         .sign(&caller.tenant, id, &caller.actor, &comment)

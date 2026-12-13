@@ -174,9 +174,11 @@
                 return;
             }
             if (typeof config.recheck === "function") {
-                const verdict = config.recheck();
-                if (verdict && verdict.allowed === false) {
-                    status.textContent = verdict.message ||
+                let verdict = null;
+                try { verdict = await config.recheck(); }
+                catch (error) { verdict = false; }
+                if (verdict === false || (verdict && verdict.allowed === false)) {
+                    status.textContent = (verdict && verdict.message) ||
                         t("entity-chat-context-unavailable", "This selection is no longer available. Choose it again to ask about it.");
                     return;
                 }

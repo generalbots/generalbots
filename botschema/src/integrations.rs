@@ -5,6 +5,7 @@ diesel::table! {
 
     id -> Uuid,
     org_id -> Uuid,
+    user_id -> Nullable<Uuid>,
     #[max_length = 32]
     kind -> Varchar,
     #[max_length = 160]

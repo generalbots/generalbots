@@ -119,9 +119,37 @@
     if (typeof window.GBSettingsOnSection === "function") {
       try { window.GBSettingsOnSection(section); } catch (e) {   }
     }
+    runSectionLoader(section);
     if (mediaCompact()) {
       close(false);
       focusSection(section);
+    }
+  }
+
+  // #3363 — the capture listener above stops the inline onclick, so the extra
+  // loader each nav item used to call (Site Builder, OS pages, Updates, Network,
+  // Shared Links) never ran and the panel stayed on its placeholder. Run the
+  // same entry points from the one navigation path.
+  function runSectionLoader(section) {
+    var byName = {
+      network: "loadNetworkSettings",
+      "shared-links": "loadSharedLinks"
+    };
+    var loader = byName[section];
+    if (loader && typeof window[loader] === "function") {
+      try { window[loader](); } catch (e) {   }
+    }
+    if (section === "weba" && window.GBWebaBuilder &&
+        typeof window.GBWebaBuilder.refresh === "function") {
+      try { window.GBWebaBuilder.refresh(); } catch (e) {   }
+    }
+    if (section === "updates" && window.GBUpdate &&
+        typeof window.GBUpdate.renderSettings === "function") {
+      try { window.GBUpdate.renderSettings(); } catch (e) {   }
+    }
+    if (section.indexOf("os-") === 0 &&
+        typeof window.loadOsAppliancePage === "function") {
+      try { window.loadOsAppliancePage(section); } catch (e) {   }
     }
   }
 

@@ -17,3 +17,9 @@ entity-chat-access-lost = У вас больше нет доступа к это
 entity-chat-context-added = Элемент прикреплён. Проверьте его перед открытием Chat.
 entity-chat-optin-required = Сначала выберите элемент.
 entity-chat-use-context = Использовать этот элемент как контекст
+
+entity-chat-ask = Ask in Chat
+entity-chat-context = Context: {context}
+entity-chat-context-chip = {type}: {name}
+entity-chat-type-app = App
+entity-chat-handed-off = Added to Chat as a draft. Nothing is sent from here.

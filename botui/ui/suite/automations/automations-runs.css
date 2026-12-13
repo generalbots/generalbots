@@ -41,7 +41,7 @@
   border-radius: var(--id-radius-pill);
   background: var(--id-fill);
   color: var(--id-muted);
-  font-size: var(--id-text-2xs);
+  font-size: var(--id-text-2xs, 10px);
   text-transform: lowercase;
 }
 .auto-run-badge.failed, .auto-run-badge.error { background: color-mix(in srgb, var(--id-danger) 12%, transparent); color: var(--id-danger-text); }
@@ -53,7 +53,7 @@
   flex-direction: column;
   gap: 2px;
   color: var(--id-muted);
-  font-size: var(--id-text-2xs);
+  font-size: var(--id-text-2xs, 10px);
   overflow-wrap: anywhere;
 }
 .auto-run-preview-note {
@@ -100,10 +100,10 @@
 .auto-run-node-body { flex: 1; min-width: 0; }
 .auto-run-node-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--id-space-2); }
 .auto-run-node-name { font-size: var(--id-text-xs); font-weight: 600; overflow-wrap: anywhere; }
-.auto-run-node-status { color: var(--id-muted); font-size: var(--id-text-2xs); }
+.auto-run-node-status { color: var(--id-muted); font-size: var(--id-text-2xs, 10px); }
 .auto-run-node-time,
-.auto-run-node-tokens { margin-left: auto; color: var(--id-muted); font-size: var(--id-text-2xs); }
-.auto-run-node-error summary { color: var(--id-danger-text); font-size: var(--id-text-2xs); cursor: pointer; }
+.auto-run-node-tokens { margin-left: auto; color: var(--id-muted); font-size: var(--id-text-2xs, 10px); }
+.auto-run-node-error summary { color: var(--id-danger-text); font-size: var(--id-text-2xs, 10px); cursor: pointer; }
 .auto-run-node-error p {
   margin: 4px 0 0;
   color: var(--id-danger-text);
@@ -115,7 +115,7 @@
 .auto-run-effects li { overflow-wrap: anywhere; }
 .auto-run-empty { margin: 0; color: var(--id-muted); font-size: var(--id-text-xs); }
 .auto-run-inspector-actions { display: flex; flex-wrap: wrap; gap: var(--id-space-2); margin-top: var(--id-space-2); }
-.auto-run-retry-note { margin: 0; color: var(--id-muted); font-size: var(--id-text-2xs); line-height: 1.45; }
+.auto-run-retry-note { margin: 0; color: var(--id-muted); font-size: var(--id-text-2xs, 10px); line-height: 1.45; }
 .auto-run-inspector-status { margin: 0; color: var(--id-muted); font-size: var(--id-text-xs); }
 .auto-run-card.selected {
   outline: 2px solid var(--id-accent);

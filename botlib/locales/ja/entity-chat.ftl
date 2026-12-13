@@ -17,3 +17,9 @@ entity-chat-access-lost = このレコードへのアクセス権がなくなり
 entity-chat-context-added = 項目を1件添付しました。Chat を開く前に確認してください。
 entity-chat-optin-required = 先に項目を選択してください。
 entity-chat-use-context = この項目をコンテキストとして使用
+
+entity-chat-ask = Ask in Chat
+entity-chat-context = Context: {context}
+entity-chat-context-chip = {type}: {name}
+entity-chat-type-app = App
+entity-chat-handed-off = Added to Chat as a draft. Nothing is sent from here.

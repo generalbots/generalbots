@@ -4,8 +4,15 @@
 (function () {
     "use strict";
 
-    const pinned = new Map();
-    const reading = { y: 0, citation: null };
+    // The app is an HTMX fragment; reopening it re-runs this file. Abort the
+    // previous listeners and keep pins in a shared bucket so one click toggles
+    // once and pinned evidence survives a query without duplicating handlers.
+    if (window.__researchPinsLifecycle) window.__researchPinsLifecycle.abort();
+    const lifecycle = new AbortController();
+    window.__researchPinsLifecycle = lifecycle;
+    const shared = window.__researchPinsState || (window.__researchPinsState = { pinned: new Map(), reading: { y: 0, citation: null } });
+    const pinned = shared.pinned;
+    const reading = shared.reading;
     let chatPanel = null;
 
     function t(key, fallback, params) {
@@ -142,7 +149,7 @@
             reading.y = window.scrollY;
             reading.citation = citation;
         }
-    }, true);
+    }, { capture: true, signal: lifecycle.signal });
 
     document.addEventListener("click", function (event) {
         const citation = event.target.closest?.("#main-results .citation");
@@ -166,7 +173,7 @@
             event.preventDefault();
             returnToReading();
         }
-    });
+    }, { signal: lifecycle.signal });
 
     document.getElementById("research-clear-pinned")?.addEventListener("click", function () {
         pinned.clear();

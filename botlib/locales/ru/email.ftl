@@ -617,3 +617,4 @@ mail-tracking-prefs-save = Сохранить настройки уведомл�
 mail-tracking-prefs-saved = Настройки уведомлений сохранены.
 mail-tracking-prefs-failed = Настройки уведомлений не сохранены.
 mail-count-selected = Выбрано: { $count }
+mail-search-results = Результатов: { $count } по запросу «{ $query }»

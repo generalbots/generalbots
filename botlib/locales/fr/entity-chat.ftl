@@ -17,3 +17,9 @@ entity-chat-access-lost = Vous n'avez plus accès à cet enregistrement.
 entity-chat-context-added = Un élément joint. Vérifiez-le avant d’ouvrir Chat.
 entity-chat-optin-required = Choisissez d’abord l’élément pour le joindre.
 entity-chat-use-context = Utiliser cet élément comme contexte
+
+entity-chat-ask = Ask in Chat
+entity-chat-context = Context: {context}
+entity-chat-context-chip = {type}: {name}
+entity-chat-type-app = App
+entity-chat-handed-off = Added to Chat as a draft. Nothing is sent from here.

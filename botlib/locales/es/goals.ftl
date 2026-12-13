@@ -434,3 +434,4 @@ goals-outcome-scope-value = Key result {title}, checkpoint {slot}
 goals-outcome-approval = Approval status
 goals-outcome-approval-waiting = Waiting for review
 goals-outcome-approval-readonly = Read-only — another owner must approve
+goals-outcome-checkin-link = View the linked check-in

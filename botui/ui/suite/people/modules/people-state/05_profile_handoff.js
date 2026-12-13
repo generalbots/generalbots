@@ -4,9 +4,9 @@
 (function () {
     "use strict";
 
-    const scope = window.__peopleScope;
-    if (!scope) return;
-    const state = scope.state;
+    function scope() {
+        return window.__peopleScope || {};
+    }
 
     function t(key, fallback, params) {
         const text = window.gbT?.(key, fallback, params) || fallback;
@@ -20,8 +20,9 @@
     }
 
     function decorateMissingEmail() {
+        const state = scope().state;
         const detail = document.getElementById("contact-detail");
-        const contact = state.currentContact;
+        const contact = state && state.currentContact;
         if (!detail || !contact) return;
         const existing = detail.querySelector(".people-missing-email");
         if (contact.email) {
@@ -39,7 +40,7 @@
         add.className = "btn-text";
         add.textContent = t("people-add-email", "Add email");
         add.addEventListener("click", function () {
-            if (typeof scope.editContact === "function") scope.editContact();
+            if (typeof scope().editContact === "function") scope().editContact();
             const field = document.querySelector('#contact-form input[name="email"]');
             if (field) field.focus();
         });
@@ -52,8 +53,8 @@
         const detail = document.getElementById("contact-detail");
         if (!detail || !contact) return;
         if (!window.GBEntityChat || typeof window.GBEntityChat.attach !== "function") {
-            if (typeof scope.setPeopleStatus === "function") {
-                scope.setPeopleStatus(t("entity-chat-chat-unavailable", "Chat is not available here."));
+            if (typeof scope().setPeopleStatus === "function") {
+                scope().setPeopleStatus(t("entity-chat-chat-unavailable", "Chat is not available here."));
             }
             return;
         }
@@ -78,14 +79,15 @@
             context: t("people-chat-profile-context",
                 "Authorized profile: {name} ({kind}). Use only fields visible on this profile; do not reveal private HR fields, addresses, phone numbers or notes.", {
                     name: currentName(contact),
-                    kind: typeof scope.contactKindLabel === "function"
-                        ? scope.contactKindLabel(contact)
+                    kind: typeof scope().contactKindLabel === "function"
+                        ? scope().contactKindLabel(contact)
                         : t("people-kind-directory", "Directory contact")
                 }),
             question: t("people-chat-profile-question",
                 "What does this profile tell me about the person's role and organization?"),
             recheck: function () {
-                return { allowed: !!(state.currentContact && state.currentContact.id === contact.id) };
+                const state = scope().state;
+                return { allowed: !!(state && state.currentContact && state.currentContact.id === contact.id) };
             },
             id: contact.id
         });
@@ -93,17 +95,31 @@
         if (textarea) textarea.focus();
     }
 
-    document.addEventListener("click", function (event) {
-        const ask = event.target.closest?.('[data-action="ask"]');
-        if (!ask) return;
-        event.preventDefault();
-        askAboutProfile(state.currentContact);
-    });
+    if (!window.__peopleHandoffBound) {
+        window.__peopleHandoffBound = true;
+        document.addEventListener("click", function (event) {
+            const ask = event.target.closest?.('[data-action="ask"]');
+            if (!ask) return;
+            event.preventDefault();
+            const state = scope().state;
+            askAboutProfile(state && state.currentContact);
+        });
 
-    const detail = document.getElementById("contact-detail");
-    if (detail && typeof MutationObserver === "function") {
-        const observer = new MutationObserver(function () { decorateMissingEmail(); });
-        observer.observe(detail, { childList: true });
+        let scheduled = false;
+        const refresh = function () {
+            if (scheduled) return;
+            scheduled = true;
+            const run = function () { scheduled = false; decorateMissingEmail(); };
+            if (typeof window.requestAnimationFrame === "function") window.requestAnimationFrame(run);
+            else setTimeout(run, 0);
+        };
+        if (typeof MutationObserver === "function") {
+            const observer = new MutationObserver(refresh);
+            observer.observe(document.body, { childList: true, subtree: true });
+        }
+        document.addEventListener("htmx:afterSwap", refresh);
+        window.GBPeopleHandoff = { refresh: decorateMissingEmail };
+        refresh();
     }
     decorateMissingEmail();
 })();

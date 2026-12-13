@@ -1725,3 +1725,20 @@ o365-setup-title = 帮我设置此服务
 o365-setup-question = 帮我设置此服务并了解其权限。
 o365-setup-context = {service} · {status}
 o365-chat-unavailable = 此处无法使用聊天。请从桌面打开聊天获取设置帮助。
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+sheet-fill-menu = 填充
+sheet-fill-copy = 复制
+sheet-fill-series = 序列
+sheet-fill-protected = {count} 个受保护
+sheet-fill-empty = 请先选择一个区域。
+sheet-fill-preview = {mode}至 {range}
+sheet-fill-cells = {count} 个单元格
+sheet-fill-applied = 已填充 {range}。
+sheet-fill-down-copy = 向下填充 · 复制
+sheet-fill-down-series = 向下填充 · 序列
+sheet-fill-right-copy = 向右填充 · 复制
+sheet-fill-right-series = 向右填充 · 序列
+sheet-fill-hint = 选择一个选项以预览目标区域。

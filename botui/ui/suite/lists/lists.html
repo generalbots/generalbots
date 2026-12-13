@@ -2,6 +2,8 @@
 
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/lists/lists.css?v=3">
+<link rel="stylesheet" href="/suite/css/entity-chat.css?v=1">
+<link rel="stylesheet" href="/suite/lists/lists-membership.css?v=1">
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/vendor/htmx.min.js"></script>
@@ -179,6 +181,7 @@
                 <label>Upload CSV</label>
                 <input type="file" id="import-csv-file" accept=".csv" style="width:100%; padding: 8px; border: 1px solid var(--border); border-radius: var(--id-radius-sm); background: var(--surface); color: var(--text);">
             </div>
+            <div id="import-preview" class="lm-import-preview" role="region" aria-live="polite"></div>
             <div class="xrm-form-actions">
                 <button class="btn-secondary" onclick="hideImportModal()">Cancel</button>
                 <button class="btn-primary" onclick="processImport()">Import</button>
@@ -260,6 +263,8 @@
 <script src="/suite/lists/modules/04_preview.js"></script>
 <script src="/suite/lists/modules/05_render.js"></script>
 <script src="/suite/lists/modules/06_dialog.js"></script>
+<script src="/suite/lists/modules/07_membership.js?v=1"></script>
+<script src="/suite/js/entity-chat.js?v=1"></script>
 <script src="/suite/lists/modules/99_init.js"></script>
 <!-- Every other suite app registers its delta renderer; the lists fragment did
      not, so `add_item`/`check`/`reorder` ops from chat were silently dropped

@@ -124,7 +124,7 @@
             button.setAttribute("aria-selected", String(button.dataset.genre === state.highlighted));
         });
         if (window.__jukeboxAssistant) {
-            window.__jukeboxAssistant.setContext(t("jukebox-genre-station-label", "GENRE STATION") + ": " + genre.label);
+            window.__jukeboxAssistant.update({ context: t("jukebox-genre-station-label", "GENRE STATION") + ": " + genre.label });
         }
     }
 
@@ -437,9 +437,8 @@
 
     var assistantHost = document.getElementById("jukeboxAssistant");
     if (window.GBEntityChat && assistantHost) {
-        window.__jukeboxAssistant = window.GBEntityChat.mount(assistantHost, {
-            entity: "jukebox",
-            label: t("jukebox-station", "Station"),
+        window.__jukeboxAssistant = window.GBEntityChat.attach(assistantHost, {
+            entity: { type: "app", id: "jukebox", name: t("jukebox-station", "Station") },
             context: t("jukebox-genre-station-label", "GENRE STATION") + ": " + GENRES[state.highlighted].label,
             question: t("jukebox-assistant-question", "Suggest a station for this activity")
         });

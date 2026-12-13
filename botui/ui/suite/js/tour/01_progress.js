@@ -123,9 +123,11 @@
   /*
    * The Help entries must say why a tour cannot start instead of failing
    * silently: a compiled-out app, an administrator-only app the account cannot
-   * see, or an app that is not open yet each need a different explanation.
+   * see, an app that is not open yet, or an app whose setup is incomplete each
+   * need a different explanation. An app that is not open is still launchable:
+   * Help opens it and resumes at the saved step (#3606).
    */
-  function availability(appId) {
+  function access(appId) {
     var spec = null;
     var apps = window.APPS_REGISTRY || [];
     for (var i = 0; i < apps.length; i += 1) {
@@ -146,7 +148,7 @@
       }
       var admin = spec.admin === true || spec.launcher_visibility === "admin";
       if (admin) {
-        var wm = window.__GBWindowManager || {};
+        var wm = window.__GBWindowManager || window.WindowManager || {};
         var canSee = typeof wm.canSeeAdminApps === "function" ? wm.canSeeAdminApps() : false;
         if (!canSee) {
           return {
@@ -159,16 +161,44 @@
         }
       }
     }
-    if (!T.appRoot(appId)) {
-      return {
-        ok: false,
-        reason: T.translate(
-          "tour-unavailable-open",
-          "Open the app to start its tour."
-        ),
-      };
-    }
     return { ok: true, reason: "" };
+  }
+
+  /*
+   * An app may declare `setup(root)` for a prerequisite that is not a role:
+   * a mailbox, a connected account, an installed provider. When it returns
+   * false the Help entry explains what to finish first instead of opening a
+   * tour whose first control does not exist yet.
+   */
+  function setupStatus(appId, def) {
+    if (!def || typeof def.setup !== "function") return { ok: true, reason: "" };
+    var root = T.appRoot(appId);
+    var ready = false;
+    try {
+      ready = def.setup(root) !== false;
+    } catch (e) {
+      ready = false;
+    }
+    if (ready) return { ok: true, reason: "" };
+    return {
+      ok: false,
+      reason: T.translate(
+        def.setupReasonKey || "tour-unavailable-setup",
+        def.setupReason || "Finish setting up this app to start its tour."
+      ),
+    };
+  }
+
+  function availability(appId) {
+    var allowed = access(appId);
+    if (!allowed.ok) return allowed;
+    if (!T.appRoot(appId)) {
+      /* Launchable but closed: Help may open it, so this is not a blocker. */
+      return { ok: true, reason: "", open: false };
+    }
+    var setup = setupStatus(appId, T.definitions[appId]);
+    if (!setup.ok) return setup;
+    return { ok: true, reason: "", open: true };
   }
 
   T.progressStore = {
@@ -184,5 +214,7 @@
     mark: mark,
     reset: reset,
     availability: availability,
+    access: access,
+    setupStatus: setupStatus,
   };
 })(window);

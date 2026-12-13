@@ -335,8 +335,6 @@
   function boot() {
     capabilityReport();
     wireTracking();
-    var confirmButton = document.getElementById("tone-confirm-sensitive-btn");
-    if (confirmButton) confirmButton.addEventListener("click", confirmSensitive);
   }
 
   document.addEventListener("DOMContentLoaded", boot);

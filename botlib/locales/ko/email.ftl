@@ -617,3 +617,4 @@ mail-tracking-prefs-save = 알림 설정 저장
 mail-tracking-prefs-saved = 알림 설정을 저장했습니다.
 mail-tracking-prefs-failed = 알림 설정을 저장하지 못했습니다.
 mail-count-selected = { $count }개 선택됨
+mail-search-results = “{ $query }” 결과 { $count }개

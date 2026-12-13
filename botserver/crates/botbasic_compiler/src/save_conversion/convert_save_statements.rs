@@ -304,7 +304,7 @@ impl BasicCompiler {
 /// `SAVE FROM UNSTRUCTURED …` is not the row upsert; the multiword rewrite
 /// turns it into `save_from_unstructured(table, text)`. The SAVE converter must
 /// leave it alone, otherwise `FROM UNSTRUCTURED "table"` is read as the table.
-fn is_save_from_unstructured(upper: &str) -> bool {
+pub(super) fn is_save_from_unstructured(upper: &str) -> bool {
     upper.starts_with("SAVE FROM UNSTRUCTURED")
 }
 

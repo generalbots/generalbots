@@ -7,6 +7,7 @@
 
 pub mod api;
 pub mod engine;
+pub mod review;
 pub mod signing;
 pub mod store;
 pub mod types;
@@ -15,7 +16,8 @@ pub use engine::content_hash;
 pub use store::ApprovalStore;
 pub use types::{
     ApprovalRecord, ApprovalStatus, ApprovalStep, CallerPrincipal, DecisionKind, Delegation,
-    PublishedArtifact, SignedDecision, SlaEvent, SlaEventKind, StepKind, StepMode,
+    PrivateNote, PublishedArtifact, ReviewAcknowledgement, ReviewComparison, ReviewView,
+    SignedDecision, SlaEvent, SlaEventKind, StepKind, StepMode,
 };
 
 #[cfg(test)]

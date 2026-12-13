@@ -1723,3 +1723,20 @@ o365-setup-title = Ayúdame a configurar este servicio
 o365-setup-question = Ayúdame a configurar este servicio y entender sus permisos.
 o365-setup-context = {service} · {status}
 o365-chat-unavailable = El Chat no está disponible aquí. Abre Chat desde el escritorio para ayuda con la configuración.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+sheet-fill-menu = Rellenar
+sheet-fill-copy = Copiar
+sheet-fill-series = Serie
+sheet-fill-protected = {count} protegida(s)
+sheet-fill-empty = Selecciona primero un rango.
+sheet-fill-preview = {mode} hasta {range}
+sheet-fill-cells = {count} celdas
+sheet-fill-applied = Rellenado {range}.
+sheet-fill-down-copy = Rellenar hacia abajo · copiar
+sheet-fill-down-series = Rellenar hacia abajo · serie
+sheet-fill-right-copy = Rellenar a la derecha · copiar
+sheet-fill-right-series = Rellenar a la derecha · serie
+sheet-fill-hint = Elige una opción para previsualizar el rango de destino.

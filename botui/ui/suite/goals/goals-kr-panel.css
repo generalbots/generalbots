@@ -39,6 +39,7 @@
 .kr-side-block h4 { margin: 0 0 var(--id-space-1); font-size: var(--id-text-xs); color: var(--id-muted); }
 .kr-history-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .kr-history-item { display: flex; flex-wrap: wrap; gap: var(--id-space-1); }
+.kr-history-item.is-linked { outline: 2px solid var(--id-accent); outline-offset: 1px; }
 .kr-history-when { color: var(--id-muted); }
 .kr-history-value { color: var(--id-ink); }
 .kr-history-source {

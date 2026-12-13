@@ -1728,3 +1728,20 @@ o365-setup-title = 이 서비스 설정을 도와주세요
 o365-setup-question = 이 서비스 설정과 권한을 이해하도록 도와주세요.
 o365-setup-context = {service} · {status}
 o365-chat-unavailable = 여기서는 채팅을 사용할 수 없습니다. 데스크톱에서 채팅을 열어 설정 도움말을 받으세요.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+sheet-fill-menu = 채우기
+sheet-fill-copy = 복사
+sheet-fill-series = 계열
+sheet-fill-protected = {count}개 보호됨
+sheet-fill-empty = 먼저 범위를 선택하세요.
+sheet-fill-preview = {mode} → {range}
+sheet-fill-cells = {count}개 셀
+sheet-fill-applied = {range}을(를) 채웠습니다.
+sheet-fill-down-copy = 아래로 채우기 · 복사
+sheet-fill-down-series = 아래로 채우기 · 계열
+sheet-fill-right-copy = 오른쪽으로 채우기 · 복사
+sheet-fill-right-series = 오른쪽으로 채우기 · 계열
+sheet-fill-hint = 옵션을 선택하면 대상 범위를 미리 볼 수 있습니다.

@@ -5,6 +5,9 @@
 
   var STORAGE_PREFIX = "gb-tour:";
   var DEFAULT_VERSION = 1;
+  /* A walkthrough may read the screen or open a local preview. It may never
+   * send, purchase, change access or publish real content (#3606). */
+  var SAFE_SAFETY = { "read-only": true, "preview": true };
   var T = (window.__GBTour = window.__GBTour || {});
   var queue = [];
   var ready = false;
@@ -59,6 +62,51 @@
   function availability(appId) {
     var store = progressStore();
     return store ? store.availability(appId) : { ok: true, reason: "" };
+  }
+
+  /* Whether the account may use the app at all, even when it is not open yet. */
+  function access(appId) {
+    var store = progressStore();
+    return store && typeof store.access === "function"
+      ? store.access(appId)
+      : { ok: true, reason: "" };
+  }
+
+  function appSpec(appId) {
+    var apps = window.APPS_REGISTRY || [];
+    for (var i = 0; i < apps.length; i += 1) {
+      if (apps[i] && apps[i].id === appId) return apps[i];
+    }
+    return null;
+  }
+
+  function canSeeAdminApps() {
+    var wm = window.__GBWindowManager || window.WindowManager || {};
+    return typeof wm.canSeeAdminApps === "function" && wm.canSeeAdminApps();
+  }
+
+  /* A step that needs a role is never suggested or shown to another account. */
+  function stepPermitted(step) {
+    if (!step) return false;
+    var role = step.requiresRole || step.role || (step.admin === true ? "admin" : "");
+    if (role === "admin" && !canSeeAdminApps()) return false;
+    if (typeof step.permitted === "function") {
+      try {
+        return step.permitted() !== false;
+      } catch (e) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function launchApp(appId) {
+    var wm = window.WindowManager;
+    if (!wm || typeof wm.launchFromMenu !== "function") return false;
+    var spec = appSpec(appId);
+    var hxGet = (spec && (spec.hxGet || spec.url)) || ("/suite/" + appId + "/" + appId + ".html");
+    wm.launchFromMenu(appId, (spec && spec.title) || appId, hxGet);
+    return true;
   }
 
   function mark(appId, value, detail) {
@@ -137,6 +185,7 @@
     if (!root) return null;
     for (var i = 0; i < def.steps.length; i += 1) {
       var step = def.steps[i];
+      if (!stepPermitted(step)) continue;
       if (!resolveTarget(step, root)) continue;
       return {
         index: i,
@@ -175,8 +224,16 @@
     return !!(record && record.ownerId === appId);
   }
 
+  function safeValue(value) {
+    return !value || SAFE_SAFETY[value] === true;
+  }
+
   function define(appId, def) {
     if (!appId || !def || !Array.isArray(def.steps) || !def.steps.length) return false;
+    if (!safeValue(def.safety)) return false;
+    for (var i = 0; i < def.steps.length; i += 1) {
+      if (!safeValue(def.steps[i] && def.steps[i].safety)) return false;
+    }
     def.safety = def.safety || "read-only";
     T.definitions[appId] = def;
     return true;
@@ -311,6 +368,10 @@
   T.resolveTarget = resolveTarget;
   T.appRoot = appRoot;
   T.availability = availability;
+  T.access = access;
+  T.appSpec = appSpec;
+  T.stepPermitted = stepPermitted;
+  T.launchApp = launchApp;
   T.suggest = suggest;
   T.foregroundApp = foregroundApp;
   T.isAppInFront = isAppInFront;
@@ -378,6 +439,8 @@
     isComplete: isComplete,
     isSuppressed: isSuppressed,
     availability: availability,
+    access: access,
+    launchApp: launchApp,
     suggest: suggest,
     reset: reset,
     current: function () {
@@ -398,7 +461,7 @@
 
   document.addEventListener("gb-window-focus", onWindowFocus);
 
-  var modules = ["/suite/js/tour/01_progress.js?v=1", "/suite/js/tour/02_overlay.js?v=3", "/suite/js/tour/99_init.js?v=1"];
+  var modules = ["/suite/js/tour/01_progress.js?v=2", "/suite/js/tour/02_layout.js?v=1", "/suite/js/tour/02a_launch.js?v=1", "/suite/js/tour/02_overlay.js?v=4", "/suite/js/tour/99_init.js?v=2"];
 
   function loadNext() {
     var src = modules.shift();
