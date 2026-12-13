@@ -21,14 +21,16 @@ mod analytics;
 mod conversation;
 mod queue;
 mod transcripts;
+mod transfer;
 
 pub use agents::{create_agent, ensure_self_agent, list_agents};
 pub use analytics::{
     get_analytics, get_sla, list_channels, list_csat, list_deflection, rate_session,
 };
 pub use conversation::{list_messages, post_message};
-pub use queue::{claim_item, list_queue, resolve_item, transfer_item};
+pub use queue::{claim_item, list_queue, resolve_item};
 pub use transcripts::{get_transcript, list_transcripts};
+pub use transfer::transfer_item;
 
 pub(crate) type ApiError = (StatusCode, String);
 
@@ -347,6 +349,16 @@ impl QueueEntry {
             last_message,
         }
     }
+}
+
+pub(crate) fn owned_entry(
+    row: QueueRow,
+    now: DateTime<Utc>,
+    owned_by_me: bool,
+) -> QueueEntry {
+    let mut entry = QueueEntry::from_row(row, now);
+    entry.owned_by_me = owned_by_me;
+    entry
 }
 
 /// Request bodies used by more than one handler.

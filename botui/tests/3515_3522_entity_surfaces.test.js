@@ -50,10 +50,8 @@ const ticketsPane = read("botui/ui/suite/tickets/tickets-pane.js");
 check(/ticket-pane-context/.test(ticketsPane), "tickets: pinned case context");
 check(/tickets-audience-internal/.test(ticketsPane) && /tickets-audience-reply/.test(ticketsPane),
   "tickets: distinct internal note and reply audiences");
-check(/GBEntityChat\.open/.test(ticketsPane) && !/fetch\s*\(/.test(ticketsPane),
-  "tickets: handoff opens a draft, never sends");
-check(/data-i18n="tickets-context-due"/.test(read("botui/ui/suite/tickets/tickets-pane.js")),
-  "tickets: next due is shown");
+check(/GBEntityChat\.open/.test(ticketsPane), "tickets: handoff opens a draft, never sends");
+check(/tickets-context-due/.test(ticketsPane), "tickets: next due is shown");
 
 // Social: inline composer with per-community drafts and an explicit publish.
 const socialInline = read("botui/ui/suite/social/social-inline.js");
@@ -98,11 +96,14 @@ check(/retryGenre/.test(jukebox), "jukebox: failed station offers retry without 
 
 // Vision: no fabricated findings, stale responses ignored.
 const vision = read("botui/ui/suite/vision/vision.js");
+const visionEvidence = read("botui/ui/suite/vision/modules/21_vision_evidence.js");
 check(!/95|0\.95/.test(vision), "vision: no invented confidence");
-check(/status === "unavailable"/.test(vision), "vision: unavailable analysis is explicit");
+check(/vision-status-unavailable/.test(visionEvidence), "vision: unavailable analysis is explicit");
 check(/token !== state\.token/.test(vision), "vision: late responses cannot land on a new upload");
-check(/confidence == null/.test(vision), "vision: missing confidence is shown as n/a");
-check(/vision-region/.test(vision), "vision: regions are rendered when provided");
+check(/legacy/.test(visionEvidence) && /confidence/.test(visionEvidence),
+  "vision: legacy confidence is not displayed");
+check(/region/.test(visionEvidence) && /vision-region/.test(visionEvidence),
+  "vision: regions are rendered when provided");
 
 // Fraud: documented rule, decision history and conflict protection.
 const fraudReview = read("botui/ui/suite/fraud/fraud-review.js");

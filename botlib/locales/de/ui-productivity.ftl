@@ -771,6 +771,26 @@ calendar-undo = Rückgängig
 calendar-undone = Änderung rückgängig gemacht
 calendar-delivery-result = Gesendet {sent}, fehlgeschlagen {failed}
 
+# #3510 — shared free-slot search and the live conflict preview
+calendar-find-slot = Zeit finden
+calendar-free-slot-title = Gemeinsamen freien Termin finden
+calendar-free-slot-window = Suche {range}
+calendar-free-slot-calendars = Kalender
+calendar-free-slot-calendars-empty = Keine Kalender verfügbar
+calendar-free-slot-duration = Dauer (Minuten)
+calendar-free-slot-day-start = Frühestens
+calendar-free-slot-day-end = Spätestens
+calendar-free-slot-search = Termine suchen
+calendar-free-slot-searching = Suche…
+calendar-free-slot-results = {count} freie Zeitfenster in {calendars} Kalendern
+calendar-free-slot-empty = Kein gemeinsamer freier Termin in diesem Zeitraum
+calendar-free-slot-error = Freie Termine konnten nicht gesucht werden
+calendar-free-slot-use = Diese Zeit verwenden
+calendar-free-slot-busy = Geteilte Kalender belegt: {titles}
+calendar-free-slot-shared = Geteilt
+calendar-conflict-preview = Konflikt mit {count} Termin(en): {titles}
+calendar-conflict-preview-none = Keine Konflikte
+
 # #3488/#3489 — task timeline and automation run inspector
 tasks-step-timeline = Schritt-Zeitleiste
 tasks-step = Schritt

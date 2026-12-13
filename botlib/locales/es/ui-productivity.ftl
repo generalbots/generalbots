@@ -771,6 +771,26 @@ calendar-undo = Deshacer
 calendar-undone = Cambio deshecho
 calendar-delivery-result = Enviados {sent}, fallaron {failed}
 
+# #3510 — shared free-slot search and the live conflict preview
+calendar-find-slot = Buscar un hueco
+calendar-free-slot-title = Encontrar un hueco libre compartido
+calendar-free-slot-window = Buscando {range}
+calendar-free-slot-calendars = Calendarios
+calendar-free-slot-calendars-empty = No hay calendarios disponibles
+calendar-free-slot-duration = Duración (minutos)
+calendar-free-slot-day-start = Más temprano
+calendar-free-slot-day-end = Más tarde
+calendar-free-slot-search = Buscar huecos
+calendar-free-slot-searching = Buscando…
+calendar-free-slot-results = {count} huecos libres en {calendars} calendarios
+calendar-free-slot-empty = No hay ningún hueco libre compartido en este periodo
+calendar-free-slot-error = No se pudieron buscar huecos libres
+calendar-free-slot-use = Usar esta hora
+calendar-free-slot-busy = Calendarios compartidos ocupados: {titles}
+calendar-free-slot-shared = Compartido
+calendar-conflict-preview = Conflicto con {count} evento(s): {titles}
+calendar-conflict-preview-none = Sin conflictos
+
 # #3488/#3489 — task timeline and automation run inspector
 tasks-step-timeline = Línea de tiempo de pasos
 tasks-step = Paso

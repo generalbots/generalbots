@@ -109,6 +109,8 @@
       if (meta) detail += " • " + meta;
       setStatus(track.title.toUpperCase(), detail);
       setBuffer("");
+      state.retryGenre = null;
+      setControls();
       return true;
     }
 

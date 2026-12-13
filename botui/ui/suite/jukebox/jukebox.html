@@ -1,6 +1,6 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" />
-<link rel="stylesheet" href="/suite/jukebox/jukebox.css?v=7" />
+<link rel="stylesheet" href="/suite/jukebox/jukebox.css?v=8" />
 
 <div class="jukebox-app gb-app" id="jukeboxApp" data-gb-app="jukebox">
     <header class="jukebox-titlebar">
@@ -49,17 +49,25 @@
                     <button type="button" role="option" data-genre="chillhouse" data-i18n="jukebox-genre-chillhouse">Chill House</button>
                 </div>
             </div>
+            <div class="jukebox-preview-bar" id="jukeboxPreview" role="status" aria-live="polite" hidden>
+                <span id="jukeboxPreviewText"></span>
+                <button class="jukebox-tune" id="jukeboxTune" type="button" data-i18n="jukebox-tune">TUNE STATION</button>
+            </div>
             <div class="jukebox-transport">
-                <button class="jukebox-play" id="jukeboxPlay" type="button" aria-label="Start instrumental station">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg><span>PLAY</span>
+                <button class="jukebox-play" id="jukeboxPlay" type="button" data-i18n-aria-label="jukebox-play-toggle-label" aria-label="Play or pause the instrumental station">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path id="jukeboxPlayIcon" d="M7 4.5v15l12-7.5z" /></svg><span id="jukeboxPlayLabel" data-i18n="jukebox-play">PLAY</span>
                 </button>
-                <button class="jukebox-stop" id="jukeboxStop" type="button" aria-label="Stop instrumental station" disabled>
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12v12H6z" /></svg><span>STOP</span>
+                <button class="jukebox-stop" id="jukeboxStop" type="button" data-i18n-aria-label="jukebox-stop-label" aria-label="Stop the instrumental station" disabled>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12v12H6z" /></svg><span data-i18n="jukebox-stop">STOP</span>
                 </button>
                 <button class="jukebox-retry" id="jukeboxRetry" type="button" data-i18n="jukebox-retry" hidden>RETRY</button>
                 <label class="jukebox-volume">
                     <span data-i18n="jukebox-volume">VOLUME</span>
-                    <input id="jukeboxVolume" type="range" min="0" max="100" step="1" value="70" data-i18n-aria-label="jukebox-volume">
+                    <span class="jukebox-volume-controls">
+                        <button class="jukebox-volume-button" id="jukeboxVolumeDown" type="button" data-i18n-aria-label="jukebox-volume-down" aria-label="Lower volume">−</button>
+                        <input id="jukeboxVolume" type="range" min="0" max="100" step="1" value="70" data-i18n-aria-label="jukebox-volume">
+                        <button class="jukebox-volume-button" id="jukeboxVolumeUp" type="button" data-i18n-aria-label="jukebox-volume-up" aria-label="Raise volume">+</button>
+                    </span>
                 </label>
                 <div class="jukebox-mode-lock" title="Every song is generated without vocals">
                     <span data-i18n="jukebox-vocal-inst">INST</span><i aria-hidden="true"></i>
@@ -71,7 +79,7 @@
         <section class="jukebox-tape" aria-labelledby="jukeboxQueueTitle">
             <div class="jukebox-tape-head">
                 <span id="jukeboxQueueTitle" data-i18n="jukebox-playlist-tape">PLAYLIST TAPE</span>
-                <span id="jukeboxQueueCount">0 READY</span>
+                <span id="jukeboxQueueCount"></span>
             </div>
             <ol id="jukeboxQueue" class="jukebox-queue"></ol>
             <div class="gb-state gb-state-empty"><span class="gb-state-msg" data-i18n="jukebox-queue-empty">Queue is empty — pick a station to start</span></div>
@@ -82,6 +90,9 @@
     </main>
 </div>
 
-<script src="/suite/jukebox/modules/01_helpers.js?v=1"></script>
+<script src="/suite/jukebox/modules/01_helpers.js?v=2"></script>
+<script src="/suite/jukebox/modules/02_station.js?v=1"></script>
+<script src="/suite/jukebox/modules/03_assistant.js?v=1"></script>
+<script src="/suite/jukebox/modules/04_playback.js?v=1"></script>
 <script src="/suite/js/entity-chat.js?v=1"></script>
-<script src="/suite/jukebox/jukebox.js?v=6"></script>
+<script src="/suite/jukebox/jukebox.js?v=8"></script>

@@ -781,6 +781,26 @@ calendar-undo = Undo
 calendar-undone = Change undone
 calendar-delivery-result = Sent {sent}, failed {failed}
 
+# #3510 — shared free-slot search and the live conflict preview
+calendar-find-slot = Find a time
+calendar-free-slot-title = Find a shared free slot
+calendar-free-slot-window = Searching {range}
+calendar-free-slot-calendars = Calendars
+calendar-free-slot-calendars-empty = No calendars available
+calendar-free-slot-duration = Duration (minutes)
+calendar-free-slot-day-start = Earliest
+calendar-free-slot-day-end = Latest
+calendar-free-slot-search = Find slots
+calendar-free-slot-searching = Searching…
+calendar-free-slot-results = {count} free windows across {calendars} calendars
+calendar-free-slot-empty = No shared free slot in this window
+calendar-free-slot-error = Could not search for free slots
+calendar-free-slot-use = Use this time
+calendar-free-slot-busy = Shared calendars busy: {titles}
+calendar-free-slot-shared = Shared
+calendar-conflict-preview = Conflicts with {count} event(s): {titles}
+calendar-conflict-preview-none = No conflicts
+
 # #3488/#3489 — task timeline and automation run inspector
 tasks-step-timeline = Step timeline
 tasks-step = Step

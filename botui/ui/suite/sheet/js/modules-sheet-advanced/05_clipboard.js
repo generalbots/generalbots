@@ -44,6 +44,47 @@
     return ((n % m) + m) % m;
   }
 
+  function tr(key, fallback, params) {
+    if (typeof window.gbT !== "function") return fallback;
+    const value = window.gbT(key, fallback, params || {});
+    return value == null ? fallback : String(value);
+  }
+
+  // #3538 — a fill writes the value/formula only; every presentation field the
+  // destination already carried (style, number format, note, protection) stays
+  // on the cell. Replacing the object here was what wiped workbook formatting.
+  function writeCell(g, row, col, value, isFormula) {
+    if (!g || !g.cells) return null;
+    const key = row + "," + col;
+    const existing = g.cells.get(key) || {};
+    const next = Object.assign({}, existing);
+    next.value = isFormula ? "" : (value == null ? "" : String(value));
+    if (isFormula) next.formula = value;
+    else delete next.formula;
+    delete next.typed;
+    g.cells.set(key, next);
+    return next;
+  }
+
+  function shorten(value) {
+    const text = value == null ? "" : String(value);
+    return text.length > 16 ? text.slice(0, 16) + "…" : text;
+  }
+
+  // One description for the drag tooltip and the Fill menu: mode, destination
+  // range and the first values the series would produce (the live preview).
+  function describeFillPreview(mode, plan) {
+    if (!plan) return "";
+    const label = mode === "copy"
+      ? tr("sheet-fill-copy", "Copy")
+      : tr("sheet-fill-series", "Series");
+    const parts = [label + " · " + plan.range];
+    const sample = (plan.sample || []).map(function (cell) { return shorten(cell.value); })
+      .filter(function (text) { return text !== ""; });
+    if (sample.length) parts.push(sample.join(", "));
+    return parts.join(" · ");
+  }
+
   function adjustFormula(formula, dr, dc) {
     const re = /(\$?)([A-Z]+)(\$?)(\d+)/g;
     return formula.replace(re, function (m, c1, letters, c2, digits) {
@@ -204,9 +245,7 @@
     beginBulk("Fill", plan.cells.map(function (cell) { return cell.row + "," + cell.col; }));
     const updates = [];
     plan.cells.forEach(function (cell) {
-      g.cells.set(cell.row + "," + cell.col, cell.isFormula
-        ? { value: "", formula: cell.value }
-        : { value: cell.value });
+      writeCell(g, cell.row, cell.col, cell.value, cell.isFormula);
       updates.push(api().updateCell(cell.ref, cell.value));
     });
     return Promise.all(updates).then(function () {
@@ -350,6 +389,8 @@
       return buildPlan(sel, targetRow, targetCol, mode);
     },
     applyPlan: applyPlan,
+    writeCell: writeCell,
+    describeFillPreview: describeFillPreview,
   };
 
   function onKeyDown(e) {

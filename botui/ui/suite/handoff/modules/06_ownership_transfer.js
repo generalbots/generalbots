@@ -100,7 +100,9 @@
         if (this.state.current && this.state.current.id === id) {
             appendLastTransfer(this.state.current);
             var resolve = document.getElementById('conversation-resolve');
-            if (resolve && !canControl(this.state.current)) resolve.hidden = true;
+            if (resolve) resolve.hidden = !canControl(this.state.current);
+            var reply = document.getElementById('conversation-reply-form');
+            if (reply) reply.hidden = !canControl(this.state.current);
         }
     };
 

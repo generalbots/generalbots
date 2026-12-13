@@ -7,6 +7,8 @@
   flex: 1 1 auto;
 }
 
+.mem-app { position: relative; }
+
 .mem-list {
   display: flex;
   flex-direction: column;

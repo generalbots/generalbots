@@ -771,6 +771,26 @@ calendar-undo = Annuler
 calendar-undone = Modification annulée
 calendar-delivery-result = Envoyés {sent}, échecs {failed}
 
+# #3510 — shared free-slot search and the live conflict preview
+calendar-find-slot = Trouver un créneau
+calendar-free-slot-title = Trouver un créneau libre partagé
+calendar-free-slot-window = Recherche {range}
+calendar-free-slot-calendars = Agendas
+calendar-free-slot-calendars-empty = Aucun agenda disponible
+calendar-free-slot-duration = Durée (minutes)
+calendar-free-slot-day-start = Au plus tôt
+calendar-free-slot-day-end = Au plus tard
+calendar-free-slot-search = Chercher des créneaux
+calendar-free-slot-searching = Recherche…
+calendar-free-slot-results = {count} créneaux libres dans {calendars} agendas
+calendar-free-slot-empty = Aucun créneau libre partagé sur cette période
+calendar-free-slot-error = Impossible de rechercher des créneaux libres
+calendar-free-slot-use = Utiliser ce créneau
+calendar-free-slot-busy = Agendas partagés occupés : {titles}
+calendar-free-slot-shared = Partagé
+calendar-conflict-preview = Conflit avec {count} événement(s) : {titles}
+calendar-conflict-preview-none = Aucun conflit
+
 # #3488/#3489 — task timeline and automation run inspector
 tasks-step-timeline = Chronologie des étapes
 tasks-step = Étape

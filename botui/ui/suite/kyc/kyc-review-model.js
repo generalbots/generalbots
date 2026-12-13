@@ -1,0 +1,202 @@
+/* #3531 — pure model behind the guided KYC review checklist and evidence. */
+(function (window) {
+    'use strict';
+    var TERMINAL = ['approved', 'rejected', 'expired'];
+
+    function t(key, fallback, params) {
+        var text = fallback;
+        try { if (window.gbT) text = window.gbT(key, fallback, params) || fallback; }
+        catch (error) { text = fallback; }
+        return Object.keys(params || {}).reduce(function (out, name) {
+            return out.split('{' + name + '}').join(String(params[name]));
+        }, text);
+    }
+
+    function isTerminal(caseRow) {
+        return TERMINAL.indexOf(String(caseRow && caseRow.status)) !== -1;
+    }
+
+    function statusKey(status) {
+        var value = String(status || '').toLowerCase();
+        if (value === 'approved') return 'verified';
+        if (value === 'rejected' || value === 'expired') return 'failed';
+        return 'pending';
+    }
+
+    function ageBucket(value) {
+        var date = new Date(value || 0);
+        var hours = (Date.now() - date.getTime()) / 3600000;
+        if (!Number.isFinite(hours) || hours < 24) return 'new';
+        if (hours <= 72) return 'day';
+        if (hours <= 168) return 'week';
+        return 'old';
+    }
+
+    function ageKey(bucket) {
+        return bucket === 'day' ? 'kyc-age-day' : bucket === 'week' ? 'kyc-age-week'
+            : bucket === 'old' ? 'kyc-age-old' : 'kyc-age-new';
+    }
+
+    function groupLabel(status) {
+        return t('kyc-group-' + statusKey(status), String(status || 'Pending'));
+    }
+
+    function reasonLabel(code) {
+        return t('xrm-kyc-reason-' + String(code || '').replace(/_/g, '-'), String(code || ''));
+    }
+
+    function groupCase(row) {
+        return statusKey(row && row.status) + ':' + ageBucket(row && row.created_at);
+    }
+
+    function stepState(caseRow) {
+        var status = String(caseRow && caseRow.status || '').toLowerCase();
+        if (status === 'approved') return 'verified';
+        if (status === 'expired') return 'expired';
+        if (status === 'rejected') return 'failed';
+        return 'pending';
+    }
+
+    function stateLabel(state) {
+        if (state === 'verified') return t('kyc-step-verified', 'Verified step');
+        if (state === 'expired') return t('kyc-step-expired', 'Expired document');
+        if (state === 'missing') return t('kyc-step-missing', 'Missing document');
+        if (state === 'failed') return t('kyc-step-failed', 'Failed check');
+        if (state === 'attention') return t('kyc-step-attention', 'Needs attention');
+        return t('kyc-step-pending', 'Pending review');
+    }
+
+    function stateMark(state) {
+        return state === 'verified' ? '✓' : state === 'pending' ? '·' : '!';
+    }
+
+    function identityCheck(caseRow) {
+        var reasons = Array.isArray(caseRow.reasons) ? caseRow.reasons : [];
+        var missing = reasons.indexOf('missing-legal-name') !== -1 ||
+            reasons.indexOf('missing-tax-id') !== -1;
+        return {
+            key: 'identity',
+            label: t('kyc-check-identity', 'Identity profile'),
+            hint: missing
+                ? t('kyc-check-identity-hint',
+                    'Confirm the legal name and tax id match the evidence.')
+                : t('kyc-check-identity-ok', 'The profile carries a legal name and tax id.'),
+            state: missing ? 'attention' : 'verified',
+            required: true
+        };
+    }
+
+    function documentChecks(caseRow, showEvidence) {
+        var docs = (Array.isArray(caseRow.documents) ? caseRow.documents : [])
+            .filter(function (name) { return String(name || '').trim() !== ''; });
+        if (!docs.length) {
+            return [{
+                key: 'documents',
+                label: t('kyc-check-documents', 'Document evidence'),
+                hint: t('kyc-check-documents-missing',
+                    'No identity document is on file. Request one before approving.'),
+                state: 'missing',
+                required: true
+            }];
+        }
+        return docs.map(function (name, index) {
+            return {
+                key: 'document-' + (index + 1),
+                label: showEvidence
+                    ? String(name)
+                    : t('kyc-evidence-item', 'Evidence item {index}', { index: index + 1 }),
+                hint: showEvidence
+                    ? t('kyc-check-documents-hint',
+                        'Confirm every document belongs to this customer and is still valid.')
+                    : t('kyc-check-document-restricted',
+                        'Evidence is restricted for your role; confirm the checklist item without opening it.'),
+                state: stepState(caseRow),
+                required: true
+            };
+        });
+    }
+
+    function riskChecks(caseRow) {
+        var reasons = Array.isArray(caseRow.reasons) ? caseRow.reasons : [];
+        if (!reasons.length) {
+            return [{
+                key: 'risk',
+                label: t('kyc-check-risk', 'Risk signals'),
+                hint: t('kyc-check-risk-none', 'No risk signals were raised.'),
+                state: 'verified',
+                required: true
+            }];
+        }
+        return reasons.map(function (code, index) {
+            return {
+                key: 'risk-' + (index + 1),
+                label: reasonLabel(code),
+                hint: t('kyc-check-risk-hint',
+                    'Review each risk signal and decide whether it is acceptable.'),
+                state: 'attention',
+                required: true
+            };
+        });
+    }
+
+    function decisionCheck(caseRow) {
+        var terminal = isTerminal(caseRow);
+        return {
+            key: 'decision',
+            label: t('kyc-check-decision', 'Decision readiness'),
+            hint: terminal
+                ? t('kyc-check-decision-done', 'This case is already closed.')
+                : t('kyc-check-decision-hint',
+                    'Approve only when the evidence supports the identity; reject with a reason.'),
+            state: terminal ? 'verified' : 'pending',
+            required: true
+        };
+    }
+
+    function checksFor(caseRow, showEvidence) {
+        if (!caseRow) return [];
+        return [identityCheck(caseRow)]
+            .concat(documentChecks(caseRow, showEvidence === true))
+            .concat(riskChecks(caseRow))
+            .concat([decisionCheck(caseRow)]);
+    }
+
+    function evidenceFor(caseRow, visible) {
+        var docs = (Array.isArray(caseRow && caseRow.documents) ? caseRow.documents : [])
+            .filter(function (name) { return String(name || '').trim() !== ''; });
+        return {
+            allowed: visible === true,
+            count: docs.length,
+            items: visible === true ? docs.map(function (name, index) {
+                return {
+                    reference: 'restricted://kyc/case/' + String(caseRow.id || '') + '/' + (index + 1),
+                    name: String(name)
+                };
+            }) : []
+        };
+    }
+
+    function riskSummary(caseRow) {
+        if (caseRow.risk_score == null && !caseRow.risk_level) return '';
+        var level = String(caseRow.risk_level || '').toLowerCase();
+        return t('xrm-kyc-risk-score', 'Risk score') + ': ' +
+            (caseRow.risk_score == null ? '—' : String(caseRow.risk_score)) + ' · ' +
+            t('xrm-kyc-risk-' + level, caseRow.risk_level || '');
+    }
+
+    window.GBKycReviewModel = {
+        isTerminal: isTerminal,
+        statusKey: statusKey,
+        ageBucket: ageBucket,
+        ageKey: ageKey,
+        groupLabel: groupLabel,
+        reasonLabel: reasonLabel,
+        groupCase: groupCase,
+        stepState: stepState,
+        stateLabel: stateLabel,
+        stateMark: stateMark,
+        checksFor: checksFor,
+        evidenceFor: evidenceFor,
+        riskSummary: riskSummary
+    };
+})(window);

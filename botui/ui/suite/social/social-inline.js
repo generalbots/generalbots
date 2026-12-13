@@ -5,11 +5,13 @@
 // Destination and audience stay visible while writing, the preview is a
 // compact rendering of the post, drafts are independent per community, and
 // publishing requires an explicit action. Attachments are reported as
-// unsupported instead of pretending an upload exists.
+// unsupported instead of pretending an upload exists. The contextual Chat
+// handoff reviews a selection, keeps the post draft untouched and never sends.
 (function (window) {
   if (window.GBSocialInline) return;
 
   var DRAFT_PREFIX = "gb-social-draft:";
+  var MAX_LENGTH = 4000;
 
   function t(key, fallback, params) {
     return window.gbT ? window.gbT(key, fallback, params) : fallback;
@@ -34,10 +36,11 @@
 
   function mount(host) {
     if (!host) return null;
+
     var communities = [];
     var current = "";
-    var attachments = [];
     var busy = false;
+    var assist = null;
 
     host.innerHTML =
       '<section class="social-inline" aria-labelledby="socialInlineTitle">' +
@@ -55,23 +58,36 @@
               '<option value="public" data-i18n="social-public">Public</option>' +
             "</select></label>" +
         "</div>" +
-        '<textarea id="socialInlineContent" rows="3" maxlength="4000" ' +
+        '<textarea id="socialInlineContent" rows="3" maxlength="' + MAX_LENGTH + '" ' +
+          'aria-describedby="socialInlineAttachNote socialInlineCount" ' +
           'data-i18n-placeholder="social-whats-on-mind" placeholder="What is on your mind?"></textarea>' +
         '<div class="social-inline-row">' +
           '<button type="button" class="social-inline-attach" id="socialInlineAttach" disabled ' +
             'data-i18n-title="social-attach-unavailable" data-i18n="social-attach">Attach</button>' +
           '<span class="social-inline-note" id="socialInlineAttachNote" data-i18n="social-attach-unavailable">' +
             "Attachments are not supported by this server.</span>" +
-          '<span class="social-inline-count" id="socialInlineCount">0 / 4000</span>' +
+          '<span class="social-inline-count" id="socialInlineCount">0 / ' + MAX_LENGTH + "</span>" +
         "</div>" +
-        '<div class="social-inline-preview" id="socialInlinePreview" hidden>' +
+        '<div class="social-inline-preview" id="socialInlinePreview" role="region" ' +
+          'data-i18n-aria-label="social-preview" aria-label="Preview" hidden>' +
           '<span class="social-inline-preview-label" data-i18n="social-preview">Preview</span>' +
           '<div class="social-inline-preview-body"></div>' +
         "</div>" +
         '<div class="social-inline-actions">' +
-          '<button type="button" class="social-inline-publish" id="socialInlinePublish" data-i18n="social-publish">Publish</button>' +
+          '<button type="button" class="social-inline-refine" id="socialInlineRefine" disabled ' +
+            'data-i18n-title="social-refine-hint" title="Ask Chat for a private revision">' +
+            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+              'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+              '<path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2Z"/>' +
+              '<path d="m9 9 6 6M15 9l-6 6"/></svg>' +
+            '<span data-i18n="social-refine">Help refine this post</span>' +
+          "</button>" +
+          '<button type="button" class="social-inline-publish" id="socialInlinePublish" ' +
+            'data-i18n-title="social-publish-hint" title="Publish (Ctrl+Enter)" ' +
+            'data-i18n="social-publish">Publish</button>' +
           '<span class="social-inline-status" id="socialInlineStatus" role="status" aria-live="polite"></span>' +
         "</div>" +
+        '<div class="social-inline-assist" id="socialInlineAssist" hidden></div>' +
       "</section>";
 
     var communitySelect = document.getElementById("socialInlineCommunity");
@@ -80,28 +96,60 @@
     var preview = document.getElementById("socialInlinePreview");
     var previewBody = preview.querySelector(".social-inline-preview-body");
     var publish = document.getElementById("socialInlinePublish");
+    var refine = document.getElementById("socialInlineRefine");
+    var assistHost = document.getElementById("socialInlineAssist");
     var status = document.getElementById("socialInlineStatus");
     var draftState = document.getElementById("socialInlineDraft");
     var count = document.getElementById("socialInlineCount");
 
     function draftKey(id) { return DRAFT_PREFIX + (id || "organization"); }
 
-    function saveCurrent() {
-      if (!content) return;
-      storeSet(draftKey(current), content.value);
+    function readDraft(id) {
+      var raw = storeGet(draftKey(id));
+      if (!raw) return { text: "", audience: "" };
+      if (raw.charAt(0) === "{") {
+        try {
+          var saved = JSON.parse(raw);
+          if (saved && typeof saved === "object") {
+            return { text: String(saved.text || ""), audience: String(saved.audience || "") };
+          }
+        } catch (error) { /* legacy plain-text draft */ }
+      }
+      return { text: raw, audience: "" };
     }
 
-    function restoreDraft(id) {
-      var saved = storeGet(draftKey(id));
-      content.value = saved;
-      updatePreview();
-      draftState.textContent = saved
-        ? t("social-draft-restored", "Draft restored")
-        : t("social-draft-empty", "No draft yet");
+    function saveCurrent() {
+      if (!content) return;
+      storeSet(draftKey(current), JSON.stringify({
+        text: content.value,
+        audience: audienceSelect.value || "community"
+      }));
+    }
+
+    function setAudience(value) {
+      var wanted = value || "community";
+      for (var i = 0; i < audienceSelect.options.length; i += 1) {
+        if (audienceSelect.options[i].value === wanted) {
+          audienceSelect.selectedIndex = i;
+          return;
+        }
+      }
+      audienceSelect.selectedIndex = 0;
+    }
+
+    function audienceLabel() {
+      var option = audienceSelect.options[audienceSelect.selectedIndex];
+      return option ? option.textContent : "";
     }
 
     function selectedCommunity() {
       return communities.find(function (item) { return String(item.id) === String(current); }) || null;
+    }
+
+    function communityName() {
+      var community = selectedCommunity();
+      return community ? (community.name || community.slug || community.id)
+        : t("social-no-community", "No community");
     }
 
     function canPublish() {
@@ -112,37 +160,132 @@
     }
 
     function updateDestination() {
-      var community = selectedCommunity();
-      publish.disabled = busy || !canPublish();
-      publish.title = canPublish() ? "" : t("social-publish-denied", "You no longer have permission to publish here.");
-      draftState.textContent = canPublish()
-        ? draftState.textContent
+      var allowed = canPublish();
+      publish.disabled = busy || !allowed;
+      publish.title = allowed
+        ? t("social-publish-hint", "Publish (Ctrl+Enter)")
         : t("social-publish-denied", "You no longer have permission to publish here.");
-      if (window.__socialAssistant) {
-        window.__socialAssistant.update({
-          context: (community ? community.name : t("social-no-community", "No community")) + " · " +
-            (audienceSelect ? audienceSelect.options[audienceSelect.selectedIndex].textContent : "")
-        });
+      if (!allowed) {
+        draftState.textContent = t("social-publish-denied", "You no longer have permission to publish here.");
       }
     }
 
     function updatePreview() {
       var text = content.value.trim();
-      count.textContent = content.value.length + " / 4000";
+      count.textContent = content.value.length + " / " + MAX_LENGTH;
+      refine.disabled = busy || !text;
+      refine.title = refine.disabled
+        ? t("social-refine-empty", "Write a draft before asking Chat to refine it.")
+        : t("social-refine-hint", "Select part of the draft, or use all of it, to ask Chat for a private revision.");
       if (!text) {
         preview.hidden = true;
         previewBody.textContent = "";
         return;
       }
       preview.hidden = false;
-      var community = selectedCommunity();
-      previewBody.innerHTML = '<div class="social-inline-preview-meta">' +
-        esc(community ? community.name : t("social-no-community", "No community")) +
-        " · " + esc(audienceSelect.options[audienceSelect.selectedIndex].textContent) +
-        "</div><p>" + esc(text.slice(0, 280)) + (text.length > 280 ? "…" : "") + "</p>";
+      previewBody.innerHTML =
+        '<div class="social-inline-preview-meta">' +
+          '<span class="social-inline-preview-community">' + esc(communityName()) + "</span>" +
+          '<span class="social-inline-preview-audience">' + esc(audienceLabel()) + "</span>" +
+        "</div>" +
+        "<p>" + esc(text.slice(0, 280)) + (text.length > 280 ? "…" : "") + "</p>";
     }
 
-    function fillCommunities(list) {
+    function restoreDraft(id) {
+      var saved = readDraft(id);
+      content.value = saved.text;
+      setAudience(saved.audience);
+      updatePreview();
+      draftState.textContent = saved.text
+        ? t("social-draft-restored", "Draft restored")
+        : t("social-draft-empty", "No draft yet");
+    }
+
+    function excerpt(value, limit) {
+      var text = String(value || "").replace(/\s+/g, " ").trim();
+      return text.length > limit ? text.slice(0, limit - 1) + "…" : text;
+    }
+
+    function selectedText() {
+      var value = content.value;
+      var start = content.selectionStart;
+      var end = content.selectionEnd;
+      if (typeof start === "number" && typeof end === "number" && end > start) {
+        return value.slice(start, end).trim();
+      }
+      return value.trim();
+    }
+
+    function recheckPosting() {
+      if (!current) return Promise.resolve({ allowed: true });
+      return fetch("/api/social/my-communities")
+        .then(function (response) { return response.ok ? response.json() : []; })
+        .then(function (list) {
+          var match = (Array.isArray(list) ? list : []).find(function (item) {
+            return String(item.id) === String(current);
+          });
+          if (!match || match.can_post === false ||
+              (match.permissions && match.permissions.can_post === false)) {
+            return {
+              allowed: false,
+              message: t("social-publish-denied", "You no longer have permission to publish here.")
+            };
+          }
+          return { allowed: true };
+        })
+        .catch(function () {
+          return { allowed: false, message: t("app-service-unavailable", "Service unavailable") };
+        });
+    }
+
+    function hideAssist() {
+      if (!assistHost) return;
+      assistHost.hidden = true;
+      assistHost.textContent = "";
+      assist = null;
+    }
+
+    function openAssist() {
+      var text = selectedText();
+      if (!text) {
+        status.textContent = t("social-refine-empty", "Write a draft before asking Chat to refine it.");
+        content.focus();
+        return;
+      }
+      if (!window.GBEntityChat || typeof window.GBEntityChat.attach !== "function") {
+        status.textContent = t("app-service-unavailable", "Service unavailable");
+        return;
+      }
+      var context = t("social-refine-context", "Post draft for {community} ({audience}): {excerpt}", {
+        community: communityName(),
+        audience: audienceLabel(),
+        excerpt: excerpt(text, 160)
+      });
+      var entity = { type: "app", id: "social", name: excerpt(text, 60) || communityName() };
+      assistHost.hidden = false;
+      if (assist) {
+        assist.update({
+          entity: entity,
+          context: context,
+          question: t("social-assistant-question", "Help refine this post")
+        });
+      } else {
+        assist = window.GBEntityChat.attach(assistHost, {
+          id: "social",
+          entity: entity,
+          context: context,
+          question: t("social-assistant-question", "Help refine this post"),
+          recheck: recheckPosting
+        });
+      }
+      status.textContent = t("social-refine-private",
+        "Chat keeps this revision private. Nothing is posted until you publish.");
+      var question = assistHost.querySelector(".gb-entity-question");
+      if (question) question.focus();
+    }
+
+    function fillCommunities(list, preserve) {
+      var previous = preserve ? current : "";
       communities = Array.isArray(list) ? list : [];
       communitySelect.innerHTML = communities.map(function (item) {
         return '<option value="' + esc(item.id) + '">' + esc(item.name || item.slug || item.id) + "</option>";
@@ -150,25 +293,63 @@
       if (!communities.length) {
         communitySelect.innerHTML = '<option value="">' + esc(t("social-no-community", "No community")) + "</option>";
       }
-      current = communities.length ? String(communities[0].id) : "";
-      restoreDraft(current);
+      var keep = communities.some(function (item) { return String(item.id) === String(previous); });
+      current = keep ? previous : (communities.length ? String(communities[0].id) : "");
+      if (communitySelect.value !== current) communitySelect.value = current;
+      if (!keep) restoreDraft(current);
       updateDestination();
+      updatePreview();
+    }
+
+    function loadCommunities(preserve) {
+      return fetch("/api/social/my-communities")
+        .then(function (response) { return response.ok ? response.json() : []; })
+        .then(function (list) {
+          fillCommunities(list, preserve);
+          return list;
+        })
+        .catch(function () {
+          fillCommunities([], preserve);
+          return [];
+        });
     }
 
     communitySelect.addEventListener("change", function () {
       saveCurrent();
+      hideAssist();
       current = communitySelect.value;
       restoreDraft(current);
       updateDestination();
       updatePreview();
     });
-    audienceSelect.addEventListener("change", updatePreview);
+
+    audienceSelect.addEventListener("change", function () {
+      saveCurrent();
+      updatePreview();
+    });
+
     content.addEventListener("input", function () {
       saveCurrent();
-      if (!draftState.textContent || draftState.textContent === t("social-draft-empty", "No draft yet")) {
-        draftState.textContent = t("social-draft-saving", "Saved locally");
-      }
+      draftState.textContent = t("social-draft-saving", "Saved locally");
+      status.textContent = "";
       updatePreview();
+    });
+
+    content.addEventListener("keydown", function (event) {
+      if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+        event.preventDefault();
+        if (!publish.disabled) publish.click();
+      }
+    });
+
+    refine.addEventListener("click", openAssist);
+
+    assistHost.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        hideAssist();
+        content.focus();
+      }
     });
 
     publish.addEventListener("click", async function () {
@@ -201,6 +382,7 @@
         storeSet(draftKey(current), "");
         content.value = "";
         updatePreview();
+        hideAssist();
         status.textContent = t("social-published", "Published.");
         if (typeof window.showFeed === "function") window.showFeed();
         window.setTimeout(function () { window.scrollTo(0, scrollTop); }, 0);
@@ -210,17 +392,17 @@
       } finally {
         busy = false;
         updateDestination();
+        updatePreview();
       }
     });
 
-    fetch("/api/social/my-communities")
-      .then(function (response) { return response.ok ? response.json() : []; })
-      .then(fillCommunities)
-      .catch(function () { fillCommunities([]); });
-
+    loadCommunities(false);
     updateDestination();
     updatePreview();
-    return { element: host, refresh: function () { fillCommunities(communities); } };
+    return {
+      element: host,
+      refresh: function () { return loadCommunities(true); }
+    };
   }
 
   window.GBSocialInline = { mount: mount };

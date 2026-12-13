@@ -317,9 +317,9 @@ these functions, so no URL reaches them. The old page's `POST /documents/merge`,
 | A 33–50 MiB body passes the route limit and then answers `413` from the decoder | Two limits, two messages; a client sizing against 50 MiB still fails | `upload_policy.rs:139`, `layout/images.rs:8` |
 | `max_pages` is unclamped on the REST routes | A large PDF is truncated at the sent value instead of a server cap | `layout/options.rs:47,54-63` |
 | Jobs are lost on restart | A long scan cannot be resumed; the client must resubmit | `queue.rs:1-10` |
-| Branch falls back to the nil UUID | A token without a branch claim shares the nil scope with every other such token | `botvision/src/handlers.rs:15-18` |
+| Branch falls back to the nil UUID | A token without a branch claim shares the nil scope with every other such token | `botvision/src/handlers.rs:14-17` |
 | `index_scanned_layout` is unwired | Scans are searchable through Drive search but are not indexed into the knowledge base by this module | `botdrive/src/layout_ingest.rs:141` |
-| `POST /api/vision/analyze` is a stub | It stores `labels: ["detected"]` and confidence `0.95` for every image; it is not OCR | `botvision/src/handlers.rs:38-89` |
+| `POST /api/vision/analyze` reports `unsupported`, not OCR | It measures the upload (SHA-256, size, container, dimensions) and records that evidence; no recognition engine is wired, so `labels` stays empty and confidence is zero | `botvision/src/handlers.rs:70-140`, `evidence.rs:67-110` |
 
 ## See also
 
@@ -329,6 +329,7 @@ these functions, so no URL reaches them. The old page's `POST /documents/merge`,
 - [Vision](../07-user-interface/apps/vision.md) — the suite app
 - [Indexing](../03-knowledge-ai/indexing.md) — knowledge-base ingestion
 
-> The Vision app page still lists `/api/vision/ocr`, `/objects`, `/damage`,
-> `/license-plate`, `/models` and a per-id history export. None of them is
-> mounted; this page is the accurate contract for the OCR surface.
+> The Vision app page explains why `/api/vision/ocr`, `/objects`, `/damage`,
+> `/license-plate`, `/models` and a per-id history export are BotModels or
+> historical names. None of them is mounted by botserver; this page is the
+> accurate contract for the OCR surface.

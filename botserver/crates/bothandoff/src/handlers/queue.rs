@@ -411,6 +411,25 @@ struct IdRow {
     id: Uuid,
 }
 
+#[derive(diesel::QueryableByName)]
+struct TransferTargetRow {
+    #[diesel(sql_type = diesel::sql_types::Uuid)]
+    id: Uuid,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    name: String,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    status: String,
+}
+
+impl TransferTargetRow {
+    fn is_available(&self) -> bool {
+        !matches!(
+            self.status.to_ascii_lowercase().as_str(),
+            "offline" | "unavailable" | "inactive"
+        )
+    }
+}
+
 fn parse_id(raw: &str) -> Result<Uuid, ApiError> {
     Uuid::parse_str(raw).map_err(|_| {
         api_error(

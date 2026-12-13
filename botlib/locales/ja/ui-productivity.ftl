@@ -771,6 +771,26 @@ calendar-undo = 元に戻す
 calendar-undone = 変更を元に戻しました
 calendar-delivery-result = 送信 {sent}、失敗 {failed}
 
+# #3510 — shared free-slot search and the live conflict preview
+calendar-find-slot = 時間を探す
+calendar-free-slot-title = 共有の空き時間を探す
+calendar-free-slot-window = {range} を検索中
+calendar-free-slot-calendars = カレンダー
+calendar-free-slot-calendars-empty = 利用できるカレンダーがありません
+calendar-free-slot-duration = 所要時間（分）
+calendar-free-slot-day-start = 開始可能時刻
+calendar-free-slot-day-end = 終了時刻
+calendar-free-slot-search = 空き時間を検索
+calendar-free-slot-searching = 検索中…
+calendar-free-slot-results = {calendars} 件のカレンダーに {count} 件の空き時間
+calendar-free-slot-empty = この期間に共有の空き時間はありません
+calendar-free-slot-error = 空き時間を検索できませんでした
+calendar-free-slot-use = この時間を使う
+calendar-free-slot-busy = 共有カレンダーの予定: {titles}
+calendar-free-slot-shared = 共有
+calendar-conflict-preview = {count} 件の予定と重複: {titles}
+calendar-conflict-preview-none = 重複なし
+
 # #3488/#3489 — task timeline and automation run inspector
 tasks-step-timeline = ステップのタイムライン
 tasks-step = ステップ

@@ -153,8 +153,13 @@ window.GBNotepad = window.GBNotepad || {};
 
     // ---- #3540 inline find / replace -----------------------------------
     var finder = window.GBNotepadFind
-      ? window.GBNotepadFind.init({ root: root, ta: ta, status: status, persist: persist, mark: mark, t: t, logError: logError })
+      ? window.GBNotepadFind.init({
+        root: root, ta: ta, status: status, persist: persist, mark: mark, t: t,
+        logError: logError, scope: userScope, note: current,
+      })
       : null;
+
+    function resetFinder() { if (finder) finder.reset(); }
 
     function persistCaret() {
       if (scopeGuard()) return;
@@ -210,6 +215,7 @@ window.GBNotepad = window.GBNotepad || {};
 
     function persist() {
       if (scopeGuard()) {
+        resetFinder();
         renderList(null);
         focusEditor();
         return;
@@ -228,6 +234,7 @@ window.GBNotepad = window.GBNotepad || {};
 
     function retry() {
       if (scopeGuard()) {
+        resetFinder();
         renderList(null);
         focusEditor();
         return;
@@ -250,6 +257,7 @@ window.GBNotepad = window.GBNotepad || {};
     ta.addEventListener("blur", persistCaret);
 
     sel.addEventListener("change", function () {
+      resetFinder();
       persistCaret();
       ta.value = loadIndex()[current()] || "";
       restoreCaret(current());
@@ -335,6 +343,7 @@ window.GBNotepad = window.GBNotepad || {};
           var key = e && e.key;
           if (key !== "gb-user-data" && key !== "gb-local-identity") return;
           if (scopeGuard()) {
+            resetFinder();
             renderList(null);
             focusEditor();
           }

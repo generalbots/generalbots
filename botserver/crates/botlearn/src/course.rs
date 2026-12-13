@@ -45,6 +45,77 @@ impl CourseService {
         ]
     }
 
+    /// Authored outline for the built-in demo courses. A course created through
+    /// the console has no outline yet, so it reports zero lessons instead of
+    /// inventing positions the learner could not complete.
+    pub fn course_lessons(course: &Course) -> Vec<LessonOutline> {
+        let outline: &[(&str, &str, i32)] = match course.title.as_str() {
+            "Integração de Novos Funcionários" => &[
+                (
+                    "Welcome and company culture",
+                    "What the company does, how teams are organised and where to find the handbook.",
+                    8,
+                ),
+                (
+                    "Your first week",
+                    "The people to meet, the accounts to request and the routines that make the first week predictable.",
+                    10,
+                ),
+                (
+                    "Tools and routines",
+                    "How work is tracked, how to ask for time off and how to keep your calendar current.",
+                    7,
+                ),
+                (
+                    "Where to ask for help",
+                    "The support channels for IT, people operations and your direct manager.",
+                    5,
+                ),
+            ],
+            "Segurança da Informação" => &[
+                (
+                    "Why information security matters",
+                    "The data the company protects, the risks it faces and the part every employee plays.",
+                    10,
+                ),
+                (
+                    "Passwords and multi-factor sign-in",
+                    "Create strong credentials, keep them private and complete every sign-in challenge.",
+                    12,
+                ),
+                (
+                    "Phishing and suspicious links",
+                    "Recognise pressure tactics, verify a sender and report a suspicious message.",
+                    10,
+                ),
+                (
+                    "Handling sensitive data",
+                    "Share only what the task requires, use approved storage and report a suspected leak.",
+                    13,
+                ),
+            ],
+            _ => &[],
+        };
+        outline
+            .iter()
+            .enumerate()
+            .map(|(index, (title, content, minutes))| {
+                let lesson_order = i32::try_from(index + 1).unwrap_or(i32::MAX);
+                LessonOutline {
+                    id: Uuid::new_v5(
+                        &course.id,
+                        format!("lesson:{lesson_order}").as_bytes(),
+                    ),
+                    course_id: course.id,
+                    title: (*title).to_string(),
+                    content: (*content).to_string(),
+                    lesson_order,
+                    duration_minutes: *minutes,
+                }
+            })
+            .collect()
+    }
+
     pub fn create_course(
         request: CreateCourseRequest,
     ) -> Result<Course> {

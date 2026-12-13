@@ -115,6 +115,9 @@ pub(super) fn bot_launcher_apps(bearer: Option<&str>) -> Vec<serde_json::Value> 
                 "launcher_default": true,
                 "enabled": true,
                 "compiled": true,
+                "available": true,
+                "openable": true,
+                "open_blocker": serde_json::Value::Null,
                 "commands": [],
                 "deep_link_params": { "bot": slug },
             })
@@ -229,6 +232,9 @@ pub(super) fn published_app_launcher_apps(bearer: Option<&str>) -> Vec<serde_jso
                 "launcher_default": true,
                 "enabled": true,
                 "compiled": true,
+                "available": true,
+                "openable": true,
+                "open_blocker": serde_json::Value::Null,
                 "commands": [],
                 "deep_link_params": { "url": app_url },
             })

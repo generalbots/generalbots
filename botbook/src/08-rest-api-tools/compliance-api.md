@@ -1,8 +1,9 @@
 # Compliance API 🟡 BETA
 
-> **Compliance records behind the Compliance app: checks, issues, the audit
-> trail, training, risks, the aggregate report, frameworks/controls/evidence,
-> the legacy dashboard fragments, a scan trigger and a CSV export.**
+> **Compliance records: checks, issues, the audit trail, training, risks, the
+> aggregate report, frameworks/controls/evidence, dashboard fragments, a scan
+> trigger and a CSV export. The standalone Compliance app was retired; the
+> records and the API remain for the server features that use them.**
 
 The crate is `botserver/crates/botcompliance/`. There are three route tables,
 all mounted together by the `compliance` feature
@@ -12,7 +13,7 @@ all mounted together by the `compliance` feature
 |---|---|
 | JSON API | `botcompliance/src/lib.rs:93-137` (28 route entries, 47 method/path pairs) |
 | Dashboard fragments, scan, export | `botcompliance/src/dashboard/mod.rs:36-45` (7 routes) |
-| Server-rendered pages | `botcompliance/src/ui/handle_compliance_framework_page.rs:230-235` |
+| Legacy `/suite/compliance` page redirect | `botcompliance/src/ui/handle_compliance_dashboard_page.rs` |
 
 ## Table of Contents
 

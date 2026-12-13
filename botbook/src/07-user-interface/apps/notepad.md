@@ -15,11 +15,14 @@ browser as you type.
 | **Delete note** | Confirms, then removes the selected note |
 | **Autosave** | Saves on every input; the footer says *Editing…* and then *Saved* |
 | **Plain text** | No rich formatting, tables or attachments; the textarea is the document |
+| **Find and replace** | Inline strip with match count, previous/next, replace one, and a review list before replacing every match; one-step undo |
+| **Rewrite selection** | Hands only the reviewed selection to Chat with an editable question; the reply is a draft, never an automatic edit |
 
-Notes are kept in browser local storage under `gb-notepad-index`, with
-`gb-notepad-last` remembering the note that was open. When storage is full the
-footer says **Not saved — storage full** instead of pretending the edit was
-stored. Nothing leaves the browser.
+Notes are kept in browser local storage under `gb-notepad-index:<user>`, with
+`gb-notepad-last:<user>` remembering the note that was open and
+`gb-notepad-caret:<user>` remembering its selection. When storage is full the
+footer says **Not saved — storage full** and keeps the draft in memory for
+Retry. Nothing leaves the browser.
 
 ## When to use it
 
@@ -37,8 +40,8 @@ menu or the Start menu.
 
 ## Limits
 
-- Storage is per browser profile, not per signed-in user and not synced across
-  devices.
+- Storage is per signed-in user on this browser profile; notes do not sync
+  across devices.
 - Deleting a note cannot be undone.
 - Very large notes are bounded by the browser's local-storage quota.
 

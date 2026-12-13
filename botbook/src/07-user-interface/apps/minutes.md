@@ -43,6 +43,7 @@ Minutes transforms meeting recordings into structured, actionable notes using AI
 |------------|-------------|
 | Auto-Generated | AI summarizes key points and decisions |
 | Action Items | Extracts tasks and assignments |
+| Inline capture | Records a decision and assigns a follow-up (owner, due date) inside Meet's meeting details |
 | Templates | Customizable minute templates |
 | Export | PDF, DOCX, and plain text formats |
 

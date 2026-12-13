@@ -127,6 +127,7 @@ pub(crate) const ALL_ROUTES: &[ApiEndpoint] = &[
     ApiEndpoint { method: "PUT", path: "/api/banking/platforms/:id/sync", summary: "registered in crates/botbanking/src/routes.rs" },
     ApiEndpoint { method: "POST", path: "/api/banking/reconcile", summary: "registered in crates/botbanking/src/routes.rs" },
     ApiEndpoint { method: "POST", path: "/api/banking/reconcile/match", summary: "registered in crates/botbanking/src/routes.rs" },
+    ApiEndpoint { method: "GET", path: "/api/banking/reconcile/matches", summary: "registered in crates/botbanking/src/routes.rs" },
     ApiEndpoint { method: "GET", path: "/api/banking/reconcile/pairs", summary: "registered in crates/botbanking/src/routes.rs" },
     ApiEndpoint { method: "GET", path: "/api/banking/reports", summary: "registered in crates/botbanking/src/routes.rs" },
     ApiEndpoint { method: "GET", path: "/api/banking/transactions", summary: "registered in crates/botbanking/src/routes.rs" },

@@ -10,7 +10,6 @@ var harness = require("./webtest-apps/00_harness");
   "05_tasks_complete_delete",
   "06_db_tables_rows_sort",
   "07_db_query_console",
-  "08_compliance_score_checks",
   "09_canvas_draw_select_fill",
   "10_canvas_undo_pdf",
   "11_canvas_wireframe_png",

@@ -64,6 +64,8 @@ pub struct M365Settings {
     pub connected: bool,
     pub scopes: Vec<String>,
     pub last_sync: Option<chrono::DateTime<Utc>>,
+    /// Account label reported by the provider (never a token).
+    pub account: Option<String>,
 }
 
 pub async fn list_sharepoint(headers: HeaderMap) -> Result<Json<Vec<SharePointItem>>, (StatusCode, String)> {
@@ -164,6 +166,28 @@ pub async fn get_settings(headers: HeaderMap) -> Result<Json<Option<M365Settings
     let branch = resolve_branch(&headers);
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| internal_error(e, "botm365::handlers::pool"))?;
+    // #3535 — the live connection rows are the source of truth. The legacy
+    // `oauth_microsoft_settings` row is only consulted when no real connection
+    // exists, so an account connected through the shared OAuth callback is no
+    // longer reported as "Not connected" here.
+    let connections = crate::service_status::microsoft_connections(&mut conn, branch)
+        .map_err(|e| internal_error(e, "botm365::handlers::settings"))?;
+    if !connections.is_empty() {
+        let scopes = connections
+            .iter()
+            .filter_map(|row| row.scopes.as_deref())
+            .flat_map(str::split_whitespace)
+            .map(String::from)
+            .collect();
+        return Ok(Json(Some(M365Settings {
+            tenant_id: String::new(),
+            client_id: String::new(),
+            connected: connections.iter().any(|row| row.status == "connected"),
+            scopes,
+            last_sync: connections.iter().filter_map(|row| row.last_sync).max(),
+            account: connections.iter().find_map(|row| row.account.clone()),
+        })));
+    }
     #[derive(diesel::QueryableByName)]
     struct Row {
         #[diesel(sql_type = diesel::sql_types::Text)] tenant_id: String,
@@ -184,6 +208,7 @@ pub async fn get_settings(headers: HeaderMap) -> Result<Json<Option<M365Settings
         connected: r.last_sync.is_some(),
         scopes: Vec::new(),
         last_sync: r.last_sync,
+        account: None,
     })))
 }
 

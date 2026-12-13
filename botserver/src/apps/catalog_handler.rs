@@ -158,6 +158,11 @@ pub async fn catalog_handler(headers: axum::http::HeaderMap) -> Json<serde_json:
                     .requires
                     .filter(|_| !available)
                     .map(registry::unavailable_reason),
+                // #3541 — previewing an app must say whether opening it will
+                // work, not only whether it is installable. `open_blocker` is
+                // machine-readable so the UI translates it.
+                "openable": open_blocker.is_none(),
+                "open_blocker": open_blocker.map(registry::OpenBlocker::code),
                 "commands": commands,
                 "deep_link_params": commands::deep_link_params_for_app(id),
             })

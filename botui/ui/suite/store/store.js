@@ -120,14 +120,24 @@
     });
   }
 
-  function openApp(app) {
-    const action = actionFor(app);
-    if (action.key !== "open") {
-      runAction(app);
-      return;
-    }
+  // #3541 — a preview answers "would this open?" from the catalog contract,
+  // with a local fallback for a server that predates `openable`.
+  function openVerdict(app) {
+    if (window.GBStoreOpenability) return window.GBStoreOpenability.verdict(app);
+    return { openable: !!(app.compiled && app.available && app.url), blocker: "" };
+  }
+
+  function blockerLabel(app, verdict) {
+    if (window.GBStoreOpenability) return window.GBStoreOpenability.label(app, verdict);
+    return app.unavailable_reason || t("store-unavailable-hint",
+      "This app cannot run in the current deployment.");
+  }
+
+  // Launch the surface itself. Installation is a launcher concern, so a
+  // preview can open an app without pinning it first.
+  function launch(app) {
     if (!app.url) {
-      setDetailStatus(t("store-open-unavailable", "This app has no launch route in the current deployment."));
+      setDetailStatus(blockerLabel(app, openVerdict(app)));
       return;
     }
     if (window.WindowManager) {
@@ -157,6 +167,25 @@
     } else {
       var w = window.open(app.url, "_blank", "noopener,noreferrer"); if (w) { try { w.opener = null; } catch (e) { window.gbLogError ? gbLogError(e, "openApp") : console.error("openApp", e); } }
     }
+  }
+
+  function openApp(app) {
+    const action = actionFor(app);
+    if (action.key !== "open") {
+      runAction(app);
+      return;
+    }
+    launch(app);
+  }
+
+  function previewApp(app) {
+    const verdict = openVerdict(app);
+    if (!verdict.openable) {
+      setDetailStatus(blockerLabel(app, verdict));
+      return;
+    }
+    setDetailStatus(t("store-preview-opening", "Opening a preview of {name}…", { name: app.title }));
+    launch(app);
   }
 
   function loadCatalog() {
@@ -199,6 +228,10 @@
               hidden: a.hidden === true,
               compiled: a.compiled !== false,
               available: a.available !== false,
+              // #3541 — the launch verdict travels with the catalog so the
+              // preview explains why an app cannot open before install.
+              openable: a.openable !== false,
+              open_blocker: a.open_blocker || "",
               requires: a.requires || null,
               unavailable_reason: a.unavailable_reason || "",
               commands: Array.isArray(a.commands) ? a.commands : [],

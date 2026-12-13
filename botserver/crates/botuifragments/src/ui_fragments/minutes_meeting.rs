@@ -203,6 +203,17 @@ pub(super) async fn meeting_minutes(
     <section><h5 data-i18n="minutes-meeting-attendees">Attendees</h5><ul class="min-att-list">{attendees}</ul></section>
     <section>
       <h5 data-i18n="minutes-meeting-decisions">Notes and decisions</h5>
+      <div class="min-live-notes" data-minutes-notes data-meeting-id="{id}">
+        <label class="min-live-notes-label"><span data-i18n="minutes-live-notes">Live notes</span>
+          <textarea class="min-live-notes-text" rows="4" data-minutes-notes-text data-i18n-placeholder="minutes-live-notes-placeholder" placeholder="Write notes for this meeting. Select a line to turn it into a decision or follow-up."></textarea>
+        </label>
+        <div class="min-live-notes-actions">
+          <button type="button" class="gb-btn" data-minutes-to-decision data-i18n="minutes-to-decision">Turn selection into decision</button>
+          <button type="button" class="gb-btn" data-minutes-to-followup data-i18n="minutes-to-followup">Turn selection into follow-up</button>
+          <button type="button" class="gb-btn" data-minutes-ask data-i18n="minutes-draft-followups">Draft follow-ups in Chat</button>
+        </div>
+        <p class="min-live-notes-status" data-minutes-notes-status role="status" aria-live="polite"></p>
+      </div>
       <ul class="min-doc-list">{decisions}</ul>
       <!-- #3537 — a decision is captured in the meeting and lands in the list above. -->
       <form class="min-inline-form" data-minutes-inline-form data-minutes-endpoint="/api/minutes/forms/document">

@@ -14,8 +14,10 @@ pub mod shift;
 pub mod rules;
 pub mod payroll;
 pub mod timebank;
+pub mod workday;
 
 pub use punch::{Punch, PunchKind, PunchChannel, PunchError};
+pub use workday::{TimelineEntry, WorkdayPunch, WorkdayTimeline};
 pub use shift::{Shift, ShiftBreak, ShiftAssignment, ShiftError};
 pub use rules::{Jurisdiction, WorkdayRules, RoundingPolicy, RulesError};
 pub use payroll::{PayrollPeriod, PayrollSummary, OvertimeBreakdown, PayrollError};

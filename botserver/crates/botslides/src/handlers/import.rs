@@ -30,8 +30,7 @@ fn audit_hostile_upload(
     context: &str,
     policy: &upload_policy::HostileFilePolicy,
 ) -> Result<(), (StatusCode, Json<serde_json::Value>)> {
-    // Mirror `validate_upload`: only a zip package has OOXML parts. Markdown
-    // and JSON decks are plain text and must not be parsed as a zip.
+    // Mirror `validate_upload`: only a zip package has OOXML parts.
     let is_package = filename
         .rsplit('.')
         .next()

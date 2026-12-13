@@ -183,6 +183,28 @@
       esc(json) + "</pre></details>";
   }
 
+  function renderFindings(record) {
+    var items = record.findings || record.results || record.detections;
+    if (!Array.isArray(items) || !items.length) return "";
+    return '<h4 class="evidence-heading">' +
+      esc(t("vision-results", "Results")) + "</h4><ul class=\"vision-findings\">" +
+      items.map(function (item) {
+        var label = item && (item.label || item.text || item.type) || t("vision-item-label", "Finding");
+        var region = item && (item.region || item.bounding_box || item.bbox);
+        var regionText = "";
+        if (region != null) {
+          try { regionText = typeof region === "string" ? region : JSON.stringify(region); }
+          catch (error) { regionText = ""; }
+        }
+        var confidence = item && item.confidence != null ? Number(item.confidence) : NaN;
+        if (Number.isFinite(confidence) && confidence > 0 && confidence <= 1) confidence *= 100;
+        return "<li><strong>" + esc(label) + "</strong>" +
+          (Number.isFinite(confidence) ? " · " + confidence.toFixed(1) + "%" : "") +
+          (regionText ? " · " + esc(t("vision-region", "Region")) + ": " + esc(regionText) : "") +
+          "</li>";
+      }).join("") + "</ul>";
+  }
+
   function renderAnalysis(data, options) {
     var record = data || {};
     var status = statusKey(record.status);
@@ -201,6 +223,7 @@
       engine: engine,
       digestMatch: options && options.digestMatch
     });
+    html += renderFindings(record);
     var facts = [];
     if (record.parameters && record.parameters.filename) {
       facts.push(fact(t("vision-evidence-filename", "File"), esc(record.parameters.filename)));

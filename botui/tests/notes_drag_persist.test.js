@@ -153,6 +153,7 @@ function pointerEvent(x, y) {
 
 const env = load();
 env.notes.add("buy milk");
+console.log("DEBUG", JSON.stringify(env.store), env.board._html && env.board._html.slice(0, 300), env.cards().length);
 assertTrue(env.cards().length === 1, "the note rendered as a card");
 assertEqual(record(env.store)[0].x, undefined, "a fresh note has no position yet");
 

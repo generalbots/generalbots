@@ -356,6 +356,18 @@
         return namespace.states.get(root);
     };
 
+    // #3523 — one active connection per provider backs the card's connected
+    // state. The catalog filter and the setup pane read the same row.
+    namespace.providerConnection = function (provider, state) {
+        if (!provider || !state || !Array.isArray(state.connectors)) {
+            return null;
+        }
+        var id = provider.id || provider;
+        return state.connectors.find(function (row) {
+            return row.provider_slug === id && row.status !== "revoked";
+        }) || null;
+    };
+
     // Concurrent callers (the Files tab and the page bootstrap) share one
     // request: returning `context` while it was still loading made a caller
     // proceed with an empty bot name and resolve the wrong Drive bucket.

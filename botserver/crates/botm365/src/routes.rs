@@ -2,6 +2,7 @@ use axum::routing::{get, post};
 use axum::Router;
 
 use crate::handlers;
+use crate::service_status;
 
 pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
     Router::new()
@@ -15,6 +16,7 @@ pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
         .route("/api/m365/sync", post(handlers::sync_now))
         .route("/api/m365/settings/sync", post(handlers::update_sync_settings))
         .route("/api/m365/settings", get(handlers::get_settings))
+        .route("/api/m365/services", get(service_status::services))
         .route("/api/o365/sharepoint", get(handlers::list_sharepoint))
         .route("/api/o365/calendar", get(handlers::list_calendar))
         .route("/api/o365/onedrive", get(handlers::list_onedrive))
@@ -25,4 +27,5 @@ pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
         .route("/api/o365/sync", post(handlers::sync_now))
         .route("/api/o365/settings/sync", post(handlers::update_sync_settings))
         .route("/api/o365/settings", get(handlers::get_settings))
+        .route("/api/o365/services", get(service_status::services))
 }

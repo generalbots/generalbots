@@ -966,6 +966,29 @@ by `css/assistant-skin.css` and to chat by `chat/chat-assistant-look.css`.
 | `/` | Focus search |
 | `Ctrl+K` | Command palette |
 
+### Command palette and global search
+
+`Ctrl+K` opens the command palette (`botui/ui/suite/js/command-palette.js`, with
+the ordering rules in `command-palette-rank.js`). Results combine the authorized
+app catalog, its commands and the product tours. An exact command label or exact
+app title ranks first, followed by a prefix, a word start, a substring and
+finally a loose subsequence match; ties prefer the focused app, then the stable
+application → action → help order and the locale-aware title order, so two
+identically titled rows never swap. Rows are grouped and show their destination
+and, when a command needs a value, the required selection. Typing only narrows
+the list — nothing runs until Enter or a click — and a truncated list offers
+"show more". Unavailable, internal and admin-gated entries are filtered out
+before ranking.
+
+The search field (`/`, `js/gb-search.js`) queries `/api/ui/search` across every
+authorized app. Each result shows a distinction line (app · record type · folder
+or status, from the row's subtitle), and a preview button or the Space key
+reveals the full title without hovering. Opening a result keeps the query, the
+app filter, the selected row and the scroll position; returning revalidates the
+same search, and a result that disappeared is reported in the panel. The query
+is cleared only by an explicit dismissal or a change of identity, and it is
+never written to the URL, storage or telemetry.
+
 ### Common Shortcuts
 
 | Shortcut | Action |

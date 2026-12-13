@@ -2298,6 +2298,7 @@ dependencies = [
  "futures",
  "hex",
  "hmac 0.12.1",
+ "image",
  "imap",
  "lettre",
  "log",

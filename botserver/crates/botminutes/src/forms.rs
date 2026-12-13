@@ -159,6 +159,29 @@ pub async fn create_action(
             .or_else(|| parse_dt(d, "00:00"))
     });
     let notes = req.notes.unwrap_or_else(String::new);
+    // #3537 — retrying an accepted follow-up (a lost response) must link one
+    // task, not create a second. A matching row from the last two minutes is
+    // treated as the same submission.
+    #[derive(diesel::QueryableByName)]
+    struct Existing {
+        #[diesel(sql_type = diesel::sql_types::Uuid)]
+        id: Uuid,
+    }
+    let existing: Vec<Existing> = diesel::sql_query(
+        "SELECT id FROM minutes_actions \
+         WHERE branch_id = $1 AND title = $2 AND owner = $3 \
+           AND meeting_id IS NOT DISTINCT FROM $4 \
+           AND created_at > NOW() - INTERVAL '2 minutes' ORDER BY created_at DESC LIMIT 1",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(branch)
+    .bind::<diesel::sql_types::Text, _>(&req.title)
+    .bind::<diesel::sql_types::Text, _>(&req.owner)
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(meeting_id)
+    .load(&mut conn)
+    .map_err(db::map_diesel_err)?;
+    if let Some(row) = existing.into_iter().next() {
+        return Ok(Json(serde_json::json!({ "ok": true, "id": row.id, "duplicate": true })));
+    }
     diesel::sql_query(
         "INSERT INTO minutes_actions (id, meeting_id, title, owner, due, priority, notes, status, created_at, branch_id)
          VALUES ($1, $2, $3, $4, $5, $6, $7, 'open', NOW(), $8)",
@@ -197,6 +220,27 @@ pub async fn create_document(
     };
     let kind = req.kind.clone().unwrap_or_else(|| "minutes".to_string());
     let content = req.content.unwrap_or_else(String::new);
+    // #3537 — a retried decision does not create a second document.
+    #[derive(diesel::QueryableByName)]
+    struct Existing {
+        #[diesel(sql_type = diesel::sql_types::Uuid)]
+        id: Uuid,
+    }
+    let existing: Vec<Existing> = diesel::sql_query(
+        "SELECT id FROM minutes_documents \
+         WHERE branch_id = $1 AND title = $2 AND kind = $3 \
+           AND meeting_id IS NOT DISTINCT FROM $4 \
+           AND created_at > NOW() - INTERVAL '2 minutes' ORDER BY created_at DESC LIMIT 1",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(branch)
+    .bind::<diesel::sql_types::Text, _>(&req.title)
+    .bind::<diesel::sql_types::Text, _>(&kind)
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(meeting_id)
+    .load(&mut conn)
+    .map_err(db::map_diesel_err)?;
+    if let Some(row) = existing.into_iter().next() {
+        return Ok(Json(serde_json::json!({ "ok": true, "id": row.id, "duplicate": true })));
+    }
     diesel::sql_query(
         "INSERT INTO minutes_documents (id, meeting_id, title, kind, content, version, created_at, updated_at, branch_id)
          VALUES ($1, $2, $3, $4, $5, 1, NOW(), NOW(), $6)",

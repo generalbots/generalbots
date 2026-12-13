@@ -1,0 +1,244 @@
+//! Persistence side of the workday timeline (#3534).
+//!
+//! The fragment and the live clock action both need the same answers: which
+//! punches happened on a day, what the reconciled totals are, which punch is
+//! valid next, and how `timeclock_records` follows the event log.
+
+use axum::http::StatusCode;
+use chrono::{DateTime, NaiveDate, Utc};
+use diesel::RunQueryDsl;
+use uuid::Uuid;
+
+use botclock::punch::PunchKind;
+use botclock::workday::{WorkdayPunch, WorkdayTimeline};
+
+use crate::db;
+
+/// One row of `timeclock_events` with the punch kind already parsed.
+#[derive(Debug, Clone)]
+pub struct StoredEvent {
+    /// Event id.
+    pub id: Uuid,
+    /// Employee id.
+    pub employee_id: Uuid,
+    /// Parsed punch kind.
+    pub kind: PunchKind,
+    /// Recorded timestamp (UTC).
+    pub at: DateTime<Utc>,
+    /// Optional note.
+    pub notes: Option<String>,
+}
+
+fn day_bounds(date: NaiveDate) -> Result<(DateTime<Utc>, DateTime<Utc>), (StatusCode, String)> {
+    let start = date
+        .and_hms_opt(0, 0, 0)
+        .map(|naive| naive.and_utc())
+        .ok_or_else(|| (StatusCode::BAD_REQUEST, format!("Invalid date '{date}'")))?;
+    let next = date
+        .succ_opt()
+        .ok_or_else(|| (StatusCode::BAD_REQUEST, format!("Invalid date '{date}'")))?;
+    let end = next
+        .and_hms_opt(0, 0, 0)
+        .map(|naive| naive.and_utc())
+        .ok_or_else(|| (StatusCode::BAD_REQUEST, format!("Invalid date '{date}'")))?;
+    Ok((start, end))
+}
+
+/// Loads the punches of one employee on one calendar day, oldest first.
+pub fn events_for_day(
+    branch: Uuid,
+    employee_id: Uuid,
+    date: NaiveDate,
+) -> Result<Vec<StoredEvent>, (StatusCode, String)> {
+    let (start, end) = day_bounds(date)?;
+    let pool = db::pool()?;
+    let mut conn = pool
+        .get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+
+    #[derive(diesel::QueryableByName)]
+    struct Row {
+        #[diesel(sql_type = diesel::sql_types::Uuid)]
+        id: Uuid,
+        #[diesel(sql_type = diesel::sql_types::Uuid)]
+        employee_id: Uuid,
+        #[diesel(sql_type = diesel::sql_types::Text)]
+        kind: String,
+        #[diesel(sql_type = diesel::sql_types::Timestamptz)]
+        ts: DateTime<Utc>,
+        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+        notes: Option<String>,
+    }
+
+    let rows: Vec<Row> = diesel::sql_query(
+        "SELECT id, employee_id, kind, ts, notes FROM timeclock_events
+         WHERE branch_id = $1 AND employee_id = $2 AND ts >= $3 AND ts < $4
+         ORDER BY ts ASC",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(branch)
+    .bind::<diesel::sql_types::Uuid, _>(employee_id)
+    .bind::<diesel::sql_types::Timestamptz, _>(start)
+    .bind::<diesel::sql_types::Timestamptz, _>(end)
+    .load(&mut conn)
+    .map_err(db::map_diesel_err)?;
+
+    Ok(rows
+        .into_iter()
+        .filter_map(|row| {
+            PunchKind::from_kind_str(&row.kind).map(|kind| StoredEvent {
+                id: row.id,
+                employee_id: row.employee_id,
+                kind,
+                at: row.ts,
+                notes: row.notes,
+            })
+        })
+        .collect())
+}
+
+/// Reconciles the day's punches into a timeline up to `now`.
+pub fn timeline_for_day(
+    branch: Uuid,
+    employee_id: Uuid,
+    date: NaiveDate,
+) -> Result<WorkdayTimeline, (StatusCode, String)> {
+    let events = events_for_day(branch, employee_id, date)?;
+    let punches: Vec<WorkdayPunch> = events
+        .iter()
+        .map(|event| WorkdayPunch::new(event.kind, event.at))
+        .collect();
+    Ok(WorkdayTimeline::reconcile_at(&punches, Utc::now()))
+}
+
+/// The last punch of an employee, across days, used to reject an invalid
+/// sequence before it reaches the event log.
+pub fn last_punch_kind(
+    branch: Uuid,
+    employee_id: Uuid,
+) -> Result<Option<PunchKind>, (StatusCode, String)> {
+    let pool = db::pool()?;
+    let mut conn = pool
+        .get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+
+    #[derive(diesel::QueryableByName)]
+    struct Row {
+        #[diesel(sql_type = diesel::sql_types::Text)]
+        kind: String,
+    }
+
+    let rows: Vec<Row> = diesel::sql_query(
+        "SELECT kind FROM timeclock_events
+         WHERE branch_id = $1 AND employee_id = $2
+         ORDER BY ts DESC LIMIT 1",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(branch)
+    .bind::<diesel::sql_types::Uuid, _>(employee_id)
+    .load(&mut conn)
+    .map_err(db::map_diesel_err)?;
+
+    Ok(rows
+        .first()
+        .and_then(|row| PunchKind::from_kind_str(&row.kind)))
+}
+
+/// Rejects a punch that cannot follow the employee's last punch.
+pub fn ensure_next_punch(
+    branch: Uuid,
+    employee_id: Uuid,
+    kind: PunchKind,
+) -> Result<(), (StatusCode, String)> {
+    let last = last_punch_kind(branch, employee_id)?;
+    if WorkdayTimeline::is_valid_next(last, kind) {
+        return Ok(());
+    }
+    let next = WorkdayTimeline::valid_next_kinds(last).0.as_str();
+    Err((
+        StatusCode::CONFLICT,
+        format!(
+            "Invalid punch '{}' for employee {employee_id}; next valid punch is '{next}'",
+            kind.as_str()
+        ),
+    ))
+}
+
+/// Rewrites the day's `timeclock_records` row from its event log, so the
+/// Records tab and the dashboard cannot disagree.
+pub fn reconcile_record(
+    branch: Uuid,
+    employee_id: Uuid,
+    date: NaiveDate,
+) -> Result<(), (StatusCode, String)> {
+    let events = events_for_day(branch, employee_id, date)?;
+    if events.is_empty() {
+        return Ok(());
+    }
+
+    let punches: Vec<WorkdayPunch> = events
+        .iter()
+        .map(|event| WorkdayPunch::new(event.kind, event.at))
+        .collect();
+    let timeline = WorkdayTimeline::reconcile_at(&punches, Utc::now());
+
+    let clock_in = events
+        .iter()
+        .find(|event| event.kind == PunchKind::In)
+        .map(|event| event.at)
+        .or_else(|| events.first().map(|event| event.at));
+    let Some(clock_in) = clock_in else {
+        return Ok(());
+    };
+    let clock_out = events
+        .iter()
+        .rev()
+        .find(|event| event.kind == PunchKind::Out)
+        .map(|event| event.at);
+    let status = if clock_out.is_some() {
+        "complete"
+    } else {
+        "open"
+    };
+    let hours = rust_decimal::Decimal::from(timeline.worked_min.max(0))
+        / rust_decimal::Decimal::from(60);
+    let hours = hours.round_dp(2);
+
+    let pool = db::pool()?;
+    let mut conn = pool
+        .get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+
+    let updated = diesel::sql_query(
+        "UPDATE timeclock_records
+         SET clock_in = $1, clock_out = $2, hours_worked = $3, status = $4
+         WHERE employee_id = $5 AND date = $6 AND branch_id = $7",
+    )
+    .bind::<diesel::sql_types::Timestamptz, _>(clock_in)
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(clock_out)
+    .bind::<diesel::sql_types::Numeric, _>(hours)
+    .bind::<diesel::sql_types::Text, _>(status)
+    .bind::<diesel::sql_types::Uuid, _>(employee_id)
+    .bind::<diesel::sql_types::Date, _>(date)
+    .bind::<diesel::sql_types::Uuid, _>(branch)
+    .execute(&mut conn)
+    .map_err(db::map_diesel_err)?;
+
+    if updated == 0 {
+        diesel::sql_query(
+            "INSERT INTO timeclock_records
+             (id, employee_id, date, clock_in, clock_out, hours_worked, status, branch_id)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(Uuid::new_v4())
+        .bind::<diesel::sql_types::Uuid, _>(employee_id)
+        .bind::<diesel::sql_types::Date, _>(date)
+        .bind::<diesel::sql_types::Timestamptz, _>(clock_in)
+        .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(clock_out)
+        .bind::<diesel::sql_types::Numeric, _>(hours)
+        .bind::<diesel::sql_types::Text, _>(status)
+        .bind::<diesel::sql_types::Uuid, _>(branch)
+        .execute(&mut conn)
+        .map_err(db::map_diesel_err)?;
+    }
+
+    Ok(())
+}

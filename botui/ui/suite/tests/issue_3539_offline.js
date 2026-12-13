@@ -18,10 +18,10 @@ const vm = require("vm");
 
 const SUITE = path.resolve(__dirname, "..");
 const read = (relative) => fs.readFileSync(path.join(SUITE, relative), "utf8");
-const sources = () => [
+const SOURCE_FILES = [
   "calculator/modules/01_state.js",
   "calculator/modules/03_events.js",
-].map(read);
+];
 
 function boot() {
   const store = Object.create(null);
@@ -43,7 +43,7 @@ function boot() {
   };
   sandbox.window = sandbox;
   const context = vm.createContext(sandbox);
-  for (const relative of sources()) {
+  for (const relative of SOURCE_FILES) {
     vm.runInContext(read(relative), context, { filename: relative });
   }
   return { app: sandbox.GBCalc, store, calls };

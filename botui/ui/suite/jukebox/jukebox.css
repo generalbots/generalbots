@@ -144,7 +144,6 @@
 .jukebox-genre-menu button:hover { background: var(--id-fill); color: var(--id-ink); }
 .jukebox-genre-menu button[aria-selected="true"] { background: var(--id-selected-bg); color: var(--id-selected-text); }
 .jukebox-transport { margin-top: var(--id-space-2); display: grid; grid-template-columns: 1fr 1fr 54px; gap: var(--id-space-2); }
-.jukebox-play, .jukebox-stop {
     height: 45px;
     border: 1px solid var(--id-line); border-radius: var(--id-radius-control);
     background: var(--id-surface-solid);

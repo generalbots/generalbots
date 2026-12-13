@@ -315,9 +315,22 @@
   function load(listId) {
     if (!listId) return Promise.resolve();
     current.listId = listId;
-    current.list = (window.allLists || []).filter(function (list) { return list.id === listId; })[0] || null;
     stateFor(listId);
-    return request("/api/xrm/lists/" + encodeURIComponent(listId) + "/members")
+    var ensureList = current.list
+      ? Promise.resolve(current.list)
+      : request("/api/xrm/lists/" + encodeURIComponent(listId)).catch(function () { return null; });
+    return ensureList
+      .then(function (list) {
+        if (list) {
+          current.list = list;
+          var title = document.getElementById("members-modal-title");
+          if (title) {
+            title.textContent = (list.name || t("lists-unnamed", "List")) + " · " +
+              t("lists-members-title", "Members");
+          }
+        }
+        return request("/api/xrm/lists/" + encodeURIComponent(listId) + "/members");
+      })
       .then(function (data) {
         current.members = (data && data.members) || [];
         current.unique = (data && data.unique_count != null) ? data.unique_count : current.members.length;
@@ -411,13 +424,10 @@
   function openModal(listId) {
     var els = modalEls();
     if (!els.modal) return;
-    var list = (window.allLists || []).filter(function (item) { return item.id === listId; })[0];
-    if (els.title) {
-      els.title.textContent = (list ? list.name : t("lists-unnamed", "List")) + " · " +
-        t("lists-members-title", "Members");
-    }
+    if (els.title) els.title.textContent = t("lists-members-title", "Members");
     els.modal.style.display = "flex";
     syncLegacyRow();
+    current.list = null;
     if (els.content) {
       els.content.innerHTML = '<p class="lm-empty" role="status">' +
         esc(t("lists-members-loading", "Loading members…")) + "</p>";

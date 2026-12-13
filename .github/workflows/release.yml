@@ -679,6 +679,7 @@ jobs:
               .isoformat(timespec="seconds")
               .replace("+00:00", "Z"),
               "assets": {name: sha256(artifact)},
+              "aliases": {f"generalbots-linux-x86_64.tar.gz": name},
           }
           log = Path(os.environ["RUNNER_TEMP"]) / "first-run-provision.log"
           if log.is_file():

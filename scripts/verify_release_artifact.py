@@ -7,26 +7,14 @@ bytes the manifest covers, that the manifest belongs to *this* tag and commit,
 or that the combined checksum file has not drifted. A stale artifact copied
 from an older run would still publish cleanly.
 
-This script is the promotion gate. It fails closed unless all of these hold:
-
-1. `MANIFEST.json` names the expected release, commit, ref, repository and CI
-   run (id and attempt) — never just "some build".
-2. `TESTED.json`, written by the job that actually ran the artifact, names the
-   tested asset's SHA-256. The promoted file must still have that digest and
-   `MANIFEST.json` must agree, so a rebuilt, stale or swapped file cannot ride
-   on an old test record.
-3. Every asset the manifest lists exists in `dist/` with the recorded size and
-   SHA-256 (computed streaming, constant memory).
-4. Every file in `dist/` is listed, except metadata generated after the
-   manifest (`sbom.cyclonedx.json`, `provenance.json`), the checksum/metadata
-   files themselves, and explicit signature sidecars when the post-publish
-   provenance gate re-checks a signed release.
-5. `SHA256SUMS` lists every asset with the same digest as the manifest, so the
-   two independent records agree.
-
-Any mismatch is a hard failure. Nothing is uploaded or mutated. The release
-provenance workflow signs `TESTED.json` together with every other asset, so the
-test record itself becomes part of the signed chain once promotion succeeds.
+This script is the promotion gate. It fails closed unless the staged bytes, the
+manifest and `TESTED.json` (the record written by the job that actually ran the
+artifact) agree on the asset SHA-256, and the manifest belongs to this tag,
+commit, ref, repository and CI run. Every listed asset must exist with the
+recorded size and digest, every file must be covered, and `SHA256SUMS` must
+agree with the manifest. Any mismatch is a hard failure: nothing is uploaded or
+mutated. The provenance workflow signs `TESTED.json` with every other asset, so
+the test record becomes part of the signed chain once promotion succeeds.
 
 Usage
 -----
@@ -178,6 +166,17 @@ def verify(dist: Path, manifest_path: Path, tag: str | None, commit: str | None,
                     errors.append(
                         f"tested asset {name} digest disagrees with MANIFEST.json"
                     )
+            aliases = tested.get("aliases") or {}
+            if not isinstance(aliases, dict):
+                errors.append("TESTED.json `aliases` must be an object")
+                aliases = {}
+            for alias, source in aliases.items():
+                expected = tested_assets.get(source)
+                path = dist / alias
+                if not isinstance(expected, str) or not path.is_file():
+                    errors.append(f"tested alias {alias} is missing or has no tested source")
+                elif sha256_file(path) != expected.lower():
+                    errors.append(f"alias {alias} does not match tested build {source}")
 
     listed = set(assets)
     for name, meta in assets.items():
@@ -303,6 +302,11 @@ def self_test() -> int:
                 raise AssertionError(f"{label} should fail with {needle!r}: {errors}")
 
         expect_ok("clean tested artifact", run())
+        write_tested(aliases={asset.name: asset.name})
+        expect_ok("tested alias copy", run())
+        write_tested(aliases={"missing.tar.gz": asset.name})
+        expect_fail("missing tested alias", run(), "tested alias")
+        write_tested()
         expect_fail("wrong tag", run(tag="v7.0.41"), "does not match promotion release")
         expect_fail("wrong commit", run(commit="def456"), "does not match promotion commit")
         expect_fail("wrong ref", run(ref="refs/heads/main"), "does not match promotion ref")

@@ -6,6 +6,7 @@ use crate::handlers;
 pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
     Router::new()
         .route("/api/timeclock/clock", post(handlers::clock_in_out))
+        .route("/api/timeclock/events", get(handlers::list_events))
         .route("/api/timeclock/records", get(handlers::list_records))
         .route("/api/timeclock/overtime", get(handlers::list_overtime))
         .route("/api/timeclock/overtime/:id/approve", post(handlers::approve_overtime))

@@ -71,13 +71,13 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
     // or keyboard goes through the same path and keeps the row anchored.
     document.addEventListener("click", function (event) {
         var card = event.target.closest(".ticket-card");
-        if (!card || event.target.closest("button")) return;
+        if (!card || event.target.closest("button, a")) return;
         if (card.dataset.id) window.selectTicket(card.dataset.id);
     });
     document.addEventListener("keydown", function (event) {
         if (event.key !== "Enter" && event.key !== " ") return;
         var card = event.target.closest(".ticket-card");
-        if (!card || event.target.closest("button")) return;
+        if (!card || event.target.closest("button, a")) return;
         event.preventDefault();
         if (card.dataset.id) window.selectTicket(card.dataset.id);
     });

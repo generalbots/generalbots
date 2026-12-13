@@ -324,7 +324,9 @@ async fn callback_inner(
                 IntegrationError::VaultUnavailable,
             )
         })?;
-        repository::find_active_owned_by_provider(&mut conn, &scope, &provider)?
+        repository::find_active_owned_by_provider(&mut conn, &scope, &provider).map_err(
+            |error| error_response(StatusCode::INTERNAL_SERVER_ERROR, error),
+        )?
     };
     let connection_id = existing.unwrap_or_else(Uuid::now_v7);
     let expires_at = expires_in.and_then(|seconds| {
@@ -359,7 +361,8 @@ async fn callback_inner(
             connection_id,
             &granted_scopes,
             expires_at,
-        )?;
+        )
+        .map_err(|error| error_response(StatusCode::INTERNAL_SERVER_ERROR, error))?;
         if !updated {
             return Err(error_response(
                 StatusCode::NOT_FOUND,
