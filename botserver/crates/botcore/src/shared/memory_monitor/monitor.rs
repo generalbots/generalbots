@@ -1,7 +1,40 @@
 use super::*;
 
+/// Ask mimalloc to release free pages back to the OS.
+///
+/// Mimalloc keeps freed arenas in its thread caches. Under steady Drive and
+/// IMAP churn that shows up as slowly growing `RssAnon` even though the live
+/// heap is flat. A forced collect returns those pages; the leak detector is
+/// re-based afterwards so the drop is not reported as a new baseline (#3337).
+#[cfg(feature = "jemalloc")]
+fn purge_allocator() {
+    unsafe extern "C" {
+        fn mi_collect(force: bool);
+    }
+    let before = MemoryStats::current();
+    // SAFETY: `mi_collect` is mimalloc's public, thread-safe collector and is
+    // linked by the `mimalloc` crate whenever this feature is enabled.
+    unsafe { mi_collect(true) };
+    let after = MemoryStats::current();
+    info!(
+        "[MEMORY] mimalloc purge: anon {} -> {}, RSS {} -> {}",
+        MemoryStats::format_bytes(before.anon_rss_bytes),
+        MemoryStats::format_bytes(after.anon_rss_bytes),
+        MemoryStats::format_bytes(before.rss_bytes),
+        MemoryStats::format_bytes(after.rss_bytes),
+    );
+}
+
+#[cfg(not(feature = "jemalloc"))]
+fn purge_allocator() {}
+
 pub fn start_memory_monitor(interval_secs: u64, warn_threshold_mb: u64) {
 let detector = LeakDetector::new(warn_threshold_mb, 5);
+let purge_every = std::env::var("MIMALLOC_PURGE_INTERVAL_SECS")
+    .ok()
+    .and_then(|value| value.parse::<u64>().ok())
+    .unwrap_or(300);
+let mut last_purge = Instant::now();
 
 
 tokio::spawn(async move {
@@ -64,6 +97,12 @@ tokio::spawn(async move {
             stats.log();
             log_component_stats();
             log_thread_stats();
+        }
+
+        if purge_every > 0 && last_purge.elapsed() >= Duration::from_secs(purge_every) {
+            purge_allocator();
+            detector.reset_baseline();
+            last_purge = Instant::now();
         }
 
         // Switch to normal interval after startup period
