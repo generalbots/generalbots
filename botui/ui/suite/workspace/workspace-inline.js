@@ -145,7 +145,7 @@
         }
     });
 
-    document.addEventListener("DOMContentLoaded", function () {
+    function initWorkspace() {
         var title = document.getElementById("page-title");
         if (title) {
             title.addEventListener("blur", function () {
@@ -208,7 +208,13 @@
                 if (first) openWorkspacePage(first.dataset.pageId);
             }
         });
-    });
+    }
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initWorkspace);
+    } else {
+        initWorkspace();
+    }
 
     window.openWorkspacePage = openWorkspacePage;
     window.closeWorkspaceModal = function () {

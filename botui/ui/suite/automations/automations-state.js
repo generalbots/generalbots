@@ -116,7 +116,7 @@ function autoDescribeCron(expr) {
         if (i === 4) return v.map(d => (d === 0 ? 7 : d)).sort((a, b) => a - b);
         return v;
     });
-    const dowNames = [...new Set(dows)].map(d => AUTO_DOW_NAMES[d === 0 ? 6 : d - 1]).join(", ");
+    const dowNames = [...new Set(dows)].map(d => AUTO_DOW_NAMES[d % 7]).join(", ");
     const timeText = hours.length === 1 && mins.length === 1
         ? "at " + autoPad2(hours[0]) + ":" + autoPad2(mins[0])
         : "at minute " + mins.join(", ") + " past hour " + hours.join(", ");
