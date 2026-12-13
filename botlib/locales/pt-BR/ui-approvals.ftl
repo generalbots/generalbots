@@ -71,3 +71,28 @@ approvals-label-due = Prazo
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 approvals-status-denied = Sem autorização: { $error }. A aprovação continua pendente — nada foi alterado.
+
+approvals-due-overdue = Atrasadas
+approvals-due-today = Vence hoje
+approvals-due-week = Vence esta semana
+approvals-due-later = Vence depois
+approvals-due-none = Sem prazo
+approvals-revision-title = Revisão do documento
+approvals-revision-loading = Comparando a revisão do documento…
+approvals-revision-no-document = Esta solicitação não tem referência de documento para comparar.
+approvals-revision-no-selection = Selecione uma aprovação para comparar sua revisão do documento.
+approvals-revision-denied = Sem autorização para ler esta revisão do documento.
+approvals-revision-unavailable = Não foi possível ler a revisão. A aprovação continua disponível, mas compare primeiro.
+approvals-revision-match = Revisão confere
+approvals-revision-mismatch = Revisão alterada
+approvals-revision-current = Atual
+approvals-revision-blocked = O documento mudou após a criação desta rota. Aprovar, solicitar alterações e assinar continuam bloqueados; solicite uma nova comparação.
+approvals-revision-first = Primeira comparação desta sessão. A próxima alteração externa aparecerá aqui.
+approvals-revision-diff = Alterações desde sua última comparação
+approvals-revision-refresh = Atualizar comparação
+approvals-revision-reviewed = Revisei esta revisão
+approvals-revision-marked = Base de comparação atualizada para a revisão recém-revisada.
+approvals-revision-fetched = Comparado {time}
+approvals-stale-blocked = A revisão do documento mudou. Compare a revisão nova antes de aprovar, assinar ou publicar.
+approvals-chat-question = Resuma as alterações e as condições pendentes.
+approvals-chat-context = Aprovação {title} ({id}), documento {doc}, revisão {revision}, status {status}. A autoridade para assinar ou decidir permanece no app.

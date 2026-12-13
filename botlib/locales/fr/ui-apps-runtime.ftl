@@ -846,6 +846,14 @@ project-status-rejected = The status change was rejected: {error}. The project a
 slides-delete-confirm = Supprimer cette présentation ?
 slides-deleted = Présentation supprimée
 slides-delete-failed = Échec de la suppression : {error}
+campaign-new = Nouvelle campagne
+campaigns-all = Suivi
+campaigns-lists = Listes
+campaigns-templates = Modèles
+campaigns-title = Studio de campagnes
+campaigns-live-ack = Il s’agit d’un envoi réel, pas d’un test.
+campaigns-live-note = L’aperçu de l’éditeur est la seule surface de test ; la publication envoie à la liste sélectionnée.
+campaigns-live-ack-required = Confirmez qu’il s’agit d’un envoi réel avant de publier.
 
 # #3474 — campaign audience, validation and contextual Chat.
 campaigns-audience-title = Audience

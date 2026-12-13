@@ -23,8 +23,12 @@
         const detail = document.getElementById("contact-detail");
         const contact = state.currentContact;
         if (!detail || !contact) return;
-        detail.querySelector(".people-missing-email")?.remove();
-        if (contact.email) return;
+        const existing = detail.querySelector(".people-missing-email");
+        if (contact.email) {
+            if (existing) existing.remove();
+            return;
+        }
+        if (existing) return;
         const note = document.createElement("p");
         note.className = "people-missing-email";
         note.setAttribute("role", "status");

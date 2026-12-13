@@ -70,7 +70,7 @@ fn fire_schedule(state: &Arc<AutomationService>, schedule: &AgentSchedule) {
             schedule.id,
             refusal.code()
         );
-        disable_schedule(&mut conn, schedule.id);
+        disable_schedule(&mut *conn, schedule.id);
         return;
     }
     let new_run = NewAgentRun {

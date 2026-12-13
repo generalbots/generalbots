@@ -283,6 +283,7 @@ const chatDoc = makeDocument({
   "chat-app": chatApp,
   "chat-footer": footer,
 });
+chatDoc.body.appendChild(footer);
 const chatWin = {
   sessionStorage: shellWin.sessionStorage,
   APPS_REGISTRY: shellWin.APPS_REGISTRY,

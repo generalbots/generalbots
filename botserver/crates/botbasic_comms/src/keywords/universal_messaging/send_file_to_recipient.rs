@@ -110,9 +110,13 @@ pub(super) fn broadcast_recipients(recipients: Dynamic) -> Result<Vec<String>, S
         );
     }
     match recipients.into_array() {
-        Ok(list) => Ok(list.into_iter().map(|recipient| recipient.to_string()).collect()),
-        Err(_) => Err("BROADCAST could not read the recipient list; no message was delivered"
-            .to_string()),
+        Ok(list) => Ok(list
+            .into_iter()
+            .map(|recipient| recipient.to_string())
+            .collect()),
+        Err(_) => {
+            Err("BROADCAST could not read the recipient list; no message was delivered".to_string())
+        }
     }
 }
 

@@ -105,7 +105,9 @@ pub fn for_send(
     };
     let account = account_id.to_string();
     for row in rows {
-        if row.content_html.trim().is_empty() || !scope_allows(&row.account_scope, &account, is_reply) {
+        if row.content_html.trim().is_empty()
+            || !scope_allows(&row.account_scope, &account, is_reply)
+        {
             continue;
         }
         let has_image = row
@@ -212,11 +214,7 @@ mod tests {
     fn scope_respects_kind_and_accounts() {
         assert!(scope_allows(&json!({}), "acc", false));
         assert!(!scope_allows(&json!({ "use_reply": false }), "acc", true));
-        assert!(scope_allows(
-            &json!({ "accounts": ["acc"] }),
-            "acc",
-            false
-        ));
+        assert!(scope_allows(&json!({ "accounts": ["acc"] }), "acc", false));
         assert!(!scope_allows(
             &json!({ "accounts": ["other"] }),
             "acc",

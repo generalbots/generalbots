@@ -193,13 +193,9 @@ fn vector_text(source: &str) -> String {
     let lowercase = source.to_ascii_lowercase();
     let mut pieces = Vec::new();
     let mut cursor = 0usize;
-    while let Some(relative) = lowercase
-        .get(cursor..)
-        .and_then(|rest| rest.find("<text"))
-    {
+    while let Some(relative) = lowercase.get(cursor..).and_then(|rest| rest.find("<text")) {
         let open_start = cursor + relative;
-        let Some(open_end) = lowercase.get(open_start..).and_then(|rest| rest.find('>'))
-        else {
+        let Some(open_end) = lowercase.get(open_start..).and_then(|rest| rest.find('>')) else {
             break;
         };
         let body_start = open_start + open_end + 1;
@@ -256,7 +252,9 @@ fn check_tags(source: &str) -> Result<(), DesignError> {
         }
         let name_start = cursor;
         while cursor < bytes.len()
-            && (bytes[cursor].is_ascii_alphanumeric() || bytes[cursor] == b'-' || bytes[cursor] == b':')
+            && (bytes[cursor].is_ascii_alphanumeric()
+                || bytes[cursor] == b'-'
+                || bytes[cursor] == b':')
         {
             cursor += 1;
         }
@@ -334,7 +332,15 @@ pub fn sanitize_svg(source: &str) -> Result<SanitisedVector, DesignError> {
     check_attributes(source)?;
 
     let mut cleaned = source.to_string();
-    for tag in ["script", "foreignobject", "iframe", "object", "embed", "style", "image"] {
+    for tag in [
+        "script",
+        "foreignobject",
+        "iframe",
+        "object",
+        "embed",
+        "style",
+        "image",
+    ] {
         cleaned = strip_block(&cleaned, tag);
     }
     check_tags(&cleaned)?;
@@ -367,11 +373,7 @@ pub fn sanitize_svg(source: &str) -> Result<SanitisedVector, DesignError> {
         }
         (parts[2], parts[3])
     };
-    if width == 0
-        || height == 0
-        || width > MAX_SOURCE_DIMENSION
-        || height > MAX_SOURCE_DIMENSION
-    {
+    if width == 0 || height == 0 || width > MAX_SOURCE_DIMENSION || height > MAX_SOURCE_DIMENSION {
         return reject("signature-source-dimensions");
     }
 
@@ -417,7 +419,11 @@ pub fn sanitize_design(input: &Value) -> Result<Value, DesignError> {
     let layout = trimmed(object.get("layout"), 16)?;
     out.insert(
         "layout".to_string(),
-        json!(if layout == "inline" { "inline" } else { "stacked" }),
+        json!(if layout == "inline" {
+            "inline"
+        } else {
+            "stacked"
+        }),
     );
     for key in ["accent", "background", "logo_alt"] {
         let value = trimmed(object.get(key), MAX_LINE_CHARS)?;
@@ -515,7 +521,9 @@ pub fn sanitize_output_html(html: &str) -> Result<String, DesignError> {
         return reject("signature-source-active-content");
     }
     let mut cleaned = html.to_string();
-    for tag in ["script", "style", "iframe", "object", "embed", "link", "meta", "image"] {
+    for tag in [
+        "script", "style", "iframe", "object", "embed", "link", "meta", "image",
+    ] {
         cleaned = strip_block(&cleaned, tag);
     }
     // Every link must be a user-actionable scheme and every image a cid part.
@@ -571,7 +579,11 @@ pub fn design_html(design: &Value, content_id: Option<&str>) -> String {
     let accent = parse_hex_color(&text("accent"))
         .map(|rgb| format!("#{:02x}{:02x}{:02x}", rgb[0], rgb[1], rgb[2]))
         .unwrap_or_else(|| "#1f2937".to_string());
-    let layout = if text("layout") == "inline" { "inline" } else { "block" };
+    let layout = if text("layout") == "inline" {
+        "inline"
+    } else {
+        "block"
+    };
     let mut html = String::from("<div class=\"gb-signature\" style=\"margin-top:16px;padding-top:12px;border-top:1px solid #d1d5db;font-family:system-ui,sans-serif;font-size:13px;line-height:1.5;color:#111827;\">");
     if let Some(cid) = content_id {
         let alt = escape_html(&text("logo_alt"));
@@ -606,7 +618,10 @@ pub fn design_html(design: &Value, content_id: Option<&str>) -> String {
     if let Some(Value::Array(links)) = design.get("links") {
         html.push_str("<div>");
         for (index, link) in links.iter().enumerate() {
-            let label = link.get("label").and_then(Value::as_str).unwrap_or_default();
+            let label = link
+                .get("label")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
             let href = link.get("href").and_then(Value::as_str).unwrap_or_default();
             let label = if label.is_empty() { href } else { label };
             if index > 0 {
@@ -636,7 +651,10 @@ pub fn design_text(design: &Value, vector_text: &str) -> String {
     }
     if let Some(Value::Array(links)) = design.get("links") {
         for link in links {
-            let label = link.get("label").and_then(Value::as_str).unwrap_or_default();
+            let label = link
+                .get("label")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
             let href = link.get("href").and_then(Value::as_str).unwrap_or_default();
             if !href.is_empty() {
                 lines.push(if label.is_empty() {
@@ -706,25 +724,24 @@ pub fn prepare_jpeg(
     let mut canvas = RgbaImage::from_pixel(width, height, Rgba([rgb[0], rgb[1], rgb[2], 255]));
     image::imageops::overlay(&mut canvas, &decoded.to_rgba8(), 0, 0);
 
-    let (final_image, final_width, final_height) = if width > MAX_JPEG_DIMENSION
-        || height > MAX_JPEG_DIMENSION
-    {
-        let scale = (MAX_JPEG_DIMENSION as f64 / width.max(height) as f64).min(1.0);
-        let target_width = ((width as f64 * scale).round() as u32).max(MIN_JPEG_DIMENSION);
-        let target_height = ((height as f64 * scale).round() as u32).max(MIN_JPEG_DIMENSION);
-        (
-            DynamicImage::ImageRgba8(image::imageops::resize(
-                &canvas,
+    let (final_image, final_width, final_height) =
+        if width > MAX_JPEG_DIMENSION || height > MAX_JPEG_DIMENSION {
+            let scale = (MAX_JPEG_DIMENSION as f64 / width.max(height) as f64).min(1.0);
+            let target_width = ((width as f64 * scale).round() as u32).max(MIN_JPEG_DIMENSION);
+            let target_height = ((height as f64 * scale).round() as u32).max(MIN_JPEG_DIMENSION);
+            (
+                DynamicImage::ImageRgba8(image::imageops::resize(
+                    &canvas,
+                    target_width,
+                    target_height,
+                    FilterType::Lanczos3,
+                )),
                 target_width,
                 target_height,
-                FilterType::Lanczos3,
-            )),
-            target_width,
-            target_height,
-        )
-    } else {
-        (DynamicImage::ImageRgba8(canvas), width, height)
-    };
+            )
+        } else {
+            (DynamicImage::ImageRgba8(canvas), width, height)
+        };
 
     let mut jpeg = Vec::new();
     JpegEncoder::new_with_quality(&mut jpeg, 88)
@@ -764,7 +781,9 @@ mod tests {
 
     #[test]
     fn rejects_script_and_external_resources() {
-        assert!(sanitize_svg("<svg width=\"100\" height=\"40\"><script>x()</script></svg>").is_err());
+        assert!(
+            sanitize_svg("<svg width=\"100\" height=\"40\"><script>x()</script></svg>").is_err()
+        );
         assert!(sanitize_svg(
             "<svg width=\"100\" height=\"40\"><image href=\"https://tracker.example/x.png\"/></svg>"
         )
@@ -778,7 +797,10 @@ mod tests {
     #[test]
     fn rejects_excessive_dimensions() {
         assert!(sanitize_svg("<svg width=\"99999\" height=\"40\"></svg>").is_err());
-        assert!(sanitize_svg("<svg viewBox=\"0 0 200 80\"><rect width=\"10\" height=\"10\"/></svg>").is_ok());
+        assert!(sanitize_svg(
+            "<svg viewBox=\"0 0 200 80\"><rect width=\"10\" height=\"10\"/></svg>"
+        )
+        .is_ok());
     }
 
     #[test]
@@ -796,7 +818,8 @@ mod tests {
 
     #[test]
     fn design_links_must_be_safe() {
-        let invalid = json!({ "name": "Ana", "links": [{ "label": "x", "href": "javascript:alert(1)" }] });
+        let invalid =
+            json!({ "name": "Ana", "links": [{ "label": "x", "href": "javascript:alert(1)" }] });
         assert!(sanitize_design(&invalid).is_err());
         let valid = json!({ "name": "Ana", "role": "Ops", "email": "ana@example.com" });
         assert!(sanitize_design(&valid).is_ok());

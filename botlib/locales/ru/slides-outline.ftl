@@ -168,3 +168,7 @@ slides-analytics-follow-disconnected = Disconnected — no live audience feed
 slides-analytics-follow-mode = Follow-along source
 slides-analytics-follow-live = Live feed
 slides-analytics-follow-simulated = Local simulation only
+slides-present-notes-chat = Help present with speaker notes
+slides-present-notes-label = speaker notes included
+slides-present-notes-empty = no speaker notes
+slides-present-notes-included = Speaker notes (included explicitly, private draft): {notes}

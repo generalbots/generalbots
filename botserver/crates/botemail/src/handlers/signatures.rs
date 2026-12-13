@@ -21,10 +21,8 @@ use uuid::Uuid;
 
 use super::signature_payload::{prepare, sanitize_scope, SignaturePayload};
 use crate::models::{extract_user_from_session, AppState, EmailSignatureRow};
-use crate::signature_design::{
-    prepare_jpeg, sanitize_design, sanitize_svg, DesignError,
-};
 use crate::signature_delivery::clear_other_defaults;
+use crate::signature_design::{prepare_jpeg, sanitize_design, sanitize_svg, DesignError};
 use crate::types::{CreateSignatureRequest, RenderSignatureRequest, UpdateSignatureRequest};
 
 /// Columns every reader selects; the delivered bytes stay out of list views.
@@ -406,7 +404,9 @@ pub async fn update_signature(
                 .into_response()
         }
     };
-    if payload.is_default == Some(true) && !clear_other_defaults(&mut conn, user_id, Some(signature_id)) {
+    if payload.is_default == Some(true)
+        && !clear_other_defaults(&mut conn, user_id, Some(signature_id))
+    {
         log::warn!("Signature {signature_id}: could not clear the previous default");
     }
     let name = payload.name.as_ref().map(|value| value.trim().to_string());
@@ -446,15 +446,13 @@ pub async fn update_signature(
     .bind::<Nullable<Text>, _>(prepared.as_ref().map(|item| item.source_svg.as_str()))
     .bind::<Nullable<diesel::sql_types::Jsonb>, _>(prepared.as_ref().map(|item| &item.design_json))
     .bind::<Nullable<diesel::sql_types::Jsonb>, _>(prepared_scope.as_ref())
-    .bind::<Nullable<Text>, _>(prepared
-        .as_ref()
-        .and_then(|item| item.image_cid.as_deref()))
-    .bind::<Nullable<Text>, _>(prepared
-        .as_ref()
-        .and_then(|item| item.image_alt.as_deref()))
-    .bind::<Nullable<diesel::sql_types::Binary>, _>(prepared
-        .as_ref()
-        .and_then(|item| item.image_jpeg.as_deref()))
+    .bind::<Nullable<Text>, _>(prepared.as_ref().and_then(|item| item.image_cid.as_deref()))
+    .bind::<Nullable<Text>, _>(prepared.as_ref().and_then(|item| item.image_alt.as_deref()))
+    .bind::<Nullable<diesel::sql_types::Binary>, _>(
+        prepared
+            .as_ref()
+            .and_then(|item| item.image_jpeg.as_deref()),
+    )
     .bind::<Nullable<Bool>, _>(payload.is_default)
     .bind::<Nullable<Bool>, _>(payload.is_active)
     .execute(&mut conn);

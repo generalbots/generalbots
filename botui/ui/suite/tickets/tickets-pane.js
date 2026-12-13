@@ -1,0 +1,131 @@
+"use strict";
+
+// #3515 — focused case pane: pinned deadline/priority/owner/state, an audience
+// indicator above the editor, distinct reply vs internal note, and a reviewed
+// handoff summary that never sends automatically.
+(function (window) {
+  if (window.GBTicketsPane) return;
+
+  function t(key, fallback, params) {
+    return window.gbT ? window.gbT(key, fallback, params) : fallback;
+  }
+
+  function esc(value) {
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+
+  function fmtDate(value) {
+    if (!value) return t("tickets-context-none", "Not set");
+    var date = new Date(value);
+    if (isNaN(date.getTime())) return String(value);
+    return gbFormatDateTime(date);
+  }
+
+  function selectedCard() {
+    return document.querySelector(".ticket-card.selected") ||
+      document.querySelector('.ticket-card[aria-current="true"]');
+  }
+
+  function injectContext() {
+    var detail = document.querySelector("#ticket-detail .ticket-detail");
+    if (!detail || detail.querySelector(".ticket-pane-context")) return;
+    var card = selectedCard();
+    var number = detail.querySelector("h2");
+    var reference = card && card.querySelector(".ticket-number") ? card.querySelector(".ticket-number").textContent : (number ? number.textContent : "");
+    var priority = card ? card.dataset.priority : "";
+    var status = card ? card.dataset.status : "";
+    var due = card ? card.dataset.due : "";
+    var owner = card ? card.dataset.assignee : "";
+    var strip = document.createElement("div");
+    strip.className = "ticket-pane-context";
+    strip.setAttribute("role", "group");
+    strip.innerHTML =
+      '<span class="ticket-context-item"><span data-i18n="tickets-context-priority">Priority</span>: <strong>' +
+        esc(priority || t("tickets-context-none", "Not set")) + "</strong></span>" +
+      '<span class="ticket-context-item"><span data-i18n="tickets-context-owner">Owner</span>: <strong>' +
+        esc(owner || t("tickets-context-unassigned", "Unassigned")) + "</strong></span>" +
+      '<span class="ticket-context-item"><span data-i18n="tickets-context-due">Next due</span>: <strong>' +
+        esc(fmtDate(due)) + "</strong></span>" +
+      '<span class="ticket-context-item"><span data-i18n="tickets-context-state">State</span>: <strong>' +
+        esc(status || t("tickets-context-none", "Not set")) + "</strong></span>" +
+      '<button type="button" class="btn btn-sm ticket-handoff" id="ticketHandoff">' +
+        esc(t("tickets-summarize-handoff", "Summarize this case for handoff")) + "</button>";
+    detail.insertBefore(strip, detail.firstChild);
+    var handoff = strip.querySelector("#ticketHandoff");
+    if (handoff) handoff.addEventListener("click", function () {
+      if (window.GBEntityChat) {
+        window.GBEntityChat.handoff("tickets", reference, t("tickets-handoff-question",
+          "Summarize this case for handoff. Exclude internal notes unless I confirm they are shareable."));
+      }
+      if (window.__ticketsAssistant) window.__ticketsAssistant.focus();
+    });
+    if (window.__ticketsAssistant) window.__ticketsAssistant.setContext(reference);
+  }
+
+  function injectAudience() {
+    var form = document.querySelector("#ticket-detail .comment-form");
+    if (!form || form.querySelector(".ticket-audience")) return;
+    var textarea = form.querySelector("textarea");
+    var checkbox = form.querySelector('input[name="is_internal"]');
+    if (!textarea || !checkbox) return;
+    var banner = document.createElement("div");
+    banner.className = "ticket-audience";
+    banner.dataset.mode = checkbox.checked ? "internal" : "reply";
+    banner.setAttribute("role", "status");
+    banner.setAttribute("aria-live", "polite");
+    banner.innerHTML =
+      '<span class="ticket-audience-text"></span>' +
+      '<span class="ticket-audience-modes">' +
+        '<button type="button" data-audience="reply">' + esc(t("tickets-mode-reply", "Reply to requester")) + "</button>" +
+        '<button type="button" data-audience="internal">' + esc(t("tickets-mode-note", "Internal note")) + "</button>" +
+      "</span>";
+    form.insertBefore(banner, textarea);
+    var label = form.querySelector('input[name="is_internal"]').closest("label");
+    if (label) label.classList.add("ticket-internal-checkbox");
+    function paint() {
+      var internal = checkbox.checked;
+      banner.dataset.mode = internal ? "internal" : "reply";
+      banner.querySelector(".ticket-audience-text").textContent = internal
+        ? t("tickets-audience-internal", "Internal note — not delivered to the requester")
+        : t("tickets-audience-reply", "Reply — visible to the requester");
+      textarea.placeholder = internal
+        ? t("tickets-note-placeholder", "Write an internal note…")
+        : t("tickets-reply-placeholder", "Write a reply to the requester…");
+    }
+    banner.querySelectorAll("[data-audience]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        checkbox.checked = button.dataset.audience === "internal";
+        paint();
+        textarea.focus();
+      });
+    });
+    checkbox.addEventListener("change", paint);
+    paint();
+  }
+
+  function mount() {
+    var host = document.getElementById("ticketsAssistant");
+    if (window.GBEntityChat && host) {
+      window.__ticketsAssistant = window.GBEntityChat.mount(host, {
+        entity: "tickets",
+        label: t("tickets-context-case", "Case"),
+        context: "",
+        question: t("tickets-handoff-question", "Summarize this case for handoff.")
+      });
+    }
+    document.body.addEventListener("htmx:afterSwap", function (event) {
+      var target = event && event.detail && event.detail.target;
+      if (!target || target.id !== "ticket-detail") return;
+      injectContext();
+      injectAudience();
+    });
+    if (document.querySelector("#ticket-detail .ticket-detail")) {
+      injectContext();
+      injectAudience();
+    }
+  }
+
+  window.GBTicketsPane = { mount: mount };
+})(window);

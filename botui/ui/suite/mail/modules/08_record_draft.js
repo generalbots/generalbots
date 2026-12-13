@@ -93,7 +93,10 @@
   function hasComposerContent() {
     var form = field("compose-form");
     if (!form) return false;
-    if (form.getAttribute("data-draft-id")) return true;
+    var modal = field("compose-modal");
+    // A closed composer may still carry the last saved draft id; it is not a
+    // reason to treat the next fresh compose as occupied.
+    if (modal && modal.open && form.getAttribute("data-draft-id")) return true;
     if ((field("compose-to") || {}).value) return true;
     if ((field("compose-subject") || {}).value) return true;
     var body = bodyNode();

@@ -846,6 +846,14 @@ project-status-rejected = The status change was rejected: {error}. The project a
 slides-delete-confirm = このプレゼンテーションを削除しますか？
 slides-deleted = プレゼンテーションを削除しました
 slides-delete-failed = 削除に失敗しました: {error}
+campaign-new = 新規キャンペーン
+campaigns-all = モニター
+campaigns-lists = リスト
+campaigns-templates = テンプレート
+campaigns-title = キャンペーンスタジオ
+campaigns-live-ack = これはテスト送信ではなく、本番送信です。
+campaigns-live-note = テストできるのはエディターのプレビューのみです。公開すると選択したリストに送信されます。
+campaigns-live-ack-required = 公開する前に、本番送信であることを確認してください。
 
 # #3474 — campaign audience, validation and contextual Chat.
 campaigns-audience-title = オーディエンス

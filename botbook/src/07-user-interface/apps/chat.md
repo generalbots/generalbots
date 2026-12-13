@@ -285,6 +285,18 @@ ADD SWITCHER "sempre mostrar 10 perguntas" AS "Mostrar Perguntas"
   500-turn page at a time (`loadMoreHistory`, `HISTORY_PAGE_TURNS`)
 - The **Scroll to bottom** button returns to the latest message
 
+### Ask about a message
+
+Every message menu offers **Reply** and **Ask about this** (also reachable by
+keyboard focus, long press and the context menu). Both attach a quoted chip
+above the composer and leave the composer editable; the chip only seeds an empty
+input, so an existing draft is preserved. **Jump back** returns to the quoted
+message in the same conversation, and **Remove quote** removes the chip without
+clearing what the person typed. Nothing is sent automatically
+(`chat/chat-ask-about.js`, `chat/chat-ask-drafts.js`). Drafts and the visible
+scroll anchor are stored per conversation, so switching threads and returning
+restores both.
+
 ### Markdown Support
 
 Bot responses support full Markdown rendering:

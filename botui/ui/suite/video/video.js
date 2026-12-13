@@ -159,6 +159,9 @@ function renderTimeline() {
   label.textContent = (camera && (camera.name || camera.nome)) || t('video-camera', 'Camera');
   const alerts = timelineAlerts(state.selectedCamera);
   const kind = camera ? cameraState(camera) : 'offline';
+  if (window.__videoAssistant) {
+    window.__videoAssistant.setContext(((camera && (camera.name || camera.nome)) || t('video-camera', 'Camera')) + ' · ' + cameraStateLabel(kind));
+  }
   if (!alerts.length) {
     track.innerHTML = '<div class="video-timeline-empty">' +
       escapeHtml(t('video-timeline-no-events', 'No events recorded for this camera.')) + '</div>';

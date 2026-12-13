@@ -37,6 +37,11 @@ fn grant_lookup_is_workspace_scoped() {
 }
 
 #[test]
+fn sync_load_binds_the_workspace_before_credentials_are_resolved() {
+    assert_workspace_bound("sync load", crate::sync::SELECT_CONNECTION_SQL);
+}
+
+#[test]
 fn a_token_without_an_org_cannot_scope_a_connection() {
     let mut payload = claims_payload("admin");
     payload = payload.replace(r#""org_id":"00000000-0000-0000-0000-000000000002","#, "");

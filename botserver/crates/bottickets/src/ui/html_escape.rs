@@ -83,11 +83,17 @@ pub(super) fn render_ticket_card(ticket: &SupportTicket) -> String {
         .as_deref()
         .or(ticket.requester_email.as_deref())
         .unwrap_or("Unknown");
+    let assignee = ticket
+        .assignee_id
+        .map(|id| id.to_string())
+        .unwrap_or_default();
 
     let hash = "#";
 
     format!(
-        "<div class=\"ticket-card\" data-id=\"{id}\">\
+        "<div class=\"ticket-card\" data-id=\"{id}\" data-status=\"{status_raw}\" \
+        data-priority=\"{priority_raw}\" data-due=\"{due}\" data-assignee=\"{assignee_raw}\" \
+        tabindex=\"0\" role=\"button\">\
         <div class=\"ticket-card-header\">\
         <span class=\"ticket-number\">{number}</span>\
         {status}\
@@ -109,6 +115,10 @@ pub(super) fn render_ticket_card(ticket: &SupportTicket) -> String {
         requester = html_escape(requester),
         status = status_badge(&ticket.status),
         priority = priority_badge(&ticket.priority),
+        status_raw = html_escape(&ticket.status),
+        priority_raw = html_escape(&ticket.priority),
+        due = ticket.due_date.map(|value| value.to_rfc3339()).unwrap_or_default(),
+        assignee_raw = html_escape(assignee),
     )
 }
 pub fn configure_tickets_ui_routes() -> Router<Arc<TicketsState>> {

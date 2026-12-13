@@ -387,8 +387,19 @@
     btn.title = t("slides-present-chat", "Help present this slide");
     btn.setAttribute("aria-label", btn.title);
     btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>';
-    btn.addEventListener("click", openPresentChat);
+    btn.addEventListener("click", function () { openPresentChat(false); });
     bar.appendChild(btn);
+    var notes = document.createElement("button");
+    notes.type = "button";
+    notes.className = "btn-icon";
+    notes.id = "slPresentNotesChatBtn";
+    notes.setAttribute("data-i18n-title", "slides-present-notes-chat");
+    notes.setAttribute("data-i18n-aria-label", "slides-present-notes-chat");
+    notes.title = t("slides-present-notes-chat", "Help present with speaker notes");
+    notes.setAttribute("aria-label", notes.title);
+    notes.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4h16v12H8l-4 4z"></path><path d="M8 8h8M8 12h5"></path></svg>';
+    notes.addEventListener("click", function () { openPresentChat(true); });
+    bar.appendChild(notes);
   }
 
   function currentSlide() {
@@ -398,20 +409,18 @@
     return canvas ? (canvas.getAttribute("data-slide-id") || "0") : "0";
   }
 
-  function openPresentChat() {
-    if (!window.GBEntityChat || typeof window.GBEntityChat.open !== "function") return;
-    var slide = currentSlide();
+  function openPanel(title, question, extraLabel) {
     window.GBEntityChat.open({
       app: "slides",
-      title: t("slides-present-chat", "Help present this slide"),
+      title: title,
       context: {
         label: t("slides-present-context", "Deck {deck} · revision {rev} · slide {slide} · private draft", {
           deck: String(deck()).slice(0, 8),
           rev: (window.__SLIDES_REVISION__ || "draft"),
-          slide: slide,
-        }),
+          slide: currentSlide(),
+        }) + (extraLabel ? " · " + extraLabel : ""),
       },
-      question: t("slides-present-question", "Help me present this slide: what should I emphasise and what question might the audience ask?"),
+      question: question,
       placeholder: t("slides-present-placeholder", "Ask about this slide"),
       resolve: function () {
         return document.getElementById("slide-canvas")
@@ -419,6 +428,33 @@
           : { allowed: false, message: t("slides-present-lost", "The deck changed, so the draft was not created.") };
       },
     });
+  }
+
+  function openPresentChat(withNotes) {
+    if (!window.GBEntityChat || typeof window.GBEntityChat.open !== "function") return;
+    var question = t("slides-present-question", "Help me present this slide: what should I emphasise and what question might the audience ask?");
+    if (!withNotes) {
+      openPanel(t("slides-present-chat", "Help present this slide"), question, "");
+      return;
+    }
+    // #3505 — speaker notes are private and are included only by this explicit
+    // action; the deck revision and slide id stay the permitted reference.
+    var index = parseInt(currentSlide(), 10);
+    fetch("/api/slides/presenter/notes?presentation_id=" + encodeURIComponent(deck()) +
+      "&slide_index=" + (isNaN(index) ? 0 : index), { credentials: "same-origin" })
+      .then(function (response) { return response.ok ? response.json() : null; })
+      .then(function (data) {
+        var notes = data && data.notes ? String(data.notes).trim() : "";
+        var extended = notes
+          ? question + "\n\n" + t("slides-present-notes-included", "Speaker notes (included explicitly, private draft): {notes}", { notes: notes })
+          : question;
+        openPanel(t("slides-present-notes-chat", "Help present with speaker notes"), extended,
+          notes ? t("slides-present-notes-label", "speaker notes included") : t("slides-present-notes-empty", "no speaker notes"));
+      })
+      .catch(function () {
+        openPanel(t("slides-present-notes-chat", "Help present with speaker notes"), question,
+          t("slides-present-notes-empty", "no speaker notes"));
+      });
   }
 
   function bind() {

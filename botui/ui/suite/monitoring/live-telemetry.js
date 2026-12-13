@@ -224,6 +224,7 @@
             state.controller.abort();
             state.controller = null;
         }
+        state.attached = false;
     }
 
     function poll() {
@@ -280,6 +281,8 @@
 
     stop();
     state.root = root;
+    var host = root.closest ? root.closest(".window-element, .window-element-glass, .window") : null;
+    state.windowId = host && host.id ? String(host.id).replace(/^window-/, "") : "";
     state.attached = true;
     if (live) {
         live.destroy();
@@ -307,9 +310,16 @@
         });
         document.addEventListener("gb-window-close", function (event) {
             var id = event.detail && event.detail.id;
-            if (!id || !state.root) return;
-            var body = document.getElementById("window-body-" + id);
-            if (body && body.contains(state.root)) stop();
+            if (!id) return;
+            // The manager removes the window element before it announces the
+            // close, so the tracked id is the reliable detach signal. The
+            // contains() check remains for hosts that dispatch first.
+            if (state.windowId && id === state.windowId) {
+                stop();
+                return;
+            }
+            var body = state.root ? document.getElementById("window-body-" + id) : null;
+            if (body && state.root && body.contains(state.root)) stop();
         });
         window.addEventListener("pagehide", stop);
         window.addEventListener("beforeunload", stop);

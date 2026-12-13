@@ -144,7 +144,10 @@ fn an_unknown_opaque_session_token_is_rejected() {
 
 #[test]
 fn a_valid_token_resolves_to_the_expected_user() {
-    let payload = format!(r#"{{"sub":"123456789","email":"a@b.c","exp":{}}}"#, in_an_hour());
+    let payload = format!(
+        r#"{{"sub":"123456789","email":"a@b.c","exp":{}}}"#,
+        in_an_hour()
+    );
     let headers = bearer(&token(&payload, SECRET));
 
     assert_eq!(
@@ -194,7 +197,12 @@ fn a_tampered_payload_is_rejected() {
     let valid = token(&payload, SECRET);
     let parts: Vec<&str> = valid.split('.').collect();
     let forged_payload = format!(r#"{{"sub":"admin","exp":{}}}"#, in_an_hour());
-    let tampered = format!("{}.{}.{}", parts[0], b64(forged_payload.as_bytes()), parts[2]);
+    let tampered = format!(
+        "{}.{}.{}",
+        parts[0],
+        b64(forged_payload.as_bytes()),
+        parts[2]
+    );
     let headers = bearer(&tampered);
 
     let error = extract_user_with_secret(&headers, SECRET).expect_err("tampered payload");

@@ -9,8 +9,8 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::models::AppState;
 use crate::models::extract_user_from_session;
+use crate::models::AppState;
 
 #[derive(Debug, Deserialize)]
 pub struct DraftRequest {
@@ -48,8 +48,8 @@ pub async fn upsert_draft(
     let user_id = extract_user_from_session(&headers)
         .map_err(|_| DraftError("Authentication required".into()))?;
 
-    let account_uuid = Uuid::parse_str(&req.account_id)
-        .map_err(|_| DraftError("Invalid account ID".into()))?;
+    let account_uuid =
+        Uuid::parse_str(&req.account_id).map_err(|_| DraftError("Invalid account ID".into()))?;
 
     let body_combined = match (req.body_html.as_deref(), req.body_text.as_deref()) {
         (Some(html), Some(text)) => format!("<!--html-->{html}\n{text}"),

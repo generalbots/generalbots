@@ -335,7 +335,7 @@ pub(super) async fn handle_payments(
                 let status_attr = html_escape(&status);
                 let refunded_raw = refund_amount
                     .as_ref()
-                    .map(std::string::ToString::to_string)
+                    .map(|value| value.to_string())
                     .unwrap_or_default();
                 let refunded_attr = if refunded_at.is_some() { "true" } else { "false" };
 

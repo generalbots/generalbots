@@ -1,0 +1,183 @@
+"use strict";
+
+/*
+ * Series math and rendering primitives for the analytics brush (#3477).
+ * Pure functions over the server payload so the selection, the table total and
+ * the CSV export can never disagree.
+ */
+(function (window, document) {
+  if (window.GBBrushChart) return;
+
+  var SVG_NS = "http://www.w3.org/2000/svg";
+  var PLOT_W = 600;
+  var PLOT_H = 160;
+  var PAD_X = 8;
+
+  function t(key, fallback, params) {
+    var text = typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
+    if (!params) return text;
+    return Object.keys(params).reduce(function (out, name) {
+      return out.split("{" + name + "}").join(String(params[name]));
+    }, text);
+  }
+
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+
+  function parseSeries(container) {
+    var node = container.querySelector("script.gb-chart-series");
+    if (!node) return null;
+    var data = null;
+    try {
+      data = JSON.parse(node.textContent || "{}");
+    } catch (e) {
+      return null;
+    }
+    if (!data || !Array.isArray(data.buckets) || !data.buckets.length) return null;
+    data.buckets = data.buckets.map(function (bucket) {
+      return { label: String(bucket.label || ""), value: Number(bucket.value) || 0 };
+    });
+    return data;
+  }
+
+  function unitLabel(series) {
+    if (series.unit === "messages") return t("analytics-brush-unit-messages", "messages");
+    if (series.unit === "s") return t("analytics-brush-unit-seconds", "s");
+    return String(series.unit || "");
+  }
+
+  function fmt(series, value) {
+    var number = series.unit === "s" ? value.toFixed(2) : String(Math.round(value * 100) / 100);
+    return number + " " + unitLabel(series);
+  }
+
+  function aggregate(series, buckets) {
+    if (!buckets.length) return 0;
+    var total = buckets.reduce(function (sum, bucket) { return sum + bucket.value; }, 0);
+    return series.aggregate === "avg" ? total / buckets.length : total;
+  }
+
+  function slice(series, from, to) {
+    return series.buckets.slice(Math.min(from, to), Math.max(from, to) + 1);
+  }
+
+  function baseline(series, from, to) {
+    var length = Math.abs(to - from) + 1;
+    var start = Math.min(from, to) - length;
+    if (start < 0) return null;
+    return aggregate(series, series.buckets.slice(start, Math.min(from, to)));
+  }
+
+  function seriesHash(series) {
+    return series.metric + ":" + series.buckets.map(function (b) {
+      return b.label + "=" + b.value;
+    }).join(",");
+  }
+
+  function bucketTime(series, index) {
+    var start = Date.parse(series.start || "");
+    if (!isFinite(start)) return null;
+    return new Date(start + index * 3600 * 1000);
+  }
+
+  function toLocal(date) {
+    var pad = function (n) { return String(n).padStart(2, "0"); };
+    return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate()) +
+      "T" + pad(date.getHours()) + ":00";
+  }
+
+  function drawPlot(plot, series, from, to, cursor) {
+    var count = series.buckets.length;
+    var max = series.buckets.reduce(function (m, b) { return Math.max(m, b.value); }, 0) || 1;
+    var slot = (PLOT_W - PAD_X * 2) / count;
+    while (plot.firstChild) plot.removeChild(plot.firstChild);
+
+    series.buckets.forEach(function (bucket, index) {
+      var height = Math.max(0, (bucket.value / max) * (PLOT_H - 20));
+      var bar = document.createElementNS(SVG_NS, "rect");
+      bar.setAttribute("x", String(PAD_X + index * slot + 1));
+      bar.setAttribute("y", String(PLOT_H - 16 - height));
+      bar.setAttribute("width", String(Math.max(1, slot - 2)));
+      bar.setAttribute("height", String(height));
+      bar.setAttribute("class", index >= from && index <= to ? "ab-bar-in" : "ab-bar-out");
+      plot.appendChild(bar);
+    });
+
+    var band = document.createElementNS(SVG_NS, "rect");
+    band.setAttribute("x", String(PAD_X + from * slot));
+    band.setAttribute("y", "0");
+    band.setAttribute("width", String((to - from + 1) * slot));
+    band.setAttribute("height", String(PLOT_H - 16));
+    band.setAttribute("class", "ab-band");
+    plot.appendChild(band);
+
+    var cursorX = PAD_X + cursor * slot + slot / 2;
+    var line = document.createElementNS(SVG_NS, "line");
+    line.setAttribute("x1", String(cursorX));
+    line.setAttribute("x2", String(cursorX));
+    line.setAttribute("y1", "0");
+    line.setAttribute("y2", String(PLOT_H - 16));
+    line.setAttribute("class", "ab-cursor");
+    plot.appendChild(line);
+
+    var axis = document.createElementNS(SVG_NS, "text");
+    axis.setAttribute("x", String(PAD_X));
+    axis.setAttribute("y", String(PLOT_H - 2));
+    axis.setAttribute("class", "ab-axis");
+    axis.textContent = series.buckets[0].label + " → " + series.buckets[count - 1].label;
+    plot.appendChild(axis);
+
+    plot.setAttribute("aria-label", t("analytics-brush-plot", "Chart from {first} to {last}", {
+      first: series.buckets[0].label,
+      last: series.buckets[count - 1].label,
+    }));
+  }
+
+  function renderTable(host, series, buckets) {
+    host.textContent = "";
+    var table = el("table", "ab-table");
+    var caption = el("caption", null, t("analytics-brush-table-caption", "Records behind the selected intervals"));
+    table.appendChild(caption);
+    var head = el("tr");
+    [t("analytics-brush-col-interval", "Interval"),
+      t("analytics-brush-col-value", "Value")].forEach(function (label) {
+      var th = el("th", null, label);
+      th.setAttribute("scope", "col");
+      head.appendChild(th);
+    });
+    var thead = el("thead");
+    thead.appendChild(head);
+    table.appendChild(thead);
+    var tbody = el("tbody");
+    buckets.forEach(function (bucket) {
+      var row = el("tr");
+      row.appendChild(el("td", null, bucket.label));
+      row.appendChild(el("td", null, fmt(series, bucket.value)));
+      tbody.appendChild(row);
+    });
+    var foot = el("tr", "ab-total");
+    foot.appendChild(el("th", null, t("analytics-brush-total", "Total")));
+    foot.appendChild(el("td", null, fmt(series, aggregate(series, buckets))));
+    tbody.appendChild(foot);
+    table.appendChild(tbody);
+    host.appendChild(table);
+  }
+
+  window.GBBrushChart = {
+    parseSeries: parseSeries,
+    unitLabel: unitLabel,
+    fmt: fmt,
+    aggregate: aggregate,
+    slice: slice,
+    baseline: baseline,
+    seriesHash: seriesHash,
+    bucketTime: bucketTime,
+    toLocal: toLocal,
+    drawPlot: drawPlot,
+    renderTable: renderTable,
+  };
+})(window, document);

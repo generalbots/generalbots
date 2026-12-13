@@ -351,11 +351,18 @@
     updateFolderTitle();
   }
 
-  document.addEventListener("DOMContentLoaded", function () {
+  function boot() {
     fillAccountSelect();
     applyPrefs();
     init();
-  });
+  }
+  // Mail is injected as a fragment after the shell's DOMContentLoaded, so the
+  // module must also boot when it is already loaded (#3466).
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot);
+  } else {
+    boot();
+  }
   document.addEventListener("htmx:afterSwap", function (event) {
     var target = event.detail && event.detail.target;
     if (!target) return;

@@ -389,10 +389,6 @@ pub fn get_unavailable_keywords() -> Vec<(&'static str, &'static str)> {
         // Governance and multi-bot phrases the compiler rejects explicitly;
         // the diagnostic text lives next to the scanner in
         // `botbasic_compiler::unsupported_syntax`.
-        (
-            "ON CHANGE",
-            "no BASIC form; folder monitoring is configured in the app/API",
-        ),
     ]
     .into_iter()
     .chain(

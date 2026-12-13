@@ -846,6 +846,14 @@ project-status-rejected = The status change was rejected: {error}. The project a
 slides-delete-confirm = 删除此演示文稿？
 slides-deleted = 演示文稿已删除
 slides-delete-failed = 删除失败：{error}
+campaign-new = 新建活动
+campaigns-all = 监控
+campaigns-lists = 列表
+campaigns-templates = 模板
+campaigns-title = 活动工作室
+campaigns-live-ack = 这是正式发送，不是测试发送。
+campaigns-live-note = 编辑器预览是唯一的测试界面；发布后将发送到所选列表。
+campaigns-live-ack-required = 发布前请确认这是正式发送。
 
 # #3474 — campaign audience, validation and contextual Chat.
 campaigns-audience-title = 受众

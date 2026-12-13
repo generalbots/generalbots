@@ -39,9 +39,9 @@ pub fn templates_redirect_target(query: Option<&str>) -> String {
         };
         // The value goes into a Location header: keep percent-encoded id
         // characters and the mode token only, never echo arbitrary input.
-        let safe = value
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~' | b'%' | b'+'));
+        let safe = value.bytes().all(|b| {
+            b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~' | b'%' | b'+')
+        });
         if !safe {
             continue;
         }

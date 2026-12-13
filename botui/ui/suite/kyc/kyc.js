@@ -36,6 +36,9 @@ function updateStats(){
 }
 
 function renderVerifications(){
+    if (window.GBKycReview && typeof window.GBKycReview.render === 'function') {
+        return window.GBKycReview.render(verifications);
+    }
     var grid=document.getElementById('verifications-grid');
     if(!grid)return;
     if(verifications.length===0){grid.innerHTML='<div class="kyc-empty"><div class="kyc-empty-icon" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("search", 34) : "") + '</div><h3>No Verifications</h3><p>No pending verifications at this time</p></div>';return}
@@ -104,6 +107,9 @@ function renderCertificates(){
 }
 
 async function showDecisionHistory(id){
+    if (window.GBKycReview && typeof window.GBKycReview.history === 'function') {
+        return window.GBKycReview.history(id, apiCall);
+    }
     var data=await apiCall('/api/kyc/verifications/'+encodeURIComponent(id)+'/decisions');
     if(!data) return;
     var list=Array.isArray(data)?data:[];
@@ -313,6 +319,6 @@ function init(){
     loadAll();
 }
 
-window._kyc={switchTab:switchTab,verifyUser:verifyUser,rejectUser:rejectUser,openSignaturePad:openSignaturePad,clearSignature:clearSignature,undoSignature:undoSignature,cancelSigning:cancelSigning,submitSignature:submitSignature,showRenewModal:showRenewModal,renewCertificate:renewCertificate,showModal:showModal,hideModal:hideModal,loadVerifications:loadVerifications,loadSignatures:loadSignatures,loadCertificates:loadCertificates,loadAll:loadAll};
+window._kyc={switchTab:switchTab,verifyUser:verifyUser,rejectUser:rejectUser,openSignaturePad:openSignaturePad,clearSignature:clearSignature,undoSignature:undoSignature,cancelSigning:cancelSigning,submitSignature:submitSignature,showRenewModal:showRenewModal,renewCertificate:renewCertificate,showModal:showModal,hideModal:hideModal,loadVerifications:loadVerifications,loadSignatures:loadSignatures,loadCertificates:loadCertificates,loadAll:loadAll,getVerifications:function(){return verifications;},apiCall:apiCall,showFeedback:showFeedback};
 init();
 })();

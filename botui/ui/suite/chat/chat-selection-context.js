@@ -50,6 +50,8 @@
 
   function ensureChip(input) {
     if (chipEl && document.getElementById("chatSelectionContext") === chipEl) return chipEl;
+    var stale = document.getElementById("chatSelectionContext");
+    if (stale && stale.parentNode) stale.parentNode.removeChild(stale);
     chipEl = null;
     chipLabel = null;
     var form = document.getElementById("chatForm") || input;

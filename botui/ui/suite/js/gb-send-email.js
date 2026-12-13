@@ -144,11 +144,18 @@
     });
     if (granted) return true;
     var roles = [].concat(data.direct_roles || [], data.group_roles || []);
-    return roles.some(function (role) {
+    var adminRole = roles.some(function (role) {
       var text = String((role && role.name) || "") + " " +
         String((role && role.display_name) || "");
       return /admin/i.test(text);
     });
+    if (adminRole) return true;
+    try {
+      return !!(window.GBAuth && typeof window.GBAuth.isAdmin === "function" &&
+        window.GBAuth.isAdmin());
+    } catch (error) {
+      return false;
+    }
   }
 
   function markPermission(allowed) {

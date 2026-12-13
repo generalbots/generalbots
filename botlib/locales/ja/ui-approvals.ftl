@@ -71,3 +71,28 @@ approvals-label-due = 期限
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 approvals-status-denied = 権限がありません: { $error }。承認は保留のままで、何も変更されていません。
+
+approvals-due-overdue = 期限超過
+approvals-due-today = 本日期限
+approvals-due-week = 今週期限
+approvals-due-later = 以降期限
+approvals-due-none = 期限なし
+approvals-revision-title = ドキュメントのリビジョン
+approvals-revision-loading = ドキュメントのリビジョンを比較中…
+approvals-revision-no-document = この申請には比較するドキュメント参照がありません。
+approvals-revision-no-selection = 承認を選択してドキュメントのリビジョンを比較します。
+approvals-revision-denied = このリビジョンを読む権限がありません。
+approvals-revision-unavailable = リビジョンを読み取れませんでした。承認は可能ですが、先に比較してください。
+approvals-revision-match = リビジョン一致
+approvals-revision-mismatch = リビジョン変更
+approvals-revision-current = 現在
+approvals-revision-blocked = このルート作成後にドキュメントが変更されました。承認・変更依頼・署名はブロックされています。新しい比較を依頼してください。
+approvals-revision-first = このセッション最初の比較です。次の外部変更がここに表示されます。
+approvals-revision-diff = 前回比較からの変更
+approvals-revision-refresh = 比較を更新
+approvals-revision-reviewed = このリビジョンを確認しました
+approvals-revision-marked = 比較基準を確認済みリビジョンに更新しました。
+approvals-revision-fetched = {time} に比較
+approvals-stale-blocked = ドキュメントのリビジョンが変更されました。承認・署名・公開の前に新しいリビジョンを比較してください。
+approvals-chat-question = 変更点と未解決条件を要約してください。
+approvals-chat-context = 承認 {title}（{id}）、ドキュメント {doc}、リビジョン {revision}、状態 {status}。署名・決定権限はアプリ内に残ります。

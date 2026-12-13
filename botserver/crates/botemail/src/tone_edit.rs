@@ -120,9 +120,8 @@ pub struct DiffOp {
 
 fn find_ci(haystack: &str, from: usize, needle: &str) -> Option<usize> {
     let rest = haystack.get(from..)?;
-    rest.to_ascii_lowercase()
-        .find(&needle.to_ascii_lowercase())
-        .map(|offset| from + offset)
+    let lower = needle.to_ascii_lowercase();
+    rest.to_ascii_lowercase().find(lower.as_str()).map(|offset| from + offset)
 }
 
 fn push_placeholder(masked: &mut Masked, original: &str, kind: &'static str) {
@@ -251,7 +250,7 @@ fn inline_protected_at(input: &str, index: usize) -> Option<(usize, &'static str
             if byte.is_ascii_digit() {
                 digits += 1;
                 cursor += 1;
-            } else if matches!(byte, b'.' | b',' | b':' | b'/' | b'-' | b'%') {
+            } else if matches!(*byte, b'.' | b',' | b':' | b'/' | b'-' | b'%') {
                 cursor += 1;
             } else {
                 break;
@@ -264,7 +263,7 @@ fn inline_protected_at(input: &str, index: usize) -> Option<(usize, &'static str
     // An e-mail address.
     let mut cursor = index;
     let address_char = |byte: &u8| {
-        byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'%' | b'+' | b'-' | b'@')
+        byte.is_ascii_alphanumeric() || matches!(*byte, b'.' | b'_' | b'%' | b'+' | b'-' | b'@')
     };
     while bytes.get(cursor).is_some_and(address_char) {
         cursor += 1;
@@ -327,9 +326,10 @@ pub fn offline_rewrite(tone: Tone, text: &str) -> String {
 fn replace_ci(haystack: &str, needle: &str, replacement: &str) -> String {
     let lower = haystack.to_ascii_lowercase();
     let needle_lower = needle.to_ascii_lowercase();
+    let needle_ref = needle_lower.as_str();
     let mut out = String::with_capacity(haystack.len());
     let mut cursor = 0usize;
-    while let Some(offset) = lower.get(cursor..).and_then(|rest| rest.find(&needle_lower)) {
+    while let Some(offset) = lower.get(cursor..).and_then(|rest| rest.find(needle_ref)) {
         let at = cursor + offset;
         out.push_str(&haystack[cursor..at]);
         out.push_str(replacement);

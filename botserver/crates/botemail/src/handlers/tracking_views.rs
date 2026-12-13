@@ -131,7 +131,7 @@ pub fn sent_summary_html(records: &[TrackingStatusResponse]) -> String {
         .filter(|row| row.estimated_opens.is_none() && row.read_count > 0)
         .count();
     format!(
-        r##"<div class="mail-sent-summary" role="status"><span data-i18n-params='{{"count":{possible}}}' data-i18n="mail-sent-summary-possible">{possible} possible opens (estimate)</span><span data-i18n-params='{{"count":{unknown}}}' data-i18n="mail-sent-summary-unknown">{unknown} with activity that could not be attributed</span><a href="/mail?folder=tracking" data-i18n="mail-sent-summary-details">See Sent activity</a></div>"##
+        r##"<div class="mail-sent-summary" role="status"><span data-i18n-params='{{"count":{possible}}}' data-i18n="mail-sent-summary-possible">{possible} possible opens (estimate)</span><span data-i18n-params='{{"count":{unknown}}}' data-i18n="mail-sent-summary-unknown">{unknown} with activity that could not be attributed</span><a href="/mail" hx-get="/api/ui/email/tracking" hx-target="#mail-list" hx-swap="innerHTML" data-i18n="mail-sent-summary-details">See Sent activity</a></div>"##
     )
 }
 

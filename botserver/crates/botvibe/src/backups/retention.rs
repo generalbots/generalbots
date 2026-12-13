@@ -78,10 +78,7 @@ impl Backups {
                     Ok(()) => {}
                     Err(e) if e.contains("vm-skip:") => {}
                     Err(e) => {
-                        log::warn!(
-                            "backup retention: snapshot {} not deleted: {e}",
-                            record.tag
-                        );
+                        log::warn!("backup retention: snapshot {} not deleted: {e}", record.tag);
                     }
                 }
                 let tarball = root.join(format!(

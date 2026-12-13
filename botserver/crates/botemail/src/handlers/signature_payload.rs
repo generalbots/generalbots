@@ -32,7 +32,9 @@ pub fn sanitize_scope(input: Option<&Value>) -> Value {
                 .iter()
                 .filter_map(Value::as_str)
                 .map(str::trim)
-                .filter(|id| !id.is_empty() && id.chars().all(|c| c.is_ascii_hexdigit() || c == '-'))
+                .filter(|id| {
+                    !id.is_empty() && id.chars().all(|c| c.is_ascii_hexdigit() || c == '-')
+                })
                 .take(32)
                 .map(|id| json!(id))
                 .collect::<Vec<_>>()
@@ -62,9 +64,13 @@ fn prepared_image(
     alt: Option<&str>,
 ) -> Result<Option<PreparedImage>, DesignError> {
     match jpeg {
-        Some(encoded) if !encoded.trim().is_empty() => {
-            prepare_jpeg(encoded, background.unwrap_or("#ffffff"), alt.unwrap_or(""), None).map(Some)
-        }
+        Some(encoded) if !encoded.trim().is_empty() => prepare_jpeg(
+            encoded,
+            background.unwrap_or("#ffffff"),
+            alt.unwrap_or(""),
+            None,
+        )
+        .map(Some),
         _ => Ok(None),
     }
 }
@@ -94,7 +100,12 @@ fn prepare_with_design(
     let content_id = image.as_ref().map(|prepared| prepared.content_id.clone());
     let html = match payload.content_html {
         Some(html) if !html.trim().is_empty() => sanitize_output_html(html)?,
-        _ if design != Value::Null && design.as_object().map(|map| !map.is_empty()).unwrap_or(false) => {
+        _ if design != Value::Null
+            && design
+                .as_object()
+                .map(|map| !map.is_empty())
+                .unwrap_or(false) =>
+        {
             design_html(&design, content_id.as_deref())
         }
         _ => return Err(DesignError("signature-design-required".to_string())),
@@ -139,7 +150,10 @@ mod tests {
         assert_eq!(scope.get("use_new").and_then(Value::as_bool), Some(true));
         assert_eq!(scope.get("use_reply").and_then(Value::as_bool), Some(true));
         assert_eq!(
-            scope.get("accounts").and_then(Value::as_array).map(Vec::len),
+            scope
+                .get("accounts")
+                .and_then(Value::as_array)
+                .map(Vec::len),
             Some(0)
         );
     }

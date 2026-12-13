@@ -44,17 +44,36 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
     };
 
     window.selectTicket = function (ticketId) {
-        document.querySelectorAll(".ticket-item").forEach(function(item) {
+        document.querySelectorAll(".ticket-card").forEach(function(item) {
             item.classList.remove("selected");
+            item.removeAttribute("aria-current");
         });
-        var el = document.querySelector('.ticket-item[data-id="' + ticketId + '"]');
-        if (el) el.classList.add("selected");
+        var el = document.querySelector('.ticket-card[data-id="' + ticketId + '"]');
+        if (el) {
+            el.classList.add("selected");
+            el.setAttribute("aria-current", "true");
+        }
         htmx.ajax("GET", "/api/ui/tickets/" + ticketId, "#ticket-detail");
         // #3219 — the Related panel mounts on the same detail surface.
         document.dispatchEvent(new CustomEvent("ticket:opened", {
             detail: { id: ticketId }
         }));
     };
+
+    // #3515 — the rendered list uses `.ticket-card`; selecting with the mouse
+    // or keyboard goes through the same path and keeps the row anchored.
+    document.addEventListener("click", function (event) {
+        var card = event.target.closest(".ticket-card");
+        if (!card || event.target.closest("button")) return;
+        if (card.dataset.id) window.selectTicket(card.dataset.id);
+    });
+    document.addEventListener("keydown", function (event) {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        var card = event.target.closest(".ticket-card");
+        if (!card || event.target.closest("button")) return;
+        event.preventDefault();
+        if (card.dataset.id) window.selectTicket(card.dataset.id);
+    });
 
     window.changeTicketStatus = function (ticketId, newStatus) {
         fetch("/api/tickets/" + ticketId + "/status", {

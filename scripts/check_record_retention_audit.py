@@ -35,6 +35,7 @@ REGISTRY = f"{VIBE}/projects/registry.rs"
 DEPLOYMENTS = f"{VIBE}/projects/deployments.rs"
 EVICTION = f"{VIBE}/eviction.rs"
 RUN_STORE = f"{VIBE}/run_store.rs"
+VM_LINUX = f"{VIBE}/vm_incus/linux.rs"
 MAIN_BODY = "botserver/src/main_body.rs"
 
 
@@ -90,11 +91,12 @@ def check_copy_and_row_disposal() -> str:
     remove_copy = line_of(text, r"std::fs::remove_file\(&tarball\)")
     delete_row = line_of(text, r'"DELETE FROM vm_backups WHERE id = \$1"')
     apply = line_of(text, r"pub fn apply_retention\(")
+    snapshot = line_of(text, r"linux_snapshot_delete\(&record\.container_name, &record\.tag\)")
     require(
-        apply > 0 and 0 < remove_copy < delete_row,
+        apply > 0 and 0 < snapshot < remove_copy < delete_row,
         assertion,
-        "retention must remove the tarball and then the row "
-        f"(apply={apply}, copy={remove_copy}, row={delete_row})",
+        "retention must remove the Incus snapshot, the tarball and then the row "
+        f"(apply={apply}, snapshot={snapshot}, copy={remove_copy}, row={delete_row})",
     )
     backups = source(BACKUPS)
     exported = line_of(backups, r"pub fn export_snapshot\(")
@@ -105,18 +107,27 @@ def check_copy_and_row_disposal() -> str:
         "export_snapshot does not apply retention after creating a copy",
     )
     purge = line_of(backups, r"pub fn purge_project\(")
+    purge_snapshot = line_of(backups, r"linux_snapshot_delete\(&record\.container_name, &record\.tag\)")
     purge_copy = line_of(backups, r"std::fs::remove_file\(&tarball\)")
     purge_row = line_of(backups, r'"DELETE FROM vm_backups WHERE project_id = \$1"')
     purge_dir = line_of(backups, r"std::fs::remove_dir_all\(&root\)")
     require(
-        purge > 0 and purge_copy > purge and purge_row > purge_copy and purge_dir > purge_row,
+        purge > 0
+        and purge < purge_snapshot < purge_copy < purge_row < purge_dir,
         assertion,
-        "purge_project must remove copies, rows, then the directory "
-        f"(purge={purge}, copy={purge_copy}, row={purge_row}, dir={purge_dir})",
+        "purge_project must remove snapshots, copies, rows, then the directory "
+        f"(purge={purge}, snapshot={purge_snapshot}, copy={purge_copy}, row={purge_row}, dir={purge_dir})",
+    )
+    linux = source(VM_LINUX)
+    require(
+        line_of(linux, r"pub\(crate\) fn linux_snapshot_delete\(") > 0,
+        assertion,
+        "VmLifecycle has no snapshot delete primitive",
     )
     return (
-        f"backups/retention.rs:{remove_copy} copy -> :{delete_row} row; "
-        f"backups.rs:{exported} export -> :{call} apply; :{purge} purge_project"
+        f"backups/retention.rs:{snapshot} snapshot -> :{remove_copy} copy -> :{delete_row} row; "
+        f"backups.rs:{exported} export -> :{call} apply; :{purge} purge_project "
+        f"({VM_LINUX}:{line_of(linux, r'fn linux_snapshot_delete')} delete primitive)"
     )
 
 

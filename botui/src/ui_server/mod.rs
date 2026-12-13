@@ -245,7 +245,9 @@ pub fn configure_router() -> Router {
         // #3376 — Message Templates live in Campaigns' Templates tab; old
         // `/templates` bookmarks redirect there with the template id intact.
         .route("/templates", get(legacy_templates_redirect))
+        .route("/templates/", get(legacy_templates_redirect))
         .route("/templates-app", get(legacy_templates_redirect))
+        .route("/templates-app/", get(legacy_templates_redirect))
         .route("/suite", get(serve_suite));
 
     // Server-generated HTMX fragments live in botserver, not as static

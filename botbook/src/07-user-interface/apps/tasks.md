@@ -51,6 +51,15 @@ priority and subtasks, plus:
 | Monitor info | the monitor condition that wakes the task |
 | Comments | threaded collaboration comments, with the shared share dialog |
 
+A task with recorded steps shows a **Step timeline** in place of the empty
+detail pane. Completed steps fold into a summary and the first blocked step is
+pinned with its reason, dependencies and next allowed action. **Preview change**
+shows what an approve or retry would do before the request is sent; a preview
+refused as stale reloads the current step, and a second retry cannot start while
+one is running. The selected task and step are stored, so a refresh returns to
+the same step. **What is blocking this step?** opens Chat with a removable
+context referencing only the task and step (`tasks/tasks-step-timeline.js`).
+
 A goal-linked task also opens the goal picker, and a task can carry links to
 other resources through the shared links surface.
 

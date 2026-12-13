@@ -198,37 +198,6 @@ async fn create_connection(
     })))
 }
 
-/// A connector id only addresses a row inside the caller's workspace (#3580).
-///
-/// The id comes from the URL, so it is checked against `org_id` before any
-/// grant is refreshed, any item is purged or any credential is deleted.
-fn connection_in_workspace(
-    conn: &mut PgConnection,
-    connection_id: Uuid,
-    org_id: Uuid,
-) -> Result<bool, (StatusCode, String)> {
-    #[derive(diesel::QueryableByName)]
-    struct Present {
-        #[diesel(sql_type = diesel::sql_types::Integer)]
-        present: i32,
-    }
-    diesel::sql_query(
-        "SELECT 1 AS present FROM connector_connections \
-         WHERE id = $1 AND org_id = $2 AND status = 'connected'",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(connection_id)
-    .bind::<diesel::sql_types::Uuid, _>(org_id)
-    .get_result::<Present>(conn)
-    .optional()
-    .map(|row| row.map(|row| row.present == 1).unwrap_or(false))
-    .map_err(|e| {
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Scope connector: {e}"),
-        )
-    })
-}
-
 /// Purge only rows whose connection is in the caller's workspace. The
 /// `EXISTS` guard keeps the deletion harmless when the id is foreign.
 pub(crate) const PURGE_ITEMS_SCOPED_SQL: &str = "DELETE FROM indexed_items \
@@ -251,16 +220,10 @@ async fn sync_connection_route(
 ) -> Result<Json<Value>, (StatusCode, String)> {
     let admin = verified_admin(&headers)?;
     let org = admin_org(&admin)?;
-    let mut conn = db_conn(&state)?;
-    if !connection_in_workspace(&mut conn, connection_id, org)? {
-        return Err((
-            StatusCode::NOT_FOUND,
-            format!("Connector connection {connection_id} not found"),
-        ));
-    }
-    drop(conn);
 
-    let outcome = sync::sync_connection(&state, connection_id).await?;
+    // #3580 — `sync_connection` binds `org_id` in its load, so a foreign id is
+    // a 404 and never reaches credential resolution or the upstream provider.
+    let outcome = sync::sync_connection(&state, connection_id, org).await?;
     Ok(Json(serde_json::to_value(outcome).map_err(|_| {
         (
             StatusCode::INTERNAL_SERVER_ERROR,

@@ -412,11 +412,6 @@ function bootTimeclock(fetchImpl) {
     placeholder.textContent = "Choose an employee…";
     select.options = [placeholder];
     select.appendChild(placeholder);
-    select.appendChild = function (child) {
-        this.children.push(child);
-        if (child && child.tagName === "OPTION") this.options.push(child);
-        return child;
-    };
     select.remove = function (index) {
         const removed = this.options.splice(index, 1)[0];
         this.children = this.children.filter((node) => node !== removed);

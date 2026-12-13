@@ -361,7 +361,9 @@
           return;
         }
         window.__mailPendingAttachments = [];
-        if (window.GBMailDrafts && typeof window.GBMailDrafts.clear === "function") {
+        if (window.GBMailDrafts && typeof window.GBMailDrafts.forget === "function") {
+          window.GBMailDrafts.forget();
+        } else if (window.GBMailDrafts && typeof window.GBMailDrafts.clear === "function") {
           window.GBMailDrafts.clear();
         }
         mailStatus(mailT("mail-sent", "Email sent"), "success");

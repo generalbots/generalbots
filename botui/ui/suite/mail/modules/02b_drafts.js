@@ -239,11 +239,65 @@
         }, 60);
     }
 
-    function saveServer(data) {
+    function draftHeaders() {
         var headers = { "Content-Type": "application/json" };
         if (typeof window.mailAuthHeaders === "function" && typeof window.mailSuiteToken === "function") {
             Object.assign(headers, window.mailAuthHeaders(window.mailSuiteToken()));
         }
+        return headers;
+    }
+
+    function deleteServer(draftId) {
+        if (!draftId) return Promise.resolve(true);
+        var request = window.mailFetch || window.fetch;
+        return request("/api/email/draft/" + encodeURIComponent(draftId), {
+            method: "DELETE",
+            headers: draftHeaders(),
+            credentials: "same-origin"
+        }).then(function (response) {
+            // A draft already gone is the desired end state.
+            return response.ok || response.status === 404;
+        }).catch(function (error) {
+            console.debug("[gb-mail] draft delete failed", error);
+            return false;
+        });
+    }
+
+    /* Reopens a draft stored on the server (#3483). The Drafts list calls
+     * openMailDraft; the same fields and draft id are restored so Save updates
+     * that row instead of creating a copy. */
+    function openServerDraft(draftId) {
+        if (!draftId) return;
+        if (typeof window.openCompose === "function") window.openCompose();
+        var request = window.mailFetch || window.fetch;
+        request("/api/email/draft/" + encodeURIComponent(draftId), {
+            headers: draftHeaders(),
+            credentials: "same-origin"
+        }).then(function (response) {
+            if (!response.ok) throw { status: response.status };
+            return response.json();
+        }).then(function (row) {
+            apply({
+                to: row.to || "",
+                cc: row.cc || "",
+                bcc: row.bcc || "",
+                subject: row.subject || "",
+                body: row.body || "",
+                inReplyTo: "",
+                draftId: row.id || draftId,
+                attachments: []
+            });
+            var ccRow = document.querySelector("#compose-form .cc-bcc");
+            if (ccRow && (row.cc || row.bcc)) ccRow.style.display = "flex";
+        }).catch(function (error) {
+            status(mailT("mail-draft-not-saved", "The draft was not saved ({error}). Your text is kept.", {
+                error: error && error.status ? error.status : ""
+            }), "error");
+        });
+    }
+
+    function saveServer(data) {
+        var headers = draftHeaders();
         var payload = {
             account_id: data.accountId,
             to: data.to,
@@ -343,8 +397,11 @@
     }
 
     function discard() {
+        var current = form();
+        var draftId = current ? current.getAttribute("data-draft-id") : "";
         discarding = true;
         clear();
+        if (current) current.removeAttribute("data-draft-id");
         if (typeof window.closeCompose === "function") window.closeCompose();
         var body = field("compose-body");
         if (body) body.innerHTML = "";
@@ -357,6 +414,18 @@
         var attachments = field("compose-attachments");
         if (attachments) attachments.replaceChildren();
         discarding = false;
+        // Discard removes the stored row too; otherwise the Drafts folder
+        // would keep a copy the reader explicitly dropped.
+        deleteServer(draftId);
+    }
+
+    /* After a successful Send the draft must disappear from the Drafts view. */
+    function forget() {
+        var current = form();
+        var draftId = current ? current.getAttribute("data-draft-id") : "";
+        if (current) current.removeAttribute("data-draft-id");
+        clear();
+        return deleteServer(draftId);
     }
 
     function minimize() {
@@ -385,9 +454,12 @@
         minimize: minimize,
         discard: discard,
         clear: clear,
+        forget: forget,
+        open: openServerDraft,
         persist: persistLocal,
         selfTest: function () { return true; }
     };
+    window.openMailDraft = openServerDraft;
 
     document.addEventListener("DOMContentLoaded", bind);
     document.addEventListener("htmx:afterSwap", bind);

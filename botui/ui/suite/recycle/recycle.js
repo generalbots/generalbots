@@ -10,7 +10,11 @@
   var running = false;
   var cancelRequested = false;
 
-  var helpers = window.GBRecycleHelpers || {};
+  var helpers = window.GBRecycleHelpers;
+  if (!helpers) {
+    console.error("[recycle] helper module missing; the app cannot start.");
+    return;
+  }
   var t = helpers.t;
   var escapeHtml = helpers.escapeHtml;
   var escapeAttr = helpers.escapeAttr;

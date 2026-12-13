@@ -132,7 +132,11 @@ fn split_mailboxes(value: &str) -> Vec<(String, String)> {
         }
         let (label, address) = match (token.find('<'), token.rfind('>')) {
             (Some(open), Some(close)) if close > open => (
-                token.get(..open).unwrap_or_default().trim().trim_matches('"'),
+                token
+                    .get(..open)
+                    .unwrap_or_default()
+                    .trim()
+                    .trim_matches('"'),
                 token.get(open + 1..close).unwrap_or_default(),
             ),
             _ => ("", token),
@@ -218,7 +222,11 @@ pub async fn handle_xrm_recipient_suggestions(
         .into_iter()
         .map(|row| RecipientSuggestion {
             id: row.id.to_string(),
-            name: display_name(row.first_name.as_deref(), row.last_name.as_deref(), &row.email),
+            name: display_name(
+                row.first_name.as_deref(),
+                row.last_name.as_deref(),
+                &row.email,
+            ),
             email: row.email,
             company: row.company,
             source: "xrm",
@@ -267,7 +275,9 @@ pub async fn handle_xrm_recipient_suggestions(
                     continue;
                 }
                 if !email.contains(&term.to_ascii_lowercase())
-                    && !label.to_ascii_lowercase().contains(&term.to_ascii_lowercase())
+                    && !label
+                        .to_ascii_lowercase()
+                        .contains(&term.to_ascii_lowercase())
                 {
                     continue;
                 }
@@ -327,7 +337,10 @@ mod tests {
 
     #[test]
     fn display_name_falls_back_to_the_address() {
-        assert_eq!(display_name(Some("Ana"), Some("Lima"), "ana@x.com"), "Ana Lima");
+        assert_eq!(
+            display_name(Some("Ana"), Some("Lima"), "ana@x.com"),
+            "Ana Lima"
+        );
         assert_eq!(display_name(None, Some("  "), "ana@x.com"), "ana@x.com");
         assert_eq!(display_name(None, None, "ana@x.com"), "ana@x.com");
     }
@@ -335,20 +348,32 @@ mod tests {
     #[test]
     fn a_resolved_branch_is_always_used() {
         let branch = Uuid::new_v4();
-        let viewer = authz::Visibility { is_admin: false, user_id: Some(Uuid::new_v4()) };
-        assert_eq!(suggestion_branch(Some(branch), viewer, Uuid::nil()), Some(branch));
+        let viewer = authz::Visibility {
+            is_admin: false,
+            user_id: Some(Uuid::new_v4()),
+        };
+        assert_eq!(
+            suggestion_branch(Some(branch), viewer, Uuid::nil()),
+            Some(branch)
+        );
     }
 
     #[test]
     fn a_known_caller_without_a_branch_sees_nothing() {
-        let viewer = authz::Visibility { is_admin: true, user_id: Some(Uuid::new_v4()) };
+        let viewer = authz::Visibility {
+            is_admin: true,
+            user_id: Some(Uuid::new_v4()),
+        };
         assert_eq!(suggestion_branch(None, viewer, Uuid::new_v4()), None);
     }
 
     #[test]
     fn an_anonymous_caller_falls_back_to_the_default_branch() {
         let default = Uuid::new_v4();
-        let viewer = authz::Visibility { is_admin: false, user_id: None };
+        let viewer = authz::Visibility {
+            is_admin: false,
+            user_id: None,
+        };
         assert_eq!(suggestion_branch(None, viewer, default), Some(default));
     }
 }

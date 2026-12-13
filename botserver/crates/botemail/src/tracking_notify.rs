@@ -202,7 +202,6 @@ fn insert_feed_row(
     conn: &mut PgConnection,
     user_id: Uuid,
     tracking_id: Uuid,
-    now: DateTime<Utc>,
 ) -> Result<bool, String> {
     let title = botlib::i18n::translate(
         &botlib::i18n::locale_from_request(None, None),
@@ -275,7 +274,7 @@ pub fn notify_possible_open(pool: &Arc<DbPool>, tracking_id: Uuid) -> NotifyOutc
             return NotifyOutcome::Suppressed;
         }
     }
-    match insert_feed_row(&mut conn, owner.user_id, tracking_id, now) {
+    match insert_feed_row(&mut conn, owner.user_id, tracking_id) {
         Ok(true) => NotifyOutcome::Delivered,
         Ok(false) => NotifyOutcome::AlreadyNotified,
         Err(error) => {

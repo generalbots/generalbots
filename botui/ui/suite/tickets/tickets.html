@@ -8,6 +8,7 @@
 <script src="/suite/js/vendor/htmx-json-enc.js"></script>
 
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
+<link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" />
 <link rel="stylesheet" href="/suite/tickets/tickets-list.css?v=2" />
 <link rel="stylesheet" href="/suite/tickets/tickets-conversation.css?v=2" />
 <link rel="stylesheet" href="/suite/tickets/tickets-responsive.css?v=2" />
@@ -329,8 +330,7 @@
 
         <!-- Ticket Detail -->
         <div class="ticket-detail" id="ticket-detail">
-            <div class="ticket-detail-empty">
-                <svg
+            <div class="ticket-detail-empty">                <svg
                     width="48"
                     height="48"
                     viewBox="0 0 24 24"
@@ -351,6 +351,7 @@
             </div>
         </div>
     </div>
+    <div id="ticketsAssistant"></div>
 </div>
 
 <!-- Modal loaded via HTMX -->
@@ -358,6 +359,8 @@
 
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="status-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
+<script src="/suite/js/entity-chat.js?v=1"></script>
+<script src="/suite/tickets/tickets-pane.js?v=1"></script>
 <script src="/suite/tickets/tickets.js"></script>
 <link rel="stylesheet" href="/suite/links/links.css?v=1" />
 <link rel="stylesheet" href="/suite/goals/goal-picker.css?v=1" />

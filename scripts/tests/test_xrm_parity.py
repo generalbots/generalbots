@@ -124,7 +124,7 @@ class CapabilityParityTest(unittest.TestCase):
             self.assertIn(
                 route,
                 literals,
-                f"{target} names {route}, which no botserver source registers",
+                f"{target} names {route}, which no botserver source mentions",
             )
 
     def test_botxrm_capability_table_carries_every_migration_route(self) -> None:

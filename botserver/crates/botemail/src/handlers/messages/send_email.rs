@@ -352,11 +352,12 @@ pub async fn send_email(
                 .content_id
                 .as_deref()
                 .map(str::trim)
-                .filter(|cid| !cid.is_empty() && attachment.disposition.as_deref() == Some("inline"));
+                .filter(|cid| {
+                    !cid.is_empty() && attachment.disposition.as_deref() == Some("inline")
+                });
             mixed = match inline_id {
-                Some(cid) => mixed.singlepart(
-                    Attachment::new_inline(cid.to_string()).body(bytes, content_type),
-                ),
+                Some(cid) => mixed
+                    .singlepart(Attachment::new_inline(cid.to_string()).body(bytes, content_type)),
                 None => mixed.singlepart(
                     Attachment::new(attachment.filename.clone()).body(bytes, content_type),
                 ),
@@ -370,16 +371,11 @@ pub async fn send_email(
     // #3298 — the composer and the spool drain build the transport the same
     // way, so a queued message is retried against the settings it was accepted
     // with.
-    let mailer = crate::smtp_transport::build(
-        &smtp_server,
-        smtp_port,
-        credentials,
-        oauth2,
-    )
-    .map_err(|error| {
-        log::warn!("Mail send: {error}");
-        super::smtp_settings::delivery_failed(&locale, &smtp_server, smtp_port, &error)
-    })?;
+    let mailer = crate::smtp_transport::build(&smtp_server, smtp_port, credentials, oauth2)
+        .map_err(|error| {
+            log::warn!("Mail send: {error}");
+            super::smtp_settings::delivery_failed(&locale, &smtp_server, smtp_port, &error)
+        })?;
 
     // #3163 — a relay that is not reachable must not lose the message and must
     // not fail the turn. A transient failure stores the exact bytes in the
