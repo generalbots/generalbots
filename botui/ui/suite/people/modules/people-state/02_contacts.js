@@ -254,7 +254,10 @@
             const person = (state.contacts || []).concat(state.directory || [])
                 .find((item) => item.id === contactId);
             const name = person
-                ? `${person.firstName || person.first_name || ""} ${person.lastName || person.last_name || ""}`.trim()
+                ? `${person.firstName || person.first_name || ""} ${person.lastName || person.last_name || ""}`
+                    .trim()
+                    .split(/\s+/)
+                    .join(" ")
                 : "";
             const draftKey = `gb-chat-draft:person:${contactId}`;
 
