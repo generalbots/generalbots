@@ -92,6 +92,7 @@ pub fn register_tables(components: &mut HashMap<String, ComponentConfig>) {
                 "echo \"ssl_ca_file = '{{CONF_PATH}}/system/certificates/ca/ca.crt'\" >> {{CONF_PATH}}/postgresql.conf".to_string(),
                 "echo \"log_directory = '{{LOGS_PATH}}'\" >> {{CONF_PATH}}/postgresql.conf".to_string(),
                 "echo \"logging_collector = on\" >> {{CONF_PATH}}/postgresql.conf".to_string(),
+                "if [ \"${GB_ROOTLESS_LOCAL:-0}\" = \"1\" ]; then echo \"unix_socket_directories = ''\" >> {{CONF_PATH}}/postgresql.conf; fi".to_string(),
                 "echo \"hostssl all all all scram-sha-256\" > {{CONF_PATH}}/pg_hba.conf".to_string(),
                 "touch {{CONF_PATH}}/pg_ident.conf".to_string(),
                 "{{BIN_PATH}}/pgwrap.sh \"cd {{BIN_PATH}} && ./bin/pg_ctl -D {{DATA_PATH}}/pgdata -l {{LOGS_PATH}}/postgres.log start -w -t 30\"".to_string(),
@@ -275,11 +276,12 @@ pub fn register_email(components: &mut HashMap<String, ComponentConfig>) {
     );
 }
 pub fn register_proxy(components: &mut HashMap<String, ComponentConfig>) {
+    let (http_port, https_port) = crate::proxy_config::proxy_listener_ports();
     components.insert(
         "proxy".to_string(),
         ComponentConfig {
             name: "proxy".to_string(),
-            ports: vec![80, 443],
+            ports: vec![http_port, https_port],
             // #3113 — the tenant host names (and the upstream resolution of
             // them) come from the generated Corefile/zone, so DNS is installed
             // first; the dependency is declared here, not in the plan order, so
@@ -291,9 +293,11 @@ pub fn register_proxy(components: &mut HashMap<String, ComponentConfig>) {
             download_url: get_component_url("proxy"),
             binary_name: Some("caddy".to_string()),
             pre_install_cmds_linux: Vec::new(),
-            post_install_cmds_linux: vec![
-                "setcap 'cap_net_bind_service=+ep' {{BIN_PATH}}/caddy".to_string(),
-            ],
+            post_install_cmds_linux: if http_port < 1024 || https_port < 1024 {
+                vec!["setcap 'cap_net_bind_service=+ep' {{BIN_PATH}}/caddy".to_string()]
+            } else {
+                Vec::new()
+            },
             pre_install_cmds_macos: Vec::new(),
             post_install_cmds_macos: Vec::new(),
             pre_install_cmds_windows: Vec::new(),
@@ -304,10 +308,9 @@ pub fn register_proxy(components: &mut HashMap<String, ComponentConfig>) {
             )]),
             data_download_list: Vec::new(),
             exec_cmd: "{{BIN_PATH}}/caddy run --config {{CONF_PATH}}/Caddyfile".to_string(),
-            check_cmd: "curl -f --connect-timeout 2 -m 5 http://localhost >/dev/null 2>&1"
-                .to_string(),
+            check_cmd: format!("curl -f --connect-timeout 2 -m 5 http://localhost:{http_port} >/dev/null 2>&1"),
             exec_cmd_windows: Some("start /B {{BIN_PATH}}\\caddy.exe run --config {{CONF_PATH}}\\Caddyfile".to_string()),
-            check_cmd_windows: Some("curl -f --connect-timeout 2 -m 5 http://localhost >NUL 2>&1".to_string()),
+            check_cmd_windows: Some(format!("curl -f --connect-timeout 2 -m 5 http://localhost:{http_port} >NUL 2>&1")),
             container: None,
         },
     );
