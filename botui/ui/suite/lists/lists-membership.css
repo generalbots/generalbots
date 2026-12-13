@@ -89,6 +89,11 @@
   cursor: pointer;
 }
 
+.lm-btn svg {
+  vertical-align: -2px;
+  margin-right: var(--id-space-1);
+}
+
 .lm-btn:hover:not([disabled]) {
   border-color: var(--id-accent);
 }

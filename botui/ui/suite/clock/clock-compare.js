@@ -21,6 +21,8 @@
         zones: [],
         manual: [],
         chat: null,
+        live: true,
+        lastMinute: "",
     };
 
     function t(key, fallback, params) {
@@ -105,6 +107,9 @@
             cursor.value = String(minutes);
         }
         if (exact) exact.value = Shared.formatLocalInput(state.instant);
+        state.lastMinute = state.instant.getFullYear() + '-' + state.instant.getMonth() + '-' +
+            state.instant.getDate() + ' ' + state.instant.getHours() + ':' +
+            state.instant.getMinutes();
         var range = el('gb-clock-strip-range');
         if (range) {
             range.textContent = Shared.formatLocalInput(state.instant).replace('T', ' ') +
@@ -131,15 +136,16 @@
         if (status) status.textContent = '';
     }
 
-    function setInstant(next) {
+    function setInstant(next, live) {
         if (!(next instanceof Date) || isNaN(next.getTime())) return;
         state.instant = next;
+        state.live = live === true;
         render();
         updateChat();
     }
 
     function now() {
-        setInstant(new Date());
+        setInstant(new Date(), true);
         var status = el('gb-clock-compare-status');
         if (status) status.textContent = '';
     }
@@ -280,10 +286,16 @@
         if (open) open.addEventListener('click', openCalendar);
         bindChat();
         render();
-        box.addEventListener('gb-clock-tick', function () {
-            if (document.hidden) return;
-            renderZones();
-            syncInputs();
+        box.addEventListener('gb-clock-tick', function (event) {
+            if (!state.live || document.hidden) return;
+            var current = event && event.detail && event.detail.now instanceof Date
+                ? event.detail.now : new Date();
+            var minute = current.getFullYear() + '-' + current.getMonth() + '-' +
+                current.getDate() + ' ' + current.getHours() + ':' + current.getMinutes();
+            if (minute === state.lastMinute) return;
+            state.instant = current;
+            render();
+            updateChat();
         });
     }
 

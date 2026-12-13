@@ -79,6 +79,24 @@ fn not_found() -> ApiError {
     (StatusCode::NOT_FOUND, "List not found".to_string())
 }
 
+/// A direct add may create a contact, so reject an address that could never
+/// receive mail before writing the row. The CSV path runs the same rule in the
+/// browser (#3479), but direct adds must not bypass it.
+fn deliverable_email(value: &str) -> Option<String> {
+    let email = value.trim().to_lowercase();
+    let (local, domain) = email.split_once('@')?;
+    if local.is_empty()
+        || domain.is_empty()
+        || domain.contains('@')
+        || email.contains([',', ';', '<', '>'])
+        || email.contains(char::is_whitespace)
+        || email.contains(char::is_control)
+    {
+        return None;
+    }
+    Some(email)
+}
+
 /// Recomputes the stored counters after a membership change so the list card
 /// and the import summary agree with the real row count.
 fn refresh_counts(conn: &mut PgConnection, list_id: Uuid, branch_id: Uuid) -> Result<i64, ApiError> {

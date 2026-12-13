@@ -296,6 +296,11 @@ pub(crate) const ROUTES: &[ApiEndpoint] = &[
     },
     ApiEndpoint {
         method: "GET",
+        path: "/api/o365/services",
+        summary: "registered in crates/botm365/src/routes.rs",
+    },
+    ApiEndpoint {
+        method: "GET",
         path: "/api/o365/settings",
         summary: "registered in crates/botm365/src/routes.rs",
     },

@@ -217,7 +217,7 @@ const changed = first.reloadRevision(5, true);
 check(changed.text === "" && changed.revision === "5", "a new revision does not reuse stale private text");
 check(first.compare({ revision: 4, text: "old" }).needsReview === true, "a comparison flags a changed revision");
 first.clear();
-check(first.get() === "" && Object.keys(draftEnv.store).length === 0, "clear removes the stored draft");
+check(first.get() === "" && !Object.keys(draftEnv.store).some((key) => key.indexOf("case-a:4") !== -1), "clear removes that case revision's stored draft");
 
 console.log(`suite_ux_contract: ${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

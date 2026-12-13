@@ -737,6 +737,11 @@
         setViewContext: defaultContext,
         assistContext: function () { return state.contextLabel || t("browser-navigation", "Browser navigation"); },
         openAssist: function () {},
+        __hasAssist: false,
+        setAssistHandle: function (handle) {
+            state.assistHandle = handle || null;
+            api.__hasAssist = !!handle;
+        },
         clearNotice: function () { var page = activePage(); if (page) clearNotice(pageEl(state.activePage)); },
         recheckAssist: function () {
             if (!root.isConnected) return { allowed: false, message: t("browser-context-unavailable", "That control or error is no longer on screen. Choose it again.") };
@@ -813,16 +818,19 @@
         });
     }
 
-    document.addEventListener("gb:deep-link", function (event) {
+    document.addEventListener("gb:deep-link", onDeepLink);
+
+    function onDeepLink(event) {
         var detail = event.detail || {};
         if (detail.appId !== "browser" || !detail.params || !detail.params.url) return;
         if (registry.active !== api) return;
         navigateTo(String(detail.params.url));
-    });
+    }
 
     api.dispose = function () {
         root.removeEventListener("pointerdown", onRootActivate, true);
         root.removeEventListener("focusin", onRootActivate, true);
+        document.removeEventListener("gb:deep-link", onDeepLink);
         state.pages.forEach(disposePage);
         state.disposers.forEach(function (callback) {
             try { callback(); } catch (error) { window.gbLogError && window.gbLogError(error, "browser.dispose"); }

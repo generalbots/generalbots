@@ -334,7 +334,7 @@ pub async fn create_order(headers: HeaderMap, Json(req): Json<NewOrder>) -> Resu
                 return Ok(Json(existing));
             }
         }
-        return Err(error);
+        return Err(db::map_diesel_err(error));
     }
     Ok(Json(Order {
         id, items: req.items, total: total.to_string(), status: "created".to_string(),

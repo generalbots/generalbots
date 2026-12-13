@@ -213,6 +213,7 @@ pub(crate) const ALL_ROUTES: &[ApiEndpoint] = &[
     ApiEndpoint { method: "GET", path: "/api/m365/items/:drive_id", summary: "registered in crates/botsources/src/routes_m365.rs" },
     ApiEndpoint { method: "GET", path: "/api/m365/mail", summary: "registered in crates/botsources/src/routes_m365.rs" },
     ApiEndpoint { method: "GET", path: "/api/m365/onedrive", summary: "registered in crates/botm365/src/routes.rs" },
+    ApiEndpoint { method: "GET", path: "/api/m365/services", summary: "registered in crates/botm365/src/routes.rs" },
     ApiEndpoint { method: "GET", path: "/api/m365/settings", summary: "registered in crates/botm365/src/routes.rs" },
     ApiEndpoint { method: "GET", path: "/api/m365/sharepoint", summary: "registered in crates/botm365/src/routes.rs" },
     ApiEndpoint { method: "GET", path: "/api/m365/sites", summary: "registered in crates/botsources/src/routes_m365.rs" },

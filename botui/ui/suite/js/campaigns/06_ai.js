@@ -24,14 +24,19 @@ window.CampStudio.ai = {
   async generate() {
     var goal = document.getElementById("studio-ai-goal").value.trim();
     var audience = document.getElementById("studio-ai-audience").value.trim();
+    var status = document.getElementById("studio-ai-status");
     if (!goal || !audience) {
-      GBModal.alert(campaignsT("campaigns-ai-need-input", "Describe your goal and audience first."));
+      if (status) {
+        status.style.display = "block";
+        status.textContent = campaignsT("campaigns-ai-need-input", "Describe your goal and audience first.");
+      }
+      var missing = document.getElementById(!goal ? "studio-ai-goal" : "studio-ai-audience");
+      if (missing) missing.focus();
       return;
     }
     var tone = document.getElementById("studio-ai-tone").value;
     var length = document.getElementById("studio-ai-length").value;
     var channel = document.getElementById("campaign-channel").value;
-    var status = document.getElementById("studio-ai-status");
     if (status) status.style.display = "block";
 
     try {

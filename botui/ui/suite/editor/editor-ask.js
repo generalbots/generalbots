@@ -12,8 +12,7 @@
         return text;
     }
     function activePane() {
-        return document.querySelector(".editor-file-textarea:not([hidden])") ||
-            document.querySelector(".editor-file-pane:not([hidden]) .editor-file-textarea");
+        return document.querySelector(".editor-file-pane:not([hidden]) .editor-file-textarea");
     }
     function range() {
         var pane = activePane();
