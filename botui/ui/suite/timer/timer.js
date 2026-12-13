@@ -149,6 +149,7 @@
   }
   function setMode(min) {
     var mins = parseInt(min, 10) || 25;
+    if (mins === currentModeMin) return true;
     // Tapping another mode keeps a running session until an explicit switch.
     if ((running || (remaining > 0 && remaining < totalSeconds)) && mins !== currentModeMin) {
       pendingModeMin = mins;

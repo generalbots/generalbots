@@ -158,9 +158,11 @@
     const target = removed && removed.destination;
     if (target && target.app) {
       const appTitle = t(target.titleKey || "app-chat-name", "Chat");
-      const label = window["gbT"]
-        ? window["gbT"]("palette-open-app", "Open {app}", { app: appTitle })
-        : "Open " + appTitle;
+      const label = target.actionKey
+        ? t(target.actionKey, "Plan in Chat")
+        : window["gbT"]
+          ? window["gbT"]("palette-open-app", "Open {app}", { app: appTitle })
+          : "Open " + appTitle;
       parts.push('<button type="button" class="gb-btn gb-btn-primary" data-gb-removed-open="1">' +
         label + "</button>");
     }

@@ -404,7 +404,7 @@
 [data-gb-app="video"] .camera-state-badge.recorded{background:var(--id-accent-soft);color:var(--id-accent-text)}
 [data-gb-app="video"] .camera-state-badge.offline{background:var(--id-danger-soft);color:var(--id-danger-text)}
 [data-gb-app="video"] .camera-state-badge.stale{background:var(--id-warn-soft);color:var(--id-warn-text)}
-[data-gb-app="video"] .camera-confirmed{display:block;color:var(--id-muted);font-size:var(--id-text-2xs)}
+[data-gb-app="video"] .camera-confirmed{display:block;color:var(--id-muted);font-size:var(--text-2xs)}
 [data-gb-app="video"] .video-timeline{display:grid;gap:var(--id-space-2)}
 [data-gb-app="video"] .video-timeline-actions{display:flex;align-items:center;gap:var(--id-space-2);flex-wrap:wrap}
 [data-gb-app="video"] .video-timeline-camera{font-size:var(--id-text-xs);color:var(--id-muted)}

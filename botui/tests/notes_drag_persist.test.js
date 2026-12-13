@@ -40,7 +40,9 @@ function makeCard(index, ts, html, key) {
     getAttribute: function (name) { return this.attributes[name]; },
     querySelector: function () { return null; },
     getBoundingClientRect: function () {
-      return { left: 100, top: 200, width: 220, height: 120 };
+      const left = parseFloat(this.style.left) || 100;
+      const top = parseFloat(this.style.top) || 200;
+      return { left: left, top: top, width: 220, height: 120 };
     },
     setPointerCapture: function () {},
     addEventListener: function (name, fn) { (listeners[name] = listeners[name] || []).push(fn); },

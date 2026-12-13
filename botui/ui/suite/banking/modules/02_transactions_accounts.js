@@ -114,7 +114,7 @@ Object.assign(app, {
                 <td>${this.esc(a.agency)}</td>
                 <td>${this.esc(a.account_number)}</td>
                 <td>${this.esc(a.account_type)}</td>
-                <td>${this.fmtBRL(parseFloat(a.balance)||0)}</td>
+                <td>${this.fmtBRL(a.balance)}</td>
                 <td>${this.esc(a.last_sync ? this.fmtDate(a.last_sync) : '-')}</td>
                 <td><span class="badge ${a.status==='active'?'matched':'unmatched'}">${this.esc(a.status||'active')}</span></td>
                 <td><button class="btn-secondary" style="padding:4px 10px;font-size: var(--id-text-xs)" onclick="BankingApp.syncAccount('${a.id}')">Sync</button></td>

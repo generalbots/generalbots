@@ -25,13 +25,13 @@ Object.assign(app, {
             <div class="platform-card">
                 <div class="platform-card-header">
                     <span class="platform-card-name">${this.esc(p.name)}</span>
-                    <span class="badge ${p.status || 'connected'}">${this.esc(p.status || 'Connected')}</span>
+                    <span class="badge ${p.status || 'unknown'}">${this.esc(p.status || '—')}</span>
                 </div>
                 <div class="platform-card-body">
-                    <div class="platform-row"><span class="label">Last Sync</span><span class="val">${this.esc(p.last_sync || '-')}</span></div>
-                    <div class="platform-row"><span class="label">Order Count</span><span class="val">${p.order_count || 0}</span></div>
-                    <div class="platform-row"><span class="label">Revenue</span><span class="val">${this.fmtBRL(parseFloat(p.revenue)||0)}</span></div>
-                    <div class="platform-row"><span class="label">Pending Orders</span><span class="val">${p.pending_orders || 0}</span></div>
+                    <div class="platform-row"><span class="label">Last Sync</span><span class="val">${this.esc(p.last_sync || '—')}</span></div>
+                    <div class="platform-row"><span class="label">Order Count</span><span class="val">${p.order_count === null || p.order_count === undefined ? '—' : this.esc(p.order_count)}</span></div>
+                    <div class="platform-row"><span class="label">Revenue</span><span class="val">${this.fmtBRL(p.revenue)}</span></div>
+                    <div class="platform-row"><span class="label">Pending Orders</span><span class="val">${p.pending_orders === null || p.pending_orders === undefined ? '—' : this.esc(p.pending_orders)}</span></div>
                 </div>
                 <div class="platform-actions">
                     <button onclick="BankingApp.syncPlatform('${p.id}')">Sync Now</button>

@@ -92,14 +92,18 @@
   function renderToolbar() {
     var pause = document.getElementById("events-pause-btn");
     if (pause) {
-      setButton(pause, state.paused ? "play" : "pause",
-        state.paused ? tr("events-resume", "Resume") : tr("events-pause", "Pause"));
+      if (NS.streamView) {
+        NS.streamView.setButton(pause, state.paused ? "play" : "pause",
+          state.paused ? tr("events-resume", "Resume") : tr("events-pause", "Pause"));
+      }
       pause.setAttribute("aria-pressed", state.paused ? "true" : "false");
     }
     var retry = document.getElementById("events-stream-retry");
     if (retry) {
       retry.hidden = state.status !== "unavailable";
-      setButton(retry, "refresh", tr("events-stream-retry", "Retry"));
+      if (NS.streamView) {
+        NS.streamView.setButton(retry, "refresh", tr("events-stream-retry", "Retry"));
+      }
       retry.setAttribute("aria-label", tr("events-stream-retry-aria", "Retry the event stream"));
       retry.title = tr("events-stream-retry-aria", "Retry the event stream");
     }
@@ -217,7 +221,9 @@
     if (letter) {
       var button = node("button", "events-btn primary");
       button.type = "button";
-      setButton(button, "refresh", tr("events-replay-now", "Replay this delivery"));
+      if (NS.streamView) {
+        NS.streamView.setButton(button, "refresh", tr("events-replay-now", "Replay this delivery"));
+      }
       button.addEventListener("click", function () { replay(letter, button); });
       scope.appendChild(button);
     }

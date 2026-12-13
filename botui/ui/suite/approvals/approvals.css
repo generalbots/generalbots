@@ -305,6 +305,7 @@
   .gb-appr-actions { flex-wrap: wrap; }
   .gb-appr-fields { grid-template-columns: 1fr; }
   .gb-appr-review-buttons .gb-appr-btn { min-height: 44px; }
+  .gb-appr-actions-row .gb-appr-btn { min-height: 44px; }
   .gb-appr-review-permitted { flex-direction: column; align-items: flex-start; }
 }
 

@@ -384,6 +384,19 @@
             C.cancelSelectionMove();
             return;
         }
+        var target = e.target || {};
+        var tag = String(target.tagName || "").toUpperCase();
+        var typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
+        if (!typing && C.nudgeSelection && C.selectedElements && C.selectedElements.size &&
+            ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].indexOf(e.key) !== -1) {
+            e.preventDefault();
+            var step = e.shiftKey ? 10 : 1;
+            if (e.key === "ArrowLeft") C.nudgeSelection(-step, 0);
+            else if (e.key === "ArrowRight") C.nudgeSelection(step, 0);
+            else if (e.key === "ArrowUp") C.nudgeSelection(0, -step);
+            else C.nudgeSelection(0, step);
+            return;
+        }
         if (e.key === "Delete" && C.selectedElements && C.selectedElements.size) {
             C.deleteSelected();
         }
