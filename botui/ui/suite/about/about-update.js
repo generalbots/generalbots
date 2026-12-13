@@ -221,10 +221,6 @@
     });
   }
 
-  function parseLicensesMoved() { /* license parsing lives in about-licenses-search.js */ }
-
-  function ensureLicenseDataMoved() { /* license data lives in about-licenses-search.js */ }
-
   function showDiagnostics() {
     var box = $("about-diagnostics");
     var pre = $("about-diagnostics-text");
@@ -300,16 +296,6 @@
         if (trigger) trigger.focus();
       });
     }
-    var licenseClose = $("gb-licenses-close");
-    if (licenseClose && licenseClose.dataset.bound !== "1") {
-      licenseClose.dataset.bound = "1";
-      licenseClose.addEventListener("click", closeLicenses);
-    }
-    var search = $("gb-licenses-search");
-    if (search && search.dataset.bound !== "1") {
-      search.dataset.bound = "1";
-      search.addEventListener("input", function () { renderLicenseEntries(search.value); });
-    }
   }
 
   document.addEventListener("gb-about-loaded", function (event) {
@@ -322,29 +308,11 @@
     renderComponents(detail.config || null);
   });
   window.addEventListener("localeChanged", function () {
-    renderLicenseEntries($("gb-licenses-search") ? $("gb-licenses-search").value : "");
+    if (window.GBAboutLicenses) window.GBAboutLicenses.refresh();
   });
-
-  // Any caller can open the licence panel (the existing Resources button does);
-  // this wrapper keeps the component focus to restore it on close.
-  function wrapLicenseOpener() {
-    var original = window.gbOpenLicenses;
-    window.gbOpenLicenses = function () {
-      state.licenseTrigger = document.activeElement;
-      if (typeof original === "function") {
-        Promise.resolve(original()).then(function () {
-          ensureLicenseData().then(function () { renderLicenseEntries(""); });
-        });
-        return Promise.resolve(true);
-      }
-      openLicenses("");
-      return Promise.resolve(true);
-    };
-  }
 
   function init() {
     bind();
-    wrapLicenseOpener();
     if (window.GBAboutState && window.GBAboutState.loaded) {
       fillSummary(window.GBAboutState.config, window.GBAboutState.version);
       renderComponents(window.GBAboutState.config);

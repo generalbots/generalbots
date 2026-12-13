@@ -226,6 +226,27 @@
       });
   }
 
+  function savePrefs(button) {
+    var mute = document.getElementById("mail-tracking-mute");
+    var start = document.getElementById("mail-tracking-quiet-start");
+    var end = document.getElementById("mail-tracking-quiet-end");
+    var status = document.getElementById("mail-tracking-prefs-status");
+    var payload = {};
+    if (mute && mute.checked) {
+      payload.muted_until = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    }
+    if (start && start.value !== "") payload.quiet_start = parseInt(start.value, 10);
+    if (end && end.value !== "") payload.quiet_end = parseInt(end.value, 10);
+    payload.quiet_offset_minutes = -new Date().getTimezoneOffset();
+    postJson("/api/email/tracking/notifications", payload)
+      .then(function () {
+        if (status) status.textContent = ctxT("mail-tracking-prefs-saved", "Notification settings saved.");
+      })
+      .catch(function () {
+        if (status) status.textContent = ctxT("mail-tracking-prefs-failed", "Notification settings were not saved.");
+      });
+  }
+
   document.addEventListener("click", function (event) {
     var target = event.target;
     if (!target || !target.closest) return;
@@ -280,6 +301,12 @@
     if (remove) {
       event.preventDefault();
       deleteTracking(remove);
+      return;
+    }
+    var prefs = target.closest("[data-tracking-prefs]");
+    if (prefs) {
+      event.preventDefault();
+      savePrefs(prefs);
     }
   });
 

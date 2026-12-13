@@ -268,6 +268,9 @@
      * that row instead of creating a copy. */
     function openServerDraft(draftId) {
         if (!draftId) return;
+        // The stored draft is the source of truth; a stale local snapshot must
+        // not overwrite it 60 ms later.
+        clear();
         if (typeof window.openCompose === "function") window.openCompose();
         var request = window.mailFetch || window.fetch;
         request("/api/email/draft/" + encodeURIComponent(draftId), {

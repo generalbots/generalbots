@@ -26,14 +26,24 @@ publication.
 |---|---|
 | **New approval** | Document id, title, class, owner, content, parallel reviewers, sequential approver, signer and step SLA |
 | **Pending approvals** | Every approval visible to the caller with its state and current step |
-| **Selected approval** | Detail, the signed decision trail and the actions valid for that state |
+| **Selected approval** | Detail, the exact document revision beside the route, the signed decision trail and the actions valid for that state |
 | **Delegate** | Reassigns the current step with a required reason |
 | **SLA sweep** | Emits the reminder/escalation events for overdue steps |
+
+The queue is grouped by due date (overdue, today, this week, later, no due
+date), and the detail shows the active reviewer step with its approvers. The
+**document revision** panel reads the current document (`/api/docs/{id}`),
+hashes it with SHA-256 and compares that hash with the approved
+`version_hash`. When the document changed after the route was created, the
+panel says *Revision changed*, lists the lines that differ from the reviewer's
+previous comparison and blocks approve, sign and publish; reject and request
+changes remain available, and **Refresh comparison** re-reads the document.
 
 Decisions are typed: approve, reject, request changes, sign and publish. A
 rejection or a change request requires a reason. Approving or signing a version
 whose content hash no longer matches is refused, which is why editing content
-invalidates the approval instead of silently keeping a stale signature.
+invalidates the approval instead of silently keeping a stale signature. A
+failed decision keeps the typed actor, reason, comment and hash in the form.
 
 ## Routes
 

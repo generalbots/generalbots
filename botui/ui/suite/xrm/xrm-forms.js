@@ -173,12 +173,18 @@
     };
 
     window.xrmSubmitRun = function(task) {
-        return window.xrmExecuteRun(task, { submit: true });
+        return window.xrmExecuteRun(task, {
+            submit: true,
+            capability: capabilityFor(sessionIdOf(task))
+        });
     };
 
-    function autofill(task, sessionId) {
-        return window.xrmExecuteRun(task, { sessionId: sessionId, submit: false })
-            .catch(function() { return null; });
+    function autofill(task, sessionId, capability) {
+        return window.xrmExecuteRun(task, {
+            sessionId: sessionId,
+            submit: false,
+            capability: capability
+        }).catch(function() { return null; });
     }
 
     window.xrmOpenInBrowser = function(task) {
@@ -186,20 +192,21 @@
         if (!url) {
             return Promise.reject(new Error(t("xrm-task-no-url", "This task has no URL")));
         }
-        var openTab = function(sessionId) {
+        var openTab = function(sessionId, capability) {
             var target = "/suite/browser/browser.html?session_id=" +
                 encodeURIComponent(sessionId) + "&url=" + encodeURIComponent(url);
             var opened = window.open(target, "_blank", "noopener");
             if (opened && typeof opened.focus === "function") opened.focus();
             if (typeof window.loadXrmTasks === "function") window.loadXrmTasks();
-            return sessionId;
+            return { sessionId: sessionId, capability: capability };
         };
         if (task.browser_session_id) {
+            var existingCapability = capabilityFor(task.browser_session_id);
             return api("/api/xrm/tasks/" + encodeURIComponent(task.id) + "/claim", {
                 method: "POST",
                 body: JSON.stringify({ browser_session_id: task.browser_session_id })
-            }).then(function() { return openTab(task.browser_session_id); })
-              .then(function(sessionId) { return autofill(task, sessionId); });
+            }).then(function() { return openTab(task.browser_session_id, existingCapability); })
+              .then(function(active) { return autofill(task, active.sessionId, active.capability); });
         }
         return api("/api/browser/session", {
             method: "POST",
@@ -209,11 +216,12 @@
             return response.json();
         }).then(function(session) {
             var sessionId = session && session.id ? session.id : "";
+            var capability = rememberCapability(sessionId, session && session.capability);
             return api("/api/xrm/tasks/" + encodeURIComponent(task.id) + "/claim", {
                 method: "POST",
                 body: JSON.stringify({ browser_session_id: sessionId })
-            }).then(function() { return openTab(sessionId); })
-              .then(function(active) { return autofill(task, active); });
+            }).then(function() { return openTab(sessionId, capability); })
+              .then(function(active) { return autofill(task, active.sessionId, active.capability); });
         });
     };
 

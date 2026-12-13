@@ -80,14 +80,23 @@ function switchTab(tab,btn){
 }
 
 function updateStats(){
+    function valueFor(tab,count){
+        var info=state.status[tab];
+        if(!info||info.status==='uninitialized'||info.status==='loading'||info.status==='error'||info.status==='denied')return '—';
+        return String(count);
+    }
     var values={
-        'stat-sites': state.sharepointSites.length,
-        'stat-events': state.calendarEvents.length,
-        'stat-files': state.onedriveFiles.length,
-        'stat-teams': state.teams.length
+        'stat-sites': valueFor('sharepoint',state.sharepointSites.length),
+        'stat-events': valueFor('calendar',state.calendarEvents.length),
+        'stat-files': valueFor('onedrive',state.onedriveFiles.length),
+        'stat-teams': valueFor('teams',state.teams.length)
     };
-    if (window.GBAppKit && window.GBAppKit.setStatValues) return window.GBAppKit.setStatValues(values);
-    Object.keys(values).forEach(function(id){ var el=document.getElementById(id); if(el) el.textContent=String(values[id]); });
+    if(window.GBAppKit&&window.GBAppKit.setStatValues)window.GBAppKit.setStatValues(values);
+    else Object.keys(values).forEach(function(id){var el=document.getElementById(id);if(el)el.textContent=values[id]});
+    var filesLabel=document.getElementById('stat-files-label');
+    if(filesLabel)filesLabel.textContent=state.currentFolder==='root'
+        ?t('o365-stat-drive-files','Drive Files')
+        :t('o365-stat-files-folder','Files in this folder');
 }
 
 function renderSharePoint(){
@@ -180,25 +189,37 @@ function renderBreadcrumb(){
 }
 
 async function loadSharePoint(){
+    setTabStatus('sharepoint','loading');
+    updateStats();
     var data=await apiCall('/api/o365/sharepoint');
-    if(data){state.sharepointSites=Array.isArray(data)?data:[];updateStats();renderSharePoint()}
+    if(data){state.sharepointSites=Array.isArray(data)?data:[];setTabStatus('sharepoint',state.sharepointSites.length?'connected':'empty');updateStats();renderSharePoint()}
+    else{setTabStatus('sharepoint','error');updateStats()}
 }
 
 async function loadTeams(){
+    setTabStatus('teams','loading');
+    updateStats();
     var data=await apiCall('/api/o365/teams');
-    if(data){state.teams=Array.isArray(data)?data:[];updateStats()}
+    if(data){state.teams=Array.isArray(data)?data:[];setTabStatus('teams',state.teams.length?'connected':'empty');updateStats()}
+    else{setTabStatus('teams','error');updateStats()}
 }
 
 async function loadCalendar(){
+    setTabStatus('calendar','loading');
+    updateStats();
     var data=await apiCall('/api/o365/calendar');
-    if(data){state.calendarEvents=Array.isArray(data)?data:[];updateStats();renderCalendar()}
+    if(data){state.calendarEvents=Array.isArray(data)?data:[];setTabStatus('calendar',state.calendarEvents.length?'connected':'empty');updateStats();renderCalendar()}
+    else{setTabStatus('calendar','error');updateStats()}
 }
 
 async function loadOneDrive(folderId){
     var url='/api/o365/onedrive';
-    if(folderId&&folderId!=='root')url+='?folder='+folderId;
+    if(folderId&&folderId!=='root')url+='?folder='+encodeURIComponent(folderId);
+    setTabStatus('onedrive','loading');
+    updateStats();
     var data=await apiCall(url);
-    if(data){state.onedriveFiles=Array.isArray(data)?data:[];state.currentFolder=folderId||'root';updateStats();renderOneDrive()}
+    if(data){state.onedriveFiles=Array.isArray(data)?data:[];state.currentFolder=folderId||'root';setTabStatus('onedrive',state.onedriveFiles.length?'connected':'empty');updateStats();renderOneDrive()}
+    else{setTabStatus('onedrive','error');updateStats()}
 }
 
 async function loadSettings(){

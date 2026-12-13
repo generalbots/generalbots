@@ -28,6 +28,7 @@ function response(status, body) {
 
 function makeSandbox(handler, confirmAnswer) {
   var calls = [];
+  var session = {};
   var sandbox = {
     console: console,
     Promise: Promise,
@@ -36,9 +37,20 @@ function makeSandbox(handler, confirmAnswer) {
     Object: Object,
     encodeURIComponent: encodeURIComponent,
     fetch: function (url, options) {
-      var call = { url: url, method: (options && options.method) || "GET", body: options && options.body ? JSON.parse(options.body) : null };
+      var call = {
+        url: url,
+        method: (options && options.method) || "GET",
+        headers: (options && options.headers) || {},
+        body: options && options.body ? JSON.parse(options.body) : null
+      };
       calls.push(call);
       return Promise.resolve(handler(call));
+    },
+    sessionStorage: {
+      getItem: function (key) {
+        return Object.prototype.hasOwnProperty.call(session, key) ? session[key] : null;
+      },
+      setItem: function (key, value) { session[key] = String(value); }
     },
     confirm: function () {
       calls.push({ url: "confirm-dialog", method: "UI", body: null });

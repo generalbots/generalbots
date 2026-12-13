@@ -277,7 +277,7 @@ tracking-enabled,true
 
 ---
 
-## Sending & Execution
+## Scheduling and execution
 
 Campaign execution is a real backend flow (not a stub). When you trigger a send the server:
 

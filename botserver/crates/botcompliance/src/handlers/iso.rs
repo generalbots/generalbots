@@ -74,7 +74,9 @@ pub struct CompleteReviewRequest {
 pub async fn handle_list_audits(
     State(pool): State<Arc<DbPool>>,
     headers: HeaderMap,
+    Extension(user): Extension<AuthenticatedUser>,
 ) -> Result<Json<Vec<InternalAudit>>, ComplianceError> {
+    require_admin(&user)?;
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool
             .get()
@@ -180,7 +182,9 @@ pub async fn handle_complete_audit(
 pub async fn handle_list_reviews(
     State(pool): State<Arc<DbPool>>,
     headers: HeaderMap,
+    Extension(user): Extension<AuthenticatedUser>,
 ) -> Result<Json<Vec<ManagementReview>>, ComplianceError> {
+    require_admin(&user)?;
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool
             .get()

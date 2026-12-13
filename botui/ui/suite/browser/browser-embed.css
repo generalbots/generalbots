@@ -54,6 +54,48 @@
   display: inline-flex;
 }
 
+.browser-chat-dock {
+  position: absolute;
+  right: 12px;
+  bottom: 34px;
+  z-index: 20;
+  width: min(380px, calc(100vw - 24px));
+}
+
+.browser-chat-inline {
+  padding: 8px;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-card);
+  background: var(--id-surface-solid);
+  box-shadow: var(--id-shadow-card);
+}
+
+.browser-chat-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.browser-chat-actions button {
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-pill);
+  background: var(--id-paper);
+  color: var(--id-ink);
+  font: inherit;
+  font-size: var(--id-text-xs, 12px);
+  cursor: pointer;
+}
+
+.browser-chat-actions button:hover,
+.browser-chat-actions button:focus-visible {
+  border-color: var(--id-accent);
+  box-shadow: var(--id-focus);
+  outline: none;
+}
+
 @media (max-width: 520px) {
   .browser-nav-btn,
   .browser-go-btn,

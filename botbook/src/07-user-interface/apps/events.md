@@ -32,8 +32,17 @@ header.
 | Panel | Behaviour |
 |---|---|
 | **Dead-letter replay** | Lists failed deliveries with their idempotency key, attempts and status; replay delivers at most once |
+| **Event stream inspector** | All authenticated event types, grouped by correlation reference, with pause, unread count, type filter and a timeline inspector |
 | **Native automation** | Emits `sheets.exported` and shows the reactions an in-platform subscription produced |
 | **Event catalog** | Every registered name with one example payload |
+
+The inspector keeps *occurrence time* (`payload.occurred_at`) separate from
+*delivery status* (queued for subscribers, or dead-lettered when the delivery
+ledger has a matching event id). Pausing stops the timeline from moving while
+events keep arriving and shows how many are unread; resuming re-renders and
+keeps the selected event in view. Selecting an event never replays it — the
+inspector shows the replay scope and requires an explicit **Replay this
+delivery** action.
 
 The native path uses the process-local dispatcher, so an automation does not
 need an HTTP callback or a polling loop. Replaying a dead letter is keyed by

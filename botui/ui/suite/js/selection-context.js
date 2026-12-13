@@ -325,10 +325,11 @@
     var opened = openChat();
     renderPill(null);
     emit(sel);
-    if (typeof window.GBToasts === "object" && window.GBToasts && typeof window.GBToasts.info === "function") {
-      window.GBToasts.info(opened
+    if (window.GBToasts && typeof window.GBToasts.show === "function") {
+      var message = opened
         ? t("selection-opened-chat", "Selection added to Chat. Nothing was sent to the bot.")
-        : t("selection-unavailable", "Open Chat to use this selection."));
+        : t("selection-unavailable", "Open Chat to use this selection.");
+      window.GBToasts.show(t("chat-title", "Chat"), message, opened ? "success" : "info");
     }
     return sel;
   }
