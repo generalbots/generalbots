@@ -118,7 +118,8 @@
     });
     state.mapping.version = M.pick(map, ["version", "map_version"], M.pick(job, ["map_version"], null));
     state.mapping.savedVersion = state.mapping.version;
-    state.mapping.availableTargets = M.pick(job, ["targets", "target_users"], []) || [];
+    state.mapping.availableTargets = M.pick(envelope, ["targets", "target_users"], null) ||
+      M.pick(job, ["targets", "target_users"], []) || [];
     state.mapping.scope = {
       jobId: state.jobId || M.pick(job, ["id"], null),
       target: M.pick(job, ["target_org", "target", "target_org_id"], ""),

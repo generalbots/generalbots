@@ -1891,3 +1891,13 @@ notes-save-failed-more = {count} Notizen benötigen Aufmerksamkeit.
 # #3533-#3547 utility app interaction improvements
 # ---------------------------------------------------------------------------
 concierge-planning-prompt = Helfen Sie mir, ein Ziel in konkrete Schritte zu zerlegen.
+
+# #3536 — resume at the exact lesson and trustworthy progress
+learn-app-ai-apply = Vorschlag übernehmen
+learn-app-ai-assist-desc = Öffnet einen prüfbaren Entwurf. Es wird nichts gesendet, bis Sie KI-Unterstützung wählen.
+learn-app-document-desc = Öffnet einen leeren Dokumententwurf im Editor.
+learn-app-interactive-desc = Öffnet einen Entwurf für eine interaktive Aktivität im Editor.
+learn-app-lesson-desc = Öffnet einen leeren Lektionsentwurf im Editor.
+learn-app-quiz-desc = Öffnet einen leeren Quizentwurf im Editor.
+learn-app-template-group = Inhaltsvorlagen
+learn-app-video-desc = Öffnet einen leeren Videoentwurf im Editor.

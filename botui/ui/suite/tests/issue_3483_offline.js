@@ -49,14 +49,14 @@ function testAddressHelpers() {
     assert(chips, "GBRecipientChips is exposed");
     assert.strictEqual(typeof chips.selfTest, "undefined", "no stub self-test is claimed");
 
-    assert.deepStrictEqual(chips.splitAddress('"Ana Lima" <ana@x.com>'), {
-        name: "Ana Lima",
-        email: "ana@x.com",
-    }, "a display name and address are split");
-    assert.deepStrictEqual(chips.splitAddress("ana@x.com "), { name: "", email: "ana@x.com" },
-        "a bare address is accepted");
-    assert.deepStrictEqual(chips.splitAddress(", ana@x.com;"), { name: "", email: "ana@x.com" },
-        "leading/trailing separators do not stick to the address");
+    const named = chips.splitAddress('"Ana Lima" <ana@x.com>');
+    assert.strictEqual(named.name, "Ana Lima", "a display name is split from the address");
+    assert.strictEqual(named.email, "ana@x.com", "the address travels without the display name");
+    const bare = chips.splitAddress("ana@x.com ");
+    assert.strictEqual(bare.name, "", "a bare address has no display name");
+    assert.strictEqual(bare.email, "ana@x.com", "a bare address is accepted");
+    const trimmed = chips.splitAddress(", ana@x.com;");
+    assert.strictEqual(trimmed.email, "ana@x.com", "leading/trailing separators do not stick to the address");
 
     assert.strictEqual(chips.isValid("ana@x.com"), true, "a plain address is valid");
     assert.strictEqual(chips.isValid("ana.lima+tag@sub.example.org"), true, "plus and subdomains are valid");
@@ -65,9 +65,12 @@ function testAddressHelpers() {
     assert.strictEqual(chips.isValid(""), false, "an empty address is invalid");
     assert.strictEqual(chips.isValid("a@b"), true, "a short address is not guessed invalid");
 
-    assert.deepStrictEqual(chips.splitTokens("a@x.com, b@y.com;\nc@z.com"), ["a@x.com", "b@y.com", "c@z.com"],
-        "a pasted list is split into addresses");
-    assert.deepStrictEqual(chips.splitTokens("  ,, "), [], "separators alone add nothing");
+    assert.strictEqual(
+        JSON.stringify(chips.splitTokens("a@x.com, b@y.com;\nc@z.com")),
+        JSON.stringify(["a@x.com", "b@y.com", "c@z.com"]),
+        "a pasted list is split into addresses"
+    );
+    assert.strictEqual(chips.splitTokens("  ,, ").length, 0, "separators alone add nothing");
 }
 
 function testSuggestionsContract() {

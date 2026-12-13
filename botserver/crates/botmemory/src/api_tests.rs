@@ -12,6 +12,7 @@ use hmac::{Hmac, Mac};
 use sha2::Sha256;
 use uuid::Uuid;
 
+use botsecurity_auth::auth_api::types::AuthenticatedUser;
 use botsecurity_core::verified_jwt::resolve_saas_jwt_secret;
 
 use super::{bad_request, caller_from_headers, labeled_memory, require_caller, stable_user_uuid};
@@ -170,14 +171,16 @@ fn a_missing_or_malformed_authorization_header_yields_no_caller() {
 
 #[test]
 fn an_anonymous_request_is_unauthorized() {
-    let error = require_caller(&HeaderMap::new()).expect_err("must refuse");
+    let anonymous = AuthenticatedUser::anonymous();
+    let error = require_caller(&HeaderMap::new(), &anonymous).expect_err("must refuse");
     assert_eq!(error.0, StatusCode::UNAUTHORIZED);
     assert_eq!(error.1, "Authentication required");
 }
 
 #[test]
 fn an_authenticated_request_resolves_the_caller() {
-    let caller = require_caller(&headers_with(&token(live_claims()))).expect("caller");
+    let anonymous = AuthenticatedUser::anonymous();
+    let caller = require_caller(&headers_with(&token(live_claims())), &anonymous).expect("caller");
     assert_eq!(caller.user_id, USER);
 }
 

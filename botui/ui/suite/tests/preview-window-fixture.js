@@ -75,7 +75,6 @@ function walk(root, visit) {
         walk(child, visit);
     }
 }
-
 class El {
     constructor(tag, doc) {
         this.tagName = String(tag || "div").toUpperCase();

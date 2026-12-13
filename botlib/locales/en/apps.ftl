@@ -1894,3 +1894,13 @@ notes-save-failed-more = {count} notes need attention.
 # #3533-#3547 utility app interaction improvements
 # ---------------------------------------------------------------------------
 concierge-planning-prompt = Help me break down a goal into concrete steps.
+
+# #3536 — resume at the exact lesson and trustworthy progress
+learn-app-ai-apply = Use suggestion
+learn-app-ai-assist-desc = Opens a reviewable draft. Nothing is sent until you choose AI Assist.
+learn-app-document-desc = Opens a blank document draft in the editor.
+learn-app-interactive-desc = Opens an interactive activity draft in the editor.
+learn-app-lesson-desc = Opens a blank lesson draft in the editor.
+learn-app-quiz-desc = Opens a blank quiz draft in the editor.
+learn-app-template-group = Content templates
+learn-app-video-desc = Opens a blank video draft in the editor.

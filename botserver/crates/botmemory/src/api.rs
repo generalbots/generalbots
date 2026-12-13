@@ -145,6 +145,31 @@ async fn list_items(
     ))
 }
 
+/// `GET /api/memory/items/{id}`
+///
+/// Returns one live memory the caller may see: an owned row, or a
+/// branch-shared row whose branch matches the verified claim. The review panel
+/// calls this before attaching the item to a Chat message, so a row removed in
+/// another window is never handed over as a stale reference.
+async fn get_item(
+    State(service): State<Arc<MemoryService>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
+    Path(memory_id): Path<Uuid>,
+) -> Result<Json<Value>, (StatusCode, String)> {
+    let caller = require_caller(&headers, &user)?;
+    let memory = {
+        let mut conn = service.pool.get().map_err(|e| internal("db pool", e))?;
+        store::get_visible(&mut conn, memory_id, caller.user_id, caller.branch_id)
+            .map_err(|e| internal("get", e))?
+    };
+
+    match memory {
+        Some(memory) => Ok(Json(json!({ "memory": memory }))),
+        None => Err((StatusCode::NOT_FOUND, "Memory not found".to_string())),
+    }
+}
+
 /// `POST /api/memory/items`
 async fn create_item(
     State(service): State<Arc<MemoryService>>,

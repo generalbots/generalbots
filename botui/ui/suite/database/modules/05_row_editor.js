@@ -6,7 +6,13 @@
     var V = DB.rowEditValues;
 
     function t(key, fallback, params) {
-        return window.gbT ? window.gbT(key, fallback, params) : fallback;
+        var text = window.gbT ? window.gbT(key, fallback, params) : fallback;
+        if (params && typeof params === 'object') {
+            Object.keys(params).forEach(function (name) {
+                text = String(text).split('{' + name + '}').join(String(params[name]));
+            });
+        }
+        return text;
     }
 
     function column(name) {

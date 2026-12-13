@@ -470,9 +470,7 @@
     setStatus("connecting");
     state.close = NS.api.openAllStream(onEnvelope, function (status) {
       if (status === "live") {
-        state.status = "live";
-        state.statusMessage = "";
-        renderToolbar();
+        setStatus("live");
         return;
       }
       setStatus("unavailable");

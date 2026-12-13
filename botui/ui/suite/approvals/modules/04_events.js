@@ -180,7 +180,11 @@
   // double decisions) and the panel is re-rendered from the unchanged record
   // on failure, so a rejected attempt never looks like a completed one.
   var inFlight = false;
+  var lockTimer = null;
 
+  // #3612 — a lock must expire instead of leaving the review point frozen when
+  // a request never answers. The server still refuses a duplicate decision, so
+  // an expired lock cannot turn into a second signed decision.
   function lock(button) {
     if (inFlight) return false;
     inFlight = true;
@@ -188,11 +192,21 @@
       button.disabled = true;
       button.setAttribute("aria-busy", "true");
     }
+    lockTimer = window.setTimeout(function () {
+      inFlight = false;
+      lockTimer = null;
+      A.setStatus(t("approvals-review-lock-expired",
+        "The review lock expired before the server answered. Reload the case and review the current revision before deciding again."), true);
+    }, 20000);
     return true;
   }
 
   function unlock() {
     inFlight = false;
+    if (lockTimer) {
+      window.clearTimeout(lockTimer);
+      lockTimer = null;
+    }
     document.querySelectorAll("#apprActions [data-action]").forEach(function (btn) {
       btn.disabled = false;
       btn.removeAttribute("aria-busy");

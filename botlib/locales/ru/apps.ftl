@@ -1894,3 +1894,13 @@ notes-save-failed-more = {count} заметок требуют внимания.
 # #3533-#3547 utility app interaction improvements
 # ---------------------------------------------------------------------------
 concierge-planning-prompt = Помогите разбить цель на конкретные шаги.
+
+# #3536 — resume at the exact lesson and trustworthy progress
+learn-app-ai-apply = Применить предложение
+learn-app-ai-assist-desc = Открывает черновик для проверки. Ничего не отправляется, пока вы не выберете ИИ-помощника.
+learn-app-document-desc = Открывает пустой черновик документа в редакторе.
+learn-app-interactive-desc = Открывает черновик интерактивного задания в редакторе.
+learn-app-lesson-desc = Открывает пустой черновик урока в редакторе.
+learn-app-quiz-desc = Открывает пустой черновик теста в редакторе.
+learn-app-template-group = Шаблоны контента
+learn-app-video-desc = Открывает пустой черновик видео в редакторе.

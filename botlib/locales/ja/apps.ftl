@@ -1891,3 +1891,13 @@ notes-save-failed-more = {count} 件のノートに注意が必要です。
 # #3533-#3547 utility app interaction improvements
 # ---------------------------------------------------------------------------
 concierge-planning-prompt = 目標を具体的なステップに分解するのを手伝ってください。
+
+# #3536 — resume at the exact lesson and trustworthy progress
+learn-app-ai-apply = 提案を使用
+learn-app-ai-assist-desc = 確認可能な下書きを開きます。AI アシストを選ぶまで何も送信されません。
+learn-app-document-desc = エディターで空のドキュメント下書きを開きます。
+learn-app-interactive-desc = エディターでインタラクティブ活動の下書きを開きます。
+learn-app-lesson-desc = エディターで空のレッスン下書きを開きます。
+learn-app-quiz-desc = エディターで空のクイズ下書きを開きます。
+learn-app-template-group = コンテンツテンプレート
+learn-app-video-desc = エディターで空の動画下書きを開きます。

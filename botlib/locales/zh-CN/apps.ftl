@@ -1891,3 +1891,13 @@ notes-save-failed-more = {count} 条便签需要处理。
 # #3533-#3547 utility app interaction improvements
 # ---------------------------------------------------------------------------
 concierge-planning-prompt = 帮我将目标分解为具体步骤。
+
+# #3536 — resume at the exact lesson and trustworthy progress
+learn-app-ai-apply = 使用建议
+learn-app-ai-assist-desc = 打开可审查的草稿。在你选择 AI 辅助之前不会发送任何内容。
+learn-app-document-desc = 在编辑器中打开空白文档草稿。
+learn-app-interactive-desc = 在编辑器中打开互动活动草稿。
+learn-app-lesson-desc = 在编辑器中打开空白课节草稿。
+learn-app-quiz-desc = 在编辑器中打开空白测验草稿。
+learn-app-template-group = 内容模板
+learn-app-video-desc = 在编辑器中打开空白视频草稿。

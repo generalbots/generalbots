@@ -161,6 +161,15 @@
       return M.api.getJob().then(function (payload) {
         state.job = M.pick(payload, ["job"], payload);
         renderJobChip(state.job);
+        // The map is a separate job-scoped document. Read it together with the
+        // inventory so one view can review source and destination; a map the
+        // server cannot answer leaves the job payload untouched.
+        return M.api.getMap().then(function (map) {
+          return { job: state.job, map: map };
+        }).catch(function () {
+          return payload;
+        });
+      }).then(function (payload) {
         M.mapping.ingest(payload);
         return M.inventory.load();
       });

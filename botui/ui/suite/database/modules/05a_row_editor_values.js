@@ -4,7 +4,13 @@
     var DB = window.DB;
 
     function t(key, fallback, params) {
-        return window.gbT ? window.gbT(key, fallback, params) : fallback;
+        var text = window.gbT ? window.gbT(key, fallback, params) : fallback;
+        if (params && typeof params === 'object') {
+            Object.keys(params).forEach(function (name) {
+                text = String(text).split('{' + name + '}').join(String(params[name]));
+            });
+        }
+        return text;
     }
 
     function isBool(col) {
@@ -51,6 +57,14 @@
         }
         if (after === null || after === undefined) return false;
         if (isBool(col)) return toBool(before) === toBool(after);
+        if (isJson(col)) {
+            try {
+                return JSON.stringify(JSON.parse(toText(before))) ===
+                    JSON.stringify(JSON.parse(toText(after)));
+            } catch (e) {
+                return toText(before) === toText(after);
+            }
+        }
         if (DB.isNumericType(col.name)) {
             var left = Number(before);
             var right = Number(after);

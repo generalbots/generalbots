@@ -71,7 +71,12 @@
     }
 
     function lastSyncOf(service) {
-        return service ? service.last_sync || service.last_item_at : null;
+        if (!service) return null;
+        if (!service.last_sync) return service.last_item_at || null;
+        if (!service.last_item_at) return service.last_sync;
+        return new Date(service.last_sync) >= new Date(service.last_item_at)
+            ? service.last_sync
+            : service.last_item_at;
     }
 
     function formatWhen(iso) {

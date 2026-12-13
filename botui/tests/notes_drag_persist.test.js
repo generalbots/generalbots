@@ -131,6 +131,8 @@ function load() {
   sandbox.window = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync(SRC, "utf8"), sandbox, { filename: SRC });
+  const arrange = path.join(__dirname, "..", "ui", "suite", "notes", "modules", "20_arrange.js");
+  vm.runInContext(fs.readFileSync(arrange, "utf8"), sandbox, { filename: arrange });
   return { notes: sandbox.GBNotes, store: store, board: board, cards: function () { return cards; } };
 }
 

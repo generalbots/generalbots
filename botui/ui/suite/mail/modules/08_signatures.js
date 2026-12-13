@@ -96,6 +96,7 @@
             '        <select id="sig-accounts" multiple size="4"></select>',
             '        <label class="checkbox-label"><input id="sig-use-new" type="checkbox" checked /> <span data-i18n="mail-signature-use-new">New messages</span></label>',
             '        <label class="checkbox-label"><input id="sig-use-replies" type="checkbox" checked /> <span data-i18n="mail-signature-use-replies">Replies</span></label>',
+            '        <label class="checkbox-label"><input id="sig-default" type="checkbox" checked /> <span data-i18n="mail-signature-default">Default</span></label>',
             '      </fieldset>',
             '    </div>',
             '    <div class="signature-preview" role="region" aria-label="Signature preview">',
@@ -234,6 +235,7 @@
         if (field("sig-logo-alt")) field("sig-logo-alt").value = design.logo_alt || "";
         if (field("sig-use-new")) field("sig-use-new").checked = design.use_new !== false;
         if (field("sig-use-replies")) field("sig-use-replies").checked = design.use_reply !== false;
+        if (field("sig-default")) field("sig-default").checked = !!(item && item.is_default);
         var links = field("sig-links");
         if (links) links.replaceChildren();
         (design.links || []).forEach(function (link) { addLinkRow(link.label, link.href); });
@@ -275,7 +277,7 @@
                     status(mailT("mail-signature-load-failed", "The signature could not be loaded."), "error");
                 });
         } else {
-            populate({ name: "", design: { layout: "stacked" }, source_svg: "" });
+            populate({ name: "", design: { layout: "stacked" }, source_svg: "", is_default: true });
         }
         updatePreview();
         if (dialog.showModal) dialog.showModal();
@@ -324,7 +326,7 @@
                 image_background: design.background,
                 image_alt: design.logo_alt || name
             };
-            if (!state.id) payload.is_default = true;
+            payload.is_default = !!field("sig-default") && field("sig-default").checked;
             var url = state.id ? "/api/email/signatures/" + encodeURIComponent(state.id) : "/api/email/signatures";
             var headers = { "Content-Type": "application/json" };
             if (typeof window.mailAuthHeaders === "function" && typeof window.mailSuiteToken === "function") {

@@ -7,11 +7,13 @@
     C.startY = 0;
     C.points = [];
     C.elements = [];
-    C.layers = [{ id: "layer_1", name: "Layer 1", hidden: false }];
+    C.layers = [{ id: "layer_1", name: "Layer 1", hidden: false, locked: false }];
+    C.connectors = [];
     C.activeLayerId = "layer_1";
     C.selectedElement = null;
     C.selectedElements = new Set();
     C.dragSnapshot = null;
+    C.dragCancelled = false;
     C.snapGuides = [];
     C.gapHints = [];
     C.clipboard = null;

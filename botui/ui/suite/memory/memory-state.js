@@ -188,8 +188,8 @@ function renderAll() {
  * refresh, a reopen or a Chat return lands on a page that still contains it. */
 function memResolveSelection(items, current, preferred) {
     const has = function (id) { return items.some(function (item) { return item.id === id; }); };
-    if (current && has(current)) return current;
     if (preferred && has(preferred)) return preferred;
+    if (current && has(current)) return current;
     return items.length ? items[0].id : null;
 }
 

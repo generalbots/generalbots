@@ -1894,3 +1894,13 @@ notes-save-failed-more = {count}개 노트를 확인해야 합니다.
 # #3533-#3547 utility app interaction improvements
 # ---------------------------------------------------------------------------
 concierge-planning-prompt = 목표를 구체적인 단계로 나누도록 도와주세요.
+
+# #3536 — resume at the exact lesson and trustworthy progress
+learn-app-ai-apply = 제안 사용
+learn-app-ai-assist-desc = 검토 가능한 초안을 엽니다. AI 지원을 선택할 때까지 아무것도 전송되지 않습니다.
+learn-app-document-desc = 편집기에서 빈 문서 초안을 엽니다.
+learn-app-interactive-desc = 편집기에서 대화형 활동 초안을 엽니다.
+learn-app-lesson-desc = 편집기에서 빈 레슨 초안을 엽니다.
+learn-app-quiz-desc = 편집기에서 빈 퀴즈 초안을 엽니다.
+learn-app-template-group = 콘텐츠 템플릿
+learn-app-video-desc = 편집기에서 빈 동영상 초안을 엽니다.

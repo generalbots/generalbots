@@ -170,34 +170,7 @@
       });
     });
 
-    Array.from(board.querySelectorAll("[data-share-key]")).forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        window.GBCollabShare.open({
-          resourceType: "note",
-          resourceId: btn.dataset.shareKey,
-          title: "Share note",
-        });
-      });
-    });
-
-    Array.from(board.querySelectorAll("[data-chat-key]")).forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        const key = btn.dataset.chatKey;
-        const note = list()[indexOfKey(list(), key)];
-        if (!note || !window.GBEntityChat) return;
-        const excerpt = String(note.text || "").slice(0, 400);
-        window.GBEntityChat.open({
-          app: "notes",
-          title: t("notes-chat-task", "Turn this note into a task draft"),
-          question: t("notes-chat-question", "Turn this note into a task draft. Show me the draft and ask before creating anything."),
-          context: { label: t("notes-chat-context", "Note: {text}", { text: excerpt }) },
-          resolve: function () {
-            return { allowed: board.isConnected && indexOfKey(list(), key) !== -1 };
-          }
-        });
-      });
-    });
-
+    if (window.GBNotesActions) window.GBNotesActions.bind(board);
     if (window.GBNotesArrange) window.GBNotesArrange.attach(board);
   }
 
@@ -451,6 +424,6 @@
   window.GBNotes = {
     add: add, patch: patch, remove: remove, render: render, sync: syncFromServer,
     move: move, restore: restore, textChanged: textChanged, flushText: flushText,
-    recordUndo: recordUndo, list: list, keyOf: entryKey,
+    recordUndo: recordUndo, list: list, keyOf: entryKey, canEdit: canEdit,
   };
 })();
