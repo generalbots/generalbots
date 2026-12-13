@@ -56,3 +56,8 @@ designer-align-preview = プレビューは「適用」を選んだときだけ�
 designer-suggest-alignment = より良い整列を提案
 designer-geometry = ジオメトリ
 designer-lock = 位置をロック
+
+designer-context-none = コンポーネントが選択されていません
+designer-context-line = Designer コンポーネント {type} {id}、x={x}、y={y}、リビジョン {rev}
+designer-chat-question = このコンポーネントのより良い整列を提案してください。
+designer-context-unavailable = このコンポーネントは利用できなくなりました。もう一度選択してください。

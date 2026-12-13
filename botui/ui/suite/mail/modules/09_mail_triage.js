@@ -236,7 +236,21 @@
         });
         var remaining = rows();
         focusRow(remaining[Math.min(index < 0 ? 0 : index, remaining.length - 1)] || null);
-        if (typeof window.selectedEmails !== "undefined") window.selectedEmails.clear();
+        // #3481 — a failed row keeps its tick: the selection is only cleared
+        // for the rows that actually moved.
+        if (typeof window.selectedEmails !== "undefined") {
+          window.selectedEmails.clear();
+          if (skipped.length) {
+            remaining.forEach(function (row) {
+              var id = row.getAttribute("data-thread-id") || row.getAttribute("data-message-id");
+              if (id && skipped.indexOf(id) >= 0) {
+                window.selectedEmails.add(id);
+                var box = row.querySelector(".mail-item-checkbox");
+                if (box) box.checked = true;
+              }
+            });
+          }
+        }
         if (typeof window.updateBulkActions === "function") window.updateBulkActions();
         refreshRail();
         if (skipped.length) {

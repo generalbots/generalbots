@@ -56,3 +56,8 @@ designer-align-preview = 仅在选择“应用”时才会应用预览。
 designer-suggest-alignment = 建议更好的对齐方式
 designer-geometry = 几何
 designer-lock = 锁定位置
+
+designer-context-none = 未选择组件
+designer-context-line = 设计器组件 {type} {id}，x={x}，y={y}，修订 {rev}
+designer-chat-question = 为此组件建议更好的对齐方式。
+designer-context-unavailable = 此组件已不可用。请重新选择。

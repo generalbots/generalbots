@@ -56,3 +56,8 @@ designer-align-preview = L’aperçu ne s’applique que si vous choisissez Appl
 designer-suggest-alignment = Suggérer un meilleur alignement
 designer-geometry = Géométrie
 designer-lock = Verrouiller la position
+
+designer-context-none = Aucun composant sélectionné
+designer-context-line = Composant Designer {type} {id} à x={x}, y={y}, révision {rev}
+designer-chat-question = Suggérez un meilleur alignement pour ce composant.
+designer-context-unavailable = Ce composant n’est plus disponible. Sélectionnez-le à nouveau.

@@ -12,3 +12,7 @@ canvas-explain-group-hint = Sono condivisi solo il riferimento del gruppo e la r
 canvas-group-title = Raggruppa selezione
 canvas-ungroup-title = Separa selezione
 canvas-lock-title = Blocca o sblocca selezione
+
+canvas-context-none = Nessun elemento selezionato
+canvas-context-line = Tela {target} · revisione {rev} · {count} elemento/i: {types}
+canvas-chat-group-q = Spiega questo gruppo e come è stato assemblato.

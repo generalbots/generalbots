@@ -48,6 +48,7 @@ window.CampStudio.actions = {
     var st = window.CampStudio.state;
     var modal = document.getElementById("campaign-modal");
     if (!modal) return;
+    this.lastFocus = document.activeElement;
     var title = document.getElementById("campaign-modal-title");
     st.editingId = id || null;
     st.templateId = null;
@@ -129,6 +130,10 @@ window.CampStudio.actions = {
       window.CampStudio.audience.selected = "";
     }
     if (window.CampStudio.chat) window.CampStudio.chat.update(null);
+    if (this.lastFocus && typeof this.lastFocus.focus === "function") {
+      this.lastFocus.focus({ preventScroll: true });
+    }
+    this.lastFocus = null;
   },
 
   async save(e) {

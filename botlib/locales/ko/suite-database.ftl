@@ -11,3 +11,7 @@ db-nullable = NULL 허용
 db-new-row-hint = 기본 키와 생성 열은 데이터베이스가 채웁니다.
 db-select-field = 먼저 필드를 선택하세요.
 db-explain-type-hint = 테이블, 열, 유형만 공유됩니다. 쿼리, 행 내용, 키는 절대 전송되지 않습니다.
+
+db-context-none = 선택된 필드가 없습니다
+db-context-line = 데이터베이스 필드 {table}.{column} · 유형 {type} · {nullability}
+db-chat-field-q = 이 필드 유형과 허용되는 값의 종류를 설명하세요.

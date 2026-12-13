@@ -395,6 +395,12 @@
         STATE.ctx = null;
         render();
       });
+      window.setInterval(function () {
+        if (STATE.ctx && STATE.ctx.sessionId && STATE.ctx.sessionId !== sessionKey()) {
+          STATE.ctx = null;
+          render();
+        }
+      }, 800);
     }
     return true;
   }

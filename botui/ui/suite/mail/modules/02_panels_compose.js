@@ -93,7 +93,9 @@
         bulkBar.style.display = "flex";
         var countEl = bulkBar.querySelector(".selected-count");
         if (countEl) {
-          countEl.textContent = selectedEmails.size + " selected";
+          countEl.textContent = typeof window.mailT === "function"
+            ? window.mailT("mail-count-selected", "{count} selected", { count: selectedEmails.size })
+            : selectedEmails.size + " selected";
         }
       } else {
         bulkBar.style.display = "none";

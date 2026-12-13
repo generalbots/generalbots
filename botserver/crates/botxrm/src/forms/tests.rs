@@ -238,10 +238,11 @@ fn submit_selector_only_matches_explicit_submit_controls() {
 
 #[test]
 fn autopilot_submit_policy_never_submits_on_its_own() {
-    use super::policy::{auto_submit_disabled, submit_decision, SubmitMode, AUTO_SUBMIT};
+    use super::policy::{auto_submit_disabled, auto_submit_enabled, submit_decision, SubmitMode, AUTO_SUBMIT};
 
     assert_eq!(AUTO_SUBMIT, SubmitMode::Never);
     assert!(auto_submit_disabled());
+    assert!(!auto_submit_enabled());
     let clean = submit_decision("handoff", &[], false);
     assert!(clean.allowed);
     assert!(clean.requires_confirmation);

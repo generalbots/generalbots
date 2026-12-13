@@ -167,6 +167,48 @@
   margin-right: var(--id-space-1, 4px);
 }
 
+.db-chat-dock {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 60;
+  width: min(380px, calc(100vw - 24px));
+}
+
+.db-chat-inline {
+  padding: 8px;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-card);
+  background: var(--id-surface-solid);
+  box-shadow: var(--id-shadow-card);
+}
+
+.db-chat-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.db-chat-actions button {
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-pill);
+  background: var(--id-paper);
+  color: var(--id-ink);
+  font: inherit;
+  font-size: var(--id-text-xs, 12px);
+  cursor: pointer;
+}
+
+.db-chat-actions button:hover,
+.db-chat-actions button:focus-visible {
+  border-color: var(--id-accent);
+  box-shadow: var(--id-focus);
+  outline: none;
+}
+
 @media (max-width: 520px) {
   .db-diff-grid {
     min-width: 560px;

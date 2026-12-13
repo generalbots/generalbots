@@ -11,3 +11,7 @@ db-nullable = aceita nulo
 db-new-row-hint = Chaves primárias e colunas geradas são preenchidas pelo banco.
 db-select-field = Selecione um campo primeiro.
 db-explain-type-hint = Apenas tabela, coluna e tipo são compartilhados. Consultas, conteúdo das linhas e chaves nunca são enviados.
+
+db-context-none = Nenhum campo selecionado
+db-context-line = Campo do banco {table}.{column} · tipo {type} · {nullability}
+db-chat-field-q = Explique este tipo de campo e quais valores ele aceita.

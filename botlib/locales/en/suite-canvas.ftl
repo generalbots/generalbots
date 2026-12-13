@@ -12,3 +12,7 @@ canvas-explain-group-hint = Only the group reference and canvas revision are sha
 canvas-group-title = Group selection
 canvas-ungroup-title = Ungroup selection
 canvas-lock-title = Lock or unlock selection
+
+canvas-context-none = No element selected
+canvas-context-line = Canvas {target} · revision {rev} · {count} element(s): {types}
+canvas-chat-group-q = Explain this group and how it was assembled.

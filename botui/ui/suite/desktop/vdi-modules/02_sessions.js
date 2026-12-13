@@ -411,10 +411,6 @@ VDI.disconnectSession = disconnectSession;
 VDI.resumeSession = resumeSession;
 VDI.endSession = endSession;
 VDI.confirmEnd = confirmEnd;
-VDI.releaseKeyboard = releaseKeyboard;
-VDI.toggleClipboard = toggleClipboard;
-VDI.toggleFullscreen = toggleFullscreen;
-VDI.askAboutSession = askAboutSession;
 VDI.sessions = activeSessions;
 VDI.sessionStateLabels = {
     connecting: "vdi-state-connecting",

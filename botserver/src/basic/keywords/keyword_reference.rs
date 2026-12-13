@@ -189,6 +189,34 @@ mod tests {
     }
 
     #[test]
+    fn http_sms_and_save_signatures_are_the_registered_forms() {
+        let reference = basic_keyword_reference();
+        // POST/PUT take URL and data as two comma-separated arguments; the
+        // `VERB HTTP "url" WITH data` forms have no registration (#3560).
+        assert!(reference.contains("response = POST \"url\", data"));
+        assert!(reference.contains("response = PUT \"url\", data"));
+        assert!(reference.contains("DELETE HTTP \"url\""));
+        // SMS is one comma-separated pair, not `SEND SMS TO … MESSAGE …` (#3561).
+        assert!(reference.contains("SEND SMS \"+5511999999999\", \"text\""));
+        // SAVE takes the table and a record map; `SAVE record TO table` is not a
+        // form the compiler accepts, and the unstructured verb is separate (#3562).
+        assert!(reference.contains("SAVE \"table\", #{ id: id, name: name }"));
+        assert!(reference.contains("SAVE FROM UNSTRUCTURED \"table\""));
+        for phantom in [
+            "POST HTTP",
+            "PUT HTTP",
+            "GET HTTP",
+            "SEND SMS TO",
+            "SAVE record TO table",
+        ] {
+            assert!(
+                !reference.contains(phantom),
+                "reference teaches {phantom}, which has no handler"
+            );
+        }
+    }
+
+    #[test]
     fn directives_are_not_executable_signatures() {
         // `SET SCHEDULE`, `ON EVENT`, `WEBHOOK`, `ON UPDATE OF` and
         // `USE WEBSITE` are consumed by the compiler; teaching them as runtime

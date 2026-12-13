@@ -283,7 +283,7 @@ pub async fn serve_tracking_pixel(
 
     if let Some(tracking_uuid) = parsed {
         let pool = state.pool.clone();
-        let outcome = tokio::task::spawn_blocking(move || -> Result<bool, String> {
+        match tokio::task::spawn_blocking(move || -> Result<bool, String> {
             let mut conn = pool.get().map_err(|error| format!("DB connection error: {error}"))?;
             let row = match token_row(&mut conn, tracking_uuid) {
                 Ok(Some(row)) => row,

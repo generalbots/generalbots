@@ -56,3 +56,8 @@ designer-align-preview = 미리보기는 적용을 선택할 때만 반영됩니
 designer-suggest-alignment = 더 나은 정렬 제안
 designer-geometry = 기하
 designer-lock = 위치 잠금
+
+designer-context-none = 선택된 구성 요소가 없습니다
+designer-context-line = Designer 구성 요소 {type} {id}, x={x}, y={y}, 리비전 {rev}
+designer-chat-question = 이 구성 요소에 더 나은 정렬을 제안하세요.
+designer-context-unavailable = 이 구성 요소는 더 이상 사용할 수 없습니다. 다시 선택하세요.

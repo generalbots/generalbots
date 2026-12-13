@@ -12,3 +12,7 @@ canvas-explain-group-hint = 仅共享组引用和画布修订。编辑问题后�
 canvas-group-title = 分组所选内容
 canvas-ungroup-title = 取消分组所选内容
 canvas-lock-title = 锁定或解锁所选内容
+
+canvas-context-none = 未选择元素
+canvas-context-line = 画布 {target} · 修订 {rev} · {count} 个元素：{types}
+canvas-chat-group-q = 解释此组及其组合方式。

@@ -231,11 +231,12 @@ awareness plus role-specific requirement instead of being treated as
 `standard_user`.
 
 `POST /handover/check` is a check, not a stored handover: the role must exist in
-`rbac_roles`, the incoming owner must accept (`accepted_by`), every handover
-item must be done (access, credential rotation, open actions, pending corrective
-actions, documentation, contacts) and both people must be current for the role.
-The response lists the blocking items and missing training; authorized callers
-are the two people involved or an administrator.
+`rbac_roles`, both people must hold it, the incoming owner must accept
+(`accepted_by`), every handover item must be done (access, credential rotation,
+open actions, pending corrective actions, documentation, contacts) and both
+people must be current for the role. The response lists the blocking items and
+missing training; authorized callers are the two people involved or an
+administrator.
 
 ## Risks — `/api/compliance/risks`
 

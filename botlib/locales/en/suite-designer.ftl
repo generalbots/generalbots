@@ -56,3 +56,8 @@ designer-align-preview = Preview applies only when you choose Apply.
 designer-suggest-alignment = Suggest a better alignment
 designer-geometry = Geometry
 designer-lock = Lock position
+
+designer-context-none = No component selected
+designer-context-line = Designer component {type} {id} at x={x}, y={y}, revision {rev}
+designer-chat-question = Suggest a better alignment for this component.
+designer-context-unavailable = This component is no longer available. Select it again.

@@ -56,3 +56,8 @@ designer-align-preview = Предпросмотр применяется тол�
 designer-suggest-alignment = Предложить лучшее выравнивание
 designer-geometry = Геометрия
 designer-lock = Заблокировать позицию
+
+designer-context-none = Компонент не выбран
+designer-context-line = Компонент Designer {type} {id} в x={x}, y={y}, ревизия {rev}
+designer-chat-question = Предложите лучшее выравнивание для этого компонента.
+designer-context-unavailable = Этот компонент больше недоступен. Выберите его снова.

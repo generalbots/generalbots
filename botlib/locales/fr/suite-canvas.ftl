@@ -12,3 +12,7 @@ canvas-explain-group-hint = Seuls la référence du groupe et la révision du ca
 canvas-group-title = Grouper la sélection
 canvas-ungroup-title = Dégrouper la sélection
 canvas-lock-title = Verrouiller ou déverrouiller la sélection
+
+canvas-context-none = Aucun élément sélectionné
+canvas-context-line = Canevas {target} · révision {rev} · {count} élément(s) : {types}
+canvas-chat-group-q = Expliquez ce groupe et comment il a été assemblé.

@@ -11,3 +11,7 @@ db-nullable = nullable
 db-new-row-hint = Primary keys and generated columns are filled by the database.
 db-select-field = Select a field first.
 db-explain-type-hint = Only the table, column and type are shared. Queries, row contents and keys are never sent.
+
+db-context-none = No field selected
+db-context-line = Database field {table}.{column} · type {type} · {nullability}
+db-chat-field-q = Explain this field type and what values it accepts.

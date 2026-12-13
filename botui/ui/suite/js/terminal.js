@@ -337,89 +337,35 @@
     },
 
     openFind: function () {
-      if (!this.activeTab() || !this.findBar) return;
-      this.findBar.hidden = false;
-      this.findInput.value = this.activeTab().search.query || "";
-      this.findInput.focus();
-      this.findInput.select();
-      this.runSearch();
+      window.GBTerminalFind.open(this);
     },
 
     closeFind: function () {
-      if (this.findBar) this.findBar.hidden = true;
-      var tab = this.activeTab();
-      if (tab) tab.term.focus();
+      window.GBTerminalFind.close(this);
     },
 
     syncFind: function () {
-      var tab = this.activeTab();
-      if (!this.findBar || !tab) return;
-      this.findInput.value = tab.search.query || "";
-      this.updateFindCount();
+      window.GBTerminalFind.sync(this);
     },
 
     findMatches: function (tab, query) {
-      var matches = [];
-      if (!query) return matches;
-      var buffer = tab.term.buffer.active;
-      var needle = query.toLowerCase();
-      for (var row = 0; row < buffer.length; row++) {
-        var line = buffer.getLine(row);
-        if (!line) continue;
-        var text = line.translateToString(true).toLowerCase();
-        var index = text.indexOf(needle);
-        while (index !== -1) {
-          matches.push({ row: row, col: index, len: query.length });
-          index = text.indexOf(needle, index + needle.length);
-        }
-      }
-      return matches;
+      return window.GBTerminalFind.matches(this, tab, query);
     },
 
     runSearch: function () {
-      var tab = this.activeTab();
-      if (!tab || !this.findInput) return;
-      tab.search.query = this.findInput.value;
-      tab.search.matches = this.findMatches(tab, tab.search.query);
-      tab.search.index = tab.search.matches.length ? 0 : -1;
-      this.updateFindCount();
-      if (tab.search.matches.length) this.gotoMatch(tab, 0);
-      else tab.term.clearSelection();
+      window.GBTerminalFind.run(this);
     },
 
     stepMatch: function (delta) {
-      var tab = this.activeTab();
-      if (!tab || !this.findBar || this.findBar.hidden) return;
-      if (!tab.search.matches.length) {
-        this.runSearch();
-        return;
-      }
-      var total = tab.search.matches.length;
-      var next = (tab.search.index + delta + total) % total;
-      tab.search.index = next;
-      this.gotoMatch(tab, next);
-      this.updateFindCount();
+      window.GBTerminalFind.step(this, delta);
     },
 
     gotoMatch: function (tab, index) {
-      var match = tab.search.matches[index];
-      if (!match) return;
-      tab.term.scrollToLine(Math.max(0, match.row - Math.floor(tab.term.rows / 3)));
-      tab.term.select(match.col, match.row, match.len);
-      if (tab === this.activeTab()) tab.term.focus();
+      window.GBTerminalFind.goto(this, tab, index);
     },
 
     updateFindCount: function () {
-      if (!this.findCount) return;
-      var tab = this.activeTab();
-      if (!tab || !tab.search.query) {
-        this.findCount.textContent = "0 / 0";
-        return;
-      }
-      var total = tab.search.matches.length;
-      this.findCount.textContent = total
-        ? (tab.search.index + 1) + " / " + total
-        : t("terminal-find-none", "No matches");
+      window.GBTerminalFind.updateCount(this);
     },
 
     returnToLive: function () {

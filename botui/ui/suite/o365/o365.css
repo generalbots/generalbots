@@ -78,3 +78,48 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* #3535 — per-tab connection, last sync and scoped refresh. */
+.o365-conn {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--id-space-2);
+  margin-bottom: var(--id-space-3);
+  padding: var(--id-space-2) var(--id-space-3);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface-2);
+  font-size: var(--id-text-sm);
+  color: var(--id-muted);
+}
+
+.o365-conn-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--id-muted);
+}
+
+.o365-conn-dot.is-ok {
+  background: var(--id-success);
+}
+
+.o365-conn-dot.is-error {
+  background: var(--id-danger-icon);
+}
+
+.o365-conn-text {
+  font-weight: 600;
+  color: var(--id-ink);
+}
+
+.o365-conn-hint {
+  flex-basis: 100%;
+  font-size: var(--text-2xs);
+  color: var(--id-danger-icon);
+}
+
+.o365-conn-refresh {
+  margin-left: auto;
+}

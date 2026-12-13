@@ -859,6 +859,19 @@
     }
 }
 
+/* Touch has no hover: the row actions stay visible, so Archive/Move are
+ * reachable without a mouse and the swipe is only a shortcut. */
+@media (hover: none) {
+    .mail-item-thread .mail-thread-actions {
+        opacity: 1;
+        pointer-events: auto;
+    }
+
+    .mail-item-thread:hover .mail-time {
+        visibility: visible;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .mail-sidebar {
         transition: none;

@@ -11,3 +11,7 @@ db-nullable = NULL 可
 db-new-row-hint = 主キーと生成列はデータベースが入力します。
 db-select-field = 先にフィールドを選択してください。
 db-explain-type-hint = 共有されるのはテーブル、列、型のみです。クエリ、行の内容、キーは送信されません。
+
+db-context-none = フィールドが選択されていません
+db-context-line = データベースフィールド {table}.{column} · 型 {type} · {nullability}
+db-chat-field-q = このフィールド型と受け付ける値の種類を説明してください。

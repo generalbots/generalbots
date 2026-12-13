@@ -63,10 +63,12 @@
 
 /* Long press, keyboard focus and the message menu all reveal the same bar. */
 #chat-app .message.gb-actions-open .message-actions,
+#chat-app .message:focus .message-actions,
 #chat-app .message-actions:focus-within {
   opacity: 1;
   visibility: visible;
 }
+#chat-app .message:focus { outline: none; box-shadow: var(--id-focus); border-radius: var(--id-radius-sm); }
 
 #chat-app .message.gb-chat-ask-anchor {
   animation: gb-chat-ask-flash 1.6s ease;

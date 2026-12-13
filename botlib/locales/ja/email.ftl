@@ -616,3 +616,4 @@ mail-tracking-quiet-to = 終了
 mail-tracking-prefs-save = 通知設定を保存
 mail-tracking-prefs-saved = 通知設定を保存しました。
 mail-tracking-prefs-failed = 通知設定を保存できませんでした。
+mail-count-selected = { $count } 件選択中

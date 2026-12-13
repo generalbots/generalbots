@@ -84,7 +84,7 @@ fn plan_json(run: &XrmFormFillRun, fields: Vec<Value>) -> Value {
         "status": run.status,
         "fields": fields,
         "steps": steps,
-        "auto_submit": false,
+        "auto_submit": policy::auto_submit_enabled(),
         "requires_confirmation": decision.requires_confirmation,
         "submit": decision,
         "submit_selector": submit_selector(run),

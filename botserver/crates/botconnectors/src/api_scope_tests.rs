@@ -5,8 +5,6 @@
 // `org_id`. A foreign id then matches no row and the handler answers 404
 // without leaking the connection's existence.
 
-use super::*;
-
 fn assert_workspace_bound(label: &str, sql: &str) {
     assert!(
         sql.contains("org_id = $2") || sql.contains("c.org_id = $2"),

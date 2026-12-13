@@ -12,3 +12,7 @@ canvas-explain-group-hint = 共有されるのはグループ参照とキャン�
 canvas-group-title = 選択範囲をグループ化
 canvas-ungroup-title = 選択範囲のグループを解除
 canvas-lock-title = 選択範囲をロック/解除
+
+canvas-context-none = 要素が選択されていません
+canvas-context-line = キャンバス {target} · リビジョン {rev} · {count} 要素: {types}
+canvas-chat-group-q = このグループとその構成方法を説明してください。

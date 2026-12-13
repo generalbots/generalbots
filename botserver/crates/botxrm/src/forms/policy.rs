@@ -38,6 +38,12 @@ pub fn auto_submit_disabled() -> bool {
     AUTO_SUBMIT == SubmitMode::Never
 }
 
+/// True only when autonomous submission is enabled. It is never true today;
+/// the API reports this value so a client cannot assume an implicit policy.
+pub fn auto_submit_enabled() -> bool {
+    AUTO_SUBMIT == SubmitMode::Confirmed
+}
+
 impl SubmitDecision {
     /// Short, user-facing reason when the submission is refused.
     pub fn summary(&self) -> String {
@@ -82,6 +88,7 @@ mod tests {
     fn automatic_submission_is_disabled() {
         assert_eq!(AUTO_SUBMIT, SubmitMode::Never);
         assert!(auto_submit_disabled());
+        assert!(!auto_submit_enabled());
     }
 
     #[test]

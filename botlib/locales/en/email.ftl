@@ -616,3 +616,4 @@ mail-tracking-quiet-to = to
 mail-tracking-prefs-save = Save notification settings
 mail-tracking-prefs-saved = Notification settings saved.
 mail-tracking-prefs-failed = Notification settings were not saved.
+mail-count-selected = { $count } selected

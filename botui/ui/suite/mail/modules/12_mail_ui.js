@@ -353,6 +353,20 @@
         updateFolderTitle();
       }, true);
     }
+    var list = document.getElementById("mail-list");
+    if (list && !list.dataset.mailReaderBound) {
+      list.dataset.mailReaderBound = "1";
+      // #3502 — choosing a conversation while the reading pane is hidden
+      // brings the pane back instead of loading into an invisible column.
+      list.addEventListener("click", function (event) {
+        if (!event.target.closest || !event.target.closest(".mail-item")) return;
+        var prefs = readPrefs();
+        if (prefs.reader === false) {
+          writePrefs({ reader: true });
+          applyReader(true);
+        }
+      });
+    }
     window.addEventListener("offline", offline);
     window.addEventListener("online", online);
   }

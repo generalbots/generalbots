@@ -12,3 +12,7 @@ canvas-explain-group-hint = Передаются только ссылка на 
 canvas-group-title = Сгруппировать выделенное
 canvas-ungroup-title = Разгруппировать выделенное
 canvas-lock-title = Заблокировать или разблокировать выделенное
+
+canvas-context-none = Элемент не выбран
+canvas-context-line = Холст {target} · ревизия {rev} · {count} элемент(ов): {types}
+canvas-chat-group-q = Объясни эту группу и как она была собрана.

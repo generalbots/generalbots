@@ -56,3 +56,8 @@ designer-align-preview = A prévia só é aplicada quando você escolhe Aplicar.
 designer-suggest-alignment = Sugerir um melhor alinhamento
 designer-geometry = Geometria
 designer-lock = Bloquear posição
+
+designer-context-none = Nenhum componente selecionado
+designer-context-line = Componente do Designer {type} {id} em x={x}, y={y}, revisão {rev}
+designer-chat-question = Sugira um melhor alinhamento para este componente.
+designer-context-unavailable = Este componente não está mais disponível. Selecione-o novamente.

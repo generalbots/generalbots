@@ -11,3 +11,7 @@ db-nullable = accepte NULL
 db-new-row-hint = Les clés primaires et colonnes générées sont remplies par la base.
 db-select-field = Sélectionnez d’abord un champ.
 db-explain-type-hint = Seuls la table, la colonne et le type sont partagés. Les requêtes, le contenu des lignes et les clés ne sont jamais envoyés.
+
+db-context-none = Aucun champ sélectionné
+db-context-line = Champ de base {table}.{column} · type {type} · {nullability}
+db-chat-field-q = Expliquez ce type de champ et les valeurs acceptées.

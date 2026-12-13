@@ -56,3 +56,8 @@ designer-align-preview = Die Vorschau wird nur mit Anwenden übernommen.
 designer-suggest-alignment = Besseres Ausrichten vorschlagen
 designer-geometry = Geometrie
 designer-lock = Position sperren
+
+designer-context-none = Keine Komponente ausgewählt
+designer-context-line = Designer-Komponente {type} {id} bei x={x}, y={y}, Revision {rev}
+designer-chat-question = Schlage eine bessere Ausrichtung für diese Komponente vor.
+designer-context-unavailable = Diese Komponente ist nicht mehr verfügbar. Wähle sie erneut aus.

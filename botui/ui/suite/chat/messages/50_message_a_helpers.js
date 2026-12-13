@@ -52,6 +52,7 @@ function gbChatConfirm(message, title, onConfirm) {
 function attachMessageActions(div, sender, content) {
   if (!div || !div.classList || !div.classList.contains("message")) return;
   if (div.querySelector(".message-actions")) return;
+  if (!div.hasAttribute("tabindex")) div.tabIndex = 0;
   var text = (typeof content === "string" && content.trim()) ? content : getChatMessageText(div);
   var bar = document.createElement("div");
   bar.className = "message-actions";
