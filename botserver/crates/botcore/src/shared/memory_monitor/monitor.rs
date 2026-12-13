@@ -35,6 +35,14 @@ let purge_every = std::env::var("MIMALLOC_PURGE_INTERVAL_SECS")
     .and_then(|value| value.parse::<u64>().ok())
     .unwrap_or(300);
 let mut last_purge = Instant::now();
+// Last-resort guard: anon heap above this for three checks means the process
+// is heading for swap. Exit cleanly; the service manager restarts it. Disabled
+// by default and set per deployment.
+let max_anon_mb = std::env::var("BOTSERVER_MAX_ANON_MB")
+    .ok()
+    .and_then(|value| value.parse::<u64>().ok())
+    .unwrap_or(0);
+let mut over_cap_checks: u32 = 0;
 
 
 tokio::spawn(async move {
@@ -103,6 +111,27 @@ tokio::spawn(async move {
             purge_allocator();
             detector.reset_baseline();
             last_purge = Instant::now();
+        }
+
+        if max_anon_mb > 0 && tick_count > startup_ticks {
+            let cap = max_anon_mb.saturating_mul(1024 * 1024);
+            if stats.anon_rss_bytes > cap {
+                over_cap_checks = over_cap_checks.saturating_add(1);
+                if over_cap_checks == 1 {
+                    purge_allocator();
+                }
+                if over_cap_checks >= 3 {
+                    log::error!(
+                        "[MEMORY] anon heap {} stayed above {} for {} checks; restarting to bound RSS",
+                        MemoryStats::format_bytes(stats.anon_rss_bytes),
+                        MemoryStats::format_bytes(cap),
+                        over_cap_checks
+                    );
+                    std::process::exit(75);
+                }
+            } else {
+                over_cap_checks = 0;
+            }
         }
 
         // Switch to normal interval after startup period
