@@ -338,6 +338,7 @@
       emptyText: "Every identity is mapped.",
       renderRow: function (row) {
         var node = M.el("div", "gb-mig-row gb-mig-unmatched-row");
+        node.setAttribute("data-unresolved", "true");
         var info = M.el("span", "gb-mig-map-source");
         info.appendChild(M.el("span", "gb-mig-name", row.name || row.address));
         info.appendChild(M.el("span", "gb-mig-sub", row.address));

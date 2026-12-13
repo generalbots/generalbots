@@ -18,3 +18,4 @@ canvas-context-line = Canevas {target} · révision {rev} · {count} élément(s
 canvas-chat-group-q = Expliquez ce groupe et comment il a été assemblé.
 canvas-drag-cancelled = Déplacement annulé
 canvas-selection-locked = Le calque ou l’élément est verrouillé. Déverrouillez-le pour le déplacer ou le supprimer.
+canvas-selection-hint = Les flèches déplacent · Maj déplace de 10 px

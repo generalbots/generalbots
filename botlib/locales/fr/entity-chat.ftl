@@ -23,3 +23,14 @@ entity-chat-context = Context: {context}
 entity-chat-context-chip = {type}: {name}
 entity-chat-type-app = App
 entity-chat-handed-off = Added to Chat as a draft. Nothing is sent from here.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+entity-chat-followup = Rédigez un suivi pour ma relecture. Ne l’envoyez pas.
+entity-chat-update = Aidez-moi à mettre à jour cet enregistrement. Demandez-moi quels champs modifier avant d’enregistrer.
+entity-chat-question-label = Poser une question sur cet enregistrement
+entity-chat-context-removed = Contexte supprimé. Le brouillon s’ouvrira sans lui.
+entity-chat-type-note = Note
+entity-chat-type-record = Enregistrement
+entity-chat-type-selection = Sélection

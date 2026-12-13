@@ -18,3 +18,4 @@ canvas-context-line = Tela {target} · revisione {rev} · {count} elemento/i: {t
 canvas-chat-group-q = Spiega questo gruppo e come è stato assemblato.
 canvas-drag-cancelled = Spostamento annullato
 canvas-selection-locked = Il livello o l’elemento è bloccato. Sbloccalo per spostarlo o eliminarlo.
+canvas-selection-hint = Le frecce spostano · Maiusc sposta di 10 px

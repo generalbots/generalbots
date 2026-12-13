@@ -77,6 +77,11 @@
                 try {
                     var docTitle = iframe.contentDocument && iframe.contentDocument.title;
                     if (docTitle && docTitle.trim()) page.title = docTitle.trim();
+                    if (!iframe.contentDocument) {
+                        core.showEmbedFailure(host, "blocked",
+                            t("browser-embed-blocked-body", "The site refused to be embedded."), url, page);
+                        return;
+                    }
                 } catch (error) { void error; }
                 page.embedKind = null;
                 core.setPageLoading(page, false);

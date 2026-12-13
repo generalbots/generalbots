@@ -18,3 +18,4 @@ canvas-context-line = 画布 {target} · 修订 {rev} · {count} 个元素：{ty
 canvas-chat-group-q = 解释此组及其组合方式。
 canvas-drag-cancelled = 移动已取消
 canvas-selection-locked = 图层或元素已锁定。请解锁后再移动或删除。
+canvas-selection-hint = 方向键微移 · Shift 移动 10 px

@@ -18,3 +18,4 @@ canvas-context-line = Tela {target} · revisão {rev} · {count} elemento(s): {t
 canvas-chat-group-q = Explique este grupo e como ele foi montado.
 canvas-drag-cancelled = Movimento cancelado
 canvas-selection-locked = A camada ou o elemento está bloqueado. Desbloqueie para mover ou excluir.
+canvas-selection-hint = As setas movem · Shift move 10 px

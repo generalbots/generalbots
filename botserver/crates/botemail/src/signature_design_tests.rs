@@ -75,3 +75,20 @@ fn jpeg_must_be_bounded_and_real() {
     assert!(prepare_jpeg("bm90IGEganBlZw==", "#fff", "alt", None).is_err());
     assert!(prepare_jpeg("", "#fff", "alt", None).is_err());
 }
+
+#[test]
+fn a_valid_jpeg_is_reencoded_with_a_content_id() {
+    let source = RgbaImage::from_pixel(64, 64, Rgba([20, 120, 220, 255]));
+    let mut bytes = Vec::new();
+    let encoded = JpegEncoder::new_with_quality(&mut bytes, 80).encode_image(&source);
+    assert!(encoded.is_ok(), "the fixture JPEG must encode");
+    let base64 = STANDARD.encode(&bytes);
+    let prepared = match prepare_jpeg(&base64, "#ffffff", "Ana & Co", None) {
+        Ok(prepared) => prepared,
+        Err(error) => panic!("a real JPEG must be accepted: {error}"),
+    };
+    assert_eq!(prepared.width, 64);
+    assert_eq!(prepared.height, 64);
+    assert!(prepared.content_id.contains('@'));
+    assert_eq!(prepared.alt, "Ana & Co");
+}

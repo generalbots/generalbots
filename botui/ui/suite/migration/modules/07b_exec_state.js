@@ -158,8 +158,10 @@
   function classifyRun(payload) {
     var kind = String(M.pick(payload, ["kind", "run_kind"], "") || "").toLowerCase();
     var jobState = String(M.pick(payload, ["state", "status"], "") || "").toLowerCase();
+    var verification = M.pick(payload, ["verification"], null);
     var verified = M.pick(payload, ["verified"], false) === true ||
-      M.pick(payload, ["verification", "verification_status"], null) === "verified";
+      M.pick(payload, ["verification_status"], "") === "verified" ||
+      (verification && typeof verification === "object" && verification.status === "verified");
     if (kind === "verification" || jobState === "verified" || verified) {
       return { mode: "verified", kind: kind || "verification", verified: true };
     }

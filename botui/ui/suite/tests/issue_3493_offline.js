@@ -241,9 +241,12 @@ check("cancel restores the saved text and hides the comparison", async () => {
     context.GBMemoryReview.select("m2");
     context.MemState.draft = "Edited text";
     context.updateCompare();
-    assert.strictEqual(find("mem-compare").hidden, false, "the comparison opens for an edit");
-    assert.strictEqual(find("mem-before").textContent, "Second memory", "before keeps the saved text");
-    assert.strictEqual(find("mem-after").textContent, "Edited text", "after shows the draft");
+    const compare = find("mem-compare");
+    assert.strictEqual(compare.hidden, false, "the comparison opens for an edit");
+    assert.strictEqual(compare.querySelector("[data-mem-before]").textContent, "Second memory",
+        "before keeps the saved text");
+    assert.strictEqual(compare.querySelector("[data-mem-after]").textContent, "Edited text",
+        "after shows the draft");
     context.GBMemoryReview.cancel();
     assert.strictEqual(context.MemState.draft, "Second memory", "cancel restores the draft");
     assert.strictEqual(find("mem-compare").hidden, true, "cancel hides the comparison");

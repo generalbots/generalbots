@@ -23,3 +23,14 @@ entity-chat-context = Context: {context}
 entity-chat-context-chip = {type}: {name}
 entity-chat-type-app = App
 entity-chat-handed-off = Added to Chat as a draft. Nothing is sent from here.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+entity-chat-followup = 검토용 후속 조치를 작성하세요. 보내지 마세요.
+entity-chat-update = 이 레코드 업데이트를 도와주세요. 저장하기 전에 변경할 필드를 물어보세요.
+entity-chat-question-label = 이 레코드에 대해 질문
+entity-chat-context-removed = 컨텍스트가 제거되었습니다. 초안은 컨텍스트 없이 열립니다.
+entity-chat-type-note = 노트
+entity-chat-type-record = 레코드
+entity-chat-type-selection = 선택 항목

@@ -45,6 +45,8 @@ function scopeQuery(){
 function filterBranch(branchId){
     state.currentBranch=branchId;state.stockTicket+=1;
     loadStock();
+    loadTopProducts();
+    loadPromos();
     updateStats();
     renderDashboard();
     renderPricing();

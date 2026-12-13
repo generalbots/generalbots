@@ -18,3 +18,4 @@ canvas-context-line = Canvas {target} · revision {rev} · {count} element(s): {
 canvas-chat-group-q = Explain this group and how it was assembled.
 canvas-drag-cancelled = Move cancelled
 canvas-selection-locked = The layer or element is locked. Unlock it to move or delete.
+canvas-selection-hint = Arrow keys nudge · Shift moves 10 px

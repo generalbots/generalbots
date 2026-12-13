@@ -23,3 +23,14 @@ entity-chat-context = Context: {context}
 entity-chat-context-chip = {type}: {name}
 entity-chat-type-app = App
 entity-chat-handed-off = Added to Chat as a draft. Nothing is sent from here.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+entity-chat-followup = 起草一份后续事项供我审核。不要发送。
+entity-chat-update = 帮我更新此记录。保存前先询问我要更改哪些字段。
+entity-chat-question-label = 询问此记录
+entity-chat-context-removed = 已移除上下文。草稿将在没有上下文的情况下打开。
+entity-chat-type-note = 便签
+entity-chat-type-record = 记录
+entity-chat-type-selection = 所选内容

@@ -53,6 +53,27 @@
   white-space: nowrap;
 }
 
+.canvas-selection-hint {
+  padding: 0 6px;
+  color: var(--id-muted);
+  font-size: var(--id-text-xs, 12px);
+  white-space: nowrap;
+}
+
+.canvas-selection-note {
+  padding: 0 6px;
+  color: var(--id-ink);
+  font-size: var(--id-text-xs, 12px);
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.canvas-selection-note[hidden] {
+  display: none;
+}
+
 .canvas-selection-sep {
   width: 1px;
   height: 20px;
@@ -153,6 +174,14 @@
     bottom: 8px;
     transform: none;
     border-radius: var(--id-radius-card);
+  }
+
+  .canvas-selection-hint {
+    display: none;
+  }
+
+  .canvas-selection-note {
+    max-width: 100%;
   }
 
   #canvas-chat-mount {

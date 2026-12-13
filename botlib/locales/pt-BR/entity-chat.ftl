@@ -23,3 +23,14 @@ entity-chat-context = Context: {context}
 entity-chat-context-chip = {type}: {name}
 entity-chat-type-app = App
 entity-chat-handed-off = Added to Chat as a draft. Nothing is sent from here.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+entity-chat-followup = Redija um follow-up para minha revisão. Não envie.
+entity-chat-update = Ajude-me a atualizar este registro. Pergunte quais campos alterar antes de salvar.
+entity-chat-question-label = Pergunte sobre este registro
+entity-chat-context-removed = Contexto removido. O rascunho abrirá sem ele.
+entity-chat-type-note = Nota
+entity-chat-type-record = Registro
+entity-chat-type-selection = Seleção

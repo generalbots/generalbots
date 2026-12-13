@@ -278,6 +278,9 @@
 
   function patch(key, text) {
     if (typeof text !== "string") return false;
+    clearTimeout(textTimers[key]);
+    delete textTimers[key];
+    delete textBases[key];
     if (serverMode) {
       const at = indexOfKey(serverNotes, key);
       if (at === -1) return false;

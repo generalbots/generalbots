@@ -172,6 +172,7 @@ function managerSandbox() {
   };
   sandbox.context.requestAnimationFrame = function (fn) { return sandbox.context.setTimeout(fn); };
   sandbox.context.requestIdleCallback = undefined;
+  sandbox.context.fetch = function () { return Promise.resolve({ ok: false }); };
   load("js/window-manager/01_registry.js", sandbox);
   load("js/window-manager/01b_compat.js", sandbox);
   load("js/window-manager/02_class_core.js", sandbox);
@@ -248,11 +249,12 @@ test("restoring a window re-scopes and re-checks its styles", function () {
   boot.wm._ensureWindowStyles("weather");
   flush(boot.sandbox, 4);
   assert(body.classList.contains("gb-window-ready"), "restore re-runs the style gate");
-  boot.wm._injectBodyContent("clock", '<div data-gb-app="clock">clock</div>');
-  assert(body.getAttribute("data-gb-window-app") === "clock", "re-injection replaces the owning app");
+  boot.wm._injectBodyContent("weather", '<div data-gb-app="weather">weather again</div>');
+  assert(body.getAttribute("data-gb-window-app") === "weather", "re-injection keeps the owning app");
   assert(!body.classList.contains("gb-window-ready"), "re-injection clears the stale ready state");
   flush(boot.sandbox, 4);
   assert(body.getAttribute("data-gb-window-style") === "ready", "the reused surface finishes ready");
+  assert(boot.wm._windowAppId("designer-42") === "designer", "dynamic window ids resolve to the base app");
 });
 
 test("narrow windows get a width contract independent of the viewport", function () {

@@ -18,3 +18,4 @@ canvas-context-line = Холст {target} · ревизия {rev} · {count} э�
 canvas-chat-group-q = Объясни эту группу и как она была собрана.
 canvas-drag-cancelled = Перемещение отменено
 canvas-selection-locked = Слой или элемент заблокирован. Разблокируйте, чтобы переместить или удалить.
+canvas-selection-hint = Стрелки перемещают · Shift — на 10 px

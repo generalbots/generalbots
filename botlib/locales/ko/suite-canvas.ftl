@@ -18,3 +18,4 @@ canvas-context-line = 캔버스 {target} · 리비전 {rev} · {count}개 요소
 canvas-chat-group-q = 이 그룹과 조립 방법을 설명하세요.
 canvas-drag-cancelled = 이동 취소됨
 canvas-selection-locked = 레이어나 요소가 잠겨 있습니다. 이동하거나 삭제하려면 잠금을 해제하세요.
+canvas-selection-hint = 화살표 키로 이동 · Shift로 10 px

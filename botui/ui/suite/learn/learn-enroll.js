@@ -85,6 +85,9 @@
     course.current_lesson_order = detail.current_lesson_order;
     course.progress = detail.percent;
     course.completed = Number(detail.percent) >= 100;
+    // #3536 — keep the catalog entry on the same fresh object; a catalog refresh
+    // already in flight may still hold the old lesson position.
+    if (api && typeof api.upsertCourse === "function") api.upsertCourse(course);
   }
 
   function renderContinue() {

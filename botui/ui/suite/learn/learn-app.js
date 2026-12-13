@@ -5,6 +5,9 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
   var certifications = [];
   var progress = {};
   var lastApiStatus = 0;
+  var coursesToken = 0;
+  var progressToken = 0;
+  var certificationsToken = 0;
   var enroll = null;
   var creator = null;
 
@@ -84,6 +87,13 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
 
   function isCompleted(course) {
     return Boolean(course && (course.completed === true || progressOf(course) >= 100));
+  }
+
+  function upsertCourse(course) {
+    if (!course) return;
+    var index = courses.findIndex(function (entry) { return entry.id === course.id; });
+    if (index >= 0) courses[index] = course;
+    else courses.push(course);
   }
 
   function switchTab(tab, btn) {
@@ -198,7 +208,11 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
   }
 
   async function loadCourses() {
+    // #3536 — a slower catalog response must not overwrite a newer one; progress
+    // recorded between the two requests would otherwise appear to go backwards.
+    var token = ++coursesToken;
     var data = await apiCall("/api/learn/courses");
+    if (token !== coursesToken) return;
     if (data) {
       courses = Array.isArray(data) ? data : [];
       renderCourses();
@@ -206,7 +220,9 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
   }
 
   async function loadCertifications() {
+    var token = ++certificationsToken;
     var data = await apiCall("/api/learn/certifications");
+    if (token !== certificationsToken) return;
     if (data) {
       certifications = Array.isArray(data) ? data : [];
       renderCertifications();
@@ -214,7 +230,9 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
   }
 
   async function loadProgress() {
+    var token = ++progressToken;
     var data = await apiCall("/api/learn/progress");
+    if (token !== progressToken) return;
     if (data) {
       progress = data || {};
       updateStats();
@@ -261,6 +279,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
   enroll = window.GBLearnEnroll ? window.GBLearnEnroll.init({
     t: t,
     getCourses: function () { return courses; },
+    upsertCourse: upsertCourse,
     post: apiCall,
     lastStatus: function () { return lastApiStatus; },
     icon: learnIcon,
