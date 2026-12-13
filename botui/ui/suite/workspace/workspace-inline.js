@@ -195,6 +195,17 @@
             }, true);
         }
 
+        var newPageButton = document.getElementById("new-page-btn");
+        if (newPageButton) {
+            newPageButton.addEventListener("htmx:afterRequest", function (e) {
+                if (!e.detail || !e.detail.successful) return;
+                setTimeout(function () {
+                    var items = document.querySelectorAll("#page-tree .page-title[data-page-id]");
+                    if (items.length) openWorkspacePage(items[items.length - 1].dataset.pageId);
+                }, 250);
+            });
+        }
+
         document.body.addEventListener("pageCreated", function (e) {
             var detail = e.detail || {};
             var id = detail.id || (detail.value && detail.value.id);

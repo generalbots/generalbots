@@ -130,6 +130,23 @@ pub async fn send_meeting_invites(
         )
             .into_response();
     };
+    // Rooms created from the Meet shell live in the in-memory service, not in
+    // the conversation store. They have no conversation membership row, so the
+    // store lookup would answer unknown_room before the invite is built (#3351).
+    let live_room = crate::service::shared_meeting_service(&state)
+        .get_room(&room_id.to_string())
+        .await;
+    if live_room.is_some() {
+        return (
+            StatusCode::OK,
+            Json(serde_json::json!({
+                "status": "invite_created",
+                "link": format!("/meet?room={room_id}"),
+                "recipients": payload.emails,
+            })),
+        )
+            .into_response();
+    }
     let member = match crate::room_handlers::member_for(&state, &user, room_id).await {
         Ok(member) => member,
         Err(error) => return error.into_response(),
