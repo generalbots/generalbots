@@ -1909,3 +1909,23 @@ learn-app-lesson-desc = Открывает пустой черновик уро�
 learn-app-quiz-desc = Открывает пустой черновик теста в редакторе.
 learn-app-template-group = Шаблоны контента
 learn-app-video-desc = Открывает пустой черновик видео в редакторе.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+timer-resume = Продолжить
+timer-skip = Пропустить
+timer-skip-title = Перейти к следующему интервалу
+timer-phase-active = Активный этап: {mode}
+timer-expected-finish = Ожидаемое окончание в {time}
+timer-paused-at = Пауза, осталось {time}
+timer-next-interval = Следующий интервал: {mode} ({minutes} мин)
+timer-mode-keep = Оставить
+timer-mode-switch = Переключить
+timer-mode-switch-question = Переключиться на {mode}? Текущий сеанс {current} продолжится, пока вы не выберете «Переключить».
+timer-skipped = Пропущено. Активный этап: {mode}
+timer-plan-block = Спланировать блок концентрации
+timer-plan-title = Спланировать блок концентрации
+timer-plan-question = Помогите спланировать блок концентрации и перерывы вокруг него.
+timer-plan-context = {mode} · {minutes} мин
+timer-chat-unavailable = Чат здесь недоступен. Откройте Чат на рабочем столе, чтобы спланировать блок концентрации.

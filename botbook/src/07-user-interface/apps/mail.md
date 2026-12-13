@@ -50,6 +50,26 @@ Mail is the email application in General Bots Suite. Read, compose, and organize
 | **Label** | Organize with labels |
 | **Delete** | Move to trash |
 
+### Addressing, recipient chips and drafts
+
+Typing in **To** or **Cc** opens one suggestion list built from recent
+correspondents of the caller's mailboxes, permitted XRM contacts and directory
+entries; each row names its source. Arrow keys move, Enter picks, Escape closes,
+and the list is scoped to the selected mailbox. **Bcc** never searches, so a
+blind copy is not exposed through the picker.
+
+A picked or typed address becomes an editable chip: it can be removed with
+`Backspace`, moved between To/Cc/Bcc, or pasted as a list. An address that is not
+valid stays visible with its own warning, and Send refuses it. The composer keeps
+a local snapshot per account on every change, so minimizing, closing or losing
+the network keeps the text. **Save Draft** writes the same row
+(`POST /api/email/draft/auto` with `draft_id`) instead of creating a copy; the
+**Drafts** view reopens it from `GET /api/email/draft/:id`. A row deleted
+elsewhere is
+saved as a copy, and Discard or a successful Send deletes it. Attachment names
+travel with the draft; only a file that fits the snapshot budget is restored
+from the device, and the status line asks for the others to be attached again.
+
 ### Reviewable tone edits
 
 The composer offers neutral, warm, concise, formal and firm rewrites. The

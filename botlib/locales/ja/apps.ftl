@@ -1906,3 +1906,23 @@ learn-app-lesson-desc = エディターで空のレッスン下書きを開き�
 learn-app-quiz-desc = エディターで空のクイズ下書きを開きます。
 learn-app-template-group = コンテンツテンプレート
 learn-app-video-desc = エディターで空の動画下書きを開きます。
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+timer-resume = 再開
+timer-skip = スキップ
+timer-skip-title = 次のインターバルへスキップ
+timer-phase-active = 実行中のフェーズ: {mode}
+timer-expected-finish = 終了予定 {time}
+timer-paused-at = 一時停止中、残り {time}
+timer-next-interval = 次のインターバル: {mode}（{minutes} 分）
+timer-mode-keep = 実行を続ける
+timer-mode-switch = 切り替え
+timer-mode-switch-question = {mode} に切り替えますか？「切り替え」を選ぶまで現在の {current} セッションは実行され続けます。
+timer-skipped = スキップしました。実行中のフェーズ: {mode}
+timer-plan-block = 集中ブロックを計画
+timer-plan-title = 集中ブロックを計画
+timer-plan-question = 集中ブロックとその周りの休憩を計画するのを手伝ってください。
+timer-plan-context = {mode} · {minutes} 分
+timer-chat-unavailable = ここではチャットを利用できません。デスクトップからチャットを開いて集中ブロックを計画してください。

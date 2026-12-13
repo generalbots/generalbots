@@ -1909,3 +1909,23 @@ learn-app-lesson-desc = Opens a blank lesson draft in the editor.
 learn-app-quiz-desc = Opens a blank quiz draft in the editor.
 learn-app-template-group = Content templates
 learn-app-video-desc = Opens a blank video draft in the editor.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+timer-resume = Resume
+timer-skip = Skip
+timer-skip-title = Skip to the next interval
+timer-phase-active = Active phase: {mode}
+timer-expected-finish = Expected to finish at {time}
+timer-paused-at = Paused with {time} left
+timer-next-interval = Next interval: {mode} ({minutes} min)
+timer-mode-keep = Keep running
+timer-mode-switch = Switch
+timer-mode-switch-question = Switch to {mode}? The current {current} session will keep running until you choose Switch.
+timer-skipped = Skipped. Active phase: {mode}
+timer-plan-block = Plan a focus block
+timer-plan-title = Plan a focus block
+timer-plan-question = Help me plan a focus block and the breaks around it.
+timer-plan-context = {mode} · {minutes} min
+timer-chat-unavailable = Chat is not available here. Open Chat from the desktop to plan a focus block.

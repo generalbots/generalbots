@@ -319,6 +319,7 @@
         barEl.querySelector("[data-editor-next]").addEventListener("click", function () {
             if (window.GBEditorChanges.stepChange) window.GBEditorChanges.stepChange(1);
         });
+        barEl.querySelector("[data-editor-compare]").setAttribute("aria-keyshortcuts", "Alt+Shift+C");
         barEl.querySelector("[data-editor-compare]").addEventListener("click", toggleCompare);
 
         compareEl = document.createElement("div");
@@ -437,6 +438,7 @@
         renderChangedList: renderChangedList,
         updateBar: updateBar,
         syncDirtyIndicator: syncDirtyIndicator,
+        toggleCompare: toggleCompare,
         saveBuffer: null
     };
 })(window, document);

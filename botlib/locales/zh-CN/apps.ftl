@@ -1906,3 +1906,23 @@ learn-app-lesson-desc = 在编辑器中打开空白课节草稿。
 learn-app-quiz-desc = 在编辑器中打开空白测验草稿。
 learn-app-template-group = 内容模板
 learn-app-video-desc = 在编辑器中打开空白视频草稿。
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+timer-resume = 继续
+timer-skip = 跳过
+timer-skip-title = 跳到下一个间隔
+timer-phase-active = 当前阶段：{mode}
+timer-expected-finish = 预计 {time} 结束
+timer-paused-at = 已暂停，剩余 {time}
+timer-next-interval = 下一个间隔：{mode}（{minutes} 分钟）
+timer-mode-keep = 继续运行
+timer-mode-switch = 切换
+timer-mode-switch-question = 切换到 {mode}？在你选择“切换”之前，当前的 {current} 会话会继续运行。
+timer-skipped = 已跳过。当前阶段：{mode}
+timer-plan-block = 规划专注时段
+timer-plan-title = 规划专注时段
+timer-plan-question = 帮我规划一个专注时段及其周围的休息。
+timer-plan-context = {mode} · {minutes} 分钟
+timer-chat-unavailable = 此处无法使用聊天。请从桌面打开聊天来规划专注时段。

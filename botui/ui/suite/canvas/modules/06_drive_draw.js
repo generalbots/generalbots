@@ -156,6 +156,10 @@
                 } catch (e) { return; }
                 var items = Array.isArray(parsed.elements) ? parsed.elements : [];
                 var app = window._canvasApp;
+                if (app && typeof app.setDocumentLayers === "function") {
+                    app.setDocumentLayers(parsed.layers, parsed.activeLayerId);
+                }
+                if (app) app.connectors = Array.isArray(parsed.connectors) ? parsed.connectors : [];
                 if (app && typeof app.setCanvasElements === "function") {
                     app.setCanvasElements(items.map(toCanvasElement).filter(Boolean));
                 }
@@ -182,8 +186,10 @@
             version: 3,
             title: canvasTitle(),
             elements: els,
-            connectors: [],
+            connectors: app && Array.isArray(app.connectors) ? app.connectors : [],
             generated: currentGenerated(),
+            layers: app && Array.isArray(app.layers) ? app.layers : undefined,
+            activeLayerId: app ? app.activeLayerId : undefined,
         };
         var stored = window.GBCanvasDrawCodec && typeof window.GBCanvasDrawCodec.encodeDocument === "function"
             ? window.GBCanvasDrawCodec.encodeDocument(drawDocument)
@@ -192,7 +198,7 @@
                 version: 2,
                 title: drawDocument.title,
                 elements: serializeElements(els),
-                connectors: [],
+                connectors: drawDocument.connectors,
                 generated: drawDocument.generated,
             };
         var content = JSON.stringify(stored);

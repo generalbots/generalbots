@@ -357,6 +357,16 @@ pub fn configure_router() -> Router {
         .route("/suite/compliance/", get(legacy_compliance_redirect))
         .route("/suite/compliance/*path", get(legacy_compliance_redirect));
 
+    // #3542 — the retired Concierge shortcut lands in Chat with the goal
+    // planning control instead of a removed app or a direct `/suite/` 404.
+    router = router
+        .route("/concierge", get(legacy_concierge_redirect))
+        .route("/concierge/", get(legacy_concierge_redirect))
+        .route("/concierge/*path", get(legacy_concierge_redirect))
+        .route("/suite/concierge", get(legacy_concierge_redirect))
+        .route("/suite/concierge/", get(legacy_concierge_redirect))
+        .route("/suite/concierge/*path", get(legacy_concierge_redirect));
+
     router = add_static_routes(router, &suite_path);
 
     harden(

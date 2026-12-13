@@ -1906,3 +1906,23 @@ learn-app-lesson-desc = Öffnet einen leeren Lektionsentwurf im Editor.
 learn-app-quiz-desc = Öffnet einen leeren Quizentwurf im Editor.
 learn-app-template-group = Inhaltsvorlagen
 learn-app-video-desc = Öffnet einen leeren Videoentwurf im Editor.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+timer-resume = Fortsetzen
+timer-skip = Überspringen
+timer-skip-title = Zum nächsten Intervall springen
+timer-phase-active = Aktive Phase: {mode}
+timer-expected-finish = Voraussichtliches Ende um {time}
+timer-paused-at = Pausiert, {time} verbleiben
+timer-next-interval = Nächstes Intervall: {mode} ({minutes} Min.)
+timer-mode-keep = Weiterlaufen
+timer-mode-switch = Wechseln
+timer-mode-switch-question = Zu {mode} wechseln? Die aktuelle Sitzung {current} läuft weiter, bis Sie Wechseln wählen.
+timer-skipped = Übersprungen. Aktive Phase: {mode}
+timer-plan-block = Fokusblock planen
+timer-plan-title = Fokusblock planen
+timer-plan-question = Helfen Sie mir, einen Fokusblock und die Pausen darum herum zu planen.
+timer-plan-context = {mode} · {minutes} Min.
+timer-chat-unavailable = Chat ist hier nicht verfügbar. Öffnen Sie Chat vom Desktop aus, um einen Fokusblock zu planen.

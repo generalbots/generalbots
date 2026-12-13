@@ -90,6 +90,7 @@
     if (current.listId !== listId) {
       current.list = null;
       current.error = "";
+      current.loadFailed = false;
       if (typeof M.resetPanel === "function") M.resetPanel();
     }
   }
@@ -123,10 +124,12 @@
         current.members = (data && data.members) || [];
         current.unique = (data && data.unique_count != null) ? data.unique_count : current.members.length;
         current.error = "";
+        current.loadFailed = false;
       })
       .catch(function (error) {
         current.members = [];
         current.unique = 0;
+        current.loadFailed = true;
         current.error = t("lists-members-load-failed", "Could not load this audience: {reason}", {
           reason: error && error.message ? error.message : String(error),
         });

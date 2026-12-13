@@ -1906,3 +1906,23 @@ learn-app-lesson-desc = Ouvre un brouillon de leçon vierge dans l'éditeur.
 learn-app-quiz-desc = Ouvre un brouillon de quiz vierge dans l'éditeur.
 learn-app-template-group = Modèles de contenu
 learn-app-video-desc = Ouvre un brouillon vidéo vierge dans l'éditeur.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+timer-resume = Reprendre
+timer-skip = Passer
+timer-skip-title = Passer à l’intervalle suivant
+timer-phase-active = Phase active : {mode}
+timer-expected-finish = Fin prévue à {time}
+timer-paused-at = En pause, {time} restantes
+timer-next-interval = Intervalle suivant : {mode} ({minutes} min)
+timer-mode-keep = Continuer
+timer-mode-switch = Changer
+timer-mode-switch-question = Passer à {mode} ? La session {current} continue jusqu’à ce que vous choisissiez Changer.
+timer-skipped = Passé. Phase active : {mode}
+timer-plan-block = Planifier un bloc de concentration
+timer-plan-title = Planifier un bloc de concentration
+timer-plan-question = Aidez-moi à planifier un bloc de concentration et les pauses autour.
+timer-plan-context = {mode} · {minutes} min
+timer-chat-unavailable = Le Chat n’est pas disponible ici. Ouvrez le Chat depuis le bureau pour planifier un bloc de concentration.

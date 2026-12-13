@@ -1909,3 +1909,23 @@ learn-app-lesson-desc = Apre una bozza di lezione vuota nell'editor.
 learn-app-quiz-desc = Apre una bozza di quiz vuota nell'editor.
 learn-app-template-group = Modelli di contenuto
 learn-app-video-desc = Apre una bozza video vuota nell'editor.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+timer-resume = Riprendi
+timer-skip = Salta
+timer-skip-title = Passa all’intervallo successivo
+timer-phase-active = Fase attiva: {mode}
+timer-expected-finish = Fine prevista alle {time}
+timer-paused-at = In pausa, mancano {time}
+timer-next-interval = Prossimo intervallo: {mode} ({minutes} min)
+timer-mode-keep = Mantieni in esecuzione
+timer-mode-switch = Cambia
+timer-mode-switch-question = Passare a {mode}? La sessione {current} in corso continua finché non scegli Cambia.
+timer-skipped = Saltato. Fase attiva: {mode}
+timer-plan-block = Pianifica un blocco di concentrazione
+timer-plan-title = Pianifica un blocco di concentrazione
+timer-plan-question = Aiutami a pianificare un blocco di concentrazione e le pause intorno.
+timer-plan-context = {mode} · {minutes} min
+timer-chat-unavailable = Chat non è disponibile qui. Apri Chat dal desktop per pianificare un blocco di concentrazione.

@@ -1907,3 +1907,23 @@ learn-app-lesson-desc = Abre um rascunho de lição em branco no editor.
 learn-app-quiz-desc = Abre um rascunho de quiz em branco no editor.
 learn-app-template-group = Modelos de conteúdo
 learn-app-video-desc = Abre um rascunho de vídeo em branco no editor.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+timer-resume = Retomar
+timer-skip = Pular
+timer-skip-title = Pular para o próximo intervalo
+timer-phase-active = Fase ativa: {mode}
+timer-expected-finish = Término previsto às {time}
+timer-paused-at = Pausado, faltam {time}
+timer-next-interval = Próximo intervalo: {mode} ({minutes} min)
+timer-mode-keep = Manter em execução
+timer-mode-switch = Trocar
+timer-mode-switch-question = Trocar para {mode}? A sessão {current} atual continua até você escolher Trocar.
+timer-skipped = Pulado. Fase ativa: {mode}
+timer-plan-block = Planejar um bloco de foco
+timer-plan-title = Planejar um bloco de foco
+timer-plan-question = Ajude-me a planejar um bloco de foco e as pausas ao redor dele.
+timer-plan-context = {mode} · {minutes} min
+timer-chat-unavailable = O Chat não está disponível aqui. Abra o Chat na área de trabalho para planejar um bloco de foco.

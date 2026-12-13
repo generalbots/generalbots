@@ -193,10 +193,11 @@ function flush(rounds) {
 
 function boot(options) {
     const settings = options || {};
-    const ids = memoryDom();
+    const dom = memoryDom();
+    const ids = dom.ids;
     const calls = [];
     const sandbox = {
-        document: ids.document || null,
+        document: dom.document,
         window: null,
         console,
         Date,
@@ -214,11 +215,6 @@ function boot(options) {
         gbT(key, fallback) { return fallback == null ? key : String(fallback); }
     };
     sandbox.window = sandbox;
-    sandbox.document = Object.assign(ids.document, {});
-    Object.keys(ids).forEach((key) => {
-        if (key !== "document") sandbox.document[`el:${key}`] = ids[key];
-    });
-    sandbox.document.getElementById = (id) => ids[id] || null;
     const context = vm.createContext(sandbox);
     const files = ["botui/ui/suite/memory/memory-state.js",
         "botui/ui/suite/memory/memory-review.js",

@@ -1909,3 +1909,23 @@ learn-app-lesson-desc = 편집기에서 빈 레슨 초안을 엽니다.
 learn-app-quiz-desc = 편집기에서 빈 퀴즈 초안을 엽니다.
 learn-app-template-group = 콘텐츠 템플릿
 learn-app-video-desc = 편집기에서 빈 동영상 초안을 엽니다.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+timer-resume = 재개
+timer-skip = 건너뛰기
+timer-skip-title = 다음 구간으로 건너뛰기
+timer-phase-active = 진행 중인 단계: {mode}
+timer-expected-finish = {time}에 종료 예정
+timer-paused-at = 일시정지됨, {time} 남음
+timer-next-interval = 다음 구간: {mode} ({minutes}분)
+timer-mode-keep = 계속 실행
+timer-mode-switch = 전환
+timer-mode-switch-question = {mode}(으)로 전환할까요? 전환을 선택할 때까지 현재 {current} 세션이 계속 실행됩니다.
+timer-skipped = 건너뛰었습니다. 진행 중인 단계: {mode}
+timer-plan-block = 집중 블록 계획
+timer-plan-title = 집중 블록 계획
+timer-plan-question = 집중 블록과 그 주변 휴식 시간을 계획하도록 도와주세요.
+timer-plan-context = {mode} · {minutes}분
+timer-chat-unavailable = 여기서는 채팅을 사용할 수 없습니다. 데스크톱에서 채팅을 열어 집중 블록을 계획하세요.

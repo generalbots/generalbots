@@ -1904,3 +1904,23 @@ learn-app-lesson-desc = Abre un borrador de lección en blanco en el editor.
 learn-app-quiz-desc = Abre un borrador de cuestionario en blanco en el editor.
 learn-app-template-group = Plantillas de contenido
 learn-app-video-desc = Abre un borrador de vídeo en blanco en el editor.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+timer-resume = Reanudar
+timer-skip = Omitir
+timer-skip-title = Pasar al siguiente intervalo
+timer-phase-active = Fase activa: {mode}
+timer-expected-finish = Finalización prevista a las {time}
+timer-paused-at = En pausa, quedan {time}
+timer-next-interval = Siguiente intervalo: {mode} ({minutes} min)
+timer-mode-keep = Mantener en marcha
+timer-mode-switch = Cambiar
+timer-mode-switch-question = ¿Cambiar a {mode}? La sesión {current} actual seguirá hasta que elijas Cambiar.
+timer-skipped = Omitido. Fase activa: {mode}
+timer-plan-block = Planificar un bloque de concentración
+timer-plan-title = Planificar un bloque de concentración
+timer-plan-question = Ayúdame a planificar un bloque de concentración y los descansos.
+timer-plan-context = {mode} · {minutes} min
+timer-chat-unavailable = El Chat no está disponible aquí. Abre Chat desde el escritorio para planificar un bloque de concentración.
