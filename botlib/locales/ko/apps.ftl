@@ -1704,6 +1704,13 @@ memory-load-error = 기억 불러오기 실패: { $error }
 memory-content-required = 내용이 필요합니다.
 memory-saved = 기억이 저장되었습니다.
 memory-save-failed = 저장 실패: { $error }
+memory-saving = 저장 중…
+memory-export-failed = 내보내기 실패: { $error }
+memory-import-select-file = 먼저 JSON 파일을 선택하세요.
+memory-import-invalid-shape = JSON 배열 또는 items 배열이 있는 객체가 필요합니다.
+memory-import-invalid-file = 잘못된 파일: { $error }
+memory-import-failed = 가져오기 실패: { $error }
+memory-forgetting = 삭제 중…
 memory-forgotten = 기억을 잊었습니다.
 memory-forget-failed = 이 기억을 잊을 수 없습니다: { $error }
 memory-pin = 기억 고정
@@ -1868,3 +1875,17 @@ learn-app-published = 콘텐츠가 게시되었습니다.
 learn-app-error-signin = 학습 콘텐츠를 만들거나 저장하려면 로그인하세요.
 learn-app-error-restricted = 학습 콘텐츠를 만들 권한이 없습니다. 관리자에게 액세스를 요청하세요.
 learn-app-error-request = 요청을 완료할 수 없습니다. 다시 시도하세요.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+notes-arrange = 정렬
+notes-list-view = 목록 보기
+notes-hide-board = 보드 숨기기
+notes-show-board = 보드 표시
+notes-board-hidden = 보드가 숨겨져 있습니다. 노트는 계속 저장되어 있습니다.
+notes-chat-task = 이 노트를 작업 초안으로
+notes-chat-question = 이 노트를 작업 초안으로 바꿔 주세요. 만들기 전에 초안을 보여 주고 확인을 받으세요.
+notes-chat-context = 노트: {text}
+notes-save-failed-note = “{text}”(으)로 시작하는 노트를 저장할 수 없습니다.
+notes-save-failed-more = {count}개 노트를 확인해야 합니다.

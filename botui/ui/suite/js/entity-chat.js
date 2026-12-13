@@ -3,6 +3,7 @@
    desktop deep-link query, URL history, storage or an app's global params. */
 (function () {
     "use strict";
+    if (window.GBEntityChat) return;
     const types = new Set(["app", "account", "contact", "lead", "deal", "opportunity",
         "person", "employee", "quote", "order", "campaign", "event", "approval",
         "invoice", "product", "price_list", "source", "metric", "list", "template"]);
@@ -337,42 +338,6 @@
         };
     }
 
-    // #3542 — the retired Concierge launcher used to run a plan. The same goal
-    // now becomes a reviewed Chat draft: the handoff never sends or executes it.
-    function planGoal(question) {
-        const prompt = String(question || "").trim().slice(0, 240) ||
-            t("chat-plan-goal-prompt", "Help me break down a goal");
-        return open({
-            type: "app",
-            id: "goal-planning",
-            name: t("chat-plan-goal-context", "Goal planning"),
-            question: prompt,
-            noMention: true
-        });
-    }
-
-    function attachGoal(host, config) {
-        config = config || {};
-        return attach(host, {
-            id: config.id || "goal-planning",
-            entity: {
-                type: "app",
-                id: "goal-planning",
-                name: t("chat-plan-goal-context", "Goal planning")
-            },
-            context: t("chat-plan-goal-context", "Goal planning"),
-            question: config.question || t("chat-plan-goal-prompt", "Help me break down a goal"),
-            label: config.label || t("chat-plan-goal-question", "What goal should we break down?"),
-            actionLabel: config.actionLabel || t("chat-plan-goal-open", "Plan in Chat"),
-            note: config.note || "",
-            noMention: true,
-            title: config.title || t("chat-plan-goal-title", "Plan a goal"),
-            recheck: config.recheck || chatAvailable,
-            unavailable: t("chat-plan-goal-unavailable",
-                "Goal planning is unavailable in Chat right now. Your draft was kept.")
-        });
-    }
-
     // Only enabled app identifiers from the suite registry become mentions.
     function header(id) {
         if (excluded.has(id) || !/^[a-z0-9_-]+$/i.test(id)) return "";
@@ -453,6 +418,6 @@
         if (app) open({ type: "app", id: app.id, name: window.gbAppTitle?.(app) || app.title });
     });
     window.GBEntityChat = {
-        open, header, ready, attach, mount, closeMount, handoff, planGoal, attachGoal
+        open, header, ready, attach, mount, closeMount, handoff, chatAvailable
     };
 })();

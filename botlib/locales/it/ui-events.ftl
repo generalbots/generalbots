@@ -54,7 +54,7 @@ events-replay-now = Ripeti questa consegna
 events-replay-scope = Ambito: una lettera morta per questo tenant, consegnata al massimo una volta. La selezione non ripete mai.
 events-replay-scope-live = Questo evento non è una lettera morta: nulla da ripetere.
 events-chat-question = Spiega l’errore di consegna e i prossimi controlli sicuri.
-events-chat-context = Evento {type} ({id}), stato {status}, correlazione {correlation}, avvenuto {time}. Nessun payload, header o indirizzo.
+events-chat-context = Evento {type} ({id}), stato {status}. Nessun payload, header o indirizzi.
 
 # #3475 — administrative stream connection and Chat recheck.
 events-stream-connecting = Connessione al flusso di eventi…

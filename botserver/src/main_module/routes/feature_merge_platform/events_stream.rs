@@ -154,9 +154,11 @@ async fn stream_events(
     headers: HeaderMap,
 ) -> Result<Sse<NativeEventStream>, axum::response::Response> {
     let types = authorize(&state, &headers, &params)?;
-    let cursor = runtime().stream().len();
-    let start = stream_start(cursor, types.is_empty());
+    let start = stream_start(runtime().stream().len(), types.is_empty());
     let pending: Vec<NativeEnvelope> = runtime().stream().since(start).into_iter().rev().collect();
+    // Advance past everything captured in the backlog; the socket continues
+    // from the first envelope that arrived after it was built.
+    let cursor = start + pending.len();
     let stream = futures::stream::unfold(
         (cursor, types, pending),
         move |(mut cursor, types, mut pending)| async move {
@@ -200,10 +202,9 @@ async fn events_ws(
         Ok(types) => types,
         Err(response) => return response,
     };
-    let cursor = runtime().stream().len();
-    let backlog: Vec<NativeEnvelope> = runtime()
-        .stream()
-        .since(stream_start(cursor, types.is_empty()));
+    let start = stream_start(runtime().stream().len(), types.is_empty());
+    let backlog: Vec<NativeEnvelope> = runtime().stream().since(start);
+    let cursor = start + backlog.len();
     ws.on_upgrade(move |socket| serve_events_ws(socket, types, cursor, backlog))
 }
 

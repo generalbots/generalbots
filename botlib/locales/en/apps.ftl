@@ -1704,6 +1704,13 @@ memory-load-error = Failed to load memories: { $error }
 memory-content-required = Content is required.
 memory-saved = Memory saved.
 memory-save-failed = Save failed: { $error }
+memory-saving = Saving…
+memory-export-failed = Export failed: { $error }
+memory-import-select-file = Select a JSON file first.
+memory-import-invalid-shape = Expected a JSON array or an object with an items array.
+memory-import-invalid-file = Invalid file: { $error }
+memory-import-failed = Import failed: { $error }
+memory-forgetting = Removing…
 memory-forgotten = Memory forgotten.
 memory-forget-failed = Could not forget this memory: { $error }
 memory-pin = Pin memory
@@ -1868,3 +1875,17 @@ learn-app-published = Content published.
 learn-app-error-signin = Sign in to create or save learning content.
 learn-app-error-restricted = You do not have permission to author learning content. Ask an administrator for access.
 learn-app-error-request = The request could not be completed. Please try again.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+notes-arrange = Arrange
+notes-list-view = List view
+notes-hide-board = Hide board
+notes-show-board = Show board
+notes-board-hidden = The board is hidden. Your notes are still saved.
+notes-chat-task = Turn this note into a task draft
+notes-chat-question = Turn this note into a task draft. Show me the draft and ask before creating anything.
+notes-chat-context = Note: {text}
+notes-save-failed-note = Could not save the note starting “{text}”.
+notes-save-failed-more = {count} notes need attention.

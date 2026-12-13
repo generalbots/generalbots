@@ -54,7 +54,7 @@ events-replay-now = 이 전달 재시도
 events-replay-scope = 범위: 이 테넌트의 실패 전달 1건, 최대 1회. 선택만으로는 재시도되지 않습니다.
 events-replay-scope-live = 이 이벤트는 실패하지 않아 재시도할 것이 없습니다.
 events-chat-question = 전달 실패와 안전한 다음 확인을 설명하세요.
-events-chat-context = 이벤트 {type}({id}), 상태 {status}, 상관 {correlation}, 발생 {time}. payload, 헤더, 주소는 제외됩니다.
+events-chat-context = 이벤트 {type} ({id}), 상태 {status}. 페이로드, 헤더 또는 주소는 포함하지 않습니다.
 
 # #3475 — administrative stream connection and Chat recheck.
 events-stream-connecting = 이벤트 스트림에 연결하는 중…

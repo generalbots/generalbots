@@ -95,6 +95,14 @@ diesel::table! {
     created_at -> Nullable<Timestamptz>,
     updated_at -> Nullable<Timestamptz>,
     branch_id -> Uuid,
+    // #3484 — editable source, guided design and the bounded inline JPEG stay
+    // separate from the delivered content_html/content_plain.
+    source_svg -> Text,
+    design_json -> Jsonb,
+    account_scope -> Jsonb,
+    image_cid -> Nullable<Text>,
+    image_alt -> Nullable<Text>,
+    image_jpeg -> Nullable<Binary>,
     }
 }
 

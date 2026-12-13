@@ -749,6 +749,7 @@ mail-draft-saved = 임시 저장됨
 mail-draft-saved-copy = 초안이 복사본으로 저장되었습니다.
 mail-draft-offline = 서버에 연결하지 못했습니다. 텍스트는 유지됩니다. 다시 시도하세요.
 mail-draft-not-saved = 초안이 저장되지 않았습니다({error}). 텍스트는 유지됩니다.
+mail-draft-attachment-reattach = {name}을(를) 다시 첨부하세요: 초안에는 파일 이름만 저장됩니다.
 calendar-attendees-error = 게스트 목록을 불러오지 못했습니다.
 
 research-save-saved = 컬렉션에 저장됨

@@ -54,7 +54,7 @@ events-replay-now = Повторить доставку
 events-replay-scope = Область: одно недоставленное событие этого тенанта, не более одного раза. Выбор не запускает повтор.
 events-replay-scope-live = Событие доставлено, повторять нечего.
 events-chat-question = Объясните сбой доставки и безопасные следующие проверки.
-events-chat-context = Событие {type} ({id}), статус {status}, корреляция {correlation}, время {time}. Без payload, заголовков и адресов.
+events-chat-context = Событие {type} ({id}), статус {status}. Без полезной нагрузки, заголовков и адресов.
 
 # #3475 — administrative stream connection and Chat recheck.
 events-stream-connecting = Подключение к потоку событий…

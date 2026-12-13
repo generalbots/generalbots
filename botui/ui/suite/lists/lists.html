@@ -220,8 +220,8 @@
       <aside class="gb-segment-preview" aria-labelledby="gb-segment-preview-title">
         <h3 id="gb-segment-preview-title" data-i18n="segments-preview-title">Preview</h3>
         <div id="gb-segment-results" role="status" aria-live="polite">
-          <p id="gb-segment-source" class="gb-segment-source is-sample"
-             data-i18n="segments-preview-source-sample">SAMPLE DATA — OFFLINE ESTIMATE (not from server)</p>
+          <p id="gb-segment-source" class="gb-segment-source is-unavailable"
+             data-i18n="segments-preview-source-unavailable">Preview unavailable — no server response</p>
           <p class="gb-segment-count"><strong id="gb-segment-count-value">—</strong>
             <span data-i18n="segments-preview-count-label">Matched contacts</span></p>
           <p id="gb-segment-suppressed" class="gb-segment-suppressed"></p>
@@ -235,7 +235,7 @@
           <tbody id="gb-segment-preview-rows"></tbody>
         </table>
         <p id="gb-segment-preview-empty" class="gb-segment-preview-empty" data-i18n="segments-preview-empty">
-          No sample matches for these conditions.</p>
+          No preview results yet.</p>
         <p id="gb-segment-sample-note" class="gb-segment-sample-note" data-i18n="segments-sample-note">
           Example rows from sample data, not real contacts.</p>
       </aside>
@@ -266,8 +266,6 @@
 <script src="/suite/lists/modules/05_render.js"></script>
 <script src="/suite/lists/modules/06_dialog.js"></script>
 <script src="/suite/lists/modules/07_membership.js?v=2"></script>
-<script src="/suite/lists/modules/08_membership_panel.js?v=1"></script>
-<script src="/suite/lists/modules/09_membership_import.js?v=1"></script>
 <script src="/suite/lists/modules/08_membership_panel.js?v=1"></script>
 <script src="/suite/lists/modules/09_membership_import.js?v=1"></script>
 <script src="/suite/js/entity-chat.js?v=1"></script>

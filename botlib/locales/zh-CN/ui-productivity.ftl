@@ -739,6 +739,7 @@ mail-draft-saved = 草稿已保存
 mail-draft-saved-copy = 草稿已另存为副本。
 mail-draft-offline = 无法连接服务器。您的文本已保留，请重试。
 mail-draft-not-saved = 草稿未保存（{error}）。您的文本已保留。
+mail-draft-attachment-reattach = 请重新附加 {name}：草稿仅保留文件名。
 calendar-attendees-error = 无法加载来宾列表。
 
 # #3362 — paper save feedback

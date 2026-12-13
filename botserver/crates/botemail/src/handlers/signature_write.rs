@@ -306,7 +306,17 @@ pub async fn update_signature(
 /// Validates the vector source and flattens the uploaded JPEG without storing
 /// anything. The editor calls this before saving, so an invalid design never
 /// reaches the database and no public asset is created.
-pub async fn render_signature(Json(payload): Json<RenderSignatureRequest>) -> impl IntoResponse {
+pub async fn render_signature(
+    headers: axum::http::HeaderMap,
+    Json(payload): Json<RenderSignatureRequest>,
+) -> impl IntoResponse {
+    if extract_user_from_session(&headers).is_err() {
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(json!({ "success": false, "error": "Authentication required" })),
+        )
+            .into_response();
+    }
     let source = payload.source_svg.as_deref().unwrap_or_default();
     let sanitised_source = match sanitize_svg(source) {
         Ok(vector) => vector,

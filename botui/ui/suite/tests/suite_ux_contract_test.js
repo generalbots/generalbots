@@ -148,7 +148,7 @@ check(/focusTab\(Math\.min\(index/.test(browserTabs), "focus follows the tab nea
 const terminal = suite("js/terminal.js");
 check(/terminal-close-tab-confirm/.test(terminal) && /end its shell session/.test(terminal), "terminal close says it ends the shell session");
 check(/if \(index < this\.active\) this\.active -= 1/.test(terminal), "closing a background terminal keeps the active tab");
-check(/this\.switchTab\(this\.active\)/.test(terminal) && /tab\.term\.focus\(\)/.test(terminal), "terminal focus is restored after a close");
+check(/this\.focusTab\(Math\.min\(index/.test(terminal), "terminal focus is restored after a close");
 
 /* ── #3600 KYC signing without a pointer ──────────────────────────────── */
 const kyc = suite("kyc/kyc.html");

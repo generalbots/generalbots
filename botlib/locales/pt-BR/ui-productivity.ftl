@@ -753,6 +753,7 @@ mail-draft-saved = Rascunho salvo
 mail-draft-saved-copy = Rascunho salvo como cópia.
 mail-draft-offline = Não foi possível contactar o servidor. Seu texto foi mantido; tente novamente.
 mail-draft-not-saved = O rascunho não foi salvo ({error}). Seu texto foi mantido.
+mail-draft-attachment-reattach = Reanexe {name}: o rascunho mantém apenas o nome do arquivo.
 calendar-attendees-error = Não foi possível carregar a lista de convidados.
 
 research-save-saved = Salvo na coleção

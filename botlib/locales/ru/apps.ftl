@@ -1704,6 +1704,13 @@ memory-load-error = Ошибка загрузки воспоминаний: { $e
 memory-content-required = Требуется содержание.
 memory-saved = Воспоминание сохранено.
 memory-save-failed = Ошибка сохранения: { $error }
+memory-saving = Сохранение…
+memory-export-failed = Не удалось экспортировать: { $error }
+memory-import-select-file = Сначала выберите файл JSON.
+memory-import-invalid-shape = Ожидался массив JSON или объект с массивом items.
+memory-import-invalid-file = Недопустимый файл: { $error }
+memory-import-failed = Не удалось импортировать: { $error }
+memory-forgetting = Удаление…
 memory-forgotten = Воспоминание забыто.
 memory-forget-failed = Не удалось забыть воспоминание: { $error }
 memory-pin = Закрепить
@@ -1868,3 +1875,17 @@ learn-app-published = Материал опубликован.
 learn-app-error-signin = Войдите, чтобы создавать или сохранять учебные материалы.
 learn-app-error-restricted = У вас нет разрешения создавать учебные материалы. Запросите доступ у администратора.
 learn-app-error-request = Не удалось выполнить запрос. Повторите попытку.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+notes-arrange = Упорядочить
+notes-list-view = Список
+notes-hide-board = Скрыть доску
+notes-show-board = Показать доску
+notes-board-hidden = Доска скрыта. Ваши заметки по-прежнему сохранены.
+notes-chat-task = Превратить заметку в черновик задачи
+notes-chat-question = Превратите эту заметку в черновик задачи. Покажите черновик и спросите перед созданием.
+notes-chat-context = Заметка: {text}
+notes-save-failed-note = Не удалось сохранить заметку, начинающуюся с «{text}».
+notes-save-failed-more = {count} заметок требуют внимания.

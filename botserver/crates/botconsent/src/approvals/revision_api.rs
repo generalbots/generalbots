@@ -22,7 +22,7 @@ pub async fn get_revision(
 ) -> ApiResult<Json<serde_json::Value>> {
     let caller = principal(&service, &headers)?;
     let view = approvals(&service)
-        .revision(&caller.tenant, id)
+        .revision(&caller.tenant, id, &caller.actor)
         .map_err(|e| domain_error(&e))?;
     Ok(Json(serde_json::json!({ "revision": view })))
 }

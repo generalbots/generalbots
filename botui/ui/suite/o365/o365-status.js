@@ -140,7 +140,8 @@
     function renderServices(state, containerId) {
         var host = document.getElementById(containerId);
         if (!host) return;
-        if (!state || !state.servicesLoaded) {
+        if (!state || !state.servicesLoaded || !state.services
+            || Object.keys(state.services).length === 0) {
             host.innerHTML = '<div class="o365-empty">'
                 + esc(t("o365-status-unknown", "Status unavailable")) + '</div>';
             return;

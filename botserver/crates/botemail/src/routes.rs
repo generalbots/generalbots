@@ -1,4 +1,5 @@
 use axum::{
+    extract::DefaultBodyLimit,
     routing::{delete, get, post},
     Router,
 };
@@ -8,6 +9,7 @@ use crate::draft_handler;
 use crate::handlers::*;
 use crate::mail_context;
 use crate::search_handler;
+use crate::signature_design::MAX_UPLOAD_BODY_BYTES;
 use crate::thread_actions;
 use crate::thread_followup;
 use crate::threading;
@@ -256,7 +258,9 @@ pub fn configure(state: Arc<crate::models::AppState>) -> Router {
         .route("/api/email/flag/clear", post(flags::clear_flag))
         .route(
             "/api/email/signatures",
-            get(signature_read::list_signatures).post(signature_write::create_signature),
+            get(signature_read::list_signatures)
+                .post(signature_write::create_signature)
+                .layer(DefaultBodyLimit::max(MAX_UPLOAD_BODY_BYTES)),
         )
         .route(
             "/api/email/signatures/default",
@@ -265,13 +269,15 @@ pub fn configure(state: Arc<crate::models::AppState>) -> Router {
         // #3484 — validates the vector source and flattens the JPEG; stores nothing.
         .route(
             "/api/email/signatures/render",
-            post(signature_write::render_signature),
+            post(signature_write::render_signature)
+                .layer(DefaultBodyLimit::max(MAX_UPLOAD_BODY_BYTES)),
         )
         .route(
             "/api/email/signatures/:id",
             get(signature_read::get_signature)
                 .put(signature_write::update_signature)
-                .delete(signature_write::delete_signature),
+                .delete(signature_write::delete_signature)
+                .layer(DefaultBodyLimit::max(MAX_UPLOAD_BODY_BYTES)),
         );
 
     // #3206 — the stale-list banner's Retry action: one sync pass for the

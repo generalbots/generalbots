@@ -54,7 +54,7 @@ events-replay-now = Diese Zustellung erneut senden
 events-replay-scope = Umfang: ein Dead Letter für diesen Mandanten, höchstens einmal zugestellt. Auswahl löst kein erneutes Senden aus.
 events-replay-scope-live = Dieses Ereignis ist kein Dead Letter; es gibt nichts erneut zu senden.
 events-chat-question = Erklären Sie den Zustellfehler und sichere nächste Prüfungen.
-events-chat-context = Ereignis {type} ({id}), Status {status}, Korrelation {correlation}, aufgetreten {time}. Keine Nutzlast, Header oder Adressen.
+events-chat-context = Ereignis {type} ({id}), Status {status}. Keine Nutzdaten, Header oder Adressen.
 
 # #3475 — administrative stream connection and Chat recheck.
 events-stream-connecting = Verbindung zum Ereignisstrom wird hergestellt…

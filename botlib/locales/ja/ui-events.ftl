@@ -54,7 +54,7 @@ events-replay-now = この配信を再送
 events-replay-scope = 範囲: このテナントのデッドレター1件、最大1回。選択では再送されません。
 events-replay-scope-live = このイベントはデッドレターではないため、再送はありません。
 events-chat-question = 配信失敗と安全な次の確認を説明してください。
-events-chat-context = イベント {type}（{id}）、状態 {status}、相関 {correlation}、発生 {time}。payload・ヘッダー・アドレスは含みません。
+events-chat-context = イベント {type}（{id}）、状態 {status}。payload・ヘッダー・アドレスは含みません。
 
 # #3475 — administrative stream connection and Chat recheck.
 events-stream-connecting = イベントストリームに接続中…

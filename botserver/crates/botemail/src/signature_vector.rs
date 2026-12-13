@@ -25,6 +25,15 @@ pub(crate) fn reject<T>(reason: &str) -> Result<T, DesignError> {
     Err(DesignError(reason.to_string()))
 }
 
+/// A link a delivered signature may carry. Shared with the design validator.
+pub(crate) fn safe_link(href: &str) -> bool {
+    let lower = href.trim().to_ascii_lowercase();
+    lower.starts_with("https://")
+        || lower.starts_with("http://")
+        || lower.starts_with("mailto:")
+        || lower.starts_with("tel:")
+}
+
 /// The sanitised result of an editable vector source.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SanitisedVector {

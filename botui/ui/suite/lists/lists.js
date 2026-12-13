@@ -120,9 +120,17 @@ function renderLists(searchQuery) {
         + '</div>';
     }).join('');
     grid.querySelectorAll('[data-action="open"]').forEach(function(card){
-        card.addEventListener('click', function(){
+        var openCard = function(){
             var openMembers = window.showMembersModal || showMembersModal;
-            openMembers.call(window, this.getAttribute('data-id'));
+            openMembers.call(window, card.getAttribute('data-id'));
+        };
+        card.addEventListener('click', openCard);
+        card.addEventListener('keydown', function(event){
+            if (event.target !== card) return;
+            if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
+                event.preventDefault();
+                openCard();
+            }
         });
     });
     grid.querySelectorAll('[data-action="edit"]').forEach(function(btn){

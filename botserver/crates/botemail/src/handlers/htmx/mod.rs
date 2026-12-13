@@ -12,7 +12,9 @@ pub struct SignatureRow {
     #[diesel(sql_type = diesel::sql_types::Varchar)]
     pub name: String,
     #[diesel(sql_type = diesel::sql_types::Text)]
-    pub content_html: String,
+    pub content_plain: String,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Bool>)]
+    pub is_default: Option<bool>,
 }
 
 #[derive(Debug, QueryableByName, serde::Serialize)]

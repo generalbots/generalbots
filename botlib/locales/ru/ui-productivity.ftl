@@ -753,6 +753,7 @@ mail-draft-saved = Черновик сохранён
 mail-draft-saved-copy = Черновик сохранён как копия.
 mail-draft-offline = Не удалось связаться с сервером. Текст сохранён; повторите попытку.
 mail-draft-not-saved = Черновик не сохранён ({error}). Текст сохранён.
+mail-draft-attachment-reattach = Прикрепите {name} снова: в черновике сохраняется только имя файла.
 calendar-attendees-error = Не удалось загрузить список гостей.
 
 research-save-saved = Сохранено в коллекцию

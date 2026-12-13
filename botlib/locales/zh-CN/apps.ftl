@@ -1701,6 +1701,13 @@ memory-load-error = 加载记忆失败：{ $error }
 memory-content-required = 内容为必填项。
 memory-saved = 记忆已保存。
 memory-save-failed = 保存失败：{ $error }
+memory-saving = 正在保存…
+memory-export-failed = 导出失败：{ $error }
+memory-import-select-file = 请先选择一个 JSON 文件。
+memory-import-invalid-shape = 需要 JSON 数组或包含 items 数组的对象。
+memory-import-invalid-file = 文件无效：{ $error }
+memory-import-failed = 导入失败：{ $error }
+memory-forgetting = 正在删除…
 memory-forgotten = 记忆已遗忘。
 memory-forget-failed = 无法遗忘此记忆：{ $error }
 memory-pin = 固定记忆
@@ -1865,3 +1872,17 @@ learn-app-published = 内容已发布。
 learn-app-error-signin = 登录后才能创建或保存学习内容。
 learn-app-error-restricted = 你没有创建学习内容的权限。请联系管理员获取访问权限。
 learn-app-error-request = 无法完成请求。请重试。
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+notes-arrange = 排列
+notes-list-view = 列表视图
+notes-hide-board = 隐藏看板
+notes-show-board = 显示看板
+notes-board-hidden = 看板已隐藏。你的便签仍已保存。
+notes-chat-task = 将此便签转为任务草稿
+notes-chat-question = 将此便签转为任务草稿。创建任何内容前先展示草稿并询问我。
+notes-chat-context = 便签：{text}
+notes-save-failed-note = 无法保存以“{text}”开头的便签。
+notes-save-failed-more = {count} 条便签需要处理。

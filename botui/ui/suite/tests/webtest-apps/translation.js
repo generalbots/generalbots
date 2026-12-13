@@ -141,7 +141,8 @@ h.test("[TRANSLATION] segment source is rendered as text, never as markup", func
         source: '<img src=x onerror="alert(1)">',
         target: "<script>bad()</script>",
         status: "translated",
-        glossary_hits: []
+        glossary_hits: [],
+        glossary_differences: [{ source: "<b>term</b>", target: "<i>termo</i>" }]
       }
     ]
   };
@@ -149,8 +150,10 @@ h.test("[TRANSLATION] segment source is rendered as text, never as markup", func
   var html = sandbox.document.getElementById("trSegments").innerHTML;
   h.assert(html.indexOf("<img") === -1, "source markup reached the DOM");
   h.assert(html.indexOf("<script") === -1, "target markup reached the DOM");
+  h.assert(html.indexOf("<b>") === -1 && html.indexOf("<i>") === -1, "glossary markup reached the DOM");
   h.assert(html.indexOf("&lt;img") !== -1, "source was not escaped");
   h.assert(html.indexOf("&lt;script") !== -1, "target was not escaped");
+  h.assert(html.indexOf("&lt;b&gt;") !== -1, "the glossary source was not escaped");
 });
 
 h.test("[TRANSLATION] review renders source and target as aligned columns", function () {

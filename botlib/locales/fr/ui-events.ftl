@@ -54,7 +54,7 @@ events-replay-now = Rejouer cette livraison
 events-replay-scope = Portée : une lettre morte de ce locataire, livrée au plus une fois. La sélection ne rejoue jamais.
 events-replay-scope-live = Cet événement n’est pas une lettre morte, rien à rejouer.
 events-chat-question = Expliquez l’échec de livraison et les prochaines vérifications sûres.
-events-chat-context = Événement {type} ({id}), état {status}, corrélation {correlation}, survenu {time}. Ni payload, ni en-têtes, ni adresses.
+events-chat-context = Événement {type} ({id}), statut {status}. Aucune charge utile, aucun en-tête ni adresse.
 
 # #3475 — administrative stream connection and Chat recheck.
 events-stream-connecting = Connexion au flux d’événements…

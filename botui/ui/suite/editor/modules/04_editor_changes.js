@@ -300,11 +300,14 @@
         barEl.className = "editor-change-bar";
         barEl.hidden = true;
         barEl.innerHTML = '<button type="button" class="btn btn-small" data-editor-prev>' +
+            '<span data-icon="chevronUp" aria-hidden="true"></span> ' +
             escapeHtml(t("editor-previous-change", "Previous change")) + "</button>" +
             '<span id="editor-change-position" role="status" aria-live="polite"></span>' +
             '<button type="button" class="btn btn-small" data-editor-next>' +
+            '<span data-icon="chevronDown" aria-hidden="true"></span> ' +
             escapeHtml(t("editor-next-change", "Next change")) + "</button>" +
             '<button type="button" class="btn btn-small" data-editor-compare>' +
+            '<span data-icon="files" aria-hidden="true"></span> ' +
             escapeHtml(t("editor-compare", "Compare")) + "</button>" +
             '<span id="editor-change-state" class="editor-change-state" role="status" aria-live="polite"></span>';
         main.insertBefore(barEl, main.firstChild);

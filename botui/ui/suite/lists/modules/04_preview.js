@@ -117,7 +117,7 @@
         ns.previewState.serverAvailable = true;
         done(result);
       } else {
-        fallback("unavailable");
+        fallback(failureStatus === 401 || failureStatus === 403 ? "denied" : "unavailable");
       }
     }).catch(function (error) {
       if (activeController !== controller) return;

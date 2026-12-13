@@ -753,6 +753,7 @@ mail-draft-saved = Draft saved
 mail-draft-saved-copy = Draft saved as a copy.
 mail-draft-offline = Could not reach the server. Your text is kept; try again.
 mail-draft-not-saved = The draft was not saved ({error}). Your text is kept.
+mail-draft-attachment-reattach = Reattach {name}: the draft keeps the file name only.
 calendar-attendees-error = Could not load the guest list.
 
 research-save-saved = Saved to collection

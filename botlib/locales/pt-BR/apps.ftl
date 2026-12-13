@@ -1702,6 +1702,13 @@ memory-load-error = Falha ao carregar memórias: { $error }
 memory-content-required = O conteúdo é obrigatório.
 memory-saved = Memória salva.
 memory-save-failed = Falha ao salvar: { $error }
+memory-saving = Salvando…
+memory-export-failed = Falha na exportação: { $error }
+memory-import-select-file = Selecione um arquivo JSON primeiro.
+memory-import-invalid-shape = Esperado um array JSON ou um objeto com um array items.
+memory-import-invalid-file = Arquivo inválido: { $error }
+memory-import-failed = Falha na importação: { $error }
+memory-forgetting = Removendo…
 memory-forgotten = Memória esquecida.
 memory-forget-failed = Não foi possível esquecer esta memória: { $error }
 memory-pin = Fixar memória
@@ -1866,3 +1873,17 @@ learn-app-published = Conteúdo publicado.
 learn-app-error-signin = Entre para criar ou salvar conteúdo de aprendizagem.
 learn-app-error-restricted = Você não tem permissão para criar conteúdo de aprendizagem. Peça acesso a um administrador.
 learn-app-error-request = Não foi possível concluir a solicitação. Tente novamente.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+notes-arrange = Organizar
+notes-list-view = Exibição em lista
+notes-hide-board = Ocultar quadro
+notes-show-board = Mostrar quadro
+notes-board-hidden = O quadro está oculto. Suas notas continuam salvas.
+notes-chat-task = Transformar esta nota em rascunho de tarefa
+notes-chat-question = Transforme esta nota em um rascunho de tarefa. Mostre o rascunho e pergunte antes de criar algo.
+notes-chat-context = Nota: {text}
+notes-save-failed-note = Não foi possível salvar a nota que começa com “{text}”.
+notes-save-failed-more = {count} notas precisam de atenção.

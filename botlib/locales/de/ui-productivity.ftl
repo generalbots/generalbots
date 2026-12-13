@@ -739,6 +739,7 @@ mail-draft-saved = Entwurf gespeichert
 mail-draft-saved-copy = Entwurf als Kopie gespeichert.
 mail-draft-offline = Der Server ist nicht erreichbar. Ihr Text bleibt erhalten; versuchen Sie es erneut.
 mail-draft-not-saved = Der Entwurf wurde nicht gespeichert ({error}). Ihr Text bleibt erhalten.
+mail-draft-attachment-reattach = {name} erneut anhängen: Im Entwurf wird nur der Dateiname gespeichert.
 calendar-attendees-error = Die Gästeliste konnte nicht geladen werden.
 
 # #3362 — paper save feedback

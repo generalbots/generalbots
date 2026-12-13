@@ -28,11 +28,17 @@ pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
 }
 
 async fn dashboard(Query(q): Query<PunchQuery>) -> Result<Html<String>, (StatusCode, String)> {
-    Ok(Html(dashboard_markup(&q)?))
+    match dashboard_markup(&q) {
+        Ok(html) => Ok(Html(html)),
+        Err((_, e)) => Ok(Html(err_fragment(&format!("dashboard: {e}")))),
+    }
 }
 
 async fn today(Query(q): Query<PunchQuery>) -> Result<Html<String>, (StatusCode, String)> {
-    Ok(Html(today_markup(&q)?))
+    match today_markup(&q) {
+        Ok(html) => Ok(Html(html)),
+        Err((_, e)) => Ok(Html(err_fragment(&format!("timeline: {e}")))),
+    }
 }
 
 async fn records() -> Result<Html<String>, (StatusCode, String)> {

@@ -1701,6 +1701,13 @@ memory-load-error = メモリーの読み込みに失敗: { $error }
 memory-content-required = 内容は必須です。
 memory-saved = メモリーを保存しました。
 memory-save-failed = 保存に失敗: { $error }
+memory-saving = 保存中…
+memory-export-failed = エクスポートに失敗しました: { $error }
+memory-import-select-file = 先に JSON ファイルを選択してください。
+memory-import-invalid-shape = JSON 配列、または items 配列を含むオブジェクトが必要です。
+memory-import-invalid-file = 無効なファイルです: { $error }
+memory-import-failed = インポートに失敗しました: { $error }
+memory-forgetting = 削除中…
 memory-forgotten = メモリーを忘れました。
 memory-forget-failed = このメモリーを忘れられません: { $error }
 memory-pin = メモリーを固定
@@ -1865,3 +1872,17 @@ learn-app-published = コンテンツを公開しました。
 learn-app-error-signin = 学習コンテンツを作成または保存するにはサインインしてください。
 learn-app-error-restricted = 学習コンテンツを作成する権限がありません。管理者にアクセスを依頼してください。
 learn-app-error-request = リクエストを完了できませんでした。もう一度お試しください。
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+notes-arrange = 整列
+notes-list-view = リスト表示
+notes-hide-board = ボードを隠す
+notes-show-board = ボードを表示
+notes-board-hidden = ボードは非表示です。ノートは保存されています。
+notes-chat-task = このノートをタスクの下書きに変換
+notes-chat-question = このノートをタスクの下書きに変換してください。作成前に下書きを見せて確認を求めてください。
+notes-chat-context = ノート: {text}
+notes-save-failed-note = 「{text}」で始まるノートを保存できませんでした。
+notes-save-failed-more = {count} 件のノートに注意が必要です。

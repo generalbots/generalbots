@@ -54,7 +54,7 @@ events-replay-now = 重放此投递
 events-replay-scope = 范围：本租户的一条失败投递，最多一次。选择事件不会触发重放。
 events-replay-scope-live = 此事件未失败，无需重放。
 events-chat-question = 解释投递失败及安全的后续检查。
-events-chat-context = 事件 {type}（{id}），状态 {status}，关联 {correlation}，发生于 {time}。不含 payload、标头或地址。
+events-chat-context = 事件 {type}（{id}），状态 {status}。不包含载荷、标头或地址。
 
 # #3475 — administrative stream connection and Chat recheck.
 events-stream-connecting = 正在连接事件流…

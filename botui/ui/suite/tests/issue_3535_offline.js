@@ -64,6 +64,7 @@ class E {
     }
     remove() { if (this.parentNode) this.parentNode.children = this.parentNode.children.filter((node) => node !== this); }
     click() { const event = { target: this, currentTarget: this, preventDefault() {}, stopPropagation() {} }; (this.listeners.click || []).forEach((h) => h(event)); }
+    get firstChild() { return this.children[0] || null; }
     focus() {}
     closest() { return null; }
     querySelector() { return null; }
@@ -204,6 +205,7 @@ function textOf(document, id) {
 function testServicesAreReportedHonestly() {
     const booted = boot();
     return flush().then(() => {
+        if (process.env.GB_DEBUG_3535) console.log("calls", booted.calls);
         const sharepoint = textOf(booted.document, "o365-conn-sharepoint");
         assert(/Not configured on this deployment/.test(sharepoint),
             "SharePoint reports the deployment has no client, got: " + sharepoint);

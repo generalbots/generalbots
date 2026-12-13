@@ -55,6 +55,48 @@
 
   WM.defineMethods(WindowManager.prototype, {
 
+  _windowAppId(id) {
+    return (typeof this._baseAppId === "function" ? this._baseAppId(id) : String(id || "").split("-")[0]) || String(id || "");
+  },
+
+  _setWindowStyleState(body, state) {
+    if (!body) return;
+    if (body.dataset) body.dataset.windowStyleState = state;
+    body.setAttribute("data-gb-window-style", state);
+    const appId = (body.dataset && body.dataset.windowApp) || body.getAttribute("data-gb-window-app") || "";
+    document.dispatchEvent(new CustomEvent("gb-window-style", {
+      detail: {
+        appId: appId,
+        state: state,
+        windowId: (body.dataset && body.dataset.windowId) || body.id || "",
+      },
+    }));
+  },
+
+  _syncWindowWidthState(id) {
+    const el = document.getElementById(`window-${id}`);
+    if (!el) return;
+    const rect = typeof el.getBoundingClientRect === "function" ? el.getBoundingClientRect() : null;
+    const width = (rect && rect.width) || el.offsetWidth || 0;
+    const narrow = width > 0 && width < 720;
+    el.classList.toggle("gb-window-narrow", narrow);
+    if (el.dataset) el.dataset.windowWidth = narrow ? "narrow" : "wide";
+    el.setAttribute("data-gb-window-width", narrow ? "narrow" : "wide");
+    const body = typeof el.querySelector === "function"
+      ? (el.querySelector(".window-body-glass") || el.querySelector(".window-body"))
+      : null;
+    if (!body) return;
+    body.classList.toggle("gb-window-narrow", narrow);
+    if (body.dataset) body.dataset.windowWidth = narrow ? "narrow" : "wide";
+    body.setAttribute("data-gb-window-width", narrow ? "narrow" : "wide");
+  },
+
+  _ensureWindowStyles(id) {
+    const body = document.getElementById(`window-body-${id}`);
+    if (!body || body.classList.contains("gb-window-ready")) return;
+    this._revealWhenReady(body);
+  },
+
   _viewportBounds() {
     const margin = 8;
     const vv = window.visualViewport;
@@ -105,6 +147,7 @@
       win.style.height = `${Math.floor(b.height)}px`;
       win.style.maxWidth = `${sheetWidth}px`;
       win.style.maxHeight = `${Math.floor(b.height)}px`;
+      this._syncWindowWidthState(id);
       return;
     }
     win.classList.remove("gb-window-sheet");
@@ -140,6 +183,7 @@
     }
     win.style.top = `${Math.max(b.top, top)}px`;
     win.style.left = `${Math.max(b.margin, left)}px`;
+    this._syncWindowWidthState(id);
   },
 
   _sanityButton(id) {
@@ -209,7 +253,17 @@
   _injectBodyContent(id, htmlContent) {
     const body = document.getElementById(`window-body-${id}`);
     if (!body) return;
+    const appId = this._windowAppId(id);
     body.dataset.windowId = id;
+    body.dataset.windowApp = appId;
+    body.setAttribute("data-gb-window-app", appId);
+    body.classList.add("gb-window-surface");
+    this._setWindowStyleState(body, "loading");
+    const win = document.getElementById(`window-${id}`);
+    if (win) {
+      if (win.dataset) win.dataset.windowApp = appId;
+      win.setAttribute("data-gb-window-app", appId);
+    }
     const html = (htmlContent == null) ? "" : String(htmlContent);
     const tempDiv = document.createElement("div");
     tempDiv.innerHTML = html;
@@ -247,6 +301,7 @@
 
   _revealWhenReady(body) {
     const links = Array.from(body.querySelectorAll('link[rel="stylesheet"]'));
+    const mark = (state) => this._setWindowStyleState(body, state);
     const reclampAfterReveal = () => {
       const wid = body.dataset && body.dataset.windowId;
       if (!wid || !this._clampWindowIntoView) return;
@@ -259,6 +314,7 @@
     if (!links.length) {
       queueChromeWork(function () {
         body.classList.add("gb-window-ready");
+        mark("ready");
         reclampAfterReveal();
       });
       return;
@@ -271,26 +327,33 @@
       }
     };
     let remaining = links.length;
+    let failed = 0;
+    let timedOut = false;
     let done = false;
     const finish = () => {
       if (done) return;
       done = true;
       clearTimeout(timer);
       body.classList.add("gb-window-ready");
+      mark(failed ? "failed" : (timedOut && remaining > 0 ? "timed-out" : "ready"));
       reclampAfterReveal();
     };
-    const onOne = () => {
+    const onOne = (ok) => {
+      if (!ok) failed += 1;
       remaining -= 1;
       if (remaining <= 0) queueChromeWork(finish);
     };
-    const timer = setTimeout(function () { queueChromeWork(finish); }, 3000);
+    const timer = setTimeout(function () {
+      timedOut = true;
+      queueChromeWork(finish);
+    }, 3000);
     links.forEach((link) => {
       if (sheetReady(link)) {
-        onOne();
+        onOne(true);
         return;
       }
-      link.addEventListener("load", onOne);
-      link.addEventListener("error", onOne);
+      link.addEventListener("load", () => onOne(true));
+      link.addEventListener("error", () => onOne(false));
     });
   },
 

@@ -181,15 +181,23 @@
     var note = ns.byId("gb-segment-sample-note");
     if (!source || !count || !suppressed || !rows || !empty) return;
 
-    var isSample = !result || result.source !== "server";
+    var sourceKind = result && result.source ? result.source : "unavailable";
+    var known = result && result.matched !== null && result.matched !== undefined;
+    var isSample = sourceKind === "sample";
+    var isUnavailable = sourceKind === "unavailable" || sourceKind === "denied";
     source.textContent = ns.previewSourceLabel(result);
-    source.className = "gb-segment-source " + (isSample ? "is-sample" : "is-server");
-    count.textContent = result ? String(result.matched) : "—";
-    suppressed.textContent = ns.t("segments-preview-suppressed",
-      "{ $matched } matched, { $suppressed } suppressed",
-      { matched: result ? result.matched : 0, suppressed: result ? result.suppressed : 0 });
+    source.className = "gb-segment-source " +
+      (isSample ? "is-sample" : isUnavailable ? "is-unavailable" : "is-server");
+    count.textContent = known ? String(result.matched) : "—";
+    if (!known) {
+      suppressed.textContent = ns.t("segments-preview-no-count", "No count available");
+    } else {
+      suppressed.textContent = ns.t("segments-preview-suppressed",
+        "{ $matched } matched, { $suppressed } suppressed",
+        { matched: result.matched, suppressed: result.suppressed || 0 });
+    }
     ns.clear(rows);
-    (result ? result.items : []).forEach(function (item) {
+    (result && Array.isArray(result.items) ? result.items : []).forEach(function (item) {
       var tr = document.createElement("tr");
       [item.name, item.email, ns.valueLabel("lifecycle_status", item.status)].forEach(function (text) {
         var td = document.createElement("td");
@@ -198,7 +206,13 @@
       });
       rows.appendChild(tr);
     });
-    empty.hidden = !!(result && result.items.length);
+    var emptyText = {
+      sample: ns.t("segments-preview-empty", "No sample matches for these conditions."),
+      denied: ns.t("segments-preview-source-denied", "Preview unavailable — access denied"),
+      unavailable: ns.t("segments-preview-source-unavailable", "Preview unavailable — no server response")
+    }[sourceKind] || ns.t("segments-preview-empty-server", "No contacts match these conditions.");
+    empty.textContent = emptyText;
+    empty.hidden = !isUnavailable && !!(result && result.items && result.items.length);
     if (note) note.hidden = !isSample;
   };
 

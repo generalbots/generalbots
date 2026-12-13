@@ -10,10 +10,10 @@
 
   var GRID = 20;
   var THRESHOLD = 6;
-
-  function t(key, fallback) {
-    return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
-  }
+  var PAD = 16;
+  var GAP = 12;
+  var CARD_W = 220;
+  var CARD_H = 140;
 
   function clamp(value) {
     return Math.max(0, value);
@@ -97,8 +97,54 @@
     }
   }
 
+  function arrange() {
+    if (window.GBNotesView) window.GBNotesView.setList(false);
+    var board = document.getElementById("notesBoard");
+    if (!board) return false;
+    var rect = board.getBoundingClientRect();
+    var width = board.clientWidth || rect.width || 0;
+    if (!width) return false;
+    var origin = board.getBoundingClientRect();
+    var cards = {};
+    Array.from(board.querySelectorAll(".note-card")).forEach(function (card) {
+      cards[card.getAttribute("data-key")] = card;
+    });
+    var items = window.GBNotes.list().filter(function (note) {
+      return !window.GBNotes.canEdit || window.GBNotes.canEdit(note);
+    });
+    if (!items.length) return false;
+    var before = items.map(function (note) {
+      var key = window.GBNotes.keyOf(note);
+      var card = cards[key];
+      var box = card ? card.getBoundingClientRect() : null;
+      return {
+        key: key,
+        x: typeof note.x === "number" ? note.x : (box ? clamp(box.left - origin.left + (board.scrollLeft || 0)) : PAD),
+        y: typeof note.y === "number" ? note.y : (box ? clamp(box.top - origin.top + (board.scrollTop || 0)) : PAD),
+      };
+    });
+    var columns = Math.max(1, Math.floor((width - PAD * 2 + GAP) / (CARD_W + GAP)));
+    var after = [];
+    items.forEach(function (note, index) {
+      var key = window.GBNotes.keyOf(note);
+      var x = PAD + (index % columns) * (CARD_W + GAP);
+      var y = PAD + Math.floor(index / columns) * (CARD_H + GAP);
+      if (window.GBNotes.move(key, x, y)) after.push({ key: key, x: x, y: y });
+    });
+    if (!after.length) return false;
+    window.GBNotes.recordUndo({ kind: "layout", before: before, after: after });
+    window.GBNotes.render();
+    return true;
+  }
+
+  function bindArrange() {
+    var button = document.getElementById("notesArrange");
+    if (button) button.addEventListener("click", arrange);
+  }
+
   function attach(board) {
     if (!board || typeof board.querySelectorAll !== "function") return;
+    if (window.GBNotesView && window.GBNotesView.isList()) return;
     Array.from(board.querySelectorAll(".note-card")).forEach(function (card) {
       if (card.querySelector("textarea[readonly]")) return;
       card.addEventListener("pointerdown", function (event) {

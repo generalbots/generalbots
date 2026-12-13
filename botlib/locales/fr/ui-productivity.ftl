@@ -739,6 +739,7 @@ mail-draft-saved = Brouillon enregistré
 mail-draft-saved-copy = Brouillon enregistré comme copie.
 mail-draft-offline = Impossible de joindre le serveur. Votre texte est conservé ; réessayez.
 mail-draft-not-saved = Le brouillon n'a pas été enregistré ({error}). Votre texte est conservé.
+mail-draft-attachment-reattach = Réattachez {name} : le brouillon ne conserve que le nom du fichier.
 calendar-attendees-error = Impossible de charger la liste des invités.
 
 # #3362 — paper save feedback

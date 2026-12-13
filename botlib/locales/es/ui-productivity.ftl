@@ -739,6 +739,7 @@ mail-draft-saved = Borrador guardado
 mail-draft-saved-copy = Borrador guardado como copia.
 mail-draft-offline = No se pudo contactar con el servidor. Tu texto se conserva; inténtalo de nuevo.
 mail-draft-not-saved = El borrador no se guardó ({error}). Tu texto se conserva.
+mail-draft-attachment-reattach = Vuelve a adjuntar {name}: el borrador solo conserva el nombre del archivo.
 calendar-attendees-error = No se pudo cargar la lista de invitados.
 
 # #3362 — paper save feedback

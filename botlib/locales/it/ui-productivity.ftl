@@ -753,6 +753,7 @@ mail-draft-saved = Bozza salvata
 mail-draft-saved-copy = Bozza salvata come copia.
 mail-draft-offline = Impossibile raggiungere il server. Il testo è conservato; riprova.
 mail-draft-not-saved = La bozza non è stata salvata ({error}). Il testo è conservato.
+mail-draft-attachment-reattach = Riallega {name}: la bozza conserva solo il nome del file.
 calendar-attendees-error = Impossibile caricare l'elenco degli invitati.
 
 research-save-saved = Salvato nella raccolta

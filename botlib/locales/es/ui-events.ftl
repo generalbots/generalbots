@@ -54,7 +54,7 @@ events-replay-now = Reenviar esta entrega
 events-replay-scope = Alcance: una entrega fallida de este inquilino, como máximo una vez. Seleccionar nunca reenvía.
 events-replay-scope-live = Este evento no falló, no hay nada que reenviar.
 events-chat-question = Explique el fallo de entrega y las siguientes comprobaciones seguras.
-events-chat-context = Evento {type} ({id}), estado {status}, correlación {correlation}, ocurrió {time}. Sin payload, cabeceras ni direcciones.
+events-chat-context = Evento {type} ({id}), estado {status}. Sin payload, cabeceras ni direcciones.
 
 # #3475 — administrative stream connection and Chat recheck.
 events-stream-connecting = Conectando al flujo de eventos…

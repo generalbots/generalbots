@@ -39,6 +39,7 @@
     state.mapping.dirty = true;
     state.mapping.dirtyReason = reason || "map";
     renderVersion();
+    renderSummary();
     if (M.mappingReview && typeof M.mappingReview.render === "function") M.mappingReview.render();
     if (M.dryRun && typeof M.dryRun.invalidate === "function") M.dryRun.invalidate("map");
   }

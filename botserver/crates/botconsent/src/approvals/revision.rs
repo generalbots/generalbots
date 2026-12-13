@@ -134,17 +134,45 @@ impl RevisionRegistry {
 }
 
 impl ApprovalStore {
-    /// The exact revision this approval binds to. Records created before this
-    /// contract existed fall back to a metadata-only snapshot so the queue
-    /// still renders instead of failing the whole detail panel.
-    pub fn revision(&self, tenant: &str, id: Uuid) -> Result<RevisionView, String> {
+    /// The exact revision this approval binds to. Only the owner and the
+    /// people on the route (or an active delegation) may read the bytes; the
+    /// response must not widen the Docs ACL to every member of the tenant.
+    /// Records created before this contract existed fall back to a
+    /// metadata-only snapshot so the queue still renders.
+    pub fn revision(
+        &self,
+        tenant: &str,
+        id: Uuid,
+        actor: &str,
+    ) -> Result<RevisionView, String> {
         let record = self
             .get(tenant, id)?
             .ok_or_else(|| "approval not found".to_string())?;
+        if !can_read_revision(&record, actor) {
+            return Err("not_authorized".to_string());
+        }
         let snapshot = self
             .revisions
             .get(tenant, id)?
             .unwrap_or_else(|| RevisionSnapshot::capture(&record, "", record.created_at));
         Ok(RevisionView::from_record(&record, snapshot))
     }
+}
+
+/// The owner and every route participant may compare the bound revision. A
+/// delegate can read the case they were handed; no other tenant member can.
+fn can_read_revision(record: &ApprovalRecord, actor: &str) -> bool {
+    if actor == record.owner {
+        return true;
+    }
+    if record.route.iter().any(|step| {
+        step.approvers.iter().any(|name| name == actor)
+            || step.groups.iter().any(|name| name == actor)
+    }) {
+        return true;
+    }
+    let now = Utc::now();
+    record.delegations.iter().any(|delegation| {
+        delegation.is_active(now) && (delegation.from == actor || delegation.to == actor)
+    })
 }

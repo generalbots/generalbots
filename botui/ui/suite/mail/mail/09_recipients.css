@@ -80,10 +80,20 @@
     background: var(--id-fill);
 }
 
-.recipient-status {
+.recipient-status,
+.compose-draft-state {
     min-height: 1.1em;
     font-size: var(--id-text-xs);
     color: var(--id-muted);
+}
+
+.compose-draft-state[data-kind="error"],
+.compose-draft-state[data-kind="warning"] {
+    color: var(--id-danger-text);
+}
+
+.compose-draft-state[data-kind="success"] {
+    color: var(--id-accent-text);
 }
 
 .recipient-suggestions {

@@ -1701,6 +1701,13 @@ memory-load-error = Échec du chargement des mémoires : { $error }
 memory-content-required = Le contenu est requis.
 memory-saved = Mémoire enregistrée.
 memory-save-failed = Échec de l’enregistrement : { $error }
+memory-saving = Enregistrement…
+memory-export-failed = Échec de l’export : { $error }
+memory-import-select-file = Sélectionnez d’abord un fichier JSON.
+memory-import-invalid-shape = Tableau JSON ou objet avec un tableau items attendu.
+memory-import-invalid-file = Fichier invalide : { $error }
+memory-import-failed = Échec de l’import : { $error }
+memory-forgetting = Suppression…
 memory-forgotten = Mémoire oubliée.
 memory-forget-failed = Impossible d’oublier cette mémoire : { $error }
 memory-pin = Épingler la mémoire
@@ -1865,3 +1872,17 @@ learn-app-published = Contenu publié.
 learn-app-error-signin = Connectez-vous pour créer ou enregistrer du contenu pédagogique.
 learn-app-error-restricted = Vous n'avez pas l'autorisation de créer du contenu pédagogique. Demandez l'accès à un administrateur.
 learn-app-error-request = La demande n'a pas pu aboutir. Réessayez.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+notes-arrange = Organiser
+notes-list-view = Vue liste
+notes-hide-board = Masquer le tableau
+notes-show-board = Afficher le tableau
+notes-board-hidden = Le tableau est masqué. Vos notes sont toujours enregistrées.
+notes-chat-task = Transformer cette note en brouillon de tâche
+notes-chat-question = Transformez cette note en brouillon de tâche. Montrez-moi le brouillon et demandez avant de créer quoi que ce soit.
+notes-chat-context = Note : {text}
+notes-save-failed-note = Impossible d’enregistrer la note commençant par « {text} ».
+notes-save-failed-more = {count} notes nécessitent votre attention.

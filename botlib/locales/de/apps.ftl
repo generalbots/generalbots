@@ -1701,6 +1701,13 @@ memory-load-error = Erinnerungen konnten nicht geladen werden: { $error }
 memory-content-required = Inhalt ist erforderlich.
 memory-saved = Erinnerung gespeichert.
 memory-save-failed = Speichern fehlgeschlagen: { $error }
+memory-saving = Wird gespeichert…
+memory-export-failed = Export fehlgeschlagen: { $error }
+memory-import-select-file = Wählen Sie zuerst eine JSON-Datei aus.
+memory-import-invalid-shape = Erwartet wird ein JSON-Array oder ein Objekt mit einem items-Array.
+memory-import-invalid-file = Ungültige Datei: { $error }
+memory-import-failed = Import fehlgeschlagen: { $error }
+memory-forgetting = Wird entfernt…
 memory-forgotten = Erinnerung vergessen.
 memory-forget-failed = Erinnerung konnte nicht vergessen werden: { $error }
 memory-pin = Erinnerung anheften
@@ -1865,3 +1872,17 @@ learn-app-published = Inhalt veröffentlicht.
 learn-app-error-signin = Melden Sie sich an, um Lerninhalte zu erstellen oder zu speichern.
 learn-app-error-restricted = Sie dürfen keine Lerninhalte erstellen. Bitten Sie einen Administrator um Zugriff.
 learn-app-error-request = Die Anfrage konnte nicht abgeschlossen werden. Versuchen Sie es erneut.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+notes-arrange = Anordnen
+notes-list-view = Listenansicht
+notes-hide-board = Board ausblenden
+notes-show-board = Board anzeigen
+notes-board-hidden = Das Board ist ausgeblendet. Ihre Notizen bleiben gespeichert.
+notes-chat-task = Diese Notiz in einen Aufgabenentwurf umwandeln
+notes-chat-question = Wandeln Sie diese Notiz in einen Aufgabenentwurf um. Zeigen Sie den Entwurf und fragen Sie vor dem Erstellen.
+notes-chat-context = Notiz: {text}
+notes-save-failed-note = Die Notiz „{text}“ konnte nicht gespeichert werden.
+notes-save-failed-more = {count} Notizen benötigen Aufmerksamkeit.

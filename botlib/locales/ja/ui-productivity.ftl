@@ -739,6 +739,7 @@ mail-draft-saved = 下書きを保存しました
 mail-draft-saved-copy = 下書きをコピーとして保存しました。
 mail-draft-offline = サーバーに接続できませんでした。テキストは保持されています。もう一度お試しください。
 mail-draft-not-saved = 下書きは保存されませんでした（{error}）。テキストは保持されています。
+mail-draft-attachment-reattach = {name} を再添付してください: 下書きにはファイル名だけが保存されます。
 calendar-attendees-error = ゲストリストを読み込めませんでした。
 
 # #3362 — paper save feedback

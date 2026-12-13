@@ -54,7 +54,7 @@ events-replay-now = Replay this delivery
 events-replay-scope = Replay scope: one dead letter for this tenant, delivered at most once. Selecting an event never replays it.
 events-replay-scope-live = This event is not dead-lettered, so there is nothing to replay.
 events-chat-question = Explain the delivery failure and safe next checks.
-events-chat-context = Event {type} ({id}), status {status}, correlation {correlation}, occurred {time}. No payload, headers or addresses.
+events-chat-context = Event {type} ({id}), status {status}. No payload, headers or addresses.
 
 # #3475 — administrative stream connection and Chat recheck.
 events-stream-connecting = Connecting to the event stream…
