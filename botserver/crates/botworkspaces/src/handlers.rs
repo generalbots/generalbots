@@ -109,7 +109,10 @@ pub(crate) async fn create_workspace(
     diesel::insert_into(aiworkspaces::table)
         .values(&db_workspace)
         .execute(&mut conn)
-        .map_err(|e| WorkspacesError::DbError(e.to_string()))?;
+        .map_err(|e| {
+            log::warn!("create_workspace insert failed for branch {branch_id}: {e}");
+            WorkspacesError::DbError(e.to_string())
+        })?;
 
     let member = DbWorkspaceMember {
         id: Uuid::new_v4(),
@@ -245,8 +248,10 @@ pub(crate) async fn delete_workspace(
         .get()
         .map_err(|e| WorkspacesError::DbError(e.to_string()))?;
 
-    if let Err(e) = diesel::delete(aiworkspace_comments::table.filter(aiworkspace_comments::workspace_id.eq(workspace_id)))
-        .execute(&mut conn)
+    if let Err(e) = diesel::delete(
+        aiworkspace_comments::table.filter(aiworkspace_comments::workspace_id.eq(workspace_id)),
+    )
+    .execute(&mut conn)
     {
         log::warn!("failed to delete workspace comments: {e}");
     }
@@ -258,23 +263,28 @@ pub(crate) async fn delete_workspace(
         .unwrap_or_else(|_| Vec::new());
 
     if !page_ids.is_empty() {
-        if let Err(e) = diesel::delete(aiworkspace_page_versions::table.filter(
-            aiworkspace_page_versions::page_id.eq_any(&page_ids),
-        ))
+        if let Err(e) = diesel::delete(
+            aiworkspace_page_versions::table
+                .filter(aiworkspace_page_versions::page_id.eq_any(&page_ids)),
+        )
         .execute(&mut conn)
         {
             log::warn!("failed to delete workspace page versions: {e}");
         }
     }
 
-    if let Err(e) = diesel::delete(aiworkspace_pages::table.filter(aiworkspace_pages::workspace_id.eq(workspace_id)))
-        .execute(&mut conn)
+    if let Err(e) = diesel::delete(
+        aiworkspace_pages::table.filter(aiworkspace_pages::workspace_id.eq(workspace_id)),
+    )
+    .execute(&mut conn)
     {
         log::warn!("failed to delete workspace pages: {e}");
     }
 
-    if let Err(e) = diesel::delete(aiworkspace_members::table.filter(aiworkspace_members::workspace_id.eq(workspace_id)))
-        .execute(&mut conn)
+    if let Err(e) = diesel::delete(
+        aiworkspace_members::table.filter(aiworkspace_members::workspace_id.eq(workspace_id)),
+    )
+    .execute(&mut conn)
     {
         log::warn!("failed to delete workspace members: {e}");
     }
@@ -332,4 +342,3 @@ pub(crate) async fn list_pages(
     let tree = build_tree(&db_pages, None);
     Ok(Json(tree))
 }
-
