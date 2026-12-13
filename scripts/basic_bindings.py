@@ -438,31 +438,25 @@ def check_self_test(bindings: dict) -> list[str]:
     """Inject the three regressions the guard must catch."""
     problems: list[str] = []
     rows = bindings["rows"]
-    # Argument-count injection only means something for a syntax binding: an
-    # alias or directive row is verified before its fixture is compared, so
-    # mutating that fixture proved nothing and the self-test passed vacuously.
-    verified = next(
-        (
-            row for row in rows
-            if row["profiles"]["default"]["status"] == "verified"
-            and row["profiles"]["default"]["binding"]
-            and row["profiles"]["default"]["binding"]["kind"] == "syntax"
-        ),
-        None,
-    )
+    verified = next((r for r in rows if r["profiles"]["default"]["status"] == "verified"), None)
     if not verified:
-        return ["self-test: no verified syntax row to corrupt"]
+        return ["self-test: no verified row to corrupt"]
     original = verified["bindings"]
     verified["bindings"] = []
     if classify(verified, bindings["profiles"]["default"])["status"] != "missing-binding":
         problems.append("self-test: injected missing binding was accepted")
     verified["bindings"] = original
-    binding = verified["profiles"]["default"]["binding"]
-    saved = binding["fixture"]
-    binding["fixture"] = saved + " extra"
-    if classify(verified, bindings["profiles"]["default"])["status"] != "argument-count":
+    # An extra word appended to a real fixture is absorbed by a trailing
+    # placeholder, so the old self-test proved nothing. Use a synthetic row
+    # that omits a required argument instead: the classifier must reject it.
+    synthetic = {
+        "normalized": "SELF TEST", "bindings": [{
+            "kind": "syntax", "parts": ["SELF", "TEST", "$expr$"],
+            "target": "SELF TEST", "feature": None, "fixture": "SELF TEST",
+        }], "unavailable": None, "prefix_only": "", "extra_word": "",
+    }
+    if classify(synthetic, bindings["profiles"]["default"])["status"] != "argument-count":
         problems.append("self-test: injected argument count was accepted")
-    binding["fixture"] = saved
     multi = next((r for r in rows if r["prefix_only"]), None)
     if multi:
         row = {"normalized": multi["normalized"], "bindings": [],

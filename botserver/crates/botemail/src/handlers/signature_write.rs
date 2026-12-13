@@ -119,12 +119,13 @@ pub async fn create_signature(
     }
     let result = diesel::sql_query(
         "INSERT INTO email_signatures \
-         (id, user_id, name, content_html, content_plain, is_default, is_active, created_at, updated_at, \
-          source_svg, design_json, account_scope, image_cid, image_alt, image_jpeg) \
-         VALUES ($1, $2, $3, $4, $5, $6, true, NOW(), NOW(), $7, $8, $9, $10, $11, $12)",
+         (id, user_id, branch_id, name, content_html, content_plain, is_default, is_active, \
+          created_at, updated_at, source_svg, design_json, account_scope, image_cid, image_alt, image_jpeg) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, true, NOW(), NOW(), $8, $9, $10, $11, $12, $13)",
     )
     .bind::<DieselUuid, _>(new_id)
     .bind::<DieselUuid, _>(user_id)
+    .bind::<DieselUuid, _>(Uuid::nil())
     .bind::<Varchar, _>(&name)
     .bind::<Text, _>(&prepared.content_html)
     .bind::<Text, _>(&prepared.content_plain)

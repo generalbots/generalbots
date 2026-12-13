@@ -139,9 +139,20 @@
         }
         var current = form();
         if (current && data.draftId) current.setAttribute("data-draft-id", data.draftId);
+        var missing = (data.attachments || []).filter(function (item) {
+            return item && item.name && !item.dataUrl;
+        });
         window.GBMailDraftAttachments.restore(data.attachments);
         restoring = false;
-        status(mailT("mail-draft-restored", "Draft restored"), "success");
+        if (missing.length) {
+            // The server stores attachment metadata, not the bytes: name what
+            // must be attached again instead of claiming a complete restore.
+            status(mailT("mail-draft-attachment-reattach", "Reattach {name}: the draft keeps the file name only.", {
+                name: missing[0].name
+            }), "warning");
+        } else {
+            status(mailT("mail-draft-restored", "Draft restored"), "success");
+        }
         if (offerRestore && typeof offerRestore === "function") offerRestore();
     }
 

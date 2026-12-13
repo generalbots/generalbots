@@ -51,6 +51,6 @@ pub mod types;
 
 pub use handlers::router;
 pub use types::{
-    BudgetReport, Draft, DraftSummary, Glossary, GlossaryTerm, JobFailure, JobMode, JobRun,
-    Segment, Strategy, Version, VersionDetail,
+    BudgetReport, Draft, DraftSummary, Glossary, GlossaryDifference, GlossaryTerm, JobFailure,
+    JobMode, JobRun, Segment, Strategy, Version, VersionDetail,
 };

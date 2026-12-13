@@ -104,7 +104,7 @@ function renderLists(searchQuery) {
         const id = String(list.id || '');
         const name = list.name || 'Unnamed';
         const type = list.list_type || 'static';
-        return '<div class="list-card" data-action="open" data-id="' + escapeHtml(id) + '">'
+        return '<div class="list-card" data-action="open" data-id="' + escapeHtml(id) + '" role="button" tabindex="0" aria-label="' + escapeHtml(name) + '">'
         + '<div class="list-card-header">'
         + '<h3 class="list-card-title">' + escapeHtml(name) + '</h3>'
         + '<span class="list-type ' + escapeHtml(type) + '">' + escapeHtml(type) + '</span>'

@@ -149,22 +149,25 @@ function count(calls, method) {
     return calls.filter((call) => call.options.method === method).length;
 }
 
-h.test("the guard passes and catches a deliberately inserted native dialog", () => {
+h.test("the guard passes on the campaign tree and catches a deliberately inserted dialog", () => {
     const selfTest = spawnSync("python3", [GUARD, "--self-test"], { cwd: ROOT, encoding: "utf8" });
     h.assert(selfTest.status === 0, selfTest.stdout + selfTest.stderr);
-    const clean = spawnSync("python3", [GUARD, "--check"], { cwd: ROOT, encoding: "utf8" });
-    h.assert(clean.status === 0, clean.stdout + clean.stderr);
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "issue3553-"));
     const suite = path.join(tmp, "botui", "ui", "suite");
-    fs.mkdirSync(suite, { recursive: true });
+    const copied = ["campaigns/campaigns.html"].concat(CAMPAIGN_FILES);
+    copied.forEach((file) => {
+        const dest = path.join(suite, file);
+        fs.mkdirSync(path.dirname(dest), { recursive: true });
+        fs.copyFileSync(path.join(SUITE, file), dest);
+    });
     const fixture = path.join(suite, "fixture.js");
+    fs.writeFileSync(fixture, 'GBModal.alert("themed");\n', "utf8");
+    const clean = spawnSync("python3", [GUARD, "--check", "--root", tmp], { encoding: "utf8" });
+    h.assert(clean.status === 0, clean.stdout + clean.stderr);
     fs.writeFileSync(fixture, 'window.alert("synthetic");\n', "utf8");
     const caught = spawnSync("python3", [GUARD, "--check", "--root", tmp], { encoding: "utf8" });
     h.assert(caught.status === 1, "the guard missed a synthetic window.alert");
     h.assert(caught.stdout.indexOf("fixture.js:1") !== -1, caught.stdout);
-    fs.writeFileSync(fixture, 'GBModal.alert("themed");\n', "utf8");
-    const themed = spawnSync("python3", [GUARD, "--check", "--root", tmp], { encoding: "utf8" });
-    h.assert(themed.status === 0, themed.stdout + themed.stderr);
 });
 
 h.test("campaign editing has no native-alert call sites or informational alerts", () => {

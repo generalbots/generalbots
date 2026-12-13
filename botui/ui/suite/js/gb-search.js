@@ -84,10 +84,6 @@
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
-  function normalize(s) {
-    return (s || "").toLowerCase().replace(/\s+/g, " ").trim();
-  }
-
   function identityKey() {
     var session = window.GBSession || {};
     var user = session.user || {};

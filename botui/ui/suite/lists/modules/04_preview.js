@@ -88,6 +88,7 @@
 
     var controller = typeof global.AbortController === "function" ? new AbortController() : null;
     activeController = controller;
+    var failureStatus = 0;
     var headers = { "Content-Type": "application/json", "Accept": "application/json" };
     var token = global.localStorage && global.localStorage.getItem("gb-access-token")
       ? global.localStorage.getItem("gb-access-token")
@@ -104,6 +105,7 @@
     global.fetch(ns.PREVIEW_ENDPOINT, options).then(function (response) {
       if (activeController !== controller) return null;  
       if (!response || !response.ok) {
+        failureStatus = response ? Number(response.status) || 0 : 0;
         if (response && unavailableStatus(response.status)) ns.previewState.serverAvailable = false;
         return null;
       }
