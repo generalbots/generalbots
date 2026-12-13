@@ -14,7 +14,8 @@ use serde_json::{json, Value};
 use uuid::Uuid;
 
 use crate::course::CourseService;
-use crate::models::{Certification, Course, Enrollment};
+use crate::Course;
+use crate::models::{Certification, Enrollment};
 use crate::types::CreateCourseRequest;
 
 #[derive(Default)]
