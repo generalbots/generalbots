@@ -17,7 +17,7 @@
 }
 
 .source-category:hover {
-    background: var(--id-accent);
+    background: var(--id-fill);
 }
 
 .category-icon {
@@ -61,8 +61,8 @@
     align-items: flex-start;
     gap: 12px;
     padding: 16px 20px;
-    border: 2px solid var(--border);
-    border-radius: var(--id-radius-control);
+    border: 1px solid var(--border);
+    border-radius: var(--id-radius-card);
     background: var(--id-paper);
     transition: border-color 0.2s;
 }
@@ -118,7 +118,7 @@
     align-items: center;
     gap: 6px;
     padding: 6px 12px;
-    border-radius: var(--id-radius-panel);
+    border-radius: var(--id-radius-pill);
     background: var(--id-fill);
     color: var(--id-muted);
     font-size: var(--text-2xs);
@@ -146,8 +146,7 @@
 }
 
 .search-btn:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px color-mix(in srgb, var(--id-ink) 15%, transparent);
+    background: var(--id-accent-hover);
 }
 
 /* Search Indicator */

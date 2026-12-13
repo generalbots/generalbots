@@ -24,3 +24,11 @@ events-automation-status = Реакция:{count}
 events-poll-label = Результаты опроса:{count}(с учетом потребностей)
 events-catalog-example = Пример:{example}
 events-schema-version = Версия схемы{version}
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+events-state-loading = Загрузка недоставленных событий…
+events-state-denied = Повтор требует учётной записи администратора. Отсюда ничего нельзя доставить.
+events-state-unavailable = Служба событий недоступна. Повтор отключён до её восстановления.
+events-replay-empty = Нет недоставленных событий для повтора.
+events-replay-denied = Нет прав на повтор событий. Обратитесь к администратору.
+events-replay-unavailable = Служба повтора не ответила. Ничего не доставлено — попробуйте снова.

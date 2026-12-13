@@ -68,7 +68,7 @@
     gap: 6px;
     padding: 8px 12px;
     border: 1px solid var(--border);
-    border-radius: var(--id-radius-card);
+    border-radius: var(--id-radius-pill);
     background: var(--id-paper);
     color: var(--id-ink);
     font-size: var(--text-2xs);
@@ -77,13 +77,13 @@
 }
 
 .focus-btn:hover {
-    background: var(--id-accent);
+    background: var(--id-accent-soft);
 }
 
 .focus-btn.active {
-    background: var(--id-accent);
-    color: var(--id-on-accent);
-    border-color: var(--id-accent);
+    background: var(--id-selected-bg);
+    color: var(--id-selected-text);
+    border-color: var(--id-selected-line);
 }
 
 .research-sidebar.collapsed .focus-btn {
@@ -133,7 +133,7 @@
 }
 
 .btn-icon-sm:hover {
-    background: var(--id-accent);
+    background: var(--id-fill);
     color: var(--id-ink);
 }
 
@@ -160,7 +160,7 @@
 }
 
 .collection-item:hover {
-    background: var(--id-accent);
+    background: var(--id-fill);
 }
 
 .collection-icon {
@@ -190,7 +190,7 @@
 }
 
 .recent-item:hover {
-    background: var(--id-accent);
+    background: var(--id-fill);
     color: var(--id-ink);
 }
 
@@ -204,7 +204,7 @@
 .prompt-chip {
     padding: 6px 10px;
     border: 1px solid var(--border);
-    border-radius: var(--id-radius-control);
+    border-radius: var(--id-radius-pill);
     background: var(--id-paper);
     color: var(--id-ink);
     font-size: var(--text-2xs);
@@ -213,8 +213,8 @@
 }
 
 .prompt-chip:hover {
-    background: var(--id-accent);
-    color: var(--id-on-accent);
+    background: var(--id-accent-soft);
+    color: var(--id-accent-text);
     border-color: var(--id-accent);
 }
 

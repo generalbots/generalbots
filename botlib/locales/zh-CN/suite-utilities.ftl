@@ -1,0 +1,10 @@
+timer-notify-chat = 计时结束时在 Chat 中通知我
+notes-save-failed = 部分笔记编辑未保存。
+store-action-failed = 商店无法更新此应用。请重试。
+photo-editor-mime-mismatch = 文件内容（{ $actual }）与其扩展名（{ $expected }）不匹配。
+photo-editor-save-unsupported = 此浏览器无法保存 { $extension } 文件；请使用“另存为”并填写 .png 名称。
+migration-job-missing = 此迁移作业在服务器上已不存在。其数据可能已被删除；请选择其他作业。
+workspace-media-alt = 媒体
+sheet-connect-refresh-unavailable = 此本地预览不支持经过身份验证的连接器刷新。
+sheet-connect-snapshot-simulated = 模拟
+photo-editor-save-failed = 保存失败：画布未生成图像。

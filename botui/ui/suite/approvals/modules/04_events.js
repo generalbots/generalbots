@@ -99,9 +99,45 @@
     });
   }
 
-  function decide(kind) {
+  // #3363 — a denied sign/approve must leave the record in its pending state
+  // and say so. The buttons are locked for the duration of the request (no
+  // double decisions) and the panel is re-rendered from the unchanged record
+  // on failure, so a rejected attempt never looks like a completed one.
+  var inFlight = false;
+
+  function lock(button) {
+    if (inFlight) return false;
+    inFlight = true;
+    if (button) {
+      button.disabled = true;
+      button.setAttribute("aria-busy", "true");
+    }
+    return true;
+  }
+
+  function unlock() {
+    inFlight = false;
+    document.querySelectorAll("#apprActions [data-action]").forEach(function (btn) {
+      btn.disabled = false;
+      btn.removeAttribute("aria-busy");
+    });
+  }
+
+  function reportFailure(err) {
+    unlock();
+    A.render.renderAll();
+    var denied = err && (err.status === 401 || err.status === 403);
+    var template = denied
+      ? A.format("approvals-status-denied", { error: err.message })
+      : A.format("approvals-status-decision-error", { error: err.message });
+    A.setStatus(template, true);
+    return null;
+  }
+
+  function decide(kind, button) {
     var record = A.state.record;
     if (!record) return Promise.resolve(null);
+    if (!lock(button)) return Promise.resolve(null);
     return api.decide(record.id, {
       actor: value("apprActor"),
       decision: kind,
@@ -109,23 +145,23 @@
       comment: value("apprComment"),
       version_hash: value("apprHash")
     }).then(function () {
+      unlock();
       A.setStatus(t("approvals-status-decision-ok"));
       return refresh();
-    }).catch(function (err) {
-      A.setStatus(A.format("approvals-status-decision-error", { error: err.message }), true);
-      return null;
-    });
+    }).catch(reportFailure);
   }
 
-  function sign() {
+  function sign(button) {
     var record = A.state.record;
     if (!record) return Promise.resolve(null);
+    if (!lock(button)) return Promise.resolve(null);
     return api.sign(record.id, { actor: value("apprActor"), comment: value("apprComment") })
-      .then(function () { A.setStatus(t("approvals-msg-signed")); return refresh(); })
-      .catch(function (err) {
-        A.setStatus(A.format("approvals-status-decision-error", { error: err.message }), true);
-        return null;
-      });
+      .then(function () {
+        unlock();
+        A.setStatus(t("approvals-msg-signed"));
+        return refresh();
+      })
+      .catch(reportFailure);
   }
 
   function publish() {
@@ -222,10 +258,10 @@
     var action = target.getAttribute("data-action");
     var id = target.getAttribute("data-id");
     if (action === "view") return select(id);
-    if (action === "approve") return decide("approve");
-    if (action === "reject") return decide("reject");
-    if (action === "changes") return decide("request_changes");
-    if (action === "sign") return sign();
+    if (action === "approve") return decide("approve", target);
+    if (action === "reject") return decide("reject", target);
+    if (action === "changes") return decide("request_changes", target);
+    if (action === "sign") return sign(target);
     if (action === "publish") return publish();
     if (action === "verify") return verify();
     if (action === "breach") return breach();

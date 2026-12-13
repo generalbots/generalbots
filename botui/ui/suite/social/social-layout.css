@@ -1,145 +1,145 @@
 @import url("/suite/social/social-layout-social.css");
 
 
-.post-actions {
+[data-gb-app="social"] .post-actions{
     display: flex;
-    gap: 0.25rem;
+    gap: var(--id-space-1);
 }
 
-.post-actions button {
+[data-gb-app="social"] .post-actions button{
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    padding: 0.5rem 0.75rem;
+    gap: var(--id-space-2);
+    padding: var(--id-space-2) var(--id-space-3);
     background: transparent;
     border: none;
     border-radius: var(--id-radius-sm);
-    color: var(--text-secondary);
-    font-size: 0.8125rem;
+    color: var(--id-muted);
+    font-size: var(--id-text-sm);
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: background var(--id-dur-fast) var(--id-ease), color var(--id-dur-fast) var(--id-ease);
 }
 
-.post-actions button:hover {
-    background: var(--surface-hover);
+[data-gb-app="social"] .post-actions button:hover{
+    background: var(--id-fill);
     color: var(--id-accent-text);
 }
 
-.comments-section {
-    border-top: 1px solid var(--border);
-    padding: 1rem;
+[data-gb-app="social"] .comments-section{
+    border-top: 1px solid var(--id-line);
+    padding: var(--id-space-4);
 }
 
-.empty-feed {
+[data-gb-app="social"] .empty-feed{
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 3rem;
+    padding: var(--id-space-10);
     text-align: center;
-    color: var(--text-secondary);
+    color: var(--id-muted);
 }
 
-.loading-state {
+[data-gb-app="social"] .loading-state{
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 3rem;
-    gap: 1rem;
+    padding: var(--id-space-10);
+    gap: var(--id-space-4);
 }
 
-.spinner {
+[data-gb-app="social"] .spinner{
     width: 32px;
     height: 32px;
-    border: 3px solid var(--border);
+    border: 3px solid var(--id-line);
     border-top-color: var(--id-accent);
     border-radius: 50%;
-    animation: spin 0.8s linear infinite;
+    animation: social-spin 0.8s linear infinite;
 }
 
-@keyframes spin {
+@keyframes social-spin {
     to {
         transform: rotate(360deg);
     }
 }
 
-.loading-placeholder {
+[data-gb-app="social"] .loading-placeholder{
     height: 60px;
     background: linear-gradient(
         90deg,
-        var(--bg) 25%,
-        var(--surface-hover) 50%,
-        var(--bg) 75%
+        var(--id-paper) 25%,
+        var(--id-fill) 50%,
+        var(--id-paper) 75%
     );
     background-size: 200% 100%;
-    animation: shimmer 1.5s infinite;
+    animation: social-shimmer 1.5s infinite;
     border-radius: var(--id-radius-sm);
 }
 
-@keyframes shimmer {
-    0% {
+@keyframes social-shimmer {
+    [data-gb-app="social"] 0%{
         background-position: 200% 0;
     }
-    100% {
+    [data-gb-app="social"] 100%{
         background-position: -200% 0;
     }
 }
 
-.empty-state {
-    color: var(--text-secondary);
-    font-size: 0.875rem;
+[data-gb-app="social"] .empty-state{
+    color: var(--id-muted);
+    font-size: var(--id-text-sm);
     text-align: center;
-    padding: 1rem;
+    padding: var(--id-space-4);
     margin: 0;
 }
 
-.modal {
+[data-gb-app="social"] .modal{
     display: none;
     position: fixed;
     inset: 0;
     z-index: var(--z-dropdown);
 }
 
-.modal.active {
+[data-gb-app="social"] .modal.active{
     display: flex;
     align-items: center;
     justify-content: center;
 }
 
-.modal-backdrop {
+[data-gb-app="social"] .modal-backdrop{
     position: absolute;
     inset: 0;
-    background: color-mix(in srgb, var(--id-ink) 60%, transparent);
+    background: var(--id-overlay-heavy);
     backdrop-filter: blur(4px);
 }
 
-.modal-content {
+[data-gb-app="social"] .modal-content{
     position: relative;
     width: 100%;
     max-width: 560px;
-    background: var(--surface);
-    border-radius: var(--id-radius-control);
-    border: 1px solid var(--border);
-    box-shadow: 0 20px 40px color-mix(in srgb, var(--id-ink) 30%, transparent);
+    background: var(--id-surface-solid);
+    border-radius: var(--id-radius-card);
+    border: 1px solid var(--id-line);
+    box-shadow: var(--id-shadow-float);
 }
 
-.modal-header {
+[data-gb-app="social"] .modal-header{
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 1rem;
-    border-bottom: 1px solid var(--border);
+    padding: var(--id-space-4);
+    border-bottom: 1px solid var(--id-line);
 }
 
-.modal-header h3 {
+[data-gb-app="social"] .modal-header h3{
     margin: 0;
-    font-size: 1.125rem;
+    font-size: var(--id-text-lg);
     font-weight: 600;
-    color: var(--text);
+    color: var(--id-ink);
 }
 
-.btn-close {
+[data-gb-app="social"] .btn-close{
     display: flex;
     align-items: center;
     justify-content: center;
@@ -148,75 +148,75 @@
     background: transparent;
     border: none;
     border-radius: var(--id-radius-sm);
-    color: var(--text-secondary);
-    font-size: 1.5rem;
+    color: var(--id-muted);
+    font-size: var(--id-text-2xl);
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: background var(--id-dur-fast) var(--id-ease), color var(--id-dur-fast) var(--id-ease);
 }
 
-.btn-close:hover {
-    background: var(--surface-hover);
-    color: var(--text);
+[data-gb-app="social"] .btn-close:hover{
+    background: var(--id-fill);
+    color: var(--id-ink);
 }
 
-.modal-body {
-    padding: 1rem;
+[data-gb-app="social"] .modal-body{
+    padding: var(--id-space-4);
 }
 
-.post-author-row {
+[data-gb-app="social"] .post-author-row{
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    margin-bottom: 1rem;
+    gap: var(--id-space-3);
+    margin-bottom: var(--id-space-4);
 }
 
-.post-author-row .avatar-placeholder {
+[data-gb-app="social"] .post-author-row .avatar-placeholder{
     width: 40px;
     height: 40px;
     border-radius: 50%;
     background: var(--id-accent);
 }
 
-.author-info {
+[data-gb-app="social"] .author-info{
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
+    gap: var(--id-space-1);
 }
 
-.visibility-select {
-    padding: 0.25rem 0.5rem;
-    background: var(--bg);
-    border: 1px solid var(--border);
+[data-gb-app="social"] .visibility-select{
+    padding: var(--id-space-1) var(--id-space-2);
+    background: var(--gb-field);
+    border: 1px solid var(--id-line);
     border-radius: var(--id-radius-sm);
-    color: var(--text-secondary);
-    font-size: 0.75rem;
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
     cursor: pointer;
 }
 
-.post-textarea {
+[data-gb-app="social"] .post-textarea{
     width: 100%;
     min-height: 120px;
-    padding: 0.75rem;
-    background: var(--bg);
-    border: 1px solid var(--border);
+    padding: var(--id-space-3);
+    background: var(--gb-field);
+    border: 1px solid var(--id-line);
     border-radius: var(--id-radius-sm);
-    color: var(--text);
-    font-size: 0.9375rem;
+    color: var(--id-ink);
+    font-size: var(--id-text-md);
     font-family: inherit;
     resize: vertical;
-    transition: border-color 0.15s ease;
+    transition: border-color var(--id-dur-fast) var(--id-ease);
 }
 
-.post-textarea:focus {
+[data-gb-app="social"] .post-textarea:focus{
     outline: none;
     border-color: var(--id-accent);
 }
 
-.post-textarea::placeholder {
-    color: var(--text-secondary);
+[data-gb-app="social"] .post-textarea::placeholder{
+    color: var(--id-muted);
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  [data-gb-app="social"] *, [data-gb-app="social"] *::before, [data-gb-app="social"] *::after{
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

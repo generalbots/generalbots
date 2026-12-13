@@ -28,6 +28,19 @@
     if (ariaKey) b.setAttribute("aria-label", t(ariaKey, ariaFallback));
     return b;
   }
+  function persistMessage(state) {
+    if (state === "saving") return t("slides-anim-status-saving", "Saving to the deck…");
+    if (state === "error") return t("slides-anim-status-save-failed",
+      "Deck save failed — your draft stays in this browser");
+    if (state === "local") return t("slides-anim-status-local-draft",
+      "Unsaved animation draft restored from this browser");
+    if (state === "saved") return t("slides-anim-status-saved", "Saved to the deck");
+    return "";
+  }
+  function statusPersist(state) {
+    var message = persistMessage(state);
+    if (message) E.status(message);
+  }
   function currentFx() {
     var list = A.effects();
     for (var i = 0; i < list.length; i++) if (list[i].id === selectedId) return list[i];
@@ -123,7 +136,7 @@
 
     reduceInput.addEventListener("change", function () {
       A.setReduceMotion(reduceInput.checked);
-      E.status(t("slides-anim-status-local-only", "Stored locally — server persistence is not available yet"));
+      E.status(t("slides-anim-status-reduce-local", "Reduce motion is stored on this device only"));
     });
     close.addEventListener("click", closePanel);
     panel.addEventListener("keydown", function (ev) {
@@ -299,7 +312,7 @@
     updateTime(0);
     var first = focusables()[0];
     if (first && first.focus) first.focus();
-    E.status(t("slides-anim-status-local-only", "Stored locally — server persistence is not available yet"));
+    statusPersist(window.SlidesAnimationPersistence ? window.SlidesAnimationPersistence.status() : "saved");
   }
   function closePanel() {
     if (!panel) return;
@@ -311,6 +324,8 @@
   }
   A.on("effects", refresh);
   A.on("reduce", refresh);
+  A.on("hydrated", function (detail) { statusPersist(detail && detail.source === "local" ? "local" : "saved"); });
+  A.on("persist", function (detail) { statusPersist(detail && detail.state); });
   window.addEventListener("localeChanged", function () {
     if (!panel) return;
     var h = panel.querySelector(".sl-anim-title");

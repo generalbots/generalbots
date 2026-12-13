@@ -23,6 +23,11 @@ pub type LoadFromDriveFn = Arc<dyn Fn(&str, &str) -> Result<String, String> + Se
 
 pub type WriteToDriveFn = Arc<dyn Fn(&str, &str, &[u8], &str) -> Result<(), String> + Send + Sync>;
 
+/// Removes one object from the bot bucket. Plugin uninstall deletes the
+/// manifest instead of writing a tombstone the loader would log as corrupt
+/// (#3383).
+pub type DeleteFromDriveFn = Arc<dyn Fn(&str, &str) -> Result<(), String> + Send + Sync>;
+
 pub type CallLlmFn = Arc<dyn Fn(&str, &serde_json::Value) -> Result<String, String> + Send + Sync>;
 
 pub type GetConfigFn = Arc<dyn Fn(&str, &str, Option<&str>) -> Result<String, String> + Send + Sync>;
@@ -35,6 +40,7 @@ pub struct DesignerState {
     pub get_stack_path: GetStackPathFn,
     pub load_from_drive: LoadFromDriveFn,
     pub write_to_drive: WriteToDriveFn,
+    pub delete_from_drive: DeleteFromDriveFn,
     pub call_llm: CallLlmFn,
     pub get_config: GetConfigFn,
     pub bucket_name: String,

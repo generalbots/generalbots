@@ -407,3 +407,11 @@ sidebar-conv-status-match = {count} conversation matches your search
 sidebar-conv-loading = Loading conversations…
 sidebar-conv-no-matches = No conversation matches “{query}”
 sidebar-conv-end = End of conversation list
+
+# #3422 — shared GBModal button labels
+modal-accept = OK
+modal-cancel = Cancel
+
+# #3370/#3371 share notifications
+share-notify-failed = The grant was saved, but the in-app notification could not be sent.
+share-email-failed = The grant was saved, but the email could not be sent.

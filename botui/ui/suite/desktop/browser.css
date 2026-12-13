@@ -16,7 +16,7 @@
 }
 
 .browser-header h1 {
-    font-size: 1.25rem;
+    font-size: var(--id-text-2xl);
     font-weight: 600;
     margin: 0;
 }
@@ -26,7 +26,7 @@
     color: var(--id-on-accent);
     border-radius: var(--id-radius-control);
     padding: 2px 8px;
-    font-size: 0.75rem;
+    font-size: var(--id-text-xs);
     font-weight: 600;
     margin-right: 0.5rem;
 }
@@ -54,7 +54,7 @@
 
 .btn-sm {
     padding: 0.25rem 0.75rem;
-    font-size: 0.8rem;
+    font-size: var(--id-text-sm);
     border: 1px solid var(--border-color, var(--id-line));
     border-radius: var(--id-radius-sm);
     background: var(--bg-secondary, var(--id-surface-solid));
@@ -63,7 +63,8 @@
 }
 
 .btn-sm:hover {
-    background: var(--primary-color, var(--id-accent));
+    background: var(--id-accent-hover);
+    color: var(--id-on-accent);
 }
 
 .agent-toggle {
@@ -75,7 +76,7 @@
 }
 
 .toggle-label {
-    font-size: 0.8rem;
+    font-size: var(--id-text-sm);
 }
 
 .browser-body {
@@ -130,21 +131,21 @@
 }
 
 .sidebar-section h3 {
-    font-size: 0.9rem;
+    font-size: var(--id-text-base);
     font-weight: 600;
     margin: 0 0 0.5rem 0;
     color: var(--text-secondary, var(--id-muted));
 }
 
 .state-row {
-    font-size: 0.8rem;
+    font-size: var(--id-text-sm);
     margin-bottom: 0.25rem;
     word-break: break-all;
 }
 
 .agent-log {
     font-family: var(--id-font-mono);
-    font-size: 0.75rem;
+    font-size: var(--id-text-xs);
     max-height: 400px;
     overflow-y: auto;
 }
@@ -170,12 +171,12 @@
 .log-empty {
     color: var(--id-gray-500);
     font-style: italic;
-    font-size: 0.8rem;
+    font-size: var(--id-text-sm);
 }
 
 .btn-danger {
     background: var(--id-danger);
-    color: white;
+    color: var(--id-on-accent);
     border: none;
     padding: 0.4rem 1rem;
     border-radius: var(--id-radius-sm);
@@ -183,7 +184,7 @@
 }
 
 .btn-danger:hover {
-    background: var(--id-danger);
+    background: var(--id-danger-text);
 }
 
 /* #1843 — shared container/VM tab strip. Agent/VM tabs are green-badged so
@@ -251,7 +252,7 @@
 
 .vm-tab-close {
     opacity: 0.55;
-    font-size: 0.85rem;
+    font-size: var(--id-text-base);
     line-height: 1;
 }
 
@@ -266,7 +267,7 @@
     padding: 1px 6px;
     border-radius: var(--id-radius-pill);
     background: var(--id-success-text);
-    color: var(--id-muted);
+    color: var(--id-on-accent);
     font-size: var(--text-2xs);
     font-weight: 700;
     letter-spacing: 0.04em;

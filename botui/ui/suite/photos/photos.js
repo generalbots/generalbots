@@ -319,6 +319,9 @@
   }
 
   function bootPhotos() {
+    if (window.GBPhotosWallpapers && typeof window.GBPhotosWallpapers.init === "function") {
+      window.GBPhotosWallpapers.init();
+    }
     const lbImg = document.getElementById("photosLbImg");
     if (lbImg) lbImg.alt = t("photos-preview-alt", "Preview");
     const refresh = document.getElementById("photosRefresh");

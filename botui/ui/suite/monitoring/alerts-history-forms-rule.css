@@ -27,12 +27,12 @@
 }
 
 .rule-info .severity.critical {
-    background: color-mix(in srgb, var(--id-danger-icon) 10%, transparent);
+    background: var(--id-danger-soft);
     color: var(--error);
 }
 
 .rule-info .severity.warning {
-    background: color-mix(in srgb, var(--id-warn) 10%, transparent);
+    background: var(--id-warn-soft);
     color: var(--warning);
 }
 
@@ -153,7 +153,7 @@
 }
 
 .history-outcome.resolved {
-    background: color-mix(in srgb, var(--id-success) 10%, transparent);
+    background: var(--id-success-soft);
     color: var(--success);
 }
 

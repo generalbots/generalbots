@@ -24,7 +24,7 @@
 .status-text {
     font-size: 1rem;
     font-weight: 500;
-    color: var(--text, var(--id-surface-solid));
+    color: var(--id-ink);
 }
 
 .status-meta {
@@ -82,7 +82,7 @@
 }
 
 .status-step-name {
-    color: var(--text, var(--id-surface-solid));
+    color: var(--id-ink);
     font-weight: 500;
 }
 
@@ -113,7 +113,7 @@
     background: var(--id-accent);
     border-radius: var(--id-radius-sm);
     transition: width 0.3s ease;
-    box-shadow: 0 0 8px rgba(197, 248, 42, 0.4);
+    box-shadow: 0 0 8px var(--id-accent-glow);
 }
 
 .progress-info-rich {
@@ -125,7 +125,7 @@
 
 .progress-label-rich {
     font-size: 0.85rem;
-    color: var(--text, var(--id-surface-solid));
+    color: var(--id-ink);
     font-weight: 600;
 }
 
@@ -170,7 +170,7 @@
 .log-group-name {
     font-weight: 600;
     font-size: var(--id-text-sm);
-    color: var(--text, var(--id-surface-solid));
+    color: var(--id-ink);
     flex: 1;
 }
 

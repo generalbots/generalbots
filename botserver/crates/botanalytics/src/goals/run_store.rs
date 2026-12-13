@@ -262,7 +262,7 @@ pub fn record_run_slot(
             if archived {
                 log::warn!("goal run {run_id}: objective archived, check-in skipped");
             } else {
-                write_check_in(conn, run, (org, branch, bot), key_result, value, source)?;
+                write_check_in(conn, run, (org, branch, bot), key_result, value, source, slot)?;
             }
         }
         let now = Utc::now();

@@ -233,26 +233,29 @@ pub struct VaultItemResponse {
 
 impl VaultItem {
     pub fn to_response(&self, can_reveal: bool, can_manage: bool) -> VaultItemResponse {
+        let privileged = can_reveal || can_manage;
         VaultItemResponse {
             id: self.id,
             name: self.name.clone(),
             category: self.category.clone(),
             environment: self.environment.clone(),
             username: self.username.clone(),
-            url: self.url.clone(),
-            notes: self.notes.clone(),
+            url: if privileged { self.url.clone() } else { None },
+            notes: if privileged { self.notes.clone() } else { None },
             status: self.status.clone(),
             expires_at: self.expires_at,
             last_rotated_at: self.last_rotated_at,
             credential_version: self.credential_version,
-            tags: self
-                .tags
-                .clone()
-                .unwrap_or_default()
-                .into_iter()
-                .flatten()
-                .collect(),
-            metadata: normalize_metadata(Some(self.metadata.clone())),
+            tags: if privileged {
+                self.tags.iter().flatten().flatten().cloned().collect()
+            } else {
+                Vec::new()
+            },
+            metadata: if privileged {
+                normalize_metadata(Some(self.metadata.clone()))
+            } else {
+                json!({})
+            },
             secret_present: self.secret_present,
             owner_user_id: self.owner_user_id,
             owner_username: self.owner_username.clone(),

@@ -49,35 +49,43 @@
 .drive-nav-item {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: var(--id-space-3);
     padding: 10px 12px;
     border-radius: var(--id-radius-sm);
-    color: var(--text-secondary);
+    color: var(--id-muted);
     cursor: pointer;
-    transition: all 0.15s;
+    transition:
+        background var(--id-dur-fast) var(--id-ease),
+        color var(--id-dur-fast) var(--id-ease);
 }
 
 .drive-nav-item:hover {
-    background: var(--surface-hover);
-    color: var(--text);
+    background: var(--id-fill);
+    color: var(--id-ink);
 }
 
 .drive-nav-item.active {
-    background: var(--id-accent);
-    color: var(--id-on-accent);
+    background: var(--id-accent-soft);
+    color: var(--id-accent-text);
+    font-weight: 500;
+}
+
+.drive-nav-item:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
 }
 
 .storage-bar {
     height: 4px;
-    background: var(--border);
-    border-radius: var(--id-radius-sm);
+    background: var(--id-fill);
+    border-radius: var(--id-radius-pill);
     margin-bottom: 8px;
 }
 
 .storage-fill {
     height: 100%;
     background: var(--id-accent);
-    border-radius: var(--id-radius-sm);
+    border-radius: var(--id-radius-pill);
 }
 
 .storage-row {
@@ -211,7 +219,7 @@
 }
 
 .breadcrumb-sep {
-    color: var(--border, var(--id-muted));
+    color: var(--id-muted);
     font-size: var(--id-text-xs);
     user-select: none;
 }
@@ -235,22 +243,31 @@
 }
 
 .file-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--id-radius-sm);
-    padding: 16px;
+    background: var(--id-surface-solid);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-control);
+    padding: var(--id-space-4);
     cursor: pointer;
-    transition: all 0.15s;
+    box-shadow: var(--id-shadow-card);
+    transition:
+        background var(--id-dur-fast) var(--id-ease),
+        border-color var(--id-dur-fast) var(--id-ease),
+        box-shadow var(--id-dur-fast) var(--id-ease);
 }
 
 .file-card:hover {
     border-color: var(--id-accent);
-    box-shadow: 0 4px 12px color-mix(in srgb, var(--id-overlay) 10%, transparent);
+    box-shadow: var(--id-shadow-card-hover);
+}
+
+.file-card:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
 }
 
 .file-card.selected {
     border-color: var(--id-accent);
-    background: var(--primary-light);
+    background: var(--id-accent-soft);
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

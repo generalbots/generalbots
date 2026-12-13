@@ -205,7 +205,10 @@ pub(super) async fn approve(
         )
         .bind::<diesel::sql_types::Text, _>(&binding.program_ref)
         .bind::<diesel::sql_types::Text, _>(&binding.content_hash)
-        .bind::<diesel::sql_types::Bool, _>(body.auto_check_in.unwrap_or(true))
+        // #3375 — automatic updates need an explicit measurement policy. The
+        // consent card sends the owner's choice; an omitted flag means the
+        // outcome waits for review.
+        .bind::<diesel::sql_types::Bool, _>(body.auto_check_in.unwrap_or(false))
         .bind::<diesel::sql_types::Text, _>(&body.description)
         .bind::<diesel::sql_types::Integer, _>(
             botanalytics::goals::clamp_max_failures(botanalytics::goals::DEFAULT_MAX_FAILURES)

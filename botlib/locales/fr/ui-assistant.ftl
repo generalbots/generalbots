@@ -293,3 +293,9 @@ assistant-drive-folders = Dossiers
 assistant-engine = Moteur
 assistant-enter-sends = Entrée envoie · Maj+Entrée ajoute une ligne
 assistant-use-drive-file = Utiliser un fichier Drive
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+assistant-auth-retry = Reconnexion à votre espace de travail. Nouvelle tentative automatique — vérifiez la connexion.
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+assistant-title = Assistant

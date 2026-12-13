@@ -17,6 +17,47 @@ let currentRole = null;
 let availablePermissions = [];
 let assignedPermissions = [];
 
+function deniedMessage(status) {
+  return status === 401
+    ? t("admin-rbac-signin", "Your session expired. Sign in again to manage roles.")
+    : t("admin-rbac-denied", "You do not have permission for this action. Ask an administrator to grant role management.");
+}
+
+// A denied call must explain what happened and how to continue; it must not
+// look like an empty role list or an unknown error.
+function showDenied(status) {
+  var box = document.getElementById("rbac-denied");
+  if (box) {
+    box.textContent = deniedMessage(status);
+    box.hidden = false;
+  }
+  showNotification(deniedMessage(status), "error");
+}
+
+function requestJson(url, options) {
+  return fetch(url, options).then(function (response) {
+    if (response.ok) {
+      return response.json().catch(function () { return {}; });
+    }
+    return response.text().catch(function () { return ""; }).then(function (text) {
+      var data = null;
+      try { data = JSON.parse(text); } catch (error) { data = null; }
+      var failure = new Error((data && (data.error || data.message)) || ("HTTP " + response.status));
+      failure.status = response.status;
+      failure.data = data;
+      throw failure;
+    });
+  });
+}
+
+function reportFailure(error, key, fallback) {
+  if (error && (error.status === 403 || error.status === 401)) {
+    showDenied(error.status);
+    return;
+  }
+  showNotification(t(key, fallback, { reason: (error && error.message) || "?" }), "error");
+}
+
 function selectRole(roleId, element) {
   document
     .querySelectorAll(".role-item")
@@ -30,14 +71,13 @@ function selectRole(roleId, element) {
     .getElementById("role-detail")
     ?.style.setProperty("display", "block");
 
-  fetch(`/api/rbac/roles/${roleId}`)
-    .then((response) => response.json())
+  requestJson(`/api/rbac/roles/${roleId}`)
     .then((data) => {
       currentRole = data;
       renderRoleDetail(data);
     })
     .catch((err) =>
-      showNotification(t("admin-notify-failed-to-load-role-reason", "Failed to load role: {reason}", { reason: err.message }), "error"),
+      reportFailure(err, "admin-notify-failed-to-load-role-reason", "Failed to load role: {reason}"),
     );
 }
 
@@ -61,8 +101,8 @@ function renderRoleDetail(role) {
 
 function loadRolePermissions(roleId) {
   Promise.all([
-    fetch("/api/rbac/permissions").then((r) => r.json()),
-    fetch(`/api/rbac/roles/${roleId}/permissions`).then((r) => r.json()),
+    requestJson("/api/rbac/permissions"),
+    requestJson(`/api/rbac/roles/${roleId}/permissions`),
   ])
     .then(([allPerms, rolePerms]) => {
       assignedPermissions = rolePerms || [];
@@ -71,7 +111,17 @@ function loadRolePermissions(roleId) {
       );
       renderPermissionLists();
     })
-    .catch((err) => console.error("Failed to load permissions:", err));
+    .catch((err) => {
+      const availableList = document.getElementById("available-permissions");
+      const assignedList = document.getElementById("assigned-permissions");
+      const message = err && (err.status === 403 || err.status === 401)
+        ? deniedMessage(err.status)
+        : t("admin-notify-failed-to-load-permissions-reason", "Failed to load permissions: {reason}", { reason: err.message });
+      if (availableList) availableList.innerHTML = '<div class="empty-state">' + message + "</div>";
+      if (assignedList) assignedList.innerHTML = '<div class="empty-state">' + message + "</div>";
+      if (err && (err.status === 403 || err.status === 401)) showDenied(err.status);
+      else console.error("Failed to load permissions:", err);
+    });
 }
 
 function renderPermissionLists() {
@@ -162,12 +212,11 @@ function savePermissions() {
 
   const permissionIds = assignedPermissions.map((p) => p.id);
 
-  fetch(`/api/rbac/roles/${currentRole.id}/permissions`, {
+  requestJson(`/api/rbac/roles/${currentRole.id}/permissions`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ permissions: permissionIds }),
   })
-    .then((response) => response.json())
     .then((data) => {
       if (data.success) {
         showNotification(t("admin-notify-permissions-saved-successfully", "Permissions saved successfully"), "success");
@@ -177,23 +226,23 @@ function savePermissions() {
       }
     })
     .catch((err) =>
-      showNotification(t("admin-notify-error-saving-permissions-reason", "Error saving permissions: {reason}", { reason: err.message }), "error"),
+      reportFailure(err, "admin-notify-error-saving-permissions-reason", "Error saving permissions: {reason}"),
     );
 }
 
 function resetPermissions() {
   if (!currentRole) return;
-  var msg = "Reset permissions to default? This will undo any unsaved changes.";
+  var msg = t("admin-roles-reset-confirm", "Reset permissions to default? This will undo any unsaved changes.");
   var doReset = function () {
     loadRolePermissions(currentRole.id);
     showNotification(t("admin-notify-permissions-reset-to-saved-state", "Permissions reset to saved state"), "info");
   };
 
   if (window.GBModal && typeof window.GBModal.confirm === "function") {
-    window.GBModal.confirm(msg, "Confirm", doReset);
+    window.GBModal.confirm(msg, t("admin-confirm", "Confirm"), doReset);
     return;
   }
-  showNotification("Confirmation dialog unavailable", "error");
+  showNotification(t("admin-confirm-unavailable", "Confirmation dialog unavailable"), "error");
 }
 
 function duplicateRole() {
@@ -202,12 +251,12 @@ function duplicateRole() {
     return;
   }
 
-  var promptMsg = "Enter name for the new role:";
+  var promptMsg = t("admin-roles-duplicate-prompt", "Enter name for the new role:");
   var defaultName = currentRole.name + "_copy";
   var doDuplicate = function (newName) {
     if (!newName) return;
 
-    fetch("/api/rbac/roles", {
+    requestJson("/api/rbac/roles", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -217,7 +266,6 @@ function duplicateRole() {
         permissions: assignedPermissions.map((p) => p.id),
       }),
     })
-      .then((response) => response.json())
       .then((data) => {
         if (data.success || data.id) {
           showNotification(t("admin-notify-role-duplicated-successfully", "Role duplicated successfully"), "success");
@@ -227,14 +275,14 @@ function duplicateRole() {
           );
         }
       })
-      .catch((err) => showNotification(t("admin-notify-error-reason", "Error: {reason}", { reason: err.message }), "error"));
+      .catch((err) => reportFailure(err, "admin-notify-error-reason", "Error: {reason}"));
   };
 
   if (window.GBModal && typeof window.GBModal.prompt === "function") {
-    window.GBModal.prompt(promptMsg, defaultName, "Duplicate role", doDuplicate);
+    window.GBModal.prompt(promptMsg, defaultName, t("admin-roles-duplicate-title", "Duplicate role"), doDuplicate);
     return;
   }
-  showNotification("Prompt dialog unavailable", "error");
+  showNotification(t("admin-prompt-unavailable", "Prompt dialog unavailable"), "error");
 }
 
 function confirmDeleteRole() {
@@ -249,8 +297,7 @@ function confirmDeleteRole() {
 function deleteRole() {
   if (!currentRole) return;
 
-  fetch(`/api/rbac/roles/${currentRole.id}`, { method: "DELETE" })
-    .then((response) => response.json())
+  requestJson(`/api/rbac/roles/${currentRole.id}`, { method: "DELETE" })
     .then((data) => {
       if (data.success) {
         showNotification(t("admin-notify-role-deleted", "Role deleted"), "success");
@@ -261,7 +308,7 @@ function deleteRole() {
         );
       }
     })
-    .catch((err) => showNotification(t("admin-notify-error-reason", "Error: {reason}", { reason: err.message }), "error"));
+    .catch((err) => reportFailure(err, "admin-notify-error-reason", "Error: {reason}"));
 }
 
 function assignUsersToRole() {
@@ -279,16 +326,15 @@ function assignUsersToRole() {
     return;
   }
 
-  fetch(`/api/rbac/roles/${currentRole.id}/users`, {
+  requestJson(`/api/rbac/roles/${currentRole.id}/users`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ userIds: selectedUsers }),
   })
-    .then((response) => response.json())
     .then((data) => {
       if (data.success) {
         showNotification(
-          `${selectedUsers.length} user(s) assigned to role`,
+          t("admin-notify-users-assigned", "{count} user(s) assigned to role", { count: selectedUsers.length }),
           "success",
         );
         hideModal("assign-users-modal");
@@ -297,7 +343,7 @@ function assignUsersToRole() {
         );
       }
     })
-    .catch((err) => showNotification(t("admin-notify-error-reason", "Error: {reason}", { reason: err.message }), "error"));
+    .catch((err) => reportFailure(err, "admin-notify-error-reason", "Error: {reason}"));
 }
 
 function assignGroupsToRole() {
@@ -315,16 +361,15 @@ function assignGroupsToRole() {
     return;
   }
 
-  fetch(`/api/rbac/roles/${currentRole.id}/groups`, {
+  requestJson(`/api/rbac/roles/${currentRole.id}/groups`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ groupIds: selectedGroups }),
   })
-    .then((response) => response.json())
     .then((data) => {
       if (data.success) {
         showNotification(
-          `${selectedGroups.length} group(s) assigned to role`,
+          t("admin-notify-groups-assigned", "{count} group(s) assigned to role", { count: selectedGroups.length }),
           "success",
         );
         hideModal("assign-groups-modal");
@@ -333,7 +378,7 @@ function assignGroupsToRole() {
         );
       }
     })
-    .catch((err) => showNotification(t("admin-notify-error-reason", "Error: {reason}", { reason: err.message }), "error"));
+    .catch((err) => reportFailure(err, "admin-notify-error-reason", "Error: {reason}"));
 }
 
 function filterRoles(type) {
@@ -351,6 +396,18 @@ function filterRoles(type) {
 }
 
 
+document.body.addEventListener("htmx:responseError", function (event) {
+  var xhr = event && event.detail && event.detail.xhr;
+  if (!xhr || (xhr.status !== 403 && xhr.status !== 401)) return;
+  showDenied(xhr.status);
+  var list = document.getElementById("roles-list");
+  if (list) {
+    list.innerHTML = '<div class="empty-state">' + deniedMessage(xhr.status) + "</div>";
+  }
+});
+
+  A.showDenied = showDenied;
+  A.requestJson = requestJson;
   A.selectRole = selectRole;
   A.renderRoleDetail = renderRoleDetail;
   A.loadRolePermissions = loadRolePermissions;

@@ -6,6 +6,11 @@
 /* the middle, tray + clock on the right. The    */
 /* whole bar is half the old dock height so the  */
 /* workspace keeps the vertical space.           */
+/*                                               */
+/* #3366 — surfaces, controls and active states   */
+/* come from the identity tokens, so the bar is   */
+/* the same warm paper / accent system as the     */
+/* /assistant title bar. Geometry is unchanged.   */
 /* ============================================ */
 
 :root {
@@ -113,12 +118,28 @@
   cursor: pointer;
   color: var(--id-text);
   background: transparent;
-  transition: background 140ms ease, color 140ms ease;
+  transition: background var(--id-dur-fast) var(--id-ease),
+              color var(--id-dur-fast) var(--id-ease);
 }
 
 .toolbar-v15 .tray-btn:hover {
-  background: var(--id-fill);
+  background: var(--id-hover-bg);
   color: var(--id-ink);
+}
+
+/* #3366 — an open tray popover is the same "selected" state as an active
+   assistant sidebar row, not a second accent hue. */
+.toolbar-v15 .tray-btn[aria-expanded="true"] {
+  background: var(--id-selected-bg);
+  color: var(--id-selected-text);
+}
+
+.toolbar-v15 .tray-btn:focus-visible,
+#startBtn:focus-visible,
+.toolbar-v15 .taskbar-dock-item:focus-visible,
+.toolbar-v15 .taskbar-clock:focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
 }
 
 .toolbar-v15 .tray-btn svg {
@@ -156,16 +177,13 @@
   height: 28px;
   padding: 0 var(--id-space-2);
   margin: 0;
-  background: var(--id-fill);
+  background: var(--gb-field, var(--id-surface-solid));
   border: 1px solid var(--id-line);
   border-radius: var(--id-radius-control);
   color: var(--id-muted);
   width: 190px;
-  transition: background 140ms ease, border-color 140ms ease;
-}
-
-.toolbar-v15 .taskbar-search:hover {
-  background: var(--id-fill);
+  transition: background var(--id-dur-fast) var(--id-ease),
+              border-color var(--id-dur-fast) var(--id-ease);
 }
 
 .toolbar-v15 .taskbar-search:focus-within {
@@ -192,7 +210,7 @@
 }
 
 .toolbar-v15 .taskbar-search input::placeholder {
-  color: var(--id-muted);
+  color: var(--id-gray-400);
 }
 
 /* ---------------------------------------- */
@@ -207,15 +225,18 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background 140ms ease, transform 140ms ease;
+  transition: background var(--id-dur-fast) var(--id-ease),
+              transform var(--id-dur-fast) var(--id-ease);
   position: relative;
   flex-shrink: 0;
 }
 
 .toolbar-v15 .taskbar-dock-item:hover {
-  background: var(--id-fill);
+  background: var(--id-hover-bg);
 }
 
+/* #3366 — the running-app indicator is the shared selected accent, the same
+   colour an active assistant nav item uses. */
 .toolbar-v15 .taskbar-dock-item.active::after {
   content: "";
   position: absolute;
@@ -228,11 +249,15 @@
   background: var(--id-accent);
 }
 
+.toolbar-v15 .taskbar-dock-item.active {
+  background: var(--id-selected-bg);
+}
+
 .toolbar-v15 .taskbar-dock-item svg {
   width: 15px;
   height: 15px;
   stroke: var(--id-text);
-  transition: stroke 140ms ease;
+  transition: stroke var(--id-dur-fast) var(--id-ease);
 }
 
 .toolbar-v15 .taskbar-dock-item:hover svg,
@@ -268,6 +293,10 @@
   cursor: pointer;
 }
 
+.toolbar-v15 .taskbar-clock:hover {
+  background: var(--id-hover-bg);
+}
+
 .toolbar-v15 .taskbar-clock #clock-date {
   font-size: var(--id-text-xs);
   font-weight: 400;
@@ -287,21 +316,22 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background 140ms ease;
+  transition: background var(--id-dur-fast) var(--id-ease),
+              color var(--id-dur-fast) var(--id-ease);
   background: transparent;
   border: 0;
   flex-shrink: 0;
 }
 
 #startBtn:hover {
-  background: var(--id-fill);
+  background: var(--id-hover-bg);
 }
 
 #startBtn svg {
   width: 15px;
   height: 15px;
   stroke: var(--id-ink);
-  transition: stroke 140ms ease;
+  transition: stroke var(--id-dur-fast) var(--id-ease);
 }
 
 #startBtn:hover svg,
@@ -309,8 +339,11 @@
   stroke: var(--id-accent);
 }
 
+/* #3366 — an open launcher is a selected control, matching the assistant's
+   active nav row (accent wash + accent text, no extra hue). */
 .start-menu-open #startBtn {
-  background: var(--id-fill);
+  background: var(--id-selected-bg);
+  box-shadow: inset 0 0 0 1px var(--id-selected-line);
 }
 
 /* ---------------------------------------- */
@@ -371,9 +404,13 @@ body.window-maximized .window-element.window-maximized-target {
 /* Fix theme dropdown bg                   */
 /* ---------------------------------------- */
 
+/* #3366 — the theme combobox is a shell control, so it uses the identity
+   surface token instead of the legacy bridge variable. */
 #themeDropdown,
 select.theme-dropdown {
-  background: var(--surface) !important;
+  background: var(--id-surface-solid) !important;
+  color: var(--id-ink);
+  border-radius: var(--id-radius-sm);
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

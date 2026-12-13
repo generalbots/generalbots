@@ -196,3 +196,6 @@ attendant-placeholder-transfer-reason = 예: 기술 문제, 전문가 필요
 # AI insights placeholder while the model answers
 # -----------------------------------------------------------------------------
 attendant-insights-analyzing = 분석 중...
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+attendant-open-queue = 대화 대기열 열기

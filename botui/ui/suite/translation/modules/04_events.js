@@ -65,6 +65,15 @@
 
     var segments = document.getElementById("trSegments");
     if (segments) {
+      segments.addEventListener("input", function (event) {
+        var box = event.target.closest(".gb-tr-seg-target");
+        var row = box ? box.closest("[data-segment-id]") : null;
+        if (!row) return;
+        if (!A.state.dirtySegments) A.state.dirtySegments = {};
+        A.state.dirtySegments[row.getAttribute("data-segment-id")] = box.value;
+        if (A.state.draft && A.state.draft.id) A.state.dirtyDraftId = A.state.draft.id;
+        box.dataset.dirty = "1";
+      });
       segments.addEventListener("click", function (event) {
         var button = event.target.closest("[data-seg-save]");
         if (!button) return;

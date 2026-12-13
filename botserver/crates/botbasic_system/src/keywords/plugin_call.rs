@@ -29,7 +29,18 @@ pub fn register_plugin_keywords(
             Some(registry) => registry,
             None => return error_text("plugin registry not initialized"),
         };
-        call_plugin_fn(registry, &call_user, name, fn_name)
+        let result = call_plugin_fn(registry, &call_user, name, fn_name);
+        // #3383 — one sample per call, including denials: the plugin manager
+        // must be able to say which bot/function reached the plugin and what
+        // the last failure was, instead of showing installation as usage.
+        let error = result.strip_prefix("PluginError: ").map(str::to_string);
+        registry.record_call(
+            name,
+            &call_user.bot_id.to_string(),
+            fn_name,
+            error.as_deref(),
+        );
+        result
     });
 
     engine.register_fn("plugin_list", || -> Vec<String> {

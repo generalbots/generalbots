@@ -375,3 +375,9 @@ blocks-unit-chars = 文字
 blocks-unit-items = 項目
 blocks-unit-results = 件
 blocks-unit-sources = ソース
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+assistant-auth-retry = ワークスペースに再接続しています。自動的に再試行します。接続を確認してください。
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+assistant-title = アシスタント

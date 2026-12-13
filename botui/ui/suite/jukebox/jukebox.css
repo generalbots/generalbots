@@ -1,22 +1,19 @@
+/* GB JukeBox — instrumental radio (suite/jukebox).
+ * #3365 — flat identity surfaces, one accent, canonical radii/type. The LCD
+ * character is carried by the warn-token readout, not by bevelled chrome. */
+
 .jukebox-app {
-    --player-shell: var(--id-surface-solid);
-    --player-rim: var(--id-fill);
-    --player-shadow: var(--id-overlay);
-    --transport-face: var(--id-surface-solid);
-    --transport-edge: var(--id-fill);
-    --lcd-glass: var(--id-paper);
-    --lcd-amber: var(--id-warn);
+    --player-shell: var(--id-paper);
+    --lcd-amber: var(--id-warn-text);
     --lcd-muted: var(--id-muted);
     --signal-green: var(--id-success);
-    --warning-red: var(--id-warn);
-    --label-silver: var(--id-fill);
+    --warning-red: var(--id-danger);
     width: 100%;
     height: 100%;
     min-height: 0;
-    color: var(--label-silver);
+    color: var(--id-text);
     background: var(--player-shell);
     border: 1px solid var(--id-line);
-    box-shadow: inset 1px 1px 0 var(--id-overlay), inset -1px -1px 0 var(--id-overlay);
     font-family: var(--id-font-sans);
     overflow: hidden;
 }
@@ -26,104 +23,201 @@
 
 .jukebox-titlebar {
     height: 50px;
-    padding: 7px 10px;
+    padding: var(--id-space-2) var(--id-space-3);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    background: linear-gradient(var(--id-fill), var(--id-surface-solid) 54%, var(--id-surface-solid) 55%, var(--id-surface-solid));
+    background: var(--id-surface-solid);
     border-bottom: 1px solid var(--id-line);
-    box-shadow: inset 0 1px 0 var(--id-overlay);
 }
 
-.jukebox-brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.jukebox-brand { display: flex; align-items: center; gap: var(--id-space-2); min-width: 0; }
 .jukebox-brand-mark {
     width: 32px; height: 32px; display: grid; place-items: center;
-    border: 1px solid var(--id-warn); background: var(--id-surface-solid); color: var(--lcd-amber);
-    box-shadow: inset 0 0 8px var(--id-overlay), 0 1px 0 var(--id-overlay);
-    font: 700 10px/1 Consolas, monospace; letter-spacing: .08em;
+    border: 1px solid var(--id-warn); border-radius: var(--id-radius-sm);
+    background: var(--id-warn-soft); color: var(--id-warn-text);
+    font: 700 var(--id-text-xs)/1 var(--id-font-mono); letter-spacing: .06em;
 }
 .jukebox-brand div { display: grid; gap: 2px; }
-.jukebox-brand strong { font-size: var(--id-text-sm); line-height: 1; text-shadow: 0 1px var(--id-overlay); }
-.jukebox-brand span:last-child { color: var(--id-muted); font: 600 8px/1 Consolas, monospace; letter-spacing: .13em; text-transform: uppercase; }
+.jukebox-brand strong { font-size: var(--id-text-sm); line-height: 1; color: var(--id-ink); }
+.jukebox-brand span:last-child {
+    color: var(--id-muted);
+    font: 600 var(--id-text-xs)/1 var(--id-font-mono);
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
 
-.jukebox-engine { display: flex; align-items: center; gap: 5px; color: var(--id-muted); font: 700 8px/1 Consolas, monospace; letter-spacing: .08em; }
-.jukebox-engine i { width: 7px; height: 7px; border-radius: 50%; background: var(--id-fill); box-shadow: inset 0 0 2px var(--id-overlay); }
-.jukebox-engine[data-state="online"] i { background: var(--signal-green); box-shadow: 0 0 5px color-mix(in srgb, var(--id-success) 75%, transparent); }
-.jukebox-engine[data-state="offline"] i { background: var(--warning-red); box-shadow: 0 0 4px color-mix(in srgb, var(--id-danger) 60%, transparent); }
+.jukebox-engine {
+    display: flex; align-items: center; gap: 5px;
+    color: var(--id-muted);
+    font: 700 var(--id-text-xs)/1 var(--id-font-mono);
+    letter-spacing: .08em;
+}
+.jukebox-engine i { width: 7px; height: 7px; border-radius: 50%; background: var(--id-gray-300); }
+.jukebox-engine[data-state="online"] i { background: var(--signal-green); }
+.jukebox-engine[data-state="offline"] i { background: var(--warning-red); }
 
-.jukebox-console { height: calc(100% - 50px); padding: 10px; display: grid; grid-template-rows: 132px auto minmax(116px, 1fr) auto; gap: 9px; overflow: hidden; }
+.jukebox-console {
+    height: calc(100% - 50px);
+    padding: var(--id-space-3);
+    display: grid;
+    grid-template-rows: 132px auto minmax(116px, 1fr) auto;
+    gap: var(--id-space-2);
+    overflow: hidden;
+}
 
 .jukebox-display {
-    min-width: 0; padding: 9px 11px 8px;
-    background: radial-gradient(circle at 50% 20%, var(--id-surface-solid), var(--lcd-glass) 70%);
-    border: 2px solid var(--id-line);
-    box-shadow: inset 0 0 18px var(--id-overlay), 0 1px 0 var(--id-overlay);
-    color: var(--lcd-amber); font-family: var(--id-font-mono);
+    min-width: 0;
+    padding: var(--id-space-2) var(--id-space-3);
+    background: var(--id-paper);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-card);
+    color: var(--lcd-amber);
+    font-family: var(--id-font-mono);
 }
-.jukebox-display-top { display: flex; justify-content: space-between; color: var(--lcd-muted); font-size: var(--text-2xs); letter-spacing: .12em; }
-.jukebox-display > strong { display: block; margin-top: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--id-text-md); font-weight: 500; letter-spacing: .04em; text-shadow: 0 0 7px color-mix(in srgb, var(--id-warn) 45%, transparent); }
-.jukebox-display > span { display: block; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--lcd-muted); font-size: var(--text-2xs); letter-spacing: .08em; }
+.jukebox-display-top {
+    display: flex; justify-content: space-between;
+    color: var(--lcd-muted);
+    font-size: var(--id-text-xs);
+    letter-spacing: .08em;
+}
+.jukebox-display > strong {
+    display: block; margin-top: var(--id-space-2);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: var(--id-text-md); font-weight: 500; letter-spacing: .02em;
+    color: var(--id-ink);
+}
+.jukebox-display > span {
+    display: block; margin-top: 3px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    color: var(--lcd-muted);
+    font-size: var(--id-text-xs);
+    letter-spacing: .04em;
+}
 .jukebox-spectrum { height: 39px; margin-top: 7px; display: flex; align-items: flex-end; gap: 3px; opacity: .38; }
-.jukebox-spectrum i { flex: 1; min-width: 2px; height: 18%; background: repeating-linear-gradient(to top, var(--lcd-amber) 0 2px, transparent 2px 4px); }
+.jukebox-spectrum i {
+    flex: 1; min-width: 2px; height: 18%;
+    background: repeating-linear-gradient(to top, var(--lcd-amber) 0 2px, transparent 2px 4px);
+}
 .jukebox-spectrum i:nth-child(2n) { height: 36%; }.jukebox-spectrum i:nth-child(3n) { height: 62%; }.jukebox-spectrum i:nth-child(5n) { height: 86%; }
 .jukebox-app.is-playing .jukebox-spectrum { opacity: .9; }
 .jukebox-app.is-playing .jukebox-spectrum i { animation: jukebox-meter 650ms steps(5, end) infinite alternate; }
 .jukebox-app.is-playing .jukebox-spectrum i:nth-child(2n) { animation-duration: 480ms; }.jukebox-app.is-playing .jukebox-spectrum i:nth-child(3n) { animation-duration: 810ms; }
 @keyframes jukebox-meter { from { transform: scaleY(.26); transform-origin: bottom; } to { transform: scaleY(1); transform-origin: bottom; } }
-.jukebox-progress { height: 4px; margin-top: 6px; border: 1px solid var(--id-line); background: var(--id-paper); }
-.jukebox-progress span { display: block; width: 0; height: 100%; background: var(--lcd-amber); box-shadow: 0 0 4px color-mix(in srgb, var(--id-warn) 55%, transparent); }
+.jukebox-progress { height: 4px; margin-top: 6px; border: 1px solid var(--id-line); border-radius: var(--id-radius-sm); background: var(--id-fill); }
+.jukebox-progress span { display: block; width: 0; height: 100%; border-radius: var(--id-radius-sm); background: var(--id-warn); }
 
-.jukebox-station { position: relative; padding: 9px; border: 1px solid var(--id-line); background: linear-gradient(135deg, var(--id-surface-solid), var(--id-surface-solid)); box-shadow: inset 1px 1px 0 var(--id-overlay), inset -1px -1px 0 var(--id-overlay); }
-.jukebox-control-label { display: block; margin-bottom: 5px; color: var(--id-muted); font: 700 8px/1 Consolas, monospace; letter-spacing: .12em; }
+.jukebox-station { padding: var(--id-space-3); border: 1px solid var(--id-line); border-radius: var(--id-radius-card); background: var(--id-surface-solid); }
+.jukebox-control-label {
+    display: block; margin-bottom: 5px;
+    color: var(--id-muted);
+    font: 700 var(--id-text-xs)/1 var(--id-font-mono);
+    letter-spacing: .08em;
+}
 .jukebox-genre { position: relative; z-index: 4; }
-.jukebox-genre-trigger { width: 100%; height: 32px; padding: 0 10px; border: 1px solid var(--id-line); background: var(--id-surface-solid); box-shadow: inset 1px 1px 0 var(--id-overlay), 0 1px 0 var(--id-overlay); display: flex; justify-content: space-between; align-items: center; cursor: pointer; text-align: left; font-size: var(--text-2xs); }
+.jukebox-genre-trigger {
+    width: 100%; height: 32px; padding: 0 var(--id-space-3);
+    border: 1px solid var(--id-line); border-radius: var(--id-radius-sm);
+    background: var(--gb-field);
+    display: flex; justify-content: space-between; align-items: center;
+    cursor: pointer; text-align: left;
+    font-size: var(--id-text-xs);
+    color: var(--id-ink);
+}
+.jukebox-genre-trigger:hover { border-color: var(--id-accent); }
+.jukebox-genre-trigger:focus-visible { border-color: var(--id-accent); box-shadow: var(--id-focus); }
 .jukebox-genre-trigger i { width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid var(--lcd-amber); }
-.jukebox-genre-menu { position: absolute; z-index: 12; top: 34px; left: 0; right: 0; max-height: 190px; padding: 3px; overflow-y: auto; border: 1px solid var(--id-line); background: var(--id-surface-solid); box-shadow: 3px 4px 10px color-mix(in srgb, var(--id-overlay) 65%, transparent); }
-.jukebox-genre-menu button { width: 100%; height: 27px; padding: 0 8px; border: 0; background: transparent; text-align: left; cursor: pointer; font-size: var(--text-2xs); }
-.jukebox-genre-menu button:hover, .jukebox-genre-menu button[aria-selected="true"] { background: var(--id-warn); color: var(--id-warn-text); }
-.jukebox-transport { margin-top: 9px; display: grid; grid-template-columns: 1fr 1fr 54px; gap: 7px; }
-.jukebox-play, .jukebox-stop { height: 45px; border: 1px solid var(--id-line); border-top-color: var(--transport-edge); border-left-color: var(--transport-edge); background: linear-gradient(var(--id-fill), var(--transport-face)); box-shadow: 1px 1px 0 var(--id-overlay); display: flex; align-items: center; justify-content: center; gap: 7px; cursor: pointer; font: 700 10px/1 Consolas, monospace; letter-spacing: .08em; }
-.jukebox-play:hover, .jukebox-stop:hover { background: linear-gradient(var(--id-fill), var(--id-surface-solid)); }
-.jukebox-play:active, .jukebox-stop:active { border-color: var(--id-line) var(--id-line) var(--id-line) var(--id-line); transform: translate(1px, 1px); box-shadow: none; }
-.jukebox-play:disabled, .jukebox-stop:disabled { opacity: .42; cursor: default; }
+.jukebox-genre-menu {
+    position: absolute; z-index: 12; top: 34px; left: 0; right: 0;
+    max-height: 190px; padding: 3px; overflow-y: auto;
+    border: 1px solid var(--id-line); border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
+    box-shadow: var(--id-shadow-float);
+}
+.jukebox-genre-menu button {
+    width: 100%; height: 27px; padding: 0 var(--id-space-2);
+    border: 0; border-radius: var(--id-radius-sm);
+    background: transparent; text-align: left; cursor: pointer;
+    font-size: var(--id-text-xs);
+    color: var(--id-text);
+}
+.jukebox-genre-menu button:hover { background: var(--id-fill); color: var(--id-ink); }
+.jukebox-genre-menu button[aria-selected="true"] { background: var(--id-selected-bg); color: var(--id-selected-text); }
+.jukebox-transport { margin-top: var(--id-space-2); display: grid; grid-template-columns: 1fr 1fr 54px; gap: var(--id-space-2); }
+.jukebox-play, .jukebox-stop {
+    height: 45px;
+    border: 1px solid var(--id-line); border-radius: var(--id-radius-control);
+    background: var(--id-surface-solid);
+    display: flex; align-items: center; justify-content: center; gap: 7px;
+    cursor: pointer;
+    font: 700 var(--id-text-xs)/1 var(--id-font-mono);
+    letter-spacing: .06em;
+    color: var(--id-text);
+}
+.jukebox-play:hover, .jukebox-stop:hover { background: var(--id-fill); color: var(--id-ink); border-color: var(--id-accent); }
+.jukebox-play:active, .jukebox-stop:active { transform: translate(1px, 1px); }
+.jukebox-play:disabled, .jukebox-stop:disabled { opacity: var(--id-disabled-opacity); cursor: default; }
 .jukebox-play svg, .jukebox-stop svg { width: 17px; height: 17px; fill: var(--lcd-amber); }
 .jukebox-stop svg { fill: var(--id-danger-icon); }
-.jukebox-mode-lock { display: grid; place-items: center; align-content: center; gap: 4px; border: 1px solid var(--id-line); background: var(--id-surface-solid); color: var(--id-muted); font: 700 8px/1 Consolas, monospace; }
-.jukebox-mode-lock i { width: 7px; height: 7px; border-radius: 50%; background: var(--signal-green); box-shadow: 0 0 4px color-mix(in srgb, var(--id-success) 60%, transparent); }
+.jukebox-mode-lock {
+    display: grid; place-items: center; align-content: center; gap: 4px;
+    border: 1px solid var(--id-line); border-radius: var(--id-radius-control);
+    background: var(--id-surface-solid); color: var(--id-muted);
+    font: 700 var(--id-text-xs)/1 var(--id-font-mono);
+}
+.jukebox-mode-lock i { width: 7px; height: 7px; border-radius: 50%; background: var(--signal-green); }
 
-.jukebox-tape { min-height: 0; display: grid; grid-template-rows: 28px minmax(0, 1fr); border: 1px solid var(--id-line); background: var(--id-surface-solid); box-shadow: inset 1px 1px 0 var(--id-overlay), 0 1px 0 var(--id-overlay); overflow: hidden; }
-.jukebox-tape-head { padding: 0 8px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--id-line); color: var(--id-muted); font: 700 8px/1 Consolas, monospace; letter-spacing: .1em; }
+.jukebox-tape {
+    min-height: 0; display: grid; grid-template-rows: 28px minmax(0, 1fr);
+    border: 1px solid var(--id-line); border-radius: var(--id-radius-card);
+    background: var(--id-surface-solid); overflow: hidden;
+}
+.jukebox-tape-head {
+    padding: 0 var(--id-space-2); display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 1px solid var(--id-line); color: var(--id-muted);
+    font: 700 var(--id-text-xs)/1 var(--id-font-mono);
+    letter-spacing: .06em;
+}
 .jukebox-queue { min-height: 0; margin: 0; padding: 3px; list-style: none; overflow-y: auto; }
-.jukebox-queue li { min-height: 41px; padding: 4px 6px; display: grid; grid-template-columns: 19px 32px minmax(0, 1fr) auto; align-items: center; gap: 6px; border-bottom: 1px solid var(--id-line); color: var(--id-muted); font-size: var(--text-2xs); }
-.jukebox-queue li::before { content: attr(data-number); color: var(--id-muted); font: 700 8px/1 Consolas, monospace; }
+.jukebox-queue li {
+    min-height: 41px; padding: var(--id-space-1) 6px;
+    display: grid; grid-template-columns: 19px 32px minmax(0, 1fr) auto;
+    align-items: center; gap: 6px;
+    border-bottom: 1px solid var(--id-line-soft);
+    color: var(--id-muted); font-size: var(--id-text-xs);
+}
+.jukebox-queue li::before { content: attr(data-number); color: var(--id-muted); font: 700 var(--id-text-xs)/1 var(--id-font-mono); }
 .jukebox-queue .jukebox-vinyl {
     position: relative; width: 30px; height: 30px; display: grid; place-items: center;
     border: 1px solid var(--id-line); border-radius: 50%; overflow: hidden;
-    background:
-        linear-gradient(126deg, transparent 30%, color-mix(in srgb, var(--id-fill) 5%, transparent) 37%, color-mix(in srgb, var(--id-surface-solid) 34%, transparent) 45%, color-mix(in srgb, var(--id-fill) 7%, transparent) 54%, transparent 61%),
-        repeating-radial-gradient(circle, var(--id-paper) 0 1px, var(--id-surface-solid) 1px 2px, var(--id-paper) 2px 4px);
-    box-shadow: inset 0 0 0 1px var(--id-overlay), inset 0 0 7px var(--id-overlay), 0 1px 1px var(--id-overlay);
-    opacity: .78;
+    background: repeating-radial-gradient(circle, var(--id-fill) 0 1px, var(--id-surface-solid) 1px 3px);
+    opacity: .82;
 }
-.jukebox-queue .jukebox-vinyl::after { content: ""; position: absolute; width: 2px; height: 2px; border-radius: 50%; background: var(--id-paper); box-shadow: 0 0 0 1px color-mix(in srgb, var(--id-surface-solid) 20%, transparent); }
+.jukebox-queue .jukebox-vinyl::after { content: ""; position: absolute; width: 2px; height: 2px; border-radius: 50%; background: var(--id-surface-solid); }
 .jukebox-queue .jukebox-vinyl b {
     width: 13px; height: 13px; display: grid; place-items: center; border-radius: 50%;
-    background: var(--id-warn); color: var(--id-warn-text); box-shadow: inset 0 0 0 1px var(--id-warn), 0 0 0 1px var(--id-warn);
-    font: 700 5px/1 Consolas, monospace; letter-spacing: -.04em;
+    background: var(--id-warn-soft); border: 1px solid var(--id-warn); color: var(--id-warn-text);
+    font: 700 6px/1 var(--id-font-mono); letter-spacing: -.02em;
 }
-.jukebox-queue li strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-.jukebox-queue li span { color: var(--id-muted); font: 700 8px/1 Consolas, monospace; }
-.jukebox-queue li.current { color: var(--lcd-amber); background: var(--id-surface-solid); }
-.jukebox-queue li.current .jukebox-vinyl { opacity: 1; box-shadow: inset 0 0 0 1px var(--id-overlay), inset 0 0 7px var(--id-overlay), 0 0 5px color-mix(in srgb, var(--id-warn) 24%, transparent); }
+.jukebox-queue li strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--id-text); }
+.jukebox-queue li span { color: var(--id-muted); font: 700 var(--id-text-xs)/1 var(--id-font-mono); }
+.jukebox-queue li.current { color: var(--lcd-amber); background: var(--id-accent-soft); }
+.jukebox-queue li.current strong { color: var(--id-ink); }
+.jukebox-queue li.current .jukebox-vinyl { opacity: 1; border-color: var(--id-warn); }
 .jukebox-app.is-playing .jukebox-queue li.current .jukebox-vinyl { animation: jukebox-vinyl-spin 1.8s linear infinite; }
 .jukebox-queue li.pending strong { color: var(--id-muted); }
-.jukebox-queue li.pending .jukebox-vinyl { opacity: .38; filter: grayscale(.75); }
-.jukebox-queue-empty { grid-template-columns: 1fr !important; place-items: center; color: var(--id-muted) !important; text-align: center; letter-spacing: .05em; }
-.jukebox-queue-empty::before { display: none; }
+.jukebox-queue li.pending .jukebox-vinyl { opacity: .4; }
+.jukebox-queue li.jukebox-queue-empty { grid-template-columns: 1fr; place-items: center; color: var(--id-muted); text-align: center; letter-spacing: .03em; }
+.jukebox-queue li.jukebox-queue-empty::before { display: none; }
 
 @keyframes jukebox-vinyl-spin { to { transform: rotate(360deg); } }
 
-.jukebox-message { padding: 6px 8px; border: 1px solid var(--id-danger-line); background: var(--id-surface-solid); color: var(--id-danger-text); font-size: var(--text-2xs); line-height: 1.35; }
+.jukebox-message {
+    padding: 6px var(--id-space-2);
+    border: 1px solid var(--id-danger-line); border-radius: var(--id-radius-sm);
+    background: var(--id-danger-soft); color: var(--id-danger-text);
+    font-size: var(--id-text-xs); line-height: 1.35;
+}
 
 @media (max-height: 530px) {
     .jukebox-console { grid-template-rows: 112px auto minmax(70px, 1fr) auto; padding: 7px; gap: 6px; }

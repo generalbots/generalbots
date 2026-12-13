@@ -719,3 +719,27 @@ meet-join-room-first = Join a room first
 meet-invite-created = Invite created
 meet-invite-failed = Invite failed
 meet-invite-failed-status = Invite failed ({status})
+tasks-decision-option-required = 请选择一个选项
+tasks-decision-http-error = 请求失败（{status}）
+tasks-decision-unknown-error = 未知错误
+tasks-decision-applied = 决定已应用
+tasks-decision-failed = 无法应用决定
+tasks-decision-failed-retry = 无法应用决定：{error}。请重试。
+
+# #3362 — audit fixes
+mail-draft-conflict = 此草稿已在别处更改。您的文本已保留，请另存为副本。
+mail-draft-saved = 草稿已保存
+mail-draft-saved-copy = 草稿已另存为副本。
+mail-draft-offline = 无法连接服务器。您的文本已保留，请重试。
+mail-draft-not-saved = 草稿未保存（{error}）。您的文本已保留。
+calendar-attendees-error = 无法加载来宾列表。
+
+# #3362 — paper save feedback
+paper-save-failed = 未保存 — 重试
+paper-save-retry-hint = 点击重试保存
+
+research-save-saved = 已保存到收藏
+research-save-failed = 保存失败
+research-share-copied = 分享链接已复制
+research-share-failed = 分享失败
+research-shared-title = 研究结果

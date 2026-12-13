@@ -152,6 +152,10 @@ async function analyzeImage(file) {
 
 function renderResults(data) {
   const resultsBody = document.getElementById('resultsBody');
+  if (data && data.status === 'unavailable') {
+    resultsBody.innerHTML = '<div class="empty-state">' + escapeHtml(t('vision-analysis-unavailable', 'Analysis is unavailable: no vision model is installed.')) + '</div>';
+    return;
+  }
   const items = data.results || data.items || data.detections ||
     (Array.isArray(data.labels) ? data.labels.map(label => ({
       label,

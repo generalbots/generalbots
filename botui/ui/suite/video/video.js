@@ -141,7 +141,7 @@ async function loadCameras() {
     const resp = await fetch(`${API_BASE}/cameras`);
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const data = await resp.json();
-    state.cameras = Array.isArray(data) ? data : (data.items || data.data || []);
+    state.cameras = Array.isArray(data) ? data : (data.cameras || data.items || data.data || []);
     renderCameras(state.cameras);
   } catch (err) {
     console.error('Erro ao carregar câmeras:', err);
@@ -182,7 +182,7 @@ async function loadAll() {
 async function addCamera() {
   const payload = {
     name: (document.getElementById('cameraName').value || '').trim(),
-    rtsp_url: (document.getElementById('cameraRtsp').value || '').trim(),
+    stream_url: (document.getElementById('cameraRtsp').value || '').trim(),
     location: (document.getElementById('cameraLocation').value || '').trim()
   };
 
@@ -190,13 +190,13 @@ async function addCamera() {
     showToast(t('video-name-required', 'Name is required'), 'error');
     return;
   }
-  if (!payload.rtsp_url) {
+  if (!payload.stream_url) {
     showToast(t('video-rtsp-required', 'RTSP URL is required'), 'error');
     return;
   }
   let parsedUrl = null;
   try {
-    parsedUrl = new URL(payload.rtsp_url);
+    parsedUrl = new URL(payload.stream_url);
   } catch (err) {
     showToast(t('video-rtsp-invalid', 'RTSP URL must look like rtsp://host/stream'), 'error');
     return;

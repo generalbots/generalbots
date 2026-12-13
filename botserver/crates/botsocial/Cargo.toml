@@ -8,6 +8,7 @@ repository = "https://github.com/generalbots/generalbots"
 
 [dependencies]
 botschema = { workspace = true, features = ["social"] }
+botsecurity-auth = { workspace = true }
 botlib = { workspace = true, features = ["database"] }
 axum = { workspace = true, features = ["ws", "multipart", "macros"] }
 chrono = { workspace = true, features = ["serde"] }

@@ -6,6 +6,22 @@
   var APPS_REGISTRY = WM.APPS_REGISTRY;
   const desktopBounds = new WeakMap();
 
+  function escapeText(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch];
+    });
+  }
+
+  function appIcon(id) {
+    var registry = window.APPS_REGISTRY || APPS_REGISTRY;
+    if (!registry || typeof registry.find !== "function") return "";
+    var app = registry.find(function (entry) { return entry && entry.id === id; });
+    if (!app) return "";
+    return '<span class="window-header-icon" aria-hidden="true">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
+      'stroke-linecap="round" stroke-linejoin="round">' + (app.icon || "") + "</svg></span>";
+  }
+
   var chromeWork = [], chromeWorkQueued = false;
   var chromeBootFlipped = false, chromeCursor = 0, CHROME_CHUNK = 8;
   function scheduleChromeWork() {
@@ -141,8 +157,10 @@
     const fullscreen = opts && opts.noMaximize !== true
       ? `<div class="window-dot window-dot-fullscreen" role="button" tabindex="0" title="Fullscreen" data-i18n-title="window-fullscreen" aria-label="Fullscreen" data-i18n-aria-label="window-fullscreen" aria-pressed="false" onclick="window.WindowManager.toggleFullscreen('${id}')"></div>`
       : "";
+    const safeTitle = escapeText(title);
     return `<div class="window-header-glass">
-      <div class="window-title">${title}</div>
+      <div class="window-header-lead">${appIcon(id)}</div>
+      <div class="window-title" title="${safeTitle}">${safeTitle}</div>
       <div class="window-dot-controls">
         ${window.GBEntityChat?.header(id) || ""}${this._sanityButton(id)}
         <div class="window-dot window-dot-minimize" role="button" tabindex="0" title="Minimize" data-i18n-title="window-minimize" aria-label="Minimize" data-i18n-aria-label="window-minimize" onclick="window.WindowManager.toggleMinimize('${id}')"></div>
@@ -157,10 +175,11 @@
   },
 
   _legacyHeader(id, title, opts) {
+    const safeTitle = escapeText(title);
     const fullscreen = opts && opts.noMaximize !== true
       ? `<button class="btn-fullscreen hover:text-gray-600" title="Fullscreen" data-i18n-title="window-fullscreen" aria-label="Fullscreen" data-i18n-aria-label="window-fullscreen" aria-pressed="false" onclick="window.WindowManager.toggleFullscreen('${id}')"><svg class="icon-enter" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><svg class="icon-exit" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg></button>`
       : "";
-    return `<div class="window-header"><div class="font-mono text-xs font-bold text-brand-600 tracking-wide">${title}</div><div class="flex space-x-3 text-gray-400">${window.GBEntityChat?.header(id) || ""}${this._sanityButton(id)}<button class="btn-minimize hover:text-gray-600" onclick="window.WindowManager.toggleMinimize('${id}')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/></svg></button>${fullscreen}<button class="btn-close hover:text-red-500" onclick="window.WindowManager.close('${id}')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></div>`;
+    return `<div class="window-header"><div class="font-mono text-xs font-bold text-brand-600 tracking-wide">${safeTitle}</div><div class="flex space-x-3 text-gray-400">${window.GBEntityChat?.header(id) || ""}${this._sanityButton(id)}<button class="btn-minimize hover:text-gray-600" onclick="window.WindowManager.toggleMinimize('${id}')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/></svg></button>${fullscreen}<button class="btn-close hover:text-red-500" onclick="window.WindowManager.close('${id}')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></div>`;
   },
 
   _legacyBody(id) {

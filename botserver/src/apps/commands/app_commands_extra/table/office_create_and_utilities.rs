@@ -260,27 +260,6 @@ pub(super) static OFFICE_CREATE_AND_UTILITIES: &[AppCommand] = &[
         false,
     ),
     cmd(
-        "clock-widget",
-        "clock.widget.configure",
-        "Configure clock widget",
-        "Set the clock widget's timezone and 12/24-hour format.",
-        &[
-            ("timezone", "optional IANA timezone"),
-            ("format", "12 or 24"),
-        ],
-        Some("app://clock-widget"),
-        false,
-    ),
-    cmd(
-        "concierge",
-        "concierge.ask",
-        "Ask the concierge",
-        "Hand a goal to the concierge, which chooses the apps and actions to accomplish it.",
-        &[("goal", "what the user wants")],
-        Some("app://concierge"),
-        false,
-    ),
-    cmd(
         "designer",
         "designer.flow.create",
         "Create flow",

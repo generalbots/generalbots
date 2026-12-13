@@ -41,12 +41,12 @@
 }
 
 .summary-item.critical {
-    background: color-mix(in srgb, var(--id-danger-icon) 10%, transparent);
+    background: var(--id-danger-soft);
     color: var(--error);
 }
 
 .summary-item.warning {
-    background: color-mix(in srgb, var(--id-warn) 10%, transparent);
+    background: var(--id-warn-soft);
     color: var(--warning);
 }
 

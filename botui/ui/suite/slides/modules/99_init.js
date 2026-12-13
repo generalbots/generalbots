@@ -47,6 +47,7 @@ function loadDeckById(id) {
     if (!root.isConnected || root.dataset.openingDeck !== id) return;
     if (deck.id !== id) throw new Error('Unexpected deck identity.');
     pointDeckAt(id);
+    if (window.SlidesAnimationPersistence) window.SlidesAnimationPersistence.hydrate(deck);
     root.querySelector('#presTitle').value = deck.name;
     status.textContent = '';
     window.refreshSlideView(0);
@@ -65,6 +66,7 @@ function loadNewBlankDeck() {
     root.dataset.openingDeck = id;
   }
   pointDeckAt(id);
+  if (window.SlidesAnimationPersistence) window.SlidesAnimationPersistence.resetDeck();
   if (!window.htmx) return;
   var qs = 'id=' + encodeURIComponent(id) + '&new=1';
   htmx.ajax('GET', '/suite/slides/fragments/presentation-view?' + qs,
@@ -120,6 +122,7 @@ function loadDrivePresentationIntoApp(linkParams) {
       var id = presentation && presentation.id;
       if (!id) throw new Error('import returned no id');
       pointDeckAt(id);
+      if (window.SlidesAnimationPersistence) window.SlidesAnimationPersistence.hydrate(presentation);
       var titleEl = scope.querySelector('#presTitle');
       if (titleEl) titleEl.value = presentation.name || file.split('/').pop();
       if (window.htmx) {

@@ -47,10 +47,10 @@ from product_matrix import (
 # office/business apps are always available in normal (non-preview) sessions.
 # Core apps (about/settings) are implicit and must not appear in apps=.
 EXPECTED_ALWAYS = {
-    "chat", "drive", "browser", "clock-widget", "jukebox", "player",
+    "chat", "drive", "browser", "clock", "jukebox", "player",
     "calculator", "notes", "notepad", "photos", "timer", "weather", "integrations",
     "docs", "sheet", "slides", "paper", "xrm", "billing",
-    "products", "tasks", "calendar", "mail", "preview", "translation",
+    "products", "tasks", "calendar", "mail", "translation",
 }
 
 
@@ -111,6 +111,15 @@ def main() -> int:
     if extra_feature_map:
         errors.append(f"APP_FEATURES has unknown non-core ids: {', '.join(extra_feature_map)}")
 
+    # An app_internal surface can be opened by its host without advertising
+    # an independent launcher. Its registry ID and matrix ownership still apply.
+    internal = {
+        app_id
+        for path in REGISTRY.glob("*.rs")
+        for app_id in re.findall(
+            r'app_internal\(AppSpec\s*\{\s*id:\s*"([^"]+)"', path.read_text(encoding="utf-8")
+        )
+    }
     known = apps | NON_APP_SURFACES
     for path in PRODUCT_FILES:
         rel = path.relative_to(ROOT)
@@ -151,7 +160,9 @@ def main() -> int:
                         )
 
         for app in sorted(apps - CORE_APPS):
-            if app not in classified:
+            if app in internal and classified.get(app) == "apps":
+                errors.append(f"{rel}: internal surface `{app}` cannot be an always-visible app")
+            if app not in classified and app not in internal:
                 errors.append(f"{rel}: registry app `{app}` is not classified")
         expected_always = EXPECTED_ALWAYS_BY_PROFILE.get(path.name, EXPECTED_ALWAYS)
         missing_always = sorted(expected_always - set(profile["apps"]))

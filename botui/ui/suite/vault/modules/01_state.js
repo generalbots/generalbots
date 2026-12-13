@@ -195,9 +195,22 @@
     return value === "active" ? "is-active" : value === "expired" ? "is-expired" : "is-archived";
   };
 
+  Vault.deniedMessage = function () {
+    return Vault.t("vault-error-denied",
+      "You do not have access to Vault. Ask an administrator for the Vault role.");
+  };
+
   Vault.notify = function (message, kind) {
     var status = document.getElementById(kind === "error" ? "vault-alert" : "vault-notice");
     if (status) status.textContent = message;
+    if (kind === "error") {
+      // A denial must be visible, not only announced to a screen reader.
+      var banner = document.getElementById("vault-banner");
+      if (banner) {
+        banner.hidden = false;
+        banner.textContent = message;
+      }
+    }
     try {
       if (window.GBToasts && typeof window.GBToasts.show === "function") {
         window.GBToasts.show(Vault.t("vault-title", "Vault"), message, kind || "info");
@@ -208,6 +221,7 @@
   };
 
   Vault.clearReveal = function () {
+    // Invalidate pending requests before hiding a revealed value.
     Vault.state.revealId++;
     Vault.state.revealed = null;
     if (Vault.state.hideTimer) {

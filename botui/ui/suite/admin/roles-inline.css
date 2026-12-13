@@ -38,6 +38,19 @@
     overflow: hidden;
 }
 
+/* #3357 — a denied RBAC call explains the missing permission and how to get
+   it instead of leaving an empty pane. */
+.rbac-denied {
+    margin: 0 1.5rem 1rem;
+    padding: 10px 14px;
+    border: 1px solid var(--id-danger-line, var(--border));
+    border-radius: var(--id-radius-sm);
+    background: var(--id-danger-soft, var(--bg-secondary));
+    color: var(--id-danger-text, var(--id-ink));
+    font-size: 0.875rem;
+}
+.rbac-denied[hidden] { display: none; }
+
 .roles-sidebar {
     width: 320px;
     background: white;
@@ -196,11 +209,39 @@
 .role-icon {
     width: 56px;
     height: 56px;
-    border-radius:
-<div class="gb-state gb-state-loading"><span class="gb-state-msg">Loading…</span></div>
-<div class="gb-state gb-state-error"><span class="gb-state-msg">Service unavailable</span></div>
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+    border-radius: var(--id-radius-control);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--id-fill);
+    color: var(--id-accent-text);
+    flex: none;
+}
+
+/* #3357 — 360–390px: the role list becomes a drill-down list above the
+   detail pane, the permission dual-list stacks, and controls stay 44px. */
+@media (max-width: 900px) {
+    .roles-layout { flex-direction: column; overflow: visible; }
+    .roles-sidebar {
+        width: 100%;
+        max-height: 40vh;
+        border-right: 0;
+        border-bottom: 1px solid var(--id-line);
+    }
+    .roles-content { width: 100%; overflow-y: visible; padding: 1rem; }
+    .role-detail-content { max-width: none; }
+    .role-header { flex-wrap: wrap; gap: .75rem; }
+    .role-header-actions { flex-wrap: wrap; gap: .5rem; }
+    .role-tabs { overflow-x: auto; flex-wrap: nowrap; }
+    .role-tabs .tab-btn { flex: 0 0 auto; min-height: 44px; white-space: nowrap; }
+    .dual-list-container { grid-template-columns: 1fr; }
+    .transfer-buttons { flex-direction: row; justify-content: center; }
+    .transfer-btn { min-width: 44px; min-height: 44px; }
+    .permissions-assignment .assignment-footer { flex-wrap: wrap; gap: .5rem; }
+    .btn-primary, .btn-secondary, .btn-danger { min-height: 44px; }
+}
+
+@media (prefers-reduced-motion: reduce) {  *, *::before, *::after {
     animation: none !important;
     transition: none !important;
     scroll-behavior: auto !important;

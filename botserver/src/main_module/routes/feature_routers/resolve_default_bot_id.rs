@@ -192,8 +192,65 @@ pub(crate) fn make_paper_state(app_state: &Arc<AppState>) -> Arc<crate::paper::s
     })
 }
 #[cfg(feature = "designer")]
+/// Bridges the async Drive repository into the synchronous closures the
+/// designer state exposes. Inside an async handler the current runtime is
+/// already running, so block on its handle; elsewhere build a short-lived one.
+fn block_on_drive<T, F>(future: F) -> Result<T, String>
+where
+    F: std::future::Future<Output = Result<T, String>>,
+{
+    if let Ok(handle) = tokio::runtime::Handle::try_current() {
+        return tokio::task::block_in_place(|| handle.block_on(future));
+    }
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(|error| format!("drive runtime: {error}"))?;
+    runtime.block_on(future)
+}
+
+#[cfg(feature = "designer")]
 pub(crate) fn make_designer_router(app_state: &Arc<AppState>) -> Router<()> {
-    let make_state = || {
+    // Plugin manifests live in Drive (`plugins/` prefix). The designer state is
+    // synchronous, so bridge to the async repository once here instead of
+    // leaving the plugin manager with a stub that always answers
+    // "not available" (#3383). Path confinement is enforced by
+    // `plugin_object_key` / `resolve_designer_drive_key` before this bridge.
+    let drive_load = app_state.drive.clone();
+    let drive_write = app_state.drive.clone();
+    let drive_delete = app_state.drive.clone();
+    let load_from_drive = Arc::new(move |bucket: &str, path: &str| -> Result<String, String> {
+        let drive = drive_load
+            .as_ref()
+            .ok_or_else(|| "Drive service not available".to_string())?;
+        if path.ends_with('/') {
+            let keys = block_on_drive(drive.list_objects(bucket, Some(path)))?;
+            let names: Vec<String> = keys
+                .into_iter()
+                .filter_map(|key| key.strip_prefix(path).map(str::to_string))
+                .filter(|name| !name.is_empty() && !name.contains('/'))
+                .collect();
+            Ok(names.join("\n"))
+        } else {
+            let bytes = block_on_drive(drive.get_object(bucket, path))?;
+            String::from_utf8(bytes).map_err(|_| "Drive object is not UTF-8".to_string())
+        }
+    });
+    let write_to_drive = Arc::new(
+        move |bucket: &str, path: &str, data: &[u8], content_type: &str| -> Result<(), String> {
+            let drive = drive_write
+                .as_ref()
+                .ok_or_else(|| "Drive service not available".to_string())?;
+            block_on_drive(drive.put_object(bucket, path, data.to_vec(), Some(content_type)))
+        },
+    );
+    let delete_from_drive = Arc::new(move |bucket: &str, path: &str| -> Result<(), String> {
+        let drive = drive_delete
+            .as_ref()
+            .ok_or_else(|| "Drive service not available".to_string())?;
+        block_on_drive(drive.delete_object(bucket, path))
+    });
+    let make_state = move || {
         Arc::new(botdesigner::DesignerState {
             conn: Arc::new(app_state.conn.clone()),
             get_default_bot: Arc::new(|conn: &mut diesel::PgConnection| {
@@ -203,29 +260,17 @@ pub(crate) fn make_designer_router(app_state: &Arc<AppState>) -> Router<()> {
             get_designer_error_context: Arc::new(|_err: &str| -> Option<String> { None }),
             get_content_type: Arc::new(|_p: &str| -> &'static str { "text/html" }),
             get_stack_path: Arc::new(|| "/opt/gbo/stack".to_string()),
-            // #2834 — this closure is only ever called with `bucket` from
-            // `state.bucket_name` (server config, never the query string) and a
-            // `key` already confined to the resolved default bot's `.gbapp`
-            // prefix by `resolve_designer_drive_key`. Do not widen either input
-            // when this stub is replaced with a real Drive read.
-            load_from_drive: Arc::new(|_: &str, _: &str| -> Result<String, String> {
-                Err("not available".to_string())
-            }),
+            load_from_drive,
             // #2831 — `apply_file_change` validates and canonically confines
             // every path component before this closure is reached. Keep
             // `bucket` server-owned and never pass a client-supplied path or
-            // bot id here when this stub becomes a real Drive writer.
+            // bot id here.
             // #2832 — plugin toggle/remove keys are rebuilt by
             // `botdesigner::plugin_manifest::handlers::plugin_object_key` from
             // this same server-owned bucket plus a strict slug (no `..`, `/`,
-            // `\` or NUL), confining every write to `plugins/`. Do not pass a
-            // raw client-supplied manifest name, or any key not proven under
-            // that prefix, to this closure when it becomes a real Drive writer.
-            write_to_drive: Arc::new(
-                |_: &str, _: &str, _: &[u8], _: &str| -> Result<(), String> {
-                    Err("not available".to_string())
-                },
-            ),
+            // `\` or NUL), confining every write to `plugins/`.
+            write_to_drive,
+            delete_from_drive,
             call_llm: Arc::new(|_: &str, _: &serde_json::Value| -> Result<String, String> {
                 Ok(String::new())
             }),

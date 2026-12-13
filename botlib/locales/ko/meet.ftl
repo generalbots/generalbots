@@ -230,3 +230,12 @@ meet-invitation = 초대
 meet-link-copied = 링크가 복사되었습니다
 meet-copy-manually = 선택한 링크를 직접 복사하세요.
 meet-msg-revoke = 철회
+# #3362 — audit fixes
+meet-msg-mod-op-mute = 멤버 음소거 또는 정지
+meet-msg-mod-op-slow = 모두에게 느린 모드
+meet-msg-mod-op-bot = 봇 또는 앱 멤버 추가
+meet-msg-mod-op-audit = 역할 및 멤버십 감사 기록
+meet-msg-mod-op-retention = 메시지 보존 기간 설정
+meet-msg-mod-op-hold = 법적 보존 설정
+meet-msg-mod-op-purge = 룸 기록 삭제
+meet-msg-mod-op-export = 룸 내보내기

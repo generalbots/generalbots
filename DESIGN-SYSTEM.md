@@ -70,6 +70,65 @@ Fonte canônica: `identity-tokens.css` (carregada em `desktop.html:17`). `:root`
 | `--id-accent-bg` | `var(--id-accent-soft)` | idem | `:146`, `:196` |
 | `--id-focus` | `0 0 0 2px var(--id-accent-text)` (é um **box-shadow**) | idem | `:156`; use `box-shadow: var(--id-focus)`, nunca `outline` |
 
+#### 2.1a Aliases e estados compartilhados (#3364 / #3366)
+
+Estes tokens existem para que o shell e os aplicativos consumam o mesmo contrato do `/assistant` sem repetir valores. Todos derivam de tokens acima, portanto acompanham tema e acento.
+
+| Token | Valor | Uso |
+|---|---|---|
+| `--id-font` | `var(--id-font-sans)` | corpo e controles |
+| `--id-font-mark` | `var(--id-font-heading)` | wordmark, títulos de marca |
+| `--id-text-muted` | `var(--id-muted)` | alias de compatibilidade |
+| `--id-frame` | `var(--id-paper)` | moldura do desktop antes do wallpaper |
+| `--id-paper-band` | `var(--id-paper)` a 88 % | faixas e cabeçalhos suaves |
+| `--id-stroke` | `1px` | espessura de traço compartilhada |
+| `--id-gutter` | `var(--id-space-3)` | recuo padrão de painéis |
+| `--id-hover-bg` | `var(--id-fill)` | hover de linhas, menus, trilhas |
+| `--id-selected-bg` | `var(--id-accent-soft)` | item selecionado |
+| `--id-selected-text` | `var(--id-accent-text)` | texto do item selecionado |
+| `--id-selected-line` | `color-mix(in srgb, var(--id-accent) 30%, transparent)` | indicador/contorno selecionado |
+| `--id-disabled-opacity` | `.45` | controles desabilitados |
+
+#### 2.1b Referência restante (`identity-tokens.css`)
+
+Valores canônicos dos demais tokens `--id-*`; a fonte é `suite/css/identity-tokens.css` (não repetir prosa de outros documentos).
+
+| Token | Valor |
+|---|---|
+| `--id-danger-icon` | `#ef4444` |
+| `--id-danger-line` | `rgb(220 38 38 / .3)` |
+| `--id-danger-text` | `#b91c1c` |
+| `--id-warn-bg` | `#fef3c7` |
+| `--id-warn-text` | `#92400e` |
+| `--id-success-line` | `rgb(34 197 94 / .25)` |
+| `--id-success-text` | `#16a34a` |
+| `--id-gray-200` | `#e5e7eb` |
+| `--id-gray-400` | `#9ca3af` |
+| `--id-gray-500` | `#6b7280` |
+| `--id-overlay-heavy` | `rgb(0 0 0 / .7)` |
+| `--id-font-logo` | `'Fira Sans', system-ui, sans-serif` |
+| `--id-text-3xl` | `1.5rem` |
+| `--id-text-5xl` | `2.25rem` |
+| `--id-space-2` | `8px` |
+| `--id-space-4` | `16px` |
+| `--id-space-5` | `20px` |
+| `--id-space-6` | `24px` |
+| `--id-space-8` | `32px` |
+| `--id-space-10` | `40px` |
+| `--id-dur-normal` | `200ms` |
+| `--id-dur-slow` | `450ms` |
+| `--id-scale` | `1` |
+| `--id-hl-keyword` | `var(--id-accent-text)` |
+| `--id-hl-string` | `#059669` |
+| `--id-hl-number` | `#d97706` |
+| `--id-hl-function` | `#2563eb` |
+| `--id-hl-comment` | `var(--id-gray-400)` |
+| `--id-hl-attr` | `#0d9488` |
+| `--id-hl-tag` | `#dc2626` |
+| `--id-hl-deletion` | `#dc2626` |
+| `--id-hl-deletion-bg` | `rgb(239 68 68 / .08)` |
+| `--id-hl-addition-bg` | `rgb(5 150 105 / .08)` |
+
 ### 2.2 Cores — tinta, neutros, superfícies, bordas
 
 | Token | Claro | Escuro | Fonte (claro / escuro) |

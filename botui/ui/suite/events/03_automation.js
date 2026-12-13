@@ -46,7 +46,8 @@
 
   function bind() {
     var button = document.getElementById("events-export-btn");
-    if (!button) return;
+    if (!button || button.dataset.gbBound === "1") return;
+    button.dataset.gbBound = "1";
     button.addEventListener("click", function () {
       var event = contract.makeEvent("sheet.exported", {
         doc_id: "sheet_456",
@@ -57,16 +58,33 @@
     });
   }
 
+  var subscription = {
+    id: SUBSCRIPTION.id,
+    bot_id: SUBSCRIPTION.bot_id,
+    event_type: SUBSCRIPTION.event_type,
+    onEnvelope: logReaction
+  };
+  var subscribed = false;
+
+  function subscribeQueue() {
+    NS.queue.subscribe(subscription);
+    subscribed = true;
+  }
+
   function init() {
-    NS.queue.subscribe({
-      id: SUBSCRIPTION.id,
-      bot_id: SUBSCRIPTION.bot_id,
-      event_type: SUBSCRIPTION.event_type,
-      onEnvelope: logReaction
-    });
     bind();
+    if (!subscribed) subscribeQueue();
     setStatus();
   }
 
-  NS.automation = { init: init };
+  NS.automation = {
+    init: init,
+    // #3363 — the queue is replaced when the live API answers; re-attach the
+    // same subscription to the new queue instead of stacking listeners.
+    resubscribe: function () {
+      subscribed = false;
+      subscribeQueue();
+      setStatus();
+    }
+  };
 })(window);

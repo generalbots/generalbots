@@ -711,3 +711,51 @@ sheet-recalc-warning-cycle = そのうち { $count } 個は循環参照のため
 sheet-recalc-warning-dismiss = 閉じる
 slides-deck-no-deck = スライドを調整する前にプレゼンテーションを開くか作成してください。
 slides-deck-prompt-refused = 調整は拒否されました。別の指示を試してください。
+
+# #3362 — audit fixes
+project-load-failed = 選択したプロジェクトを読み込めませんでした。
+project-not-loaded = プロジェクトの読み込みが完了してから再試行してください。
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+hr-candidates = 候補者
+hr-position = 職種
+hr-queue-applications = 応募レコード
+hr-queue-review = 確認が必要なインポート
+hr-queue-description = ここには明示的な応募のみが表示されます。未分類のインポートは別に確認してください。
+hr-queue-restricted = HR 管理者のアクセスが必要です
+hr-open-profile = プロフィールを開く
+hr-none = 一致するレコードはありません
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+campaigns-service-unavailable = 現在キャンペーンを利用できません。何も送信されていません。
+campaigns-publish-failed = 公開に失敗しました: { $error }
+dashboards-state-denied = ダッシュボードへのアクセス権がありません。
+dashboards-state-unavailable = 現在ダッシュボードを利用できません。
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+templates-channel-bot = ボット
+templates-new = 新しいテンプレート
+
+# #3444 — actionable candidate review queue
+hr-candidate-queue-title = キューを選択
+hr-review-keyboard-hint = レコードのレビューパネルを開き、求人への進行、保留、却下、無関係としてのマークを行います。理由は必須で、決定にはレビュー担当者と時刻が記録されます。
+hr-review-disposition = 判断
+hr-review-state-advance = 進行
+hr-review-state-hold = 保留
+hr-review-state-reject = 却下
+hr-review-state-unrelated = 無関係
+hr-review-state-none = レビュー待ち
+hr-review-state-application = 応募
+hr-review-open = 判断をレビュー
+hr-review-change = 判断を変更
+hr-review-vacancy = 求人
+hr-review-reason = 理由
+hr-review-reason-placeholder = この判断の理由は？
+hr-review-save = レビューを保存
+hr-review-none-vacancy = 求人なし
+hr-review-unknown-actor = 不明なレビュー担当者
+hr-review-restricted = レビュー状態は利用できません（HR アクセスが必要）。
+hr-review-reason-required = 保存する前に理由を入力してください。
+hr-review-vacancy-required = この候補者を進める求人を選択してください。
+hr-review-saved = レビューを保存しました。
+hr-review-failed = レビューを保存できませんでした。

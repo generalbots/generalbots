@@ -1,0 +1,275 @@
+/* Chat — assistant parity (issue 3367), part 1: transcript and states.
+ *
+ * The embedded Chat uses the rendered /assistant conversation as its visual
+ * reference (assistant-canonical.css). This layer is loaded last by
+ * partials/chat.html, after the legacy chat-modern*/chat-assistant layers, so
+ * it only has to restate the reference instead of fighting the older files.
+ * Every colour, font, radius and shadow comes from an --id-* identity token;
+ * the accent is the only value a theme may change.
+ *
+ * Part 2 (composer, code blocks, answer actions) lives in
+ * chat-parity-composer.css.
+ */
+
+#chat-app {
+    font-size: var(--id-text-base);
+    font-family: var(--id-font-sans);
+}
+
+/* == Reading column and turn rhythm ===================================
+ * Reference: .gb-chat-view .gb-conversation (28/24/40) with a 760px
+ * .gb-messages column, 24px between turns and a 72% user bubble. */
+
+#chat-app #messages {
+    padding: 28px max(24px, calc((100% - 760px) / 2)) 40px;
+    gap: var(--id-space-6);
+    font-size: var(--id-text-md);
+    scrollbar-width: thin;
+    scrollbar-color: var(--id-gray-300) transparent;
+}
+
+#chat-app #messages::-webkit-scrollbar {
+    width: 6px;
+}
+
+#chat-app #messages::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+#chat-app #messages::-webkit-scrollbar-thumb {
+    border: 0;
+    border-radius: var(--id-radius-pill);
+    background: var(--id-gray-300);
+}
+
+#chat-app #messages::-webkit-scrollbar-thumb:hover {
+    background: var(--id-gray-400);
+}
+
+#chat-app .message {
+    max-width: 100%;
+    animation: none;
+}
+
+#chat-app .message + .message,
+#chat-app .message.user + .message.bot,
+#chat-app .message.bot + .message.user {
+    margin-top: 0;
+}
+
+#chat-app .message.user {
+    align-self: flex-end;
+    max-width: 72%;
+}
+
+#chat-app .message.bot {
+    align-self: stretch;
+    max-width: 100%;
+}
+
+/* The legacy chat drew a rotated square tail next to every answer; the
+   assistant answer is plain prose on the paper. */
+#chat-app .message.bot .message-content::before {
+    content: none;
+    display: none;
+}
+
+#chat-app .user-message {
+    padding: 10px 14px;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-panel) var(--id-radius-panel) var(--id-radius-sm) var(--id-radius-panel);
+    background: var(--id-surface-solid);
+    box-shadow: var(--id-shadow-card);
+    font-size: var(--id-text-md);
+    line-height: 1.6;
+}
+
+#chat-app .bot-message {
+    font-size: var(--id-text-md);
+    line-height: 1.7;
+}
+
+/* == Empty conversation =============================================== */
+
+#chat-app .gb-chat-empty {
+    max-width: 480px;
+    gap: var(--id-space-2);
+    padding: var(--id-space-6) var(--id-space-4);
+    color: var(--id-muted);
+}
+
+#chat-app .gb-chat-empty-title {
+    font-family: var(--id-font-heading);
+    font-size: var(--id-text-4xl);
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--id-ink);
+}
+
+#chat-app .gb-chat-empty-hint {
+    max-width: 480px;
+    font-size: var(--id-text-md);
+    line-height: 1.5;
+    color: var(--id-muted);
+}
+
+/* The chat-only "Write the first message" action keeps the suggestion chip
+   shape so the empty state reads like the assistant greeting. */
+#chat-app .gb-chat-empty-action {
+    min-height: 30px;
+    margin-top: var(--id-space-1);
+    padding: 0 var(--id-space-4);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-pill);
+    background: var(--id-surface-solid);
+    color: var(--id-text);
+    font-family: var(--id-font-sans);
+    font-size: var(--id-text-sm);
+    font-weight: 500;
+    cursor: pointer;
+}
+
+#chat-app .gb-chat-empty-action:hover,
+#chat-app .gb-chat-empty-action:focus-visible {
+    border-color: var(--id-accent);
+    background: var(--id-accent-soft);
+    color: var(--id-accent-text);
+}
+
+/* == Status states ==================================================== */
+
+#chat-app .gb-state {
+    margin: var(--id-space-6) auto 0;
+    padding: var(--id-space-2) var(--id-space-3);
+    border: 0;
+    border-radius: var(--id-radius-pill);
+    background: transparent;
+    box-shadow: none;
+    color: var(--id-muted);
+    font-size: var(--id-text-sm);
+}
+
+#chat-app .gb-state-loading::before,
+#chat-app .gb-state-permission::before {
+    background: var(--id-accent);
+}
+
+#chat-app .gb-state-error {
+    padding: var(--id-space-3) var(--id-space-4);
+    border: 1px solid var(--id-danger-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
+    color: var(--id-danger-text);
+    font-size: var(--id-text-sm);
+}
+
+#chat-app .gb-state-error::before {
+    background: var(--id-danger-icon);
+}
+
+/* Typing: the assistant thinking row (pulse + label), not a bordered card. */
+#chat-app .thinking-indicator {
+    display: flex;
+    align-items: center;
+    gap: var(--id-space-2);
+    padding: var(--id-space-2) 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--id-muted);
+    font-size: var(--id-text-sm);
+}
+
+#chat-app .thinking-spinner {
+    width: 9px;
+    height: 9px;
+    border: 0;
+    background: var(--id-accent-text);
+    border-radius: var(--id-radius-pill);
+    box-shadow: 0 0 0 3px var(--id-accent-glow);
+    animation: gb-chat-thinking-pulse 1.4s ease-in-out infinite;
+}
+
+#chat-app .thinking-label {
+    font-style: normal;
+    font-weight: 500;
+}
+
+#chat-app .thinking-elapsed {
+    color: var(--id-gray-400);
+}
+
+#chat-app .thinking-stop,
+#chat-app .thinking-retry {
+    margin-left: auto;
+    padding: 2px var(--id-space-2);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+#chat-app .thinking-stop {
+    display: none;
+}
+
+#chat-app .thinking-stop:hover,
+#chat-app .thinking-retry:hover {
+    border-color: var(--id-accent);
+    background: var(--id-fill);
+    color: var(--id-ink);
+}
+
+#chat-app .thinking-hint {
+    color: var(--id-warn-text);
+    font-size: var(--id-text-xs);
+}
+
+@keyframes gb-chat-thinking-pulse {
+    0%, 100% { transform: scale(.8); opacity: .5; }
+    50% { transform: scale(1.2); opacity: 1; }
+}
+
+/* Streaming: the assistant's blinking caret at the end of the last block. */
+#chat-app .message[id^="streaming-"] .message-content.bot-message
+    > :is(p, li, h1, h2, h3, blockquote):last-child::after {
+    content: "";
+    display: inline-block;
+    width: 2px;
+    height: 1em;
+    margin-left: 2px;
+    background: var(--id-accent);
+    vertical-align: text-bottom;
+    animation: gb-chat-blink 1s step-end infinite;
+}
+
+@keyframes gb-chat-blink {
+    50% { opacity: 0; }
+}
+
+@media (max-width: 960px) {
+    #chat-app .gb-chat-empty-title {
+        font-size: var(--id-text-3xl);
+    }
+}
+
+@media (max-width: 600px) {
+    #chat-app .gb-chat-empty-title {
+        font-size: var(--id-text-2xl);
+    }
+
+    #chat-app .message.user {
+        max-width: 95%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #chat-app .gb-chat-empty-action,
+    #chat-app .thinking-spinner,
+    #chat-app .message[id^="streaming-"] .message-content.bot-message
+        > :is(p, li, h1, h2, h3, blockquote):last-child::after {
+        animation: none;
+        transition: none;
+    }
+}

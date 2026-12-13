@@ -21,7 +21,8 @@ pub(crate) fn effective_role(
     let rows = match diesel::sql_query(
         "SELECT role FROM resource_permissions \
          WHERE resource_type = $1 AND resource_id = $2 AND grantee_type = 'user' \
-           AND (grantee_id = $3 OR grantee_id = $4) \
+           AND (lower(btrim(grantee_id)) = lower(btrim($3)) \
+                OR lower(btrim(grantee_id)) = lower(btrim($4))) \
          ORDER BY CASE role WHEN 'owner' THEN 0 ELSE 1 END LIMIT 1",
     )
     .bind::<Text, _>(resource_type)
@@ -47,7 +48,8 @@ pub(crate) fn effective_role(
             let rows = match diesel::sql_query(
                 "SELECT role FROM resource_permissions \
                  WHERE resource_type = $1 AND resource_id = $2 AND grantee_type = 'domain' \
-                   AND (grantee_id = $3 OR grantee_id = $4) LIMIT 1",
+                   AND (lower(btrim(grantee_id)) = lower(btrim($3)) \
+                        OR lower(btrim(grantee_id)) = lower(btrim($4))) LIMIT 1",
             )
             .bind::<Text, _>(resource_type)
             .bind::<Text, _>(resource_id)

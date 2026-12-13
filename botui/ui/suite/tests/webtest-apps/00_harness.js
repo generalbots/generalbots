@@ -79,6 +79,9 @@ function makeElement(id, tag, elements) {
     files: [],
     options: [],
     selectedIndex: 0,
+    selectionStart: 0,
+    selectionEnd: 0,
+    focused: false,
     classList: {
       _set: new Set(),
       add: function (c) { this._set.add(c); },
@@ -111,8 +114,9 @@ function makeElement(id, tag, elements) {
     setAttribute: function (k, v) { this.attributes[k] = String(v); if (k === "id" && registry) registry[v] = el; },
     getAttribute: function (k) { return this.attributes[k]; },
     removeAttribute: function (k) { delete this.attributes[k]; },
-    focus: function () {},
-    blur: function () {},
+    focus: function () { this.focused = true; },
+    blur: function () { this.focused = false; },
+    setSelectionRange: function (start, end) { this.selectionStart = start; this.selectionEnd = end; },
     scrollIntoView: function () {},
     closest: function () { return null; },
     getBoundingClientRect: function () { return { top: 0, left: 0, right: 0, bottom: 0, width: 100, height: 40 }; },
@@ -137,7 +141,10 @@ function makeDocument(opts) {
     readyState: opts.readyState || "complete",
     body: body,
     documentElement: makeElement("html", "html", elements),
-    getElementById: function (id) { return ensure(id); },
+    getElementById: function (id) {
+      if (opts.missingIds && opts.missingIds.indexOf(id) !== -1 && !elements[id]) return null;
+      return ensure(id);
+    },
     querySelector: function (sel) {
       if (!sel) return null;
       if (sel[0] === "#") return ensure(sel.slice(1));

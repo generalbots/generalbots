@@ -1538,3 +1538,32 @@ ann-via = via {channels}
 ann-waiting-events = Waiting for events…
 ann-weekly-summary = Weekly on {days} {time}
 ann-yearly-summary = Yearly on {month} {day} {time}
+ann-chat-jobs-load-failed = Konversationsaufträge konnten nicht geladen werden.
+memory-load-more = Mehr laden
+canvas-share-manual = Kopieren Sie diesen Link zum Teilen
+pos-tax = Steuer
+pos-tax-with-rate = Steuer ({rate}%)
+timeclock-employee-choose = Mitarbeiter auswählen…
+timeclock-employees-failed = Mitarbeiter konnten nicht geladen werden. Geben Sie die Mitarbeiter-ID ein.
+timeclock-request-failed = Anfrage konnte nicht gesendet werden: {error}
+
+# #3362 — audit fixes
+plan-status-sync-failed = Synchronisierung fehlgeschlagen — nur auf diesem Gerät gespeichert
+o365-connect = Verbinden
+o365-disconnect = Trennen
+pos-tax-rate = Steuersatz (%)
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+biometry-service-unavailable = Biometriedienst nicht verfügbar. Es wurde nichts geändert.
+brazil-title = Brasilianische Steuerkonformität
+brazil-tabs-aria = Brasilianische Steuerbereiche
+brazil-tab-overview = Übersicht
+brazil-tab-history = Verlauf
+brazil-tab-settings = Einstellungen
+brazil-validators-title = Schnellprüfung
+brazil-validator-kind = Typ
+brazil-validator-value = Wert
+brazil-validator-nfe-key = NFe-Schlüssel
+brazil-service-unavailable = Der Steuerdienst antwortete nicht. Es wurde nichts übermittelt.
+canvas-boot-error = Leinwand konnte nicht gestartet werden.
+canvas-retry = Erneut versuchen

@@ -24,3 +24,11 @@ events-automation-status = Reações: {count}
 events-poll-label = Consultas: {count} (orientado a eventos)
 events-catalog-example = Exemplo: {example}
 events-schema-version = Versão do esquema {version}
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+events-state-loading = Carregando mensagens não entregues…
+events-state-denied = A reentrega exige uma conta de administrador. Nada pode ser entregue daqui.
+events-state-unavailable = O serviço de eventos está indisponível. A reentrega fica desativada até ele voltar.
+events-replay-empty = Nenhuma mensagem não entregue para reenviar.
+events-replay-denied = Sem autorização para reenviar eventos. Fale com um administrador.
+events-replay-unavailable = O serviço de reentrega não respondeu. Nada foi entregue — tente novamente.

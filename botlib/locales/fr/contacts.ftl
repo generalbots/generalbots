@@ -407,3 +407,46 @@ people-no-directory = No directory entries
 people-loading-directory = Loading directory…
 people-chat = Chat
 people-chat-draft-prefix = About {name}:
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+people-email-action = E-mail
+people-edit-contact = Modifier le contact
+people-chat-entity-missing = Ce contact n’est plus dans l’annuaire. Actualisez et réessayez.
+people-chat-signin = Connectez-vous pour créer un brouillon de Chat pour ce contact.
+people-save-failed = Impossible d’enregistrer ce contact : { $reason }
+people-delete-confirm = Supprimer ce contact ?
+people-delete-failed = Impossible de supprimer ce contact : { $reason }
+people-import-review-title = Imports à vérifier
+people-import-review-desc = Ces lignes n’ont ni e-mail ni téléphone ; elles ne peuvent donc pas être rapprochées ni dédupliquées. Ajoutez-les manuellement.
+people-import-review-row = Ligne { $line } : { $values }
+people-import-review-dismiss = Ignorer
+people-import-summary = { $imported } importés, { $duplicates } doublons ignorés, { $review } à vérifier.
+people-import-review-error = Impossible d’enregistrer ({ $reason })
+
+# #3388 — People drill-down, de-duplication and HR handoff
+people-open-profile = Ouvrir le profil
+people-back = Retour
+people-detail-aria = Détails du contact
+people-refer-hr = Transmettre aux RH
+people-refer-title = Transmettre aux RH
+people-refer-vacancy = Poste
+people-refer-note = Motif de la transmission
+people-refer-submit = Envoyer la transmission
+people-refer-loading = Chargement des postes…
+people-refer-success = Transmission enregistrée pour { $vacancy }.
+people-refer-failed = Impossible d'enregistrer la transmission ({ $reason }).
+people-refer-restricted = L'accès aux RH est requis pour transmettre un candidat.
+people-refer-no-vacancy = Ouvrez un poste avant de transmettre un candidat.
+people-refer-note-required = Ajoutez un motif pour cette transmission.
+people-referred-badge = Transmis aux RH
+people-duplicate-badge = Doublon possible
+people-duplicate-of = Doublon possible de { $names }
+people-merge-duplicate = Fusionner le doublon
+people-merge-confirm = Fusionner { $name } dans { $keep } ? L'enregistrement en doublon sera supprimé.
+people-merge-done = Doublon fusionné.
+people-merge-failed = Impossible de fusionner le doublon ({ $reason }).
+people-saved = Contact enregistré.
+people-created = Contact ajouté.
+people-deleted = Contact supprimé.
+people-activity = Activité
+people-email-disabled = Les actions e-mail sont désactivées

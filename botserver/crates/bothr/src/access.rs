@@ -87,6 +87,8 @@ mod tests {
             (Method::GET, "/api/hr/employees"),
             (Method::POST, "/api/hr/employees"),
             (Method::GET, "/api/hr/candidates"),
+            (Method::GET, "/api/hr/candidates/reviews"),
+            (Method::POST, "/api/hr/candidates/67baddff-2f4a-4d7a-b331-6fc7018e0965"),
             (Method::GET, "/api/hr/payroll"),
             (Method::POST, "/api/hr/payroll/run"),
             (Method::GET, "/api/hr/attendance"),

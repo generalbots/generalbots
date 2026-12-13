@@ -92,15 +92,16 @@ async function runImport(dryRun) {
 }
 
 function memHandleClick(event) {
-    const target = event.target.closest("[data-mem-close],[data-mem-pin],[data-mem-edit],[data-mem-delete],[data-mem-kind]");
+    const target = event.target.closest("[data-mem-close],[data-mem-pin],[data-mem-edit],[data-mem-delete],[data-mem-kind],[data-mem-more]");
     if (!target) return;
     if (target.hasAttribute("data-mem-close")) { memCloseModals(); return; }
     if (target.hasAttribute("data-mem-pin")) { togglePin(target.getAttribute("data-mem-pin")); return; }
     if (target.hasAttribute("data-mem-edit")) { startInlineEdit(target.getAttribute("data-mem-edit")); return; }
     if (target.hasAttribute("data-mem-delete")) { deleteItem(target.getAttribute("data-mem-delete")); return; }
+    if (target.hasAttribute("data-mem-more")) { loadMoreItems(); return; }
     if (target.hasAttribute("data-mem-kind")) {
         MemState.kindFilter = target.getAttribute("data-mem-kind");
-        renderGrid();
+        loadItems();
         return;
     }
 }

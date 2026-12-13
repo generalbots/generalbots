@@ -7,7 +7,7 @@
             </div>
 
             <form class="settings-form" hx-put="/api/user/profile" hx-swap="none"
-                hx-on::after-request="window.showToast && window.showToast('Profile updated successfully')">
+                hx-on::after-request="if (event.detail.successful) { var m = window.gbT ? window.gbT('settings-profile-saved', 'Profile updated') : 'Profile updated'; window.showToast && window.showToast(m); }">
                 <!-- Avatar -->
                 <div class="setting-card">
                     <div class="card-header">
@@ -45,9 +45,17 @@
                             <input id="profile-display-name" type="text" name="display_name" data-i18n-placeholder="settings-profile-placeholder-display-name" autocomplete="name"
                                 hx-get="/api/user/profile" hx-trigger="load" hx-swap="outerHTML" hx-select="[name='display_name']">
                         </div>
+                        <!-- #3363 — the directory, not this form, owns the
+                             username: PUT /api/user/profile only persists
+                             display_name, bio, phone, location, website and
+                             timezone. An editable box that silently dropped
+                             the value was an unavailable option, so it is now
+                             a read-only mirror of the directory value. -->
                         <div class="form-group">
                             <label for="profile-username" data-i18n="dashboards-username">Username</label>
-                            <input id="profile-username" type="text" name="username" data-i18n-placeholder="settings-profile-placeholder-username" autocomplete="username">
+                            <input id="profile-username" type="text" name="username" readonly aria-readonly="true"
+                                data-i18n-title="settings-profile-directory-managed" title="Managed by the Zitadel directory"
+                                data-i18n-placeholder="settings-profile-placeholder-username" autocomplete="username">
                         </div>
                         <div class="form-group full-width">
                             <label for="profile-email" data-i18n="auth-email-address">Email Address</label>
@@ -60,39 +68,11 @@
                     </div>
                 </div>
 
-                <!-- Public Profile (#1867 — home site / profile page foundation).
-                     The generalbots.org subdomain and the relay that serves the
-                     page are tracked in #1867. This card collects display name
-                     and bio so the user can prepare a profile before the relay
-                     ships. The URL is a preview only; no outbound request is
-                     made from this card. -->
-                <div class="setting-card" id="public-profile-card">
-                    <div class="card-header">
-                        <h2 data-i18n="settings-profile-public-title">Public Profile</h2>
-                        <p data-i18n="settings-profile-public-desc">How you appear on your General Bots home page</p>
-                    </div>
-                    <div class="form-grid">
-                        <div class="form-group">
-                            <label for="public-display-name" data-i18n="settings-profile-public-display-name">Public Display Name</label>
-                            <input type="text" name="public_display_name" id="public-display-name"
-                                data-i18n-placeholder="settings-profile-placeholder-public-display-name" autocomplete="nickname"
-                                oninput="(function(v){var slug=(v||'your-name').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');var el1=document.getElementById('public-profile-url-preview');var el2=document.getElementById('public-profile-url-hint');if(el1)el1.textContent=slug+'.generalbots.org';if(el2)el2.textContent=slug+'.generalbots.org';})(this.value)">
-                        </div>
-                        <div class="form-group">
-                            <label id="public-profile-url-label" data-i18n="settings-profile-public-url-label">Your profile URL will be</label>
-                            <div class="profile-url-preview" aria-labelledby="public-profile-url-label">
-                                <code id="public-profile-url-preview">your-name.generalbots.org</code>
-                                <span class="coming-soon-badge" data-i18n="settings-profile-coming-soon">Coming soon</span>
-                            </div>
-                        </div>
-                        <div class="form-group full-width">
-                            <label for="public-bio" data-i18n="settings-profile-public-bio">Public Bio</label>
-                            <textarea id="public-bio" name="public_bio" rows="3"
-                                data-i18n-placeholder="settings-profile-placeholder-public-bio"></textarea>
-                        </div>
-                    </div>
-                    <p class="settings-hint" data-i18n-html="settings-profile-public-url-hint-html">The page will be live at <strong><span id="public-profile-url-hint" data-i18n="settings-profile-public-url-placeholder">your-name.generalbots.org</span></strong> once the General Bots home-site relay ships (#1867).</p>
-                </div>
+                <!-- #3363 — the Public Profile card was removed: its URL never
+                     resolved (relay tracked in #1867), the "Coming soon" badge
+                     advertised an option that did not exist, and
+                     public_display_name/public_bio were never persisted by
+                     PUT /api/user/profile. Card returns with #1867. -->
 
                 <!-- Contact Info -->
                 <div class="setting-card">

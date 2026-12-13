@@ -133,7 +133,7 @@
       });
   }
 
-  function del(commentId) {
+  async function del(commentId) {
     var remove = function () {
       req("/comments/" + commentId, { method: "DELETE" })
         .then(load)
@@ -149,7 +149,7 @@
         null,
         T("action-delete", "Delete")
       );
-    } else if ((window.GBModal || { confirm: confirm }).confirm(
+    } else if (await (window.GBModal || { confirm: confirm }).confirm(
       T("comments-delete-confirm", "Delete this comment?"))) {
       remove();
     }

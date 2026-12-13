@@ -9,6 +9,8 @@
     top: 8px !important;
     left: 8px !important;
     width: calc(100vw - 16px) !important;
+    min-width: 0;
+    min-height: 0;
     max-width: calc(100vw - 16px) !important;
     height: calc(100vh - var(--gb-chrome-bottom, var(--taskbar-h, 30px)) - env(safe-area-inset-bottom, 0px) - 16px) !important;
     height: calc(100dvh - var(--gb-chrome-bottom, var(--taskbar-h, 30px)) - env(safe-area-inset-bottom, 0px) - 16px) !important;
@@ -19,6 +21,11 @@
   .window-element-glass > .window-resize-grip,
   .window-element > .window-resize-grip {
     display: none !important;
+  }
+
+  .gb-window-sheet > .window-header-glass,
+  .gb-window-sheet > .window-header {
+    cursor: default;
   }
 }
 
@@ -35,17 +42,17 @@
     transition: none !important;
   }
 }
-/* ── App-window status bar: 3D bevel relief + tooltips (issue #725) ── */
+/* ── App-window status bar: assistant status-line proportions (#725) ── */
 .window-statusbar,
 .window-status-bar,
 .statusbar {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  min-height: 28px;
-  padding: 0 0.8rem;
+  gap: var(--id-space-2);
+  min-height: 26px;
+  padding: 0 var(--id-space-3);
   font-size: var(--id-text-xs);
-  color: var(--win-titlebar-text, var(--id-text));
+  color: var(--win-titlebar-text, var(--id-muted));
   /* #1970 — the bar now derives from the themed title-bar token instead of a
      fixed dark glass colour, so it follows light and dark themes alike. */
   background: var(--id-surface-solid);

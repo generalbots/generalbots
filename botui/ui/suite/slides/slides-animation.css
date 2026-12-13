@@ -15,7 +15,7 @@
   border-radius: var(--id-radius-sm);
   box-shadow: var(--id-shadow-float);
   color: var(--id-ink);
-  font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font: var(--id-text-sm)/1.45 var(--id-font-sans);
   z-index: var(--z-overlay);
 }
 .sl-anim-panel[hidden],
@@ -274,7 +274,7 @@
   font-size: var(--id-text-xs);
   min-height: 32px;
   background: var(--id-paper);
-  border-radius: 0 0 10px 10px;
+  border-radius: 0 0 var(--id-radius-sm) var(--id-radius-sm);
 }
 .sl-anim-launch-group { white-space: nowrap; }
 .sl-anim-launch svg { vertical-align: -3px; }

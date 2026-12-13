@@ -719,3 +719,27 @@ meet-join-room-first = Join a room first
 meet-invite-created = Invite created
 meet-invite-failed = Invite failed
 meet-invite-failed-status = Invite failed ({status})
+tasks-decision-option-required = Veuillez sélectionner une option
+tasks-decision-http-error = La requête a échoué ({status})
+tasks-decision-unknown-error = Erreur inconnue
+tasks-decision-applied = Décision appliquée
+tasks-decision-failed = Impossible d'appliquer la décision
+tasks-decision-failed-retry = Impossible d'appliquer la décision : {error}. Réessayez.
+
+# #3362 — audit fixes
+mail-draft-conflict = Ce brouillon a changé ailleurs. Votre texte est conservé ; enregistrez-le comme copie.
+mail-draft-saved = Brouillon enregistré
+mail-draft-saved-copy = Brouillon enregistré comme copie.
+mail-draft-offline = Impossible de joindre le serveur. Votre texte est conservé ; réessayez.
+mail-draft-not-saved = Le brouillon n'a pas été enregistré ({error}). Votre texte est conservé.
+calendar-attendees-error = Impossible de charger la liste des invités.
+
+# #3362 — paper save feedback
+paper-save-failed = Non enregistré — réessayer
+paper-save-retry-hint = Cliquez pour réessayer l'enregistrement
+
+research-save-saved = Enregistré dans la collection
+research-save-failed = Échec de l'enregistrement
+research-share-copied = Lien de partage copié
+research-share-failed = Échec du partage
+research-shared-title = Résultat de recherche

@@ -7,15 +7,20 @@
    these with semantic tokens would collapse every wallpaper into one colour.
    General UI chrome in this file uses tokens. */
 
+/* #3364 — the fallback (first paint, before the theme stylesheet lands, or a
+   theme that omits a wallpaper) is the assistant's warm paper with the accent
+   glow, never the old dark mesh. This is the same recipe Default ships, so
+   switching to Default cannot flash a different desktop. */
 :root {
-  --wall: linear-gradient(135deg,
-    var(--palette-0a0a0a) 0%,
-    color-mix(in srgb, var(--palette-4c9ee9) 4%, transparent) 30%,
-    color-mix(in srgb, var(--palette-34d399) 3%, transparent) 60%,
-    var(--palette-0a0a0a) 100%);
+  --wall:
+    radial-gradient(ellipse at 12% 0%, var(--id-accent-soft) 0%, transparent 55%),
+    radial-gradient(ellipse at 88% 8%, var(--id-accent-glow) 0%, transparent 50%),
+    linear-gradient(165deg,
+      var(--id-paper) 0%,
+      color-mix(in srgb, var(--id-paper) 92%, var(--id-accent)) 55%,
+      color-mix(in srgb, var(--id-paper) 85%, var(--id-ink)) 100%);
   --wall-vignette:
-    radial-gradient(ellipse at 20% 50%, color-mix(in srgb, var(--palette-4c9ee9) 8%, transparent) 0%, transparent 50%),
-    radial-gradient(ellipse at 80% 50%, color-mix(in srgb, var(--palette-34d399) 6%, transparent) 0%, transparent 50%);
+    radial-gradient(ellipse at 50% 110%, var(--id-accent-soft) 0%, transparent 60%);
 }
 
 .workspace-v15 {
@@ -197,16 +202,18 @@ body[data-wallpaper="coral"] .workspace-v15 {
   margin-top: 14px;
 }
 
+/* #3366 — picker chrome uses the same tokens as the assistant cards. */
 .wallpaper-option {
   position: relative;
-  border: 2px solid var(--border-color, var(--border));
-  border-radius: 12px;
+  border: 2px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
   overflow: hidden;
   cursor: pointer;
   padding: 0;
-  background: transparent;
+  background: var(--id-surface-solid);
   text-align: center;
-  transition: border-color 0.2s, transform 0.15s;
+  transition: border-color var(--id-dur-fast) var(--id-ease),
+              transform var(--id-dur-fast) var(--id-ease);
 }
 
 .wallpaper-option:hover {
@@ -214,9 +221,14 @@ body[data-wallpaper="coral"] .workspace-v15 {
   transform: translateY(-2px);
 }
 
+.wallpaper-option:focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
+}
+
 .wallpaper-option.active {
   border-color: var(--id-accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--palette-3b82f6) 35%, transparent);
+  box-shadow: 0 0 0 2px var(--id-accent-soft);
 }
 
 .wallpaper-thumb {
@@ -236,8 +248,8 @@ body[data-wallpaper="coral"] .workspace-v15 {
 .wallpaper-name {
   display: block;
   padding: 8px 6px;
-  font-size: var(--text-xs);
-  color: var(--text);
+  font-size: var(--id-text-xs);
+  color: var(--id-text);
 }
 
 .wallpaper-check {
@@ -248,7 +260,7 @@ body[data-wallpaper="coral"] .workspace-v15 {
   height: 22px;
   border-radius: 50%;
   background: var(--id-accent);
-  color: var(--palette-ffffff);
+  color: var(--id-on-accent);
   display: flex;
   align-items: center;
   justify-content: center;

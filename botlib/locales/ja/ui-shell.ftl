@@ -383,3 +383,16 @@ chat-vm-engine-sub-detail = サブスクリプションエージェント
 chat-vm-agent-locked-tip = 選択中のエージェントは仮想マシンで動作します。オフにするには別のモデルを選択してください
 chat-vm-agent-locked-note = は仮想マシンで動作するため、選択中はエージェントのスイッチがオンのままになります。オフにするには別のモデルを選択してください。
 assistant-no-update = 利用可能な更新はありません
+
+# #3379 / #3422 / #3423 — unsaved-work guard, shared close-all prompt and announcement dedupe
+window-unsaved = 未保存の変更
+window-unsaved-close-title = ウィンドウを閉じますか？
+window-unsaved-close-message = { $window } の未保存の変更を破棄しますか？
+window-unsaved-close-accept = 変更を破棄
+close-all-title = すべてのウィンドウを閉じますか？
+close-all-unsaved-message = これらのウィンドウに未保存の変更があります: { $windows }
+close-all-accept = 保存せずに閉じる
+close-all-cancel = 開いたままにする
+toast-repeated = { $count } 回繰り返し
+close-all-incomplete-title = 開いたままのウィンドウがあります
+close-all-incomplete-message = 次のウィンドウを閉じられませんでした: { $windows }

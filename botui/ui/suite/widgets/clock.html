@@ -20,6 +20,7 @@
   }
 
   function render(host) {
+    if (!host.isConnected) { stop(host); return; }
     var timeEl = host.querySelector(".gb-widget-clock-time");
     var dateEl = host.querySelector(".gb-widget-clock-date");
     if (!timeEl || !dateEl) return;

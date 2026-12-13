@@ -131,3 +131,6 @@ sheet-rpt-type-kpi = KPI 카드
 sheet-rpt-type-sparkline = 스파크라인
 sheet-rpt-type-table = 표
 sheet-rpt-widget-removed = 위젯이 로컬 대시보드에서 제거되었습니다.
+
+# #3422 — shared prompt for creating a named range
+sheet-named-range-prompt = 이 범위의 이름 지정:

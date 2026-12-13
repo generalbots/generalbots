@@ -17,7 +17,7 @@
 
 .task-detail-section .intent-text {
     font-size: var(--id-text-sm);
-    color: var(--text, var(--id-surface-solid));
+    color: var(--id-ink);
     line-height: 1.6;
     margin: 0;
 }
@@ -54,7 +54,7 @@
 .btn-detailed-view:hover,
 .btn-review-decision:hover {
     background: var(--surface-hover, var(--id-fill));
-    color: var(--text, var(--id-surface-solid));
+    color: var(--id-ink);
 }
 
 .btn-review-decision {
@@ -75,7 +75,7 @@
 .task-detail-panel {
     display: flex;
     flex-direction: column;
-    background: var(--surface, var(--id-ink));
+    background: var(--id-paper);
     overflow-y: auto;
     overflow-x: hidden;
     height: 100%;
@@ -122,14 +122,14 @@
 
 .btn-back:hover {
     background: var(--surface-hover, var(--id-fill));
-    color: var(--text, var(--id-surface-solid));
+    color: var(--id-ink);
 }
 
 .detail-title {
     flex: 1;
     font-size: var(--id-text-lg);
     font-weight: 600;
-    color: var(--text, var(--id-surface-solid));
+    color: var(--id-ink);
     margin: 0;
 }
 
@@ -152,7 +152,7 @@
 }
 
 .status-badge.active {
-    background: var(--primary-light, rgba(197, 248, 42, 0.15));
+    background: var(--id-accent-soft);
     color: var(--id-accent-text);
 }
 
@@ -222,7 +222,7 @@
 
 .decision-description {
     font-size: var(--id-text-sm);
-    color: var(--text, var(--id-surface-solid));
+    color: var(--id-ink);
     margin: 0;
 }
 

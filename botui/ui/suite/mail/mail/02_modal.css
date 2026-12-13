@@ -24,18 +24,19 @@ dialog.modal[open] {
 }
 
 dialog.modal::backdrop {
-    background: color-mix(in srgb, var(--id-paper) 50%, transparent);
+    background: var(--id-overlay);
 }
 
 .modal-content {
     background: var(--surface);
+    border: 1px solid var(--border);
     border-radius: var(--id-radius-control);
     width: 100%;
     max-width: 500px;
     max-height: 80vh;
     display: flex;
     flex-direction: column;
-    box-shadow: 0 20px 60px var(--id-overlay);
+    box-shadow: var(--id-shadow-float);
 }
 
 .modal-large {
@@ -240,7 +241,7 @@ dialog.modal::backdrop {
     border-radius: var(--id-radius-sm);
     padding: 0.5rem 0;
     min-width: 240px;
-    box-shadow: 0 10px 40px var(--id-overlay);
+    box-shadow: var(--id-shadow-float);
     display: none;
     z-index: 10;
     margin-bottom: 0.5rem;
@@ -358,7 +359,7 @@ dialog.modal::backdrop {
     left: 2px;
     width: 20px;
     height: 20px;
-    background: white;
+    background: var(--id-surface-solid);
     border-radius: 50%;
     transition: transform 0.2s;
 }

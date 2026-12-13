@@ -46,12 +46,14 @@
             };
         }
         if (files.provider === "sharepoint") {
+            var sharepoint = namespace.filesSharepointCapability(root);
+            if (sharepoint && !sharepoint.enabled) {
+                return { enabled: false, reason: sharepoint.reason };
+            }
             return {
-                enabled: false,
-                reason: t(
-                    "integrations-files-sharepoint-import",
-                    "Importing SharePoint library files is not available yet."
-                )
+                enabled: true,
+                reason: "",
+                selection: namespace.filesSelection(state)
             };
         }
         if (!files.canWrite || record.canWrite === false) {
@@ -108,20 +110,35 @@
         }
         var selection = namespace.filesSelection(state);
         var destinationLabel = namespace.filesDestinationLabel(root);
-        var parts = [
-            t("integrations-files-selected-count", "{count} selected", { count: String(selection.count) }),
-            namespace.filesFormatBytes(selection.totalSize)
-        ];
+        namespace.filesRenderSharepoint(root);
+        var sharepointList = files.provider === "sharepoint"
+            ? namespace.filesSharepointTarget(root)
+            : null;
+        var parts = sharepointList && sharepointList.listName
+            ? [sharepointList.listName]
+            : [
+                t("integrations-files-selected-count", "{count} selected", { count: String(selection.count) }),
+                namespace.filesFormatBytes(selection.totalSize)
+            ];
         if (destinationLabel) {
             parts.push(t("integrations-files-destination-to", "to {path}", { path: destinationLabel }));
         }
-        summary.textContent = selection.count
+        var hasTarget = sharepointList ? parts.length > 0 : selection.count > 0;
+        summary.textContent = hasTarget
             ? parts.join(" · ")
             : (destinationLabel
                 ? t("integrations-files-destination-to", "to {path}", { path: destinationLabel })
                 : t("integrations-files-no-destination", "Choose a destination folder first."));
         bar.hidden = false;
-        bar.classList.toggle("is-idle", selection.count === 0);
+        bar.classList.toggle("is-idle", !hasTarget);
+
+        var openDrive = root.querySelector("[data-files-open-drive]");
+        if (openDrive) {
+            openDrive.hidden = !files.openDriveUrl;
+            if (files.openDriveUrl) {
+                openDrive.href = files.openDriveUrl;
+            }
+        }
 
         var capability = namespace.filesTransferCapability(root);
         if (importButton) {
@@ -139,7 +156,8 @@
             if (files.errorCode && files.provider) {
                 message = message || files.error;
             }
-            var relevant = selection.count > 0 || capability.reconnect === true;
+            var relevant = selection.count > 0 || capability.reconnect === true ||
+                files.provider === "sharepoint";
             errorRegion.hidden = !message || !relevant;
             errorRegion.textContent = relevant ? message : "";
         }
@@ -164,76 +182,7 @@
         namespace.filesRenderJobs(root);
     };
 
-    function jobStatusLabel(job) {
-        if (job.status === "completed") {
-            return t("integrations-files-job-completed", "Imported");
-        }
-        if (job.status === "partial") {
-            return t("integrations-files-job-partial", "Imported with failures");
-        }
-        if (job.status === "failed") {
-            return t("integrations-files-job-failed", "Failed");
-        }
-        if (job.status === "error") {
-            return t("integrations-files-job-failed", "Failed");
-        }
-        return t("integrations-files-job-running", "Importing…");
-    }
-
-    namespace.filesRenderJobs = function (root) {
-        var state = namespace.getState(root);
-        var files = namespace.filesState(root);
-        var region = root.querySelector("[data-files-jobs]");
-        if (!state || !files || !region) {
-            return;
-        }
-        region.innerHTML = "";
-        region.hidden = !files.jobs.length;
-        if (!files.jobs.length) {
-            return;
-        }
-        var heading = document.createElement("p");
-        heading.className = "integrations-files-jobs-heading";
-        heading.setAttribute("role", "status");
-        heading.setAttribute("aria-live", "polite");
-        heading.textContent = t("integrations-files-jobs-title", "Import results");
-        region.appendChild(heading);
-
-        var list = document.createElement("ul");
-        list.className = "integrations-files-jobs-list";
-        files.jobs.forEach(function (job) {
-            var item = document.createElement("li");
-            item.className = "integrations-files-job is-" + (job.status || "running");
-            var name = document.createElement("span");
-            name.className = "integrations-files-job-name";
-            name.textContent = job.name;
-            item.appendChild(name);
-
-            var stateLabel = document.createElement("span");
-            stateLabel.className = "integrations-files-job-status";
-            stateLabel.textContent = job.message || jobStatusLabel(job);
-            item.appendChild(stateLabel);
-
-            if (job.total > 0) {
-                var progress = document.createElement("span");
-                progress.className = "integrations-files-job-progress";
-                progress.textContent = t(
-                    "integrations-files-job-progress",
-                    "{done} of {total} · {failed} failed",
-                    {
-                        done: String(job.done || 0),
-                        total: String(job.total || 0),
-                        failed: String(job.failed || 0)
-                    }
-                );
-                item.appendChild(progress);
-            }
-            list.appendChild(item);
-        });
-        region.appendChild(list);
-    };
-
-    function importUrl(provider) {
+    namespace.filesImportUrl = function (provider) {
         if (provider === "gdrive") {
             return namespace.filesUrls.gdriveImport;
         }
@@ -241,6 +190,58 @@
             return namespace.filesUrls.onedriveImport;
         }
         return "";
+    };
+
+    /* SharePoint imports one list as a CSV; the ids come from the selectors. */
+    async function startSharepointImport(root, files) {
+        var sharepointJob = namespace.filesSharepointJob(root);
+        if (!sharepointJob) {
+            namespace.filesRenderTransfer(root);
+            return;
+        }
+        var job = {
+            name: sharepointJob.name,
+            id: "",
+            status: "running",
+            done: 0,
+            total: 0,
+            failed: 0,
+            skipped: 0,
+            message: "",
+            url: namespace.filesUrls.sharepointImport,
+            retryRequest: sharepointJob.body,
+            provenance: sharepointJob.provenance
+        };
+        files.jobs = [job];
+        files.jobsStatus = "running";
+        files.errorCode = "";
+        files.openDriveUrl = "";
+        namespace.filesAudit("import_start", {
+            provider: files.provider,
+            items: 1,
+            destination: sharepointJob.body.destination_bucket,
+            conflict: sharepointJob.body.conflict
+        });
+        namespace.filesRenderTransfer(root);
+        try {
+            var payload = await namespace.filesFetch(job.url, { method: "POST", body: sharepointJob.body });
+            job.id = namespace.text(payload.job_id, "");
+        } catch (error) {
+            job.status = "error";
+            job.message = namespace.filesSharepointFailure(error);
+            if (error && (error.code === "reconnect_required" || error.code === "not_connected")) {
+                files.errorCode = error.code;
+            }
+            namespace.filesAudit("import_error", {
+                provider: files.provider,
+                code: namespace.text(error && error.code, ""),
+                status: Number(error && error.status) || 0
+            });
+        }
+        namespace.filesRenderJobs(root);
+        files.jobsStatus = "running";
+        namespace.filesRenderTransfer(root);
+        await namespace.filesPollJobs(root, 0);
     }
 
     namespace.filesStartImport = async function (root) {
@@ -254,9 +255,13 @@
             namespace.filesRenderTransfer(root);
             return;
         }
+        if (files.provider === "sharepoint") {
+            await startSharepointImport(root, files);
+            return;
+        }
         var target = namespace.filesDestinationTarget(root);
         var provider = files.provider;
-        var url = importUrl(provider);
+        var url = namespace.filesImportUrl(provider);
         var entries = capability.selection.entries;
         files.jobs = [];
         files.jobsStatus = "running";
@@ -270,9 +275,6 @@
 
         for (var index = 0; index < entries.length; index += 1) {
             var entry = entries[index];
-            var job = { name: entry.name, id: "", status: "running", done: 0, total: 1, failed: 0, message: "" };
-            files.jobs.push(job);
-            namespace.filesRenderJobs(root);
             var body = {
                 remote_id: entry.id,
                 destination_bucket: target.bucket,
@@ -281,6 +283,19 @@
             if (provider === "gdrive" && entry.googleNative && files.format) {
                 body.format = files.format;
             }
+            var job = {
+                name: entry.name,
+                id: "",
+                status: "running",
+                done: 0,
+                total: 1,
+                failed: 0,
+                message: "",
+                url: url,
+                retryRequest: body
+            };
+            files.jobs.push(job);
+            namespace.filesRenderJobs(root);
             try {
                 var payload = await namespace.filesFetch(url, { method: "POST", body: body });
                 job.id = namespace.text(payload.job_id, "");
@@ -315,6 +330,11 @@
         });
         if (!pending.length) {
             files.jobsStatus = "done";
+            if (files.jobs.some(function (job) {
+                return job.status === "completed" || job.status === "partial";
+            })) {
+                files.openDriveUrl = "/drive";
+            }
             namespace.filesRenderTransfer(root);
             namespace.filesAudit("import_done", {
                 jobs: files.jobs.length,
@@ -340,6 +360,10 @@
                 job.done = Number(payload.processed_items) || 0;
                 job.total = Number(payload.total_items) || 0;
                 job.failed = Number(payload.failed_items) || 0;
+                job.skipped = Number(payload.skipped_items) || 0;
+                if (Array.isArray(payload.report)) {
+                    job.report = payload.report;
+                }
                 if (payload.error && payload.error.code) {
                     job.message = namespace.filesErrorMessage({
                         code: payload.error.code,

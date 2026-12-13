@@ -6,6 +6,24 @@
 }
 .os-tray-group[hidden] { display: none !important; }
 .os-tray-btn { position: relative; }
+/* #3366 — keyboard focus and an open indicator share the assistant ring /
+   selected wash. The popover itself already uses identity surface tokens. */
+.os-tray-btn:focus-visible,
+.os-tray-popover-close:focus-visible,
+.os-tray-overflow-item:focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
+}
+.os-tray-btn[aria-expanded="true"] {
+  background: var(--id-selected-bg);
+  color: var(--id-selected-text);
+}
+.os-tray-popover-head strong {
+  font-family: var(--id-font-heading);
+  font-size: var(--id-text-sm);
+  font-weight: 600;
+  color: var(--id-ink);
+}
 .os-tray-dot {
   position: absolute;
   top: 2px;

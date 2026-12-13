@@ -50,6 +50,7 @@ async function pasteInto(folderPath) {
     if (clipboardFiles.length === 0) return;
     const operation = clipboardOperation;
     var processed = 0;
+    var failed = [];
     for (const sourcePath of clipboardFiles) {
         const fileName = sourcePath.split("/").pop();
         const destPath = folderPath + "/" + fileName;
@@ -67,11 +68,26 @@ async function pasteInto(folderPath) {
             });
             processed++;
         } catch (err) {
+            failed.push(sourcePath);
             console.error("Failed to " + operation + " " + sourcePath + ":", err);
         }
     }
-    if (operation === "cut") { clipboardFiles = []; clipboardOperation = null; }
-    showNotification((operation === "copy" ? "Copied" : "Moved") + " " + processed + " item(s) into " + folderPath, "success");
+    // A cut stays pending for the entries that failed so the user can retry.
+    if (operation === "cut") {
+        if (failed.length) {
+            clipboardFiles = failed.slice();
+            clipboardOperation = "cut";
+        } else {
+            clipboardFiles = [];
+            clipboardOperation = null;
+        }
+    }
+    var summary = (operation === "copy" ? "Copied" : "Moved") + " " + processed + " item(s) into " + folderPath;
+    if (failed.length) {
+        showNotification(summary + "; " + failed.length + " failed and kept for retry", "error");
+    } else {
+        showNotification(summary, "success");
+    }
     loadFiles(currentPath, currentBucket);
 }
 

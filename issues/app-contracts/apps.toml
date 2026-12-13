@@ -56,7 +56,7 @@ issue = 2119
 routes = ["/api/calendar", "/api/calendar/calendars", "/api/calendar/conflicts"]
 
 [app.campaigns]
-routes = ["/api/crm/campaigns", "/api/instagram/campaigns"]
+routes = ["/api/xrm/campaigns", "/api/instagram/campaigns"]
 
 [app.canvas]
 routes = ["/api/canvas", "/api/canvas/ai/design", "/api/canvas/collaborators"]
@@ -66,20 +66,6 @@ routes = ["/api/chat", "/api/chat/context", "/api/chat/attachments/preview"]
 
 [app.clock]
 routes = ["/api/timeclock/clock", "/api/timeclock/forms/clock-in", "/api/timeclock/forms/clock-out"]
-
-[app.clock-widget]
-no_api = true
-reason = "desktop widget that renders local time from the browser clock"
-issue = 2119
-
-[app.compliance]
-routes = ["/api/compliance", "/api/compliance/audit", "/api/compliance/checks"]
-
-[app.concierge]
-routes = ["/api/agent/plan"]
-
-[app.crm]
-routes = ["/api/crm", "/api/crm/accounts", "/api/crm/accounts/search"]
 
 [app.database]
 routes = ["/api/database", "/api/database/query", "/api/database/schema"]
@@ -127,7 +113,7 @@ routes = ["/api/kyc", "/api/kyc/certificates", "/api/kyc/signatures"]
 routes = ["/api/learn", "/api/learn/ai-assist", "/api/learn/badges"]
 
 [app.lists]
-routes = ["/api/crm/lists"]
+routes = ["/api/xrm/lists"]
 
 [app.mail]
 routes = ["/api/mail", "/api/mail/send"]
@@ -244,6 +230,9 @@ no_api = true
 reason = "countdown widget driven entirely by the browser event loop, no persistence"
 issue = 2119
 
+[app.vault]
+routes = ["/api/vault/health", "/api/vault/items"]
+
 [app.vibe]
 routes = ["/api/vibe", "/api/vibe/agents", "/api/vibe/browser-driver/runs"]
 
@@ -258,3 +247,6 @@ routes = ["/api/weather"]
 
 [app.workspace]
 routes = ["/api/ui/workspaces", "/api/ui/workspaces/cards", "/api/ui/workspaces/count"]
+
+[app.xrm]
+routes = ["/api/xrm/accounts", "/api/xrm/contacts", "/api/xrm/deals"]

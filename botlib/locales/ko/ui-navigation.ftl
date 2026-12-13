@@ -202,3 +202,7 @@ taskbar-battery-low-notify = 배터리 부족: {percent}%
 taskbar-battery-critical-notify = 배터리 매우 부족: {percent}%
 taskbar-power-ac-only = AC 전원
 taskbar-power-summary = 배터리 {percent}%
+
+# #3379 — taskbar close-all control
+taskbar-close-all = 모든 창 닫기
+taskbar-close-all-label = 모두 닫기

@@ -64,7 +64,11 @@ pub fn seed(conn: &mut diesel::PgConnection) -> Result<(), String> {
 
     Ok(())
 }
-pub(super) fn count(conn: &mut diesel::PgConnection, sql: &str, binds: &[&str]) -> Result<i64, String> {
+pub(super) fn count(
+    conn: &mut diesel::PgConnection,
+    sql: &str,
+    binds: &[&str],
+) -> Result<i64, String> {
     #[derive(diesel::QueryableByName)]
     struct C {
         #[diesel(sql_type = diesel::sql_types::BigInt)]

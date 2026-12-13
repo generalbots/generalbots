@@ -68,3 +68,6 @@ approvals-label-signed-hash = Signed hash
 approvals-label-records = Records entry
 approvals-label-step = Current step
 approvals-label-due = Due
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+approvals-status-denied = Not authorized: { $error }. The approval is still pending — nothing was changed.

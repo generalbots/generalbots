@@ -10,7 +10,9 @@
     max-width: 480px;
     max-height: 90vh;
     background: var(--id-surface-solid);
-    border-radius: var(--id-radius-control);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-panel);
+    box-shadow: var(--id-shadow-float);
     overflow: hidden;
     display: flex;
     flex-direction: column;
@@ -84,7 +86,7 @@
     padding: 10px 12px;
     border: 1px solid var(--border);
     border-radius: var(--id-radius-sm);
-    background: var(--id-paper);
+    background: var(--gb-field);
     color: var(--id-ink);
     font-size: var(--id-text-sm);
 }
@@ -100,7 +102,7 @@
     padding: 0 12px;
     border: 1px solid var(--border);
     border-radius: var(--id-radius-sm);
-    background: var(--id-paper);
+    background: var(--gb-field);
 }
 
 .input-with-icon svg {

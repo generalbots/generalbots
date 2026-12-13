@@ -403,3 +403,11 @@ sidebar-conv-status-match = {count} 个会话与您的搜索匹配
 sidebar-conv-loading = 正在加载会话…
 sidebar-conv-no-matches = 没有与“{query}”匹配的会话
 sidebar-conv-end = 会话列表结尾
+
+# #3422 — shared GBModal button labels
+modal-accept = OK
+modal-cancel = 取消
+
+# #3370/#3371 share notifications
+share-notify-failed = 共享已保存，但无法发送应用内通知。
+share-email-failed = 共享已保存，但无法发送电子邮件。

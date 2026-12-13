@@ -9,10 +9,11 @@
   // a reviewer can keep typing while the rest of the document arrives.
   function patchSegment(frame) {
     var segments = (A.state.draft && A.state.draft.segments) || [];
+    var dirty = (A.state.dirtySegments || {})[frame.id];
     var found = null;
     segments.forEach(function (segment) {
       if (segment.id !== frame.id) return;
-      segment.target = frame.target;
+      if (dirty === undefined) segment.target = frame.target;
       segment.status = frame.status;
       segment.glossary_hits = frame.glossary_hits || [];
       found = segment;
@@ -27,12 +28,51 @@
       return;
     }
     var box = row.querySelector(".gb-tr-seg-target");
-    if (box && frame.status !== "pending") box.value = frame.target;
+    if (box && frame.status !== "pending" && dirty === undefined && box !== document.activeElement) {
+      box.value = frame.target;
+    }
     var card = row.querySelector(".gb-tr-badge");
     if (card) card.textContent = A.statusLabel(frame.status, A.SEGMENT_STATUS);
     var terms = row.querySelector('[data-role="terms"]');
     if (terms) terms.textContent = (frame.glossary_hits || []).join(" · ");
   }
+
+  function restoreDirty() {
+    var draft = A.state.draft;
+    if (!draft) return;
+    var dirty = A.state.dirtySegments || {};
+    (draft.segments || []).forEach(function (segment) {
+      if (dirty[segment.id] !== undefined) segment.target = dirty[segment.id];
+    });
+    var host = document.getElementById("trSegments");
+    if (!host) return;
+    Object.keys(dirty).forEach(function (id) {
+      var row = host.querySelector('[data-segment-id="' + id + '"]');
+      var box = row ? row.querySelector(".gb-tr-seg-target") : null;
+      if (!box) return;
+      box.value = dirty[id];
+      box.dataset.dirty = "1";
+    });
+  }
+
+  function resetDirty(draftId) {
+    var state = A.state;
+    if (!state.dirtyDraftId) {
+      state.dirtyDraftId = draftId || null;
+      return;
+    }
+    if (String(state.dirtyDraftId) !== String(draftId)) {
+      state.dirtySegments = {};
+      state.dirtyDraftId = draftId || null;
+    }
+  }
+
+  function clearDirty(segmentId) {
+    if (!A.state.dirtySegments) return;
+    delete A.state.dirtySegments[segmentId];
+  }
+
+  A.dirty = { restore: restoreDirty, resetFor: resetDirty, clear: clearDirty };
 
   function readStream(response, id) {
     var reader = response.body.getReader();

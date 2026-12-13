@@ -7,6 +7,37 @@ function escapeHtml(str){ return kit.escapeHtml(str); }
 function showFeedback(msg,type){ return kit.showFeedback('biometry', msg, type); }
 function apiCall(url,options){ return kit.apiCall('biometry', url, options); }
 
+function tb(key,fallback){ return typeof window.gbT==='function' ? window.gbT(key,fallback) : fallback; }
+
+// #3363 — apiCall swallows failures and returns null; the loaders then left
+// the previous "Loading…" cell in place, which reads as an empty screen. Paint
+// an actionable error with a Retry control in the affected region instead.
+function serviceError(containerId, retry, colspan){
+    var el=document.getElementById(containerId);
+    if(!el)return;
+    var box=document.createElement(colspan ? 'tr' : 'div');
+    box.className='bio-empty';
+    box.setAttribute('role','status');
+    box.setAttribute('aria-live','polite');
+    var cell=box;
+    if(colspan){
+        cell=document.createElement('td');
+        cell.colSpan=colspan;
+        box.appendChild(cell);
+    }
+    var text=document.createElement('span');
+    text.textContent=tb('biometry-service-unavailable','Biometry service unavailable. Nothing was changed.');
+    var button=document.createElement('button');
+    button.type='button';
+    button.className='bio-btn bio-btn-primary';
+    button.textContent=tb('action-retry','Try again');
+    button.addEventListener('click',function(){ box.remove(); retry(); });
+    cell.appendChild(text);
+    cell.appendChild(button);
+    el.innerHTML='';
+    el.appendChild(box);
+}
+
 function switchTab(tab,btn){
     state.currentTab=tab;
     kit.switchTab(tab, btn, {
@@ -116,26 +147,31 @@ function renderLivenessSessions(){
 async function loadKyc(){
     var data=await apiCall('/api/biometry/kyc');
     if(data){state.kyc=Array.isArray(data)?data:[];updateStats();renderKyc()}
+    else serviceError('kyc-grid',loadKyc);
 }
 
 async function loadSignatures(){
     var data=await apiCall('/api/biometry/signatures');
     if(data){state.signatures=Array.isArray(data)?data:[];renderSignatures()}
+    else serviceError('bio-signatures-tbody',loadSignatures,5);
 }
 
 async function loadCertificates(){
     var data=await apiCall('/api/biometry/certificates');
     if(data){state.certificates=Array.isArray(data)?data:[];renderCertificates()}
+    else serviceError('bio-certificates-grid',loadCertificates);
 }
 
 async function loadAudit(){
     var data=await apiCall('/api/biometry/audit');
     if(data){state.audit=Array.isArray(data)?data:[];renderAudit()}
+    else serviceError('audit-tbody',loadAudit,6);
 }
 
 async function loadLivenessSessions(){
     var data=await apiCall('/api/biometry/liveness/sessions');
     if(data){state.livenessSessions=Array.isArray(data)?data:[];updateStats();renderLivenessSessions()}
+    else serviceError('liveness-sessions',loadLivenessSessions);
 }
 
 async function verifyUser(id){

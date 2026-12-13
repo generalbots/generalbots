@@ -5,3 +5,5 @@ notepad-new-name = ノート名:
 notepad-delete-confirm = このノートを削除しますか？
 notepad-placeholder = ローカル保存のシンプルなメモ…
 notepad-title = メモ帳
+notepad-retry = 再試行
+notepad-new = 新規

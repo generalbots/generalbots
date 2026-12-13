@@ -5,8 +5,7 @@ const API_BASE = '/api/tax';
 const state = {
   nfe: [],
   nfse: [],
-  cte: [],
-  sped: { contrib: null, fiscal: null }
+  cte: []
 };
 
 document.getElementById('currentDate').textContent = gbFormatDate(new Date(), { locale: 'pt-BR',
@@ -55,8 +54,18 @@ document.querySelectorAll('.modal-overlay').forEach(overlay => {
   });
 });
 
-function t(key, fallback) {
-  return window.gbT ? window.gbT(key, fallback) : fallback;
+function t(key, fallback, params) {
+  return window.gbT ? window.gbT(key, fallback, params) : fallback;
+}
+
+// The server exposes exactly one SPED route: `GET /api/tax/sped` lists the
+// recorded periods. There is no generation route and no file to download, so
+// both actions stay disabled instead of promising a save that cannot happen.
+var SPED_SUPPORT = { generate: false, download: false, listRoute: '/api/tax/sped' };
+
+function spedUnavailableReason() {
+  return t('tax-sped-readonly-reason',
+    'This server only lists SPED periods (GET /api/tax/sped); it has no route to generate or download the file.');
 }
 
 function showToast(message, type = 'success') {
@@ -228,23 +237,55 @@ async function loadAll() {
   updateStats();
 }
 
+function setSpedStatus(node, text, state) {
+  if (!node) return;
+  node.textContent = text;
+  node.dataset.gbSpedState = state;
+}
+
+function spedNoPeriods() {
+  return t('tax-sped-no-periods',
+    'No SPED period recorded — this server cannot generate the file.');
+}
+
+function spedRequestError(status) {
+  if (status === 401 || status === 403) {
+    return t('tax-sped-auth-error',
+      'SPED records unavailable: sign in with permission to read tax data (HTTP {status}).',
+      { status: String(status) });
+  }
+  return t('tax-sped-endpoint-error',
+    'SPED records unavailable: the server has no working SPED list route (HTTP {status}).',
+    { status: String(status) });
+}
+
 async function loadSpedStatus() {
+  const contribStatus = document.getElementById('spedContribStatus');
+  const fiscalStatus = document.getElementById('spedFiscalStatus');
+  setSpedStatus(contribStatus, spedUnavailableReason(), 'readonly');
+  setSpedStatus(fiscalStatus, spedUnavailableReason(), 'readonly');
   try {
     const resp = await fetch(`${API_BASE}/sped`);
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    if (!resp.ok) throw Object.assign(new Error(`HTTP ${resp.status}`), { status: resp.status });
     const data = await resp.json();
-    if (data.contribuicoes) {
-      state.sped.contrib = data.contribuicoes;
-      document.getElementById('spedContribStatus').textContent = data.contribuicoes.status || 'Gerado';
-      document.getElementById('btnDownloadSpedContrib').disabled = false;
-    }
-    if (data.fiscal) {
-      state.sped.fiscal = data.fiscal;
-      document.getElementById('spedFiscalStatus').textContent = data.fiscal.status || 'Gerado';
-      document.getElementById('btnDownloadSpedFiscal').disabled = false;
-    }
+    const rows = Array.isArray(data) ? data : [];
+    const latest = (kind) => rows.find((row) => row && row.kind === kind);
+    const describe = (kind) => {
+      const row = latest(kind);
+      if (!row) return spedNoPeriods();
+      const status = row.status || t('tax-sped-status-unknown', 'Unknown status');
+      return t('tax-sped-last-period',
+        'Last period {period}: {status} — generation not supported.',
+        { period: row.period || '-', status: status });
+    };
+    setSpedStatus(contribStatus, describe('contribuicoes'), rows.length ? 'listed' : 'empty');
+    setSpedStatus(fiscalStatus, describe('fiscal'), rows.length ? 'listed' : 'empty');
   } catch (err) {
-    console.error('Erro ao carregar SPED:', err);
+    const status = err && err.status ? err.status : 0;
+    console.error('Failed to load SPED:', err);
+    const message = status ? spedRequestError(status) : spedUnavailableReason();
+    setSpedStatus(contribStatus, message, 'error');
+    setSpedStatus(fiscalStatus, message, 'error');
   }
 }
 
@@ -333,34 +374,6 @@ async function postCte() {
   }
 }
 
-async function gerarSped(tipo) {
-  try {
-    const resp = await fetch(`${API_BASE}/sped/${tipo}`, { method: 'POST' });
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    var spedName = tipo === 'contribuicoes' ? t('tax-sped-contributions', 'Contributions') : t('tax-sped-fiscal', 'Fiscal');
-    showToast(t('tax-sped-generated', 'SPED {name} generated successfully').replace('{name}', spedName));
-    loadSpedStatus();
-  } catch (err) {
-    showToast(t('tax-error-generate-sped', 'Error generating SPED') + ': ' + err.message, 'error');
-  }
-}
-
-async function downloadSped(tipo) {
-  try {
-    const resp = await fetch(`${API_BASE}/sped/${tipo}/download`);
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    const blob = await resp.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `sped_${tipo}.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
-  } catch (err) {
-    showToast(t('tax-error-download-sped', 'Error downloading SPED') + ': ' + err.message, 'error');
-  }
-}
-
 document.getElementById('btnEmitirNfe').addEventListener('click', () => {
   document.getElementById('nfeModal').classList.add('active');
 });
@@ -389,13 +402,17 @@ document.getElementById('btnAddProduto').addEventListener('click', () => {
   container.appendChild(row);
 });
 
-document.getElementById('btnGerarSpedContrib').addEventListener('click', () => gerarSped('contribuicoes'));
-document.getElementById('btnGerarSpedFiscal').addEventListener('click', () => gerarSped('fiscal'));
-document.getElementById('btnDownloadSpedContrib').addEventListener('click', () => downloadSped('contribuicoes'));
-document.getElementById('btnDownloadSpedFiscal').addEventListener('click', () => downloadSped('fiscal'));
-
 loadAll();
 loadSpedStatus();
+
+window.GBTax = {
+  spedSupport: SPED_SUPPORT,
+  spedUnavailableReason: spedUnavailableReason,
+  formatSpedLabel: function (row) {
+    if (!row) return spedNoPeriods();
+    return (row.period || '-') + ': ' + (row.status || 'unknown');
+  }
+};
 
 const deepTab = tabFromDeepLink();
 if (deepTab) activateTab(deepTab);

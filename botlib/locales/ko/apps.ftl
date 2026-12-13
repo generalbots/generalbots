@@ -1541,3 +1541,32 @@ ann-via = via {channels}
 ann-waiting-events = Waiting for events…
 ann-weekly-summary = Weekly on {days} {time}
 ann-yearly-summary = Yearly on {month} {day} {time}
+ann-chat-jobs-load-failed = 대화 작업을 불러오지 못했습니다.
+memory-load-more = 더 불러오기
+canvas-share-manual = 이 링크를 복사하여 공유하세요
+pos-tax = 세금
+pos-tax-with-rate = 세금 ({rate}%)
+timeclock-employee-choose = 직원을 선택하세요…
+timeclock-employees-failed = 직원을 불러오지 못했습니다. 직원 ID를 입력하세요.
+timeclock-request-failed = 요청을 보내지 못했습니다: {error}
+
+# #3362 — audit fixes
+plan-status-sync-failed = 동기화 실패 — 이 기기에만 저장됨
+o365-connect = 연결
+o365-disconnect = 연결 해제
+pos-tax-rate = 세율 (%)
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+biometry-service-unavailable = 생체 인증 서비스를 사용할 수 없습니다. 아무것도 변경되지 않았습니다.
+brazil-title = 브라질 세무 준수
+brazil-tabs-aria = 브라질 세무 섹션
+brazil-tab-overview = 개요
+brazil-tab-history = 기록
+brazil-tab-settings = 설정
+brazil-validators-title = 빠른 검증
+brazil-validator-kind = 유형
+brazil-validator-value = 값
+brazil-validator-nfe-key = NFe 키
+brazil-service-unavailable = 세무 서비스가 응답하지 않았습니다. 아무것도 제출되지 않았습니다.
+canvas-boot-error = 캔버스를 시작할 수 없습니다.
+canvas-retry = 다시 시도

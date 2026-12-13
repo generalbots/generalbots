@@ -4,7 +4,7 @@
 .modal-header h3 {
     font-size: var(--id-text-lg);
     font-weight: 600;
-    color: var(--text, var(--id-surface-solid));
+    color: var(--id-ink);
     margin: 0;
 }
 
@@ -25,7 +25,7 @@
 }
 
 .btn-close:hover {
-    color: var(--text, var(--id-surface-solid));
+    color: var(--id-ink);
 }
 
 .modal-body {
@@ -61,7 +61,7 @@
     background: var(--surface-hover, var(--id-fill));
     border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
-    color: var(--text, var(--id-surface-solid));
+    color: var(--id-ink);
     font-family: inherit;
     font-size: var(--id-text-sm);
     transition: all 0.2s ease;
@@ -72,7 +72,7 @@
 .form-group input:focus {
     outline: none;
     border-color: var(--id-accent);
-    box-shadow: 0 0 0 3px var(--primary-light, rgba(197, 248, 42, 0.15));
+    box-shadow: var(--id-focus);
 }
 
 .form-row {
@@ -85,7 +85,7 @@
 .decision-question h4 {
     font-size: var(--id-text-md);
     font-weight: 600;
-    color: var(--text, var(--id-surface-solid));
+    color: var(--id-ink);
     margin: 0 0 8px 0;
 }
 
@@ -119,7 +119,7 @@
 
 .decision-option:has(input:checked) {
     border-color: var(--id-accent);
-    background: var(--primary-light, rgba(197, 248, 42, 0.15));
+    background: var(--id-accent-soft);
 }
 
 .decision-option input[type="radio"] {
@@ -137,7 +137,7 @@
     display: block;
     font-size: var(--id-text-sm);
     font-weight: 500;
-    color: var(--text, var(--id-surface-solid));
+    color: var(--id-ink);
     margin-bottom: 4px;
 }
 
@@ -160,10 +160,10 @@
 
 .toast {
     padding: 12px 20px;
-    background: var(--surface, var(--id-ink));
+    background: var(--id-surface-solid);
     border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
-    color: var(--text, var(--id-surface-solid));
+    color: var(--id-ink);
     font-size: var(--id-text-sm);
     box-shadow: var(--id-shadow-float);
     animation: slideIn 0.3s ease;
@@ -195,7 +195,7 @@
 }
 
 .tasks-app ::-webkit-scrollbar-track {
-    background: var(--surface, var(--id-ink));
+    background: var(--id-paper);
 }
 
 .tasks-app ::-webkit-scrollbar-thumb {

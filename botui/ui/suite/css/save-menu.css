@@ -1,37 +1,53 @@
 /* #2047 — save-target menu (General Bots Drive + connected external drives).
  * Rendered by botui/ui/suite/js/external-save.js next to the control that was
- * clicked; themed with the inherited surface tokens so it follows the app. */
+ * clicked. The menu is appended to <body>, so it carries its own type and
+ * surface tokens instead of inheriting the shell's legacy font; visually it
+ * matches the assistant Drive context menu and the shared dropdown primitive. */
 
 .gb-save-menu {
   min-width: 220px;
   max-width: 280px;
-  padding: 4px;
-  border: 1px solid var(--gb-border, color-mix(in srgb, var(--id-line) 14%, transparent));
-  border-radius: 8px;
-  background: var(--gb-surface, var(--surface));
-  color: var(--gb-text, inherit);
-  box-shadow: 0 8px 24px color-mix(in srgb, var(--id-overlay) 18%, transparent);
+  padding: var(--id-space-1);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface-solid);
+  color: var(--id-text);
+  font-family: var(--id-font-sans);
+  font-size: var(--id-text-sm);
+  box-shadow: var(--id-shadow-float);
 }
 
 .gb-save-menu-item {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--id-space-2);
   width: 100%;
-  padding: 8px 10px;
+  padding: var(--id-space-2) var(--id-space-3);
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   background: none;
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition: background var(--id-dur-fast) var(--id-ease),
+              color var(--id-dur-fast) var(--id-ease);
 }
 
 .gb-save-menu-item:hover,
 .gb-save-menu-item:focus-visible {
-  background: var(--gb-hover, color-mix(in srgb, var(--id-paper) 7%, transparent));
+  background: var(--id-fill);
+  color: var(--id-ink);
+}
+
+.gb-save-menu-item:focus-visible {
   outline: none;
+  box-shadow: var(--id-focus);
+}
+
+.gb-save-menu-item:disabled {
+  opacity: .4;
+  cursor: not-allowed;
 }
 
 .gb-save-menu-item svg {
@@ -42,4 +58,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gb-save-menu-item {
+    transition: none;
+  }
 }

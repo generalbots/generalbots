@@ -78,13 +78,14 @@ pub fn ui_automation_instructions(client_caps: Option<&serde_json::Value>) -> St
         if config.is_app_hidden(id) {
             return false;
         }
-        if config.is_app_enabled(id) {
-            return true;
-        }
+        use crate::apps::registry::LauncherVisibility;
         match crate::apps::registry::launcher_visibility_of(id) {
-            Some(crate::apps::registry::LauncherVisibility::Always) => true,
-            Some(crate::apps::registry::LauncherVisibility::Preview) => preview_on,
-            None => preview_on && config.is_app_preview(id),
+            // A general automation prompt has neither a parent context nor
+            // proof of administrator access. Do not advertise these targets.
+            Some(LauncherVisibility::Internal | LauncherVisibility::Admin) => false,
+            Some(LauncherVisibility::Always) => true,
+            Some(LauncherVisibility::Preview) => config.is_app_enabled(id) || preview_on,
+            None => config.is_app_enabled(id) || (preview_on && config.is_app_preview(id)),
         }
     };
     let (apps, deep_links, seq_hints) = catalog_lines(available);

@@ -70,3 +70,6 @@ docs-qp-new-content = Neuer Inhalt
 docs-qp-propagate-ask = Dieser verknüpfte Baustein wird {$n}-mal verwendet. Aktualisierung übernehmen?
 docs-dialog-ok = OK
 docs-dialog-cancel = Abbrechen
+
+# #3422 — shared GBModal prompt for inserting a link
+docs-link-url-prompt = Linkadresse (URL):

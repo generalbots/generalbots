@@ -348,6 +348,7 @@ window.GBAssistantLocales["ru"] = {
     "drive.copy-link": "Копировать ссылку",
     "attach.pdf-no-preview": "Предпросмотр PDF в этом браузере недоступен.",
     "assistant.reconnecting": "Переподключение…",
+    "assistant.auth-retry": "Переподключение к рабочему пространству. Повтор автоматически — проверьте соединение.",
     "assistant.reconnected": "Соединение восстановлено",
     "settings-text-small": "Мелкий",
     "settings-text-default": "Обычный",

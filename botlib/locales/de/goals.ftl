@@ -299,3 +299,6 @@ goals-business-plan-load-failed = Could not load the business plan.
 goals-business-plan-title-required = A title is required.
 goals-business-plan-saved = Business plan saved.
 goals-business-plan-save-failed = Could not save the business plan.
+
+# #3362 — audit fixes
+goals-stats-error = Die Zielkennzahlen konnten nicht geladen werden.

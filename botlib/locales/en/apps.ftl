@@ -1541,3 +1541,32 @@ ann-via = via {channels}
 ann-waiting-events = Waiting for events…
 ann-weekly-summary = Weekly on {days} {time}
 ann-yearly-summary = Yearly on {month} {day} {time}
+ann-chat-jobs-load-failed = Failed to load conversation jobs.
+memory-load-more = Load more
+canvas-share-manual = Copy this link to share it
+pos-tax = Tax
+pos-tax-with-rate = Tax ({rate}%)
+timeclock-employee-choose = Choose an employee…
+timeclock-employees-failed = Could not load employees. Enter an employee id instead.
+timeclock-request-failed = Could not send the request: {error}
+
+# #3362 — audit fixes
+plan-status-sync-failed = Sync failed — kept on this device only
+o365-connect = Connect
+o365-disconnect = Disconnect
+pos-tax-rate = Tax rate (%)
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+biometry-service-unavailable = Biometry service unavailable. Nothing was changed.
+brazil-title = Brazilian tax compliance
+brazil-tabs-aria = Brazil tax sections
+brazil-tab-overview = Overview
+brazil-tab-history = History
+brazil-tab-settings = Settings
+brazil-validators-title = Quick validator
+brazil-validator-kind = Type
+brazil-validator-value = Value
+brazil-validator-nfe-key = NFe key
+brazil-service-unavailable = The tax service did not answer. Nothing was submitted.
+canvas-boot-error = Canvas could not start.
+canvas-retry = Retry

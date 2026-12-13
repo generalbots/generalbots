@@ -295,3 +295,9 @@ assistant-drive-folders = Cartelle
 assistant-engine = Motore
 assistant-enter-sends = Invio invia · Shift+Enter va a capo
 assistant-use-drive-file = Usa un file di Drive
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+assistant-auth-retry = Riconnessione al tuo spazio di lavoro. Nuovo tentativo automatico — controlla la connessione.
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+assistant-title = Assistente

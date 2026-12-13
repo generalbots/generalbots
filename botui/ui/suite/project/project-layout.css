@@ -6,9 +6,9 @@
 }
 
 .zoom-btn.active {
-    background: var(--accent-color);
-    color: var(--id-accent-text);
-    border-color: var(--accent-color);
+    background: var(--id-selected-bg);
+    color: var(--id-selected-text);
+    border-color: var(--id-selected-line);
 }
 
 .gantt-filters {
@@ -20,7 +20,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.375rem;
-    font-size: 0.8125rem;
+    font-size: var(--id-text-sm);
     color: var(--text-secondary);
     cursor: pointer;
 }
@@ -70,7 +70,7 @@
     height: 36px;
     box-sizing: border-box;
     border-bottom: 1px solid var(--border-light);
-    font-size: 0.8125rem;
+    font-size: var(--id-text-sm);
     cursor: pointer;
     transition: background 0.12s;
 }
@@ -144,8 +144,8 @@
     height: 22px;
     border-radius: var(--id-radius-sm);
     background: var(--accent-color);
-    color: var(--id-accent-text);
-    font-size: 0.75rem;
+    color: var(--id-on-accent);
+    font-size: var(--id-text-xs);
     font-weight: 500;
     white-space: nowrap;
     overflow: hidden;
@@ -162,7 +162,7 @@
 
 .gantt-bar.summary {
     background: var(--warning-color);
-    color: var(--id-accent-text);
+    color: var(--id-on-accent);
 }
 
 .gantt-bar-fill {

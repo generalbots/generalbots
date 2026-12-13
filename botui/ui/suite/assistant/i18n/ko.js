@@ -267,6 +267,7 @@ window.GBAssistantLocales["ko"] = {
     "drive.copy-failed": "링크를 클립보드에 복사하지 못했습니다.",
     "attach.pdf-no-preview": "이 브라우저에서는 PDF 미리 보기를 사용할 수 없습니다.",
     "assistant.reconnecting": "다시 연결 중…",
+    "assistant.auth-retry": "워크스페이스에 다시 연결하는 중입니다. 자동으로 재시도합니다. 연결을 확인하세요.",
     "assistant.reconnected": "연결이 복구되었습니다",
     "shortcut.new-chat": "New chat",
     "shortcut.search": "Search",

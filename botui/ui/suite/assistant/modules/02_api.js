@@ -266,6 +266,7 @@
             reconnectBannerEl.id = "gbReconnectBanner";
             reconnectBannerEl.className = "gb-reconnect-banner";
             reconnectBannerEl.setAttribute("role", "status");
+            reconnectBannerEl.setAttribute("aria-live", "polite");
             reconnectBannerEl.innerHTML =
                 '<span class="gb-reconnect-pulse" aria-hidden="true"></span>' +
                 '<span>' + A.escapeHtml(A.t("assistant.reconnecting", "Reconectando…")) + '</span>';
@@ -278,6 +279,10 @@
             reconnectBannerEl = null;
         }
     }
+    // #3363 — the boot path reuses the same visible recovery banner when the
+    // identity probe fails, so a silent retry loop is never mistaken for a
+    // ready workspace.
+    A.showReconnectBanner = showReconnectBanner;
 
 
     function adoptSession(id) {

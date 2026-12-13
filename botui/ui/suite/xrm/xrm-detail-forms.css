@@ -49,6 +49,24 @@
     }
 }
 
+/* #3357 — 360–390px: record details and quick-create drawers take the
+   viewport, and the close control keeps a 44px touch target. */
+@media (max-width: 480px) {
+    .xrm-detail-panel {
+        width: 100%;
+        right: -100%;
+        padding: 16px;
+    }
+    .detail-close,
+    .record-detail-close,
+    .xrm-detail-panel .icon-btn {
+        min-width: 44px;
+        min-height: 44px;
+    }
+    .xrm-form-actions { position: sticky; bottom: 0; background: var(--id-surface-solid); padding-top: 8px; }
+    .xrm-form-actions .xrm-form-btn { min-height: 44px; flex: 1 1 auto; }
+}
+
 /* Detail Panel */
 .xrm-detail-panel {
     position: fixed;

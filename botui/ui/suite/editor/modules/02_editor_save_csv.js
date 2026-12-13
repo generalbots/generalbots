@@ -65,6 +65,15 @@
             else window.location.href = '/suite/drive/drive.html';
         }
 
+        function utf8Base64(value) {
+            var bytes = new TextEncoder().encode(String(value == null ? "" : value));
+            var binary = "";
+            for (var i = 0; i < bytes.length; i += 0x8000) {
+                binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+            }
+            return btoa(binary);
+        }
+
         function saveEditorFile(el) {
             var root = gbEditorResolveRoot(el);
             var ctx = gbEditorFileCtx(root);
@@ -104,7 +113,7 @@
                 body: JSON.stringify({
                     bucket: bucket,
                     path: relativePath,
-                    content: btoa(content),
+                    content: utf8Base64(content),
                     scope: scope
                 })
             }).then(function(r) {

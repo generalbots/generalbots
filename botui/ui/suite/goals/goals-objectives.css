@@ -39,20 +39,20 @@
 }
 
 .objective-title {
-    font-size: 1rem;
+    font-size: var(--id-text-base);
     font-weight: 600;
     margin: 0 0 0.25rem 0;
 }
 
 .objective-owner {
-    font-size: 0.875rem;
+    font-size: var(--id-text-sm);
     color: var(--text-muted);
 }
 
 .objective-status {
     padding: 0.25rem 0.5rem;
     border-radius: var(--id-radius-sm);
-    font-size: 0.75rem;
+    font-size: var(--id-text-xs);
     font-weight: 500;
 }
 
@@ -80,7 +80,7 @@
     display: flex;
     justify-content: space-between;
     margin-bottom: 0.5rem;
-    font-size: 0.875rem;
+    font-size: var(--id-text-sm);
 }
 
 .progress-bar-container {
@@ -115,14 +115,14 @@
 
 .kr-progress {
     width: 40px;
-    font-size: 0.875rem;
+    font-size: var(--id-text-sm);
     font-weight: 600;
     color: var(--accent-color);
 }
 
 .kr-title {
     flex: 1;
-    font-size: 0.875rem;
+    font-size: var(--id-text-sm);
 }
 
 .kr-check-in {
@@ -131,7 +131,7 @@
     border-radius: var(--id-radius-sm);
     background: transparent;
     color: var(--text-secondary);
-    font-size: 0.75rem;
+    font-size: var(--id-text-xs);
     cursor: pointer;
 }
 
@@ -154,14 +154,14 @@
     padding: 0.75rem 1rem;
     background: var(--bg-primary);
     border-bottom: 1px solid var(--border-color);
-    font-size: 0.75rem;
+    font-size: var(--id-text-xs);
     font-weight: 600;
     color: var(--text-muted);
     text-transform: uppercase;
 }
 
 .table-body {
-    font-size: 0.875rem;
+    font-size: var(--id-text-sm);
 }
 
 /* Details Panel */
@@ -186,7 +186,7 @@
     border: none;
     background: transparent;
     cursor: pointer;
-    font-size: 1.25rem;
+    font-size: var(--id-text-xl);
 }
 
 .panel-content {
@@ -215,7 +215,7 @@
 }
 
 .empty-state-icon {
-    font-size: 4rem;
+    font-size: var(--id-text-5xl);
     margin-bottom: 1rem;
 }
 

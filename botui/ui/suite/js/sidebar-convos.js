@@ -74,9 +74,9 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
     return host.item(session);
   }
 
-  mod.deleteConversation = function (sessionId, item) {
+  mod.deleteConversation = async function (sessionId, item) {
     if (!sessionId) return;
-    if (!(window.GBModal||{confirm:confirm}).confirm("Delete this conversation and its workspace files?")) {
+    if (!await (window.GBModal||{confirm:confirm}).confirm("Delete this conversation and its workspace files?")) {
       return;
     }
     fetch("/api/chat/history/sessions/" + encodeURIComponent(sessionId), {
@@ -97,10 +97,10 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
       });
   };
 
-  mod.renameConversation = function (sessionId, item) {
+  mod.renameConversation = async function (sessionId, item) {
     if (!sessionId) return;
     var nameEl = item && item.querySelector(".chat-sidebar-conv-name");
-    var next = (window.GBModal||{prompt:prompt}).prompt("Rename conversation:",
+    var next = await (window.GBModal||{prompt:prompt}).prompt("Rename conversation:",
       nameEl ? nameEl.textContent || "" : "");
     if (next === null) return;
     next = String(next).trim();

@@ -391,8 +391,8 @@
             });
     };
 
-    window.deleteRecording = function (recordingId) {
-        if (!(window.GBModal || { confirm: confirm }).confirm(t("meet-recording-delete-confirm", "Delete this recording?"))) return;
+    window.deleteRecording = async function (recordingId) {
+        if (!await (window.GBModal || { confirm: confirm }).confirm(t("meet-recording-delete-confirm", "Delete this recording?"))) return;
         apiFetch(roomPath("/recordings/" + encodeURIComponent(recordingId)), { method: "DELETE" })
             .then(function () {
                 announce(t("meet-recording-deleted", "Recording deleted"));

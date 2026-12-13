@@ -181,6 +181,9 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         // app registers/unregisters the browser PushSubscription.
         RoutePermission::new("/api/notifications/push/**", "POST", ""),
         RoutePermission::new("/api/notifications/**", "GET", ""),
+        // #3370 — the in-app feed's read acknowledgement. Without this rule
+        // default-deny would reject the mark-as-read call before the handler.
+        RoutePermission::new("/api/notifications/read", "POST", ""),
 
         // Calendar
         RoutePermission::new("/api/calendar/**", "GET", ""),

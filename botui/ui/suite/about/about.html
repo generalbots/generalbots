@@ -12,8 +12,11 @@
         <p class="tagline" data-i18n="about-tagline">AI OS</p>
         <div class="version-badge">
             <span class="version-label" data-i18n="about-version">Version</span>
-            <!-- #2103 — filled from /api/product; never a literal version. -->
-            <span id="about-version" class="version-number" data-i18n="label-unknown">Unknown</span>
+            <!-- #2103/#3363 — filled from /api/product, the packager meta tag
+                 or the desktop app version; never a literal version. The
+                 placeholder announces the fetch instead of asserting
+                 "Unknown". -->
+            <span id="about-version" class="version-number" role="status" aria-live="polite" aria-atomic="true">—</span>
         </div>
         <p class="tagline" id="about-build" hidden></p>
     </header>

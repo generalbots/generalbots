@@ -407,3 +407,46 @@ people-no-directory = No directory entries
 people-loading-directory = Loading directory…
 people-chat = Chat
 people-chat-draft-prefix = About {name}:
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+people-email-action = Email
+people-edit-contact = Edit Contact
+people-chat-entity-missing = This contact is no longer in the directory. Refresh and try again.
+people-chat-signin = Sign in to start a Chat draft for this contact.
+people-save-failed = Could not save this contact: { $reason }
+people-delete-confirm = Delete this contact?
+people-delete-failed = Could not delete this contact: { $reason }
+people-import-review-title = Imports to review
+people-import-review-desc = These rows have no email or phone, so they cannot be matched or de-duplicated. Add them manually.
+people-import-review-row = Line { $line }: { $values }
+people-import-review-dismiss = Dismiss
+people-import-summary = Imported { $imported }, skipped { $duplicates } duplicates, { $review } need review.
+people-import-review-error = Could not be saved ({ $reason })
+
+# #3388 — People drill-down, de-duplication and HR handoff
+people-open-profile = Open profile
+people-back = Back
+people-detail-aria = Contact details
+people-refer-hr = Refer to HR
+people-refer-title = Refer to HR
+people-refer-vacancy = Vacancy
+people-refer-note = Reason for referral
+people-refer-submit = Send referral
+people-refer-loading = Loading vacancies…
+people-refer-success = Referral recorded for { $vacancy }.
+people-refer-failed = Could not record the referral ({ $reason }).
+people-refer-restricted = HR access is required to refer a candidate.
+people-refer-no-vacancy = Open a vacancy before referring a candidate.
+people-refer-note-required = Add a reason for this referral.
+people-referred-badge = Referred to HR
+people-duplicate-badge = Possible duplicate
+people-duplicate-of = Possible duplicate of { $names }
+people-merge-duplicate = Merge duplicate
+people-merge-confirm = Merge { $name } into { $keep }? The duplicate record will be deleted.
+people-merge-done = Duplicate merged.
+people-merge-failed = Could not merge the duplicate ({ $reason }).
+people-saved = Contact saved.
+people-created = Contact added.
+people-deleted = Contact deleted.
+people-activity = Activity
+people-email-disabled = E-mail actions are disabled

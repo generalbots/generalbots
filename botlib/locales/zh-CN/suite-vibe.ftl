@@ -138,3 +138,7 @@ vibe-run-telemetry = 运行遥测
 # -----------------------------------------------------------------------------
 vibe-db-env-production = 生产
 vibe-db-env-dev = 开发（_dev 副本）
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+vibe-mobile-actions = 项目操作
+vibe-mobile-tools-loading = 正在等待工具栏…

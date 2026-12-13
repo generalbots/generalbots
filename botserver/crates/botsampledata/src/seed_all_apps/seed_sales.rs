@@ -11,7 +11,11 @@ pub(super) fn seed_sales(conn: &mut diesel::PgConnection, _s: &Scopes) -> Result
         ("Gamma renewal", 8000.0, "closed_won", 1.0),
     ];
     for (title, value, stage, prob) in deals {
-        let n = count(conn, "SELECT count(*) AS n FROM sales_deals WHERE title = $1", &[title])?;
+        let n = count(
+            conn,
+            "SELECT count(*) AS n FROM sales_deals WHERE title = $1",
+            &[title],
+        )?;
         if n == 0 {
             sql_query(
                 "INSERT INTO sales_deals (id, title, value, stage, status, probability, created_at)
@@ -33,7 +37,11 @@ pub(super) fn seed_hr(conn: &mut diesel::PgConnection, _s: &Scopes) -> Result<()
         log::info!("botsampledata: hr_employees table not yet created; skipping hr seed");
         return Ok(());
     }
-    let n = count(conn, "SELECT count(*) AS n FROM hr_employees WHERE email = 'joana.hr@example.com'", &[])?;
+    let n = count(
+        conn,
+        "SELECT count(*) AS n FROM hr_employees WHERE email = 'joana.hr@example.com'",
+        &[],
+    )?;
     if n == 0 {
         sql_query(
             "INSERT INTO hr_employees (id, name, email, department, role, status, hired_at)
@@ -44,7 +52,11 @@ pub(super) fn seed_hr(conn: &mut diesel::PgConnection, _s: &Scopes) -> Result<()
         .map_err(|e| e.to_string())?;
     }
     if table_exists(conn, "hr_recruitment") {
-        let n2 = count(conn, "SELECT count(*) AS n FROM hr_recruitment WHERE position = 'Backend Engineer'", &[])?;
+        let n2 = count(
+            conn,
+            "SELECT count(*) AS n FROM hr_recruitment WHERE position = 'Backend Engineer'",
+            &[],
+        )?;
         if n2 == 0 {
             sql_query(
                 "INSERT INTO hr_recruitment (id, position, department, status, candidates, opened_at)
@@ -56,7 +68,11 @@ pub(super) fn seed_hr(conn: &mut diesel::PgConnection, _s: &Scopes) -> Result<()
         }
     }
     if table_exists(conn, "hr_review_cycles") {
-        let nc = count(conn, "SELECT count(*) AS n FROM hr_review_cycles WHERE name = 'H1 Performance Review'", &[])?;
+        let nc = count(
+            conn,
+            "SELECT count(*) AS n FROM hr_review_cycles WHERE name = 'H1 Performance Review'",
+            &[],
+        )?;
         if nc == 0 {
             sql_query(
                 "INSERT INTO hr_review_cycles (id, name, start_date, end_date, status, completed, total)
@@ -70,9 +86,16 @@ pub(super) fn seed_hr(conn: &mut diesel::PgConnection, _s: &Scopes) -> Result<()
         }
     }
     if table_exists(conn, "hr_goals") {
-        let ng = count(conn, "SELECT count(*) AS n FROM hr_goals WHERE title = 'Ship onboarding revamp'", &[])?;
+        let ng = count(
+            conn,
+            "SELECT count(*) AS n FROM hr_goals WHERE title = 'Ship onboarding revamp'",
+            &[],
+        )?;
         if ng == 0 {
-            let emp_id = first_uuid(conn, "SELECT id FROM hr_employees WHERE email = 'joana.hr@example.com' LIMIT 1")?;
+            let emp_id = first_uuid(
+                conn,
+                "SELECT id FROM hr_employees WHERE email = 'joana.hr@example.com' LIMIT 1",
+            )?;
             let goal1 = Uuid::new_v4();
             let goal2 = Uuid::new_v4();
             sql_query(
@@ -91,7 +114,11 @@ pub(super) fn seed_hr(conn: &mut diesel::PgConnection, _s: &Scopes) -> Result<()
 }
 pub(super) fn seed_tax(conn: &mut diesel::PgConnection, _s: &Scopes) -> Result<(), String> {
     if table_exists(conn, "brazil_nfe") {
-        let n = count(conn, "SELECT count(*) AS n FROM brazil_nfe WHERE number = 'NFe-2026-0001'", &[])?;
+        let n = count(
+            conn,
+            "SELECT count(*) AS n FROM brazil_nfe WHERE number = 'NFe-2026-0001'",
+            &[],
+        )?;
         if n == 0 {
             sql_query(
                 "INSERT INTO brazil_nfe (id, number, series, emitter_cnpj, recipient_cnpj, total, status, created_at)
@@ -103,7 +130,11 @@ pub(super) fn seed_tax(conn: &mut diesel::PgConnection, _s: &Scopes) -> Result<(
         }
     }
     if table_exists(conn, "brazil_nfse") {
-        let n2 = count(conn, "SELECT count(*) AS n FROM brazil_nfse WHERE number = 'NFS-e-2026-001'", &[])?;
+        let n2 = count(
+            conn,
+            "SELECT count(*) AS n FROM brazil_nfse WHERE number = 'NFS-e-2026-001'",
+            &[],
+        )?;
         if n2 == 0 {
             sql_query(
                 "INSERT INTO brazil_nfse (id, number, service_code, provider_cnpj, total, status, created_at)
@@ -119,7 +150,11 @@ pub(super) fn seed_tax(conn: &mut diesel::PgConnection, _s: &Scopes) -> Result<(
 pub(super) fn seed_kyc(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<(), String> {
     // identity_kyc_workflows has a NOT NULL profile_id FK -> identity_profiles.
     let mut profile_id = Uuid::new_v4();
-    let profile_n = count(conn, "SELECT count(*) AS n FROM identity_profiles WHERE legal_name = 'Carlos Demo'", &[])?;
+    let profile_n = count(
+        conn,
+        "SELECT count(*) AS n FROM identity_profiles WHERE legal_name = 'Carlos Demo'",
+        &[],
+    )?;
     if profile_n == 0 {
         sql_query(
             "INSERT INTO identity_profiles (id, bot_id, person_id, branch_id, legal_name, tax_id, kyc_status, created_at, updated_at)
@@ -138,11 +173,10 @@ pub(super) fn seed_kyc(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<()
             #[diesel(sql_type = diesel::sql_types::Uuid)]
             id: Uuid,
         }
-        let existing: Option<P> = sql_query(
-            "SELECT id FROM identity_profiles WHERE legal_name = 'Carlos Demo' LIMIT 1",
-        )
-        .get_result(conn)
-        .ok();
+        let existing: Option<P> =
+            sql_query("SELECT id FROM identity_profiles WHERE legal_name = 'Carlos Demo' LIMIT 1")
+                .get_result(conn)
+                .ok();
         if let Some(p) = existing {
             profile_id = p.id;
         }
@@ -168,7 +202,11 @@ pub(super) fn seed_fraud(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<
         log::info!("botsampledata: fraud_transactions table not yet; skipping fraud seed");
         return Ok(());
     }
-    let n = count(conn, "SELECT count(*) AS n FROM fraud_transactions WHERE amount = 350.00", &[])?;
+    let n = count(
+        conn,
+        "SELECT count(*) AS n FROM fraud_transactions WHERE amount = 350.00",
+        &[],
+    )?;
     if n == 0 {
         sql_query(
             "INSERT INTO fraud_transactions (id, user_id, amount, currency, status, risk_score, created_at)

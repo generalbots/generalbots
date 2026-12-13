@@ -109,9 +109,14 @@ function saT(key, fallback, params) {
 
   var state = load();
 
-  function save() {
+  function saveLocal() {
     try { window.localStorage.setItem(STORE_PREFIX + deckId(), JSON.stringify(state)); } catch (e) {   }
+  }
+  function save() {
+    saveLocal();
     emit("saved");
+    var persist = window.SlidesAnimationPersistence;
+    if (persist && typeof persist.schedule === "function") persist.schedule();
   }
   function slideData(idx, create) {
     var key = String(idx == null ? slideIndex() : idx);
@@ -170,11 +175,20 @@ function saT(key, fallback, params) {
     for (var k in cfg) if (Object.prototype.hasOwnProperty.call(cfg, k)) copy[k] = cfg[k];
     if (all) {
       state.defaultTransition = copy;
-      state.slides = {};
+      // Applying a transition to every slide must not discard the per-slide
+      // effects (and their playback order); clear only the explicit overrides
+      // so every slide inherits the new default again.
+      Object.keys(state.slides).forEach(function (key) {
+        var slide = state.slides[key];
+        if (slide && typeof slide === "object") delete slide.transition;
+      });
     } else {
       slideData(idx, true).transition = copy;
     }
-    save(); emit("transition");
+    save();
+    emit("transition");
+    var persist = window.SlidesAnimationPersistence;
+    if (persist && typeof persist.persistTransition === "function") persist.persistTransition(idx, !!all);
   }
   function setReduceMotion(value) { state.reduceMotion = !!value; save(); emit("reduce"); }
   function reduced() {
@@ -212,6 +226,8 @@ function saT(key, fallback, params) {
     defaultTransition: defaultTransition,
     load: load,
     save: save,
+    saveLocal: saveLocal,
+    freshDeck: freshDeck,
     slideData: slideData,
     effects: effects,
     setEffects: setEffects,

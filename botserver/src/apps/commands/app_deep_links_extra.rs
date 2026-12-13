@@ -37,22 +37,6 @@ pub static APP_DEEP_LINKS_EXTRA: &[(&str, &[DeepLinkParam])] = &[
         }],
     ),
     (
-        "clock-widget",
-        &[DeepLinkParam {
-            key: "timezone",
-            description: "IANA timezone",
-            example: "UTC",
-        }],
-    ),
-    (
-        "concierge",
-        &[DeepLinkParam {
-            key: "goal",
-            description: "goal for the concierge",
-            example: "plan%20my%20week",
-        }],
-    ),
-    (
         "desktop",
         &[DeepLinkParam {
             key: "app",

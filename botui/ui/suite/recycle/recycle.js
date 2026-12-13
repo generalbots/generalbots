@@ -89,9 +89,9 @@
       });
   }
 
-  function empty() {
+  async function empty() {
     const question = t("recycle-empty-confirm", "Permanently delete all items in the Recycle Bin?");
-    if (!(window.GBModal || { confirm: confirm }).confirm(question)) return;
+    if (!await (window.GBModal || { confirm: confirm }).confirm(question)) return;
     const btn = document.getElementById("recycleEmpty");
     if (btn) btn.disabled = true;
     fetch("/api/files/trash/empty", {

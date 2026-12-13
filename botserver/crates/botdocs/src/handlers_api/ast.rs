@@ -244,7 +244,13 @@ pub async fn handle_docs_ast(
     let mut acl = acl_from_permissions(&state, &doc_id, &doc.owner_id, &state.bucket_name);
     // Collab stores grants under the verified user's email; Docs identifies the
     // same principal by id. Copy a matching grant under the id the policy sees.
-    if let Some(role) = acl.user_grants.get(user.display_name()).copied() {
+    // #3371 — case-insensitive: a legacy mixed-case grant still authorizes.
+    if let Some(role) = acl
+        .user_grants
+        .iter()
+        .find(|(key, _)| key.eq_ignore_ascii_case(user.display_name()))
+        .map(|(_, role)| *role)
+    {
         acl.user_grants.entry(user_id.clone()).or_insert(role);
     }
     let principal = Principal::member(user_id.clone(), state.bucket_name.clone(), Vec::new());

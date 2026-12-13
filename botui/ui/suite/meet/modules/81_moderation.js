@@ -20,9 +20,10 @@
  * not return it and there is no reason column, so the panel states that limit
  * instead of inventing an actor.
  *
- * Retention, legal hold, export, mute/suspend, slow mode, attachment scanning
- * and bot members have no route in `configure.rs:99-286` — they are listed as
- * unavailable, never rendered as dead controls.
+ * Retention, legal hold, purge, export and policy changes are owner/admin
+ * routes (`configure.rs:213-233`, `governance_store.rs:404-418`); audit,
+ * mute/suspend, slow mode and bot members are moderator routes. Only
+ * attachment content scanning has no server route and is listed as unavailable.
  */
 (function () {
     "use strict";
@@ -39,6 +40,10 @@
 
     var EVERYONE = ["owner", "moderator", "member"];
     var MODERATORS = ["owner", "moderator"];
+    // Retention, legal hold, purge, export and policy changes are owner/admin
+    // only (`governance_store::update_room_policy`, `governance_handlers::purge`
+    // and `export_room`); audit and moderation need the moderator role.
+    var OWNER = ["owner"];
 
     var MATRIX = [
         { key: "meet-msg-mod-op-read", fallback: "Read the room", roles: EVERYONE },
@@ -54,18 +59,20 @@
             key: "meet-msg-mod-op-record",
             fallback: "Record the call (call host)",
             roles: EVERYONE
-        }
+        },
+        { key: "meet-msg-mod-op-mute", fallback: "Mute or suspend a member", roles: MODERATORS },
+        { key: "meet-msg-mod-op-slow", fallback: "Slow mode for everyone", roles: MODERATORS },
+        { key: "meet-msg-mod-op-bot", fallback: "Add a bot or app member", roles: MODERATORS },
+        { key: "meet-msg-mod-op-audit", fallback: "Audit trail of roles and membership", roles: MODERATORS },
+        { key: "meet-msg-mod-op-retention", fallback: "Set message retention", roles: OWNER },
+        { key: "meet-msg-mod-op-hold", fallback: "Place a legal hold", roles: OWNER },
+        { key: "meet-msg-mod-op-purge", fallback: "Purge the room history", roles: OWNER },
+        { key: "meet-msg-mod-op-export", fallback: "Export the room", roles: OWNER }
     ];
 
+    // Only a capability the server genuinely cannot perform belongs here.
     var GAPS = [
-        { key: "meet-msg-mod-gap-retention", fallback: "Retention and purge" },
-        { key: "meet-msg-mod-gap-hold", fallback: "Legal hold" },
-        { key: "meet-msg-mod-gap-export", fallback: "Room export" },
-        { key: "meet-msg-mod-gap-mute", fallback: "Mute or suspend a member" },
-        { key: "meet-msg-mod-gap-slow", fallback: "Slow mode" },
-        { key: "meet-msg-mod-gap-scan", fallback: "Attachment scanning" },
-        { key: "meet-msg-mod-gap-bot", fallback: "Bot and app members" },
-        { key: "meet-msg-mod-gap-audit", fallback: "Audit trail of roles and membership" }
+        { key: "meet-msg-mod-gap-scan", fallback: "Attachment content scanning" }
     ];
 
     function t(key, fallback) {

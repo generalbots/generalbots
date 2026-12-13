@@ -24,3 +24,11 @@ events-automation-status = 反応: {count}
 events-poll-label = ポーリング: {count}（イベント駆動）
 events-catalog-example = 例: {example}
 events-schema-version = スキーマバージョン {version}
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+events-state-loading = 配信できなかったイベントを読み込み中…
+events-state-denied = 再配信には管理者アカウントが必要です。ここからは何も配信できません。
+events-state-unavailable = イベントサービスを利用できません。復旧するまで再配信は無効です。
+events-replay-empty = 再配信する配信失敗イベントはありません。
+events-replay-denied = イベントの再配信権限がありません。管理者に問い合わせてください。
+events-replay-unavailable = 再配信サービスが応答しませんでした。何も配信されていません。もう一度お試しください。

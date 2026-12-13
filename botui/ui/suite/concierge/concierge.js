@@ -5,9 +5,29 @@
 
   const HISTORY_KEY = "gb-concierge-history";
 
+  function userScope() {
+    try {
+      if (window.GBAuthGuard && typeof window.GBAuthGuard.getUser === "function") {
+        const u = window.GBAuthGuard.getUser();
+        if (u && u.id) return String(u.id);
+      }
+      const raw = localStorage.getItem("gb-user-data");
+      if (raw) {
+        const data = JSON.parse(raw);
+        const id = data && (data.id || data.sub || data.user_id);
+        if (id) return String(id);
+      }
+    } catch (e) {   }
+    return "anonymous";
+  }
+
+  function historyKey() {
+    return HISTORY_KEY + ":" + userScope();
+  }
+
   function readHistory() {
     try {
-      return gbStoreGet(HISTORY_KEY, []);
+      return gbStoreGet(historyKey(), []);
     } catch (e) {
       return [];
     }
@@ -21,7 +41,7 @@
 
   function writeHistory(list) {
     try {
-      localStorage.setItem(HISTORY_KEY, JSON.stringify(list));
+      localStorage.setItem(historyKey(), JSON.stringify(list));
     } catch (e) { window.gbLogError ? gbLogError(e, "writeHistory") : console.error("writeHistory", e); }
   }
 

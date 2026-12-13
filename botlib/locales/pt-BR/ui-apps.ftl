@@ -160,3 +160,10 @@ billing-period-year = Ano
 billing-export = Exportar
 billing-col-number = Número
 billing-col-due = Data de vencimento
+
+# #3362 — audit fixes
+vdi-connections-denied = Você não tem acesso a estas conexões.
+vdi-connections-error = Não foi possível carregar as conexões ({status}).
+vdi-connections-retry = Tentar novamente
+player-remove-failed = Não foi possível remover o item: {error}
+player-reorder-failed = Não foi possível salvar a nova ordem: {error}

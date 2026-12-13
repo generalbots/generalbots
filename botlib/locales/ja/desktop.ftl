@@ -403,3 +403,11 @@ sidebar-conv-status-match = 検索に一致した会話: {count} 件
 sidebar-conv-loading = 会話を読み込み中…
 sidebar-conv-no-matches = 「{query}」に一致する会話はありません
 sidebar-conv-end = 会話リストの最後です
+
+# #3422 — shared GBModal button labels
+modal-accept = OK
+modal-cancel = キャンセル
+
+# #3370/#3371 share notifications
+share-notify-failed = 共有は保存されましたが、アプリ内通知を送信できませんでした。
+share-email-failed = 共有は保存されましたが、メールを送信できませんでした。

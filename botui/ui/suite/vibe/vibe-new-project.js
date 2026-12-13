@@ -17,7 +17,7 @@
         apps: ["node", "python"]
     };
 
-    var state = { kind: 0, tier: 0, source: 0, name: "", desc: "", cloneUrl: "" };
+    var state = { kind: 0, tier: 0, source: 0, name: "", desc: "", cloneUrl: "", creating: false };
 
     var CREATE_ENV = "development";
 
@@ -168,6 +168,9 @@
     }
 
     async function submitCreate() {
+        // #3457 — a retry or double tap after discovery failures must not
+        // create the same project twice.
+        if (state.creating) return;
         var err = document.getElementById("vnpErr");
         var nameInput = document.getElementById("vnpName");
         var name = nameInput ? nameInput.value.trim() : "";
@@ -193,6 +196,12 @@
                     : "A GitHub repository URL is required for GitHub source control.";
                 return;
             }
+        }
+        state.creating = true;
+        var createBtn = document.getElementById("vnpCreateBtn");
+        if (createBtn) {
+            createBtn.disabled = true;
+            createBtn.setAttribute("aria-busy", "true");
         }
         var payload = {
             name: name,
@@ -221,6 +230,11 @@
             });
             var data = await resp.json();
             if (!resp.ok || !data.success) {
+                state.creating = false;
+                if (createBtn) {
+                    createBtn.disabled = false;
+                    createBtn.removeAttribute("aria-busy");
+                }
                 npStatus("CREATE FAILED — " + (data.error || "HTTP " + resp.status), "error");
                 if (typeof vibeAddMsg === "function") {
                     vibeAddMsg("system", "⚠️ Project '" + name + "' creation failed: " + (data.error || "HTTP " + resp.status));
@@ -228,6 +242,7 @@
                 return;
             }
             var project = data.project;
+            state.creating = false;
             npStatus("PROJECT " + name.toUpperCase() + " CREATED — SEEDING…", "running");
             if (typeof currentProject !== "undefined") currentProject = name;
             if (typeof currentProjectId !== "undefined") currentProjectId = project.id;
@@ -252,6 +267,11 @@
                 npStatus("PROJECT " + name.toUpperCase() + " READY", "idle");
             }
         } catch (e) {
+            state.creating = false;
+            if (createBtn) {
+                createBtn.disabled = false;
+                createBtn.removeAttribute("aria-busy");
+            }
             npStatus("CREATE FAILED — " + e.message, "error");
             if (typeof vibeAddMsg === "function") {
                 vibeAddMsg("system", "⚠️ Project '" + name + "' creation failed: " + e.message);

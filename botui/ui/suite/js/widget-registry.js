@@ -270,9 +270,9 @@
       });
     },
 
-    addWebPrompt: function () {
+    addWebPrompt: async function () {
       var self = this;
-      var askTitle = function (url) {
+      var askTitle = async function (url) {
         if (!url) return;
         var done = function (title) {
           self.addWeb(url, title || "Web");
@@ -280,13 +280,13 @@
         if (window.WindowManager && window.WindowManager.promptFloating) {
           window.WindowManager.promptFloating("Widget title", "Widget title:", "Web", done);
         } else {
-          done((window.GBModal||{prompt:prompt}).prompt("Widget title:", "") || "Web");
+          done(await (window.GBModal||{prompt:prompt}).prompt("Widget title:", "") || "Web");
         }
       };
       if (window.WindowManager && window.WindowManager.promptFloating) {
         window.WindowManager.promptFloating("Web widget", "Web address for the widget:", "https://", askTitle);
       } else {
-        askTitle((window.GBModal||{prompt:prompt}).prompt("Web address for the widget:", "https://"));
+        askTitle(await (window.GBModal||{prompt:prompt}).prompt("Web address for the widget:", "https://"));
       }
     },
 

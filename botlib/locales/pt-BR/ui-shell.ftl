@@ -384,3 +384,16 @@ chat-vm-agent-locked-tip = O agente selecionado roda na Máquina Virtual; escolh
 chat-vm-agent-locked-note = roda na Máquina Virtual, então o interruptor do Agente fica ligado enquanto ele está selecionado. Escolha outro modelo para desligá-lo.
 atende = atende
 assistant-no-update = Nenhuma atualização disponível
+
+# #3379 / #3422 / #3423 — unsaved-work guard, shared close-all prompt and announcement dedupe
+window-unsaved = Alterações não salvas
+window-unsaved-close-title = Fechar janela?
+window-unsaved-close-message = Descartar as alterações não salvas em { $window }?
+window-unsaved-close-accept = Descartar alterações
+close-all-title = Fechar todas as janelas?
+close-all-unsaved-message = Estas janelas têm alterações não salvas: { $windows }
+close-all-accept = Fechar sem salvar
+close-all-cancel = Manter abertas
+toast-repeated = Repetido { $count } vezes
+close-all-incomplete-title = Algumas janelas permaneceram abertas
+close-all-incomplete-message = Estas janelas não puderam ser fechadas: { $windows }

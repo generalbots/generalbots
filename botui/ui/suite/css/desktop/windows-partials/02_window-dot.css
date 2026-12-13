@@ -1,26 +1,48 @@
 
+/* #3369 — flat title-bar controls, assistant geometry: a muted glyph is
+   always visible inside a 32x26 hit target; hover paints the control surface
+   and close uses the danger tokens, never a separate red palette. */
+
 .window-dot::after {
   content: "";
   position: absolute;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 10px;
-  height: 10px;
-  opacity: 0;
-  transition: opacity 120ms var(--win-open-timing);
+  width: auto;
+  height: auto;
+  font-family: var(--id-font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  color: currentColor;
+  opacity: .7;
+  transition: opacity var(--id-dur-fast) var(--win-open-timing);
 }
 
-.window-dot-close          { background: var(--id-danger); }
-.window-dot-close:hover    { background: var(--id-danger); }
-.window-dot-close::after   { content: "✕"; color: var(--id-danger-text); font-size: var(--id-text-xs); font-weight: 700; line-height: 1; }
+.window-dot:hover {
+  background: var(--id-fill);
+  color: var(--id-ink);
+}
 
-.window-dot-minimize       { background: var(--id-warn); }
-.window-dot-minimize:hover { background: var(--id-warn); }
-.window-dot-minimize::after{ content: "–"; color: var(--id-warn-text); font-size: var(--id-text-xs); font-weight: 700; line-height: 1; }
+.window-dot:hover::after,
+.window-dot:focus-visible::after {
+  opacity: 1;
+}
 
+.window-dot:focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
+}
 
-.window-header-glass:hover .window-dot::after,
+.window-dot-close::after   { content: "✕"; font-size: 12px; }
+.window-dot-minimize::after{ content: "–"; font-size: 14px; }
+
+.window-dot-close:hover {
+  background: var(--id-danger-soft);
+  color: var(--id-danger-text);
+}
+
 .window-header-glass:hover .window-dot::after {
   opacity: 1;
 }
@@ -28,13 +50,13 @@
 /* ── Legacy window header (kept for non-glass fallback) ── */
 
 .window-header {
-  height: 34px;
+  height: var(--win-titlebar-h);
   background: var(--win-titlebar-bg);
   border-bottom: 1px solid var(--win-titlebar-sep);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 var(--id-space-1) 0 var(--id-space-3);
+  padding: 0 4px 0 12px;
   color: var(--win-titlebar-text);
   font-family: var(--id-font-sans);
   font-size: var(--id-text-xs);
@@ -49,6 +71,9 @@
   font-family: var(--id-font-sans);
   font-size: var(--id-text-xs);
   font-weight: 500;
+}
+
+.window-header .window-title {
   color: var(--win-titlebar-text);
 }
 
@@ -129,6 +154,16 @@ body.window-maximized .window-element.window-maximized-target {
   height: calc(100dvh - var(--gb-chrome-bottom, var(--taskbar-h, 30px)) - env(safe-area-inset-bottom, 0px)) !important;
   width: 100% !important;
   border-radius: 0 !important;
+  border-width: 0;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/* A maximised window keeps the assistant title bar geometry but loses the
+   floating frame, so the app body reaches the workspace edges. */
+body.window-maximized .window-maximized-target > .window-header-glass,
+body.window-maximized .window-maximized-target > .window-header {
+  padding-left: var(--id-space-4);
 }
 
 /* ── #2410 real resize grip (bottom-right affordance) ──
@@ -178,6 +213,8 @@ body.window-maximized .window-element.window-maximized-target {
     width: calc(100vw - 16px);
     height: calc(100vh - var(--gb-chrome-bottom, var(--taskbar-h, 30px)) - env(safe-area-inset-bottom, 0px) - 16px);
     height: calc(100dvh - var(--gb-chrome-bottom, var(--taskbar-h, 30px)) - env(safe-area-inset-bottom, 0px) - 16px);
+    min-width: 0;
+    min-height: 0;
     max-width: calc(100vw - 16px);
     max-height: calc(100vh - var(--gb-chrome-bottom, var(--taskbar-h, 30px)) - env(safe-area-inset-bottom, 0px) - 16px);
     max-height: calc(100dvh - var(--gb-chrome-bottom, var(--taskbar-h, 30px)) - env(safe-area-inset-bottom, 0px) - 16px);

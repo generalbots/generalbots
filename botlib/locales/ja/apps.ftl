@@ -1538,3 +1538,32 @@ ann-via = via {channels}
 ann-waiting-events = Waiting for events…
 ann-weekly-summary = Weekly on {days} {time}
 ann-yearly-summary = Yearly on {month} {day} {time}
+ann-chat-jobs-load-failed = 会話ジョブを読み込めませんでした。
+memory-load-more = さらに読み込む
+canvas-share-manual = このリンクをコピーして共有してください
+pos-tax = 税
+pos-tax-with-rate = 税 ({rate}%)
+timeclock-employee-choose = 従業員を選択…
+timeclock-employees-failed = 従業員を読み込めませんでした。従業員IDを入力してください。
+timeclock-request-failed = リクエストを送信できませんでした: {error}
+
+# #3362 — audit fixes
+plan-status-sync-failed = 同期に失敗しました — このデバイスにのみ保存されています
+o365-connect = 接続
+o365-disconnect = 切断
+pos-tax-rate = 税率（%）
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+biometry-service-unavailable = 生体認証サービスを利用できません。何も変更されていません。
+brazil-title = ブラジル税務コンプライアンス
+brazil-tabs-aria = ブラジル税務セクション
+brazil-tab-overview = 概要
+brazil-tab-history = 履歴
+brazil-tab-settings = 設定
+brazil-validators-title = クイック検証
+brazil-validator-kind = 種類
+brazil-validator-value = 値
+brazil-validator-nfe-key = NFe キー
+brazil-service-unavailable = 税務サービスが応答しませんでした。何も送信されていません。
+canvas-boot-error = キャンバスを起動できませんでした。
+canvas-retry = 再試行

@@ -5,7 +5,7 @@
     width: 100%;
     background: var(--bg);
     color: var(--text);
-    font-family: "Fira Code", "Cascadia Code", monospace;
+    font-family: var(--id-font-mono);
 }
 
 .term-toolbar {
@@ -39,8 +39,8 @@
 }
 
 .term-tab:hover {
-    background: color-mix(in srgb, var(--id-surface-solid) 5%, transparent);
-    color: var(--text);
+    background: var(--id-fill);
+    color: var(--id-ink);
 }
 
 .term-tab.active {
@@ -61,7 +61,7 @@
 }
 .term-tab-close:hover {
     opacity: 1;
-    color: var(--error);
+    color: var(--id-danger);
 }
 
 .term-tab-add {
@@ -71,11 +71,11 @@
     font-size: var(--text-md);
     cursor: pointer;
     padding: 4px 10px;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
 }
 .term-tab-add:hover {
-    background: color-mix(in srgb, var(--id-surface-solid) 10%, transparent);
-    color: var(--text);
+    background: var(--id-fill);
+    color: var(--id-ink);
 }
 
 .term-actions {
@@ -102,7 +102,7 @@
     background: var(--bg);
     color: var(--text-secondary);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     font-size: var(--text-2xs);
     padding: 3px 6px;
     max-width: 220px;
@@ -120,14 +120,14 @@
     color: var(--text-secondary);
     font-size: var(--text-2xs);
     padding: 3px 10px;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     cursor: pointer;
     font-family: inherit;
 }
 .term-action-btn:hover {
-    background: color-mix(in srgb, var(--id-surface-solid) 8%, transparent);
-    color: var(--text);
-    border-color: var(--border-light);
+    background: var(--id-fill);
+    color: var(--id-ink);
+    border-color: var(--id-line);
 }
 
 .term-body {
@@ -167,15 +167,7 @@
     color: var(--text-secondary);
 }
 
-.botcoder-terminal-container,
-.botcoder-terminal-header,
-.botcoder-terminal-tabs,
-.botcoder-term-tab,
-.botcoder-terminal-actions,
-.botcoder-terminal-body,
-.xterm-container {
-    /* Legacy class support - now handled by .term-* classes */
-}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -193,7 +185,22 @@
   color: var(--text-muted, var(--text-secondary));
   cursor: pointer;
   font-size: var(--text-sm);
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   padding: 6px 8px;
+}
+
+.term-tab:focus-visible,
+.term-tab-add:focus-visible,
+.term-action-btn:focus-visible,
+.botcoder-btn-icon:focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
+}
+
+.term-tab-add:disabled,
+.term-action-btn:disabled,
+.botcoder-btn-icon:disabled {
+  opacity: .4;
+  cursor: not-allowed;
 }
 .botcoder-btn-icon:hover { color: var(--text); }

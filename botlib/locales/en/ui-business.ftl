@@ -380,3 +380,12 @@ billing-gl-empty-title = No ledger accounts yet
 billing-gl-empty-desc = Every posting needs an account. Add them to build the trial balance and the statements.
 billing-procurement-empty-title = No purchase orders yet
 billing-procurement-empty-desc = Purchase orders you place with suppliers are tracked here until they are received.
+
+billing-invoice-required = Select an account and add at least one line item.
+billing-invoice-saving = Saving invoice...
+billing-invoice-save-failed = Could not save the invoice
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+analytics-tab-product = Product
+analytics-tab-operations = Operations
+analytics-views-aria = Analytics views

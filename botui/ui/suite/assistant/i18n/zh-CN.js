@@ -267,6 +267,7 @@ window.GBAssistantLocales["zh-CN"] = {
     "drive.copy-failed": "无法将链接复制到剪贴板。",
     "attach.pdf-no-preview": "此浏览器不支持 PDF 预览。",
     "assistant.reconnecting": "正在重新连接…",
+    "assistant.auth-retry": "正在重新连接工作区，将自动重试 — 请检查网络连接。",
     "assistant.reconnected": "连接已恢复",
     "shortcut.new-chat": "New chat",
     "shortcut.search": "Search",

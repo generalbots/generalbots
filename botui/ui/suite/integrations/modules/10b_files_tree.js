@@ -314,6 +314,7 @@
             return;
         }
         if (kind === "library") {
+            namespace.filesSelectSharepointSite(root, button.getAttribute("data-files-site"));
             namespace.filesBrowse(root, {
                 provider: "sharepoint",
                 siteId: button.getAttribute("data-files-site"),
@@ -329,6 +330,7 @@
         if (!files || !siteId) {
             return;
         }
+        namespace.filesSelectSharepointSite(root, siteId);
         files.activeSiteId = siteId;
         files.libraries = [];
         files.treeStatus = "loading";
@@ -375,6 +377,12 @@
         files.previewItem = null;
         files.previewStatus = "idle";
         files.format = "";
+        files.sharepointSiteId = "";
+        files.sharepointListId = "";
+        files.sharepointLists = [];
+        files.sharepointStatus = "idle";
+        files.sharepointError = "";
+        files.openDriveUrl = "";
         var search = root.querySelector("[data-files-search]");
         if (search) {
             search.value = "";
@@ -388,6 +396,7 @@
                     return;
                 }
                 if (slug === "sharepoint") {
+                    namespace.filesLoadLists(root);
                     namespace.filesRenderBreadcrumb(root);
                     namespace.filesRenderFiles(root);
                     return;

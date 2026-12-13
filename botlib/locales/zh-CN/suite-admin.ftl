@@ -78,3 +78,20 @@ admin-run-quality = 运行质量
 
 # semantic i18n key (#2542)
 admin-run-quality-desc = 最近运行日志的帧有效性、同意拒绝、沙箱错误和令牌使用情况。
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+admin-rbac-signin = 会话已过期。请重新登录以管理角色。
+admin-rbac-denied = 您没有执行此操作的权限。请让管理员授予角色管理权限。
+admin-notify-failed-to-load-permissions-reason = 无法加载权限：{ $reason }
+admin-roles-reset-confirm = 将权限重置为默认值？未保存的更改将丢失。
+admin-roles-duplicate-prompt = 输入新角色的名称：
+admin-roles-duplicate-title = 复制角色
+admin-confirm-unavailable = 确认对话框不可用
+admin-prompt-unavailable = 输入对话框不可用
+admin-notify-users-assigned = 已将 { $count } 位用户分配到角色
+admin-notify-groups-assigned = 已将 { $count } 个群组分配到角色
+admin-org-title = 组织
+admin-org-denied = 您没有列出这些组织的权限。请向管理员申请访问权限。
+admin-org-load-failed = 无法加载组织
+admin-org-create-denied = 您没有创建组织的权限。请向管理员申请。
+admin-org-create-failed = 无法创建组织。请检查名称和标识。

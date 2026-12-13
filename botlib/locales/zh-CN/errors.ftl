@@ -343,3 +343,7 @@ error-goals-automation-kr-unavailable = 现在无法读取关键结果。请重�
 error-goals-automation-invalid = 无法根据此目标和关键结果创建自动化。
 error-goals-automation-objective-not-found = 未找到目标。
 error-goals-automation-forbidden = 只有此关键结果的所有者或管理员才能将其自动化。
+
+# #3370/#3371 share notifications
+error-collab-unknown-recipient = 此工作空间中不存在该电子邮件的账号。
+error-collab-recipient-outside-workspace = 该账号属于其他工作空间。

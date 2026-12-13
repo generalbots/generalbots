@@ -35,7 +35,7 @@
 }
 
 .sidebar-header h2 {
-    font-size: 1rem;
+    font-size: var(--id-text-base);
     font-weight: 600;
     margin: 0;
     color: var(--text-primary);
@@ -49,10 +49,10 @@
     width: 100%;
     padding: 0.5rem 0.7rem;
     border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm, 6px);
-    background: var(--id-paper);
+    border-radius: var(--id-radius-sm);
+    background: var(--gb-field);
     color: var(--text-primary);
-    font-size: 0.875rem;
+    font-size: var(--id-text-sm);
     outline: none;
 }
 
@@ -68,7 +68,7 @@
 
 .project-list-item {
     padding: 0.625rem 0.75rem;
-    border-radius: var(--radius-sm, 6px);
+    border-radius: var(--id-radius-sm);
     cursor: pointer;
     transition: background 0.15s;
     margin-bottom: 0.25rem;
@@ -81,12 +81,12 @@
 
 .project-item-name {
     font-weight: 500;
-    font-size: 0.875rem;
+    font-size: var(--id-text-sm);
     color: var(--text-primary);
 }
 
 .project-item-meta {
-    font-size: 0.75rem;
+    font-size: var(--id-text-xs);
     color: var(--text-muted);
     margin-top: 0.125rem;
 }
@@ -113,7 +113,7 @@
 }
 
 .project-info h1 {
-    font-size: 1.2rem;
+    font-size: var(--id-text-xl);
     font-weight: 600;
     margin: 0 0 0.25rem 0;
     color: var(--text-primary);
@@ -122,7 +122,7 @@
 .project-meta {
     display: flex;
     gap: 1.25rem;
-    font-size: 0.8125rem;
+    font-size: var(--id-text-sm);
     color: var(--text-muted);
     align-items: center;
 }
@@ -150,8 +150,8 @@
 
 .view-toggle {
     display: flex;
-    background: var(--id-paper);
-    border-radius: var(--radius-sm, 6px);
+    background: var(--id-fill);
+    border-radius: var(--id-radius-sm);
     padding: 2px;
     border: 1px solid var(--border-color);
     flex-wrap: wrap;
@@ -165,7 +165,7 @@
     border: none;
     background: transparent;
     color: var(--text-secondary);
-    font-size: 0.8125rem;
+    font-size: var(--id-text-sm);
     cursor: pointer;
     border-radius: var(--id-radius-sm);
     transition: all 0.15s;
@@ -178,8 +178,8 @@
 }
 
 .view-btn.active {
-    background: var(--accent-color);
-    color: var(--id-accent-text);
+    background: var(--id-selected-bg);
+    color: var(--id-selected-text);
 }
 
 /* ---- View containers ----------------------------------------------------- */
@@ -225,7 +225,7 @@
     border: 1px solid var(--border-color);
     background: var(--id-paper);
     color: var(--text-secondary);
-    font-size: 0.75rem;
+    font-size: var(--id-text-xs);
     cursor: pointer;
     border-radius: var(--id-radius-sm);
 }

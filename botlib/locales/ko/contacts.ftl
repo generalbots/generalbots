@@ -407,3 +407,46 @@ people-no-directory = No directory entries
 people-loading-directory = Loading directory…
 people-chat = Chat
 people-chat-draft-prefix = About {name}:
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+people-email-action = 이메일
+people-edit-contact = 연락처 편집
+people-chat-entity-missing = 이 연락처가 더 이상 디렉터리에 없습니다. 새로 고친 후 다시 시도하세요.
+people-chat-signin = 이 연락처의 채팅 초안을 시작하려면 로그인하세요.
+people-save-failed = 연락처를 저장할 수 없습니다: { $reason }
+people-delete-confirm = 이 연락처를 삭제할까요?
+people-delete-failed = 연락처를 삭제할 수 없습니다: { $reason }
+people-import-review-title = 검토할 가져오기
+people-import-review-desc = 이 행에는 이메일이나 전화번호가 없어 일치시키거나 중복 제거할 수 없습니다. 직접 추가하세요.
+people-import-review-row = { $line }행: { $values }
+people-import-review-dismiss = 닫기
+people-import-summary = { $imported }개 가져옴, 중복 { $duplicates }개 건너뜀, { $review }개 검토 필요.
+people-import-review-error = 저장할 수 없습니다({ $reason })
+
+# #3388 — People drill-down, de-duplication and HR handoff
+people-open-profile = 프로필 열기
+people-back = 뒤로
+people-detail-aria = 연락처 세부 정보
+people-refer-hr = HR로 전달
+people-refer-title = HR로 전달
+people-refer-vacancy = 채용 공고
+people-refer-note = 전달 사유
+people-refer-submit = 전달 보내기
+people-refer-loading = 채용 공고 불러오는 중…
+people-refer-success = { $vacancy }에 대한 전달이 기록되었습니다.
+people-refer-failed = 전달을 기록하지 못했습니다 ({ $reason }).
+people-refer-restricted = 후보자를 전달하려면 HR 접근 권한이 필요합니다.
+people-refer-no-vacancy = 후보자를 전달하기 전에 채용 공고를 여세요.
+people-refer-note-required = 이 전달의 사유를 입력하세요.
+people-referred-badge = HR로 전달됨
+people-duplicate-badge = 중복 가능성
+people-duplicate-of = { $names }의 중복 가능성
+people-merge-duplicate = 중복 병합
+people-merge-confirm = { $name }을(를) { $keep }에 병합할까요? 중복 레코드는 삭제됩니다.
+people-merge-done = 중복이 병합되었습니다.
+people-merge-failed = 중복을 병합하지 못했습니다 ({ $reason }).
+people-saved = 연락처가 저장되었습니다.
+people-created = 연락처가 추가되었습니다.
+people-deleted = 연락처가 삭제되었습니다.
+people-activity = 활동
+people-email-disabled = 이메일 작업이 비활성화되었습니다

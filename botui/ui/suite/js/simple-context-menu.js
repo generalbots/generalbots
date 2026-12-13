@@ -103,11 +103,11 @@
     }
   }
 
-  function searchDuckDuckGo() {
+  async function searchDuckDuckGo() {
     var q = getSelectionText();
     if (!q) {
       try {
-        q = (window.GBModal || { prompt: prompt }).prompt(
+        q = await (window.GBModal || { prompt: prompt }).prompt(
           T("ctxmenu-search-prompt", "Search DuckDuckGo:"));
       } catch (err) {
         q = "";
@@ -117,11 +117,11 @@
     openUrl("https://duckduckgo.com/?q=" + encodeURIComponent(q));
   }
 
-  function wikipediaDefinition() {
+  async function wikipediaDefinition() {
     var q = getSelectionText();
     if (!q) {
       try {
-        q = (window.GBModal || { prompt: prompt }).prompt(
+        q = await (window.GBModal || { prompt: prompt }).prompt(
           T("ctxmenu-wikipedia-prompt", "Wikipedia definition:"));
       } catch (err) {
         q = "";

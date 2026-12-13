@@ -202,3 +202,7 @@ taskbar-battery-low-notify = 电池电量低：{percent}%
 taskbar-battery-critical-notify = 电池电量严重不足：{percent}%
 taskbar-power-ac-only = 交流供电
 taskbar-power-summary = 电池 {percent}%
+
+# #3379 — taskbar close-all control
+taskbar-close-all = 关闭所有窗口
+taskbar-close-all-label = 全部关闭

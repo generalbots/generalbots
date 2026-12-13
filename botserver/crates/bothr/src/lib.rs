@@ -1,5 +1,5 @@
 mod access;
-mod candidates;
+pub mod candidates;
 pub mod db;
 pub mod employees;
 pub mod handlers;

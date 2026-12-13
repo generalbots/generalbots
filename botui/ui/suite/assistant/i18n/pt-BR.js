@@ -348,6 +348,7 @@ window.GBAssistantLocales["pt-BR"] = {
     "drive.copy-link": "Copiar link",
     "attach.pdf-no-preview": "A visualização de PDF não está disponível neste navegador.",
     "assistant.reconnecting": "Reconectando…",
+    "assistant.auth-retry": "Reconectando ao seu espaço de trabalho. Nova tentativa automática — verifique a conexão.",
     "assistant.reconnected": "Conexão restabelecida",
     "settings-text-small": "Pequeno",
     "settings-text-default": "Padrão",

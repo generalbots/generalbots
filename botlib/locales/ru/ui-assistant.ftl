@@ -294,3 +294,9 @@ assistant-drive-folders = Папки
 assistant-engine = Движок
 assistant-enter-sends = Enter отправляет · Shift+Enter переносит строку
 assistant-use-drive-file = Использовать файл Drive
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+assistant-auth-retry = Переподключение к рабочему пространству. Повтор автоматически — проверьте соединение.
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+assistant-title = Ассистент

@@ -1538,3 +1538,32 @@ ann-via = via {channels}
 ann-waiting-events = Waiting for events…
 ann-weekly-summary = Weekly on {days} {time}
 ann-yearly-summary = Yearly on {month} {day} {time}
+ann-chat-jobs-load-failed = 无法加载会话任务。
+memory-load-more = 加载更多
+canvas-share-manual = 复制此链接以分享
+pos-tax = 税
+pos-tax-with-rate = 税（{rate}%）
+timeclock-employee-choose = 选择员工…
+timeclock-employees-failed = 无法加载员工。请输入员工 ID。
+timeclock-request-failed = 无法发送请求：{error}
+
+# #3362 — audit fixes
+plan-status-sync-failed = 同步失败 — 仅保存在此设备
+o365-connect = 连接
+o365-disconnect = 断开连接
+pos-tax-rate = 税率（%）
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+biometry-service-unavailable = 生物识别服务不可用，未做任何更改。
+brazil-title = 巴西税务合规
+brazil-tabs-aria = 巴西税务部分
+brazil-tab-overview = 概览
+brazil-tab-history = 历史
+brazil-tab-settings = 设置
+brazil-validators-title = 快速校验
+brazil-validator-kind = 类型
+brazil-validator-value = 值
+brazil-validator-nfe-key = NFe 密钥
+brazil-service-unavailable = 税务服务无响应，未提交任何内容。
+canvas-boot-error = 画布无法启动。
+canvas-retry = 重试

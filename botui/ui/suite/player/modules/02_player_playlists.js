@@ -225,6 +225,13 @@
             await openPlaylist(currentPlaylist.id);
         } catch (err) {
             console.error("Failed to remove item:", err);
+            showPlayerToast(
+                (window.gbT ? window.gbT("player-playlists", "Playlists") : "Playlists"),
+                (window.gbT ? window.gbT("player-remove-failed", "Could not remove the item: {error}", { error: err.message }) : "Could not remove the item: " + err.message),
+                "error",
+            );
+            // Re-read the stored playlist so the list matches what the server kept.
+            await openPlaylist(currentPlaylist.id);
         }
     }
 
@@ -298,6 +305,14 @@
             await openPlaylist(currentPlaylist.id);
         } catch (err) {
             console.error("Failed to reorder:", err);
+            showPlayerToast(
+                (window.gbT ? window.gbT("player-playlists", "Playlists") : "Playlists"),
+                (window.gbT ? window.gbT("player-reorder-failed", "Could not save the new order: {error}", { error: err.message }) : "Could not save the new order: " + err.message),
+                "error",
+            );
+            // Re-read the stored order so the drag never claims an order the
+            // server rejected.
+            await openPlaylist(currentPlaylist.id);
         }
     }
 

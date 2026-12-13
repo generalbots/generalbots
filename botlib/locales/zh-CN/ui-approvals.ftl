@@ -68,3 +68,6 @@ approvals-label-signed-hash = 签名哈希
 approvals-label-records = 记录条目
 approvals-label-step = 当前步骤
 approvals-label-due = 到期时间
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+approvals-status-denied = 无权操作：{ $error }。审批仍处于待处理状态，未做任何更改。

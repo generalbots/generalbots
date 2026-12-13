@@ -59,6 +59,7 @@ function renderVerifications(){
             +'</div>'
             +'<div class="kyc-card-actions">'
             +(!terminal?'<button type="button" class="kyc-btn kyc-btn-success" data-kyc-action="verify" data-kyc-id="'+id+'">'+escapeHtml(gbT('xrm-kyc-approve','Approve'))+'</button><button type="button" class="kyc-btn kyc-btn-danger" data-kyc-action="reject" data-kyc-id="'+id+'">'+escapeHtml(gbT('xrm-kyc-reject','Reject'))+'</button>':'')
+            +'<button type="button" class="kyc-btn" data-kyc-action="history" data-kyc-id="'+id+'">'+escapeHtml(gbT('xrm-kyc-history','Decision history'))+'</button>'
             +'</div></div>';
     }).join('');
 }
@@ -100,6 +101,24 @@ function renderCertificates(){
             +'<button type="button" class="kyc-btn kyc-btn-primary" data-kyc-action="renew-modal" data-kyc-id="'+id+'">Renew</button>'
             +'</div></div>';
     }).join('');
+}
+
+async function showDecisionHistory(id){
+    var data=await apiCall('/api/kyc/verifications/'+encodeURIComponent(id)+'/decisions');
+    if(!data) return;
+    var list=Array.isArray(data)?data:[];
+    var lines=list.map(function(d){
+        var when=d.decided_at?new Date(d.decided_at).toLocaleString():'';
+        var actor=d.actor_name||d.actor||'—';
+        var reason=d.reason?(' — '+d.reason):'';
+        return when+' · '+actor+' · '+d.from_status+' → '+d.to_status+reason;
+    });
+    var body=lines.length?lines.join('\n'):gbT('xrm-kyc-history-empty','No decisions recorded for this case.');
+    if(window.GBModal && typeof window.GBModal.alert==='function'){
+        window.GBModal.alert(body, gbT('xrm-kyc-history','Decision history'));
+    } else {
+        window.alert(body);
+    }
 }
 
 async function loadVerifications(){
@@ -214,7 +233,8 @@ function bindDelegated(){
         if (!btn) return;
         var action = btn.getAttribute('data-kyc-action');
         var id = btn.getAttribute('data-kyc-id');
-        if (action === 'verify') verifyUser(id);
+        if (action === 'history') showDecisionHistory(id);
+        else if (action === 'verify') verifyUser(id);
         else if (action === 'reject') rejectUser(id);
         else if (action === 'open-signature') openSignaturePad(id);
         else if (action === 'renew-modal') showRenewModal(id);

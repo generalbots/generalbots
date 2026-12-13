@@ -185,7 +185,9 @@ window.GBTranslation = (function () {
     budget: null,
     detected: null,
     busy: false,
-    controller: null
+    controller: null,
+    dirtySegments: {},
+    dirtyDraftId: null
   };
 
   return {

@@ -382,3 +382,8 @@ about-dependency-tree-missing = 依存関係ツリーは使用できません
 # Editor toolbar
 # -----------------------------------------------------------------------------
 editor-save = 保存
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+about-version-unavailable = バージョンを取得できません（サービスが報告していません）。
+about-built-date = ビルド日 { $date }
+about-commit = コミット { $hash }

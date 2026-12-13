@@ -78,3 +78,20 @@ admin-run-quality = Качество выполнения
 
 # semantic i18n key (#2542)
 admin-run-quality-desc = Рамочная действительность, отказы в согласии, ошибки в песчаном ящике и использование символов для последнего журнала.
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+admin-rbac-signin = Сеанс истёк. Войдите снова, чтобы управлять ролями.
+admin-rbac-denied = У вас нет разрешения на это действие. Попросите администратора выдать управление ролями.
+admin-notify-failed-to-load-permissions-reason = Не удалось загрузить разрешения: { $reason }
+admin-roles-reset-confirm = Сбросить разрешения к значениям по умолчанию? Несохранённые изменения будут потеряны.
+admin-roles-duplicate-prompt = Введите имя новой роли:
+admin-roles-duplicate-title = Дублировать роль
+admin-confirm-unavailable = Диалог подтверждения недоступен
+admin-prompt-unavailable = Диалог ввода недоступен
+admin-notify-users-assigned = Пользователей назначено роли: { $count }
+admin-notify-groups-assigned = Групп назначено роли: { $count }
+admin-org-title = Организации
+admin-org-denied = У вас нет разрешения на просмотр этих организаций. Попросите администратора предоставить доступ.
+admin-org-load-failed = Не удалось загрузить организации
+admin-org-create-denied = У вас нет разрешения на создание организации. Обратитесь к администратору.
+admin-org-create-failed = Не удалось создать организацию. Проверьте имя и slug.

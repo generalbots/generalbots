@@ -1,4 +1,4 @@
-var CACHE = "gb-desktop-shell-v49";
+var CACHE = "gb-desktop-shell-v50";
 var CORE = [
   "/suite/desktop.html",
   "/suite/desktop-inline/01_boot_flags.js",
@@ -15,10 +15,14 @@ var CORE = [
   "/suite/js/security-bootstrap/01_tokens.js?v=9",
   "/suite/js/security-bootstrap/02_interceptors.js?v=8",
   "/suite/js/security-bootstrap/99_init.js?v=8",
-  "/suite/js/window-manager/01_registry.js?v=131",
+  "/suite/js/window-manager/01_registry.js?v=132",
   "/suite/js/window-manager/02_class_core.js?v=131",
-  "/suite/js/window-manager/03_window_chrome.js?v=131",
-  "/suite/js/window-manager/04_window_state.js?v=131",
+  "/suite/js/window-manager/03_window_chrome.js?v=135",
+  "/suite/js/window-manager/04_window_state.js?v=133",
+  "/suite/js/window-manager/04b_close_all.js?v=1",
+  "/suite/js/gb-modal.js?v=2",
+  "/suite/css/entity-chat.css?v=1",
+  "/suite/js/entity-chat.js?v=1",
   "/suite/js/window-manager/05_start_menu.js?v=131",
   "/suite/js/window-manager/06_deeplinks.js?v=131",
   "/suite/js/window-manager/07_status_a_core.js?v=133",

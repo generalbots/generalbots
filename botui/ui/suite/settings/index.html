@@ -15,7 +15,7 @@
      missing and every guarded confirm on the page (engine install, model
      switch, delete) silently ran as if the user had accepted. Load the shared
      modal; without the window manager it falls back to the native dialog. -->
-<script src="/suite/js/gb-modal.js?v=1"></script>
+<script src="/suite/js/gb-modal.js?v=2"></script>
 
 <div id="aria-live" class="sr-only" aria-live="polite" aria-atomic="true" role="status"></div>
 <div class="gb-app settings-layout" data-gb-app="settings">
@@ -91,7 +91,7 @@
 
 <!-- Mobile menu toggle -->
 <button class="mobile-menu-toggle" id="mobile-menu-toggle" onclick="toggleSettingsSidebar()"
-    aria-label="Toggle settings menu">
+    aria-label="Toggle settings menu" data-i18n-aria-label="sidebar-toggle" aria-controls="settings-sidebar" aria-expanded="false">
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <line x1="3" y1="12" x2="21" y2="12"></line>
         <line x1="3" y1="6" x2="21" y2="6"></line>

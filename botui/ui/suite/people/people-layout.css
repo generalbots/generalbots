@@ -103,3 +103,17 @@
     .pp-pager { padding: 8px; }
     .pp-pager .pp-notice { flex-basis: 100%; }
 }
+
+.pp-who .pp-duplicate {
+    color: var(--id-accent-text);
+    font-weight: 600;
+}
+#people-import-review {
+    background: var(--id-paper);
+    border-bottom: 1px solid var(--id-line);
+    overflow: auto;
+    overflow-wrap: anywhere;
+    max-height: 30vh;
+    padding: var(--id-space-3);
+}
+#people-import-review h3 { font-size: var(--id-text-base); margin: 0; }

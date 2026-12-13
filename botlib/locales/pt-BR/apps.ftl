@@ -1539,3 +1539,32 @@ ann-via = via {channels}
 ann-waiting-events = Aguardando eventos…
 ann-weekly-summary = Semanalmente em {days} {time}
 ann-yearly-summary = Anualmente em {month} {day} {time}
+ann-chat-jobs-load-failed = Falha ao carregar os trabalhos da conversa.
+memory-load-more = Carregar mais
+canvas-share-manual = Copie este link para compartilhar
+pos-tax = Imposto
+pos-tax-with-rate = Imposto ({rate}%)
+timeclock-employee-choose = Escolha um funcionário…
+timeclock-employees-failed = Não foi possível carregar os funcionários. Informe o ID do funcionário.
+timeclock-request-failed = Não foi possível enviar a solicitação: {error}
+
+# #3362 — audit fixes
+plan-status-sync-failed = Falha na sincronização — salvo apenas neste dispositivo
+o365-connect = Conectar
+o365-disconnect = Desconectar
+pos-tax-rate = Alíquota de imposto (%)
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+biometry-service-unavailable = Serviço de biometria indisponível. Nada foi alterado.
+brazil-title = Compliance fiscal brasileiro
+brazil-tabs-aria = Seções fiscais brasileiras
+brazil-tab-overview = Visão geral
+brazil-tab-history = Histórico
+brazil-tab-settings = Configurações
+brazil-validators-title = Validador rápido
+brazil-validator-kind = Tipo
+brazil-validator-value = Valor
+brazil-validator-nfe-key = Chave NFe
+brazil-service-unavailable = O serviço fiscal não respondeu. Nada foi enviado.
+canvas-boot-error = Não foi possível iniciar a tela.
+canvas-retry = Tentar novamente

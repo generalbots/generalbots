@@ -14,16 +14,25 @@
      being permanently dark on light themes. */
   --win-bg: var(--glass-bg, var(--surface, var(--card-bg, var(--surface))));
   --win-blur: var(--glass-backdrop, blur(16px) saturate(150%));
-  --win-radius: var(--id-radius-card);
+  /* #3369 — window silhouette/proportions follow the assistant shell: the
+     18px panel radius, one hairline frame and a 34px title bar. */
+  --win-radius: var(--id-radius-panel);
   --win-border-width: 1px;
   --win-border-color: var(--id-line);
   --win-border-active: var(--id-accent);
   --win-shadow: var(--id-shadow-card), var(--id-shadow-float);
   --win-shadow-active: var(--id-shadow-card-hover), var(--id-shadow-float);
   --win-titlebar-bg: var(--id-surface-solid);
+  --win-titlebar-bg-inactive: var(--id-surface);
   --win-titlebar-text: var(--id-muted);
+  --win-titlebar-text-active: var(--id-ink);
   --win-caption-hover: var(--id-fill);
-  --win-titlebar-sep: var(--id-line);
+  --win-titlebar-sep: var(--id-line-soft);
+  --win-titlebar-h: 34px;
+  --win-control-w: 32px;
+  --win-control-h: 26px;
+  --win-controls-w: calc(var(--win-control-w) * 4);
+  --win-tool-titlebar-h: 30px;
   /* Neutral bevel colours: a fixed white inset looked like a light-theme line
      painted over dark chrome, and vice versa (#1970). */
   --win-chrome-highlight: transparent;
@@ -31,8 +40,8 @@
   --win-scroll-thumb: var(--id-scrollbar-thumb);
   --win-scroll-thumb-hover: var(--id-gray-400);
 
-  --win-open-timing: cubic-bezier(0.2,0,0,1);
-  --win-open-dur: 220ms;
+  --win-open-timing: var(--id-ease);
+  --win-open-dur: var(--id-dur-normal);
 }
 
 /* ── Window Element (modern fluid glass + visible border) ── */
@@ -51,35 +60,34 @@
   z-index: var(--z-window, 400);
   animation: winOpenIn var(--win-open-dur) var(--win-open-timing);
   transition:
-    border-color 180ms var(--win-open-timing),
-    box-shadow 200ms var(--win-open-timing),
-    filter 180ms var(--win-open-timing);
+    border-color var(--id-dur-fast) var(--win-open-timing),
+    box-shadow var(--id-dur-normal) var(--win-open-timing);
 }
 
 @keyframes winOpenIn {
-  from { transform: scale(0.94); opacity: 0; }
-  to   { transform: scale(1);    opacity: 1; }
+  from { transform: translateY(6px) scale(0.98); opacity: 0; }
+  to   { transform: translateY(0) scale(1);     opacity: 1; }
 }
 
 @keyframes winCloseOut {
-  from { transform: scale(1);    opacity: 1; }
-  to   { transform: scale(0.94); opacity: 0; }
+  from { transform: translateY(0) scale(1);     opacity: 1; }
+  to   { transform: translateY(4px) scale(0.98); opacity: 0; }
 }
 
 .window-element-glass.closing {
-  animation: winCloseOut 180ms var(--win-open-timing) forwards;
+  animation: winCloseOut var(--id-dur-fast) var(--win-open-timing) forwards;
 }
 
-/* ── Focused (active) window — accent border + elevated shadow ── */
+/* ── Focused (active) window — accent frame + elevated shadow ── */
 
 .window-element-glass.window-focused {
   border-color: var(--win-border-active);
   box-shadow: var(--win-shadow-active);
-  filter: none;
 }
 
 .window-element-glass:not(.window-focused) {
-  filter: brightness(0.96) saturate(0.92);
+  border-color: var(--win-border-color);
+  box-shadow: var(--win-shadow);
 }
 
 /* ── Legacy solid window (kept for backwards compat; matches glass geometry) ── */
@@ -95,28 +103,29 @@
   overflow: hidden;
   z-index: var(--z-window, 400);
   transition:
-    border-color 180ms var(--win-open-timing),
-    box-shadow 200ms var(--win-open-timing),
-    filter 180ms var(--win-open-timing);
+    border-color var(--id-dur-fast) var(--win-open-timing),
+    box-shadow var(--id-dur-normal) var(--win-open-timing);
 }
 
 .window-element.window-focused {
   border-color: var(--win-border-active);
   box-shadow: var(--win-shadow-active);
-  filter: none;
 }
 
 .window-element:not(.window-focused) {
-  filter: brightness(0.96) saturate(0.92);
+  border-color: var(--win-border-color);
+  box-shadow: var(--win-shadow);
 }
 
 .window-element-glass,
 .window-element {
-  width: clamp(320px, 78vw, 1000px);
-  height: clamp(320px, 62vh, 500px);
+  width: clamp(360px, 74vw, 1120px);
+  height: clamp(320px, 64vh, 760px);
+  min-width: 320px;
+  min-height: 240px;
   max-width: calc(100vw - 24px);
-  max-height: calc(100vh - 72px);
-  max-height: calc(100dvh - 72px);
+  max-height: calc(100vh - var(--gb-chrome-bottom, var(--taskbar-h, 30px)) - 24px);
+  max-height: calc(100dvh - var(--gb-chrome-bottom, var(--taskbar-h, 30px)) - 24px);
 }
 
 /* VB6/Delphi-style floating tool windows: slim titlebar, no status bar
@@ -129,8 +138,8 @@
 }
 
 .window-tool .window-header-glass {
-  height: 30px;
-  padding: 0 10px;
+  height: var(--win-tool-titlebar-h);
+  padding: 0 4px 0 10px;
   border-bottom-width: 1px;
 }
 
@@ -142,9 +151,15 @@
   display: none;
 }
 
-.window-tool .window-dot {
-  width: 10px;
-  height: 10px;
+.window-tool .window-dot,
+.window-tool .window-sanity-btn {
+  width: 26px;
+  height: 22px;
+}
+
+.window-tool .window-header-icon svg {
+  width: 14px;
+  height: 14px;
 }
 
 /* Compact popup-sized tool window (e.g. the Vibe Members list). Fixed size
@@ -253,58 +268,132 @@
 }
 
 
-/* ── Titlebar (modern, 40px, minimal) ── */
+/* ── Titlebar (34px, assistant proportions) ───────────────────────────
+   #3369 — geometry matches assistant/titlebar.css: 34px tall, 12px leading
+   inset, 4px trailing inset, one hairline separator. The app icon sits at the
+   leading edge, the title is centred, and the window controls are grouped at
+   the trailing edge. */
 
 .window-header-glass {
-  height: 40px;
+  height: var(--win-titlebar-h);
   background: var(--win-titlebar-bg);
-  display: flex;
+  display: grid;
+  grid-template-columns:
+    minmax(var(--win-controls-w), 1fr)
+    minmax(0, 2fr)
+    minmax(var(--win-controls-w), 1fr);
   align-items: center;
-  padding: 0 14px;
+  padding: 0 4px 0 12px;
   border-bottom: 1px solid var(--win-titlebar-sep);
   user-select: none;
   cursor: move;
   flex-shrink: 0;
-  gap: 10px;
+  column-gap: 6px;
+}
+
+.window-element-glass:not(.window-focused) .window-header-glass,
+.window-element:not(.window-focused) .window-header {
+  background: var(--win-titlebar-bg-inactive);
+}
+
+.window-header-glass .window-header-lead {
+  grid-column: 1;
+  justify-self: start;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.window-header-glass .window-header-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  color: var(--id-muted);
+  flex: 0 0 16px;
+}
+
+.window-header-glass .window-header-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.window-focused .window-header-glass .window-header-icon {
+  color: var(--id-text);
 }
 
 .window-header-glass .window-dot-controls {
+  grid-column: 3;
+  justify-self: end;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 0;
   flex-shrink: 0;
-  /* Product spec (#1318): the window control buttons (▪ ▪ ✕) sit on the
-     RIGHT end of the titlebar (Windows/Delphi style). The DOM renders the
-     title first; the title has flex:1 so the dots land flush right. */
-  margin-left: 6px;
+  margin-left: 0;
 }
 
 .window-header-glass .window-title {
-  flex: 1;
-  text-align: left;
-  font-family: Inter, system-ui, -apple-system, sans-serif;
+  grid-column: 2;
+  text-align: center;
+  font-family: var(--id-font-sans);
   font-size: var(--id-text-xs);
-  font-weight: 600;
-  color: var(--win-titlebar-text);
+  font-weight: 500;
+  color: var(--id-gray-400);
   pointer-events: none;
+  padding: 0 var(--id-space-2);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* ── Traffic-light caption dots (glyphs on hover) ── */
+.window-focused .window-header-glass .window-title {
+  color: var(--win-titlebar-text-active);
+}
 
-.window-dot {
+/* The app-actions affordance must fit the 34px bar; app-actions.css sizes it
+   as a 44px coarse-pointer target, which is correct inside the action menu
+   itself but too tall for the title bar. */
+.window-header-glass .window-sanity-btn {
+  width: var(--win-control-w);
+  height: var(--win-control-h);
+  border-radius: var(--id-radius-sm);
+  color: var(--id-muted);
+  flex: 0 0 auto;
+  margin-inline-end: var(--id-space-2);
+}
+
+.window-header-glass .window-sanity-btn::before {
+  inset: 0;
+}
+
+.window-header-glass .window-sanity-btn:hover,
+.window-header-glass .window-sanity-btn[aria-expanded="true"] {
+  background: var(--id-fill);
+  color: var(--id-ink);
+}
+
+.window-header-glass .window-sanity-btn svg {
   width: 14px;
   height: 14px;
-  border-radius: 50%;
+}
+
+/* ── Traffic-light caption controls (flat, assistant title-bar shape) ── */
+
+.window-dot {
+  width: var(--win-control-w);
+  height: var(--win-control-h);
+  border-radius: var(--id-radius-sm);
   cursor: pointer;
-  transition: all 150ms var(--win-open-timing);
+  transition: background var(--id-dur-fast) var(--win-open-timing),
+              color var(--id-dur-fast) var(--win-open-timing);
   display: flex;
   align-items: center;
   justify-content: center;
   position: relative;
   flex-shrink: 0;
+  color: var(--id-muted);
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

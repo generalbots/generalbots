@@ -86,8 +86,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("timeclock");
         var m = document.getElementById("tc-ot-modal");
         if (m) m.hidden = true;
     }
-    function t(key, fallback) {
-        return window.gbT ? window.gbT(key, fallback) : fallback;
+    function t(key, fallback, params) {
+        return window.gbT ? window.gbT(key, fallback, params) : fallback;
     }
     function setStatus(message, isError) {
         var el = document.getElementById("tc-status");
@@ -104,10 +104,34 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("timeclock");
         var m = document.getElementById("tc-ot-modal");
         if (m && !m.hidden) closeOtModal();
     });
+    async function loadEmployees() {
+        var select = document.getElementById("tc-employee");
+        if (!select) return;
+        try {
+            var resp = await fetch("/api/hr/employees", { credentials: "same-origin" });
+            if (!resp.ok) throw new Error("HTTP " + resp.status);
+            var data = await resp.json();
+            var list = Array.isArray(data) ? data : (data.items || data.employees || []);
+            var current = select.value;
+            while (select.options.length > 1) select.remove(1);
+            list.forEach(function (emp) {
+                if (!emp || !emp.id) return;
+                var option = document.createElement("option");
+                option.value = emp.id;
+                option.textContent = emp.name || emp.full_name || emp.email || emp.id;
+                select.appendChild(option);
+            });
+            if (current) select.value = current;
+        } catch (err) {
+            setStatus(t("timeclock-employees-failed", "Could not load employees. Enter an employee id instead."), true);
+            select.setAttribute("aria-describedby", "tc-status");
+        }
+    }
+
     var openBtn = document.getElementById("tc-ot-open");
     var cancelBtn = document.getElementById("tc-ot-cancel");
     var otForm = document.getElementById("tc-ot-form");
-    if (openBtn) openBtn.addEventListener("click", openOtModal);
+    if (openBtn) openBtn.addEventListener("click", function () { loadEmployees(); openOtModal(); });
     if (cancelBtn) cancelBtn.addEventListener("click", closeOtModal);
 
     function submitOtForm(event) {
@@ -127,8 +151,12 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("timeclock");
             body: JSON.stringify(data)
         })
             .then(function(r) {
-                if (!r.ok) throw new Error("HTTP " + r.status);
-                return r.json();
+                return r.json().catch(function() { return {}; }).then(function(body) {
+                    if (!r.ok) {
+                        throw new Error((body && (body.error || body.detail)) || ("HTTP " + r.status));
+                    }
+                    return body;
+                });
             })
             .then(function(resp) {
                 if (resp && resp.ok) {
@@ -141,7 +169,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("timeclock");
                 }
             })
             .catch(function(err) {
-                setStatus(t("timeclock-network-error", "Network error. Please try again."), true);
+                setStatus(t("timeclock-request-failed", "Could not send the request: {error}", { error: err && err.message ? err.message : "" }), true);
             });
         return false;
     }

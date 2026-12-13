@@ -2418,6 +2418,8 @@ version = "7.1.2"
 dependencies = [
  "axum 0.7.9",
  "botcore",
+ "botsecurity-core",
+ "botsecurity-crypto",
  "chrono",
  "diesel",
  "log",
@@ -3642,6 +3644,7 @@ dependencies = [
  "axum 0.7.9",
  "botlib",
  "botschema",
+ "botsecurity-auth",
  "chrono",
  "diesel",
  "r2d2",

@@ -403,3 +403,11 @@ sidebar-conv-status-match = 검색과 일치하는 대화 {count}개
 sidebar-conv-loading = 대화 불러오는 중…
 sidebar-conv-no-matches = “{query}”와 일치하는 대화가 없습니다
 sidebar-conv-end = 대화 목록 끝
+
+# #3422 — shared GBModal button labels
+modal-accept = OK
+modal-cancel = 취소
+
+# #3370/#3371 share notifications
+share-notify-failed = 공유는 저장되었지만 앱 내 알림을 보낼 수 없습니다.
+share-email-failed = 공유는 저장되었지만 이메일을 보낼 수 없습니다.

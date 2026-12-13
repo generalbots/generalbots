@@ -1,0 +1,124 @@
+{
+  "note": "Shared contract for the Files-tab SharePoint import (#3445). The JS suite test asserts the built body/key and the copied rules; botdrive's sharepoint_transfer_tests.rs asserts the same vectors against safe_id and safe_destination_key.",
+  "safe_id": {
+    "accepted": [
+      "contoso.sharepoint.com,7a1b2c3d-4e5f-6789-abcd-ef0123456789,9f8e7d6c-5b4a-3928-1706-f5e4d3c2b1a0",
+      "b!AbCdEf123456",
+      "42",
+      "a~b+c%d=e:f@g"
+    ],
+    "refused": [
+      "",
+      "   ",
+      "a/b",
+      "a\\b",
+      "..",
+      "a b",
+      "a?b",
+      "a#b",
+      "a&b",
+      "a\"b",
+      "a'b",
+      "a\nb",
+      "a>b",
+      "a<b",
+      "a|b",
+      "a*b",
+      "a(b",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ]
+  },
+  "destination_key": [
+    {
+      "prefix": "",
+      "name": "contacts.csv",
+      "key": "contacts.csv"
+    },
+    {
+      "prefix": "imports/q3",
+      "name": "contacts.csv",
+      "key": "imports/q3/contacts.csv"
+    },
+    {
+      "prefix": "imports//q3/",
+      "name": "Contacts.csv",
+      "key": "imports/q3/Contacts.csv"
+    },
+    {
+      "prefix": "",
+      "name": "  spaced.csv  ",
+      "key": "spaced.csv"
+    },
+    {
+      "prefix": "",
+      "name": "",
+      "error": "empty_path"
+    },
+    {
+      "prefix": "/etc",
+      "name": "passwd",
+      "error": "absolute_path"
+    },
+    {
+      "prefix": "docs",
+      "name": "/abs.csv",
+      "error": "absolute_path"
+    },
+    {
+      "prefix": "docs",
+      "name": "a\\b.csv",
+      "error": "backslash_path"
+    },
+    {
+      "prefix": "docs",
+      "name": "a/../b.csv",
+      "error": "parent_segment"
+    },
+    {
+      "prefix": "docs",
+      "name": "a\u0000b.csv",
+      "error": "control_character"
+    },
+    {
+      "prefix": "",
+      "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "error": "segment_too_long"
+    },
+    {
+      "prefix": "s0/s1/s2/s3/s4/s5/s6/s7/s8/s9/s10/s11/s12/s13/s14/s15/s16/s17/s18/s19/s20/s21/s22/s23/s24/s25/s26/s27/s28/s29/s30/s31/s32/s33/s34/s35/s36/s37/s38/s39/s40",
+      "name": "x.csv",
+      "error": "too_deep"
+    }
+  ],
+  "request": {
+    "site_id": "contoso.sharepoint.com,7a1b2c3d-4e5f-6789-abcd-ef0123456789,9f8e7d6c-5b4a-3928-1706-f5e4d3c2b1a0",
+    "list_id": "b!AbCdEf123456",
+    "list_name": "Q3 Contacts",
+    "destination_bucket": "cristo.gborg",
+    "destination_prefix": "imports/q3",
+    "conflict": "keep_both",
+    "columns": [
+      "Title",
+      "Email"
+    ],
+    "expected_key": "imports/q3/Q3-Contacts.csv",
+    "expected_body": {
+      "site_id": "contoso.sharepoint.com,7a1b2c3d-4e5f-6789-abcd-ef0123456789,9f8e7d6c-5b4a-3928-1706-f5e4d3c2b1a0",
+      "list_id": "b!AbCdEf123456",
+      "destination_bucket": "cristo.gborg",
+      "destination_key": "imports/q3/Q3-Contacts.csv",
+      "conflict": "keep_both",
+      "mapping": [
+        {
+          "source": "Title",
+          "target": "Title"
+        },
+        {
+          "source": "Email",
+          "target": "Email"
+        }
+      ]
+    },
+    "expected_file_name": "Q3-Contacts.csv"
+  }
+}

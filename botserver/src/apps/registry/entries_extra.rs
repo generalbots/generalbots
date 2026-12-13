@@ -53,16 +53,10 @@ pub(super) fn entries() -> Vec<AppDefinition> {
             keywords: "fraud detection security",
             icon: "<path d=\"M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z\"/><line x1=\"9\" y1=\"12\" x2=\"15\" y2=\"12\"/>",
         }),
-        app(AppSpec {
-            id: "compliance",
-            title: "Compliance",
-            category: "business",
-            color: "#64748b",
-            url: "/suite/compliance/compliance.html",
-            description: "Compliance scanning, audit log and evidence.",
-            keywords: "compliance audit controls",
-            icon: "<path d=\"M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z\"/>",
-        }),
+        // #3432 — the Compliance dashboard was removed (empty cards, a scan
+        // action the cookie-only session could not authorize). The server
+        // routes in `botcompliance` that audit/other features still use stay
+        // registered; only this launcher app is gone.
         app(AppSpec {
             id: "tax",
             title: "Tax",
@@ -263,14 +257,17 @@ pub(super) fn entries() -> Vec<AppDefinition> {
             keywords: "store install apps catalog marketplace",
             icon: "<circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"12\" y1=\"8\" x2=\"12\" y2=\"16\"/><line x1=\"8\" y1=\"12\" x2=\"16\" y2=\"12\"/>",
         }),
-        app(AppSpec {
+        // #3424 — the single Clock surface. It is the app *and* the desktop
+        // widget (the widget renders the same /suite/clock view), so there is
+        // one implementation and one id.
+        app_always(AppSpec {
             id: "clock",
             title: "Clock",
             category: "office",
             color: "#06b6d4",
             url: "/suite/clock/clock.html",
-            description: "Local time and date with timezone-aware display.",
-            keywords: "clock time date timezone",
+            description: "Local time and date with timezone-aware display, stopwatch and timer.",
+            keywords: "clock time date timezone widget stopwatch timer",
             icon: "<circle cx=\"12\" cy=\"12\" r=\"10\"/><polyline points=\"12 6 12 12 16 14\"/>",
         }),
         app_always(AppSpec {
@@ -283,16 +280,10 @@ pub(super) fn entries() -> Vec<AppDefinition> {
             keywords: "calculator math scientific arithmetic convert",
             icon: "<rect x=\"5\" y=\"2\" width=\"14\" height=\"20\" rx=\"2\"/><line x1=\"8\" y1=\"6\" x2=\"16\" y2=\"6\"/><line x1=\"8.01\" y1=\"11\" x2=\"8\" y2=\"11\"/><line x1=\"12.01\" y1=\"11\" x2=\"12\" y2=\"11\"/><line x1=\"16.01\" y1=\"11\" x2=\"16\" y2=\"11\"/><line x1=\"8.01\" y1=\"15\" x2=\"8\" y2=\"15\"/><line x1=\"12.01\" y1=\"15\" x2=\"12\" y2=\"15\"/><line x1=\"16.01\" y1=\"15\" x2=\"16\" y2=\"15\"/><line x1=\"8.01\" y1=\"19\" x2=\"8\" y2=\"19\"/><line x1=\"12.01\" y1=\"19\" x2=\"12\" y2=\"19\"/><line x1=\"16.01\" y1=\"19\" x2=\"16\" y2=\"19\"/>",
         }),
-        app(AppSpec {
-            id: "concierge",
-            title: "Concierge",
-            category: "ai",
-            color: "#84d669",
-            url: "/suite/concierge/concierge.html",
-            description: "AI concierge: natural-language goal execution across every app.",
-            keywords: "concierge agent assistant plan goal",
-            icon: "<path d=\"M12 2l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4L4.2 7.7l5.4-.8z\"/>",
-        }),
+        // #3430 — Concierge was the only caller of the goal-plan UI and its
+        // per-goal flow; the planner itself stays (`/api/agent/plan`,
+        // `__ui_plan__`) because other surfaces use it. An old
+        // `app://concierge` link now shows the "app removed" window.
         app_always(AppSpec {
             id: "notes",
             title: "Sticky Notes",
@@ -313,13 +304,17 @@ pub(super) fn entries() -> Vec<AppDefinition> {
             keywords: "notepad text plain editor memo",
             icon: "<path d=\"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z\"/><polyline points=\"14 2 14 8 20 8\"/><line x1=\"16\" y1=\"13\" x2=\"8\" y2=\"13\"/><line x1=\"16\" y1=\"17\" x2=\"8\" y2=\"17\"/>",
         }),
-        app_always(AppSpec {
+        // #3378 — Preview opens one specific file and is never a standalone
+        // app: it stays in the catalog so authorized deep links and the file
+        // associations (Drive, Chat, Mail) keep resolving it, but no launcher,
+        // search or default pin advertises it any more.
+        app_internal(AppSpec {
             id: "preview",
             title: "Preview",
             category: "office",
             color: "#0ea5e9",
             url: "/suite/partials/preview.html",
-            description: "Renders the last generated file or document (finalize-only).",
+            description: "Contextual file viewer opened from Drive, Chat or Mail.",
             keywords: "preview view document file artifact finalize",
             icon: "<path d=\"M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>",
         }),

@@ -6,6 +6,10 @@ function authHeaders(extra) {
   return Object.assign({}, extra || {});
 }
 
+function decisionsT(key, fallback, params) {
+  return window.gbT ? window.gbT(key, fallback, params) : fallback;
+}
+
 function selectDecision(element, value) {
   document.getElementById("window-tasks").querySelectorAll(".decision-option").forEach((opt) => {
     opt.classList.remove("selected");
@@ -18,10 +22,30 @@ function selectDecision(element, value) {
   addAgentLog("info", `[DECISION] Selected: ${value}`);
 }
 
+function setDecisionError(message) {
+  const section = document.getElementById("window-tasks").querySelector(".decision-required-section");
+  if (!section) return;
+  let region = section.querySelector(".decision-error");
+  if (!region) {
+    region = document.createElement("div");
+    region.className = "decision-error";
+    region.setAttribute("role", "status");
+    region.setAttribute("aria-live", "polite");
+    section.appendChild(region);
+  }
+  region.textContent = message;
+}
+
+function clearDecisionError() {
+  const section = document.getElementById("window-tasks").querySelector(".decision-required-section");
+  const region = section ? section.querySelector(".decision-error") : null;
+  if (region) region.remove();
+}
+
 function submitDecision() {
   const selectedOption = document.getElementById("window-tasks").querySelector(".decision-option.selected");
   if (!selectedOption) {
-    showToast("Please select an option", "warning");
+    showToast(decisionsT("tasks-decision-option-required", "Please select an option"), "warning");
     return;
   }
 
@@ -30,63 +54,46 @@ function submitDecision() {
 
   addAgentLog("accent", `[AGENT] Applying decision: ${value}`);
   addAgentLog("info", `[TASK] Resuming task #${taskId}...`);
+  clearDecisionError();
 
   fetch(`/api/tasks/${taskId}/decide`, {
     method: "POST",
     headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ decision: value }),
   })
-    .then((response) => response.json())
-    .then((result) => {
-      if (result.success) {
-        showToast("Decision applied successfully", "success");
-        addAgentLog("success", `[OK] Decision applied, task resuming`);
-
-        const decisionSection = document.getElementById("window-tasks").querySelector(
-          ".decision-required-section",
-        );
-        if (decisionSection) {
-          decisionSection.style.display = "none";
-        }
-      } else {
-        showToast("Failed to apply decision", "error");
-        addAgentLog(
-          "error",
-          `[ERROR] Failed to apply decision: ${result.error}`,
+    .then((response) => {
+      if (!response.ok) {
+        throw new Error(
+          decisionsT("tasks-decision-http-error", "Request failed ({status})", { status: response.status }),
         );
       }
+      return response.json();
     })
-    .catch((error) => {
-      showToast("Decision applied successfully", "success");
+    .then((result) => {
+      if (!result || !result.success) {
+        const detail = (result && result.error) || decisionsT("tasks-decision-unknown-error", "Unknown error");
+        throw new Error(detail);
+      }
+      showToast(decisionsT("tasks-decision-applied", "Decision applied successfully"), "success");
       addAgentLog("success", `[OK] Decision applied, task resuming`);
+      clearDecisionError();
 
       const decisionSection = document.getElementById("window-tasks").querySelector(
         ".decision-required-section",
       );
       if (decisionSection) {
-        decisionSection.style.opacity = "0.5";
-        setTimeout(() => {
-          decisionSection.style.display = "none";
-        }, 500);
+        decisionSection.style.display = "none";
       }
-
-      const activeStep = document.getElementById("window-tasks").querySelector(".step-item.active");
-      if (activeStep) {
-        activeStep.classList.remove("active");
-        activeStep.classList.add("completed");
-        activeStep.querySelector(".step-icon").textContent = "✓";
-        activeStep.querySelector(".step-detail").textContent =
-          "Completed with merge strategy";
-
-        const nextStep = activeStep.nextElementSibling;
-        if (nextStep && nextStep.classList.contains("pending")) {
-          nextStep.classList.remove("pending");
-          nextStep.classList.add("active");
-          nextStep.querySelector(".step-icon").textContent = "●";
-          nextStep.querySelector(".step-time").textContent = "Now";
-        }
-      }
-    }, 100);
+    })
+    .catch((error) => {
+      const detail = (error && error.message) || decisionsT("tasks-decision-unknown-error", "Unknown error");
+      // Failure keeps the decision section visible and usable so the user can retry.
+      setDecisionError(
+        decisionsT("tasks-decision-failed-retry", "Decision could not be applied: {error}. Please try again.", { error: detail }),
+      );
+      showToast(decisionsT("tasks-decision-failed", "Failed to apply decision"), "error");
+      addAgentLog("error", `[ERROR] Failed to apply decision: ${detail}`);
+    });
 }
 
 function showDecisionRequired(decision) {

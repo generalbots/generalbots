@@ -73,7 +73,7 @@
 
 .lesson-item.completed .lesson-number {
     background: var(--id-accent);
-    color: white;
+    color: var(--id-on-accent);
 }
 
 .lesson-info {
@@ -93,7 +93,7 @@
 }
 
 .lesson-action {
-    color: var(--primary-color);
+    color: var(--id-accent-text);
 }
 
 /* Quiz Section */
@@ -162,7 +162,7 @@
 
 .quiz-progress-fill {
     height: 100%;
-    background: var(--primary-color);
+    background: var(--id-accent);
     border-radius: var(--id-radius-sm);
     transition: width 0.3s ease;
 }
@@ -202,12 +202,12 @@
 }
 
 .quiz-option:hover {
-    border-color: var(--primary-color);
+    border-color: var(--id-accent-text);
 }
 
 .quiz-option.selected {
-    border-color: var(--primary-color);
-    background: var(--primary-color-light);
+    border-color: var(--id-accent-text);
+    background: var(--id-accent-soft);
 }
 
 .quiz-option.correct {
@@ -233,7 +233,7 @@
 }
 
 .quiz-option.selected .option-letter {
-    background: var(--primary-color);
+    background: var(--id-accent);
     color: var(--id-on-accent);
 }
 
@@ -278,20 +278,20 @@
     width: 120px;
     height: 120px;
     border-radius: 50%;
-    background: linear-gradient(135deg, var(--primary-color), var(--id-accent));
+    background: var(--id-accent);
     display: flex;
     align-items: center;
     justify-content: center;
 }
 
 .score-circle.failed {
-    background: linear-gradient(135deg, var(--id-warn), var(--id-danger));
+    background: var(--id-warn);
 }
 
 .score-value {
     font-size: var(--text-3xl);
     font-weight: 700;
-    color: white;
+    color: var(--id-on-accent);
 }
 
 .score-details {
@@ -323,7 +323,7 @@
 
 .result-certificate {
     padding: 16px;
-    background: linear-gradient(135deg, var(--id-warn-soft), var(--id-warn-soft));
+    background: var(--id-warn-soft);
     border-radius: var(--id-radius-control);
     margin-top: 24px;
 }

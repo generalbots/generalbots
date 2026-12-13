@@ -407,3 +407,46 @@ people-no-directory = No directory entries
 people-loading-directory = Loading directory…
 people-chat = Chat
 people-chat-draft-prefix = About {name}:
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+people-email-action = メール
+people-edit-contact = 連絡先を編集
+people-chat-entity-missing = この連絡先はディレクトリにありません。再読み込みしてもう一度お試しください。
+people-chat-signin = この連絡先のチャット下書きを開始するにはサインインしてください。
+people-save-failed = 連絡先を保存できませんでした: { $reason }
+people-delete-confirm = この連絡先を削除しますか？
+people-delete-failed = 連絡先を削除できませんでした: { $reason }
+people-import-review-title = 確認が必要なインポート
+people-import-review-desc = これらの行にはメールも電話もないため、照合や重複排除ができません。手動で追加してください。
+people-import-review-row = { $line } 行目: { $values }
+people-import-review-dismiss = 閉じる
+people-import-summary = { $imported } 件をインポート、重複 { $duplicates } 件をスキップ、{ $review } 件の確認が必要です。
+people-import-review-error = 保存できませんでした（{ $reason }）
+
+# #3388 — People drill-down, de-duplication and HR handoff
+people-open-profile = プロフィールを開く
+people-back = 戻る
+people-detail-aria = 連絡先の詳細
+people-refer-hr = HR に引き継ぐ
+people-refer-title = HR に引き継ぐ
+people-refer-vacancy = 求人
+people-refer-note = 引き継ぎ理由
+people-refer-submit = 引き継ぎを送信
+people-refer-loading = 求人を読み込み中…
+people-refer-success = { $vacancy } への引き継ぎを記録しました。
+people-refer-failed = 引き継ぎを記録できませんでした ({ $reason })。
+people-refer-restricted = 候補者を引き継ぐには HR へのアクセスが必要です。
+people-refer-no-vacancy = 候補者を引き継ぐ前に求人を開いてください。
+people-refer-note-required = この引き継ぎの理由を入力してください。
+people-referred-badge = HR に引き継ぎ済み
+people-duplicate-badge = 重複の可能性
+people-duplicate-of = { $names } と重複の可能性
+people-merge-duplicate = 重複を統合
+people-merge-confirm = { $name } を { $keep } に統合しますか？重複レコードは削除されます。
+people-merge-done = 重複を統合しました。
+people-merge-failed = 重複を統合できませんでした ({ $reason })。
+people-saved = 連絡先を保存しました。
+people-created = 連絡先を追加しました。
+people-deleted = 連絡先を削除しました。
+people-activity = アクティビティ
+people-email-disabled = メール操作は無効です

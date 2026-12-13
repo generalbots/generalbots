@@ -203,3 +203,7 @@ taskbar-battery-low-notify = Низкая мощность батареи:{perce
 taskbar-battery-critical-notify = Аккумуляторная батарея:{percent}%
 taskbar-power-ac-only = Электричество переменного тока
 taskbar-power-summary = {percent}% батареи
+
+# #3379 — taskbar close-all control
+taskbar-close-all = Закрыть все окна
+taskbar-close-all-label = Закрыть все

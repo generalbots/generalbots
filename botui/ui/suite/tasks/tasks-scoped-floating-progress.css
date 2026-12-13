@@ -17,7 +17,7 @@
     font-size: var(--id-text-sm);
     font-weight: 600;
     color: var(--id-accent-text);
-    background: var(--primary-light, rgba(197, 248, 42, 0.15));
+    background: var(--id-accent-soft);
     padding: 2px 8px;
     border-radius: var(--id-radius-sm);
 }
@@ -113,7 +113,7 @@
 
 .metric-row.current-item {
     grid-column: 1 / -1;
-    background: var(--primary-light, rgba(197, 248, 42, 0.1));
+    background: var(--id-accent-soft);
     padding: 6px 8px;
     border-radius: var(--id-radius-sm);
     margin-top: 4px;
@@ -125,7 +125,7 @@
 }
 
 .metric-value {
-    color: var(--text, var(--id-surface-solid));
+    color: var(--id-ink);
     font-weight: 600;
     font-family: var(--id-font-mono);
 }

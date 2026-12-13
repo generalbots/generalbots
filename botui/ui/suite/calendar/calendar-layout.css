@@ -2,7 +2,7 @@
 
 
 .upcoming-event:hover {
-    background: var(--id-accent);
+    background: var(--id-fill);
 }
 
 .upcoming-color {
@@ -58,7 +58,7 @@
     padding: 8px 16px;
     border: 1px solid var(--border);
     border-radius: var(--id-radius-sm);
-    background: var(--id-paper);
+    background: var(--id-surface-solid);
     color: var(--id-ink);
     font-size: var(--id-text-xs);
     font-weight: 500;
@@ -67,7 +67,7 @@
 }
 
 .btn-today:hover {
-    background: var(--id-accent);
+    background: var(--id-fill);
 }
 
 .nav-buttons {
@@ -97,7 +97,7 @@
 .view-btn {
     padding: 8px 16px;
     border: none;
-    background: var(--id-paper);
+    background: var(--id-fill);
     color: var(--id-ink);
     font-size: var(--id-text-xs);
     cursor: pointer;
@@ -109,12 +109,12 @@
 }
 
 .view-btn:hover {
-    background: var(--id-accent);
+    background: var(--id-fill);
 }
 
 .view-btn.active {
-    background: var(--id-accent);
-    color: var(--id-on-accent);
+    background: var(--id-selected-bg);
+    color: var(--id-selected-text);
 }
 
 /* Calendar Grid */

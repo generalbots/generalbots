@@ -12,7 +12,7 @@
 
 .db-filter-input:focus {
   border-color: var(--id-accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--id-accent) 15%, transparent);
+  box-shadow: 0 0 0 3px var(--id-accent-soft);
 }
 
 /* ─── Data grid ───────────────────────────────────────────────────────────── */
@@ -337,7 +337,7 @@
   text-transform: uppercase;
   letter-spacing: 0.04em;
   vertical-align: middle;
-  color: var(--id-muted);
+  color: var(--id-on-accent);
   opacity: 0.9;
   flex-shrink: 0;
 }

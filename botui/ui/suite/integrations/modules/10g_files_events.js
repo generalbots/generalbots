@@ -98,6 +98,9 @@
             return;
         }
         await namespace.filesLoadTree(root);
+        if (files.provider === "sharepoint") {
+            await namespace.filesLoadLists(root);
+        }
         await namespace.filesLoadDestination(root);
         if (files.deepLinkNode) {
             var node = files.deepLinkNode;
@@ -235,6 +238,11 @@
         if (row && !checkbox) {
             focusRow(root, rowIndex(root, row));
         }
+        var retryButton = target.closest("[data-files-job-retry]");
+        if (retryButton) {
+            namespace.filesRetryJob(root, retryButton.getAttribute("data-files-job-retry"));
+            return;
+        }
         var actionButton = target.closest("[data-action]");
         if (!actionButton) {
             return;
@@ -263,6 +271,22 @@
         var target = event.target;
         if (target.matches("[data-files-provider]")) {
             namespace.filesProviderChange(root, target.value);
+            return;
+        }
+        if (target.matches("[data-files-site-select]")) {
+            namespace.filesLoadLists(root, target.value);
+            return;
+        }
+        if (target.matches("[data-files-list-select]")) {
+            namespace.filesSelectSharepointList(root, target.value);
+            return;
+        }
+        if (target.matches("[data-files-conflict]")) {
+            var policyFiles = namespace.filesState(root);
+            if (policyFiles) {
+                policyFiles.conflict = target.value;
+                namespace.filesRenderTransfer(root);
+            }
             return;
         }
         if (target.matches("[data-files-sort]")) {

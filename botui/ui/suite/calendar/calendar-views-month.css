@@ -73,7 +73,7 @@
 }
 
 .month-day:hover {
-    background: var(--id-accent);
+    background: var(--id-fill);
 }
 
 .month-day:nth-child(7n) {

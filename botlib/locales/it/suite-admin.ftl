@@ -78,3 +78,20 @@ admin-run-quality = Esegui qualità
 
 # semantic i18n key (#2542)
 admin-run-quality-desc = Validità del frame, rifiuto del consenso, errori di sandbox e utilizzo token per il registro di esecuzione recente.
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+admin-rbac-signin = La sessione è scaduta. Accedi di nuovo per gestire i ruoli.
+admin-rbac-denied = Non hai il permesso per questa azione. Chiedi a un amministratore di concedere la gestione dei ruoli.
+admin-notify-failed-to-load-permissions-reason = Impossibile caricare i permessi: { $reason }
+admin-roles-reset-confirm = Ripristinare i permessi predefiniti? Le modifiche non salvate andranno perse.
+admin-roles-duplicate-prompt = Inserisci il nome del nuovo ruolo:
+admin-roles-duplicate-title = Duplica ruolo
+admin-confirm-unavailable = Finestra di conferma non disponibile
+admin-prompt-unavailable = Finestra di input non disponibile
+admin-notify-users-assigned = { $count } utenti assegnati al ruolo
+admin-notify-groups-assigned = { $count } gruppi assegnati al ruolo
+admin-org-title = Organizzazioni
+admin-org-denied = Non hai il permesso di elencare queste organizzazioni. Chiedi accesso a un amministratore.
+admin-org-load-failed = Impossibile caricare le organizzazioni
+admin-org-create-denied = Non hai il permesso di creare un’organizzazione. Chiedi a un amministratore.
+admin-org-create-failed = Impossibile creare l’organizzazione. Controlla nome e slug.

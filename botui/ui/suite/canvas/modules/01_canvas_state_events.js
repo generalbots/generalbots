@@ -25,27 +25,118 @@
     C.gridType = "dots";
     C.snapToGrid = false;
     C.canvasBg = "var(--id-surface-solid)";
-    C.boot = function boot() {
-        if (!document.getElementById("canvas-app-root")) return;
-        C.canvas = document.getElementById("main-canvas");
-        if (!C.canvas) {
-            setTimeout(C.boot, 120);
+    C._bootAttempts = 0;
+    C._maxBootAttempts = 40;
+    C._bootTimer = null;
+
+    function bootRoot() {
+        return document.getElementById("canvas-app-root");
+    }
+
+    function bootError(message, withRetry) {
+        var root = bootRoot();
+        if (!root) return;
+        root.setAttribute("data-gb-state", "error");
+        var box = document.getElementById("canvas-boot-error");
+        if (!box) {
+            box = document.createElement("div");
+            box.setAttribute("id", "canvas-boot-error");
+            box.className = "gb-state gb-state-error";
+            box.setAttribute("role", "alert");
+            var msg = document.createElement("span");
+            msg.className = "gb-state-msg";
+            msg.textContent = message;
+            box.appendChild(msg);
+            if (withRetry) {
+                var retry = document.createElement("button");
+                retry.type = "button";
+                retry.className = "btn-secondary";
+                retry.setAttribute("id", "canvas-boot-retry");
+                retry.textContent = window.gbT ? window.gbT("canvas-retry", "Retry") : "Retry";
+                retry.addEventListener("click", function () {
+                    C._bootAttempts = 0;
+                    C.boot();
+                });
+                box.appendChild(retry);
+            }
+            root.appendChild(box);
+        }
+    }
+
+    function clearBootError() {
+        var root = bootRoot();
+        if (root) root.removeAttribute("data-gb-state");
+        var box = document.getElementById("canvas-boot-error");
+        if (box && box.parentNode) box.parentNode.removeChild(box);
+    }
+
+    function scheduleBoot() {
+        if (C._bootTimer) return;
+        if (C._bootAttempts >= C._maxBootAttempts) {
+            bootError(window.gbT
+                ? window.gbT("canvas-boot-error", "Canvas could not start.")
+                : "Canvas could not start.", true);
             return;
         }
-        C.ctx = C.canvas.getContext("2d");
+        C._bootAttempts += 1;
+        C._bootTimer = setTimeout(function () {
+            C._bootTimer = null;
+            C.boot();
+        }, C._bootAttempts < 8 ? 120 : 350);
+    }
+
+    function bindCanvas() {
+        var el = document.getElementById("main-canvas");
+        if (!el) return false;
+        C.canvas = el;
+        C.ctx = el.getContext("2d");
         C.resizeCanvas();
-        window.addEventListener("resize", C.resizeCanvas);
-        C.canvas.addEventListener("pointerdown", C.handleMouseDown);
-        C.canvas.addEventListener("pointermove", C.handleMouseMove);
-        C.canvas.addEventListener("pointerup", C.handleMouseUp);
-        C.canvas.addEventListener("wheel", C.handleWheel);
-        C.canvas.addEventListener("contextmenu", function (e) {
-            e.preventDefault();
-            C.showContextMenu(e);
-        });
-        document.addEventListener("keydown", C.handleKeyDown);
+        if (!C._resizeHooked) {
+            C._resizeHooked = true;
+            window.addEventListener("resize", C.resizeCanvas);
+        }
+        if (!el.__gbCanvasBound) {
+            el.__gbCanvasBound = true;
+            el.addEventListener("pointerdown", C.handleMouseDown);
+            el.addEventListener("pointermove", C.handleMouseMove);
+            el.addEventListener("pointerup", C.handleMouseUp);
+            el.addEventListener("wheel", C.handleWheel);
+            el.addEventListener("contextmenu", function (e) {
+                e.preventDefault();
+                C.showContextMenu(e);
+            });
+        }
+        if (!C._keydownHooked) {
+            C._keydownHooked = true;
+            document.addEventListener("keydown", C.handleKeyDown);
+        }
         C.renderLayers();
         C.loadCollaborators();
+        C._boundCanvas = el;
+        C._booted = true;
+        C._bootAttempts = 0;
+        clearBootError();
+        return true;
+    }
+
+    C.boot = function boot() {
+        if (!bootRoot()) return false;
+        if (C._booted && C._boundCanvas && C._boundCanvas === document.getElementById("main-canvas")) {
+            return true;
+        }
+        if (bindCanvas()) return true;
+        if (!C._booted) scheduleBoot();
+        return false;
+    };
+
+    if (!C._htmxHooked) {
+        C._htmxHooked = true;
+        ["htmx:afterSwap", "htmx:load", "htmx:afterSettle"].forEach(function (name) {
+            document.addEventListener(name, function () {
+                C._bootAttempts = 0;
+                C.boot();
+            });
+        });
     }
 
     C.showContextMenu = function showContextMenu(e) {
@@ -131,7 +222,7 @@
         }
     }
 
-    C.handleMouseUp = function handleMouseUp(e) {
+    C.handleMouseUp = async function handleMouseUp(e) {
         if (!C.isDrawing) return;
         C.isDrawing = false;
         const p = C.canvasPoint(e);
@@ -165,7 +256,7 @@
                 height: 0,
             });
         } else if (C.currentTool === "text") {
-            const text = (window.GBModal||{prompt:prompt}).prompt("Text content:", "");
+            const text = await (window.GBModal||{prompt:prompt}).prompt("Text content:", "");
             if (text === null || text === "") return;
             element = Object.assign({}, base, {
                 type: "text",

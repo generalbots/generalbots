@@ -384,3 +384,16 @@ chat-vm-agent-locked-tip = The selected agent runs in the Virtual Machine; choos
 chat-vm-agent-locked-note = runs in the Virtual Machine, so the Agent switch stays on while it is selected. Choose another model to turn it off.
 atende = attend
 assistant-no-update = No update available
+
+# #3379 / #3422 / #3423 — unsaved-work guard, shared close-all prompt and announcement dedupe
+window-unsaved = Unsaved changes
+window-unsaved-close-title = Close window?
+window-unsaved-close-message = Discard unsaved changes in { $window }?
+window-unsaved-close-accept = Discard changes
+close-all-title = Close all windows?
+close-all-unsaved-message = These windows have unsaved changes: { $windows }
+close-all-accept = Close without saving
+close-all-cancel = Keep open
+toast-repeated = Repeated { $count } times
+close-all-incomplete-title = Some windows stayed open
+close-all-incomplete-message = These windows could not close: { $windows }

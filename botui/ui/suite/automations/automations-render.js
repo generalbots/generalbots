@@ -56,8 +56,12 @@ async function loadConversationJobs() {
     try {
         const data = await autoApi("/api/conversation-autotasks");
         AutoState.conversationJobs = data.autotasks || data.items || [];
+        AutoState.conversationJobsError = null;
     } catch (err) {
         AutoState.conversationJobs = [];
+        AutoState.conversationJobsError = err && err.message
+            ? err.message
+            : autoT("ann-chat-jobs-load-failed", "Failed to load conversation jobs.");
     }
 }
 
@@ -84,6 +88,15 @@ function autoConversationJobHtml(job) {
 function renderConversationJobs() {
     const container = document.getElementById("auto-conversation-jobs");
     if (!container) return;
+    if (AutoState.conversationJobsError) {
+        container.innerHTML =
+            '<div class="auto-empty auto-empty-error" role="status" aria-live="polite">' +
+            autoEsc(autoT("ann-chat-jobs-load-failed", "Failed to load conversation jobs.")) +
+            ": " + autoEsc(AutoState.conversationJobsError) +
+            ' <button type="button" class="auto-link-btn" data-auto-retry-jobs="1">' +
+            autoEsc(autoT("action-retry", "Retry")) + "</button></div>";
+        return;
+    }
     const jobs = AutoState.conversationJobs || [];
     if (!jobs.length) {
         container.innerHTML = '<div class="auto-empty">' + autoT("ann-no-chat-jobs", "No conversation jobs.") + "</div>";
@@ -265,7 +278,7 @@ async function cancelConversationJob(jobId) {
 }
 
 async function deleteConversationJob(jobId) {
-    if (!(window.GBModal || { confirm: confirm }).confirm(autoT("ann-delete-job-confirm", "Delete this conversation job?"))) return;
+    if (!await (window.GBModal || { confirm: confirm }).confirm(autoT("ann-delete-job-confirm", "Delete this conversation job?"))) return;
     try {
         await autoApi("/api/conversation-autotasks/" + encodeURIComponent(jobId), { method: "DELETE" });
         await loadConversationJobs();
@@ -350,7 +363,7 @@ function stopPolling() {
 }
 
 document.addEventListener("click", function (event) {
-    const target = event.target.closest("[data-auto-close],[data-auto-edit],[data-auto-expand],[data-auto-cancel],[data-auto-run-now],[data-auto-toggle-enable],[data-auto-cancel-job],[data-auto-open-conversation],[data-auto-delete-job]");
+    const target = event.target.closest("[data-auto-close],[data-auto-edit],[data-auto-expand],[data-auto-cancel],[data-auto-run-now],[data-auto-toggle-enable],[data-auto-cancel-job],[data-auto-open-conversation],[data-auto-delete-job],[data-auto-retry-jobs]");
     if (!target) return;
     if (target.hasAttribute("data-auto-close")) { closeScheduleModal(); return; }
     if (target.hasAttribute("data-auto-edit")) { openScheduleModal(target.getAttribute("data-auto-edit")); return; }
@@ -361,6 +374,7 @@ document.addEventListener("click", function (event) {
     if (target.hasAttribute("data-auto-cancel-job")) { cancelConversationJob(target.getAttribute("data-auto-cancel-job")); return; }
     if (target.hasAttribute("data-auto-open-conversation")) { openConversationJob(target.getAttribute("data-auto-open-conversation")); return; }
     if (target.hasAttribute("data-auto-delete-job")) { deleteConversationJob(target.getAttribute("data-auto-delete-job")); return; }
+    if (target.hasAttribute("data-auto-retry-jobs")) { loadConversationJobs().then(renderConversationJobs); return; }
 });
 
 (function initAutomationsApp() {

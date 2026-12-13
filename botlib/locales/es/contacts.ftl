@@ -407,3 +407,46 @@ people-no-directory = No hay entradas en el directorio
 people-loading-directory = Cargando directorio…
 people-chat = Chatear
 people-chat-draft-prefix = Sobre {name}:
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+people-email-action = Correo
+people-edit-contact = Editar contacto
+people-chat-entity-missing = Este contacto ya no está en el directorio. Actualiza e inténtalo de nuevo.
+people-chat-signin = Inicia sesión para crear un borrador de Chat para este contacto.
+people-save-failed = No se pudo guardar este contacto: { $reason }
+people-delete-confirm = ¿Eliminar este contacto?
+people-delete-failed = No se pudo eliminar este contacto: { $reason }
+people-import-review-title = Importaciones por revisar
+people-import-review-desc = Estas filas no tienen correo ni teléfono, así que no se pueden emparejar ni deduplicar. Añádelas manualmente.
+people-import-review-row = Línea { $line }: { $values }
+people-import-review-dismiss = Descartar
+people-import-summary = Importados { $imported }, omitidos { $duplicates } duplicados, { $review } necesitan revisión.
+people-import-review-error = No se pudo guardar ({ $reason })
+
+# #3388 — People drill-down, de-duplication and HR handoff
+people-open-profile = Abrir perfil
+people-back = Volver
+people-detail-aria = Detalles del contacto
+people-refer-hr = Derivar a RR. HH.
+people-refer-title = Derivar a RR. HH.
+people-refer-vacancy = Vacante
+people-refer-note = Motivo de la derivación
+people-refer-submit = Enviar derivación
+people-refer-loading = Cargando vacantes…
+people-refer-success = Derivación registrada para { $vacancy }.
+people-refer-failed = No se pudo registrar la derivación ({ $reason }).
+people-refer-restricted = Se requiere acceso a RR. HH. para derivar un candidato.
+people-refer-no-vacancy = Abra una vacante antes de derivar un candidato.
+people-refer-note-required = Añada un motivo para esta derivación.
+people-referred-badge = Derivado a RR. HH.
+people-duplicate-badge = Posible duplicado
+people-duplicate-of = Posible duplicado de { $names }
+people-merge-duplicate = Fusionar duplicado
+people-merge-confirm = ¿Fusionar { $name } en { $keep }? El registro duplicado se eliminará.
+people-merge-done = Duplicado fusionado.
+people-merge-failed = No se pudo fusionar el duplicado ({ $reason }).
+people-saved = Contacto guardado.
+people-created = Contacto añadido.
+people-deleted = Contacto eliminado.
+people-activity = Actividad
+people-email-disabled = Las acciones de correo están desactivadas

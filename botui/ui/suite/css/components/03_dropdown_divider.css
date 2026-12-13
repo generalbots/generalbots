@@ -18,10 +18,9 @@
 }
 
 .tab {
-    padding: var(--id-space-1) var(--id-space-3);
+    padding: var(--id-space-2) var(--id-space-3);
     border: 1px solid transparent;
-    border-bottom: 2px solid transparent;
-    border-radius: var(--id-radius-pill);
+    border-radius: var(--id-radius-control);
     background: transparent;
     color: var(--id-muted);
     font-family: var(--id-font-sans);
@@ -36,11 +35,17 @@
     color: var(--id-ink);
 }
 
-.tab.active {
+.tab.active,
+.tab[aria-selected="true"] {
     color: var(--id-accent-text);
     background: var(--id-accent-soft);
-    border-color: color-mix(in srgb, var(--id-accent) 30%, transparent);
-    border-bottom-color: color-mix(in srgb, var(--id-accent) 30%, transparent);
+    border-color: transparent;
+    font-weight: 600;
+}
+
+.tab:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
 }
 
 .tab-content { padding: var(--id-space-5) 0; }

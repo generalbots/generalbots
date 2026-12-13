@@ -58,7 +58,8 @@
       state.failed = true;
       state.canImport = state.healthy = false;
       state.selectedId = state.stepUp = null;
-      failure.textContent = Vault.t("vault-error-load", "Could not load Vault items.");
+      failure.textContent = error && (error.status === 401 || error.status === 403)
+        ? Vault.deniedMessage() : Vault.t("vault-error-load", "Could not load Vault items.");
       failure.hidden = false;
     } finally {
       if (request === state.requestId && failure.isConnected) {
@@ -261,7 +262,13 @@
           : Vault.submitItemForm;
     Promise.resolve(handler()).catch(function (error) {
       if (error && error.code === "step_up_cancelled") return;
-      if (error.status === 401) Vault.state.stepUp = null;
+      if (error && (error.status === 401 || error.status === 403)) {
+        Vault.state.stepUp = null;
+        if (error.code !== "step_up_failed" && error.code !== "step_up_required") {
+          Vault.setDialogError(Vault.deniedMessage());
+          return;
+        }
+      }
       Vault.setDialogError(Vault.t("vault-error-save", "Could not save this change."));
     }).finally(function () { cancel.disabled = submit.disabled = false; });
   }
@@ -329,13 +336,6 @@
       });
     }
 
-    if (Vault.events) Vault.events.abort();
-    Vault.events = new AbortController();
-    document.addEventListener("visibilitychange", function () {
-      if (!document.hidden) return;
-      Vault.state.stepUp = null;
-      Vault.clearReveal();
-    }, { signal: Vault.events.signal });
     var list = document.getElementById("vault-list-body");
     if (list) {
       list.addEventListener("click", function (event) {
@@ -391,6 +391,35 @@
           Vault.deleteItem(item);
         }
       });
+    }
+
+    // Clear secrets and invalidate pending reveals when Vault loses visibility.
+    if (Vault.events) Vault.events.abort();
+    Vault.events = new AbortController();
+    var signal = Vault.events.signal;
+    function maskSensitive() {
+      Vault.state.stepUp = null;
+      Vault.clearReveal();
+    }
+    document.addEventListener("gb-window-close", function (event) {
+      var id = event.detail && event.detail.id;
+      if (id === "vault" || (id && id.indexOf("vault-") === 0)) {
+        maskSensitive();
+        Vault.events.abort();
+      }
+    }, { signal: signal });
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) maskSensitive();
+    }, { signal: signal });
+    window.addEventListener("pagehide", maskSensitive, { signal: signal });
+    var appRoot = document.querySelector('.gb-app[data-gb-app="vault"]');
+    var host = appRoot && (appRoot.closest('[id^="window-vault"]') || appRoot);
+    if (host && typeof MutationObserver === "function") {
+      var observer = new MutationObserver(function () {
+        if (host.hidden || host.style.display === "none") maskSensitive();
+      });
+      observer.observe(host, { attributes: true, attributeFilter: ["hidden", "style"] });
+      signal.addEventListener("abort", function () { observer.disconnect(); }, { once: true });
     }
   };
 })(window);

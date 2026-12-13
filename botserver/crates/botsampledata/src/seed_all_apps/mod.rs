@@ -19,11 +19,11 @@
 //! existing `botsampledata` contract, and carries the NOT-NULL columns the real
 //! schema requires (`org_id`, `bot_id`, `branch_id` as applicable).
 
+pub(crate) use super::db::Scopes;
 pub(crate) use diesel::prelude::*;
 pub(crate) use diesel::sql_query;
 pub(crate) use diesel::sql_types::{Integer, Nullable, Text, Uuid as SqlUuid};
 pub(crate) use uuid::Uuid;
-pub(crate) use super::db::Scopes;
 
 mod count;
 mod seed_sales;

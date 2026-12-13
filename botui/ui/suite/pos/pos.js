@@ -2,11 +2,40 @@
 'use strict';
 if (window.GBAppLifecycle) GBAppLifecycle.begin("pos");
 const PosApp = {
-    state: { products: [], cart: [], paymentMethod: 'cash', categories: [], activeCategory: 'all' },
+    state: { products: [], cart: [], paymentMethod: 'cash', categories: [], activeCategory: 'all', submitting: false, taxRate: 0 },
 
     init() {
+        const root = document.getElementById('pos-app') || document.body;
+        const attrRate = Number(root.getAttribute('data-tax-rate'));
+        let storedRate = 0;
+        try {
+            const stored = Number(localStorage.getItem('gb-pos-tax-rate'));
+            if (Number.isFinite(stored) && stored >= 0) storedRate = stored;
+        } catch (e) { storedRate = 0; }
+        this.state.taxRate = Number.isFinite(attrRate) && attrRate >= 0 ? attrRate : storedRate;
         document.getElementById('posSearch').addEventListener('input', e => this.filterProducts(e.target.value));
+        const taxInput = document.getElementById('posTaxRate');
+        if (taxInput) {
+            taxInput.value = String(this.state.taxRate);
+            taxInput.addEventListener('input', () => {
+                const rate = Number(taxInput.value);
+                this.state.taxRate = Number.isFinite(rate) && rate >= 0 ? Math.min(rate, 100) : 0;
+                try { localStorage.setItem('gb-pos-tax-rate', String(this.state.taxRate)); } catch (e) { /* storage unavailable */ }
+                this.renderCart();
+            });
+        }
+        this.updateTaxLabel();
         this.loadProducts();
+    },
+
+    taxCents(subtotalCents) {
+        return Math.round(subtotalCents * this.state.taxRate / 100);
+    },
+
+    updateTaxLabel() {
+        const label = document.querySelector('.pos-cart-total-row span');
+        if (!label) return;
+        label.textContent = window.gbT ? window.gbT('pos-tax', 'Tax') : 'Tax';
     },
 
     authToken() {
@@ -186,7 +215,7 @@ const PosApp = {
             `).join('');
         }
         const subtotalCents = this.cartSubtotalCents();
-        const taxCents = Math.round(subtotalCents * 10 / 100);
+        const taxCents = this.taxCents(subtotalCents);
         const totalCents = subtotalCents + taxCents;
         document.getElementById('cart-subtotal').textContent = this.fmt(subtotalCents / 100);
         document.getElementById('cart-tax').textContent = this.fmt(taxCents / 100);
@@ -201,9 +230,12 @@ const PosApp = {
     },
 
     async confirmOrder() {
-        if (!this.state.cart.length) return;
+        if (!this.state.cart.length || this.state.submitting) return;
+        this.state.submitting = true;
+        const confirmBtn = document.getElementById('pos-confirm');
+        if (confirmBtn) confirmBtn.disabled = true;
         const subtotalCents = this.cartSubtotalCents();
-        const taxCents = Math.round(subtotalCents * 10 / 100);
+        const taxCents = this.taxCents(subtotalCents);
         const totalCents = subtotalCents + taxCents;
         const order = {
             items: this.state.cart.map(i => ({
@@ -237,6 +269,9 @@ const PosApp = {
             } else if (window.GBModal && typeof window.GBModal.alert === 'function') {
                 window.GBModal.alert(msg, 'POS');
             }
+        } finally {
+            this.state.submitting = false;
+            if (confirmBtn) confirmBtn.disabled = !this.state.cart.length;
         }
     },
 

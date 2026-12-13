@@ -4,7 +4,7 @@ use super::wire::{presentation_id_of, slide_index_of, wire_element};
 use crate::auth::SlidesUser;
 use crate::collaboration::broadcast_slide_change;
 use crate::storage::DriveOps;
-use crate::types::{DeleteElementRequest, SaveResponse};
+use crate::types::{Animation, DeleteElementRequest, SaveResponse};
 use crate::SlidesState;
 use axum::extract::State;
 use axum::http::StatusCode;
@@ -154,6 +154,44 @@ pub async fn handle_update_element<D: DriveOps>(
         }));
     }
 
+    // The timeline replaces the whole ordered list so add, edit, reorder and
+    // delete keep the playback order the user sees (#3410). `add_animation`
+    // can only append, which would leave stale entries after a reorder.
+    if payload.get("action").and_then(|value| value.as_str()) == Some("set_animations") {
+        let element_id = payload
+            .get("element_id")
+            .and_then(|value| value.as_str())
+            .unwrap_or("");
+        if element_id.is_empty() {
+            return Err((
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "error": "element_id is required for animations" })),
+            ));
+        }
+        let animations = payload
+            .get("animations")
+            .and_then(|value| value.as_array())
+            .map(|items| animations_from_payload(items))
+            .unwrap_or_default();
+        let slide = &mut presentation.slides[slide_index];
+        match slide.elements.iter_mut().find(|item| item.id == element_id) {
+            Some(existing) => existing.animations = animations,
+            None => {
+                return Err((
+                    StatusCode::NOT_FOUND,
+                    Json(serde_json::json!({ "error": "Element not found" })),
+                ))
+            }
+        }
+        presentation.updated_at = Utc::now();
+        save_pres!(state, &user_id, &presentation);
+        return Ok(Json(SaveResponse {
+            id: presentation_id,
+            success: true,
+            message: Some("Animations saved".to_string()),
+        }));
+    }
+
     // Canvas drag/resize and inline text edits target an existing element
     // with a partial payload; merge those fields so the element type and
     // table/chart content survive instead of being rebuilt as a 0×0 shape.
@@ -298,4 +336,72 @@ pub async fn handle_delete_element<D: DriveOps>(
         success: true,
         message: Some("Element deleted".to_string()),
     }))
+}
+
+/// Maps the timeline's animation objects onto the deck model. Durations arrive
+/// in milliseconds (the editor works in ms), the stored `Animation` uses
+/// seconds like the existing `add_animation` payload.
+fn animations_from_payload(items: &[serde_json::Value]) -> Vec<Animation> {
+    items
+        .iter()
+        .filter_map(|item| {
+            let object = item.as_object()?;
+            let text = |key: &str, fallback: &str| {
+                object
+                    .get(key)
+                    .and_then(|value| value.as_str())
+                    .unwrap_or(fallback)
+                    .to_string()
+            };
+            let number = |key: &str| {
+                object
+                    .get(key)
+                    .and_then(|value| value.as_f64())
+                    .filter(|value| value.is_finite() && *value >= 0.0)
+                    .unwrap_or(0.0)
+            };
+            Some(Animation {
+                animation_type: text("animation_type", "fade"),
+                trigger: text("trigger", "on_click"),
+                duration: number("duration"),
+                delay: number("delay"),
+                direction: object
+                    .get("direction")
+                    .and_then(|value| value.as_str())
+                    .map(str::to_string),
+            })
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::animations_from_payload;
+
+    #[test]
+    fn ordered_effects_keep_their_playback_order() {
+        let payload = serde_json::json!([
+            { "animation_type": "wipe", "trigger": "on_click", "duration": 0.7, "delay": 0.0 },
+            { "animation_type": "pulse", "trigger": "after_previous", "duration": 1.2, "delay": 0.25, "direction": "up" }
+        ]);
+        let animations = animations_from_payload(payload.as_array().map(Vec::as_slice).unwrap_or_default());
+        assert_eq!(animations.len(), 2);
+        assert_eq!(animations[0].animation_type, "wipe");
+        assert_eq!(animations[1].animation_type, "pulse");
+        assert_eq!(animations[1].trigger, "after_previous");
+        assert_eq!(animations[1].direction.as_deref(), Some("up"));
+    }
+
+    #[test]
+    fn malformed_entries_and_negative_numbers_fall_back_safely() {
+        let payload = serde_json::json!([
+            { "animation_type": "fade", "duration": -3, "delay": "slow" },
+            "not-an-object"
+        ]);
+        let animations = animations_from_payload(payload.as_array().map(Vec::as_slice).unwrap_or_default());
+        assert_eq!(animations.len(), 1);
+        assert_eq!(animations[0].duration, 0.0);
+        assert_eq!(animations[0].delay, 0.0);
+        assert_eq!(animations[0].trigger, "on_click");
+    }
 }

@@ -1,16 +1,30 @@
 /* Shared component primitives in the assistant's language.
  *
- * Every value comes from the identity tokens (--id-*): the 8px spacing
- * scale, control/small radii, hairline lines, surface fills, the Fira/Inter
- * type pair and the flat shadow set. The default theme therefore renders
- * exactly like the assistant shell; another theme changes only the accent.
- * Layout (display, width, min-height) stays with each app. */
+ * SCOPE — the window manager mounts every app in a `.window-body` (or
+ * `.window-body-glass`) host, and dialogs may be appended straight to <body>.
+ * Bare-element defaults are therefore limited to those surfaces plus the
+ * shared dialog layer. Opening apps in any order, or swapping an HTMX
+ * fragment, cannot change the style of another window: nothing here matches
+ * the desktop shell or a sibling window.
+ *
+ * CASCADE — bare-element defaults are wrapped in :where() and add no
+ * specificity. An app stylesheet (loaded after launch or injected by a swap)
+ * that declares the same property always wins; this layer is a floor, never a
+ * ceiling. Class primitives keep only their class weight, so a later app rule
+ * still wins on a tie. The /assistant shell renders the reference look from
+ * the same tokens.
+ *
+ * TOKENS ONLY — colours, fonts, radii and shadows come from --id-*; spacing
+ * prefers the 4px scale (the few sub-4px insets match the assistant's rendered
+ * pixel metrics). Layout (display, width, min-height) is never declared on a
+ * bare element, so dense surfaces stay dense and document formatting keeps its
+ * own geometry. */
 
 /* ============================================ */
 /* BUTTONS                                      */
 /* ============================================ */
 
-button {
+:where(.window-body, .window-body-glass, .modal, .modal-content) :where(button) {
     font-family: inherit;
     cursor: pointer;
 }
@@ -131,8 +145,11 @@ button {
     opacity: 1;
 }
 
+/* Small and large sizes follow the assistant's dense controls: an 8px radius
+   for the small step, the control radius for the large one. */
 .btn-sm {
     padding: var(--id-space-1) var(--id-space-3);
+    border-radius: var(--id-radius-sm);
     font-size: var(--id-text-xs);
 }
 
@@ -149,8 +166,10 @@ button {
 .btn-secondary:disabled,
 .btn-ghost:disabled,
 .btn-danger:disabled,
+.btn-icon:disabled,
+.btn-icon-sm:disabled,
 .btn:disabled {
-    opacity: .45;
+    opacity: .4;
     cursor: not-allowed;
     transform: none;
 }
@@ -172,7 +191,7 @@ button {
 .form-group {
     display: flex;
     flex-direction: column;
-    gap: var(--id-space-1);
+    gap: var(--id-space-2);
     margin-bottom: var(--id-space-4);
 }
 
@@ -182,7 +201,7 @@ button {
 
 .form-row {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--id-space-4);
 }
 
@@ -190,7 +209,8 @@ button {
     font-family: var(--id-font-sans);
     font-size: var(--id-text-sm);
     font-weight: 500;
-    color: var(--id-ink);
+    color: var(--id-text);
+    margin-bottom: var(--id-space-2);
 }
 
 .form-label-sm {
@@ -202,23 +222,15 @@ button {
     color: var(--id-muted);
 }
 
+/* The explicit field classes own the form layout (full width inside a form
+   group). Bare elements below stay layout-neutral. */
 .input,
-input[type="text"],
-input[type="email"],
-input[type="password"],
-input[type="search"],
-input[type="url"],
-input[type="number"],
-input[type="tel"],
-input[type="date"],
-input[type="datetime-local"],
-textarea,
-select {
+.form-input {
     width: 100%;
     padding: var(--id-space-2) var(--id-space-3);
     border: 1px solid var(--id-line);
     border-radius: var(--id-radius-sm);
-    background: var(--gb-field, var(--id-surface-solid));
+    background-color: var(--gb-field, var(--id-surface-solid));
     color: var(--id-ink);
     font-family: var(--id-font-sans);
     font-size: var(--id-text-sm);
@@ -226,40 +238,85 @@ select {
     transition: border-color var(--id-dur-fast) var(--id-ease), box-shadow var(--id-dur-fast) var(--id-ease);
 }
 
+.form-group > input:not([type="checkbox"], [type="radio"]),
+.form-group > select,
+.form-group > textarea,
+.form-row input:not([type="checkbox"], [type="radio"]),
+.form-row select {
+    width: 100%;
+}
+
+/* Bare-element defaults: zero specificity, scoped to app/dialog surfaces, so
+   any app rule (loaded later or by a swap) wins and nothing leaks. */
+:where(.window-body, .window-body-glass, .modal, .modal-content) :where(input[type="text"], input[type="email"], input[type="password"], input[type="search"], input[type="url"], input[type="number"], input[type="tel"], input[type="date"], input[type="datetime-local"], textarea, select) {
+    padding: var(--id-space-2) var(--id-space-3);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background-color: var(--gb-field, var(--id-surface-solid));
+    color: var(--id-ink);
+    font-family: var(--id-font-sans);
+    font-size: var(--id-text-sm);
+    line-height: 1.5;
+    transition: border-color var(--id-dur-fast) var(--id-ease), box-shadow var(--id-dur-fast) var(--id-ease);
+}
+
+/* Textareas sit on paper, like the assistant's custom-instructions field. */
+:where(.window-body, .window-body-glass, .modal, .modal-content) :where(textarea) {
+    background-color: var(--id-paper);
+    resize: vertical;
+}
+
+:where(.window-body, .window-body-glass, .modal, .modal-content) :where(textarea):focus {
+    border-color: var(--id-accent);
+    box-shadow: var(--id-focus);
+    outline: none;
+}
+
 .input:focus,
-input:focus,
-textarea:focus,
-select:focus {
+.form-input:focus,
+:where(.window-body, .window-body-glass, .modal, .modal-content) :where(input, select):focus {
     outline: none;
     border-color: var(--id-accent);
     box-shadow: none;
 }
 
-.input::placeholder,
-input::placeholder,
-textarea::placeholder {
+:where(.window-body, .window-body-glass, .modal, .modal-content) :where(input, textarea)::placeholder {
     color: var(--id-gray-400);
 }
 
-.input:disabled,
-input:disabled,
-textarea:disabled,
-select:disabled {
-    opacity: .5;
+:where(.window-body, .window-body-glass, .modal, .modal-content) :where(input, textarea, select):disabled {
+    opacity: .4;
     cursor: not-allowed;
 }
 
-textarea {
-    min-height: 80px;
-    resize: vertical;
+/* Invalid fields carry the danger stroke, matching the assistant's inline
+   rename/field errors. Apps can opt in with aria-invalid or their own class. */
+:where(.window-body, .window-body-glass, .modal, .modal-content) :where(input, textarea, select)[aria-invalid="true"],
+.input-error,
+.form-input-error {
+    border-color: var(--id-danger-line);
 }
 
-select {
+:where(.window-body, .window-body-glass, .modal, .modal-content) :where(input, textarea, select)[aria-invalid="true"]:focus,
+.input-error:focus,
+.form-input-error:focus {
+    border-color: var(--id-danger);
+    box-shadow: var(--id-focus);
+}
+
+/* Chevron drawn from token colours (no literal hex in a data URI) so it
+   follows the accent/neutral of the active theme. */
+:where(.window-body, .window-body-glass, .modal, .modal-content) :where(select) {
     cursor: pointer;
     appearance: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+    background-image:
+        linear-gradient(45deg, transparent 50%, var(--id-muted) 50%),
+        linear-gradient(135deg, var(--id-muted) 50%, transparent 50%);
+    background-position:
+        calc(100% - 16px) 50%,
+        calc(100% - 11px) 50%;
+    background-size: 5px 5px, 5px 5px;
     background-repeat: no-repeat;
-    background-position: right 12px center;
     padding-right: var(--id-space-8);
 }
 
@@ -280,86 +337,13 @@ select {
     padding-left: var(--id-space-10);
 }
 
-.checkbox,
-.radio {
-    display: flex;
-    align-items: center;
-    gap: var(--id-space-2);
-    cursor: pointer;
-}
-
-.checkbox input[type="checkbox"] {
-    width: 18px;
-    height: 18px;
-    border: 1px solid var(--id-line);
-    border-radius: var(--id-radius-sm);
-    accent-color: var(--id-accent);
-    cursor: pointer;
-}
-
-.radio input[type="radio"] {
-    width: 18px;
-    height: 18px;
-    accent-color: var(--id-accent);
-    cursor: pointer;
-}
-
-.checkbox span,
-.radio span {
-    font-size: var(--id-text-sm);
-    color: var(--id-text);
-}
-
-.toggle {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    gap: var(--id-space-2);
-    cursor: pointer;
-}
-
-.toggle input {
-    position: absolute;
-    opacity: 0;
-    width: 0;
-    height: 0;
-}
-
-.toggle-track {
-    width: 36px;
-    height: 20px;
-    border-radius: var(--id-radius-pill);
-    background: var(--id-fill);
-    border: 1px solid var(--id-line);
-    transition: background var(--id-dur-fast) var(--id-ease), border-color var(--id-dur-fast) var(--id-ease);
-}
-
-.toggle input:checked + .toggle-track {
-    background: var(--id-accent);
-    border-color: var(--id-accent);
-}
-
-.toggle-thumb {
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: var(--id-surface-solid);
-    box-shadow: var(--id-shadow-card);
-    transition: transform var(--id-dur-fast) var(--id-ease);
-}
-
-.toggle input:checked ~ .toggle-thumb {
-    transform: translateX(16px);
-}
-
 @media (prefers-reduced-motion: reduce) {
     .btn-primary, .btn-secondary, .btn-ghost, .btn-danger,
-    .btn-icon, .btn-icon-sm, .input, input, textarea, select,
-    .toggle-track, .toggle-thumb {
+    .btn-icon, .btn-icon-sm, .input, .form-input {
         animation: none !important;
+        transition: none !important;
+    }
+    :where(.window-body, .window-body-glass) :where(input, textarea, select) {
         transition: none !important;
     }
 }

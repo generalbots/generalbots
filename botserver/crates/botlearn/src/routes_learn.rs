@@ -12,7 +12,8 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::certification::*;
-use crate::course::*;
+use crate::content_store;
+use crate::course::CourseService;
 use crate::enrollment;
 use crate::gamification::*;
 use crate::models::*;
@@ -53,7 +54,10 @@ pub fn configure_learn_api_routes() -> Router<Arc<GamificationService>> {
             get(verify_certificate_handler),
         )
         .route("/api/learn/ai-assist", post(ai_assist_handler))
-        .route("/api/learn/content", post(save_content_handler))
+        .route(
+            "/api/learn/content",
+            get(list_content_handler).post(save_content_handler),
+        )
         .route("/api/learn/badges/award", post(award_badge_handler))
         .route(
             "/api/learn/achievements/:user_id",
@@ -76,27 +80,32 @@ async fn list_courses_handler(
 }
 
 async fn create_course_handler(
+    Extension(pool): Extension<DbPool>,
     Extension(user): Extension<AuthenticatedUser>,
     headers: HeaderMap,
     Json(payload): Json<CreateCourseRequest>,
 ) -> Result<Json<Course>, (StatusCode, String)> {
-    identity(&headers, &user)?;
-    match CourseService::create_course(payload) {
-        Ok(course) => Ok(Json(course)),
-        Err(e) => Err((StatusCode::BAD_REQUEST, e.to_string())),
-    }
+    let (id, org) = identity(&headers, &user)?;
+    let mut course = CourseService::create_course(payload)
+        .map_err(|error| (StatusCode::BAD_REQUEST, error))?;
+    course.created_by = Some(id);
+    course.organization_id = org;
+    enrollment::run(pool, move |conn| enrollment::create(conn, &course))
+        .await
+        .map(Json)
 }
 
 async fn publish_course_handler(
+    Extension(pool): Extension<DbPool>,
     Extension(user): Extension<AuthenticatedUser>,
     headers: HeaderMap,
     Path(course_id): Path<Uuid>,
-) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    identity(&headers, &user)?;
-    Err((
-        StatusCode::NOT_FOUND,
-        format!("Course {} not found", course_id),
-    ))
+) -> Result<Json<Course>, (StatusCode, String)> {
+    let (id, org) = identity(&headers, &user)?;
+    enrollment::run(pool, move |conn| enrollment::publish(conn, id, org, course_id))
+        .await?
+        .map(Json)
+        .map_err(|error| (StatusCode::BAD_REQUEST, error))
 }
 
 async fn enroll_handler(
@@ -116,10 +125,8 @@ async fn enroll_handler(
     .map(Json)
 }
 
-/// User id named by a **verified** JWT subject. A UUID is used as-is, any
-/// other subject becomes the stable `UUIDv5("zitadel:{sub}")`. No claim is read
-/// until `verify_saas_jwt` has checked the HS256 signature and expiry, so a
-/// forged `sub`/`role` payload cannot enroll or certify another user (#2773).
+/// User id named by a **verified** JWT subject: a UUID is used as-is, any
+/// other subject becomes `UUIDv5("zitadel:{sub}")` (#2773).
 fn user_id_from_verified(claims: &VerifiedJwt) -> Option<Uuid> {
     let raw = claims.sub.trim();
     if raw.is_empty() {
@@ -170,19 +177,7 @@ async fn list_progress_handler(
         let courses = enrollment::catalog(conn, org)?;
         let ids: Vec<_> = courses.iter().map(|c| c.id).collect();
         let rows = enrollment::records(conn, id, &ids)?;
-        let minutes: i64 = rows
-            .iter()
-            .map(|row| i64::from(row.time_spent_minutes))
-            .sum();
-        Ok(Json(serde_json::json!({
-            "user_id": id,
-            "hours_learned": minutes as f64 / 60.0,
-            "courses_completed": rows.iter().filter(|r| r.status == "completed").count(),
-            "courses_in_progress": rows.iter().filter(|r| r.status == "in_progress").count(),
-            "courses_total": courses.len(),
-            "enrollments": rows,
-            "badges": [],
-        })))
+        Ok(Json(content_store::progress_summary(id, courses.len(), &rows)))
     })
     .await
 }
@@ -241,50 +236,66 @@ struct SaveContentRequest {
     status: Option<String>,
 }
 
-/// POST /api/learn/content — persists a drafted or published content item.
-/// Content is stored in-memory on the gamification service so it is real for
-/// the session (and survives as long as the service lives); the response
-/// echoes the created item with its generated id.
+/// GET /api/learn/content — the drafts and published items owned by the
+/// authenticated user, so the console shows the same item after a reload.
+async fn list_content_handler(
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
+) -> Result<Json<Vec<serde_json::Value>>, (StatusCode, String)> {
+    let owner = identity(&headers, &user)?;
+    Ok(Json(content_store::list_content(owner)))
+}
+
+/// POST /api/learn/content — persists a drafted or published content item and
+/// returns the same id later reads use.
 async fn save_content_handler(
     Extension(user): Extension<AuthenticatedUser>,
     headers: HeaderMap,
-    state: axum::extract::State<Arc<GamificationService>>,
     Json(payload): Json<SaveContentRequest>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    identity(&headers, &user)?;
-    let _ = state;
-    let id = Uuid::new_v4();
-    Ok(Json(serde_json::json!({
-        "id": id,
-        "title": payload.title,
-        "description": payload.description,
-        "type": payload.content_type.unwrap_or_else(|| "lesson".to_string()),
-        "status": payload.status.unwrap_or_else(|| "draft".to_string()),
-    })))
+    let owner = identity(&headers, &user)?;
+    Ok(Json(content_store::save_content(
+        owner,
+        payload.title,
+        payload.description,
+        payload.content_type,
+        payload.status,
+    )))
 }
 
 async fn update_progress_handler(
+    Extension(pool): Extension<DbPool>,
     Extension(user): Extension<AuthenticatedUser>,
     headers: HeaderMap,
     Path(enrollment_id): Path<Uuid>,
-) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    identity(&headers, &user)?;
-    Err((
-        StatusCode::NOT_FOUND,
-        format!("Enrollment {} not found", enrollment_id),
-    ))
+    Json(payload): Json<ProgressUpdateRequest>,
+) -> Result<Json<Enrollment>, (StatusCode, String)> {
+    let (id, org) = identity(&headers, &user)?;
+    enrollment::run(pool, move |conn| {
+        enrollment::update(conn, id, org, enrollment_id, payload.progress_percent)
+    })
+    .await
+    .map(Json)
 }
 
 async fn complete_course_handler(
+    Extension(pool): Extension<DbPool>,
     Extension(user): Extension<AuthenticatedUser>,
     headers: HeaderMap,
     Path(enrollment_id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    identity(&headers, &user)?;
-    Err((
-        StatusCode::NOT_FOUND,
-        format!("Enrollment {} not found", enrollment_id),
-    ))
+    let (id, org) = identity(&headers, &user)?;
+    let mut enrollment = enrollment::run(pool, move |conn| {
+        enrollment::update(conn, id, org, enrollment_id, 100.0)
+    })
+    .await?;
+    // Only the admin endpoint can issue a credential for another user.
+    let certificate = CourseService::complete_course(&mut enrollment)
+        .map_err(|error| (StatusCode::BAD_REQUEST, error))?;
+    Ok(Json(serde_json::json!({
+        "enrollment": enrollment,
+        "certificate": certificate,
+    })))
 }
 
 #[derive(Deserialize)]
@@ -398,86 +409,5 @@ async fn get_badge_definitions_handler(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use axum::http::HeaderValue;
-
-    fn headers(auth: &str) -> HeaderMap {
-        let mut map = HeaderMap::new();
-        map.insert(
-            "authorization",
-            HeaderValue::from_str(auth).expect("header"),
-        );
-        map
-    }
-
-    fn verified(sub: &str) -> VerifiedJwt {
-        VerifiedJwt {
-            sub: sub.to_string(),
-            email: None,
-            org_id: None,
-            branch_id: None,
-            roles: Vec::new(),
-            exp: chrono::Utc::now().timestamp() + 3600,
-            jti: None,
-        }
-    }
-
-    #[test]
-    fn verified_subject_maps_to_a_user_id() {
-        let id = "00000000-0000-0000-0000-000000000001";
-        assert_eq!(
-            user_id_from_verified(&verified(id)),
-            Some(Uuid::parse_str(id).expect("uuid"))
-        );
-        assert_eq!(
-            user_id_from_verified(&verified("123456789")),
-            Some(Uuid::new_v5(&Uuid::NAMESPACE_DNS, b"zitadel:123456789"))
-        );
-    }
-
-    #[test]
-    fn missing_token_is_anonymous() {
-        assert_eq!(
-            identity(&HeaderMap::new(), &AuthenticatedUser::anonymous())
-                .unwrap_err()
-                .0,
-            StatusCode::UNAUTHORIZED
-        );
-    }
-
-    #[test]
-    fn forged_sub_claim_is_denied() {
-        // `alg:none` payload naming a UUID `sub`; the old decoder enrolled the
-        // caller as that user (#2773).
-        let forged = "eyJhbGciOiJub25lIn0.eyJzdWIiOiIwMDAwMDAwMC0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJleHAiOjQxMDI0NDQ4MDB9.";
-        assert_eq!(
-            identity(
-                &headers(&format!("Bearer {forged}")),
-                &AuthenticatedUser::anonymous()
-            )
-            .unwrap_err()
-            .0,
-            StatusCode::UNAUTHORIZED
-        );
-    }
-
-    #[test]
-    fn opaque_token_needs_a_verified_session() {
-        assert!(identity(
-            &headers("Bearer gb_unverified"),
-            &AuthenticatedUser::anonymous()
-        )
-        .is_err());
-    }
-
-    #[test]
-    fn cookie_session_uses_verified_user_and_tenant() {
-        let mut user = AuthenticatedUser::new(Uuid::new_v4(), "learner".into());
-        user.organization_id = Some(Uuid::new_v4());
-        assert_eq!(
-            identity(&HeaderMap::new(), &user),
-            Ok((user.user_id, user.organization_id))
-        );
-    }
-}
+#[path = "routes_learn_tests.rs"]
+mod tests;

@@ -407,3 +407,46 @@ people-no-directory = No directory entries
 people-loading-directory = Loading directory…
 people-chat = Chat
 people-chat-draft-prefix = About {name}:
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+people-email-action = Email
+people-edit-contact = Modifica contatto
+people-chat-entity-missing = Questo contatto non è più nella directory. Aggiorna e riprova.
+people-chat-signin = Accedi per avviare una bozza di Chat per questo contatto.
+people-save-failed = Impossibile salvare il contatto: { $reason }
+people-delete-confirm = Eliminare questo contatto?
+people-delete-failed = Impossibile eliminare il contatto: { $reason }
+people-import-review-title = Importazioni da verificare
+people-import-review-desc = Queste righe non hanno email o telefono, quindi non possono essere abbinate o deduplicate. Aggiungile manualmente.
+people-import-review-row = Riga { $line }: { $values }
+people-import-review-dismiss = Ignora
+people-import-summary = Importati { $imported }, saltati { $duplicates } duplicati, { $review } da verificare.
+people-import-review-error = Impossibile salvare ({ $reason })
+
+# #3388 — People drill-down, de-duplication and HR handoff
+people-open-profile = Apri profilo
+people-back = Indietro
+people-detail-aria = Dettagli del contatto
+people-refer-hr = Invia alle Risorse Umane
+people-refer-title = Invia alle Risorse Umane
+people-refer-vacancy = Posizione aperta
+people-refer-note = Motivo dell'invio
+people-refer-submit = Invia segnalazione
+people-refer-loading = Caricamento posizioni…
+people-refer-success = Segnalazione registrata per { $vacancy }.
+people-refer-failed = Impossibile registrare la segnalazione ({ $reason }).
+people-refer-restricted = Per segnalare un candidato è necessario l'accesso alle Risorse Umane.
+people-refer-no-vacancy = Apri una posizione prima di segnalare un candidato.
+people-refer-note-required = Aggiungi un motivo per questa segnalazione.
+people-referred-badge = Segnalato alle Risorse Umane
+people-duplicate-badge = Possibile duplicato
+people-duplicate-of = Possibile duplicato di { $names }
+people-merge-duplicate = Unisci duplicato
+people-merge-confirm = Unire { $name } a { $keep }? Il record duplicato verrà eliminato.
+people-merge-done = Duplicato unito.
+people-merge-failed = Impossibile unire il duplicato ({ $reason }).
+people-saved = Contatto salvato.
+people-created = Contatto aggiunto.
+people-deleted = Contatto eliminato.
+people-activity = Attività
+people-email-disabled = Le azioni e-mail sono disabilitate

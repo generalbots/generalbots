@@ -21,7 +21,7 @@
 
 .loading-placeholder {
     color: var(--text-muted);
-    font-size: 0.875rem;
+    font-size: var(--id-text-sm);
     padding: 2rem;
     text-align: center;
 }
@@ -41,7 +41,7 @@
 .goals-autotask-wizard h3 { margin: 0 0 0.35rem; color: var(--text-primary); }
 .goals-autotask-wizard p { margin: 0 0 0.75rem; color: var(--text-muted); }
 .goals-autotask-form { display: grid; gap: 0.65rem; }
-.goals-autotask-form label { display: grid; gap: 0.3rem; color: var(--text-primary); font-size: 0.875rem; }
+.goals-autotask-form label { display: grid; gap: 0.3rem; color: var(--text-primary); font-size: var(--id-text-sm); }
 .goals-autotask-form select, .goals-autotask-form textarea {
     width: 100%; box-sizing: border-box; padding: 0.55rem;
     border: 1px solid var(--border-color, color-mix(in srgb, var(--id-line) 35%, transparent));
@@ -91,13 +91,13 @@
 
 .runs-toolbar h2 {
     margin: 0 0 0.25rem;
-    font-size: 1.125rem;
+    font-size: var(--id-text-lg);
     color: var(--text-primary);
 }
 
 .runs-hint {
     margin: 0;
-    font-size: 0.8125rem;
+    font-size: var(--id-text-sm);
     color: var(--text-muted);
     max-width: 46rem;
 }
@@ -108,7 +108,7 @@
     border-radius: var(--id-radius-sm);
     background: transparent;
     color: var(--text-primary);
-    font-size: 0.8125rem;
+    font-size: var(--id-text-sm);
     cursor: pointer;
     white-space: nowrap;
 }
@@ -142,7 +142,7 @@
 
 .run-objective {
     font-weight: 600;
-    font-size: 0.875rem;
+    font-size: var(--id-text-sm);
     color: var(--text-primary);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -177,7 +177,7 @@
 }
 
 .run-progress-text {
-    font-size: 0.75rem;
+    font-size: var(--id-text-xs);
     color: var(--text-secondary);
     min-width: 2.5rem;
     text-align: right;
@@ -187,7 +187,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.35rem 0.75rem;
-    font-size: 0.75rem;
+    font-size: var(--id-text-xs);
     color: var(--text-secondary);
 }
 
@@ -211,7 +211,7 @@
     border: 1px solid var(--border-color, color-mix(in srgb, var(--id-line) 35%, transparent));
     background: transparent;
     color: var(--text-primary);
-    font-size: 0.75rem;
+    font-size: var(--id-text-xs);
     cursor: pointer;
 }
 

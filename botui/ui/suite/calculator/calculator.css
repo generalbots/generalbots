@@ -10,9 +10,9 @@
   display: flex;
   height: 100%;
   min-height: 380px;
-  background: var(--surface, var(--id-surface-solid));
+  background: var(--id-surface-solid);
   color: var(--text, var(--id-ink));
-  font-family: var(--id-font-mono);
+  font-family: var(--id-font-sans);
 }
 
 .gb-calc-main {
@@ -40,9 +40,9 @@
 }
 
 .gb-calc-tab {
-  border: none;
+  border: 1px solid transparent;
   background: transparent;
-  color: var(--text-secondary, var(--id-muted));
+  color: var(--id-muted);
   font-size: var(--text-2xs);
   font-family: inherit;
   padding: 6px 12px;
@@ -52,20 +52,21 @@
 }
 
 .gb-calc-tab:hover {
-  background: var(--win-caption-hover, color-mix(in srgb, var(--id-surface-solid) 8%, transparent));
-  color: var(--text, var(--id-ink));
+  background: var(--id-hover-bg);
+  color: var(--id-ink);
 }
 
 .gb-calc-tab.active {
-  background: color-mix(in srgb, var(--id-accent) 14%, transparent);
+  background: var(--id-accent-soft);
+  border-color: var(--id-selected-line);
   color: var(--id-accent-text);
   font-weight: 600;
 }
 
 .gb-calc-tool {
-  border: 1px solid var(--shell-border, color-mix(in srgb, var(--id-surface-solid) 12%, transparent));
+  border: 1px solid var(--id-line);
   background: transparent;
-  color: var(--text-secondary, var(--id-muted));
+  color: var(--id-muted);
   font-size: var(--text-2xs);
   font-family: inherit;
   padding: 4px 8px;
@@ -74,8 +75,8 @@
 }
 
 .gb-calc-tool:hover {
-  color: var(--text, var(--id-ink));
-  background: var(--win-caption-hover, color-mix(in srgb, var(--id-surface-solid) 8%, transparent));
+  color: var(--id-ink);
+  background: var(--id-hover-bg);
 }
 
 .gb-calc-tool.active {
@@ -85,9 +86,9 @@
 
 /* Screen */
 .gb-calc-screen {
-  background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
-  border: 1px solid var(--shell-border, color-mix(in srgb, var(--id-surface-solid) 12%, transparent));
-  border-radius: var(--id-radius-sm);
+  background: var(--gb-field, var(--id-fill));
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
   padding: 10px 14px;
   text-align: right;
 }
@@ -97,8 +98,8 @@
   border: none;
   outline: none;
   background: transparent;
-  color: var(--text, var(--id-ink));
-  font-family: inherit;
+  color: var(--id-ink);
+  font-family: var(--id-font-mono);
   font-size: var(--id-text-2xl);
   text-align: right;
   caret-color: var(--id-accent-text);
@@ -108,7 +109,7 @@
   min-height: 18px;
   margin-top: 2px;
   font-size: var(--id-text-sm);
-  color: var(--text-secondary, var(--id-muted));
+  color: var(--id-muted);
 }
 
 /* Keypads */
@@ -131,18 +132,18 @@
 }
 
 .gb-calc-key {
-  border: 1px solid var(--shell-border, color-mix(in srgb, var(--id-surface-solid) 10%, transparent));
-  background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
-  color: var(--text, var(--id-ink));
+  border: 1px solid var(--id-line);
+  background: var(--id-surface-solid);
+  color: var(--id-ink);
   border-radius: var(--id-radius-sm);
   font-family: inherit;
   font-size: var(--id-text-md);
   cursor: pointer;
-  transition: background 120ms, transform 60ms;
+  transition: background 120ms var(--id-ease), transform 60ms var(--id-ease);
 }
 
 .gb-calc-key:hover {
-  background: var(--win-caption-hover, color-mix(in srgb, var(--id-surface-solid) 13%, transparent));
+  background: var(--id-hover-bg);
 }
 
 .gb-calc-key:active {
@@ -151,16 +152,23 @@
 
 .gb-calc-key.op { color: var(--id-accent-text); }
 .gb-calc-key.fn { font-size: var(--id-text-xs); }
-.gb-calc-key.warn:hover { background: color-mix(in srgb, var(--id-danger-icon) 16%, transparent); color: var(--id-danger-text); }
+.gb-calc-key.warn:hover { background: var(--id-danger-soft); color: var(--id-danger-text); }
 
 .gb-calc-key.equals {
   background: var(--id-accent);
   border-color: transparent;
-  color: var(--id-ink);
+  color: var(--id-on-accent);
   font-weight: 700;
 }
 
-.gb-calc-key.equals:hover { opacity: 0.92; }
+.gb-calc-key.equals:hover { background: var(--id-accent-hover); }
+
+.gb-calc-key:disabled,
+.gb-calc-tool:disabled,
+.gb-calc-tab:disabled {
+  opacity: var(--id-disabled-opacity);
+  cursor: not-allowed;
+}
 
 /* Converter */
 .gb-calc-converter {
@@ -183,9 +191,9 @@
   width: 100%;
   padding: 10px 12px;
   border-radius: var(--id-radius-sm);
-  border: 1px solid var(--shell-border, color-mix(in srgb, var(--id-surface-solid) 12%, transparent));
-  background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
-  color: var(--text, var(--id-ink));
+  border: 1px solid var(--id-line);
+  background: var(--gb-field, var(--id-fill));
+  color: var(--id-ink);
   font-family: inherit;
   font-size: var(--id-text-md);
   outline: none;
@@ -213,7 +221,7 @@
 .gb-calc-history {
   width: 220px;
   flex-shrink: 0;
-  border-left: 1px solid var(--shell-border, color-mix(in srgb, var(--id-surface-solid) 10%, transparent));
+  border-left: 1px solid var(--id-line);
   display: flex;
   flex-direction: column;
 }
@@ -225,7 +233,7 @@
   padding: 10px 12px;
   font-size: var(--text-2xs);
   font-weight: 600;
-  color: var(--text-secondary, var(--id-muted));
+  color: var(--id-muted);
 }
 
 .gb-calc-history-list {
@@ -248,13 +256,13 @@
 }
 
 .gb-calc-history-item:hover {
-  background: var(--win-caption-hover, color-mix(in srgb, var(--id-surface-solid) 7%, transparent));
+  background: var(--id-hover-bg);
 }
 
 .gb-calc-history-item .h-expr {
   display: block;
   font-size: var(--text-2xs);
-  color: var(--text-secondary, var(--id-muted));
+  color: var(--id-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -264,13 +272,13 @@
   display: block;
   font-size: var(--id-text-md);
   font-weight: 600;
-  color: var(--text, var(--id-ink));
+  color: var(--id-ink);
 }
 
 .gb-calc-history-empty {
   padding: 18px 12px;
   font-size: var(--text-2xs);
-  color: var(--text-secondary, var(--id-muted));
+  color: var(--id-muted);
   text-align: center;
 }
 

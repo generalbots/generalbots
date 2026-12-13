@@ -407,3 +407,46 @@ people-no-directory = Nenhuma entrada no diretório
 people-loading-directory = Carregando diretório…
 people-chat = Conversar
 people-chat-draft-prefix = Sobre {name}:
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+people-email-action = E-mail
+people-edit-contact = Editar contato
+people-chat-entity-missing = Este contato não está mais no diretório. Atualize e tente novamente.
+people-chat-signin = Entre para iniciar um rascunho de Chat para este contato.
+people-save-failed = Não foi possível salvar este contato: { $reason }
+people-delete-confirm = Excluir este contato?
+people-delete-failed = Não foi possível excluir este contato: { $reason }
+people-import-review-title = Importações para revisar
+people-import-review-desc = Estas linhas não têm e-mail nem telefone, então não podem ser correspondidas ou deduplicadas. Adicione-as manualmente.
+people-import-review-row = Linha { $line }: { $values }
+people-import-review-dismiss = Dispensar
+people-import-summary = Importados { $imported }, ignorados { $duplicates } duplicados, { $review } precisam de revisão.
+people-import-review-error = Não foi possível salvar ({ $reason })
+
+# #3388 — People drill-down, de-duplication and HR handoff
+people-open-profile = Abrir perfil
+people-back = Voltar
+people-detail-aria = Detalhes do contato
+people-refer-hr = Encaminhar ao RH
+people-refer-title = Encaminhar ao RH
+people-refer-vacancy = Vaga
+people-refer-note = Motivo do encaminhamento
+people-refer-submit = Enviar encaminhamento
+people-refer-loading = Carregando vagas…
+people-refer-success = Encaminhamento registrado para { $vacancy }.
+people-refer-failed = Não foi possível registrar o encaminhamento ({ $reason }).
+people-refer-restricted = É necessário acesso ao RH para encaminhar um candidato.
+people-refer-no-vacancy = Abra uma vaga antes de encaminhar um candidato.
+people-refer-note-required = Informe um motivo para este encaminhamento.
+people-referred-badge = Encaminhado ao RH
+people-duplicate-badge = Possível duplicado
+people-duplicate-of = Possível duplicado de { $names }
+people-merge-duplicate = Mesclar duplicado
+people-merge-confirm = Mesclar { $name } em { $keep }? O registro duplicado será excluído.
+people-merge-done = Duplicado mesclado.
+people-merge-failed = Não foi possível mesclar o duplicado ({ $reason }).
+people-saved = Contato salvo.
+people-created = Contato adicionado.
+people-deleted = Contato excluído.
+people-activity = Atividade
+people-email-disabled = As ações de e-mail estão desativadas

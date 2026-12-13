@@ -68,3 +68,6 @@ approvals-label-signed-hash = Signierter Hash
 approvals-label-records = Registereintrag
 approvals-label-step = Aktueller Schritt
 approvals-label-due = Fällig
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+approvals-status-denied = Nicht berechtigt: { $error }. Die Freigabe ist weiterhin offen — nichts wurde geändert.

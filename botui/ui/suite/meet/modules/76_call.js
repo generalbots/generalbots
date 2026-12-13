@@ -229,17 +229,21 @@
     function endCall() {
         var call = state.call;
         if (!call) return;
-        if (window.GBModal && !window.GBModal.confirm(t("meet-call-end-confirm", "End the call for everyone?"))) {
-            return;
-        }
-        MM.api(MM.callPath("/" + call.id + "/end"), { method: "POST", body: "{}" })
-            .then(function () {
-                MM.callStatus(t("meet-call-ended", "Call ended"));
-                return MM.loadCall();
-            })
-            .catch(function (error) {
-                MM.callStatus(MM.errorText(error), true);
-            });
+        var question = t("meet-call-end-confirm", "End the call for everyone?");
+        var asked = (window.GBModal && typeof window.GBModal.confirm === "function")
+            ? window.GBModal.confirm(question, { destructive: true })
+            : Promise.resolve(window.confirm(question));
+        asked.then(function (confirmed) {
+            if (!confirmed) return;
+            MM.api(MM.callPath("/" + call.id + "/end"), { method: "POST", body: "{}" })
+                .then(function () {
+                    MM.callStatus(t("meet-call-ended", "Call ended"));
+                    return MM.loadCall();
+                })
+                .catch(function (error) {
+                    MM.callStatus(MM.errorText(error), true);
+                });
+        });
     }
 
     function pendingLink() {

@@ -1538,3 +1538,32 @@ ann-via = via {channels}
 ann-waiting-events = Waiting for events…
 ann-weekly-summary = Weekly on {days} {time}
 ann-yearly-summary = Yearly on {month} {day} {time}
+ann-chat-jobs-load-failed = Impossible de charger les tâches de conversation.
+memory-load-more = Charger plus
+canvas-share-manual = Copiez ce lien pour le partager
+pos-tax = Taxe
+pos-tax-with-rate = Taxe ({rate}%)
+timeclock-employee-choose = Choisissez un employé…
+timeclock-employees-failed = Impossible de charger les employés. Saisissez l'identifiant de l'employé.
+timeclock-request-failed = Impossible d'envoyer la demande : {error}
+
+# #3362 — audit fixes
+plan-status-sync-failed = Échec de la synchronisation — conservé sur cet appareil uniquement
+o365-connect = Connecter
+o365-disconnect = Déconnecter
+pos-tax-rate = Taux de taxe (%)
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+biometry-service-unavailable = Service de biométrie indisponible. Rien n’a changé.
+brazil-title = Conformité fiscale brésilienne
+brazil-tabs-aria = Sections fiscales brésiliennes
+brazil-tab-overview = Vue d’ensemble
+brazil-tab-history = Historique
+brazil-tab-settings = Paramètres
+brazil-validators-title = Validateur rapide
+brazil-validator-kind = Type
+brazil-validator-value = Valeur
+brazil-validator-nfe-key = Clé NFe
+brazil-service-unavailable = Le service fiscal n’a pas répondu. Rien n’a été soumis.
+canvas-boot-error = Le canevas n'a pas pu démarrer.
+canvas-retry = Réessayer

@@ -23,6 +23,7 @@ var harness = require("./webtest-apps/00_harness");
   "18_canvas_org_chart_zoom",
   "19_canvas_screenshot_wireframe",
   "20_canvas_mindmap_rebalance",
+  "21_canvas_boot_mount",
 ].forEach(function (name) {
   require("./webtest-uat-gaps/" + name);
 });

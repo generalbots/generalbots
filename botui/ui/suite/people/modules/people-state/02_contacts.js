@@ -15,8 +15,9 @@
         state.selected = null;
         panel.hidden = true;
         details.replaceChildren();
+        if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
+        else (find(".pp-row[aria-current] .pp-profile") || find("#people-search")).focus();
         find(".pp-row[aria-current]")?.removeAttribute("aria-current");
-        if (returnFocus?.isConnected) returnFocus.focus();
     }
 
     function linkedPeople(label, rows) {
@@ -32,6 +33,7 @@
         detailRequest = new AbortController();
         const signal = detailRequest.signal;
         if (panel.hidden) returnFocus = document.activeElement;
+        if (state.selected !== id) find(".pp-profile-notice").textContent = "";
         state.selected = id;
         panel.hidden = false;
         details.replaceChildren(el("p", t("label-loading", "Loading…")));
@@ -65,7 +67,7 @@
             const fields = el("dl");
             for (const [label, value] of [
                 [t("people-email", "Email"), row.email],
-                [t("people-phone", "Phone"), row.phone],
+                [t("people-phone", "Phone"), row.phone || row.mobile],
                 [t("people-notes", "Notes"), type === "contact" && row.notes],
                 [t("people-tab-groups", "Groups"), data.teams?.map(team => team.name).join(", ")]
             ]) {
@@ -82,6 +84,7 @@
             linkedPeople(t("people-workspace-manager", "Manager"), data.manager ? [data.manager] : []);
             linkedPeople(t("people-workspace-reports", "Direct reports"), data.direct_reports);
             if (type === "contact") {
+                scope.decorateProfile?.(row, actions, details);
                 details.append(button(t("action-delete", "Delete"), event => removeContact(row, event.currentTarget), "pp-delete"));
             }
         } catch {
@@ -160,7 +163,8 @@
             error.textContent = t("label-saving", "Saving…");
             try {
                 const path = endpoint(type) + (row.id ? "/" + encodeURIComponent(row.id) : "");
-                const { data } = await api(path, { method: row.id ? "PUT" : "POST", body: JSON.stringify(body) });
+                const headers = contact && row.updated_at ? { "If-Match": JSON.stringify(row.updated_at) } : {};
+                const { data } = await api(path, { method: row.id ? "PUT" : "POST", headers, body: JSON.stringify(body) });
                 if (!data?.id) throw new Error();
                 if (!row.id && contact && Object.entries(body).some(([key, value]) => data[key] !== value)) {
                     error.textContent = t("xrm-rel-duplicate", "This record already exists. Review the existing details before making changes.");
@@ -168,8 +172,8 @@
                 }
                 dialog.close();
                 notice(t("xrm-rel-saved", "Record saved"));
-                scope.load();
-                showProfile(type, data.id);
+                await scope.load();
+                if (root.isConnected && profileType() === type) showProfile(type, data.id);
             } catch (failure) {
                 error.textContent = failure.status === 409 ?
                     t("people-workspace-stale", "This profile changed. Reopen it before saving.") : t("xrm-save-failed", "Save failed");
@@ -185,7 +189,10 @@
     find('[data-action="close"]').onclick = closeProfile;
     find('[data-action="add"]').onclick = () => edit(profileType());
     root.addEventListener("keydown", event => {
-        if (event.key === "Escape" && !dialog.open && !panel.hidden) closeProfile();
+        if (event.key === "Escape" && !find("dialog[open]") && !panel.hidden) {
+            event.preventDefault();
+            closeProfile();
+        }
     });
     Object.assign(scope, { showProfile, closeProfile });
 })();

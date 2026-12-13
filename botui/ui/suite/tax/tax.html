@@ -1,8 +1,9 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/tax/tax.css">
+<div class="gb-app tax-app" data-gb-app="tax">
   <header class="header">
     <h1>Gestão Fiscal</h1>
-    <div class="gb-app header-actions" data-gb-app="tax">
+    <div class="header-actions">
       <span id="currentDate"></span>
     </div>
   </header>
@@ -73,22 +74,23 @@
     <div class="tab-panel" id="panel-sped">
       <div class="sped-grid" id="spedContainer">
         <div class="sped-card">
-          <h4>SPED Contribuições</h4>
-          <span class="status" id="spedContribStatus">Aguardando geração</span>
+          <h4 data-i18n="tax-sped-contributions">SPED Contribuições</h4>
+          <span class="status" id="spedContribStatus" role="status" aria-live="polite" data-i18n="tax-sped-readonly-status">Read-only records</span>
           <div class="actions">
-            <button class="btn btn-primary btn-sm" id="btnGerarSpedContrib">Gerar</button>
-            <button class="btn btn-secondary btn-sm" id="btnDownloadSpedContrib" disabled data-i18n="action-download">Baixar</button>
+            <button class="btn btn-primary btn-sm" id="btnGerarSpedContrib" disabled aria-describedby="spedNote" data-i18n="tax-sped-generate" data-i18n-title="tax-sped-readonly-reason" data-i18n-aria-label="tax-sped-readonly-reason">Generate</button>
+            <button class="btn btn-secondary btn-sm" id="btnDownloadSpedContrib" disabled aria-describedby="spedNote" data-i18n="action-download" data-i18n-title="tax-sped-readonly-reason" data-i18n-aria-label="tax-sped-readonly-reason">Download</button>
           </div>
         </div>
         <div class="sped-card">
-          <h4>SPED Fiscal</h4>
-          <span class="status" id="spedFiscalStatus">Aguardando geração</span>
+          <h4 data-i18n="tax-sped-fiscal">SPED Fiscal</h4>
+          <span class="status" id="spedFiscalStatus" role="status" aria-live="polite" data-i18n="tax-sped-readonly-status">Read-only records</span>
           <div class="actions">
-            <button class="btn btn-primary btn-sm" id="btnGerarSpedFiscal">Gerar</button>
-            <button class="btn btn-secondary btn-sm" id="btnDownloadSpedFiscal" disabled data-i18n="action-download">Baixar</button>
+            <button class="btn btn-primary btn-sm" id="btnGerarSpedFiscal" disabled aria-describedby="spedNote" data-i18n="tax-sped-generate" data-i18n-title="tax-sped-readonly-reason" data-i18n-aria-label="tax-sped-readonly-reason">Generate</button>
+            <button class="btn btn-secondary btn-sm" id="btnDownloadSpedFiscal" disabled aria-describedby="spedNote" data-i18n="action-download" data-i18n-title="tax-sped-readonly-reason" data-i18n-aria-label="tax-sped-readonly-reason">Download</button>
           </div>
         </div>
       </div>
+      <p class="sped-note" id="spedNote" data-i18n="tax-sped-readonly-reason">This server only lists SPED periods (GET /api/tax/sped); it has no route to generate or download the file.</p>
     </div>
   </div>
 
@@ -236,6 +238,8 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+</div>
 
   <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>

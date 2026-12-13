@@ -1,0 +1,250 @@
+/* =============================================================================
+   WINDOW PANEL KIT — reusable layouts, drawers and dialogs (#3369)
+
+   Opt-in primitives that consume the metrics from 05_panels.css. Nothing
+   here applies until an app adds the class, so existing app markup keeps
+   its own layout and only gains these when it adopts the kit.
+   ============================================================================= */
+
+/* ------------------------------------------------------------------ *
+ * 4. Reusable layout primitives.                                     *
+ *                                                                    *
+ *    .gb-panel-split        rail + main                              *
+ *    .gb-panel-list-detail  list + detail                            *
+ *    .gb-panel-inspector    main + trailing inspector                *
+ *    .gb-drawer             slide-over panel (use .open)            *
+ *    .gb-dialog             header/body/footer dialog                *
+ * ------------------------------------------------------------------ */
+
+.gb-panel-split,
+.gb-panel-list-detail,
+.gb-panel-inspector {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.gb-panel-split {
+  grid-template-columns: var(--gb-panel-nav-w) minmax(0, 1fr);
+}
+
+.gb-panel-list-detail {
+  grid-template-columns: minmax(240px, 38%) minmax(0, 1fr);
+}
+
+.gb-panel-inspector {
+  grid-template-columns: minmax(0, 1fr) clamp(280px, 28%, 420px);
+}
+
+.gb-panel-nav {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  border-right: var(--gb-panel-divider);
+}
+
+.gb-panel-main {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.gb-panel-nav,
+.gb-panel-body,
+.gb-dialog-body {
+  overscroll-behavior: contain;
+}
+
+/* App panes scroll independently of the window body: wheel/touch momentum
+   stops at the pane edge instead of chaining to the desktop. */
+:is(.window-body, .window-body-glass)
+  :is(.settings-main, .drive-content, .xrm-container .xrm-view,
+      .docs-main, .mail-list, .mail-content) {
+  overscroll-behavior: contain;
+}
+
+.gb-panel-header {
+  display: flex;
+  align-items: center;
+  gap: var(--gb-panel-gap);
+  min-height: var(--gb-panel-toolbar-h);
+  padding: 0 var(--id-space-4);
+  border-bottom: var(--gb-panel-divider);
+  flex-shrink: 0;
+}
+
+.gb-panel-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--gb-panel-content-pad);
+}
+
+.gb-panel-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--id-space-2);
+  min-height: var(--gb-panel-footer-h);
+  padding: var(--id-space-2) var(--id-space-4);
+  border-top: var(--gb-panel-divider);
+  flex-shrink: 0;
+}
+
+/* Slide-over drawer: same motion language as the assistant's narrow sidebar. */
+.gb-drawer {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  width: min(420px, 92%);
+  max-width: 100%;
+  min-width: 0;
+  background: var(--id-surface-solid);
+  border-left: 1px solid var(--id-line);
+  box-shadow: var(--id-shadow-float);
+  transform: translateX(100%);
+  visibility: hidden;
+  transition:
+    transform var(--id-dur-normal) var(--id-ease),
+    visibility var(--id-dur-normal) var(--id-ease);
+}
+
+.gb-drawer.open,
+.gb-drawer.is-open {
+  transform: translateX(0);
+  visibility: visible;
+}
+
+.gb-drawer-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  background: var(--id-overlay);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--id-dur-normal) var(--id-ease),
+              visibility var(--id-dur-normal) var(--id-ease);
+}
+
+.gb-drawer.open ~ .gb-drawer-backdrop,
+.gb-drawer.is-open ~ .gb-drawer-backdrop {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* Dialog primitive: definite header/body/footer rhythm, body scrolls. */
+.gb-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 92vw);
+  max-height: min(720px, 88vh);
+  overflow: hidden;
+  background: var(--id-surface-solid);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-panel);
+  box-shadow: var(--id-shadow-float);
+}
+
+.gb-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--id-space-3);
+  min-height: var(--gb-panel-toolbar-h);
+  padding: 0 var(--id-space-5);
+  border-bottom: var(--gb-panel-divider);
+  flex-shrink: 0;
+}
+
+.gb-dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--id-space-5);
+}
+
+.gb-dialog-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--id-space-2);
+  min-height: 52px;
+  padding: var(--id-space-2) var(--id-space-5);
+  border-top: var(--gb-panel-divider);
+  flex-shrink: 0;
+}
+
+/* ------------------------------------------------------------------ *
+ * 5. Data tables and editors use the full pane width.                *
+ * ------------------------------------------------------------------ */
+
+:is(.window-body, .window-body-glass) .gb-window-content [data-gb-app] table {
+  max-width: none;
+}
+
+:is(.window-body, .window-body-glass)
+  :is(.gb-table-scroll, .table-scroll, .xrm-table-wrap) {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+/* Editors capitalise on a wide window instead of leaving dead gutters. */
+:is(.window-body, .window-body-glass)
+  :is(#chat-app .chat-layout, .docs-app .docs-main, #sheet-app) {
+  max-width: none;
+}
+
+/* ------------------------------------------------------------------ *
+ * 6. Phone widths: one pane at a time, drawers keep a return path.   *
+ * ------------------------------------------------------------------ */
+
+@media (max-width: 767px) {
+  .gb-panel-split,
+  .gb-panel-list-detail,
+  .gb-panel-inspector {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .gb-panel-nav {
+    border-right: 0;
+    border-bottom: var(--gb-panel-divider);
+  }
+
+  .gb-drawer {
+    position: fixed;
+    width: min(92vw, 360px);
+    z-index: var(--z-overlay, 1600);
+  }
+
+  :is(.window-body, .window-body-glass) [data-gb-app="settings"] .settings-main {
+    padding: var(--id-space-4);
+  }
+
+  :is(.window-body, .window-body-glass)
+    :is(.drive-header, .drive-toolbar, .xrm-container .xrm-header) {
+    padding-inline: var(--id-space-3);
+  }
+
+  :is(.window-body, .window-body-glass) .drive-content {
+    padding: var(--id-space-4);
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * 7. Reduced motion.                                                 *
+ * ------------------------------------------------------------------ */
+
+@media (prefers-reduced-motion: reduce) {
+  .gb-drawer,
+  .gb-drawer-backdrop {
+    animation: none;
+    transition: none;
+  }
+}

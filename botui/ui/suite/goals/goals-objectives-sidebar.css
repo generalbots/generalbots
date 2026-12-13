@@ -25,7 +25,7 @@
 }
 
 .sidebar-header h1 {
-    font-size: 1rem;
+    font-size: var(--id-text-base);
     font-weight: 600;
     margin: 0;
 }
@@ -42,7 +42,7 @@
     border-radius: var(--id-radius-sm);
     background: var(--bg-primary);
     color: var(--text-primary);
-    font-size: 0.875rem;
+    font-size: var(--id-text-sm);
     cursor: pointer;
 }
 
@@ -53,7 +53,7 @@
 }
 
 .nav-section h2 {
-    font-size: 0.75rem;
+    font-size: var(--id-text-xs);
     font-weight: 600;
     color: var(--text-muted);
     text-transform: uppercase;
@@ -75,7 +75,7 @@
     border: none;
     background: transparent;
     color: var(--text-secondary);
-    font-size: 0.875rem;
+    font-size: var(--id-text-sm);
     cursor: pointer;
     border-radius: var(--id-radius-sm);
     text-align: left;
@@ -109,7 +109,7 @@
 }
 
 .header-left h2 {
-    font-size: 1.25rem;
+    font-size: var(--id-text-xl);
     font-weight: 600;
     margin: 0;
 }
@@ -119,7 +119,7 @@
     background: var(--accent-color);
     color: var(--id-on-accent);
     border-radius: var(--id-radius-pill);
-    font-size: 0.75rem;
+    font-size: var(--id-text-xs);
     font-weight: 500;
 }
 
@@ -131,7 +131,7 @@
 
 .view-toggle {
     display: flex;
-    background: var(--bg-primary);
+    background: var(--id-fill);
     border-radius: var(--id-radius-sm);
     padding: 2px;
     border: 1px solid var(--border-color);
@@ -145,7 +145,7 @@
     border: none;
     background: transparent;
     color: var(--text-secondary);
-    font-size: 0.875rem;
+    font-size: var(--id-text-sm);
     cursor: pointer;
     border-radius: var(--id-radius-sm);
     transition: all 0.15s;
@@ -156,8 +156,8 @@
 }
 
 .view-btn.active {
-    background: var(--accent-color);
-    color: var(--id-on-accent);
+    background: var(--id-selected-bg);
+    color: var(--id-selected-text);
 }
 
 /* Stats Grid */
@@ -173,18 +173,19 @@
     display: flex;
     align-items: center;
     gap: 1rem;
-    padding: 1rem;
-    background: var(--bg-secondary);
-    border-radius: var(--id-radius-sm);
+    padding: var(--id-space-4);
+    background: var(--id-surface-solid);
+    border-radius: var(--id-radius-card);
     border: 1px solid var(--border-color);
+    box-shadow: var(--id-shadow-card);
 }
 
 .stat-icon {
-    font-size: 1.5rem;
+    font-size: var(--id-text-2xl);
 }
 
 .stat-value {
-    font-size: 1.5rem;
+    font-size: var(--id-text-2xl);
     font-weight: 700;
     color: var(--text-primary);
 }
@@ -194,7 +195,7 @@
 }
 
 .stat-label {
-    font-size: 0.875rem;
+    font-size: var(--id-text-sm);
     color: var(--text-muted);
 }
 

@@ -1,303 +1,327 @@
-* { margin: 0; padding: 0; box-sizing: border-box; }
-body {
-  font-family: var(--id-font-sans);
-  background: var(--bg-primary);
-  color: var(--text-primary);
-  min-height: 100vh;
+/* #3365 — scoped to the app root so the fragment cannot restyle the desktop shell. */
+[data-gb-app="fraud"], [data-gb-app="fraud"] *, [data-gb-app="fraud"] *::before, [data-gb-app="fraud"] *::after {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
 }
-.header {
-  background: var(--bg-secondary);
-  border-bottom: 1px solid var(--border-color);
+
+[data-gb-app="fraud"] {
+  display: block;
+  height: 100%;
+  overflow-y: auto;
+  background: var(--id-paper);
+  color: var(--id-text);
+  font-family: var(--id-font-sans);
+  font-size: var(--id-text-base);
+  line-height: 1.5;
+}
+
+[data-gb-app="fraud"] .header{
+  background: var(--id-surface-solid);
+  border-bottom: 1px solid var(--id-line);
   padding: 16px 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
-.header h1 { font-size: var(--id-text-xl); font-weight: 600; }
-.header-actions { display: flex; gap: 12px; align-items: center; }
-.stats-grid {
+[data-gb-app="fraud"] .header h1{ font-size: var(--id-text-xl); font-weight: 600; }
+[data-gb-app="fraud"] .header-actions{ display: flex; gap: 12px; align-items: center; }
+[data-gb-app="fraud"] .stats-grid{
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 16px;
   padding: 24px;
 }
-.stat-card {
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius);
-  padding: 20px;
+[data-gb-app="fraud"] .stat-card{
+  background: var(--id-surface-solid);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-card);
+  box-shadow: var(--id-shadow-card);
+  padding: var(--id-space-5);
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
-.stat-card .label { color: var(--text-secondary); font-size: var(--id-text-xs); }
-.stat-card .value { font-size: var(--id-text-2xl); font-weight: 700; }
-.stat-card .value.danger { color: var(--danger); }
-.stat-card .value.warning { color: var(--warning); }
-.stat-card .value.success { color: var(--success); }
-.stat-card .value.accent { color: var(--id-accent-text); }
-.tabs {
+[data-gb-app="fraud"] .stat-card .label{ color: var(--id-muted); font-size: var(--id-text-xs); }
+[data-gb-app="fraud"] .stat-card .value{ font-size: var(--id-text-2xl); font-weight: 700; }
+[data-gb-app="fraud"] .stat-card .value.danger{ color: var(--id-danger-text); }
+[data-gb-app="fraud"] .stat-card .value.warning{ color: var(--id-warn-text); }
+[data-gb-app="fraud"] .stat-card .value.success{ color: var(--id-success-text); }
+[data-gb-app="fraud"] .stat-card .value.accent{ color: var(--id-accent-text); }
+[data-gb-app="fraud"] .tabs{
   display: flex;
   gap: 0;
   padding: 0 24px;
-  border-bottom: 1px solid var(--border-color);
-  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--id-line);
+  background: var(--id-surface-solid);
 }
-.tab {
+[data-gb-app="fraud"] .tab{
   padding: 12px 20px;
   cursor: pointer;
   border-bottom: 2px solid transparent;
-  color: var(--text-secondary);
+  color: var(--id-muted);
   font-size: var(--id-text-sm);
   font-weight: 500;
-  transition: var(--transition);
+  transition: var(--id-dur-fast) var(--id-ease);
   background: none;
   border-top: none;
   border-left: none;
   border-right: none;
 }
-.tab:hover { color: var(--text-primary); }
-.tab.active { color: var(--id-accent-text); border-bottom-color: var(--id-accent); }
-.content { padding: 24px; }
-.tab-panel { display: none; }
-.tab-panel.active { display: block; }
-.table-container {
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius);
+[data-gb-app="fraud"] .tab:hover{ color: var(--id-ink); }
+[data-gb-app="fraud"] .tab.active{ color: var(--id-accent-text); border-bottom-color: var(--id-accent); }
+[data-gb-app="fraud"] .content{ padding: 24px; }
+[data-gb-app="fraud"] .tab-panel{ display: none; }
+[data-gb-app="fraud"] .tab-panel.active{ display: block; }
+[data-gb-app="fraud"] .table-container{
+  background: var(--id-surface-solid);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
   overflow: hidden;
 }
-.table-header {
+[data-gb-app="fraud"] .table-header{
   display: flex;
   justify-content: space-between;
   align-items: center;
   padding: 16px 20px;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--id-line);
 }
-.table-header h3 { font-size: var(--id-text-md); font-weight: 600; }
-.table-actions { display: flex; gap: 8px; }
-table {
+[data-gb-app="fraud"] .table-header h3{ font-size: var(--id-text-md); font-weight: 600; }
+[data-gb-app="fraud"] .table-actions{ display: flex; gap: 8px; }
+[data-gb-app="fraud"] table{
   width: 100%;
   border-collapse: collapse;
 }
-th {
+[data-gb-app="fraud"] th{
   text-align: left;
   padding: 12px 16px;
-  font-size: var(--text-2xs);
+  font-size: var(--id-text-xs);
   font-weight: 600;
-  color: var(--text-secondary);
+  color: var(--id-muted);
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  border-bottom: 1px solid var(--border-color);
-  background: var(--bg-tertiary);
+  border-bottom: 1px solid var(--id-line);
+  background: var(--id-fill);
 }
-td {
+[data-gb-app="fraud"] td{
   padding: 12px 16px;
   font-size: var(--id-text-sm);
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--id-line);
 }
-tr:hover td { background: var(--bg-tertiary); }
-.risk-bar {
+[data-gb-app="fraud"] tr:hover td{ background: var(--id-fill); }
+[data-gb-app="fraud"] .risk-bar{
   width: 80px;
   height: 8px;
-  background: var(--bg-primary);
+  background: var(--id-fill);
   border-radius: var(--id-radius-sm);
   overflow: hidden;
   display: inline-block;
   vertical-align: middle;
   margin-right: 8px;
 }
-.risk-fill {
+[data-gb-app="fraud"] .risk-fill{
   height: 100%;
   border-radius: var(--id-radius-sm);
   transition: width 0.3s ease;
 }
-.risk-fill.low { background: var(--success); }
-.risk-fill.medium { background: var(--warning); }
-.risk-fill.high { background: var(--danger); }
-.risk-text { font-size: var(--id-text-xs); font-weight: 600; }
-.status-badge {
+[data-gb-app="fraud"] .risk-fill.low{ background: var(--id-success); }
+[data-gb-app="fraud"] .risk-fill.medium{ background: var(--id-warn); }
+[data-gb-app="fraud"] .risk-fill.high{ background: var(--id-danger); }
+[data-gb-app="fraud"] .risk-text{ font-size: var(--id-text-xs); font-weight: 600; }
+[data-gb-app="fraud"] .status-badge{
   display: inline-block;
-  padding: 4px 10px;
-  border-radius: var(--id-radius-control);
-  font-size: var(--text-2xs);
+  padding: 2px var(--id-space-2);
+  border-radius: var(--id-radius-pill);
+  border: 1px solid var(--id-line);
+  font-size: var(--id-text-xs);
   font-weight: 600;
 }
-.status-badge.approved { background: color-mix(in srgb, var(--id-success) 15%, transparent); color: var(--success); }
-.status-badge.review { background: color-mix(in srgb, var(--id-warn) 15%, transparent); color: var(--warning); }
-.status-badge.blocked { background: color-mix(in srgb, var(--id-danger) 15%, transparent); color: var(--danger); }
-.toggle-switch {
+[data-gb-app="fraud"] .status-badge.approved{ background: var(--id-success-soft); border-color: var(--id-success-line); color: var(--id-success-text); }
+[data-gb-app="fraud"] .status-badge.review{ background: var(--id-warn-soft); border-color: var(--id-warn); color: var(--id-warn-text); }
+[data-gb-app="fraud"] .status-badge.blocked{ background: var(--id-danger-soft); border-color: var(--id-danger-line); color: var(--id-danger-text); }
+[data-gb-app="fraud"] .toggle-switch{
   position: relative;
   width: 40px;
   height: 22px;
   display: inline-block;
 }
-.toggle-switch input { opacity: 0; width: 0; height: 0; }
-.toggle-slider {
+[data-gb-app="fraud"] .toggle-switch input{ opacity: 0; width: 0; height: 0; }
+[data-gb-app="fraud"] .toggle-slider{
   position: absolute;
   top: 0; left: 0; right: 0; bottom: 0;
-  background: var(--bg-tertiary);
+  background: var(--id-fill);
   border-radius: var(--id-radius-control);
   cursor: pointer;
-  transition: var(--transition);
-  border: 1px solid var(--border-color);
+  transition: var(--id-dur-fast) var(--id-ease);
+  border: 1px solid var(--id-line);
 }
-.toggle-slider:before {
+[data-gb-app="fraud"] .toggle-slider:before{
   content: '';
   position: absolute;
   width: 16px;
   height: 16px;
   left: 2px;
   bottom: 2px;
-  background: var(--text-secondary);
+  background: var(--id-muted);
   border-radius: 50%;
-  transition: var(--transition);
+  transition: var(--id-dur-fast) var(--id-ease);
 }
-.toggle-switch input:checked + .toggle-slider { background: var(--id-accent); border-color: var(--id-accent); }
-.toggle-switch input:checked + .toggle-slider:before { transform: translateX(18px); background: var(--id-surface-solid); }
-.btn {
-  padding: 8px 16px;
-  border-radius: var(--radius);
-  border: 1px solid var(--border-color);
+[data-gb-app="fraud"] .toggle-switch input:checked + .toggle-slider{ background: var(--id-accent); border-color: var(--id-accent); }
+[data-gb-app="fraud"] .toggle-switch input:checked + .toggle-slider:before{ transform: translateX(18px); background: var(--id-surface-solid); }
+[data-gb-app="fraud"] .toggle-switch input:focus-visible + .toggle-slider{ box-shadow: var(--id-focus); }
+[data-gb-app="fraud"] .btn{
+  padding: var(--id-space-2) var(--id-space-4);
+  border-radius: var(--id-radius-control);
+  border: 1px solid var(--id-line);
   cursor: pointer;
-  font-size: var(--id-text-xs);
+  font-size: var(--id-text-sm);
   font-weight: 500;
-  transition: var(--transition);
+  transition: background var(--id-dur-fast) var(--id-ease), border-color var(--id-dur-fast) var(--id-ease);
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
-/* #2568: app-specific palette override of the shared .btn-primary — the
-   fraud app uses its own --accent token; only colours are overridden here
-   (the shared pattern supplies base layout). Hover is app-specific too. */
-.btn-primary {
-  background: var(--id-accent);
-  color: var(--id-on-accent);
-  border-color: var(--id-accent);
+[data-gb-app="fraud"] .btn:disabled{ opacity: var(--id-disabled-opacity); cursor: not-allowed; }
+/* .btn-primary comes from the shared primitives (components/01_button.css and
+   assistant-skin.css); the app supplies the secondary/danger variants only. */
+[data-gb-app="fraud"] .btn-secondary{
+  background: var(--id-surface-solid);
+  color: var(--id-text);
 }
-.btn-primary:hover { background: var(--accent-hover); }
-.btn-secondary {
-  background: var(--bg-tertiary);
-  color: var(--text-primary);
+[data-gb-app="fraud"] .btn-secondary:hover{ background: var(--id-fill); color: var(--id-ink); }
+[data-gb-app="fraud"] .btn-danger{
+  background: var(--id-danger-soft);
+  color: var(--id-danger-text);
+  border-color: var(--id-danger-line);
 }
-.btn-secondary:hover { background: var(--border-color); }
-.btn-danger {
-  background: var(--danger);
-  color: var(--id-surface-solid);
-  border-color: var(--danger);
-}
-.btn-sm { padding: 4px 10px; font-size: var(--text-2xs); }
-.modal-overlay {
+[data-gb-app="fraud"] .btn-sm{ padding: var(--id-space-1) var(--id-space-3); font-size: var(--id-text-xs); }
+[data-gb-app="fraud"] .modal-overlay{
   position: fixed;
   top: 0; left: 0; right: 0; bottom: 0;
-  background: color-mix(in srgb, var(--id-paper) 60%, transparent);
+  background: var(--id-overlay-heavy);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: var(--z-dropdown);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.2s ease;
+  transition: opacity var(--id-dur-normal) var(--id-ease);
 }
-.modal-overlay.active { opacity: 1; pointer-events: all; }
-.modal {
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius);
+[data-gb-app="fraud"] .modal-overlay.active{ opacity: 1; pointer-events: all; }
+[data-gb-app="fraud"] .modal{
+  background: var(--id-surface-solid);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-card);
   width: 500px;
   max-height: 80vh;
   overflow-y: auto;
-  box-shadow: var(--shadow);
+  box-shadow: var(--id-shadow-float);
 }
-.modal-header {
+[data-gb-app="fraud"] .modal-header{
   display: flex;
   justify-content: space-between;
   align-items: center;
   padding: 16px 20px;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--id-line);
 }
-.modal-header h3 { font-size: var(--id-text-md); }
-.modal-close {
+[data-gb-app="fraud"] .modal-header h3{ font-size: var(--id-text-md); }
+[data-gb-app="fraud"] .modal-close{
   background: none;
   border: none;
-  color: var(--text-secondary);
+  color: var(--id-muted);
   cursor: pointer;
   font-size: var(--id-text-xl);
   line-height: 1;
 }
-.modal-close:hover { color: var(--text-primary); }
-.modal-body { padding: 20px; }
-.modal-footer {
+[data-gb-app="fraud"] .modal-close:hover{ color: var(--id-ink); }
+[data-gb-app="fraud"] .modal-body{ padding: 20px; }
+[data-gb-app="fraud"] .modal-footer{
   display: flex;
   justify-content: flex-end;
   gap: 10px;
   padding: 16px 20px;
-  border-top: 1px solid var(--border-color);
+  border-top: 1px solid var(--id-line);
 }
-.form-group { margin-bottom: 16px; }
-.form-group label {
+[data-gb-app="fraud"] .form-group{ margin-bottom: 16px; }
+[data-gb-app="fraud"] .form-group label{
   display: block;
   font-size: var(--id-text-xs);
   font-weight: 500;
-  color: var(--text-secondary);
+  color: var(--id-muted);
   margin-bottom: 6px;
 }
-.form-group input,
-.form-group select {
+[data-gb-app="fraud"] .form-group input,
+[data-gb-app="fraud"] .form-group select{
   width: 100%;
-  padding: 8px 12px;
-  background: var(--bg-primary);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius);
-  color: var(--text-primary);
+  padding: var(--id-space-2) var(--id-space-3);
+  background: var(--gb-field);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  color: var(--id-ink);
   font-size: var(--id-text-sm);
-  transition: var(--transition);
+  font-family: var(--id-font-sans);
+  transition: border-color var(--id-dur-fast) var(--id-ease);
 }
-.form-group input:focus,
-.form-group select:focus {
+[data-gb-app="fraud"] .form-group input:focus,
+[data-gb-app="fraud"] .form-group select:focus{
   outline: none;
   border-color: var(--id-accent);
+  box-shadow: var(--id-focus);
 }
-.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.loading {
+[data-gb-app="fraud"] .form-row{ display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+[data-gb-app="fraud"] .loading{
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 40px;
-  color: var(--text-secondary);
+  gap: var(--id-space-2);
+  padding: var(--id-space-10);
+  color: var(--id-muted);
+  font-size: var(--id-text-sm);
 }
-.empty-state {
+[data-gb-app="fraud"] .loading::before{
+  content: "";
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 2px solid var(--id-line);
+  border-top-color: var(--id-accent);
+  animation: fraud-spin .8s linear infinite;
+}
+@keyframes fraud-spin { to { transform: rotate(360deg); } }
+[data-gb-app="fraud"] .empty-state{
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   padding: 60px 20px;
-  color: var(--text-secondary);
-  gap: 12px;
+  color: var(--id-muted);
+  font-size: var(--id-text-sm);
+  gap: var(--id-space-3);
 }
-.toast {
+[data-gb-app="fraud"] .toast{
   position: fixed;
   bottom: 24px;
   right: 24px;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius);
-  padding: 12px 20px;
-  box-shadow: var(--shadow);
+  background: var(--id-surface-solid);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-card);
+  padding: var(--id-space-3) var(--id-space-5);
+  box-shadow: var(--id-shadow-float);
   z-index: var(--z-system);
   transform: translateY(100px);
   opacity: 0;
-  transition: all 0.3s ease;
+  transition: transform var(--id-dur-normal) var(--id-ease), opacity var(--id-dur-normal) var(--id-ease);
 }
-.toast.show { transform: translateY(0); opacity: 1; }
-.toast.success { border-left: 3px solid var(--success); }
-.toast.error { border-left: 3px solid var(--danger); }
+[data-gb-app="fraud"] .toast.show{ transform: translateY(0); opacity: 1; }
+[data-gb-app="fraud"] .toast.success{ border-left: 3px solid var(--id-success); }
+[data-gb-app="fraud"] .toast.error{ border-left: 3px solid var(--id-danger); }
 @media (max-width: 768px) {
-  .stats-grid { grid-template-columns: 1fr 1fr; }
-  .form-row { grid-template-columns: 1fr; }
+  [data-gb-app="fraud"] .stats-grid{ grid-template-columns: 1fr 1fr; }
+  [data-gb-app="fraud"] .form-row{ grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  [data-gb-app="fraud"] *, [data-gb-app="fraud"] *::before, [data-gb-app="fraud"] *::after{
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

@@ -1,5 +1,6 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/hr/hr.css?v=2">
+<link rel="stylesheet" href="/suite/hr/hr.css?v=4">
+<link rel="stylesheet" href="/suite/hr/hr-candidates.css?v=4">
 <div class="hr-app gb-app" data-gb-app="hr">
 <header class="hr-heading">
 <h1 data-i18n="hr-management-title">HR Management</h1>
@@ -65,17 +66,20 @@
 <div class="pipeline-grid" id="pipelineGrid"></div>
 <div class="hr-section-heading">
 <h2 data-i18n="hr-candidates">Candidates</h2>
-<select id="hrCandidateQueue" aria-label="Candidates" data-i18n-aria-label="hr-candidates">
-<option value="applications" data-i18n="hr-queue-applications">Application records</option>
+<select id="hrCandidateQueue" aria-label="Candidates" data-i18n-aria-label="hr-candidates" data-i18n-title="hr-candidate-queue-title" title="Choose a queue">
 <option value="review" data-i18n="hr-queue-review">Imports to review</option>
+<option value="applications" data-i18n="hr-queue-applications">Application records</option>
 </select>
-<input type="search" id="hrCandidateSearch" data-i18n-aria-label="action-search" data-i18n-placeholder="action-search" placeholder="Search">
 </div>
-<p data-i18n="hr-queue-description">Only explicit applications appear here. Review unclassified imports separately.</p>
-<div id="hrCandidateList" class="job-list" role="status" aria-live="polite"></div>
-<footer class="hr-section-heading"><button class="btn-secondary" id="hrCandidatePrev" data-i18n="action-previous">Previous</button>
+<p class="hr-queue-description" data-i18n="hr-queue-description">Only explicit applications appear here. Review unclassified imports separately.</p>
+<p class="hr-queue-hint" data-i18n="hr-review-keyboard-hint">Open a record's review panel to advance it to a vacancy, hold it, reject it or mark it unrelated. A reason is required and the decision records the reviewer and time.</p>
+<div class="hr-toolbar"><input type="search" class="search-input" id="hrCandidateSearch" data-i18n-aria-label="action-search" data-i18n-placeholder="action-search" placeholder="Search"></div>
+<div class="job-list" id="hrCandidateList" role="status" aria-live="polite"></div>
+<footer class="hr-candidate-footer">
+<button class="btn-secondary" id="hrCandidatePrev" data-i18n="action-previous">Previous</button>
 <span id="hrCandidateCount" role="status" aria-live="polite"></span>
-<button class="btn-secondary" id="hrCandidateNext" data-i18n="action-next">Next</button></footer>
+<button class="btn-secondary" id="hrCandidateNext" data-i18n="action-next">Next</button>
+</footer>
 </section>
 <section class="hr-panel" id="hr-panel-attendance">
 <div class="hr-section-heading">
@@ -164,11 +168,11 @@
 </div>
 <div class="gb-state gb-state-loading" role="status" aria-live="polite"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error" role="alert" aria-live="assertive"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
-<script src="/suite/hr/modules/01_state_utils.js?v=2"></script>
+<script src="/suite/hr/modules/01_state_utils.js?v=4"></script>
 <script src="/suite/hr/modules/02_employees_shell.js?v=2"></script>
 <script src="/suite/hr/modules/03_tables.js?v=2"></script>
-<script src="/suite/hr/modules/04_candidates.js?v=1"></script>
-<script src="/suite/hr/modules/04_recruitment.js?v=3"></script>
+<script src="/suite/hr/modules/04_candidates.js?v=4"></script>
+<script src="/suite/hr/modules/04_recruitment.js?v=4"></script>
 <script src="/suite/hr/modules/05_attendance_perf.js?v=2"></script>
 <script src="/suite/hr/modules/06_boot.js?v=2"></script>
 

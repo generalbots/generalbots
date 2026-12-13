@@ -111,7 +111,7 @@
 .card-status {
     background: var(--id-surface-solid);
     border: 1px solid var(--id-line);
-    border-radius: var(--id-radius-card);
+    border-radius: var(--id-radius-panel);
     box-shadow: var(--id-shadow-card);
     padding: var(--id-space-4) var(--id-space-5);
     cursor: pointer;

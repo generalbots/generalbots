@@ -161,3 +161,14 @@ xrm-new-contact-label = 連絡先
 xrm-new-account-label = アカウント
 xrm-search-error = レコードを検索できません。再試行してください。
 xrm-rel-consent = マーケティングメールの受信に同意
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+xrm-record-unavailable = レコードを利用できません
+xrm-record-denied = このレコードを表示する権限がありません。
+xrm-record-unavailable-detail = レコードを利用できません（{ $status }）
+xrm-save-denied = このレコードを変更する権限がありません。管理者に依頼してください。
+xrm-record-updated = { $entity } を更新しました
+xrm-record-created = { $entity } を作成しました
+xrm-stage-move-failed = ステージの変更は保存されませんでした。アクセス権を確認して再試行してください。
+xrm-stage-request-failed = リクエストがサーバーに届きませんでした。接続を確認して再試行してください。
+xrm-delete-confirm = この { $entity } を削除しますか？操作は監査ログに記録されます。

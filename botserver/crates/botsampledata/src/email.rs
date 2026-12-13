@@ -52,10 +52,34 @@ pub fn seed(conn: &mut diesel::PgConnection) -> Result<(), String> {
     targets.dedup();
 
     let messages: &[(&str, &str, &str, &str, &str)] = &[
-        ("Welcome to General Bots", "alice@sample.com", "Hello! Glad you joined the platform.", "INBOX", "false"),
-        ("Your invoice INV-2026-0001", "billing@acme.example.com", "Your invoice is ready.", "INBOX", "false"),
-        ("Sprint planning invite", "calendar@generalbots.local", "Join us for sprint planning.", "INBOX", "true"),
-        ("Quarterly report ready", "reports@generalbots.local", "Q3 summary is available in Drive.", "INBOX", "false"),
+        (
+            "Welcome to General Bots",
+            "alice@sample.com",
+            "Hello! Glad you joined the platform.",
+            "INBOX",
+            "false",
+        ),
+        (
+            "Your invoice INV-2026-0001",
+            "billing@acme.example.com",
+            "Your invoice is ready.",
+            "INBOX",
+            "false",
+        ),
+        (
+            "Sprint planning invite",
+            "calendar@generalbots.local",
+            "Join us for sprint planning.",
+            "INBOX",
+            "true",
+        ),
+        (
+            "Quarterly report ready",
+            "reports@generalbots.local",
+            "Q3 summary is available in Drive.",
+            "INBOX",
+            "false",
+        ),
     ];
 
     for user_id in &targets {

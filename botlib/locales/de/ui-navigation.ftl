@@ -202,3 +202,7 @@ taskbar-battery-low-notify = Akku schwach: {percent} %
 taskbar-battery-critical-notify = Akku kritisch: {percent} %
 taskbar-power-ac-only = Netzbetrieb
 taskbar-power-summary = {percent} % Akku
+
+# #3379 — taskbar close-all control
+taskbar-close-all = Alle Fenster schließen
+taskbar-close-all-label = Alle schließen

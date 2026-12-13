@@ -371,7 +371,9 @@ fn every_demo_suggestion_names_an_associated_pack_tool() {
         let Some(rest) = line.trim().strip_prefix("ADD SUGGESTION TOOL ") else {
             continue;
         };
-        let Some(name) = rest.strip_prefix('"').and_then(|value| value.split('"').next())
+        let Some(name) = rest
+            .strip_prefix('"')
+            .and_then(|value| value.split('"').next())
         else {
             panic!("malformed suggestion tool declaration: {line}");
         };
@@ -386,7 +388,10 @@ fn every_demo_suggestion_names_an_associated_pack_tool() {
         );
     }
 
-    assert!(!suggestions.is_empty(), "the demo must ship a usable suggestion");
+    assert!(
+        !suggestions.is_empty(),
+        "the demo must ship a usable suggestion"
+    );
 }
 
 #[test]

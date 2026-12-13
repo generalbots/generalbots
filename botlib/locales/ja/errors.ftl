@@ -343,3 +343,7 @@ error-goals-automation-kr-unavailable = キー結果を現在読み取れませ�
 error-goals-automation-invalid = この目標とキー結果からは自動化を作成できません。
 error-goals-automation-objective-not-found = 目標が見つかりません。
 error-goals-automation-forbidden = このキー結果を自動化できるのは、その所有者または管理者だけです。
+
+# #3370/#3371 share notifications
+error-collab-unknown-recipient = このワークスペースにそのメールアドレスのアカウントはありません。
+error-collab-recipient-outside-workspace = そのアカウントは別のワークスペースに属しています。

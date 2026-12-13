@@ -428,13 +428,50 @@
 .integrations-app .integrations-files-job-name { font-weight: 650; overflow-wrap: anywhere; }
 
 .integrations-app .integrations-files-job-status,
-.integrations-app .integrations-files-job-progress { color: var(--integrations-muted); }
+.integrations-app .integrations-files-job-progress,
+.integrations-app .integrations-files-job-skipped,
+.integrations-app .integrations-files-job-provenance { color: var(--integrations-muted); }
+
+.integrations-app .integrations-files-job-provenance { flex-basis: 100%; overflow-wrap: anywhere; }
+
+.integrations-app .integrations-files-job-failures {
+    flex-basis: 100%;
+    margin: 2px 0 0;
+    padding-left: 18px;
+    color: var(--integrations-error);
+}
 
 .integrations-app .integrations-files-job.is-completed .integrations-files-job-status { color: var(--integrations-success); }
 
 .integrations-app .integrations-files-job.is-failed .integrations-files-job-status,
 .integrations-app .integrations-files-job.is-error .integrations-files-job-status,
 .integrations-app .integrations-files-job.is-partial .integrations-files-job-status { color: var(--integrations-error); }
+
+.integrations-app .integrations-files-job-retry { margin-left: 8px; }
+
+.integrations-app .integrations-files-transfer-actions a.integrations-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+}
+
+.integrations-app .integrations-files-sharepoint { margin-bottom: 8px; }
+
+.integrations-app .integrations-files-sharepoint-note {
+    margin: 0 0 8px;
+    color: var(--integrations-muted);
+    font-size: var(--text-2xs);
+}
+
+.integrations-app .integrations-files-sharepoint-provenance {
+    margin: 0 0 6px;
+    color: var(--integrations-text);
+    font-size: var(--text-2xs);
+    overflow-wrap: anywhere;
+}
+
+.integrations-app .integrations-files-sharepoint-note.is-error { color: var(--integrations-error); }
 
 @media (max-width: 900px) {
     .integrations-app .integrations-files-layout { grid-template-columns: 1fr; }

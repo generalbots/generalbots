@@ -157,7 +157,7 @@
     return value;
   }
 
-  function doRestore(id) {
+  async function doRestore(id) {
     var restore = function () {
       api("/api/collab/versions/" + encodeURIComponent(id) + "/restore", { method: "POST" })
         .then(function (detail) {
@@ -177,7 +177,7 @@
         null,
         T("action-restore", "Restore")
       );
-    } else if ((window.GBModal || { confirm: confirm }).confirm(T("versions-restore-confirm",
+    } else if (await (window.GBModal || { confirm: confirm }).confirm(T("versions-restore-confirm",
       "Restore this version? A new current version will be created — nothing is lost."))) {
       restore();
     }
@@ -191,7 +191,7 @@
     }
   }
 
-  function doName(id, btn) {
+  async function doName(id, btn) {
     var done = function (name) {
       if (name === null || name === undefined) return;
       name = String(name).trim();
@@ -213,7 +213,7 @@
         done
       );
     } else {
-      done((window.GBModal || { prompt: prompt }).prompt(
+      done(await (window.GBModal || { prompt: prompt }).prompt(
         T("versions-name-prompt", 'Name this version (e.g. "v2 — approved"):'), ""));
     }
   }

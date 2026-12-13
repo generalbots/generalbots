@@ -29,7 +29,11 @@
         try { payload = text ? JSON.parse(text) : {}; } catch (err) { payload = { error: text }; }
         if (!response.ok) {
           var message = payload.error || payload.message || ("HTTP " + response.status);
-          return Promise.reject(new Error(String(message)));
+          var failure = new Error(String(message));
+          // #3363 — the decision surface must tell a denied actor (401/403)
+          // apart from a transient failure.
+          failure.status = response.status;
+          return Promise.reject(failure);
         }
         return payload;
       });

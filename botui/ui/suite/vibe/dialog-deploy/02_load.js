@@ -4,8 +4,26 @@
     var D = window.VibeDialogs;
     function loadProjects() {
         D.api("/api/vibe/projects").then(function (data) {
-            M.state.projects = (data && data.projects) || [];
+            var result = typeof vibeProjectsResult === "function"
+                ? vibeProjectsResult(data)
+                : { state: data && Array.isArray(data.projects) && data.projects.length ? "ok" : (data && data.success === false ? "error" : "empty"), projects: (data && data.projects) || [] };
             var sel = document.getElementById("vibeDeployProject");
+            if (result.state === "auth" || result.state === "error") {
+                // #3457 — keep the last confirmed project; offer retry instead
+                // of claiming the account has no projects.
+                if (sel && !M.state.projectId) {
+                    sel.innerHTML = "<option>projects unavailable</option>";
+                }
+                var label = document.getElementById("vibeDeployLabel");
+                if (label) {
+                    label.textContent = result.state === "auth" ? "sign in to list projects" : "projects unavailable";
+                    label.className = "vibe-status error";
+                }
+                showProjectRetry();
+                return;
+            }
+            hideProjectRetry();
+            M.state.projects = result.projects || [];
             if (!sel) return;
             sel.innerHTML = "";
             if (!M.state.projects.length) {
@@ -35,8 +53,28 @@
             if (M.state.projectId) M.loadSecurity();
         }).catch(function () {
             var sel = document.getElementById("vibeDeployProject");
-            if (sel) sel.innerHTML = "<option>projects API unavailable</option>";
+            if (sel && !M.state.projectId) sel.innerHTML = "<option>projects unavailable</option>";
+            showProjectRetry();
         });
+    }
+
+    function showProjectRetry() {
+        var sel = document.getElementById("vibeDeployProject");
+        if (!sel || !sel.parentNode) return;
+        if (document.getElementById("vibeDeployProjectsRetry")) return;
+        var retry = D.el("button", "vibe-btn", "Retry");
+        retry.id = "vibeDeployProjectsRetry";
+        retry.type = "button";
+        retry.addEventListener("click", function () {
+            retry.remove();
+            loadProjects();
+        });
+        sel.parentNode.appendChild(retry);
+    }
+
+    function hideProjectRetry() {
+        var retry = document.getElementById("vibeDeployProjectsRetry");
+        if (retry) retry.remove();
     }
 
     function loadSecurity() {

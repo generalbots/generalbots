@@ -235,7 +235,7 @@
         }));
     }
 
-    function handleUiMessage(host, message) {
+    async function handleUiMessage(host, message) {
         var method = message.method || "";
         var params = message.params || {};
         if (method === "ui/message") {
@@ -261,9 +261,10 @@
         if (method === "tools/call") {
             var name = params.name || "";
             host.status.textContent = gbT("chat-waiting-for-approval", "Waiting for approval…");
-            var confirmed = (window.GBModal||{confirm:confirm}).confirm(
+            var confirmed = await (window.GBModal||{confirm:confirm}).confirm(
                 "The app wants to run '" + name + "'. This will be sent to the assistant and requires your consent."
             );
+            if (live.indexOf(host) < 0) return false;
             if (!confirmed) {
                 host.status.textContent = gbT("chat-tool-call-denied", "Tool call denied");
                 return true;
@@ -281,7 +282,7 @@
         return false;
     }
 
-    function onMessage(event) {
+    async function onMessage(event) {
         var host = null;
         for (var i = 0; i < live.length; i += 1) {
             if (live[i].frame && live[i].frame.contentWindow === event.source) {
@@ -314,7 +315,7 @@
             return;
         }
         if (message.method) {
-            var handled = handleUiMessage(host, message);
+            var handled = await handleUiMessage(host, message);
             if (handled && message.id) {
                 send(host, { jsonrpc: "2.0", id: message.id, result: {} });
             }

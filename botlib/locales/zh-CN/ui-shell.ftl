@@ -383,3 +383,16 @@ chat-vm-engine-sub-detail = 订阅代理
 chat-vm-agent-locked-tip = 所选代理在虚拟机中运行；选择其他模型可将其关闭
 chat-vm-agent-locked-note = 在虚拟机中运行，因此选中期间代理开关保持开启。选择其他模型可将其关闭。
 assistant-no-update = 没有可用更新
+
+# #3379 / #3422 / #3423 — unsaved-work guard, shared close-all prompt and announcement dedupe
+window-unsaved = 未保存的更改
+window-unsaved-close-title = 关闭窗口？
+window-unsaved-close-message = 放弃 { $window } 中未保存的更改？
+window-unsaved-close-accept = 放弃更改
+close-all-title = 关闭所有窗口？
+close-all-unsaved-message = 以下窗口有未保存的更改：{ $windows }
+close-all-accept = 不保存并关闭
+close-all-cancel = 保持打开
+toast-repeated = 重复 { $count } 次
+close-all-incomplete-title = 部分窗口仍未关闭
+close-all-incomplete-message = 以下窗口无法关闭：{ $windows }

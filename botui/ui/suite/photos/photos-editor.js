@@ -4,6 +4,28 @@
 
   var states = {};
 
+  function t(key, fallback, params) {
+    var text = window.gbT ? window.gbT(key, fallback, params || undefined) : fallback;
+    if (text === null || text === undefined || text === "") text = fallback;
+    Object.keys(params || {}).forEach(function (name) {
+      text = String(text).split("{ $" + name + " }").join(String(params[name]));
+      text = String(text).split("{" + name + "}").join(String(params[name]));
+    });
+    return text;
+  }
+
+  function extensionOf(path) {
+    var match = /\.([a-z0-9]+)$/i.exec(String(path || ""));
+    return match ? match[1].toLowerCase() : "";
+  }
+
+  function mimeForExtension(ext) {
+    if (ext === "png") return "image/png";
+    if (ext === "jpg" || ext === "jpeg") return "image/jpeg";
+    if (ext === "webp") return "image/webp";
+    return "";
+  }
+
   function rootFor(winId) {
     return winId ? document.getElementById("window-body-" + winId) : null;
   }
@@ -71,16 +93,38 @@
     if (el) el.textContent = t;
   }
 
-  function toBlobState(st, cb) {
+  function toBlobState(st, type, cb) {
     var cv = q(rootFor(st.winId), "peCanvas");
-    if (cv) cv.toBlob(function (blob) { cb(blob); }, "image/png");
+    if (cv) cv.toBlob(function (blob) { cb(blob); }, type || "image/png", 0.92);
   }
 
   function saveAsState(st, savePath) {
     if (!st || st.saving || !savePath) return;
+    var ext = extensionOf(savePath);
+    if (!ext) {
+      savePath += ".png";
+      ext = "png";
+    }
+    var targetType = mimeForExtension(ext);
+    if (!targetType) {
+      setStatus(st, t("photo-editor-save-unsupported",
+        "This browser cannot save { $extension } files; use Save As with a .png name.", { extension: ext }));
+      return;
+    }
     st.saving = true;
     setStatus(st, "Saving…");
-    toBlobState(st, function (blob) {
+    toBlobState(st, targetType, function (blob) {
+      if (!blob) {
+        st.saving = false;
+        setStatus(st, t("photo-editor-save-failed", "Save failed: the canvas produced no image."));
+        return;
+      }
+      if (blob.type !== targetType) {
+        st.saving = false;
+        setStatus(st, t("photo-editor-save-unsupported",
+          "This browser cannot save { $extension } files; use Save As with a .png name.", { extension: ext }));
+        return;
+      }
       var fr = new FileReader();
       fr.onload = function () {
         var base64 = String(fr.result).split(",")[1] || "";
@@ -105,11 +149,11 @@
     });
   }
 
-  function saveAsDialogState(st) {
+  async function saveAsDialogState(st) {
     if (!st || !st.path) return;
     var base = st.path.replace(/\.[^.]+$/, "");
     var suggested = base + "-edited.png";
-    var input = (window.GBModal || { prompt: prompt }).prompt("Save copy as (Drive path):", suggested);
+    var input = await (window.GBModal || { prompt: prompt }).prompt("Save copy as (Drive path):", suggested);
     if (input && input.trim()) saveAsState(st, input.trim());
   }
 
@@ -164,6 +208,14 @@
     })
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.blob(); })
       .then(function (blob) {
+        var ext = extensionOf(st.path);
+        var expected = mimeForExtension(ext);
+        var mimeWarning = "";
+        if (expected && blob.type && blob.type !== "application/octet-stream" && blob.type !== expected) {
+          mimeWarning = t("photo-editor-mime-mismatch",
+            "The file content ({ $actual }) does not match its extension ({ $expected }).",
+            { actual: blob.type, expected: expected });
+        }
         var url = URL.createObjectURL(blob);
         var img = new Image();
         img.onload = function () {
@@ -172,7 +224,7 @@
           var l = q(root, "peLoading");
           if (l) l.remove();
           renderState(st);
-          setStatus(st, "Ready");
+          setStatus(st, mimeWarning || "Ready");
         };
         img.onerror = function () {
           URL.revokeObjectURL(url);

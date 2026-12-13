@@ -407,3 +407,46 @@ people-no-directory = No directory entries
 people-loading-directory = Loading directory…
 people-chat = Chat
 people-chat-draft-prefix = About {name}:
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+people-email-action = 电子邮件
+people-edit-contact = 编辑联系人
+people-chat-entity-missing = 此联系人已不在目录中。请刷新后重试。
+people-chat-signin = 请登录以为此联系人创建聊天草稿。
+people-save-failed = 无法保存此联系人：{ $reason }
+people-delete-confirm = 删除此联系人？
+people-delete-failed = 无法删除此联系人：{ $reason }
+people-import-review-title = 待审核的导入
+people-import-review-desc = 这些行没有电子邮件或电话，无法匹配或去重。请手动添加。
+people-import-review-row = 第 { $line } 行：{ $values }
+people-import-review-dismiss = 关闭
+people-import-summary = 已导入 { $imported } 条，跳过 { $duplicates } 条重复项，{ $review } 条需要审核。
+people-import-review-error = 无法保存（{ $reason }）
+
+# #3388 — People drill-down, de-duplication and HR handoff
+people-open-profile = 打开个人资料
+people-back = 返回
+people-detail-aria = 联系人详情
+people-refer-hr = 转交 HR
+people-refer-title = 转交 HR
+people-refer-vacancy = 职位
+people-refer-note = 转交原因
+people-refer-submit = 发送转交
+people-refer-loading = 正在加载职位…
+people-refer-success = 已记录转交至 { $vacancy }。
+people-refer-failed = 无法记录转交（{ $reason }）。
+people-refer-restricted = 转交候选人需要 HR 访问权限。
+people-refer-no-vacancy = 转交候选人前请先打开职位。
+people-refer-note-required = 请填写此次转交的原因。
+people-referred-badge = 已转交 HR
+people-duplicate-badge = 可能重复
+people-duplicate-of = 可能与 { $names } 重复
+people-merge-duplicate = 合并重复项
+people-merge-confirm = 将 { $name } 合并到 { $keep }？重复记录将被删除。
+people-merge-done = 重复项已合并。
+people-merge-failed = 无法合并重复项（{ $reason }）。
+people-saved = 联系人已保存。
+people-created = 联系人已添加。
+people-deleted = 联系人已删除。
+people-activity = 活动
+people-email-disabled = 邮件操作已禁用

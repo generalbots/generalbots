@@ -6,8 +6,27 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("plan");
   "use strict";
   const APP = "plan";
   const DEFAULT_PLAN_ID = "default";
-  const STORAGE_KEY = "gb-plan-data";
+  const STORAGE_PREFIX = "gb-plan-data";
   const SERVER_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  // #3362 — the browser cache used to be one global key, so a second user or
+  // tenant on the same browser opened the previous plan. Scope it by the
+  // signed-in user and the workspace/bot the page was served for.
+  function cacheScope() {
+    let userId = "";
+    try {
+      const raw = localStorage.getItem("gb-user-data") || sessionStorage.getItem("gb-user-data");
+      const user = raw ? JSON.parse(raw) : null;
+      if (user) userId = user.id || user.sub || user.user_id || "";
+    } catch (_) { userId = ""; }
+    if (!userId && window.__GB_SESSION__) {
+      const session = window.__GB_SESSION__;
+      userId = session.user_id ||
+        (session.user && (session.user.id || session.user.user_id)) || "";
+    }
+    const tenant = window.__SELECTED_BOT_NAME__ || window.__INITIAL_BOT_NAME__ || "default";
+    return String(tenant) + ":" + String(userId || "anonymous");
+  }
+  function storageKey() { return STORAGE_PREFIX + ":" + cacheScope(); }
   function isServerPlanId(id) { return SERVER_ID_RE.test(String(id || "")); }
   function authToken() {
     try {
@@ -61,13 +80,13 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("plan");
     listeners: [],
     load: function () {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = localStorage.getItem(storageKey());
         if (raw) this.data = JSON.parse(raw);
       } catch (_) { window.gbLogError ? gbLogError(_, "load") : console.error("load", _); }
       if (!this.data.tasks || !this.data.tasks.length) this.seed();
     },
     save: function () {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data)); } catch (_) { window.gbLogError ? gbLogError(_, "save") : console.error("save", _); }
+      try { localStorage.setItem(storageKey(), JSON.stringify(this.data)); } catch (_) { window.gbLogError ? gbLogError(_, "save") : console.error("save", _); }
     },
     seed: function () {
       const now = today();

@@ -1,0 +1,199 @@
+/* =============================================================================
+   WINDOW PANEL HIERARCHY — shared contract (#3369)
+
+   The assistant shell is the reference for every app window: one flat paper
+   surface, a 280px rail when the window is wide, 36px navigation rows, a 48px
+   header/toolbar band, 24px content insets and hairline dividers. Apps keep
+   their own markup; this layer normalises the geometry that used to be decided
+   per app (260/240/224/198/200px rails, 40–56px rows, heavy 2px rules).
+
+   Every rule is scoped to a desktop window body so the standalone /suite routes
+   and the assistant shell itself stay untouched. Only geometry, spacing and
+   overflow live here — colour and type belong to assistant-skin.css.
+   ============================================================================= */
+
+:root {
+  /* 20% of the window, clamped to the assistant rail range. At 1400px this is
+     the assistant's 280px; below 1040px it settles at the 208px minimum. */
+  --gb-panel-nav-w: clamp(208px, 20%, 280px);
+  --gb-settings-nav-w: 200px;
+  --gb-panel-row-h: 36px;
+  --gb-panel-toolbar-h: 48px;
+  --gb-panel-footer-h: 44px;
+  --gb-panel-content-pad: var(--id-space-6);
+  --gb-panel-gap: var(--id-space-3);
+  --gb-panel-divider: 1px solid var(--id-line-soft);
+}
+
+/* ------------------------------------------------------------------ *
+ * 1. Window content owns the viewport; app panes own their scroll.   *
+ * ------------------------------------------------------------------ */
+
+:is(.window-body, .window-body-glass) .gb-window-content {
+  height: 100%;
+  min-height: 0;
+}
+
+:is(.window-body, .window-body-glass) .gb-window-content > [data-gb-app] {
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Full-height app shells: header + body, body scrolls internally. */
+:is(.window-body, .window-body-glass)
+  :is(.settings-layout, .drive-container, .xrm-container, .mail-layout,
+      #chat-app, #sheet-app, .docs-app) {
+  height: 100%;
+  min-height: 0;
+}
+
+/* Settings used to let the window body scroll the whole grid, which dragged
+   the navigation rail with it. The grid is now definite-height and the panel
+   scrolls on its own. */
+:is(.window-body, .window-body-glass) [data-gb-app="settings"] .settings-layout {
+  display: grid;
+  grid-template-columns: var(--gb-settings-nav-w) minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+:is(.window-body, .window-body-glass) [data-gb-app="settings"] .settings-sidebar {
+  width: auto;
+  min-width: 0;
+  overflow-y: auto;
+  border-right: var(--gb-panel-divider);
+}
+
+/* The window title already names the app: drop the rail's own branding row so
+   Settings does not repeat "Settings" twice in the first screenful. */
+:is(.window-body, .window-body-glass) [data-gb-app="settings"] .settings-header {
+  display: none;
+}
+
+:is(.window-body, .window-body-glass) .xrm-container .xrm-header-left h1 {
+  display: none;
+}
+
+:is(.window-body, .window-body-glass) [data-gb-app="settings"] .settings-main {
+  min-width: 0;
+  min-height: 0;
+  max-width: none;
+  overflow-y: auto;
+  padding: var(--gb-panel-content-pad) var(--id-space-8);
+}
+
+/* ------------------------------------------------------------------ *
+ * 2. Navigation rail: width, row height, selected item shape.        *
+ * ------------------------------------------------------------------ */
+
+@media (min-width: 768px) {
+  :is(.window-body, .window-body-glass) .drive-sidebar {
+    width: var(--gb-panel-nav-w);
+    min-width: var(--gb-panel-nav-w);
+    border-right: var(--gb-panel-divider);
+  }
+
+  :is(.window-body, .window-body-glass) .mail-layout {
+    grid-template-columns: var(--gb-panel-nav-w) minmax(0, 1fr);
+  }
+
+  :is(.window-body, .window-body-glass) .mail-sidebar {
+    border-right: var(--gb-panel-divider);
+  }
+
+  :is(.window-body, .window-body-glass) .xrm-container .xrm-tabs {
+    width: var(--gb-panel-nav-w);
+    min-width: var(--gb-panel-nav-w);
+    padding: var(--id-space-2) var(--id-space-3) var(--id-space-4);
+    border-right: var(--gb-panel-divider);
+  }
+
+  :is(.window-body, .window-body-glass) .docs-sidebar {
+    width: var(--gb-panel-nav-w);
+    min-width: var(--gb-panel-nav-w);
+    border-right: var(--gb-panel-divider);
+  }
+}
+
+/* One row rhythm for every rail, matching the assistant's 8px/12px nav item. */
+:is(.window-body, .window-body-glass)
+  :is(.settings-nav-item, .settings-nav .nav-item,
+      .drive-nav-item, .mail-folders .nav-item, .mail-sidebar-footer .nav-item,
+      .xrm-container .xrm-tab, .docs-sidebar .sidebar-item) {
+  min-height: var(--gb-panel-row-h);
+  padding-block: 0;
+  padding-inline: var(--id-space-3);
+  gap: var(--id-space-2);
+  border-radius: var(--id-radius-sm);
+}
+
+:is(.window-body, .window-body-glass) [data-gb-app="settings"] .settings-nav {
+  padding: var(--id-space-3);
+}
+
+:is(.window-body, .window-body-glass) .drive-nav {
+  padding: var(--id-space-2);
+}
+
+/* Rail headers and footers share the 24px inset and a hairline rule. */
+:is(.window-body, .window-body-glass)
+  :is(.drive-sidebar-header, .mail-sidebar-header) {
+  padding: var(--id-space-4);
+  border-bottom: var(--gb-panel-divider);
+}
+
+:is(.window-body, .window-body-glass)
+  :is(.mail-sidebar-footer, .settings-footer) {
+  min-height: var(--gb-panel-footer-h);
+  padding: var(--id-space-2) var(--id-space-3);
+  border-top: var(--gb-panel-divider);
+}
+
+/* ------------------------------------------------------------------ *
+ * 3. Header and toolbar bands: height, alignment, divider weight.    *
+ * ------------------------------------------------------------------ */
+
+:is(.window-body, .window-body-glass)
+  :is(.drive-header, .xrm-container .xrm-header) {
+  min-height: var(--gb-panel-toolbar-h);
+  padding: var(--id-space-2) var(--id-space-5);
+  gap: var(--gb-panel-gap);
+  border-bottom: var(--gb-panel-divider);
+  box-shadow: none;
+}
+
+/* Toolbars keep their own row padding (Docs/Sheets stack rows); only the
+   band height, divider weight and elevation are normalised. */
+:is(.window-body, .window-body-glass)
+  :is(.drive-toolbar, .docs-toolbar, .sheet-toolbar) {
+  min-height: var(--gb-panel-toolbar-h);
+  gap: var(--gb-panel-gap);
+  border-bottom: var(--gb-panel-divider);
+  box-shadow: none;
+}
+
+:is(.window-body, .window-body-glass) .mail-header {
+  min-height: var(--gb-panel-toolbar-h);
+}
+
+/* Content regions keep the assistant's 24px inset and never force a page-wide
+   horizontal scrollbar. */
+:is(.window-body, .window-body-glass)
+  :is(.drive-content, .xrm-container .xrm-view, .docs-main, .mail-list) {
+  min-width: 0;
+  min-height: 0;
+}
+
+:is(.window-body, .window-body-glass) .drive-content {
+  padding: var(--gb-panel-content-pad);
+}
+
+/* Status/footer bands: 44px, hairline top rule, primary actions stay visible. */
+:is(.window-body, .window-body-glass)
+  :is(.docs-status-bar, .sheet-status-bar, .settings-footer) {
+  min-height: var(--gb-panel-footer-h);
+  padding: var(--id-space-2) var(--id-space-4);
+  border-top: var(--gb-panel-divider);
+  background: var(--id-surface-solid);
+}

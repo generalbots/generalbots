@@ -44,6 +44,21 @@ pub fn configure_goals_routes() -> Router<(Arc<DbPool>, GetBotContextFn)> {
             "/api/goals/key-results/:id/history",
             get(get_check_in_history),
         )
+        // #3375 — the AutoTask outcome of a key result: bound run, evidence,
+        // the proposal waiting for review, and the audited apply/reverse
+        // actions. A proposal is persisted only when the owner confirms it.
+        .route(
+            "/api/goals/key-results/:id/autotask",
+            get(get_autotask_outcome),
+        )
+        .route(
+            "/api/goals/key-results/:id/autotask/apply",
+            post(apply_autotask_outcome),
+        )
+        .route(
+            "/api/goals/key-results/:id/autotask/reverse",
+            post(reverse_autotask_outcome),
+        )
         // #3248 — grading: derive the 0–1 score from the key results, read a
         // pace-derived suggestion, and store a validated manual override.
         .route(
@@ -81,6 +96,9 @@ pub fn configure_goals_routes() -> Router<(Arc<DbPool>, GetBotContextFn)> {
         )
         .route("/api/goals/comments/:id", delete(delete_comment))
         .route("/api/goals/dashboard", get(get_dashboard))
+        // #3374 — one owner-focused weekly review of overdue check-ins,
+        // off-track results, failed automations and outcomes to review.
+        .route("/api/goals/review", get(get_weekly_review))
         // #3217 — thresholds, reminders and the weekly digest. Rule changes are
         // admin-only inside the handlers; every query is branch-scoped.
         .route(

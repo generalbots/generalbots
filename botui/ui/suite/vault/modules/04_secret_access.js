@@ -22,18 +22,25 @@
   };
 
   Vault.ensureStepUp = async function () {
-    var current = Vault.state.stepUp;
+    var state = Vault.state;
+    var request = state.revealId;
+    var current = state.stepUp;
     if (current && current.token && current.expiresAt > Date.now() + 5000) {
       return current.token;
     }
     var password = await Vault.promptStepUp();
-    if (!password) {
+    if (!password || state !== Vault.state || request !== state.revealId || document.hidden) {
       var cancelled = new Error("step_up_cancelled");
       cancelled.code = "step_up_cancelled";
       throw cancelled;
     }
     var grant = await Vault.stepUp(password);
-    Vault.state.stepUp = {
+    if (state !== Vault.state || request !== state.revealId || document.hidden) {
+      var stale = new Error("step_up_cancelled");
+      stale.code = "step_up_cancelled";
+      throw stale;
+    }
+    state.stepUp = {
       token: grant.token,
       expiresAt: Date.parse(grant.expires_at) || (Date.now() + 240000)
     };
@@ -41,7 +48,11 @@
   };
 
   Vault.revealItem = async function (item) {
-    if (!item.can_reveal || !item.secret_present || !Vault.state.healthy) return;
+    if (!item || !item.can_reveal || !item.secret_present) {
+      Vault.notify(Vault.deniedMessage(), "error");
+      return;
+    }
+    if (!Vault.state.healthy) return;
     var state = Vault.state;
     var request = ++state.revealId;
     var drawer = document.getElementById("vault-drawer");
@@ -68,7 +79,10 @@
     } catch (error) {
       if (error.code === "step_up_cancelled" || !current()) return;
       state.stepUp = null;
-      Vault.notify(Vault.t("vault-error-reveal", "Could not reveal this credential."), "error");
+      var denied = (error.status === 401 || error.status === 403) &&
+        error.code !== "step_up_failed" && error.code !== "step_up_required";
+      Vault.notify(denied ? Vault.deniedMessage()
+        : Vault.t("vault-error-reveal", "Could not reveal this credential."), "error");
     }
   };
 

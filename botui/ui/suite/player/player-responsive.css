@@ -1,31 +1,172 @@
-    @media (max-width: 1024px) {
-        .playlist-panel {
-            display: none;
-        }
+/* Player breakpoints — the library and the queue stay reachable at 390px. */
+
+@media (max-width: 1180px) {
+    .player-app {
+        grid-template-columns: 264px minmax(0, 1fr) 288px;
+    }
+}
+
+/* Two columns: the queue becomes an overlay opened by #btn-queue. */
+@media (max-width: 1024px) {
+    .player-app {
+        grid-template-columns: 248px minmax(0, 1fr);
     }
 
-    @media (max-width: 768px) {
-        .player-sidebar {
-            position: absolute;
-            left: -280px;
-            height: 100%;
-            z-index: 50;
-            transition: left 0.2s;
-        }
-
-        .player-sidebar.open {
-            left: 0;
-        }
-
-        .format-grid {
-            grid-template-columns: 1fr;
-        }
+    .playlist-panel {
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        width: min(340px, 88%);
+        z-index: var(--z-header, 50);
+        box-shadow: var(--id-shadow-float);
+        transform: translateX(100%);
+        visibility: hidden;
+        transition: transform var(--id-dur-normal) var(--id-ease), visibility var(--id-dur-normal) var(--id-ease);
     }
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
+
+    .playlist-panel.collapsed {
+        display: flex;
+    }
+
+    .player-app.queue-open .playlist-panel {
+        transform: translateX(0);
+        visibility: visible;
+    }
+
+    .player-drawer-backdrop {
+        z-index: var(--z-overlay, 45);
+    }
+
+    .player-app.queue-open .player-drawer-backdrop {
+        display: block;
+    }
+}
+
+/* 390px: one column, both rails are drawers. */
+@media (max-width: 768px) {
+    .player-app {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .player-drawer-toggle {
+        display: inline-flex;
+        position: absolute;
+        top: var(--id-space-2);
+        left: var(--id-space-2);
+        z-index: var(--z-sticky, 40);
+    }
+
+    .player-sidebar {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        width: min(88%, 320px);
+        z-index: var(--z-header, 50);
+        transform: translateX(-100%);
+        visibility: hidden;
+        box-shadow: var(--id-shadow-float);
+        transition: transform var(--id-dur-normal) var(--id-ease), visibility var(--id-dur-normal) var(--id-ease);
+    }
+
+    .player-app.library-open .player-sidebar {
+        transform: translateX(0);
+        visibility: visible;
+    }
+
+    .player-sidebar-close {
+        display: inline-flex;
+    }
+
+    .player-main {
+        grid-column: 1;
+        padding-top: 56px;
+    }
+
+    .player-header {
+        padding: var(--id-space-2) var(--id-space-3);
+    }
+
+    .file-info h1 {
+        font-size: var(--id-text-lg);
+    }
+
+    .file-meta {
+        gap: var(--id-space-2);
+    }
+
+    .player-actions {
+        gap: 0;
+    }
+
+    .btn-icon {
+        min-width: 40px;
+        min-height: 40px;
+    }
+
+    .player-container {
+        min-height: 44vh;
+    }
+
+    .playback-controls {
+        padding: var(--id-space-2) var(--id-space-3) var(--id-space-3);
+    }
+
+    .control-buttons {
+        gap: var(--id-space-1);
+    }
+
+    .volume-control {
+        order: 2;
+    }
+
+    #volume-slider {
+        width: 72px;
+    }
+
+    .playback-speed {
+        order: 3;
+    }
+
+    .playlist-panel {
+        position: absolute;
+        top: auto;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        width: 100%;
+        max-height: 72%;
+        border-left: none;
+        border-top: 1px solid var(--id-line);
+        border-radius: var(--id-radius-panel) var(--id-radius-panel) 0 0;
+        transform: translateY(100%);
+    }
+
+    .player-app.queue-open .playlist-panel {
+        transform: translateY(0);
+    }
+
+    .format-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .supported-formats {
+        width: 100%;
+    }
+}
+
+@media (max-width: 420px) {
+    .file-meta #file-duration {
+        display: none;
+    }
+
+    .player-actions .btn-icon {
+        min-width: 38px;
+    }
+
+    .playlist-item {
+        flex-wrap: wrap;
+    }
 }

@@ -64,12 +64,9 @@ pub const OWNERSHIP: &[(&str, &str, AppStatus)] = &[
     ("campaigns", "business", AppStatus::Preview),
     ("canvas", "office", AppStatus::Preview),
     ("chat", "chat-ai", AppStatus::Supported),
-    // Superseded by `clock-widget`; the deprecation policy (#2120) keeps the
-    // API for one release, so the entry stays registered but unadvertised.
-    ("clock", "desktop", AppStatus::Deprecated),
-    ("clock-widget", "desktop", AppStatus::Supported),
-    ("compliance", "business", AppStatus::Preview),
-    ("concierge", "chat-ai", AppStatus::Preview),
+    // #3424 — the single Clock surface (the duplicate `clock-widget` entry
+    // and `/suite/widgets/clock.html` are gone).
+    ("clock", "desktop", AppStatus::Supported),
     ("xrm", "business", AppStatus::Supported),
     ("database", "platform", AppStatus::Preview),
     ("designer", "office", AppStatus::Preview),
@@ -77,7 +74,8 @@ pub const OWNERSHIP: &[(&str, &str, AppStatus)] = &[
     ("docs", "office", AppStatus::Supported),
     ("drive", "desktop", AppStatus::Supported),
     ("editor", "platform", AppStatus::Preview),
-    // #2503 — Office event stream, shipped behind Preview.
+    // #2503/#3436 — Office event stream; the launcher lists it for admin
+    // accounts only and the title says so.
     ("events", "office", AppStatus::Preview),
     ("fraud", "business", AppStatus::Preview),
     ("goals", "office", AppStatus::Preview),
@@ -105,7 +103,8 @@ pub const OWNERSHIP: &[(&str, &str, AppStatus)] = &[
     ("player", "desktop", AppStatus::Supported),
     ("plugins", "platform", AppStatus::Preview),
     ("pos", "business", AppStatus::Preview),
-    ("preview", "office", AppStatus::Supported),
+    // #3378 — contextual file viewer, never a launcher app.
+    ("preview", "office", AppStatus::Preview),
     ("products", "business", AppStatus::Supported),
     ("project", "office", AppStatus::Preview),
     ("recycle", "desktop", AppStatus::Preview),

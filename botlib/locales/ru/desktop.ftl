@@ -407,3 +407,11 @@ sidebar-conv-status-match = Бесед по вашему запросу: {count}
 sidebar-conv-loading = Загрузка бесед…
 sidebar-conv-no-matches = Нет беседы, соответствующей «{query}»
 sidebar-conv-end = Конец списка бесед
+
+# #3422 — shared GBModal button labels
+modal-accept = OK
+modal-cancel = Отмена
+
+# #3370/#3371 share notifications
+share-notify-failed = Доступ сохранён, но уведомление в приложении отправить не удалось.
+share-email-failed = Доступ сохранён, но письмо отправить не удалось.

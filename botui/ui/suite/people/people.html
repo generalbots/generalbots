@@ -1,6 +1,6 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css">
-<link rel="stylesheet" href="/suite/people/people-layout.css?v=2">
-<link rel="stylesheet" href="/suite/people/people-detail-forms.css?v=2">
+<link rel="stylesheet" href="/suite/people/people-layout.css?v=4">
+<link rel="stylesheet" href="/suite/people/people-detail-forms.css?v=4">
 
 <section class="people-container gb-app" data-gb-app="people">
     <header class="pp-heading">
@@ -57,6 +57,7 @@
     </form>
     <div class="pp-content">
         <div class="pp-main">
+            <div id="people-import-review" role="status" aria-live="polite" aria-atomic="true" hidden></div>
             <div class="pp-list" id="contacts-list" role="region" aria-label="People" data-i18n-aria-label="people-title"></div>
             <div class="pp-pager">
                 <span class="pp-notice" role="status" aria-live="polite"></span>
@@ -66,7 +67,8 @@
             </div>
         </div>
         <aside class="pp-detail" id="contact-panel" aria-label="Details" data-i18n-aria-label="label-details" hidden>
-            <button data-action="close" data-i18n-aria-label="action-close" aria-label="Close">×</button>
+            <button type="button" data-action="close" id="contact-back" data-i18n="people-back">Back</button>
+            <p class="pp-profile-notice" role="status" aria-live="polite"></p>
             <div id="contact-detail" role="status" aria-live="polite"></div>
         </aside>
     </div>
@@ -81,8 +83,31 @@
             </div>
         </form>
     </dialog>
+    <dialog class="pp-modal" id="hr-refer-modal" aria-labelledby="hr-refer-title">
+        <form id="hr-refer-form">
+            <h2 id="hr-refer-title" data-i18n="people-refer-title">Refer to HR</h2>
+            <p id="hr-refer-contact"></p>
+            <div class="pp-fields">
+                <label>
+                    <span data-i18n="people-refer-vacancy">Vacancy</span>
+                    <select id="hr-refer-vacancy" required></select>
+                </label>
+                <label>
+                    <span data-i18n="people-refer-note">Reason for referral</span>
+                    <textarea id="hr-refer-note" rows="3" maxlength="1000" required></textarea>
+                </label>
+            </div>
+            <p id="hr-refer-status" role="status" aria-live="polite"></p>
+            <div class="pp-buttons">
+                <button type="button" id="hr-refer-cancel" data-i18n="action-cancel">Cancel</button>
+                <button type="submit" class="btn-primary" id="hr-refer-submit" data-i18n="people-refer-submit" disabled>Send referral</button>
+            </div>
+        </form>
+    </dialog>
 </section>
-<script src="/suite/people/modules/people-state/01_state_helpers.js?v=2"></script>
-<script src="/suite/people/modules/people-state/02_contacts.js?v=2"></script>
-<script src="/suite/people/modules/people-io.js?v=2"></script>
-<script src="/suite/people/modules/people-state/03_directory_boot.js?v=2"></script>
+<script src="/suite/people/modules/people-state/01_state_helpers.js?v=4"></script>
+<script src="/suite/people/modules/people-state/02_contacts.js?v=4"></script>
+<script src="/suite/people/modules/people-state/02b_contact_profile.js?v=4"></script>
+<script src="/suite/people/modules/people-state/04_profile_actions.js?v=4"></script>
+<script src="/suite/people/modules/people-io.js?v=4"></script>
+<script src="/suite/people/modules/people-state/03_directory_boot.js?v=4"></script>

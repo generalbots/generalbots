@@ -253,6 +253,10 @@
   cursor: pointer;
 }
 
+.gb-mig-chip:hover {
+  border-color: var(--id-accent);
+}
+
 .gb-mig-chip[aria-pressed="true"] {
   border-color: var(--id-accent);
   background: var(--id-accent-soft);

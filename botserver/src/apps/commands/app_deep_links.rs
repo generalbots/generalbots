@@ -330,21 +330,6 @@ pub static APP_DEEP_LINKS_CORE: &[(&str, &[DeepLinkParam])] = &[
         }],
     ),
     (
-        "compliance",
-        &[
-            DeepLinkParam {
-                key: "audit_id",
-                description: "audit log id",
-                example: "aud-9",
-            },
-            DeepLinkParam {
-                key: "framework_id",
-                description: "compliance framework id",
-                example: "123e4567-e89b-12d3-a456-426614174000",
-            },
-        ],
-    ),
-    (
         "tax",
         &[DeepLinkParam {
             key: "doc_id",

@@ -711,3 +711,51 @@ sheet-recalc-warning-cycle = 其中 { $count } 个处于循环引用中，无法
 sheet-recalc-warning-dismiss = 关闭
 slides-deck-no-deck = 在细化幻灯片之前，请打开或创建演示文稿。
 slides-deck-prompt-refused = 细化被拒绝，请换一条指令。
+
+# #3362 — audit fixes
+project-load-failed = 无法加载所选项目。
+project-not-loaded = 请等待项目加载完成后再试。
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+hr-candidates = 候选人
+hr-position = 职位
+hr-queue-applications = 申请记录
+hr-queue-review = 待审核的导入
+hr-queue-description = 此处仅显示明确的申请。请单独审核未分类的导入。
+hr-queue-restricted = 需要 HR 管理员访问权限
+hr-open-profile = 打开个人资料
+hr-none = 没有匹配的记录
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+campaigns-service-unavailable = 营销活动当前不可用，未发送任何内容。
+campaigns-publish-failed = 发布失败：{ $error }
+dashboards-state-denied = 您无权访问仪表板。
+dashboards-state-unavailable = 仪表板当前不可用。
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+templates-channel-bot = 机器人
+templates-new = 新建模板
+
+# #3444 — actionable candidate review queue
+hr-candidate-queue-title = 选择队列
+hr-review-keyboard-hint = 打开记录的审核面板，将其推进到职位、暂缓、拒绝或标记为无关。必须填写原因，决定会记录审核人和时间。
+hr-review-disposition = 决定
+hr-review-state-advance = 已推进
+hr-review-state-hold = 暂缓
+hr-review-state-reject = 已拒绝
+hr-review-state-unrelated = 无关
+hr-review-state-none = 待审核
+hr-review-state-application = 申请
+hr-review-open = 审核决定
+hr-review-change = 更改决定
+hr-review-vacancy = 职位
+hr-review-reason = 原因
+hr-review-reason-placeholder = 为何做出此决定？
+hr-review-save = 保存审核
+hr-review-none-vacancy = 无职位
+hr-review-unknown-actor = 未知审核人
+hr-review-restricted = 审核状态不可用（需要 HR 访问权限）。
+hr-review-reason-required = 保存前请填写原因。
+hr-review-vacancy-required = 请选择职位以推进此候选人。
+hr-review-saved = 审核已保存。
+hr-review-failed = 无法保存审核。

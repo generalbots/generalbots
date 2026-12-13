@@ -1,3 +1,330 @@
 /* sidebar-enhance: ordered partials (issue #1731). Do not reorder, keep @import order. */
 @import url("sidebar-enhance-partials/01_gb-side-sec.css");
 @import url("sidebar-enhance-partials/02_gb-side-action.css");
+
+/* =============================================================================
+   #3366 — sidebar enhancements inherit the /assistant sidebar.
+
+   The partials above still mix legacy bridge variables (--text, --surface,
+   --success, …) with hard-coded radii and a few dark-theme fallbacks. This
+   block restates their surfaces, text, radii and states in identity tokens so
+   the rail looks the same as /assistant on first paint (the bridge variables
+   only exist after ThemeManager.init). Geometry stays untouched.
+   ========================================================================== */
+
+.gb-side-sec {
+  border-bottom: 1px solid var(--id-line-soft);
+}
+
+.gb-side-sec-title {
+  font-family: var(--id-font-sans);
+  color: var(--id-muted);
+}
+
+/* Pinned apps */
+.gb-side-pin {
+  border-radius: var(--id-radius-sm);
+  color: var(--id-muted);
+}
+
+.gb-side-pin:hover {
+  background: var(--id-hover-bg);
+  color: var(--id-ink);
+}
+
+.gb-side-pin:focus-visible,
+.gb-side-ws-card:focus-visible,
+.gb-side-action:focus-visible,
+.gb-file-item:focus-visible,
+.gb-side-app-tile:focus-visible,
+.gb-side-manage-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
+}
+
+.gb-side-pin-plus {
+  border-color: var(--id-line);
+  color: var(--id-selected-text);
+}
+
+.gb-side-pin-plus:hover {
+  border-color: var(--id-accent);
+  color: var(--id-selected-text);
+}
+
+/* Workspace cards */
+.gb-side-ws-card {
+  border-radius: var(--id-radius-control);
+  border-color: var(--id-line);
+  background: var(--id-surface-solid);
+}
+
+.gb-side-ws-card:hover {
+  background: var(--id-hover-bg);
+}
+
+.gb-side-ws-card.active {
+  border-color: var(--id-accent);
+  background: var(--id-selected-bg);
+}
+
+.gb-side-ws-name {
+  font-size: var(--id-text-sm);
+  color: var(--id-ink);
+}
+
+.gb-side-ws-desc {
+  font-size: var(--id-text-xs);
+  color: var(--id-muted);
+}
+
+.gb-side-ws-dot {
+  background: var(--id-success);
+  box-shadow: none;
+}
+
+.gb-side-ws-card.active .gb-side-ws-dot {
+  background: var(--id-accent);
+  box-shadow: 0 0 0 3px var(--id-accent-soft);
+}
+
+.gb-side-ws-add {
+  border-color: var(--id-line);
+  color: var(--id-muted);
+}
+
+/* Conversation search — same field as the assistant sidebar search. */
+.gb-conv-search {
+  border-radius: var(--id-radius-control);
+  background: var(--id-surface-solid);
+  border-color: var(--id-line);
+  color: var(--id-muted);
+}
+
+.gb-conv-search:focus-within {
+  border-color: var(--id-accent);
+}
+
+.gb-conv-search svg {
+  color: var(--id-muted);
+}
+
+.gb-conv-search input {
+  color: var(--id-ink);
+  font-size: var(--id-text-sm);
+}
+
+.gb-conv-search input::placeholder {
+  color: var(--id-gray-400);
+}
+
+/* Quick files */
+.gb-file-item {
+  border-radius: var(--id-radius-sm);
+  color: var(--id-text);
+}
+
+.gb-file-item:hover {
+  background: var(--id-hover-bg);
+}
+
+.gb-file-icon {
+  color: var(--id-selected-text);
+}
+
+.gb-file-name {
+  font-size: var(--id-text-xs);
+  color: var(--id-text);
+}
+
+/* Quick actions are pills, like the assistant suggestion chips. */
+.gb-side-action {
+  border-radius: var(--id-radius-pill);
+  border-color: var(--id-line);
+  background: var(--id-surface-solid);
+  color: var(--id-text);
+  font-size: var(--id-text-xs);
+}
+
+.gb-side-action:hover {
+  background: var(--id-selected-bg);
+  border-color: var(--id-accent);
+  color: var(--id-selected-text);
+}
+
+/* Rich user card */
+.gb-user-meta {
+  font-size: var(--id-text-xs);
+  color: var(--id-muted);
+}
+
+.gb-user-dot {
+  background: var(--id-success);
+  box-shadow: none;
+}
+
+.gb-user-dot:not(:empty) {
+  background: var(--id-success-soft);
+  color: var(--id-success-text);
+}
+
+/* Apps panel */
+.gb-side-apps-title {
+  font-size: var(--id-text-xs);
+  color: var(--id-muted);
+}
+
+.gb-side-apps-count {
+  font-size: var(--id-text-xs);
+  color: var(--id-muted);
+  background: var(--id-fill);
+  border-radius: var(--id-radius-pill);
+}
+
+.gb-side-switch-slider {
+  background: var(--id-line);
+}
+
+.gb-side-switch-slider::before {
+  background: var(--id-surface-solid);
+}
+
+.gb-side-switch input:checked + .gb-side-switch-slider {
+  background: var(--id-accent);
+}
+
+.gb-side-switch input:focus-visible + .gb-side-switch-slider {
+  box-shadow: var(--id-focus);
+}
+
+.gb-side-preview {
+  border-bottom: 1px solid var(--id-line-soft);
+}
+
+.gb-side-preview-label {
+  font-size: var(--id-text-xs);
+  color: var(--id-muted);
+}
+
+.gb-side-app-tile-preview {
+  background: var(--id-fill);
+  outline: 1px dashed var(--id-line);
+}
+
+.gb-side-apps-search {
+  border-radius: var(--id-radius-sm);
+  border-color: var(--id-line);
+  background: var(--gb-field, var(--id-surface-solid));
+  color: var(--id-ink);
+  font-size: var(--id-text-xs);
+}
+
+.gb-side-apps-search:focus {
+  border-color: var(--id-accent);
+}
+
+.gb-side-app-tile {
+  border-radius: var(--id-radius-sm);
+}
+
+.gb-side-app-tile:hover {
+  background: var(--id-hover-bg);
+}
+
+.gb-side-app-label {
+  font-size: var(--id-text-xs);
+  color: var(--id-text);
+}
+
+.gb-side-app-hide {
+  background: var(--id-fill);
+  color: var(--id-muted);
+}
+
+.gb-side-app-hide:hover {
+  background: var(--id-danger-soft);
+  color: var(--id-danger-text);
+}
+
+.gb-side-apps-empty {
+  font-size: var(--id-text-xs);
+  color: var(--id-muted);
+}
+
+/* Manage-apps panel */
+.gb-side-apps-manage {
+  border-top: 1px solid var(--id-line-soft);
+}
+
+.gb-side-manage-btn {
+  border-radius: var(--id-radius-sm);
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+}
+
+.gb-side-manage-btn:hover,
+.gb-side-manage-btn[aria-expanded="true"] {
+  background: var(--id-hover-bg);
+  color: var(--id-ink);
+}
+
+.gb-side-apps-manage-panel {
+  border-color: var(--id-line);
+  border-radius: var(--id-radius-control);
+  background: var(--id-surface-solid);
+}
+
+.gb-side-manage-title {
+  font-size: var(--id-text-xs);
+  color: var(--id-muted);
+}
+
+.gb-side-manage-close {
+  border-radius: var(--id-radius-sm);
+  color: var(--id-muted);
+}
+
+.gb-side-manage-close:hover {
+  color: var(--id-ink);
+}
+
+.gb-side-manage-all {
+  border-color: var(--id-line);
+  border-radius: var(--id-radius-sm);
+  color: var(--id-text);
+  font-size: var(--id-text-xs);
+}
+
+.gb-side-manage-all:hover {
+  border-color: var(--id-accent);
+  color: var(--id-ink);
+}
+
+.gb-side-manage-row {
+  font-size: var(--id-text-xs);
+  color: var(--id-text);
+}
+
+.gb-side-manage-row:hover {
+  background: var(--id-hover-bg);
+  border-radius: var(--id-radius-sm);
+}
+
+.gb-side-manage-row input {
+  accent-color: var(--id-accent);
+}
+
+.gb-side-manage-summary,
+.gb-side-manage-empty {
+  font-size: var(--id-text-xs);
+  color: var(--id-muted);
+}
+
+/* #2479 — unavailable tiles keep the honest dim state, in token form. */
+.gb-side-app-tile-unavailable {
+  opacity: var(--id-disabled-opacity);
+}
+
+.gb-side-app-tile-unavailable .gb-side-app-label {
+  font-size: var(--id-text-xs);
+}

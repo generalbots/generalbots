@@ -96,7 +96,7 @@
 }
 
 .btn-icon:hover {
-    background: var(--paper-bg);
+    background: var(--id-fill);
     color: var(--paper-text);
 }
 
@@ -117,8 +117,9 @@
 
 .paper-note {
     background: var(--paper-note-bg);
-    border-radius: var(--id-radius-control);
-    box-shadow: var(--id-shadow-float);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-card);
+    box-shadow: var(--id-shadow-card);
     min-height: calc(100vh - 280px);
     position: relative;
 }
@@ -218,7 +219,7 @@
 }
 
 .format-btn:hover {
-    background: var(--paper-bg);
+    background: var(--id-fill);
 }
 
 .format-divider {
@@ -246,20 +247,22 @@
     align-items: center;
     gap: 10px;
     padding: 14px 28px;
-    background: linear-gradient(135deg, var(--paper-primary), var(--paper-primary-dark));
-    color: white;
-    border: none;
+    background: var(--id-accent);
+    color: var(--id-on-accent);
+    border: 1px solid var(--id-accent);
     border-radius: var(--id-radius-pill);
     font-size: var(--id-text-md);
     font-weight: 600;
     cursor: pointer;
-    box-shadow: 0 4px 20px color-mix(in srgb, var(--id-accent) 40%, transparent);
-    transition: all 0.3s;
+    box-shadow: 0 4px 20px var(--id-accent-glow);
+    transition: background var(--id-dur-fast) var(--id-ease),
+                box-shadow var(--id-dur-fast) var(--id-ease);
 }
 
 .action-button:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 24px color-mix(in srgb, var(--id-accent) 50%, transparent);
+    background: var(--id-accent-hover);
+    border-color: var(--id-accent-hover);
+    box-shadow: 0 6px 24px var(--id-accent-glow);
 }
 
 .action-button:active {
@@ -313,7 +316,7 @@
 
 .btn-text:hover {
     color: var(--paper-text);
-    background: var(--paper-bg);
+    background: var(--id-fill);
 }
 
 /* Modals */
@@ -323,7 +326,7 @@
     left: 0;
     right: 0;
     bottom: 0;
-    background: color-mix(in srgb, var(--id-ink) 50%, transparent);
+    background: var(--id-overlay);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -342,11 +345,15 @@
 
 .modal-content {
     background: var(--paper-surface);
+    border: 1px solid var(--paper-border);
     border-radius: var(--id-radius-panel);
     width: 90%;
     max-width: 500px;
     max-height: 85vh;
     overflow: hidden;
+    box-shadow: var(--id-shadow-float);
+}
+
 /* #2315 — the sync chip now reports real state. */
 .sync-status[data-state="error"] .status-dot { background: var(--id-danger); }
 .sync-status[data-state="idle"] .status-dot { background: var(--paper-text-light); }

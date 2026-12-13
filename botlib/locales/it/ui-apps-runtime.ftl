@@ -931,3 +931,51 @@ sheet-recalc-warning-cycle = { $count } di queste sono in un ciclo di riferiment
 sheet-recalc-warning-dismiss = Chiudi
 slides-deck-no-deck = Apri o crea una presentazione prima di rifinire una diapositiva.
 slides-deck-prompt-refused = La rifinitura è stata rifiutata. Prova un'istruzione diversa.
+
+# #3362 — audit fixes
+project-load-failed = Impossibile caricare il progetto selezionato.
+project-not-loaded = Attendi il caricamento del progetto, poi riprova.
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+hr-candidates = Candidati
+hr-position = Posizione
+hr-queue-applications = Record di candidatura
+hr-queue-review = Importazioni da verificare
+hr-queue-description = Qui appaiono solo le candidature esplicite. Verifica separatamente le importazioni non classificate.
+hr-queue-restricted = Richiesto accesso da amministratore HR
+hr-open-profile = Apri profilo
+hr-none = Nessun record corrispondente
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+campaigns-service-unavailable = Le campagne non sono disponibili ora. Non è stato inviato nulla.
+campaigns-publish-failed = Pubblicazione non riuscita: { $error }
+dashboards-state-denied = Non hai accesso alle dashboard.
+dashboards-state-unavailable = Le dashboard non sono disponibili ora.
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+templates-channel-bot = Bot
+templates-new = Nuovo modello
+
+# #3444 — actionable candidate review queue
+hr-candidate-queue-title = Scegli una coda
+hr-review-keyboard-hint = Apri il pannello di revisione di un record per avanzarlo a una posizione, sospenderlo, rifiutarlo o contrassegnarlo come non correlato. Il motivo è obbligatorio e la decisione registra revisore e ora.
+hr-review-disposition = Disposizione
+hr-review-state-advance = Avanzato
+hr-review-state-hold = In attesa
+hr-review-state-reject = Rifiutato
+hr-review-state-unrelated = Non correlato
+hr-review-state-none = Da rivedere
+hr-review-state-application = Candidatura
+hr-review-open = Rivedi disposizione
+hr-review-change = Cambia disposizione
+hr-review-vacancy = Posizione aperta
+hr-review-reason = Motivo
+hr-review-reason-placeholder = Perché questa decisione?
+hr-review-save = Salva revisione
+hr-review-none-vacancy = Nessuna posizione
+hr-review-unknown-actor = Revisore sconosciuto
+hr-review-restricted = Gli stati di revisione non sono disponibili (accesso HR richiesto).
+hr-review-reason-required = Aggiungi un motivo prima di salvare.
+hr-review-vacancy-required = Scegli una posizione per avanzare questo candidato.
+hr-review-saved = Revisione salvata.
+hr-review-failed = Impossibile salvare la revisione.

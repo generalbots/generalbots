@@ -1,0 +1,10 @@
+timer-notify-chat = Avísame en el Chat cuando termine el temporizador
+notes-save-failed = Algunas ediciones de notas no se guardaron.
+store-action-failed = La tienda no pudo actualizar esta aplicación. Inténtalo de nuevo.
+photo-editor-mime-mismatch = El contenido del archivo ({ $actual }) no coincide con su extensión ({ $expected }).
+photo-editor-save-unsupported = Este navegador no puede guardar archivos { $extension }; usa Guardar como con un nombre .png.
+migration-job-missing = Este trabajo de migración ya no existe en el servidor. Sus datos pueden haberse eliminado; elige otro trabajo.
+workspace-media-alt = Contenido multimedia
+sheet-connect-refresh-unavailable = La actualización autenticada del conector no está disponible en esta vista previa local.
+sheet-connect-snapshot-simulated = SIMULADO
+photo-editor-save-failed = Error al guardar: el lienzo no generó una imagen.

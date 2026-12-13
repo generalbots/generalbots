@@ -138,12 +138,7 @@
     drawer.hidden = false;
     if (main) main.classList.add("has-drawer");
 
-    var tags = (item.tags || []).map(function (tag) {
-      return '<span class="vault-tag">' + Vault.esc(tag) + "</span>";
-    }).join(" ");
-    var metadata = item.metadata && typeof item.metadata === "object"
-      ? JSON.stringify(item.metadata, null, 2)
-      : "{}";
+    var privileged = !!(item.can_manage || item.can_reveal);
     var html = '<h2 id="vault-item-name">' + Vault.esc(item.name) + "</h2>" +
       '<p class="vault-muted">' + Vault.esc(Vault.categoryLabel(item.category)) + " · " +
       Vault.esc(Vault.environmentLabel(item.environment)) + "</p>" +
@@ -155,19 +150,31 @@
       metaRow(Vault.t("vault-col-expiry", "Expiry"), item.expires_at ? Vault.formatDate(item.expires_at) : "—") +
       metaRow(Vault.t("vault-col-rotation", "Last rotation"), item.last_rotated_at ? Vault.formatDate(item.last_rotated_at) : "—") +
       metaRow(Vault.t("vault-col-version", "Version"), "v" + (item.credential_version || 1)) +
-      metaRow(Vault.t("vault-url", "URL"), item.url) +
-      "</dl>" +
-      (item.notes ? "<h3>" + Vault.esc(Vault.t("vault-notes", "Notes")) + "</h3><p>" + Vault.esc(item.notes) + "</p>" : "") +
-      (tags ? "<h3>" + Vault.esc(Vault.t("vault-tags", "Tags")) + "</h3><p>" + tags + "</p>" : "") +
-      (metadata !== "{}" ? "<details><summary>" + Vault.esc(Vault.t("vault-metadata", "Metadata fields")) +
-        '</summary><pre class="vault-metadata">' + Vault.esc(metadata) + "</pre></details>" : "");
-
-    if (Vault.state.revealed && Vault.state.revealed.itemId === item.id) {
-      html += Vault.renderSecretBox(Vault.state.revealed);
+      (privileged ? metaRow(Vault.t("vault-url", "URL"), item.url) : "") +
+      "</dl>";
+    if (!privileged) {
+      html += '<p class="vault-muted">' +
+        Vault.esc(Vault.t("vault-restricted-fields",
+          "Your role can see this credential's metadata only. Ask an owner for access to its notes and links.")) +
+        "</p>";
+    } else {
+      var tags = (item.tags || []).map(function (tag) {
+        return '<span class="vault-tag">' + Vault.esc(tag) + "</span>";
+      }).join(" ");
+      var metadata = item.metadata && typeof item.metadata === "object"
+        ? JSON.stringify(item.metadata, null, 2) : "{}";
+      html += (item.notes ? "<h3>" + Vault.esc(Vault.t("vault-notes", "Notes")) + "</h3><p>" + Vault.esc(item.notes) + "</p>" : "") +
+        (tags ? "<h3>" + Vault.esc(Vault.t("vault-tags", "Tags")) + "</h3><p>" + tags + "</p>" : "") +
+        (metadata !== "{}" ? "<details><summary>" + Vault.esc(Vault.t("vault-metadata", "Metadata fields")) +
+          '</summary><pre class="vault-metadata">' + Vault.esc(metadata) + "</pre></details>" : "");
     }
 
+    var revealed = item.can_reveal && item.secret_present && Vault.state.healthy &&
+      Vault.state.revealed && Vault.state.revealed.itemId === item.id;
+    if (revealed) html += Vault.renderSecretBox(Vault.state.revealed);
+
     html += '<div class="vault-drawer-actions">';
-    if (Vault.state.revealed && Vault.state.revealed.itemId === item.id) {
+    if (revealed) {
       html += '<button type="button" class="vault-btn" data-vault-action="hide">' +
         Vault.esc(Vault.t("action-hide", "Hide")) + "</button>";
     } else if (item.can_reveal && item.secret_present && Vault.state.healthy) {

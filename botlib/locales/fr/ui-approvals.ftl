@@ -68,3 +68,6 @@ approvals-label-signed-hash = Hash signé
 approvals-label-records = Entrée dans les registres
 approvals-label-step = Étape actuelle
 approvals-label-due = Échéance
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+approvals-status-denied = Non autorisé : { $error }. L’approbation reste en attente — rien n’a changé.

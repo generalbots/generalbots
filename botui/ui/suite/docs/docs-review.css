@@ -43,7 +43,7 @@
 .gb-review-balloon {
   pointer-events: auto; background: var(--id-surface-solid); border: 1px solid var(--id-line);
   border-left: 3px solid var(--id-accent); border-radius: var(--id-radius-sm); padding: 8px 10px;
-  font-size: var(--text-2xs); color: var(--id-ink); box-shadow: 0 4px 12px var(--id-overlay);
+  font-size: var(--text-2xs); color: var(--id-ink); box-shadow: var(--id-shadow-card);
 }
 .gb-review-balloon-delete { border-left-color: var(--id-danger-line); }
 .gb-review-balloon-insert { border-left-color: var(--id-success-line); }

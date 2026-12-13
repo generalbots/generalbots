@@ -5,3 +5,5 @@ notepad-new-name = 노트 이름:
 notepad-delete-confirm = 이 노트를 삭제할까요?
 notepad-placeholder = 로컬에 저장되는 간단한 메모…
 notepad-title = 메모장
+notepad-retry = 다시 시도
+notepad-new = 새로 만들기

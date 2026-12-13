@@ -194,7 +194,7 @@
             '<button class="gbs-btn gbs-ghost" id="gbs-transfer">' +
               esc(T("share-transfer", "Transfer")) + '</button>' +
           '</div>' +
-          '<div class="gbs-error" id="gbs-error" style="display:none;"></div>' +
+          '<div class="gbs-error" id="gbs-error" role="status" aria-live="polite" style="display:none;"></div>' +
         '</div>' +
       '</div>';
     document.body.appendChild(overlay);
@@ -273,6 +273,20 @@
       .catch(function (e) { err(e.message); });
   }
 
+  function grantFailure(res) {
+    var note = res && res.notification;
+    if (!note) return "";
+    if (note.in_app === "failed") {
+      return T("share-notify-failed",
+        "The grant was saved, but the in-app notification could not be sent.");
+    }
+    if (note.in_app === "created" && note.email === "failed") {
+      return T("share-email-failed",
+        "The grant was saved, but the email could not be sent.");
+    }
+    return "";
+  }
+
   function addGrant() {
     var email = document.getElementById("gbs-email").value.trim();
     var role = document.getElementById("gbs-role").value;
@@ -287,9 +301,11 @@
         role: role
       })
     })
-      .then(function () {
+      .then(function (res) {
         document.getElementById("gbs-email").value = "";
-        refresh();
+        // refresh() clears the status line; report delivery after it settles
+        // so a failed notification is never hidden by a green refresh.
+        return refresh().then(function () { err(grantFailure(res)); });
       })
       .catch(function (e) { err(e.message); });
   }

@@ -1,5 +1,5 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/o365/o365.css">
+<link rel="stylesheet" href="/suite/o365/o365.css?v=2">
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/gb-app-kit.js?v=1"></script>
@@ -71,6 +71,10 @@
                         <div class="o365-settings-label" data-i18n="o365-account-label">o365 Account</div>
                         <div class="o365-settings-desc"><span id="settings-account" data-i18n="oauth-not-connected">Not connected</span> <span id="settings-status" class="o365-badge" style="display:none"></span></div>
                     </div>
+                    <div class="o365-settings-actions">
+                        <button type="button" class="o365-btn o365-btn-primary" data-o365-action="connect" data-i18n="o365-connect">Connect</button>
+                        <button type="button" class="o365-btn" data-o365-action="disconnect" data-i18n="o365-disconnect">Disconnect</button>
+                    </div>
                 </div>
                 <div class="o365-settings-row">
                     <div><div class="o365-settings-label" data-i18n="o365-last-sync">Last Sync</div><div class="o365-settings-desc" id="settings-sync" data-i18n="o365-never">Never</div></div>
@@ -81,7 +85,7 @@
                 <h3 data-i18n="o365-sync-frequency">Sync Frequency</h3>
                 <div class="o365-settings-row">
                     <div><div class="o365-settings-label" data-i18n="o365-calendar-sync">Calendar Sync</div><div class="o365-settings-desc" data-i18n="o365-sync-calendar-events">Sync calendar events</div></div>
-                    <select id="sync-calendar" style="padding:6px 10px;background:var(--bg-tertiary,var(--id-ink));border:1px solid var(--border-color,var(--id-ink));border-radius: var(--id-radius-sm);color:var(--text-primary,var(--id-gray-100));font-size: var(--id-text-xs)" data-o365-sync="calendar">
+                    <select id="sync-calendar" style="padding:6px 10px;background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius: var(--id-radius-sm);color:var(--id-ink);font-size: var(--id-text-xs)" data-o365-sync="calendar">
                         <option value="5" data-i18n="o365-every-5-min">Every 5 min</option>
                         <option value="15" selected data-i18n="o365-every-15-min">Every 15 min</option>
                         <option value="30" data-i18n="o365-every-30-min">Every 30 min</option>
@@ -90,7 +94,7 @@
                 </div>
                 <div class="o365-settings-row">
                     <div><div class="o365-settings-label" data-i18n="o365-drive-sync">Drive Sync</div><div class="o365-settings-desc" data-i18n="o365-sync-drive-files">Sync Drive files</div></div>
-                    <select id="sync-onedrive" style="padding:6px 10px;background:var(--bg-tertiary,var(--id-ink));border:1px solid var(--border-color,var(--id-ink));border-radius: var(--id-radius-sm);color:var(--text-primary,var(--id-gray-100));font-size: var(--id-text-xs)" data-o365-sync="onedrive">
+                    <select id="sync-onedrive" style="padding:6px 10px;background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius: var(--id-radius-sm);color:var(--id-ink);font-size: var(--id-text-xs)" data-o365-sync="onedrive">
                         <option value="5" data-i18n="o365-every-5-min">Every 5 min</option>
                         <option value="15" data-i18n="o365-every-15-min">Every 15 min</option>
                         <option value="30" selected data-i18n="o365-every-30-min">Every 30 min</option>
@@ -108,18 +112,18 @@
     </div>
 </div>
 
-<div class="o365-modal-overlay" id="meeting-modal" role="dialog" aria-modal="true" aria-label="Create Meeting" data-i18n-aria-label="o365-create-meeting" style="position:fixed;inset:0;background:color-mix(in srgb, var(--id-ink) 60%, transparent);display:none;align-items:center;justify-content:center;z-index:var(--z-dropdown)">
-    <div style="background:var(--bg-secondary,var(--id-ink));border:1px solid var(--border-color,var(--id-ink));border-radius: var(--id-radius-sm);width:90%;max-width:500px">
-        <div style="padding:14px 16px;border-bottom:1px solid var(--border-color,var(--id-ink));display:flex;align-items:center;justify-content:space-between">
+<div class="o365-modal-overlay" id="meeting-modal" role="dialog" aria-modal="true" aria-label="Create Meeting" data-i18n-aria-label="o365-create-meeting" style="position:fixed;inset:0;background:var(--id-overlay-heavy);display:none;align-items:center;justify-content:center;z-index:var(--z-modal)">
+    <div style="background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-card);width:90%;max-width:500px;box-shadow:var(--id-shadow-float)">
+        <div style="padding:14px 16px;border-bottom:1px solid var(--id-line);display:flex;align-items:center;justify-content:space-between">
             <h3 style="font-size: var(--id-text-sm);font-weight:600;margin:0" data-i18n="o365-create-meeting">Create Meeting</h3>
-            <button type="button" style="background:none;border:none;color:var(--text-secondary,var(--id-gray-400));cursor:pointer;font-size: var(--id-text-lg)" data-o365-action="hide-modal" data-o365-modal="meeting-modal" data-i18n-aria-label="action-close" data-i18n-title="action-close">&times;</button>
+            <button type="button" style="background:none;border:none;color:var(--id-muted);cursor:pointer;font-size: var(--id-text-lg)" data-o365-action="hide-modal" data-o365-modal="meeting-modal" data-i18n-aria-label="action-close" data-i18n-title="action-close">&times;</button>
         </div>
         <div style="padding:16px">
-            <div style="margin-bottom:14px"><label style="display:block;font-size: var(--id-text-xs);font-weight:600;color:var(--text-secondary,var(--id-gray-400));margin-bottom:6px" data-i18n="tickets-subject" for="meeting-subject">Subject</label><input type="text" id="meeting-subject" style="width:100%;padding:8px 10px;background:var(--bg-tertiary,var(--id-ink));border:1px solid var(--border-color,var(--id-ink));border-radius: var(--id-radius-sm);color:var(--text-primary,var(--id-gray-100));font-size: var(--id-text-xs)"></div>
-            <div style="margin-bottom:14px"><label style="display:block;font-size: var(--id-text-xs);font-weight:600;color:var(--text-secondary,var(--id-gray-400));margin-bottom:6px" data-i18n="action-start" for="meeting-start">Start</label><input type="datetime-local" id="meeting-start" style="width:100%;padding:8px 10px;background:var(--bg-tertiary,var(--id-ink));border:1px solid var(--border-color,var(--id-ink));border-radius: var(--id-radius-sm);color:var(--text-primary,var(--id-gray-100));font-size: var(--id-text-xs)"></div>
-            <div style="margin-bottom:14px"><label style="display:block;font-size: var(--id-text-xs);font-weight:600;color:var(--text-secondary,var(--id-gray-400));margin-bottom:6px" for="meeting-end">End</label><input type="datetime-local" id="meeting-end" style="width:100%;padding:8px 10px;background:var(--bg-tertiary,var(--id-ink));border:1px solid var(--border-color,var(--id-ink));border-radius: var(--id-radius-sm);color:var(--text-primary,var(--id-gray-100));font-size: var(--id-text-xs)"></div>
-            <div style="margin-bottom:14px"><label style="display:block;font-size: var(--id-text-xs);font-weight:600;color:var(--text-secondary,var(--id-gray-400));margin-bottom:6px" data-i18n="calendar-event-attendees" for="meeting-attendees">Attendees</label><input type="text" id="meeting-attendees" data-i18n-placeholder="calendar-event-attendees-placeholder" style="width:100%;padding:8px 10px;background:var(--bg-tertiary,var(--id-ink));border:1px solid var(--border-color,var(--id-ink));border-radius: var(--id-radius-sm);color:var(--text-primary,var(--id-gray-100));font-size: var(--id-text-xs)"></div>
-            <div style="display:flex;justify-content:flex-end;gap:8px;padding-top:12px;border-top:1px solid var(--border-color,var(--id-ink));margin-top:12px">
+            <div style="margin-bottom:14px"><label style="display:block;font-size: var(--id-text-xs);font-weight:600;color:var(--id-muted);margin-bottom:6px" data-i18n="tickets-subject" for="meeting-subject">Subject</label><input type="text" id="meeting-subject" style="width:100%;padding:8px 10px;background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius: var(--id-radius-sm);color:var(--id-ink);font-size: var(--id-text-xs)"></div>
+            <div style="margin-bottom:14px"><label style="display:block;font-size: var(--id-text-xs);font-weight:600;color:var(--id-muted);margin-bottom:6px" data-i18n="action-start" for="meeting-start">Start</label><input type="datetime-local" id="meeting-start" style="width:100%;padding:8px 10px;background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius: var(--id-radius-sm);color:var(--id-ink);font-size: var(--id-text-xs)"></div>
+            <div style="margin-bottom:14px"><label style="display:block;font-size: var(--id-text-xs);font-weight:600;color:var(--id-muted);margin-bottom:6px" for="meeting-end">End</label><input type="datetime-local" id="meeting-end" style="width:100%;padding:8px 10px;background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius: var(--id-radius-sm);color:var(--id-ink);font-size: var(--id-text-xs)"></div>
+            <div style="margin-bottom:14px"><label style="display:block;font-size: var(--id-text-xs);font-weight:600;color:var(--id-muted);margin-bottom:6px" data-i18n="calendar-event-attendees" for="meeting-attendees">Attendees</label><input type="text" id="meeting-attendees" data-i18n-placeholder="calendar-event-attendees-placeholder" style="width:100%;padding:8px 10px;background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius: var(--id-radius-sm);color:var(--id-ink);font-size: var(--id-text-xs)"></div>
+            <div style="display:flex;justify-content:flex-end;gap:8px;padding-top:12px;border-top:1px solid var(--id-line);margin-top:12px">
                 <button type="button" class="o365-btn" data-o365-action="hide-modal" data-o365-modal="meeting-modal" data-i18n="action-cancel">Cancel</button>
                 <button type="button" class="o365-btn o365-btn-primary" data-o365-action="create-meeting" data-i18n="action-create">Create</button>
             </div>

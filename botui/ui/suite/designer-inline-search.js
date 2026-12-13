@@ -127,19 +127,28 @@
             var path = GBDesignerState.driveSource ? GBDesignerState.driveSource.path : filename;
             var bucket = GBDesignerState.driveSource ? GBDesignerState.driveSource.bucket : 'default';
             try {
-                var resp = await fetch('/api/files/versions?bucket=' + encodeURIComponent(bucket) + '&path=' + encodeURIComponent(path));
+                var resp = await fetch('/api/files/versions/list', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ bucket: bucket, path: path })
+                });
                 if (resp.ok) {
-                    var versions = await resp.json();
-                    if (!Array.isArray(versions) || versions.length === 0) {
+                    var payload = await resp.json();
+                    var versions = Array.isArray(payload) ? payload : (payload.versions || []);
+                    if (versions.length === 0) {
                         content.innerHTML = '<div style="text-align:center;color:var(--text-secondary);padding:20px">No version history available.</div>';
                         return;
                     }
                     content.innerHTML = versions.map(function(v, i) {
-                        return '<div style="padding:8px;border:1px solid var(--border);border-radius: var(--id-radius-sm);margin-bottom:6px;cursor:pointer;display:flex;justify-content:space-between" onclick="restoreVersion(\'' + (v.id || i) + '\')">'
-                            + '<span>' + (v.label || 'Version ' + (versions.length - i)) + '</span>'
+                        var label = v.label || v.stamp || ('Version ' + (versions.length - i));
+                        return '<div style="padding:8px;border:1px solid var(--border);border-radius: var(--id-radius-sm);margin-bottom:6px;cursor:pointer;display:flex;justify-content:space-between" data-designer-version="' + String(v.version || v.id || '').replace(/"/g, '&quot;') + '">'
+                            + '<span>' + label + '</span>'
                             + '<span style="color:var(--text-secondary);font-size: var(--id-text-xs)">' + (v.date || '') + '</span>'
                             + '</div>';
                     }).join('');
+                    Array.prototype.forEach.call(content.querySelectorAll('[data-designer-version]'), function (row) {
+                        row.addEventListener('click', function () { restoreVersion(row.getAttribute('data-designer-version')); });
+                    });
                 } else {
                     content.innerHTML = '<div style="text-align:center;color:var(--text-secondary);padding:20px">Could not load versions.</div>';
                 }
@@ -154,10 +163,16 @@
             var path = GBDesignerState.driveSource ? GBDesignerState.driveSource.path : filename;
             var bucket = GBDesignerState.driveSource ? GBDesignerState.driveSource.bucket : 'default';
             try {
-                var resp = await fetch('/api/files/read', {
+                var restoreResp = await fetch('/api/files/versions/restore', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ bucket: bucket, path: path, version: versionId })
+                });
+                if (!restoreResp.ok) throw new Error('HTTP ' + restoreResp.status);
+                var resp = await fetch('/api/files/read', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ bucket: bucket, path: path })
                 });
                 if (resp.ok) {
                     var data = await resp.json();

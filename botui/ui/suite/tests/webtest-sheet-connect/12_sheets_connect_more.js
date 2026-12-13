@@ -38,6 +38,37 @@ function feedState() {
   return state;
 }
 
+function snapshotState() {
+  var state = feedState();
+  var columns = ["date", "region", "amount", "category"];
+  var source = [
+    ["2026-03-01", "north", 120.5, "supplies"],
+    ["2026-03-02", "south", 80, "travel"],
+    ["2026-03-03", "north", 250.75, "services"],
+    ["2026-03-04", "east", 45.2, "supplies"],
+    ["2026-03-05", "south", 310, "services"],
+    ["2026-03-06", "east", 60.4, "travel"],
+  ];
+  state.snapshot = {
+    createdAt: "2026-03-01T06:00:00.000Z",
+    connectorId: "c1",
+    sourceLabel: "Feed c1",
+    columns: columns,
+    rows: source,
+    lineage: source.map(function () {
+      return columns.map(function (column) {
+        return { stepId: "source", stepType: "source", sourceField: column };
+      });
+    }),
+    rowCount: source.length,
+    stepsApplied: 0,
+    stale: false,
+    simulated: false,
+    provenance: "authenticated-connector",
+  };
+  return state;
+}
+
 function findByI18n(root, key) {
   return root.querySelectorAll("[data-i18n]").filter(function (node) {
     return node.getAttribute("data-i18n") === key;
@@ -88,7 +119,7 @@ test("[UAT:CODE-10] refresh time and status formatting are deterministic (partia
   equal(R.statusText("never"), "{sheet-connect-status-never}");
 });
 
-test("refresh facade reports failures without rerendering and success with it", function () {
+test("refresh facade reports unavailable without rerendering or writing a snapshot", function () {
   env.reset();
   var c = ctx();
   var failed = R.refresh(c);
@@ -98,38 +129,35 @@ test("refresh facade reports failures without rerendering and success with it", 
   assert(c.statuses[0].message.indexOf("{sheet-connect-refresh-failed}") === 0);
 
   C.save(feedState());
-  var good = R.refresh(c);
-  equal(good.ok, true);
-  equal(good.rows, 6);
-  equal(c.renders, 1);
-  assert(c.statuses[c.statuses.length - 1].message.indexOf("{sheet-connect-refresh-ok}") === 0);
-  equal(C.state().snapshot.rowCount, 6);
+  var again = R.refresh(c);
+  equal(again.ok, false);
+  equal(again.errorKey, "sheet-connect-refresh-unavailable");
+  equal(c.renders, 0);
+  equal(C.state().snapshot, null);
+  equal(C.state().audit.length, 0);
+  assert(c.statuses[c.statuses.length - 1].message.indexOf("{sheet-connect-refresh-failed}") === 0);
 });
 
-test("refresh render marks failures with a live status region and audit table", function () {
+test("refresh render explains the unavailable source with a disabled refresh button", function () {
   env.reset();
   var state = feedState();
-  state.simulateFailure = true;
   F.refreshNow(state);
   C.save(state);
   var container = env.document.createElement("div");
   R.render(container, ctx());
-  var notice = container.querySelector(".ss-connect-failure");
-  assert(notice);
-  equal(notice.getAttribute("role"), "status");
-  equal(notice.getAttribute("aria-live"), "polite");
-  var table = container.querySelector(".ss-connect-table");
-  assert(table);
-  equal(table.querySelectorAll("th").length, 4);
-  equal(table.querySelectorAll("td").length, 4);
+  assert(findByI18n(container, "sheet-connect-refresh-unavailable"));
+  var refresh = findByI18n(container, "sheet-connect-refresh-now");
+  assert(refresh);
+  equal(refresh.disabled, true);
+  equal(container.querySelector(".ss-connect-table"), null);
+  assert(findByI18n(container, "sheet-connect-no-snapshot"));
 });
 
 test("refresh render marks a cached snapshot as stale when offline", function () {
   env.reset();
-  var state = feedState();
-  F.refreshNow(state);
+  var state = snapshotState();
+  state.offline = true;
   C.save(state);
-  C.mutate(function (target) { target.offline = true; });
   var container = env.document.createElement("div");
   R.render(container, ctx());
   assert(container.querySelector(".ss-connect-stale"));
@@ -146,8 +174,7 @@ test("lineage stepLabel resolves source, known and unknown step ids", function (
 
 test("lineage cell-click handler records the snapshot cell provenance", function () {
   env.reset();
-  var state = feedState();
-  F.refreshNow(state);
+  var state = snapshotState();
   C.save(state);
   var c = ctx();
   var container = env.document.createElement("div");
@@ -177,8 +204,7 @@ test("lineage self-check reports pass and fail through ctx", function () {
 
 test("lineage render draws the snapshot grid and selected-cell panel", function () {
   env.reset();
-  var state = feedState();
-  F.refreshNow(state);
+  var state = snapshotState();
   C.save(state);
   var container = env.document.createElement("div");
   L.render(container, ctx());

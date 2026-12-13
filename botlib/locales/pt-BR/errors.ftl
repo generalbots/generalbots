@@ -406,3 +406,7 @@ error-goals-automation-kr-unavailable = Não foi possível ler o resultado-chave
 error-goals-automation-invalid = A automação não pode ser criada a partir deste objetivo e resultado-chave.
 error-goals-automation-objective-not-found = O objetivo não foi encontrado.
 error-goals-automation-forbidden = Apenas o responsável por este resultado-chave ou um administrador pode automatizá-lo.
+
+# #3370/#3371 share notifications
+error-collab-unknown-recipient = Não existe uma conta com esse e-mail neste espaço de trabalho.
+error-collab-recipient-outside-workspace = Essa conta pertence a outro espaço de trabalho.

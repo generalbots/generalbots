@@ -167,3 +167,14 @@ xrm-new-contact-label = Contacto
 xrm-new-account-label = Cuenta
 xrm-search-error = No se pudieron buscar registros. Inténtalo de nuevo.
 xrm-rel-consent = Consentimiento para marketing por correo electrónico
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+xrm-record-unavailable = Registro no disponible
+xrm-record-denied = No tienes permiso para ver este registro.
+xrm-record-unavailable-detail = Registro no disponible ({ $status })
+xrm-save-denied = No tienes permiso para cambiar este registro. Pide a un administrador.
+xrm-record-updated = { $entity } actualizado
+xrm-record-created = { $entity } creado
+xrm-stage-move-failed = El cambio de fase no se guardó. Revisa tu acceso e inténtalo de nuevo.
+xrm-stage-request-failed = La solicitud no llegó al servidor. Revisa tu conexión e inténtalo de nuevo.
+xrm-delete-confirm = ¿Eliminar este { $entity }? La acción se registra en la auditoría.

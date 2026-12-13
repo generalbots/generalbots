@@ -149,7 +149,21 @@ fn secret_whitespace_is_preserved_and_legacy_metadata_is_scrubbed() {
 
     let mut item = sample_item(Uuid::new_v4());
     item.metadata = json!({"nested": {"api_key": "example", "origin": "legacy"}});
-    let response = item.to_response(false, false);
-    assert_eq!(response.metadata, json!({"nested": {"origin": "legacy"}}));
-    assert!(!response.can_reveal && !response.can_manage);
+    item.url = Some("https://example.org".into());
+    item.notes = Some("Private notes".into());
+    item.tags = Some(vec![Some("private".into()), None]);
+
+    let viewer = item.to_response(false, false);
+    assert!(!viewer.can_reveal && !viewer.can_manage);
+    assert!(viewer.notes.is_none() && viewer.url.is_none());
+    assert!(viewer.tags.is_empty());
+    assert_eq!(viewer.metadata, json!({}));
+
+    for (can_reveal, can_manage) in [(true, false), (false, true), (true, true)] {
+        let response = item.to_response(can_reveal, can_manage);
+        assert_eq!(response.url, item.url);
+        assert_eq!(response.notes, item.notes);
+        assert_eq!(response.tags, vec!["private"]);
+        assert_eq!(response.metadata, json!({"nested": {"origin": "legacy"}}));
+    }
 }

@@ -1,20 +1,19 @@
 /* App-surface layer of the assistant language.
  *
- * The shared primitives live in 01–06; this file carries the page-level
+ * The shared primitives live in 01–08; this file carries the page-level
  * typography and panel treatment every app surface inherits — the assistant
- * heading scale, section headers, list rows and panel shells. Selectors are
- * scoped to :is(.window-body, .window-body-glass) (the app surface) and use `html body` only to win
- * over a legacy app rule on a tie, never to change an app's layout.
- */
+ * heading scale, section headers, list rows and panel shells.
+ *
+ * SCOPE — selectors start at the window body, so a rule reaches only the
+ * window that owns that body. The previous `html body` prefix made every
+ * declaration outrank app stylesheets; the :where() scope used here keeps the
+ * weight of the class/element it targets, so app CSS (loaded later or injected
+ * by an HTMX swap) still wins on a tie and can keep document formatting,
+ * charts and dense data layouts exactly as they are. */
 
 /* == Heading scale — assistant values (2xl / xl / lg / md) =============== */
 
-html body :is(.window-body, .window-body-glass) h1,
-html body :is(.window-body, .window-body-glass) h2,
-html body :is(.window-body, .window-body-glass) h3,
-html body :is(.window-body, .window-body-glass) h4,
-html body :is(.window-body, .window-body-glass) h5,
-html body :is(.window-body, .window-body-glass) h6 {
+:where(.window-body, .window-body-glass) :is(h1, h2, h3, h4, h5, h6) {
     font-family: var(--id-font-heading);
     font-weight: 600;
     line-height: 1.3;
@@ -22,17 +21,15 @@ html body :is(.window-body, .window-body-glass) h6 {
     letter-spacing: -.005em;
 }
 
-html body :is(.window-body, .window-body-glass) h1 { font-size: var(--id-text-2xl); }
-html body :is(.window-body, .window-body-glass) h2 { font-size: var(--id-text-xl); }
-html body :is(.window-body, .window-body-glass) h3 { font-size: var(--id-text-lg); }
-html body :is(.window-body, .window-body-glass) h4,
-html body :is(.window-body, .window-body-glass) h5,
-html body :is(.window-body, .window-body-glass) h6 { font-size: var(--id-text-md); }
+:where(.window-body, .window-body-glass) h1 { font-size: var(--id-text-2xl); }
+:where(.window-body, .window-body-glass) h2 { font-size: var(--id-text-xl); }
+:where(.window-body, .window-body-glass) h3 { font-size: var(--id-text-lg); }
+:where(.window-body, .window-body-glass) :is(h4, h5, h6) { font-size: var(--id-text-md); }
 
 /* == Section header — the assistant page-title block ==================== */
 
-html body :is(.window-body, .window-body-glass) :is(.section-header, .page-header, .app-header) h1,
-html body :is(.window-body, .window-body-glass) :is(.page-title, .app-title) {
+:where(.window-body, .window-body-glass) :is(.section-header, .page-header, .app-header) h1,
+:where(.window-body, .window-body-glass) :is(.page-title, .app-title) {
     font-family: var(--id-font-heading);
     font-size: var(--id-text-3xl);
     font-weight: 600;
@@ -41,15 +38,15 @@ html body :is(.window-body, .window-body-glass) :is(.page-title, .app-title) {
     margin: 0 0 var(--id-space-2);
 }
 
-html body :is(.window-body, .window-body-glass) :is(.section-header, .page-header, .app-header) .subtitle,
-html body :is(.window-body, .window-body-glass) :is(.page-subtitle, .app-subtitle) {
+:where(.window-body, .window-body-glass) :is(.section-header, .page-header, .app-header) .subtitle,
+:where(.window-body, .window-body-glass) :is(.page-subtitle, .app-subtitle) {
     font-size: var(--id-text-md);
     color: var(--id-muted);
     margin: 0;
 }
 
 /* Small caption above a list or a group of cards. */
-html body :is(.window-body, .window-body-glass) :is(.section-title, .panel-title, .group-title) {
+:where(.window-body, .window-body-glass) :is(.section-title, .panel-title, .group-title) {
     font-family: var(--id-font-sans);
     font-size: var(--id-text-xs);
     font-weight: 600;
@@ -60,33 +57,46 @@ html body :is(.window-body, .window-body-glass) :is(.section-title, .panel-title
 
 /* == Panels and panes — assistant card surfaces ========================= */
 
-html body :is(.window-body, .window-body-glass) :is(.panel, .pane, .panel-body, .list-panel, .sidebar-panel) {
+:where(.window-body, .window-body-glass) :is(.panel, .pane, .panel-body, .list-panel, .sidebar-panel) {
     background: var(--id-surface-solid);
     border-color: var(--id-line);
-    border-radius: var(--id-radius-card);
+    border-radius: var(--id-radius-panel);
     color: var(--id-text);
 }
 
-html body :is(.window-body, .window-body-glass) :is(.panel-header, .pane-header, .list-header) {
+:where(.window-body, .window-body-glass) :is(.panel-header, .pane-header, .list-header) {
     border-bottom: 1px solid var(--id-line-soft);
     color: var(--id-ink);
 }
 
-html body :is(.window-body, .window-body-glass) :is(.list-row, .panel-row, .list-item) {
+/* == List rows ========================================================= */
+
+:where(.window-body, .window-body-glass) :is(.list-row, .panel-row, .list-item) {
     border-bottom: 1px solid var(--id-line-soft);
+    color: var(--id-text);
 }
 
-html body :is(.window-body, .window-body-glass) :is(.list-row, .panel-row, .list-item):hover {
+:where(.window-body, .window-body-glass) :is(.list-row, .panel-row, .list-item):hover {
     background: var(--id-fill);
 }
 
-html body :is(.window-body, .window-body-glass) :is(.list-row, .panel-row, .list-item):last-child {
+:where(.window-body, .window-body-glass) :is(.list-row, .panel-row, .list-item):is(.selected, [aria-selected="true"]) {
+    background: var(--id-accent-soft);
+    color: var(--id-ink);
+}
+
+:where(.window-body, .window-body-glass) :is(.list-row, .panel-row, .list-item):focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
+:where(.window-body, .window-body-glass) :is(.list-row, .panel-row, .list-item):last-child {
     border-bottom: none;
 }
 
 /* A panel's own divider stays hairline, never a heavy rule. */
-html body :is(.window-body, .window-body-glass) :is(.panel, .pane) hr,
-html body :is(.window-body, .window-body-glass) :is(.panel, .pane) .divider {
+:where(.window-body, .window-body-glass) :is(.panel, .pane) hr,
+:where(.window-body, .window-body-glass) :is(.panel, .pane) .divider {
     border: none;
     border-top: 1px solid var(--id-line-soft);
     background: transparent;
@@ -94,10 +104,10 @@ html body :is(.window-body, .window-body-glass) :is(.panel, .pane) .divider {
 }
 
 /* Flat, quiet scrollbars everywhere in an app surface. */
-html body :is(.window-body, .window-body-glass) ::-webkit-scrollbar { width: 8px; height: 8px; }
-html body :is(.window-body, .window-body-glass) ::-webkit-scrollbar-track { background: transparent; }
-html body :is(.window-body, .window-body-glass) ::-webkit-scrollbar-thumb {
+:where(.window-body, .window-body-glass) ::-webkit-scrollbar { width: 8px; height: 8px; }
+:where(.window-body, .window-body-glass) ::-webkit-scrollbar-track { background: transparent; }
+:where(.window-body, .window-body-glass) ::-webkit-scrollbar-thumb {
     background: var(--id-scrollbar-thumb);
     border-radius: var(--id-radius-pill);
 }
-html body :is(.window-body, .window-body-glass) ::-webkit-scrollbar-thumb:hover { background: var(--id-gray-400); }
+:where(.window-body, .window-body-glass) ::-webkit-scrollbar-thumb:hover { background: var(--id-gray-400); }

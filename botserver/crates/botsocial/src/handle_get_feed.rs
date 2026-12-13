@@ -1,11 +1,15 @@
 use super::*;
+use axum::extract::Extension;
+use botsecurity_auth::auth_api::types::AuthenticatedUser;
 
 pub async fn handle_get_feed(
     State(state): State<Arc<SocialState>>,
+    Extension(user): Extension<AuthenticatedUser>,
     Query(query): Query<FeedQuery>,
 ) -> Result<Json<FeedResponse>, SocialError> {
     let pool = state.pool.clone();
     let get_default_bot = state.get_default_bot.clone();
+    let organization_id = user.organization_id;
 
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().map_err(|e| SocialError::Database(e.to_string()))?;
@@ -18,6 +22,10 @@ pub async fn handle_get_feed(
             .filter(social_posts::bot_id.eq(bot_id))
             .filter(social_posts::deleted_at.is_null())
             .into_boxed();
+
+        if let Some(org_id) = organization_id {
+            db_query = db_query.filter(social_posts::org_id.eq(org_id));
+        }
 
         if let Some(community_id) = query.community_id {
             db_query = db_query.filter(social_posts::community_id.eq(community_id));
@@ -42,16 +50,45 @@ pub async fn handle_get_feed(
         let has_more = db_posts.len() > limit as usize;
         let posts: Vec<DbPost> = db_posts.into_iter().take(limit as usize).collect();
 
+        // Real author attribution: the stored author ids are resolved to the
+        // account name in one query instead of the old placeholder "User".
+        #[derive(diesel::QueryableByName)]
+        struct AuthorRow {
+            #[diesel(sql_type = diesel::sql_types::Uuid)]
+            id: Uuid,
+            #[diesel(sql_type = diesel::sql_types::Text)]
+            name: String,
+        }
+        let author_ids: Vec<Uuid> = posts.iter().map(|post| post.author_id).collect();
+        let authors: HashMap<Uuid, String> = if author_ids.is_empty() {
+            HashMap::new()
+        } else {
+            diesel::sql_query("SELECT id, username AS name FROM users WHERE id = ANY($1)")
+                .bind::<diesel::sql_types::Array<diesel::sql_types::Uuid>, _>(&author_ids[..])
+                .load::<AuthorRow>(&mut conn)
+                .unwrap_or_else(|error| {
+                    eprintln!("botsocial: failed to resolve post authors: {error}");
+                    Vec::new()
+                })
+                .into_iter()
+                .map(|row| (row.id, row.name))
+                .collect()
+        };
+
         let posts_with_author: Vec<PostWithAuthor> = posts
             .into_iter()
             .map(|db_post| {
                 let author_id = db_post.author_id;
+                let author_name = authors
+                    .get(&author_id)
+                    .cloned()
+                    .unwrap_or_else(|| "User".to_string());
                 let post = db_post_to_post(db_post);
                 PostWithAuthor {
                     post,
                     author: UserSummary {
                         id: author_id,
-                        name: "User".to_string(),
+                        name: author_name,
                         avatar_url: None,
                         title: None,
                         is_leader: false,
@@ -149,10 +186,14 @@ pub async fn handle_social_analytics(
 }
 pub async fn handle_create_post(
     State(state): State<Arc<SocialState>>,
+    Extension(user): Extension<AuthenticatedUser>,
     Form(form): Form<CreatePostForm>,
 ) -> Result<Html<String>, SocialError> {
     let pool = state.pool.clone();
-    let user_id = Uuid::nil();
+    let author_id = user.user_id;
+    let author_name = user.username.clone();
+    let organization_id = user.organization_id;
+    let current_bot_id = user.current_bot_id;
     let get_default_bot = state.get_default_bot.clone();
 
     let visibility = form.visibility.unwrap_or_else(|| "organization".to_string());
@@ -166,8 +207,12 @@ pub async fn handle_create_post(
 
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().map_err(|e| SocialError::Database(e.to_string()))?;
-        let (bot_id, _) = get_default_bot(&mut conn);
-        let org_id = Uuid::nil();
+        let (default_bot_id, _) = get_default_bot(&mut conn);
+        // Attribute the post to the authenticated author and to the bot/org
+        // the caller is actually working in (issue #3358); the previous code
+        // stored nil ids and the feed could not name the author.
+        let bot_id = current_bot_id.unwrap_or(default_bot_id);
+        let org_id = organization_id.unwrap_or_else(Uuid::nil);
         let branch_id = crate::branch_for_bot(&mut conn, bot_id);
         let now = Utc::now();
 
@@ -175,7 +220,7 @@ pub async fn handle_create_post(
             id: Uuid::new_v4(),
             org_id,
             bot_id,
-            author_id: user_id,
+            author_id,
             community_id,
             parent_id: None,
             content,
@@ -220,8 +265,8 @@ pub async fn handle_create_post(
     let post_with_author = PostWithAuthor {
         post: result,
         author: UserSummary {
-            id: user_id,
-            name: "You".to_string(),
+            id: author_id,
+            name: author_name,
             avatar_url: None,
             title: None,
             is_leader: false,

@@ -9,6 +9,20 @@
   var draft = null;
 
   function t(key, fallback) { return A.saT(key, fallback); }
+  function persistMessage(state) {
+    if (state === "saving") return t("slides-anim-status-saving", "Saving to the deck…");
+    if (state === "error") return t("slides-anim-status-save-failed",
+      "Deck save failed — your draft stays in this browser");
+    if (state === "local") return t("slides-anim-status-local-draft",
+      "Unsaved animation draft restored from this browser");
+    if (state === "saved") return t("slides-anim-status-saved", "Saved to the deck");
+    return "";
+  }
+  function statusPersist(state) {
+    var node = document.getElementById("sl-trans-status");
+    var message = persistMessage(state);
+    if (node && message) node.textContent = message;
+  }
   function el(tag, cls, text) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -220,7 +234,7 @@
     refresh();
     var f = focusables()[0];
     if (f && f.focus) f.focus();
-    E.status(t("slides-anim-status-local-only", "Stored locally — server persistence is not available yet"));
+    statusPersist(window.SlidesAnimationPersistence ? window.SlidesAnimationPersistence.status() : "saved");
   }
   function closePanel() {
     if (!panel) return;
@@ -229,6 +243,8 @@
     previousFocus = null;
   }
   A.on("transition", refresh);
+  A.on("hydrated", function (detail) { statusPersist(detail && detail.source === "local" ? "local" : "saved"); });
+  A.on("persist", function (detail) { statusPersist(detail && detail.state); });
   window.addEventListener("localeChanged", function () {
     if (!panel) return;
     var h = panel.querySelector(".sl-trans-title");

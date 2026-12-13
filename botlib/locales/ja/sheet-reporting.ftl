@@ -131,3 +131,6 @@ sheet-rpt-type-kpi = KPIカード
 sheet-rpt-type-sparkline = スパークライン
 sheet-rpt-type-table = テーブル
 sheet-rpt-widget-removed = ウィジェットがローカルダッシュボードから削除されました。
+
+# #3422 — shared prompt for creating a named range
+sheet-named-range-prompt = この範囲に名前を付ける:

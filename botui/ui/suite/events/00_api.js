@@ -26,8 +26,17 @@
       body: opts.body ? JSON.stringify(opts.body) : undefined,
       cache: "no-store"
     }).then(function (response) {
-      if (!response.ok) throw new Error("events API " + response.status);
+      if (!response.ok) {
+        // #3363 — callers distinguish denied (401/403) from unavailable
+        // (network/5xx), so the HTTP status travels with the error.
+        var error = new Error("events API " + response.status);
+        error.status = response.status;
+        throw error;
+      }
       return response.json();
+    }).catch(function (error) {
+      if (typeof error.status !== "number") error.status = 0;
+      throw error;
     });
   }
 

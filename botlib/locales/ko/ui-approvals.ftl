@@ -68,3 +68,6 @@ approvals-label-signed-hash = 서명된 해시
 approvals-label-records = 기록 항목
 approvals-label-step = 현재 단계
 approvals-label-due = 기한
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+approvals-status-denied = 권한이 없습니다: { $error }. 승인은 계속 대기 중이며 아무것도 변경되지 않았습니다.

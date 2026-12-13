@@ -230,3 +230,12 @@ meet-invitation = 招待
 meet-link-copied = リンクをコピーしました
 meet-copy-manually = 選択したリンクを手動でコピーしてください。
 meet-msg-revoke = 取り消す
+# #3362 — audit fixes
+meet-msg-mod-op-mute = メンバーをミュートまたは停止
+meet-msg-mod-op-slow = 全員にスローモード
+meet-msg-mod-op-bot = ボットまたはアプリのメンバーを追加
+meet-msg-mod-op-audit = 役割とメンバーシップの監査証跡
+meet-msg-mod-op-retention = メッセージの保存期間を設定
+meet-msg-mod-op-hold = 法的保持を設定
+meet-msg-mod-op-purge = ルーム履歴を消去
+meet-msg-mod-op-export = ルームをエクスポート

@@ -81,8 +81,17 @@ fn project_acl(
     }
     // Collab stores grants under the verified email; Docs identifies the same
     // principal by id. Copy a matching grant under the id the policy sees.
-    if let Some(role) = acl.user_grants.get(caller_name).copied() {
-        acl.user_grants.entry(caller_id.to_string()).or_insert(role);
+    // #3371 — compare addresses case-insensitively: a grant written with any
+    // historical capitalization still authorizes its real recipient.
+    if let Some(role) = acl
+        .user_grants
+        .iter()
+        .find(|(key, _)| key.eq_ignore_ascii_case(caller_name))
+        .map(|(_, role)| *role)
+    {
+        acl.user_grants
+            .entry(caller_id.to_string())
+            .or_insert(role);
     }
     Some(acl)
 }
@@ -151,7 +160,8 @@ pub(crate) fn shared_document_ids(state: &DocState, caller_email: &str) -> Vec<S
     };
     diesel::sql_query(
         "SELECT DISTINCT resource_id FROM resource_permissions \
-         WHERE resource_type = $1 AND grantee_type = 'user' AND grantee_id = $2 \
+         WHERE resource_type = $1 AND grantee_type = 'user' \
+           AND lower(btrim(grantee_id)) = lower(btrim($2)) \
          ORDER BY resource_id LIMIT 200",
     )
     .bind::<Text, _>(DOCS_RESOURCE)
@@ -310,6 +320,18 @@ mod tests {
         // No persisted grants: the caller owns the namespace the loader reads.
         let acl = acl_for(&[], "alice", "Alice");
         assert!(decide_export(&acl, "alice", ORG, NOW).is_allowed());
+    }
+
+    #[test]
+    fn a_legacy_mixed_case_grant_still_authorizes_its_recipient() {
+        // #3371 — grants written before normalization stored any casing; the
+        // projection must still match the verified email, not compare bytes.
+        let rows = [
+            row("user", "alice", "owner"),
+            row("user", "User2@Example.com", "editor"),
+        ];
+        let acl = acl_for(&rows, "bob-id", "user2@example.com");
+        assert!(decide_export(&acl, "bob-id", ORG, NOW).is_allowed());
     }
 
     #[test]

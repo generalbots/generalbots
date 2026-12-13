@@ -127,3 +127,7 @@ notification-filter-messages = 留言
 notification-filter-system = 系统
 
 notification-digest-subject = 您的 General Bots 每周摘要
+
+# #3370/#3371 share notifications
+notification-title-shared = 已与您共享
+notification-share-body = { $sharer } 与您共享了一个项目（{ $role } 权限）

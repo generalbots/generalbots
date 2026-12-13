@@ -1357,3 +1357,6 @@ settings-password-error-directory-unavailable = パスワードサービスが�
 settings-password-error-not-saved = 新しいパスワードを保存できませんでした。
 settings-password-error-mismatch = 新しいパスワードと確認用の入力が一致しません。
 settings-password-error-generic = パスワードを変更できませんでした。もう一度お試しください。
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+settings-profile-saved = プロフィールを更新しました

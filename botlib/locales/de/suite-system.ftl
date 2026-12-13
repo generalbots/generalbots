@@ -382,3 +382,8 @@ about-dependency-tree-missing = Abhängigkeitsdiagramm nicht verfügbar
 # Editor toolbar
 # -----------------------------------------------------------------------------
 editor-save = Speichern
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+about-version-unavailable = Version nicht verfügbar — der Dienst hat keine gemeldet.
+about-built-date = Gebaut am { $date }
+about-commit = Commit { $hash }

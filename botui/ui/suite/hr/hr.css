@@ -176,3 +176,16 @@
     .hr-app .hr-toolbar select { flex: 1 1 115px; }
     .hr-app :is(input,select,button) { min-height: 40px; }
 }
+
+@container hr (max-width: 480px) {
+    .hr-app :is(input, select, button) { min-height: 44px; }
+    .hr-app .hr-tab { flex: 0 0 auto; }
+    .hr-app .hr-table { min-width: 620px; }
+    .hr-app .hr-dialog { width: 94vw; max-height: 90vh; overflow-y: auto; }
+    .hr-app .hr-dialog footer {
+        position: sticky;
+        bottom: 0;
+        background: var(--id-surface-solid);
+        padding-top: 8px;
+    }
+}

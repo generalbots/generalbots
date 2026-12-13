@@ -3,10 +3,10 @@
     const {fetchApi, get, t, esc, empty, list, badge, live, edit} = app;
 
     async function loadRecruitment(version) {
-        app.loadCandidates?.(version);
         const data = await fetchApi('recruitment');
         if (!live(version)) return;
         const jobs = list(data.items);
+        app.loadCandidates(version, jobs);
         const pipeline = new Map();
         get('jobList').innerHTML = jobs.map(job => {
             pipeline.set(job.status, (pipeline.get(job.status) || 0) + 1);

@@ -36,24 +36,35 @@
     }
   },
 
-  close(id, approvedWindow) {
+  close(id, opts) {
+    if (typeof this._requestClose === "function") return this._requestClose(id, opts);
+    const save = this._prepareEditorClose(id);
+    if (!save) return this._closeNow(id, opts);
+    return save.then(ok => {
+      if (ok) this._closeNow(id, opts);
+      return ok;
+    });
+  },
+
+  // Both individual close and Close All must wait for the editor's own
+  // save result. A replacement window must never inherit the old approval.
+  _prepareEditorClose(id) {
     const host = document.getElementById(`window-${id}`);
-    const app = host && host.querySelector && host.querySelector("[data-gb-app]");
-    // Editors may need to finish an in-flight write before losing their DOM.
-    // A second click must not enqueue another save or close a reopened window.
-    if (app && typeof app.gbBeforeClose === "function" && approvedWindow !== host) {
-      if (host.gbClosing) return host.gbClosing;
-      const focused = document.activeElement;
-      if (focused && host.contains(focused)) focused.blur();
-      host.inert = true;
-      host.gbClosing = Promise.resolve().then(() => app.gbBeforeClose())
-        .then(ok => {
-          if (ok === true && document.getElementById(`window-${id}`) === host) this.close(id, host);
-        })
-        .catch(error => console.warn("Could not close editor", error))
-        .finally(() => { host.inert = false; delete host.gbClosing; });
-      return host.gbClosing;
-    }
+    const app = host?.querySelector("[data-gb-app]");
+    if (typeof app?.gbBeforeClose !== "function") return null;
+    if (host.gbClosing) return host.gbClosing;
+    const focused = document.activeElement;
+    if (focused && host.contains(focused)) focused.blur();
+    host.inert = true;
+    host.gbClosing = Promise.resolve().then(() => app.gbBeforeClose())
+      .then(ok => ok === true && document.getElementById(`window-${id}`) === host)
+      .catch(error => { console.warn("Could not close editor", error); return false; })
+      .finally(() => { host.inert = false; delete host.gbClosing; });
+    return host.gbClosing;
+  },
+
+  _closeNow(id, opts) {
+    opts = opts || {};
     if (id === "vibe" && this.getWindow(id)) {
       try {
         localStorage.setItem("gb.vibe.closed", "1");
@@ -63,7 +74,7 @@
     const children = this.openWindows
       .filter((w) => w.ownerId === id)
       .map((w) => w.id);
-    children.forEach((childId) => this.close(childId));
+    children.forEach((childId) => this._closeNow(childId, { force: true }));
 
     const el = document.getElementById(`window-${id}`);
     if (el && typeof this.exitFullscreen === "function" && this.isFullscreen(id)) {

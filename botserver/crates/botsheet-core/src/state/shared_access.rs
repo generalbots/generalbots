@@ -277,9 +277,14 @@ pub fn persist_share_grant(sheet_id: &str, owner_id: &str, grantee_id: &str, rol
          VALUES ('sheet', $1, 'user', $2, $3) \
          ON CONFLICT (resource_type, resource_id, grantee_type, grantee_id) \
          DO UPDATE SET role = EXCLUDED.role, updated_at = NOW()";
+    // #3371 — grants key people by address; store one canonical spelling so
+    // the case-insensitive lookups (`resolve_shared_sheet_access`) always find
+    // the row regardless of how the dialog typed it.
+    let owner_key = owner_id.trim().to_ascii_lowercase();
+    let grantee_key = grantee_id.trim().to_ascii_lowercase();
     if let Err(e) = diesel::sql_query(upsert)
         .bind::<Text, _>(sheet_id)
-        .bind::<Text, _>(owner_id)
+        .bind::<Text, _>(&owner_key)
         .bind::<Text, _>("owner")
         .execute(&mut conn)
     {
@@ -288,7 +293,7 @@ pub fn persist_share_grant(sheet_id: &str, owner_id: &str, grantee_id: &str, rol
     }
     if let Err(e) = diesel::sql_query(upsert)
         .bind::<Text, _>(sheet_id)
-        .bind::<Text, _>(grantee_id)
+        .bind::<Text, _>(&grantee_key)
         .bind::<Text, _>(role)
         .execute(&mut conn)
     {

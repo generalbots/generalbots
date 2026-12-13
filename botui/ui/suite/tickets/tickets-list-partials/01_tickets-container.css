@@ -1,143 +1,145 @@
 /* Tickets Styles - Support Cases with AI Assistance */
 
-/* Container */
-.tickets-container {
+/* Container */ [data-gb-app="tickets"].tickets-container{
     display: flex;
     flex-direction: column;
     height: 100%;
-    background: var(--bg-primary, var(--id-paper));
-    color: var(--text, var(--id-ink));
+    background: var(--id-paper);
+    color: var(--id-ink);
 }
 
-/* Header */
-.tickets-header {
+/* Header */ [data-gb-app="tickets"] .tickets-header{
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 16px 24px;
-    border-bottom: 1px solid var(--border, var(--id-line));
+    border-bottom: 1px solid var(--id-line);
     flex-shrink: 0;
 }
 
-.tickets-header-left {
+[data-gb-app="tickets"] .tickets-header-left{
     display: flex;
     align-items: center;
     gap: 24px;
 }
 
-.tickets-header h1 {
+[data-gb-app="tickets"] .tickets-header h1{
     font-size: var(--id-text-xl);
     font-weight: 600;
     margin: 0;
     /* #1317 — the header inherited the window body colour, which washed
        out the toolbar title on light backgrounds. */
-    color: var(--text, var(--text-primary, var(--id-ink)));
+    color: var(--id-ink);
 }
 
-.tickets-tabs {
+[data-gb-app="tickets"] .tickets-tabs{
     display: flex;
     gap: 4px;
 }
 
-.tickets-tab {
-    padding: 8px 16px;
+[data-gb-app="tickets"] .tickets-tab{
+    padding: var(--id-space-2) var(--id-space-3);
     background: transparent;
-    border: none;
-    border-radius: var(--id-radius-sm);
+    border: 1px solid transparent;
+    border-radius: var(--id-radius-pill);
     /* #1317 — the fallback was too faint on the panel background. */
-    color: var(--text-secondary, var(--id-muted));
+    color: var(--id-muted);
     font-size: var(--id-text-xs);
     font-weight: 500;
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: background var(--id-dur-fast) var(--id-ease), color var(--id-dur-fast) var(--id-ease), border-color var(--id-dur-fast) var(--id-ease);
 }
 
-.tickets-tab:hover {
-    background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
-    color: var(--text, var(--id-ink));
+[data-gb-app="tickets"] .tickets-tab:hover{
+    background: var(--id-fill);
+    color: var(--id-ink);
 }
 
-.tickets-tab.active {
+[data-gb-app="tickets"] .tickets-tab.active{
     background: var(--id-accent);
-    color: var(--accent-contrast, var(--id-ink));
+    color: var(--id-on-accent);
     font-weight: 600;
 }
 
-.tickets-header-right {
+[data-gb-app="tickets"] .tickets-header-right{
     display: flex;
     align-items: center;
     gap: 12px;
 }
 
-/* Search */
-.tickets-search {
+/* Search */ [data-gb-app="tickets"] .tickets-search{
     display: flex;
     align-items: center;
     gap: 8px;
     padding: 8px 12px;
-    background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
-    border: 1px solid var(--border, var(--id-line));
+    background: var(--id-surface-solid);
+    border: 1px solid var(--id-line);
     border-radius: var(--id-radius-sm);
     min-width: 250px;
 }
 
-.tickets-search svg {
-    color: var(--text-secondary, var(--id-muted));
+[data-gb-app="tickets"] .tickets-search svg{
+    color: var(--id-muted);
     flex-shrink: 0;
 }
 
-.tickets-search input {
+[data-gb-app="tickets"] .tickets-search input{
     flex: 1;
     background: transparent;
     border: none;
-    color: var(--text, var(--id-ink));
+    color: var(--id-ink);
     font-size: var(--id-text-xs);
     outline: none;
 }
 
-.tickets-search input::placeholder {
-    color: var(--text-secondary, var(--id-muted));
+[data-gb-app="tickets"] .tickets-search input::placeholder{
+    color: var(--id-muted);
 }
 
-.tickets-search-results {
+[data-gb-app="tickets"] .tickets-search:focus-within{
+    border-color: var(--id-accent);
+    box-shadow: var(--id-focus);
+}
+
+[data-gb-app="tickets"] .tickets-search-results{
     position: absolute;
     top: 70px;
     right: 150px;
     width: 350px;
     max-height: 400px;
-    background: var(--surface, var(--id-surface-solid));
-    border: 1px solid var(--border, var(--id-line));
+    background: var(--id-surface-solid);
+    border: 1px solid var(--id-line);
     border-radius: var(--id-radius-sm);
-    box-shadow: var(--shadow-lg);
+    box-shadow: var(--id-shadow-float);
     overflow-y: auto;
     z-index: var(--z-sticky);
     display: none;
 }
 
-.tickets-search-results:not(:empty) {
+[data-gb-app="tickets"] .tickets-search-results:not(:empty){
     display: block;
 }
 
-/* Summary Cards */
-.tickets-summary {
+/* Summary Cards */ [data-gb-app="tickets"] .tickets-summary{
     display: flex;
-    gap: 16px;
-    padding: 20px 24px;
-    border-bottom: 1px solid var(--border, var(--id-line));
+    gap: var(--id-space-4);
+    padding: var(--id-space-5) var(--id-space-6);
+    border-bottom: 1px solid var(--id-line);
 }
 
-.tickets-summary .summary-card {
+[data-gb-app="tickets"] .tickets-summary .summary-card{
     flex: 1;
     display: flex;
     align-items: center;
-    gap: 14px;
-    padding: 14px 18px;
-    background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 2%, transparent));
-    border: 1px solid var(--border, var(--id-line));
-    border-radius: var(--id-radius-sm);
+    gap: var(--id-space-3);
+    padding: var(--id-space-3) var(--id-space-4);
+    background: var(--id-surface-solid);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-card);
+    box-shadow: var(--id-shadow-card);
 }
 
-.summary-icon {
+[data-gb-app="tickets"] .summary-icon{
     width: 40px;
     height: 40px;
     display: flex;
@@ -147,86 +149,84 @@
     flex-shrink: 0;
 }
 
-.summary-icon.open {
+[data-gb-app="tickets"] .summary-icon.open{
     background: color-mix(in srgb, var(--id-accent) 15%, transparent);
     color: var(--id-accent-text);
 }
 
-.summary-icon.urgent {
+[data-gb-app="tickets"] .summary-icon.urgent{
     background: color-mix(in srgb, var(--id-danger) 15%, transparent);
     color: var(--id-danger-text);
 }
 
-.summary-icon.resolved {
+[data-gb-app="tickets"] .summary-icon.resolved{
     background: color-mix(in srgb, var(--id-success) 15%, transparent);
     color: var(--id-success-text);
 }
 
-.summary-icon.ai {
-    background: rgba(168, 85, 247, 0.15);
+[data-gb-app="tickets"] .summary-icon.ai{
+    background: var(--id-accent-soft);
     color: var(--id-accent-text);
 }
 
-.summary-info {
+[data-gb-app="tickets"] .summary-info{
     display: flex;
     flex-direction: column;
     gap: 2px;
 }
 
-.summary-label {
-    font-size: var(--text-2xs);
-    color: var(--text-secondary, var(--id-muted));
+[data-gb-app="tickets"] .summary-label{
+    font-size: var(--id-text-xs);
+    color: var(--id-muted);
 }
 
-.summary-value {
+[data-gb-app="tickets"] .summary-value{
     font-size: var(--id-text-2xl);
     font-weight: 700;
-    color: var(--text, var(--id-ink));
+    color: var(--id-ink);
 }
 
-.summary-value.open {
+[data-gb-app="tickets"] .summary-value.open{
     color: var(--id-accent-text);
 }
 
-.summary-value.urgent {
+[data-gb-app="tickets"] .summary-value.urgent{
     color: var(--id-danger-text);
 }
 
-.summary-value.resolved {
+[data-gb-app="tickets"] .summary-value.resolved{
     color: var(--id-success-text);
 }
 
-.summary-value.ai {
+[data-gb-app="tickets"] .summary-value.ai{
     color: var(--id-accent-text);
 }
 
-/* Main Content: List + Detail */
-.tickets-main {
+/* Main Content: List + Detail */ [data-gb-app="tickets"] .tickets-main{
     display: flex;
     flex: 1;
     overflow: hidden;
 }
 
-/* Tickets List */
-.tickets-list {
+/* Tickets List */ [data-gb-app="tickets"] .tickets-list{
     width: 400px;
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
-    border-right: 1px solid var(--border, var(--id-line));
+    border-right: 1px solid var(--id-line);
 }
 
-.tickets-list-header {
-    padding: 12px 16px;
-    border-bottom: 1px solid var(--border, var(--id-line));
+[data-gb-app="tickets"] .tickets-list-header{
+    padding: var(--id-space-3) var(--id-space-4);
+    border-bottom: 1px solid var(--id-line);
 }
 
-.list-filters {
+[data-gb-app="tickets"] .list-filters{
     display: flex;
     gap: 8px;
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  [data-gb-app="tickets"] *, [data-gb-app="tickets"] *::before, [data-gb-app="tickets"] *::after{
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

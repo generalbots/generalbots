@@ -1,8 +1,7 @@
 <!-- Settings sidebar navigation (#2935 shell, #3100) — extracted into its own
      partial so the boot document stays under the 450-line size limit. htmx
      swaps it in on load exactly like every content section below. -->
-<aside class="settings-sidebar">
-r">
+<aside class="settings-sidebar" id="settings-sidebar" aria-label="Settings" data-i18n-aria-label="workspace-settings">
         <div class="settings-header">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="12" cy="12" r="3"></circle>
@@ -11,6 +10,19 @@ r">
                 </path>
             </svg>
             <span data-i18n="workspace-settings">Settings</span>
+            <!-- #3363 — compact layouts render this rail as an off-canvas
+                 drawer; the return control must live inside it because the
+                 floating toggle sits below the overlay once the drawer is
+                 open. -->
+            <button type="button" class="settings-drawer-close" id="settings-drawer-close"
+                aria-label="Close" title="Close"
+                data-i18n-aria-label="action-close" data-i18n-title="action-close"
+                onclick="window.GBSettingsDrawer && window.GBSettingsDrawer.close(); return false;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+            </button>
         </div>
 
         <nav class="settings-nav">

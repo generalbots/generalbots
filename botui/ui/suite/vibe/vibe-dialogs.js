@@ -21,6 +21,7 @@
 
     function api(path, options) {
         options = options || {};
+        if (typeof window.vibeApi === "function") return window.vibeApi(path, options);
         options.headers = authHeaders(options.headers || {});
         if (options.body && typeof options.body !== "string") {
             options.headers["Content-Type"] = "application/json";
@@ -28,7 +29,7 @@
         }
         return fetch(path, options).then(function (resp) {
             return resp.json().catch(function () {
-                return { success: false, error: "HTTP " + resp.status };
+                return { success: false, error: "HTTP " + resp.status, http_status: resp.status };
             });
         });
     }

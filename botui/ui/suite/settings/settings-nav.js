@@ -1,5 +1,82 @@
 "use strict";
 (function () {
+  // #3363 — below 768px the settings rail is an off-canvas drawer. The nav
+  // click below used to stopPropagation() in the capture phase, so the
+  // sidebar's own "close on navigate" handler never ran; the drawer stayed
+  // open over the panel and the only visible control was underneath the
+  // overlay. This module owns the drawer: it opens/closes with aria state,
+  // closes on navigate, on Escape and on overlay click, and returns focus.
+  var COMPACT = "(max-width: 768px)";
+  var lastFocused = null;
+
+  function mediaCompact() {
+    return window.matchMedia ? window.matchMedia(COMPACT).matches : window.innerWidth <= 768;
+  }
+
+  function sidebar() {
+    return document.getElementById("settings-sidebar") ||
+      document.querySelector(".settings-sidebar");
+  }
+
+  function overlay() {
+    return document.getElementById("sidebar-overlay");
+  }
+
+  function toggleButton() {
+    return document.getElementById("mobile-menu-toggle");
+  }
+
+  function isOpen() {
+    var rail = sidebar();
+    return !!rail && rail.classList.contains("open");
+  }
+
+  function setState(open) {
+    var rail = sidebar();
+    var shade = overlay();
+    var toggle = toggleButton();
+    if (rail) {
+      rail.classList.toggle("open", open);
+      rail.setAttribute("aria-hidden", open || !mediaCompact() ? "false" : "true");
+    }
+    if (shade) shade.classList.toggle("show", open);
+    if (toggle) toggle.setAttribute("aria-expanded", open ? "true" : "false");
+    document.body.classList.toggle("gb-settings-drawer-open", open);
+  }
+
+  function open() {
+    if (!mediaCompact()) return;
+    lastFocused = document.activeElement;
+    setState(true);
+    var rail = sidebar();
+    var first = rail && rail.querySelector(".nav-item, button, [href]");
+    if (first) first.focus();
+  }
+
+  function close(restoreFocus) {
+    setState(false);
+    var target = restoreFocus === false ? null : (lastFocused || toggleButton());
+    lastFocused = null;
+    if (target && typeof target.focus === "function") target.focus();
+  }
+
+  function toggle() {
+    if (isOpen()) close();
+    else open();
+  }
+
+  window.GBSettingsDrawer = { open: open, close: close, toggle: toggle, isOpen: isOpen };
+  if (typeof window.toggleSettingsSidebar !== "function") {
+    window.toggleSettingsSidebar = toggle;
+  }
+
+  function focusSection(section) {
+    var heading = document.querySelector("#" + section + "-section h1, #" + section + "-section h2");
+    if (!heading) return;
+    if (!heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
+    heading.focus({ preventScroll: true });
+  }
+
   function activate(section, anchor) {
     if (!section) return;
     var sections = document.querySelectorAll(".settings-section");
@@ -11,12 +88,17 @@
     var items = document.querySelectorAll(".settings-nav .nav-item");
     for (var j = 0; j < items.length; j++) {
       items[j].classList.remove("active");
+      items[j].removeAttribute("aria-current");
     }
     if (anchor) {
       anchor.classList.add("active");
+      anchor.setAttribute("aria-current", "page");
     } else {
       var match = document.querySelector('.settings-nav a[href="#' + section + '"]');
-      if (match) match.classList.add("active");
+      if (match) {
+        match.classList.add("active");
+        match.setAttribute("aria-current", "page");
+      }
     }
     if (/\/settings(\/|$)/.test(window.location.pathname)) {
       try {
@@ -29,6 +111,10 @@
     }
     if (typeof window.GBSettingsOnSection === "function") {
       try { window.GBSettingsOnSection(section); } catch (e) {   }
+    }
+    if (mediaCompact()) {
+      close(false);
+      focusSection(section);
     }
   }
 
@@ -45,6 +131,43 @@
   }
 
   document.addEventListener("click", onClick, true);
+
+  document.addEventListener("keydown", function (event) {
+    if (!isOpen()) return;
+    if (event.key === "Escape" || event.key === "Esc") {
+      event.preventDefault();
+      close();
+      return;
+    }
+    // Keep focus inside the drawer while it is open.
+    if (event.key !== "Tab") return;
+    var rail = sidebar();
+    if (!rail) return;
+    var focusable = rail.querySelectorAll('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])');
+    if (!focusable.length) return;
+    var first = focusable[0];
+    var last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
+
+  if (window.matchMedia) {
+    var query = window.matchMedia(COMPACT);
+    var onChange = function () {
+      if (!mediaCompact()) {
+        setState(false);
+        var rail = sidebar();
+        if (rail) rail.removeAttribute("aria-hidden");
+      }
+    };
+    if (typeof query.addEventListener === "function") query.addEventListener("change", onChange);
+    else if (typeof query.addListener === "function") query.addListener(onChange);
+  }
 
   function initFromHash() {
     if (!/\/settings(\/|$)/.test(window.location.pathname)) return;

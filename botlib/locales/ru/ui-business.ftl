@@ -380,3 +380,12 @@ billing-gl-empty-title = В бухгалтерской книге еще нет 
 billing-gl-empty-desc = Для каждого перевода нужен счет, чтобы установить баланс между судебным процессом и показаниями.
 billing-procurement-empty-title = Заказы на поставку пока отсутствуют
 billing-procurement-empty-desc = Заказы на поставку, которые вы размещаете у поставщиков, отслеживаются здесь, пока они не получены.
+
+billing-invoice-required = Выберите счёт и добавьте хотя бы одну позицию.
+billing-invoice-saving = Сохранение счёта...
+billing-invoice-save-failed = Не удалось сохранить счёт
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+analytics-tab-product = Продукт
+analytics-tab-operations = Операции
+analytics-views-aria = Разделы аналитики

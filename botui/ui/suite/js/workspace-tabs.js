@@ -102,7 +102,7 @@ const WorkspaceTabs = (() => {
     showTab(state);
   }
 
-  function renameTab(state, i) {
+  async function renameTab(state, i) {
     const tab = state.tabs[i];
     const done = (name) => {
       if (name) {
@@ -119,7 +119,7 @@ const WorkspaceTabs = (() => {
         done
       );
     } else {
-      done((window.GBModal || { prompt: prompt }).prompt(
+      done(await (window.GBModal || { prompt: prompt }).prompt(
         T("wstabs-name-prompt", "Workspace name:"), tab.name));
     }
   }

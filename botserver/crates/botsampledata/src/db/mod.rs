@@ -4,11 +4,11 @@
 //! the dedicated sample tenant (org/branch/bot), never to a real tenant or to
 //! the nil/global scope.
 
+pub(crate) use crate::sample::{ensure_sample_scope, SampleScope};
 pub(crate) use diesel::prelude::*;
 pub(crate) use diesel::sql_query;
 pub(crate) use diesel::sql_types::{Integer, Nullable, Text, Uuid as SqlUuid};
 pub(crate) use uuid::Uuid;
-pub(crate) use crate::sample::{ensure_sample_scope, SampleScope};
 
 /// Scopes resolved at seed time from the dedicated sample tenant so demo data
 /// never lands in a real tenant. Real tenants are never queried or modified.
@@ -30,15 +30,15 @@ struct UuidRowNamed {
 }
 
 mod seed;
-mod seed_people;
 mod seed_calendar;
+mod seed_people;
 mod seed_social;
 // #3229 — the clothing-retailer launch pack (data + rules, then the seed).
 mod goals_pack;
 mod seed_goals_pack;
 
 pub use seed::*;
-use seed_people::*;
 use seed_calendar::*;
-use seed_social::*;
 use seed_goals_pack::*;
+use seed_people::*;
+use seed_social::*;

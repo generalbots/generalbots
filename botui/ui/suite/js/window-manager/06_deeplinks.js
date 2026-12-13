@@ -146,51 +146,36 @@
     return body;
   },
 
+  // #3422 — the floating tool windows used to be a second confirmation
+  // implementation with its own button order, keyboard handling and focus
+  // behaviour. Both helpers now delegate to the one shared GBModal contract,
+  // keeping their callback signatures for existing callers.
   confirmFloating(title, message, onYes, onNo, yesLabel) {
-    const html =
-      '<div class="gb-confirm-floating">' +
-      "<p>" + String(message == null ? "" : message) + "</p>" +
-      '<div class="gb-confirm-actions">' +
-      '<button data-c-no class="gb-confirm-btn">Cancel</button>' +
-      '<button data-c-yes class="gb-confirm-btn primary">' + (yesLabel || "OK") + "</button>" +
-      "</div></div>";
-    const body = this.openToolWindowBody("gb-confirm", title || "Confirm", { htmlContent: html });
-    if (!body) return;
-    body.querySelector("[data-c-no]").addEventListener("click", () => {
-      this.close("gb-confirm");
-      if (onNo) onNo();
-    });
-    body.querySelector("[data-c-yes]").addEventListener("click", () => {
-      this.close("gb-confirm");
-      if (onYes) onYes();
-    });
+    if (window.GBModal && typeof window.GBModal.confirm === "function") {
+      return window.GBModal.confirm(message, {
+        title: title || undefined,
+        confirmLabel: yesLabel || undefined,
+        destructive: true,
+        onYes: onYes,
+        onNo: onNo,
+      });
+    }
+    const ok = globalThis.confirm(String(message == null ? "" : message));
+    if (ok && onYes) onYes();
+    else if (!ok && onNo) onNo();
+    return Promise.resolve(ok);
   },
 
   promptFloating(title, message, defaultValue, onOk) {
-    const safe = String(defaultValue == null ? "" : defaultValue);
-    const html =
-      '<div class="gb-confirm-floating">' +
-      (message ? "<p>" + String(message) + "</p>" : "") +
-      '<input type="text" class="gb-prompt-input" value="' + safe.replace(/"/g, "&quot;") + '" />' +
-      '<div class="gb-confirm-actions">' +
-      '<button data-c-no class="gb-confirm-btn">Cancel</button>' +
-      '<button data-c-yes class="gb-confirm-btn primary">OK</button>' +
-      "</div></div>";
-    const body = this.openToolWindowBody("gb-prompt", title || "Input", { htmlContent: html });
-    if (!body) return;
-    const input = body.querySelector(".gb-prompt-input");
-    input.focus();
-    input.select();
-    const finish = (value) => {
-      this.close("gb-prompt");
-      if (onOk) onOk(value);
-    };
-    body.querySelector("[data-c-no]").addEventListener("click", () => finish(null));
-    body.querySelector("[data-c-yes]").addEventListener("click", () => finish(input.value.trim()));
-    input.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") finish(input.value.trim());
-      if (e.key === "Escape") finish(null);
-    });
+    if (window.GBModal && typeof window.GBModal.prompt === "function") {
+      return window.GBModal.prompt(message, defaultValue == null ? "" : String(defaultValue), {
+        title: title || undefined,
+        onOk: onOk,
+      });
+    }
+    const value = globalThis.prompt(String(message || ""), String(defaultValue == null ? "" : defaultValue));
+    if (onOk) onOk(value == null ? null : String(value).trim());
+    return Promise.resolve(value);
   },
 
   openIsolated(appId, params) {

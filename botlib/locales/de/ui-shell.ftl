@@ -383,3 +383,16 @@ chat-vm-engine-sub-detail = Abonnement-Agent
 chat-vm-agent-locked-tip = Der ausgewählte Agent läuft in der virtuellen Maschine; wählen Sie ein anderes Modell, um ihn auszuschalten
 chat-vm-agent-locked-note = läuft in der virtuellen Maschine, daher bleibt der Agent-Schalter aktiv, solange er ausgewählt ist. Wählen Sie ein anderes Modell, um ihn auszuschalten.
 assistant-no-update = Kein Update verfügbar
+
+# #3379 / #3422 / #3423 — unsaved-work guard, shared close-all prompt and announcement dedupe
+window-unsaved = Nicht gespeicherte Änderungen
+window-unsaved-close-title = Fenster schließen?
+window-unsaved-close-message = Nicht gespeicherte Änderungen in { $window } verwerfen?
+window-unsaved-close-accept = Änderungen verwerfen
+close-all-title = Alle Fenster schließen?
+close-all-unsaved-message = Diese Fenster haben nicht gespeicherte Änderungen: { $windows }
+close-all-accept = Ohne Speichern schließen
+close-all-cancel = Geöffnet lassen
+toast-repeated = { $count }-mal wiederholt
+close-all-incomplete-title = Einige Fenster blieben geöffnet
+close-all-incomplete-message = Diese Fenster konnten nicht geschlossen werden: { $windows }

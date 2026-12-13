@@ -267,6 +267,7 @@ window.GBAssistantLocales["es"] = {
     "drive.copy-failed": "No se pudo copiar el enlace al portapapeles.",
     "attach.pdf-no-preview": "La vista previa de PDF no está disponible en este navegador.",
     "assistant.reconnecting": "Reconectando…",
+    "assistant.auth-retry": "Reconectando con tu espacio de trabajo. Reintento automático: revisa la conexión.",
     "assistant.reconnected": "Conexión restablecida",
     "shortcut.new-chat": "New chat",
     "shortcut.search": "Search",

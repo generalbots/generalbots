@@ -51,6 +51,7 @@
     }
     function notice(message) {
         find(".pp-notice").textContent = message;
+        if (state.selected) find(".pp-profile-notice").textContent = message;
     }
     function openChat(row, type) {
         if (!window.GBEntityChat?.open) return notice(t("app-service-unavailable", "Service unavailable"));

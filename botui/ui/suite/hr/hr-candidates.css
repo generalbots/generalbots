@@ -1,0 +1,102 @@
+/* #3444 — actionable candidate review: a decision with a reason and an
+   optional vacancy link, never a silent reclassification. */
+.hr-app .hr-queue-description, .hr-app #hrCandidateCount {
+  color: var(--id-muted);
+  font-size: var(--id-text-sm);
+}
+.hr-app .hr-queue-description { margin-bottom: 8px; }
+.hr-app .hr-candidate-footer .btn-secondary { min-height: 44px; }
+.hr-app .hr-queue-hint {
+  margin: -4px 0 12px;
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+}
+.hr-app .hr-item.hr-candidate-card {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+.hr-candidate-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.hr-app .hr-candidate-head .hr-actions { flex: 0 1 auto; justify-content: flex-end; }
+.hr-app .hr-candidate-card div { min-width: 0; }
+.hr-app .hr-badge:is([data-status=advance], [data-status=applications]) {
+  background: var(--id-accent-soft);
+  color: var(--id-accent-text);
+}
+.hr-app .hr-badge:is([data-status=hold], [data-status=review]) {
+  background: var(--id-warn-soft);
+  color: var(--id-warn-text);
+}
+.hr-app .hr-badge[data-status=reject] {
+  background: var(--id-danger-soft);
+  color: var(--id-danger-text);
+}
+.hr-review-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.hr-review-detail {
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+  overflow-wrap: anywhere;
+}
+.hr-review-panel {
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-paper);
+  padding: 4px 12px;
+}
+.hr-review-panel > summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-size: var(--id-text-sm);
+  font-weight: 500;
+  color: var(--id-accent-text);
+}
+.hr-review-panel > summary:focus-visible {
+  box-shadow: var(--id-focus);
+  border-radius: var(--id-radius-sm);
+  outline: none;
+}
+.hr-review-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 12px;
+  padding: 4px 0 12px;
+}
+.hr-review-field[hidden] { display: none; }
+.hr-review-field { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.hr-review-field > span {
+  font-size: var(--id-text-xs);
+  font-weight: 500;
+  color: var(--id-muted);
+}
+.hr-app .hr-review-field :is(select, input) { width: 100%; min-height: 44px; }
+.hr-review-reason { grid-column: 1 / -1; }
+.hr-review-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.hr-review-actions .btn-primary,
+.hr-review-actions .btn-secondary { min-height: 44px; }
+
+@container hr (max-width: 480px) {
+  .hr-candidate-head { flex-direction: column; align-items: stretch; }
+  .hr-app .hr-candidate-head .hr-actions { justify-content: flex-start; }
+  .hr-review-body { grid-template-columns: 1fr; }
+  .hr-review-actions { justify-content: stretch; }
+  .hr-review-actions .btn-primary,
+  .hr-review-actions .btn-secondary { flex: 1 1 auto; }
+}

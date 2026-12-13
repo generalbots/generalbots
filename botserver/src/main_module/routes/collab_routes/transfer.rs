@@ -234,6 +234,10 @@ pub async fn transfer_ownership(
         }
     })?;
 
+    // #3371 — the new owner grant uses the same canonical lowercase address
+    // the grant path stores, so the ownership lookup and the share dialog
+    // agree on one spelling.
+    let target_email = target.email.trim().to_ascii_lowercase();
     // Atomic swap: between the DELETE and the INSERT no reader can observe a
     // resource with no owner, and a failure rolls both statements back.
     conn.transaction::<(), diesel::result::Error, _>(|conn| {
@@ -255,7 +259,7 @@ pub async fn transfer_ownership(
         )
         .bind::<Text, _>(&req.resource_type)
         .bind::<Text, _>(&req.resource_id)
-        .bind::<Text, _>(&target.email)
+        .bind::<Text, _>(&target_email)
         .execute(conn)?;
         Ok(())
     })

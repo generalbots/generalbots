@@ -78,3 +78,20 @@ admin-run-quality = 실행 품질
 
 # semantic i18n key (#2542)
 admin-run-quality-desc = 최근 실행 로그의 프레임 유효성, 동의 거부, 샌드박스 오류 및 토큰 사용량.
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+admin-rbac-signin = 세션이 만료되었습니다. 역할을 관리하려면 다시 로그인하세요.
+admin-rbac-denied = 이 작업에 대한 권한이 없습니다. 관리자에게 역할 관리 권한을 요청하세요.
+admin-notify-failed-to-load-permissions-reason = 권한을 불러오지 못했습니다: { $reason }
+admin-roles-reset-confirm = 권한을 기본값으로 재설정할까요? 저장하지 않은 변경 사항은 사라집니다.
+admin-roles-duplicate-prompt = 새 역할 이름을 입력하세요:
+admin-roles-duplicate-title = 역할 복제
+admin-confirm-unavailable = 확인 대화상자를 사용할 수 없습니다
+admin-prompt-unavailable = 입력 대화상자를 사용할 수 없습니다
+admin-notify-users-assigned = 역할에 사용자 { $count }명을 할당했습니다
+admin-notify-groups-assigned = 역할에 그룹 { $count }개를 할당했습니다
+admin-org-title = 조직
+admin-org-denied = 이 조직을 나열할 권한이 없습니다. 관리자에게 접근 권한을 요청하세요.
+admin-org-load-failed = 조직을 불러올 수 없습니다
+admin-org-create-denied = 조직을 만들 권한이 없습니다. 관리자에게 요청하세요.
+admin-org-create-failed = 조직을 만들 수 없습니다. 이름과 슬러그를 확인하세요.

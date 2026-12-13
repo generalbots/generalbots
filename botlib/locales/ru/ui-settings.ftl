@@ -1357,3 +1357,6 @@ settings-password-error-directory-unavailable = Служба паролей се
 settings-password-error-not-saved = Не удалось сохранить новый пароль.
 settings-password-error-mismatch = Новый пароль и его подтверждение не совпадают.
 settings-password-error-generic = Не удалось изменить пароль. Повторите попытку.
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+settings-profile-saved = Профиль обновлён

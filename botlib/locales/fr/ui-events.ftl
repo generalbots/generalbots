@@ -24,3 +24,11 @@ events-automation-status = Réactions : {count}
 events-poll-label = Interrogations : {count} (piloté par événements)
 events-catalog-example = Exemple : {example}
 events-schema-version = Version du schéma {version}
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+events-state-loading = Chargement des messages non remis…
+events-state-denied = Le rejeu exige un compte administrateur. Rien ne peut être livré depuis ici.
+events-state-unavailable = Le service d’événements est indisponible. Le rejeu reste désactivé jusqu’à son retour.
+events-replay-empty = Aucun message non remis à rejouer.
+events-replay-denied = Non autorisé à rejouer des événements. Contactez un administrateur.
+events-replay-unavailable = Le service de rejeu n’a pas répondu. Rien n’a été livré — réessayez.

@@ -7,7 +7,7 @@
     color: var(--id-ink);
     overflow-wrap: anywhere;
 }
-.pp-detail button[data-action="close"] { float: right; font-size: var(--id-text-lg); }
+.pp-detail button[data-action="close"] { float: right; font-size: var(--id-text-sm); }
 .pp-detail .pp-avatar { width: 54px; height: 54px; font-size: var(--id-text-lg); }
 .pp-detail h2, .pp-modal h2 { font-size: var(--id-text-xl); margin: 14px 0 8px; }
 .pp-detail p, .pp-detail dt, .pp-detail h3 { font-size: var(--id-text-sm); color: var(--id-muted); }
@@ -40,3 +40,13 @@
 @container people (max-width: 540px) {
     .people-container .pp-detail { width: 100%; }
 }
+
+.pp-detail .pp-duplicates {
+    background: var(--id-accent-soft);
+    border-radius: var(--id-radius-control);
+    padding: var(--id-space-3);
+    margin-block: var(--id-space-3);
+}
+.pp-detail .pp-duplicates p { color: var(--id-ink); }
+.pp-profile-notice:empty { display: none; }
+#hr-refer-contact, #hr-refer-status { overflow-wrap: anywhere; }

@@ -22,7 +22,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: color-mix(in srgb, var(--id-paper) 50%, transparent);
+    background: var(--id-overlay);
     z-index: var(--z-header);
     border: none;
     padding: 0;
@@ -33,12 +33,14 @@
 }
 
 .modal::backdrop {
-    background: color-mix(in srgb, var(--id-paper) 50%, transparent);
+    background: var(--id-overlay);
 }
 
 .modal-content {
     background: var(--surface);
+    border: 1px solid var(--border);
     border-radius: var(--id-radius-control);
+    box-shadow: var(--id-shadow-float);
     width: 100%;
     max-width: 480px;
     max-height: 90vh;
@@ -172,7 +174,7 @@
 }
 
 .btn-icon:hover, .btn-icon-sm:hover {
-    background: var(--border);
+    background: var(--id-line);
 }
 
 .btn-icon-sm {
@@ -190,7 +192,7 @@
     padding: 0.5rem;
     background: var(--surface);
     border-radius: var(--id-radius-pill);
-    box-shadow: 0 4px 12px var(--id-overlay);
+    box-shadow: var(--id-shadow-float);
     z-index: var(--z-sticky);
 }
 
@@ -287,7 +289,7 @@
 
 .control-btn.recording {
     background: color-mix(in srgb, var(--id-danger-icon) 85%, transparent);
-    color: white;
+    color: var(--id-on-accent);
 }
 
 /* Recordings panel */
@@ -300,7 +302,7 @@
     display: flex;
     flex-direction: column;
     background: var(--surface, var(--id-surface-solid));
-    border: 1px solid var(--border, color-mix(in srgb, var(--id-surface-solid) 12%, transparent));
+    border: 1px solid var(--id-border);
     border-radius: var(--id-radius-control);
     box-shadow: var(--id-shadow-float);
     z-index: 50;
@@ -316,12 +318,12 @@
     align-items: center;
     justify-content: space-between;
     padding: 0.9rem 1rem;
-    border-bottom: 1px solid var(--border, color-mix(in srgb, var(--id-surface-solid) 10%, transparent));
+    border-bottom: 1px solid var(--id-line-soft);
 }
 
 .recordings-panel-header h3 {
     margin: 0;
-    font-size: 0.95rem;
+    font-size: var(--id-text-base);
 }
 
 .recordings-list {
@@ -336,7 +338,7 @@
     padding: 1.5rem;
     text-align: center;
     color: var(--text-secondary, var(--id-muted));
-    font-size: 0.85rem;
+    font-size: var(--id-text-base);
 }
 
 .recording-item {
@@ -344,7 +346,7 @@
     align-items: center;
     gap: 0.75rem;
     padding: 0.7rem 0.85rem;
-    background: color-mix(in srgb, var(--id-surface-solid) 6%, transparent);
+    background: var(--id-fill);
     border-radius: var(--id-radius-sm);
 }
 
@@ -354,7 +356,7 @@
 }
 
 .recording-item-title {
-    font-size: 0.82rem;
+    font-size: var(--id-text-sm);
     font-weight: 600;
     white-space: nowrap;
     overflow: hidden;
@@ -379,19 +381,21 @@
     height: 2rem;
     border: none;
     border-radius: var(--id-radius-sm);
-    background: color-mix(in srgb, var(--id-surface-solid) 10%, transparent);
-    color: white;
+    background: var(--id-fill);
+    color: var(--text);
     cursor: pointer;
     transition: background 0.15s;
 }
 
 .recording-item-actions button:hover {
-    background: color-mix(in srgb, var(--id-surface-solid) 20%, transparent);
+    background: var(--id-line);
 }
 
 .recording-item-actions button.recording-delete:hover {
     background: color-mix(in srgb, var(--id-danger-icon) 60%, transparent);
 }
+.control-btn:focus-visible, .control-btn-lg:focus-visible, .btn-icon:focus-visible, .btn-icon-sm:focus-visible, .reaction-btn:focus-visible, .panel-toggle:focus-visible, .recording-item-actions button:focus-visible { outline: none; box-shadow: var(--id-focus); }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

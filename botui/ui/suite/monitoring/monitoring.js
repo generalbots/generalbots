@@ -112,17 +112,43 @@
     }
   }
 
+  function isEditableTarget(target) {
+    if (!target || target.nodeType !== 1) return false;
+    var tag = String(target.tagName || "").toUpperCase();
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+    if (target.isContentEditable === true) return true;
+    if (typeof target.closest === "function") {
+      if (target.closest("[contenteditable]:not([contenteditable='false'])")) return true;
+      if (target.closest(".monaco-editor, .xterm, .ace_editor")) return true;
+    }
+    return false;
+  }
+
+  function monitoringWindowActive() {
+    var wm = window.WindowManager;
+    var roots = document.querySelectorAll("[data-gb-app='monitoring'], .monitoring-container, #monitoring-content");
+    if (wm) {
+      var activeId = wm.activeWindowId;
+      if (!activeId) return false;
+      var body = document.getElementById("window-body-" + activeId);
+      if (!body) return false;
+      return Array.prototype.some.call(roots, function (root) { return body.contains(root); });
+    }
+    return roots.length > 0;
+  }
+
   function handleKeyboardShortcuts(e) {
-    if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") {
+    if (e.defaultPrevented || isEditableTarget(e.target)) {
       return;
     }
+    if (!monitoringWindowActive()) return;
 
-    if (e.key === "r" && !e.ctrlKey && !e.metaKey) {
+    if (e.key === "r" && !e.ctrlKey && !e.metaKey && !e.altKey) {
       if (typeof htmx !== "undefined") {
         htmx.trigger(document.body, "htmx:load");
       }
     }
-    if (e.key === "v" && !e.ctrlKey && !e.metaKey) {
+    if (e.key === "v" && !e.ctrlKey && !e.metaKey && !e.altKey) {
       var toggleBtn = document.getElementById("view-toggle");
       if (toggleBtn) {
         toggleBtn.click();
@@ -130,10 +156,15 @@
     }
   }
 
+  var keyboardBound = false;
+
   function initMonitoring() {
     initViewToggle();
     document.body.addEventListener("htmx:afterSwap", updateServiceStatusDots);
-    document.addEventListener("keydown", handleKeyboardShortcuts);
+    if (!keyboardBound) {
+      keyboardBound = true;
+      document.addEventListener("keydown", handleKeyboardShortcuts);
+    }
   }
 
   window.setActiveNav = setActiveNav;

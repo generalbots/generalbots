@@ -230,12 +230,19 @@
     }
 
     function attendeeState(eventId) {
+        // #3362 — a failed lookup is not an empty guest list. Callers need to
+        // tell "no attendees" apart from "could not ask the server".
         return fetch("/api/calendar/events/" + encodeURIComponent(eventId) + "/attendees",
             { headers: authHeaders() })
-            .then(function (r) { return r.ok ? r.json() : []; })
+            .then(function (r) {
+                if (!r.ok) return { ok: false, status: r.status };
+                return r.json().then(function (list) {
+                    return { ok: true, rows: Array.isArray(list) ? list : [] };
+                });
+            })
             .catch(function (err) {
                 console.debug("[calendar] attendee state unavailable", err);
-                return [];
+                return { ok: false, status: 0 };
             });
     }
 
@@ -266,7 +273,21 @@
         Promise.all([attendeeState(id), window.CalendarRsvp.currentEmail()])
             .then(function (out) {
                 if (currentId !== id) return;
-                var state = window.CalendarRsvp.render(evt, out[0], out[1]);
+                var lookup = out[0];
+                if (!lookup || lookup.ok !== true) {
+                    row.hidden = false;
+                    actions.hidden = true;
+                    actions.innerHTML = "";
+                    if (heading) heading.textContent = t("calendar-attendees-heading", "Guests");
+                    list.innerHTML = '<p class="popup-rsvp-status" role="status" aria-live="polite">' +
+                        t("calendar-attendees-error", "Could not load the guest list.") + "</p>" +
+                        '<button type="button" class="btn-secondary" data-attendees-retry>' +
+                        t("action-retry", "Retry") + "</button>";
+                    var retry = list.querySelector("[data-attendees-retry]");
+                    if (retry) retry.addEventListener("click", function () { renderAttendees(id); });
+                    return;
+                }
+                var state = window.CalendarRsvp.render(evt, lookup.rows, out[1]);
                 row.hidden = state.count === 0;
                 if (heading) heading.textContent = window.CalendarRsvp.calendarHeading(state.count);
                 list.innerHTML = state.html;
@@ -275,7 +296,6 @@
                 actions.hidden = false;
             });
     }
-
     // A guest answers from the popup with the address the backend knows, so
     // the attendee row (organizer's status) and the popup agree immediately.
     function answerRsvp(eventId, answerStatus, button) {
@@ -306,7 +326,6 @@
             if (status) status.textContent = t("calendar-rsvp-failed", "Could not save your answer.");
         });
     }
-
     var baseShow = window.CalendarModule && window.CalendarModule.showEventPopup;
     if (baseShow && typeof baseShow === "function") {
         window.CalendarModule.showEventPopup = function (e, id) {
@@ -326,7 +345,6 @@
             return result;
         };
     }
-
     // Chips are wired to the module's private showEventPopup(), so the
     // exported wrapper above is not enough. Capture the chip click and
     // resolve its event from the shared calendar state by title.
@@ -339,7 +357,6 @@
             if (matches.length === 1) currentId = matches[0].id;
         }
     }, true);
-
     document.addEventListener("click", function (e) {
         if (e.target.closest('[data-i18n-title="calendar-add-calendar"]')) {
             e.preventDefault();
@@ -360,7 +377,6 @@
         }
         if (e.target.closest("#delete-event")) confirmDelete(currentId);
     });
-
     // The shipped submit handler always POSTs; intercept edits before it so
     // editing an existing event does not create a duplicate.
     document.addEventListener("submit", function (e) {

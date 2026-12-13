@@ -75,8 +75,8 @@
         C.resetZoom();
     }
 
-    C.clearCanvas = function clearCanvas() {
-        if (C.elements.length && (window.GBModal||{confirm:confirm}).confirm((window.gbT ? window.gbT("canvas-clear-confirm", "Clear all elements?") : "Clear all elements?"))) {
+    C.clearCanvas = async function clearCanvas() {
+        if (C.elements.length && await (window.GBModal||{confirm:confirm}).confirm((window.gbT ? window.gbT("canvas-clear-confirm", "Clear all elements?") : "Clear all elements?"))) {
             C.elements = [];
             C.selectedElement = null;
             C.saveHistory();

@@ -385,3 +385,16 @@ chat-vm-agent-locked-note = 가상 머신에서 실행되므로 선택되어 있
 # ── Completed translations (issue #2970) ──
 atende = 참석
 assistant-no-update = 사용 가능한 업데이트가 없습니다
+
+# #3379 / #3422 / #3423 — unsaved-work guard, shared close-all prompt and announcement dedupe
+window-unsaved = 저장되지 않은 변경 사항
+window-unsaved-close-title = 창을 닫으시겠습니까?
+window-unsaved-close-message = { $window }의 저장되지 않은 변경 사항을 버리시겠습니까?
+window-unsaved-close-accept = 변경 사항 버리기
+close-all-title = 모든 창을 닫으시겠습니까?
+close-all-unsaved-message = 다음 창에 저장되지 않은 변경 사항이 있습니다: { $windows }
+close-all-accept = 저장하지 않고 닫기
+close-all-cancel = 열어 두기
+toast-repeated = { $count }회 반복됨
+close-all-incomplete-title = 일부 창이 열린 상태로 남아 있습니다
+close-all-incomplete-message = 다음 창을 닫을 수 없습니다: { $windows }

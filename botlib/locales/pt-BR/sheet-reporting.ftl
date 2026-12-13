@@ -131,3 +131,6 @@ sheet-rpt-type-kpi = Cartão KPI
 sheet-rpt-type-sparkline = Sparkline
 sheet-rpt-type-table = Tabela
 sheet-rpt-widget-removed = Widget removido do painel local.
+
+# #3422 — shared prompt for creating a named range
+sheet-named-range-prompt = Dar um nome a este intervalo:

@@ -1357,3 +1357,6 @@ settings-password-error-directory-unavailable = Le service des mots de passe est
 settings-password-error-not-saved = Le nouveau mot de passe n’a pas pu être enregistré.
 settings-password-error-mismatch = Le nouveau mot de passe et sa confirmation ne correspondent pas.
 settings-password-error-generic = Impossible de changer le mot de passe. Réessayez.
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+settings-profile-saved = Profil mis à jour

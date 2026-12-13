@@ -127,3 +127,7 @@ notification-filter-messages = Messaggi
 notification-filter-system = Sistema
 
 notification-digest-subject = Il vostro generale Bots settimanalmente digeribile
+
+# #3370/#3371 share notifications
+notification-title-shared = Condiviso con te
+notification-share-body = { $sharer } ha condiviso un elemento con te (accesso { $role })

@@ -1,4 +1,4 @@
-use crate::handlers;
+use crate::{candidates, handlers};
 use axum::routing::{get, post, put};
 use axum::Router;
 
@@ -24,9 +24,8 @@ pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
         )
         .route("/api/hr/review-cycles", post(handlers::start_review_cycle))
         .route("/api/hr/reports", get(handlers::list_reports))
-        .route(
-            "/api/hr/candidates",
-            get(crate::candidates::list_candidates),
-        )
+        .route("/api/hr/candidates", get(candidates::list_candidates))
+        .route("/api/hr/candidates/reviews", get(candidates::list_candidate_reviews))
+        .route("/api/hr/candidates/:contact_id", post(candidates::review_candidate))
         .route_layer(axum::middleware::from_fn(crate::access::require_hr_access))
 }

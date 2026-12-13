@@ -365,8 +365,8 @@
 }
 
 .file-item.selected {
-  background: var(--id-accent);
-  color: var(--bg, var(--id-ink));
+  background: var(--id-selected-bg);
+  color: var(--id-selected-text);
 }
 
 .file-icon {
@@ -385,7 +385,7 @@
 }
 
 .file-item.selected .file-path {
-  color: var(--surface-hover, var(--id-muted));
+  color: var(--id-selected-text);
 }
 
 /* HTMX indicators */

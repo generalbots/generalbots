@@ -37,6 +37,9 @@ mod dto;
 mod engagement;
 mod helpers;
 mod link_inventory;
+// #3370 — the server-backed in-app notification feed (bell) and the share
+// dispatch that writes into it.
+mod notifications;
 // Share links (#3059) moved out of `permissions` so that module stays under the
 // 450-line ceiling; the handlers keep resolving through the glob re-export.
 mod links;
@@ -45,6 +48,13 @@ mod links;
 #[cfg(any(feature = "mail", feature = "digest"))]
 pub(crate) mod notification_email;
 mod permissions;
+// #3370/#3371 — canonical share recipients and notification dispatch. Kept out
+// of `permissions` so both modules stay well under the 450-line ceiling.
+mod share_notify;
+// The email half of the same dispatch; only builds with a notification
+// transport compile it.
+#[cfg(any(feature = "mail", feature = "digest"))]
+mod share_email;
 // #2452 — ownership transfer: local-user target resolution plus pure,
 // unit-tested validation/authorization rules (no Zitadel round trip).
 mod transfer;
@@ -67,7 +77,11 @@ pub use engagement::*;
 pub(crate) use helpers::*;
 pub use link_inventory::*;
 pub use links::*;
+pub use notifications::*;
 pub use permissions::*;
+pub(crate) use share_notify::*;
+#[cfg(any(feature = "mail", feature = "digest"))]
+pub(crate) use share_email::*;
 pub use transfer::*;
 #[cfg(feature = "consent")]
 pub use undo::*;
@@ -99,6 +113,10 @@ pub fn configure_collab_routes() -> Router<Arc<AppState>> {
         )
         .route("/api/collab/permissions/transfer", post(transfer_ownership))
         .route("/api/collab/permissions/me", get(my_role))
+        // #3370 — in-app notification feed. Static path only; the push
+        // subscription routes from `api::push` keep their own namespace.
+        .route("/api/notifications", get(list_notifications))
+        .route("/api/notifications/read", post(mark_notifications_read))
         .route("/api/collab/links", get(list_links).post(create_link))
         // #2452 — registration order matters: axum matches paths in insertion
         // order, so the static inventory path must precede `/:token` or "all"

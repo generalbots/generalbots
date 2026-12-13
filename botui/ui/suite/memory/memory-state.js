@@ -6,7 +6,11 @@ var MemState = {
     kinds: [],
     kindFilter: "",
     query: "",
-    searchTimer: null
+    searchTimer: null,
+    offset: 0,
+    limit: 100,
+    hasMore: false,
+    loading: false
 };
 
 async function memApi(endpoint, options = {}) {
@@ -104,28 +108,57 @@ function renderGrid() {
     grid.innerHTML = items.length
         ? items.map(memCardHtml).join("")
         : '<div class="mem-empty">No memories found. Add one or adjust the filters.</div>';
+    if (MemState.hasMore) {
+        const more = document.createElement("button");
+        more.type = "button";
+        more.className = "mem-btn ghost";
+        more.id = "mem-load-more";
+        more.setAttribute("data-mem-more", "1");
+        more.textContent = (window.gbT ? window.gbT("memory-load-more", "Load more") : "Load more");
+        grid.appendChild(more);
+    }
 }
 
-async function loadItems() {
+async function loadItems(reset) {
+    if (reset === false && MemState.loading) return;
     const request = MemState.currentRequest = {};
+    const replace = reset !== false;
+    const offset = replace ? 0 : MemState.offset;
+    MemState.loading = true;
     try {
         const params = new URLSearchParams();
         if (MemState.kindFilter) params.set("kind", MemState.kindFilter);
         if (MemState.query) params.set("q", MemState.query);
+        if (offset > 0) params.set("offset", String(offset));
         const qs = params.toString();
         const data = await memApi("/api/memory/items" + (qs ? "?" + qs : ""));
         if (request !== MemState.currentRequest) return;
-        MemState.items = data.items || [];
+        const page = data.items || [];
+        MemState.items = replace ? page : MemState.items.concat(page);
+        MemState.limit = data.limit || MemState.limit;
+        MemState.offset = offset + page.length;
+        MemState.hasMore = page.length > 0 && page.length >= MemState.limit;
         MemState.kinds = [...new Set(MemState.items.map(i => i.kind).filter(Boolean))];
         memSetState("");
         renderGrid();
     } catch (err) {
         if (request !== MemState.currentRequest) return;
-        MemState.items = [];
-        MemState.kinds = [];
+        if (replace) {
+            MemState.items = [];
+            MemState.kinds = [];
+            MemState.offset = 0;
+            MemState.hasMore = false;
+        }
         renderGrid();
         memSetState("Failed to load memories: " + err.message, true);
+    } finally {
+        if (request === MemState.currentRequest) MemState.loading = false;
     }
+}
+
+function loadMoreItems() {
+    if (!MemState.hasMore) return;
+    loadItems(false);
 }
 
 async function togglePin(itemId) {

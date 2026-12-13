@@ -15,6 +15,7 @@
     const add = find('[data-action="add"]');
     let pending;
     let timer;
+    let contacts;
 
     function rowNode(row) {
         const type = state.view === "groups" ? "group" : profileType();
@@ -22,10 +23,15 @@
         item.dataset.id = row.id;
         if (row.id === state.selected) item.setAttribute("aria-current", "true");
         const profile = button(null, () => showProfile(type, row.id), "pp-profile");
+        if (type === "contact") profile.dataset.openContact = row.id;
         const identity = el("span", null, "pp-who");
         identity.append(el("strong", displayName(row)));
         const summary = type === "group" ? row.description : [row.job_title, row.department || row.company].filter(Boolean).join(" · ");
         if (summary) identity.append(el("small", summary));
+        if (type === "contact") {
+            if (row.status) identity.append(el("small", row.status));
+            if (row.duplicateIds?.length) identity.append(el("small", t("people-duplicate-badge", "Possible duplicate"), "pp-duplicate"));
+        }
         profile.append(avatar(row), identity);
         if (row.email) profile.append(el("span", row.email, "pp-email"));
         if (row.is_active === false) profile.append(el("small", t("label-inactive", "Inactive"), "pp-inactive"));
@@ -39,7 +45,33 @@
         return item;
     }
 
-    async function load(reset = false) {
+    // Keep server offsets separate from displayed rows. A duplicate may be on
+    // the next API page, so retain the raw contacts while paging one search.
+    async function contactPage(params, signal, paging) {
+        const query = params.toString();
+        if (!paging || contacts?.query !== query) {
+            contacts = { query, raw: [], items: [], remaining: Infinity };
+        }
+        const page = contacts;
+        while (page.items.length < state.offset + pageSize && page.remaining > 0) {
+            params.set("limit", 200);
+            params.set("offset", page.raw.length);
+            const result = await api("/api/people/directory?" + params, { signal });
+            if (signal.aborted || !root.isConnected) return;
+            if (!Array.isArray(result.data)) throw new Error();
+            page.raw.push(...result.data);
+            page.remaining = result.data.length ? Math.max(0, result.total - page.raw.length) : 0;
+            page.canManage = result.canManage;
+            page.items = scope.dedupeContacts(page.raw).items;
+        }
+        state.directoryAll = page.raw;
+        return {
+            data: page.items.slice(state.offset, state.offset + pageSize),
+            total: page.items.length + page.remaining, canManage: page.canManage
+        };
+    }
+
+    async function load(reset = false, paging = false) {
         clearTimeout(timer);
         pending?.abort();
         pending = new AbortController();
@@ -49,17 +81,24 @@
         prev.disabled = next.disabled = true;
         count.textContent = t("label-loading", "Loading…");
         list.setAttribute("aria-busy", "true");
+        const scrollTop = reset || paging ? 0 : list.scrollTop;
         list.replaceChildren();
+        root.querySelectorAll("[data-export]").forEach(item => { item.hidden = true; });
         try {
             const groups = state.view === "groups";
             const params = isContacts() ? contactsQuery() : new URLSearchParams();
             if (state.search) params.set("search", state.search);
             if (state.view === "recent") params.set("recent", "true");
             if (!status.hidden && status.value) params.set("is_active", status.value);
-            params.set("limit", pageSize);
-            params.set("offset", state.offset);
-            const url = groups ? "/api/people/teams" : (isContacts() ? "/api/people/directory?" : "/api/people?") + params;
-            const response = await api(url, { signal });
+            let response;
+            if (isContacts() && scope.dedupeContacts) {
+                response = await contactPage(params, signal, paging);
+            } else {
+                params.set("limit", pageSize);
+                params.set("offset", state.offset);
+                const url = groups ? "/api/people/teams" : (isContacts() ? "/api/people/directory?" : "/api/people?") + params;
+                response = await api(url, { signal });
+            }
             if (signal.aborted || !root.isConnected) return;
             let { data, total } = response;
             add.hidden = groups || (!isContacts() && !response.canManage);
@@ -75,7 +114,7 @@
             state.rows = data;
             if (data.length) {
                 list.replaceChildren(...data.map(rowNode));
-                list.scrollTop = 0;
+                list.scrollTop = scrollTop;
             } else {
                 list.append(el("p", t("label-no-results", "No results found"), "pp-placeholder"));
             }
@@ -101,6 +140,8 @@
         state.view = view;
         root.querySelectorAll(".pp-tabs button").forEach(tab => tab.setAttribute("aria-pressed", String(tab.dataset.view === view)));
         const contacts = isContacts();
+        state.directoryAll = [];
+        if (!contacts) find("#people-import-review").hidden = true;
         filterButton.hidden = !contacts;
         toggleFilter(contacts && Object.keys(state.filters).length > 0);
         status.hidden = contacts || view === "groups";
@@ -111,17 +152,32 @@
             t("people-tab-groups", "Groups") : t("people-workspace-search", "Search by name, role, department or email");
         search.value = "";
         notice("");
-        load(true);
+        return load(true);
     }
     search.oninput = () => {
         pending?.abort();
         clearTimeout(timer);
         timer = setTimeout(() => load(true), 220);
     };
-    search.onkeydown = event => { if (event.key === "Enter") load(true); };
+    root.addEventListener("keydown", event => {
+        if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || find("dialog[open]")) return;
+        if (event.key === "/" && !event.target.matches("input, textarea, select") && !event.target.isContentEditable) {
+            event.preventDefault();
+            search.focus();
+            search.select();
+        }
+    });
+    search.onkeydown = event => {
+        if (event.key === "Enter") load(true);
+        if (event.key === "Escape" && !state.selected) {
+            event.preventDefault();
+            status.value = "";
+            filters.reset();
+        }
+    };
     status.onchange = () => load(true);
-    prev.onclick = () => { state.offset = Math.max(0, state.offset - pageSize); load(); };
-    next.onclick = () => { state.offset += pageSize; load(); };
+    prev.onclick = () => { state.offset = Math.max(0, state.offset - pageSize); load(false, true); };
+    next.onclick = () => { state.offset += pageSize; load(false, true); };
     find('[data-action="reload"]').onclick = () => load();
     root.querySelectorAll(".pp-tabs button").forEach(tab => { tab.onclick = () => selectView(tab.dataset.view); });
     filterButton.onclick = () => toggleFilter(filters.hidden);
@@ -140,7 +196,9 @@
     const params = window.__gbAppParams__ || {};
     // Existing person_id links in the suite target XRM contacts.
     const contact = params.contact_id || params.person_id;
-    selectView(contact ? "contacts" : "directory");
-    if (contact) showProfile("contact", contact);
-    else if (params.employee_id) showProfile("person", params.employee_id);
+    selectView(contact ? "contacts" : "directory").then(() => {
+        if (!root.isConnected || state.selected) return;
+        if (contact && isContacts()) showProfile("contact", contact);
+        else if (params.employee_id && state.view === "directory") showProfile("person", params.employee_id);
+    });
 })();

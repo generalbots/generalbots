@@ -248,14 +248,14 @@
             .catch(function () { callback(0); });
     }
 
-    function reportShare(url, people) {
+    function reportShare(url, people, copied) {
         var audience = people > 0
-            ? people + " collaborator(s) have access to this canvas"
-            : "No collaborators yet — anyone with the link can open the drawing";
-        (window.GBModal || { alert: alert }).alert(
-            (window.gbT ? window.gbT("canvas-share-copied", "Share link copied to clipboard") : "Share link copied to clipboard") +
-            "\n" + url + "\n" + audience
-        );
+            ? people + " collaborator(s) are listed for this canvas"
+            : "No collaborators are listed; link access follows the file's permissions";
+        var headline = copied
+            ? (window.gbT ? window.gbT("canvas-share-copied", "Share link copied to clipboard") : "Share link copied to clipboard")
+            : (window.gbT ? window.gbT("canvas-share-manual", "Copy this link to share it") : "Copy this link to share it");
+        (window.GBModal || { alert: alert }).alert(headline + "\n" + url + "\n" + audience);
     }
 
     C.shareCanvas = function shareCanvas() {
@@ -266,13 +266,19 @@
             );
             return;
         }
-        var copy = function () {
-            shareAudience(function (people) { reportShare(url, people); });
+        var copy = function (copied) {
+            shareAudience(function (people) { reportShare(url, people, copied); });
         };
-        try {
-            navigator.clipboard.writeText(url).then(copy).catch(copy);
-        } catch (ignore) {
-            copy();
+        if (window.gbCopyText) {
+            Promise.resolve(window.gbCopyText(url))
+                .then(function () { copy(true); })
+                .catch(function () { copy(false); });
+        } else {
+            try {
+                navigator.clipboard.writeText(url).then(function () { copy(true); }).catch(function () { copy(false); });
+            } catch (ignore) {
+                copy(false);
+            }
         }
     }
 
@@ -292,7 +298,7 @@
         });
     }
 
-    window._canvasApp = {
+    Object.assign(C, {
         selectTool: C.selectTool,
         setStrokeColor: C.setStrokeColor,
         setFillColor: C.setFillColor,
@@ -339,8 +345,8 @@
             C.redraw();
         },
         canvasSaveMethods: { saveCanvas: C.saveCanvas, clearCanvas: C.clearCanvas, undo: C.undo, redo: C.redo },
-    };
-    Object.assign(window, window._canvasApp);
+    });
+    Object.assign(window, C);
     C.initCollab = function initCollab() {
         if (!window.GBCollab) return;
         var fc = __canvasCtx();

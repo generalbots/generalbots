@@ -46,7 +46,7 @@
   border: 1px solid color-mix(in srgb, var(--id-accent) 35%, transparent);
   color: var(--id-accent-text);
   margin-bottom: 18px;
-  box-shadow: 0 10px 30px color-mix(in srgb, var(--id-accent) 25%, transparent);
+  box-shadow: var(--id-shadow-card);
 }
 
 .db-startup-title {
@@ -143,7 +143,7 @@
 
 .db-startup-table-card:hover {
   border-color: var(--border-light);
-  box-shadow: 0 6px 18px color-mix(in srgb, var(--id-overlay) 28%, transparent);
+  box-shadow: var(--id-shadow-card-hover);
   transform: translateY(-1px);
 }
 

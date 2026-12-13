@@ -243,6 +243,41 @@
     font-variant-numeric: tabular-nums;
     color: var(--id-text);
 }
+
+/* #3376 — Templates tab hosts the shared templates module. */
+.campaigns-templates-host {
+    min-height: 320px;
+}
+
+.campaigns-templates-host .xrm-container {
+    background: transparent;
+    padding: 0;
+}
+
+/* #3376 — 390px: keep the three campaign tabs reachable without clipping. */
+@media (max-width: 720px) {
+    .xrm-header {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .xrm-header-left,
+    .xrm-header-right {
+        min-width: 0;
+        width: 100%;
+    }
+
+    .xrm-tabs {
+        overflow-x: auto;
+        flex-wrap: nowrap;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .xrm-tab {
+        flex: 0 0 auto;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

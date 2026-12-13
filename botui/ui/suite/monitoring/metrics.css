@@ -51,11 +51,11 @@
     color: var(--id-accent-text);
 }
 .metric-icon.latency {
-    background: color-mix(in srgb, var(--id-success) 10%, transparent);
+    background: var(--id-success-soft);
     color: var(--success);
 }
 .metric-icon.errors {
-    background: color-mix(in srgb, var(--id-danger-icon) 10%, transparent);
+    background: var(--id-danger-soft);
     color: var(--error);
 }
 .metric-icon.users {
@@ -67,7 +67,7 @@
     color: var(--id-accent-text);
 }
 .metric-icon.uptime {
-    background: color-mix(in srgb, var(--id-warn) 10%, transparent);
+    background: var(--id-warn-soft);
     color: var(--warning);
 }
 
@@ -122,12 +122,12 @@
 }
 
 .metric-trend.up {
-    background: color-mix(in srgb, var(--id-success) 10%, transparent);
+    background: var(--id-success-soft);
     color: var(--success);
 }
 
 .metric-trend.down {
-    background: color-mix(in srgb, var(--id-danger-icon) 10%, transparent);
+    background: var(--id-danger-soft);
     color: var(--error);
 }
 
@@ -320,4 +320,11 @@
     .key-metrics {
         grid-template-columns: 1fr;
     }
+}
+
+/* Focus parity with the assistant controls (DESIGN-SYSTEM.md §4.1). */
+[data-gb-app="monitoring"] :is(.chart-controls select, .action-btn, .metric-card):focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+    border-color: var(--id-accent);
 }

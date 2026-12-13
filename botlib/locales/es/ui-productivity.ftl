@@ -719,3 +719,27 @@ meet-join-room-first = Únete a una sala primero
 meet-invite-created = Invitación creada
 meet-invite-failed = Error en la invitación
 meet-invite-failed-status = Error en la invitación ({status})
+tasks-decision-option-required = Selecciona una opción
+tasks-decision-http-error = La solicitud falló ({status})
+tasks-decision-unknown-error = Error desconocido
+tasks-decision-applied = Decisión aplicada correctamente
+tasks-decision-failed = No se pudo aplicar la decisión
+tasks-decision-failed-retry = No se pudo aplicar la decisión: {error}. Inténtalo de nuevo.
+
+# #3362 — audit fixes
+mail-draft-conflict = Este borrador cambió en otro lugar. Tu texto se conserva; guárdalo como copia.
+mail-draft-saved = Borrador guardado
+mail-draft-saved-copy = Borrador guardado como copia.
+mail-draft-offline = No se pudo contactar con el servidor. Tu texto se conserva; inténtalo de nuevo.
+mail-draft-not-saved = El borrador no se guardó ({error}). Tu texto se conserva.
+calendar-attendees-error = No se pudo cargar la lista de invitados.
+
+# #3362 — paper save feedback
+paper-save-failed = No guardado — reintentar
+paper-save-retry-hint = Haz clic para reintentar el guardado
+
+research-save-saved = Guardado en la colección
+research-save-failed = Error al guardar
+research-share-copied = Enlace de uso compartido copiado
+research-share-failed = Error al compartir
+research-shared-title = Resultado de la investigación

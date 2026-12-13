@@ -1,3 +1,7 @@
+    .settings-drawer-close {
+        display: none;
+    }
+
     @media (max-width: 1024px) {
         .settings-main {
             padding: 24px 32px;
@@ -9,18 +13,50 @@
             grid-template-columns: 1fr;
         }
 
+        /* #3363 — the rail is a drawer: it must be off-canvas AND untabbable
+           while closed, with its own visible return control inside. */
         .settings-sidebar {
             position: fixed;
-            left: -280px;
+            left: 0;
             top: 0;
             bottom: 0;
-            width: 280px;
+            width: min(86vw, 320px);
+            max-width: 320px;
             z-index: var(--z-header);
-            transition: left 0.3s ease;
+            transform: translateX(-100%);
+            visibility: hidden;
+            transition: transform 0.3s ease, visibility 0.3s ease;
+            overscroll-behavior: contain;
+            padding-bottom: env(safe-area-inset-bottom, 0);
         }
 
         .settings-sidebar.open {
-            left: 0;
+            transform: translateX(0);
+            visibility: visible;
+        }
+
+        .settings-drawer-close {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-left: auto;
+            width: 44px;
+            height: 44px;
+            border: 1px solid var(--border);
+            border-radius: var(--id-radius-sm);
+            background: transparent;
+            color: var(--text);
+            cursor: pointer;
+            flex: 0 0 auto;
+        }
+
+        .settings-drawer-close:hover {
+            background: var(--hover);
+        }
+
+        .settings-drawer-close:focus-visible {
+            box-shadow: var(--id-focus);
+            outline: none;
         }
 
         .sidebar-overlay {
@@ -35,10 +71,21 @@
             display: block;
         }
 
+        /* The drawer carries its own close button; the floating toggle would
+           sit under the overlay while the drawer is open. */
+        body.gb-settings-drawer-open .mobile-menu-toggle {
+            display: none;
+        }
+
+        body.gb-settings-drawer-open {
+            overflow: hidden;
+        }
+
         .mobile-menu-toggle {
             display: flex;
             align-items: center;
             justify-content: center;
+            z-index: var(--z-header);
         }
 
         .settings-main {

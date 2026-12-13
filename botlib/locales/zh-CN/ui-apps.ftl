@@ -174,3 +174,10 @@ billing-period-year = 年
 billing-export = 导出
 billing-col-number = 编号
 billing-col-due = 到期日
+
+# #3362 — audit fixes
+vdi-connections-denied = 您无权访问这些连接。
+vdi-connections-error = 无法加载连接（{status}）。
+vdi-connections-retry = 重试
+player-remove-failed = 无法移除该项目：{error}
+player-reorder-failed = 无法保存新顺序：{error}

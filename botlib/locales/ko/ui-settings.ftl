@@ -1357,3 +1357,6 @@ settings-password-error-directory-unavailable = 비밀번호 서비스를 지금
 settings-password-error-not-saved = 새 비밀번호를 저장하지 못했습니다.
 settings-password-error-mismatch = 새 비밀번호와 확인 입력이 일치하지 않습니다.
 settings-password-error-generic = 비밀번호를 변경하지 못했습니다. 다시 시도하세요.
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+settings-profile-saved = 프로필이 업데이트되었습니다

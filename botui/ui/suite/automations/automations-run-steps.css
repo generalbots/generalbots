@@ -7,13 +7,15 @@
   background: none;
   border: none;
   padding: .15rem .2rem;
-  color: var(--accent2, var(--id-accent-text));
+  color: var(--id-accent-text);
   cursor: pointer;
   text-decoration: underline;
   text-underline-offset: 2px;
+  border-radius: var(--id-radius-sm);
 }
-.auto-link-btn:hover { color: var(--text); }
-.auto-link-btn.danger { color: var(--err, var(--id-danger-text)); }
+.auto-link-btn:hover { color: var(--id-ink); }
+.auto-link-btn:focus-visible { outline: none; box-shadow: var(--id-focus); }
+.auto-link-btn.danger { color: var(--id-danger-text); }
 
 .auto-steps { display: flex; flex-direction: column; gap: .3rem; }
 .auto-step {
@@ -23,13 +25,13 @@
   font-size: var(--text-2xs);
   padding: .28rem .4rem;
   border-radius: var(--id-radius-sm);
-  background: var(--bg2);
+  background: var(--id-fill);
 }
 .auto-step-mark {
   width: 14px; height: 14px;
   flex-shrink: 0;
   border-radius: 50%;
-  border: 1.5px solid var(--border-hover);
+  border: 1.5px solid var(--id-line);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -37,20 +39,20 @@
   line-height: 1;
 }
 .auto-step.done .auto-step-mark {
-  background: var(--ok, var(--id-success));
-  border-color: var(--ok, var(--id-success));
-  color: var(--id-success-text);
+  background: var(--id-success);
+  border-color: var(--id-success);
+  color: var(--id-on-accent);
 }
 .auto-step.done .auto-step-mark::after { content: "✓"; font-weight: 900; }
 .auto-step.running .auto-step-mark {
-  border-color: var(--info, var(--id-accent));
+  border-color: var(--id-accent);
   border-top-color: transparent;
   animation: auto-spin 1s linear infinite;
 }
 .auto-step.failed .auto-step-mark {
-  background: var(--err, var(--id-danger));
-  border-color: var(--err, var(--id-danger));
-  color: var(--id-danger-text);
+  background: var(--id-danger);
+  border-color: var(--id-danger);
+  color: var(--id-on-accent);
 }
 .auto-step.failed .auto-step-mark::after { content: "!"; font-weight: 900; }
 .auto-step-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -62,15 +64,15 @@
   text-align: center;
   padding: 3rem 1rem;
   color: var(--id-muted);
-  font-size: .84rem;
+  font-size: var(--id-text-sm);
 }
 
-.auto-modal { display: none; position: fixed; inset: 0; z-index: var(--z-dropdown); }
+.auto-modal { display: none; position: fixed; inset: 0; z-index: var(--z-modal); }
 .auto-modal.open { display: block; }
 .auto-backdrop {
   position: absolute;
   inset: 0;
-  background: color-mix(in srgb, var(--id-paper) 50%, transparent);
+  background: var(--id-overlay);
 }
 .auto-modal-box {
   position: relative;
@@ -78,16 +80,17 @@
   width: min(560px, calc(100vw - 2rem));
   max-height: 86vh;
   overflow-y: auto;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius, 14px);
-  box-shadow: var(--shadow, 0 4px 24px color-mix(in srgb, var(--id-overlay) 25%, transparent));
+  background: var(--id-surface-solid);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-card);
+  box-shadow: var(--id-shadow-float);
   padding: 1.1rem 1.2rem;
 }
 .auto-modal-title {
   margin: 0 0 .9rem;
-  font-size: .95rem;
+  font-size: var(--id-text-lg);
   font-weight: 700;
+  color: var(--id-ink);
 }
 
 .auto-field { border: none; margin: 0 0 .8rem; padding: 0; min-width: 0; }
@@ -107,11 +110,11 @@
   width: 100%;
   box-sizing: border-box;
   font-family: inherit;
-  font-size: .8rem;
-  color: var(--text);
-  background: var(--bg2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm, 10px);
+  font-size: var(--id-text-sm);
+  color: var(--id-ink);
+  background: var(--id-paper);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
   padding: .5rem .65rem;
   outline: none;
 }
@@ -119,17 +122,16 @@
 .auto-field input:focus,
 .auto-field textarea:focus,
 .auto-field select:focus {
-  border-color: var(--accent2, var(--id-accent));
-  box-shadow: 0 0 0 3px var(--accent-dim);
+  border-color: var(--id-accent);
 }
 .auto-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
 .auto-cron-preview {
   margin: .35rem 0 0;
   font-size: var(--text-2xs);
-  color: var(--accent2, var(--id-accent-text));
+  color: var(--id-accent-text);
   min-height: 1em;
 }
-.auto-cron-preview.invalid { color: var(--err, var(--id-danger-text)); }
+.auto-cron-preview.invalid { color: var(--id-danger-text); }
 
 .auto-chip-row { display: flex; gap: .45rem; }
 .auto-chip-toggle { position: relative; cursor: pointer; }
@@ -145,19 +147,23 @@
   font-weight: 600;
   padding: .34rem .8rem;
   border-radius: var(--id-radius-pill);
-  border: 1px solid var(--border);
+  border: 1px solid var(--id-line);
   background: transparent;
   color: var(--id-muted);
-  transition: all .15s;
+  transition:
+    background var(--id-dur-fast) var(--id-ease),
+    border-color var(--id-dur-fast) var(--id-ease),
+    color var(--id-dur-fast) var(--id-ease);
 }
+.auto-chip-toggle:hover span { background: var(--id-fill); color: var(--id-ink); }
 .auto-chip-toggle input:checked + span {
-  background: var(--accent-dim);
-  border-color: var(--accent2, var(--id-accent));
-  color: var(--text);
+  background: var(--id-accent-soft);
+  border-color: var(--id-accent);
+  color: var(--id-accent-text);
 }
 .auto-chip-toggle input:focus-visible + span {
-  outline: 2px solid var(--accent2, var(--id-accent));
-  outline-offset: 1px;
+  outline: none;
+  box-shadow: var(--id-focus);
 }
 
 .auto-modal-actions {
@@ -174,13 +180,13 @@
   .auto-header { flex-direction: column; align-items: flex-start; gap: .5rem; }
 }
 
-/* AI OS local token fallbacks (map to suite theme tokens) */
-:root {
-  --surface2: var(--surface);
-  --bg2: var(--id-paper, var(--bg));
-  --bg3: var(--bg-active, var(--surface));
-  --accent2: var(--accent-hover, var(--id-accent));
-  --accent-dim: color-mix(in srgb, var(--id-accent) 65%, transparent);
+/* Automations-local aliases — scoped to the app so they never leak. */
+.auto-app {
+  --surface2: var(--id-surface-solid);
+  --bg2: var(--id-paper);
+  --bg3: var(--id-fill);
+  --accent2: var(--id-accent);
+  --accent-dim: var(--id-accent-soft);
   --err: var(--id-danger);
   --ok: var(--id-success);
   --warn: var(--id-warn);

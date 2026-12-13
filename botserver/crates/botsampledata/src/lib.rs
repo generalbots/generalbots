@@ -19,6 +19,7 @@
 //!
 //! Entry point: [`seed_all`].
 
+pub mod branch;
 pub mod db;
 pub mod drive;
 pub mod email;
@@ -47,12 +48,16 @@ pub fn seed_all(pool: &DbPool) {
     // attendant, OKR, database, integrations, sources, monitoring).
     match db::seed(&mut conn) {
         Ok(()) => log::info!("botsampledata: database demo data seeded (sample tenant)"),
-        Err(e) => log::warn!("botsampledata: database seeding skipped (sample tenant unavailable): {e}"),
+        Err(e) => {
+            log::warn!("botsampledata: database seeding skipped (sample tenant unavailable): {e}")
+        }
     }
 
     match email::seed(&mut conn) {
         Ok(()) => log::info!("botsampledata: demo email account + messages seeded (sample tenant)"),
-        Err(e) => log::warn!("botsampledata: email seeding skipped (sample tenant unavailable): {e}"),
+        Err(e) => {
+            log::warn!("botsampledata: email seeding skipped (sample tenant unavailable): {e}")
+        }
     }
 }
 

@@ -233,63 +233,6 @@ pub async fn handle_collections_save<S: ResearchState>(
         }
     }
 }
-pub async fn handle_share<S: ResearchState>(
-    State(state): State<Arc<S>>,
-    headers: axum::http::HeaderMap,
-    Json(payload): Json<serde_json::Value>,
-) -> impl IntoResponse {
-    let Some(scope) = state.resolve_scope(&headers) else {
-        return Json(serde_json::json!({ "ok": false, "error": "tenant_scope_unavailable" }));
-    };
-    let bot_id = scope.bot_id;
-    let pool = state.db_pool().clone();
-    let title = payload
-        .get("title")
-        .and_then(|v| v.as_str())
-        .unwrap_or("Research result")
-        .to_string();
-    let url = payload
-        .get("url")
-        .and_then(|v| v.as_str())
-        .unwrap_or("")
-        .to_string();
-    let channel = payload
-        .get("channel")
-        .and_then(|v| v.as_str())
-        .unwrap_or("link")
-        .to_string();
-    let id = uuid::Uuid::new_v4();
-    let inserted = tokio::task::spawn_blocking(move || {
-        let mut conn = pool.get().map_err(|e| e.to_string())?;
-        diesel::sql_query(
-            "INSERT INTO research_shares (id, bot_id, title, url, channel, created_at)
-             VALUES ($1, $2, $3, $4, $5, NOW())",
-        )
-        .bind::<diesel::sql_types::Uuid, _>(id)
-        .bind::<diesel::sql_types::Uuid, _>(bot_id)
-        .bind::<diesel::sql_types::Text, _>(&title)
-        .bind::<diesel::sql_types::Text, _>(&url)
-        .bind::<diesel::sql_types::Text, _>(&channel)
-        .execute(&mut conn)
-        .map_err(|e| e.to_string())
-    })
-    .await;
-
-    match inserted {
-        Ok(Ok(_)) => {
-            let share_url = format!("/suite/research?share={}", id);
-            Json(serde_json::json!({ "ok": true, "share_url": share_url }))
-        }
-        Ok(Err(e)) => {
-            log::error!("research share failed: {e}");
-            Json(serde_json::json!({ "ok": false, "error": "share_failed" }))
-        }
-        Err(e) => {
-            log::error!("research share join failed: {e}");
-            Json(serde_json::json!({ "ok": false, "error": "internal" }))
-        }
-    }
-}
 pub(super) fn html_escape(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")

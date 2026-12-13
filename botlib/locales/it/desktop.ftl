@@ -407,3 +407,11 @@ sidebar-conv-status-match = {count} conversazione corrisponde alla tua ricerca
 sidebar-conv-loading = Caricamento delle conversazioni…
 sidebar-conv-no-matches = Nessuna conversazione corrisponde a “{query}”
 sidebar-conv-end = Fine dell'elenco delle conversazioni
+
+# #3422 — shared GBModal button labels
+modal-accept = OK
+modal-cancel = Annulla
+
+# #3370/#3371 share notifications
+share-notify-failed = La condivisione è stata salvata, ma non è stato possibile inviare la notifica nell'app.
+share-email-failed = La condivisione è stata salvata, ma non è stato possibile inviare l'e-mail.

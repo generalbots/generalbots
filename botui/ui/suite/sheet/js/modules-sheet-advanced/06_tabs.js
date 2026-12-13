@@ -144,10 +144,11 @@
     });
   }
 
-  function deleteWorksheetClient(i) {
+  async function deleteWorksheetClient(i) {
     const sheet = window.__LOADED_SHEET;
     if (!sheet || !sheet.worksheets || sheet.worksheets.length <= 1) return;
-    if (!(window.GBModal||{confirm:confirm}).confirm(t("sheet-tab-confirm-delete", "Delete worksheet {name}?", { name: sheet.worksheets[i].name }))) return;
+    if (!await (window.GBModal||{confirm:confirm}).confirm(t("sheet-tab-confirm-delete", "Delete worksheet {name}?", { name: sheet.worksheets[i].name }))) return;
+    if (sheet !== window.__LOADED_SHEET) return;
     api().deleteWorksheet(i).then(function () {
       shiftAnchors("deleteSpace", i);
       reloadSheetAfterMutation().then(function (fresh) {
@@ -160,11 +161,11 @@
     });
   }
 
-  function renameWorksheetClient(i) {
+  async function renameWorksheetClient(i) {
     const sheet = window.__LOADED_SHEET;
     if (!sheet || !sheet.worksheets || !sheet.worksheets[i]) return;
-    const name = (window.GBModal||{prompt:prompt}).prompt(t("sheet-tab-rename-prompt", "New worksheet name:"), sheet.worksheets[i].name);
-    if (!name || !name.trim()) return;
+    const name = await (window.GBModal||{prompt:prompt}).prompt(t("sheet-tab-rename-prompt", "New worksheet name:"), sheet.worksheets[i].name);
+    if (sheet !== window.__LOADED_SHEET || !name || !name.trim()) return;
     api().renameWorksheet(i, name.trim()).then(function () {
       sheet.worksheets[i].name = name.trim();
       renderTabBar();

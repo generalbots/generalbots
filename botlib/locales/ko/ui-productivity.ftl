@@ -729,3 +729,23 @@ meet-join-room-first = Join a room first
 meet-invite-created = Invite created
 meet-invite-failed = Invite failed
 meet-invite-failed-status = Invite failed ({status})
+tasks-decision-option-required = 옵션을 선택하세요
+tasks-decision-http-error = 요청 실패 ({status})
+tasks-decision-unknown-error = 알 수 없는 오류
+tasks-decision-applied = 결정이 적용되었습니다
+tasks-decision-failed = 결정을 적용하지 못했습니다
+tasks-decision-failed-retry = 결정을 적용하지 못했습니다: {error}. 다시 시도하세요.
+
+# #3362 — audit fixes
+mail-draft-conflict = 이 초안이 다른 곳에서 변경되었습니다. 텍스트는 유지됩니다. 복사본으로 저장하세요.
+mail-draft-saved = 임시 저장됨
+mail-draft-saved-copy = 초안이 복사본으로 저장되었습니다.
+mail-draft-offline = 서버에 연결하지 못했습니다. 텍스트는 유지됩니다. 다시 시도하세요.
+mail-draft-not-saved = 초안이 저장되지 않았습니다({error}). 텍스트는 유지됩니다.
+calendar-attendees-error = 게스트 목록을 불러오지 못했습니다.
+
+research-save-saved = 컬렉션에 저장됨
+research-save-failed = 저장 실패
+research-share-copied = 공유 링크가 복사됨
+research-share-failed = 공유 실패
+research-shared-title = 연구 결과

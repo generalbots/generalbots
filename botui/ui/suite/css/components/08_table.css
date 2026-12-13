@@ -1,0 +1,38 @@
+/* Data-table base in the assistant's language.
+ *
+ * Zero specificity throughout: the window scope is :where() and so are the
+ * table parts. A sheet, a report grid, a chart's data table or any app rule
+ * (loaded after launch, or injected by an HTMX swap) therefore always wins.
+ * Only the shared, non-geometric treatment lives here — borders, type, header
+ * tint and row hover. Cell padding, alignment and column widths stay with the
+ * dense app that owns the grid, so documents and charts keep their geometry.
+ * The /assistant surface refines this further (assistant-skin.css). */
+
+:where(.window-body, .window-body-glass) :where(table) {
+    border-collapse: collapse;
+    font-family: var(--id-font-sans);
+    font-size: var(--id-text-sm);
+    color: var(--id-text);
+}
+
+:where(.window-body, .window-body-glass) :where(table) :where(th) {
+    background: var(--id-fill);
+    color: var(--id-muted);
+    font-family: var(--id-font-sans);
+    font-size: var(--id-text-xs);
+    font-weight: 600;
+    border-bottom: 1px solid var(--id-line);
+}
+
+:where(.window-body, .window-body-glass) :where(table) :where(td) {
+    border-bottom: 1px solid var(--id-line-soft);
+    color: var(--id-text);
+}
+
+:where(.window-body, .window-body-glass) :where(table) :where(tbody tr:hover) :where(td) {
+    background: var(--id-fill);
+}
+
+:where(.window-body, .window-body-glass) :where(table) :where(tbody tr:last-child) :where(td) {
+    border-bottom: none;
+}

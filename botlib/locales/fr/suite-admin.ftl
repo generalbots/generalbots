@@ -78,3 +78,20 @@ admin-run-quality = Qualité d'exécution
 
 # semantic i18n key (#2542)
 admin-run-quality-desc = Validité des trames, refus de consentement, erreurs de bac à sable et utilisation des jetons pour le journal d'exécution récent.
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+admin-rbac-signin = Votre session a expiré. Reconnectez-vous pour gérer les rôles.
+admin-rbac-denied = Vous n’avez pas l’autorisation pour cette action. Demandez à un administrateur d’accorder la gestion des rôles.
+admin-notify-failed-to-load-permissions-reason = Impossible de charger les permissions : { $reason }
+admin-roles-reset-confirm = Réinitialiser les permissions par défaut ? Les modifications non enregistrées seront perdues.
+admin-roles-duplicate-prompt = Saisissez le nom du nouveau rôle :
+admin-roles-duplicate-title = Dupliquer le rôle
+admin-confirm-unavailable = Boîte de confirmation indisponible
+admin-prompt-unavailable = Boîte de saisie indisponible
+admin-notify-users-assigned = { $count } utilisateur(s) affecté(s) au rôle
+admin-notify-groups-assigned = { $count } groupe(s) affecté(s) au rôle
+admin-org-title = Organisations
+admin-org-denied = Vous n’avez pas l’autorisation de lister ces organisations. Demandez l’accès à un administrateur.
+admin-org-load-failed = Impossible de charger les organisations
+admin-org-create-denied = Vous n’avez pas l’autorisation de créer une organisation. Demandez à un administrateur.
+admin-org-create-failed = L’organisation n’a pas pu être créée. Vérifiez le nom et le slug.

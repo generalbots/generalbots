@@ -182,7 +182,22 @@ function openArtifactPanel(content, sourceEl) {
     panel.remove();
   });
   panel.querySelector(".gb-artifact-copy").addEventListener("click", function () {
-    if (navigator.clipboard) navigator.clipboard.writeText(body);
+    var copy = window.gbCopyText
+      ? window.gbCopyText(body)
+      : Promise.reject(new Error("Clipboard unavailable"));
+    Promise.resolve(copy)
+      .then(function () {
+        if (window.GBToasts) GBToasts.show("Copied", "Artifact copied to clipboard", "success");
+      })
+      .catch(function (err) {
+        if (window.GBToasts) {
+          GBToasts.show(
+            "Copy failed",
+            (err && err.message) || "Select the artifact text and press Ctrl+C",
+            "error"
+          );
+        }
+      });
   });
 
   function artifactDownload(format) {

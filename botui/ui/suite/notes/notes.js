@@ -9,6 +9,65 @@
   let serverMode = false;
   let serverNotes = [];
   const patchTimers = {};
+  const failedPatches = {};
+
+  function t(key, fallback) {
+    return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
+  }
+
+  function boardElement() {
+    return document.getElementById("notesBoard") || document.getElementById("notes-list") || document.querySelector(".notes-list.notes-board, .notes-list#gb-notes .notes-board, #gb-notes .notes-list");
+  }
+
+  function statusHost() {
+    let host = document.getElementById("notesSaveStatus");
+    if (host) return host;
+    const board = boardElement();
+    if (!board || !board.parentNode) return null;
+    host = document.createElement("div");
+    host.id = "notesSaveStatus";
+    host.className = "notes-save-status";
+    host.setAttribute("role", "status");
+    host.setAttribute("aria-live", "polite");
+    host.hidden = true;
+    board.parentNode.insertBefore(host, board);
+    return host;
+  }
+
+  function updateStatus() {
+    const host = statusHost();
+    if (!host) return;
+    const keys = Object.keys(failedPatches);
+    if (!keys.length) {
+      host.hidden = true;
+      host.textContent = "";
+      return;
+    }
+    host.hidden = false;
+    host.textContent = t("notes-save-failed", "Some note edits were not saved.");
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.className = "note-retry";
+    retry.textContent = t("action-retry", "Retry");
+    retry.addEventListener("click", retryFailed);
+    host.appendChild(document.createTextNode(" "));
+    host.appendChild(retry);
+  }
+
+  function retryFailed() {
+    Object.keys(failedPatches).forEach(function (key) {
+      const value = failedPatches[key];
+      api("/api/notes/" + encodeURIComponent(key), {
+        method: "PATCH",
+        body: JSON.stringify({ text: value }),
+      }).then(function () {
+        if (failedPatches[key] === value) delete failedPatches[key];
+        updateStatus();
+      }).catch(function (err) {
+        window.gbLog && window.gbLog.warn ? window.gbLog.warn("notes: retry failed: " + err) : null;
+      });
+    });
+  }
 
   function readLocal() {
     try {
@@ -55,9 +114,15 @@
   function syncFromServer() {
     return api("/api/notes")
       .then(function (data) {
-        serverNotes = Array.isArray(data.notes) ? data.notes : [];
+        const incoming = Array.isArray(data.notes) ? data.notes : [];
+        serverNotes = incoming.map(function (note) {
+          const key = entryKey(note);
+          if (failedPatches[key] === undefined) return note;
+          return Object.assign({}, note, { text: failedPatches[key] });
+        });
         serverMode = true;
         render();
+        updateStatus();
       })
       .catch(function (err) {
         serverMode = false;
@@ -67,7 +132,7 @@
   }
 
   function render() {
-    const board = document.getElementById("notesBoard") || document.getElementById("notes-list") || document.querySelector(".notes-list.notes-board, .notes-list#gb-notes .notes-board, #gb-notes .notes-list");
+    const board = boardElement();
     if (!board) return;
     const items = list();
     const count = document.getElementById("notesCount");
@@ -141,11 +206,20 @@
           return;
         }
         clearTimeout(patchTimers[key]);
+        if (failedPatches[key] !== undefined) {
+          delete failedPatches[key];
+          updateStatus();
+        }
         patchTimers[key] = setTimeout(function () {
           api("/api/notes/" + encodeURIComponent(key), {
             method: "PATCH",
             body: JSON.stringify({ text: value }),
+          }).then(function () {
+            if (failedPatches[key] === value) delete failedPatches[key];
+            updateStatus();
           }).catch(function (err) {
+            failedPatches[key] = value;
+            updateStatus();
             window.gbLog && window.gbLog.warn ? window.gbLog.warn("notes: patch failed: " + err) : null;
           });
         }, 600);
@@ -296,7 +370,12 @@
       api("/api/notes/" + encodeURIComponent(key), {
         method: "PATCH",
         body: JSON.stringify({ text: text }),
+      }).then(function () {
+        if (failedPatches[String(key)] === text) delete failedPatches[String(key)];
+        updateStatus();
       }).catch(function (err) {
+        failedPatches[String(key)] = text;
+        updateStatus();
         window.gbLog && window.gbLog.warn ? window.gbLog.warn("notes: patch failed: " + err) : null;
       });
       render();
@@ -318,6 +397,10 @@
       api("/api/notes/" + encodeURIComponent(key), { method: "DELETE" })
         .then(function () {
           serverNotes.splice(at, 1);
+          if (failedPatches[String(key)] !== undefined) {
+            delete failedPatches[String(key)];
+            updateStatus();
+          }
           render();
         })
         .catch(function (err) {
@@ -342,6 +425,7 @@
     const addBtn = document.getElementById("notesAdd");
     if (addBtn) addBtn.addEventListener("click", add);
     render();
+    updateStatus();
     syncFromServer();
     document.addEventListener("visibilitychange", function () {
       if (!document.hidden) syncFromServer();

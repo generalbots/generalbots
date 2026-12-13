@@ -70,7 +70,7 @@
 .form-select,
 .form-textarea {
     padding: 10px 12px;
-    background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
+    background: var(--gb-field);
     border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
     color: var(--text, var(--id-ink));
@@ -99,7 +99,7 @@
     grid-template-columns: 3fr 1fr 1fr 1fr 40px;
     gap: 12px;
     padding: 8px 12px;
-    background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 2%, transparent));
+    background: var(--id-fill);
     border-radius: var(--id-radius-sm) var(--id-radius-sm) 0 0;
     font-size: var(--text-2xs);
     font-weight: 600;
@@ -123,7 +123,7 @@
 
 .line-item input {
     padding: 8px;
-    background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
+    background: var(--gb-field);
     border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
     color: var(--text, var(--id-ink));
@@ -320,3 +320,14 @@
     }
 }
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:0.01ms!important;animation-iteration-count:1!important;transition-duration:0.01ms!important;scroll-behavior:auto!important}}
+
+.form-status {
+    min-height: 1.25rem;
+    margin: 0 0 12px;
+    font-size: var(--id-text-xs);
+    color: var(--id-muted);
+}
+
+.form-status.error {
+    color: var(--id-danger-text);
+}

@@ -347,12 +347,13 @@
 
 /* ── Window chrome around the conversation ──────────────────────────── */
 
-.window-element,
-.window-element-glass {
-    /* The light theme used a 72% navy border, which reads as black. */
-    border: 1px solid var(--gb-border-strong, var(--border));
-    border-radius: 12px;
-    box-shadow: 0 18px 48px color-mix(in srgb, var(--id-overlay) 12%, transparent);
+/* #3369 — only the window that hosts chat gets the neutral frame. Every
+   other window keeps the shared 18px panel geometry and elevation. */
+.window-element:has(#chat-app),
+.window-element-glass:has(#chat-app) {
+    border-color: var(--gb-border-strong, var(--id-line));
+    border-radius: var(--win-radius, var(--id-radius-card));
+    box-shadow: var(--win-shadow, var(--id-shadow-float));
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

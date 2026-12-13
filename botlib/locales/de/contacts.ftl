@@ -407,3 +407,46 @@ people-no-directory = No directory entries
 people-loading-directory = Loading directory…
 people-chat = Chat
 people-chat-draft-prefix = About {name}:
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+people-email-action = E-Mail
+people-edit-contact = Kontakt bearbeiten
+people-chat-entity-missing = Dieser Kontakt ist nicht mehr im Verzeichnis. Aktualisieren Sie und versuchen Sie es erneut.
+people-chat-signin = Melden Sie sich an, um einen Chat-Entwurf für diesen Kontakt zu beginnen.
+people-save-failed = Kontakt konnte nicht gespeichert werden: { $reason }
+people-delete-confirm = Diesen Kontakt löschen?
+people-delete-failed = Kontakt konnte nicht gelöscht werden: { $reason }
+people-import-review-title = Zu prüfende Importe
+people-import-review-desc = Diese Zeilen haben weder E-Mail noch Telefon und können daher nicht zugeordnet oder dedupliziert werden. Fügen Sie sie manuell hinzu.
+people-import-review-row = Zeile { $line }: { $values }
+people-import-review-dismiss = Ausblenden
+people-import-summary = { $imported } importiert, { $duplicates } Duplikate übersprungen, { $review } zu prüfen.
+people-import-review-error = Konnte nicht gespeichert werden ({ $reason })
+
+# #3388 — People drill-down, de-duplication and HR handoff
+people-open-profile = Profil öffnen
+people-back = Zurück
+people-detail-aria = Kontaktdetails
+people-refer-hr = An HR weiterleiten
+people-refer-title = An HR weiterleiten
+people-refer-vacancy = Stelle
+people-refer-note = Grund der Weiterleitung
+people-refer-submit = Weiterleitung senden
+people-refer-loading = Stellen werden geladen…
+people-refer-success = Weiterleitung für { $vacancy } erfasst.
+people-refer-failed = Weiterleitung konnte nicht erfasst werden ({ $reason }).
+people-refer-restricted = Für die Weiterleitung eines Kandidaten ist HR-Zugriff erforderlich.
+people-refer-no-vacancy = Öffnen Sie eine Stelle, bevor Sie einen Kandidaten weiterleiten.
+people-refer-note-required = Fügen Sie einen Grund für diese Weiterleitung hinzu.
+people-referred-badge = An HR weitergeleitet
+people-duplicate-badge = Mögliches Duplikat
+people-duplicate-of = Mögliches Duplikat von { $names }
+people-merge-duplicate = Duplikat zusammenführen
+people-merge-confirm = { $name } in { $keep } zusammenführen? Der doppelte Datensatz wird gelöscht.
+people-merge-done = Duplikat zusammengeführt.
+people-merge-failed = Duplikat konnte nicht zusammengeführt werden ({ $reason }).
+people-saved = Kontakt gespeichert.
+people-created = Kontakt hinzugefügt.
+people-deleted = Kontakt gelöscht.
+people-activity = Aktivität
+people-email-disabled = E-Mail-Aktionen sind deaktiviert

@@ -375,3 +375,7 @@ error-goals-automation-kr-unavailable = 지금은 핵심 결과를 읽을 수 �
 error-goals-automation-invalid = 이 목표와 핵심 결과로는 자동화를 만들 수 없습니다.
 error-goals-automation-objective-not-found = 목표를 찾을 수 없습니다.
 error-goals-automation-forbidden = 이 핵심 결과는 소유자 또는 관리자만 자동화할 수 있습니다.
+
+# #3370/#3371 share notifications
+error-collab-unknown-recipient = 이 작업 공간에 해당 이메일의 계정이 없습니다.
+error-collab-recipient-outside-workspace = 해당 계정은 다른 작업 공간에 속합니다.

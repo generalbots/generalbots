@@ -1,5 +1,5 @@
 <!-- Invoice Form - Billing Partial -->
-<form class="invoice-form" hx-post="/api/billing/invoices" hx-target="#invoices-table-body" hx-swap="innerHTML" hx-on:htmx:after-request="if(event.detail.elt===this && event.detail.successful) closeBillingModal()">
+<form id="invoice-form" class="invoice-form">
     <div class="invoice-form-header">
         <h2 class="invoice-form-title" data-i18n="billing-new-invoice">New Invoice</h2>
         <button type="button" class="form-close" onclick="closeBillingModal()" data-i18n-aria-label="action-close" data-i18n-title="action-close">
@@ -122,6 +122,8 @@
         <textarea id="invoice-notes" name="notes" class="form-textarea" rows="2" placeholder="Payment instructions or additional notes..." data-i18n-placeholder="billing-invoice-notes-placeholder"></textarea>
     </div>
 
+    <div id="invoice-form-status" class="form-status" role="status" aria-live="polite" aria-atomic="true"></div>
+
     <div class="form-actions">
         <button type="button" class="form-btn secondary" onclick="closeBillingModal()" data-i18n="common-cancel">Cancel</button>
         <button type="submit" name="action" value="draft" class="form-btn secondary" data-i18n="billing-save-draft">Save as Draft</button>
@@ -171,7 +173,8 @@
     };
 
     window.removeLineItem = function(btn) {
-        const items = document.querySelectorAll('.line-item');
+        const form = btn.closest('#invoice-form');
+        const items = form ? form.querySelectorAll('.line-item') : [];
         if (items.length > 1) {
             btn.closest('.line-item').remove();
             updateInvoiceTotals();
@@ -189,7 +192,9 @@
 
     function updateInvoiceTotals() {
         let subtotalCents = 0;
-        document.querySelectorAll('.line-item').forEach(item => {
+        const form = document.getElementById('invoice-form');
+        const lineItems = form ? form.querySelectorAll('.line-item') : [];
+        lineItems.forEach(item => {
             const qty = item.querySelector('input[name*="quantity"]').value;
             const price = item.querySelector('input[name*="unit_price"]').value;
             subtotalCents += lineCents(qty, price);
@@ -200,6 +205,89 @@
         document.getElementById('invoice-subtotal').textContent = formatMoney(subtotalCents);
         document.getElementById('invoice-tax').textContent = formatMoney(taxCents);
         document.getElementById('invoice-total').textContent = formatMoney(totalCents);
+    }
+
+    function t(key, fallback) {
+        return window.gbT ? window.gbT(key, fallback) : fallback;
+    }
+
+    function setFormStatus(message, isError) {
+        const el = document.getElementById('invoice-form-status');
+        if (!el) return;
+        el.textContent = message || '';
+        el.classList.toggle('error', Boolean(isError));
+    }
+
+    function collectLineItems(form) {
+        const items = [];
+        form.querySelectorAll('.line-item').forEach(item => {
+            const description = item.querySelector('input[name*="description"]').value.trim();
+            const quantity = Number(item.querySelector('input[name*="quantity"]').value);
+            const unitPrice = Number(item.querySelector('input[name*="unit_price"]').value);
+            if (!description) return;
+            items.push({
+                description,
+                quantity: Number.isFinite(quantity) ? quantity : 0,
+                unit_price: Number.isFinite(unitPrice) ? unitPrice : 0
+            });
+        });
+        return items;
+    }
+
+    const invoiceForm = document.getElementById('invoice-form');
+    if (invoiceForm) {
+        // The REST endpoint expects JSON (not the form-encoded body HTMX sends)
+        // and answers with the created invoice, so the list reloads explicitly.
+        invoiceForm.addEventListener('submit', function (event) {
+            event.preventDefault();
+            const account = document.getElementById('invoice-account-id');
+            const selected = account && account.value ? account.options[account.selectedIndex] : null;
+            const items = collectLineItems(invoiceForm);
+            if (!account || !account.value || !items.length) {
+                setFormStatus(t('billing-invoice-required', 'Select an account and add at least one line item.'), true);
+                return;
+            }
+            const payload = {
+                customer_id: account.value,
+                customer_name: selected ? selected.textContent.trim() : null,
+                issue_date: document.getElementById('invoice-date').value || null,
+                due_date: document.getElementById('invoice-due-date').value || null,
+                currency: document.getElementById('invoice-currency').value,
+                terms: document.getElementById('invoice-payment-terms').value,
+                notes: document.getElementById('invoice-notes').value || null,
+                items: items
+            };
+            const action = event.submitter && event.submitter.value === 'send' ? 'send' : 'draft';
+            setFormStatus(t('billing-invoice-saving', 'Saving invoice...'), false);
+            fetch('/api/billing/invoices', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            })
+                .then(function (response) {
+                    if (!response.ok) throw new Error('HTTP ' + response.status);
+                    return response.json();
+                })
+                .then(function (invoice) {
+                    if (action === 'send' && invoice && invoice.id) {
+                        return fetch('/api/billing/invoices/' + encodeURIComponent(invoice.id) + '/send', { method: 'PUT' });
+                    }
+                    return null;
+                })
+                .then(function (sent) {
+                    if (sent && !sent.ok) throw new Error('HTTP ' + sent.status);
+                    closeBillingModal();
+                    if (window.htmx) {
+                        htmx.ajax('GET', '/api/ui/billing/invoices', {
+                            target: '#invoices-table-body',
+                            swap: 'innerHTML'
+                        });
+                    }
+                })
+                .catch(function (error) {
+                    setFormStatus(t('billing-invoice-save-failed', 'Could not save the invoice') + ': ' + error.message, true);
+                });
+        });
     }
 
     // Set default dates

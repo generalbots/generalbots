@@ -62,7 +62,7 @@ h.staticTest("showToast boot guard: every inline hx-on toast call is window-guar
         "inline toast call must be guarded in " + rel + ": " + attr.value);
     });
   });
-  h.assertGreater(sites, 4, "at least five inline toast call sites must be covered by the scan");
+  h.assertGreater(sites, 3, "at least four inline toast call sites must be covered by the scan");
 });
 
 h.staticTest("showToast boot guard: the four named sites and the DNS site are guarded in place", function () {
@@ -70,8 +70,8 @@ h.staticTest("showToast boot guard: the four named sites and the DNS site are gu
   var p03 = h.readRepo(P03);
   var p06 = h.readRepo(P06);
   var sites = [
-    [p01, 'hx-on::after-request="window.showToast && window.showToast(\'Profile updated successfully\')"', "01 profile save"],
-    [p01, 'hx-on::after-request="this.reset(); window.showToast && window.showToast(\'Password changed successfully\')"', "01 password change"],
+    [p01, 'hx-on::after-request="if (event.detail.successful) { var m = window.gbT ? window.gbT(\'settings-profile-saved\', \'Profile updated\') : \'Profile updated\'; window.showToast && window.showToast(m); }"', "01 profile save"],
+    [p01, 'hx-on::after-request="window.gbSettingsPasswordResult && window.gbSettingsPasswordResult(event)"', "01 password change"],
     [p01, 'hx-on::after-request="htmx.trigger(\'#sessions-list\', \'load\'); window.showToast && ' + QCALL, "01 revoke sessions guard"],
     [p03, 'hx-on::after-request="if (event.detail.successful && window.showToast) window.showToast((window.gbT || function (k, f) { return f; })(\'settings-notifications-saved\'', "03 notifications saved guard"],
     [p06, 'hx-on::after-request="if(event.detail.successful) { document.getElementById(\'register-dns-modal\').close(); window.showToast && ' + QCALL, "06 DNS guard"],
@@ -110,8 +110,8 @@ h.staticTest("showToast boot guard is wired in and stays small and scoped", func
     var lines = h.readRepo(path).split("\n").length;
     h.assert(lines < 450, path + " must stay under 450 lines, got " + lines);
   });
-  h.assertEqual(countIn(h.readRepo(P01), "window.showToast && " + QCALL), 3,
-    "all three profile/security toast calls are preserved");
+  h.assertEqual(countIn(h.readRepo(P01), "window.showToast && " + QCALL), 2,
+    "both profile/security toast calls are preserved");
 });
 
 h.note("showToast boot regression: every inline hx-on toast call in the Settings surface is guarded with window.showToast, and 08_preview.js no longer clobbers an existing global. Live Chrome settings-open smoke test (zero pageerrors) still belongs to the driver; no browser/server/cargo used here.");

@@ -64,3 +64,45 @@ The registry is initialized empty at boot. A manifest must pass every gate befor
 ## Configuration
 
 Enabled automatically when the `designer` feature flag is active. No additional configuration required.
+
+### Local/dev signing key
+
+The Plugin Manager (`/suite/plugins`, `GET /api/ui/plugins`) signs every
+manifest it uploads with `GB_PLUGIN_SIGNING_KEY`; the same key must be present
+when `botserver` starts, or the registry rejects every manifest. Generate a key
+locally instead of inventing one by hand:
+
+```bash
+./scripts/gen-plugin-signing-key.sh
+export GB_PLUGIN_SIGNING_KEY=$(cat /tmp/gb-plugin-signing-key)
+```
+
+The script writes the hex key to `/tmp/gb-plugin-signing-key` with mode 600 and
+prints the export line. Pass `--stdout` to print without writing a file. The key
+is a server secret: never commit it, never place it in the repository, and keep
+it in the environment or a secrets manager in every deployed environment.
+
+When the key is unset, the manager shows a "Plugin signing is not configured"
+banner with the two commands above, disables enable/disable, and refuses uploads
+with the same explanation. This is deliberate: an unsigned manifest is never
+loaded.
+
+### Runtime usage and audit
+
+Installing a manifest does not prove it is used. `PLUGIN_CALL` records every
+attempt in the in-process `PluginUsage` registry: which bot, which exposed
+function, when, and the last error. Each Plugin Manager card shows:
+
+- **used** — calls since this server started, with the bots and functions that
+  reached the plugin and the last error, if any;
+- **unused** — registered and signed, but no call since the process started;
+- **unknown** — not registered in this process, so no usage claim is possible.
+
+The manager also records install, enable, disable, remove and denied operations
+in a bounded in-process audit list ("Recent operations"). Both the usage
+counters and the audit list reset when `botserver` restarts.
+
+Uninstall deletes the manifest object from the bot bucket (`plugins/<name>.json`)
+through the Drive repository, so the next list no longer shows the plugin.
+Enable/disable re-signs the manifest after flipping `enabled`, because that flag
+is covered by the signature.

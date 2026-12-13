@@ -138,3 +138,7 @@ vibe-run-telemetry = télémétrie d'exécution
 # -----------------------------------------------------------------------------
 vibe-db-env-production = production
 vibe-db-env-dev = développement (jumeau _dev)
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+vibe-mobile-actions = Actions du projet
+vibe-mobile-tools-loading = En attente de la barre d’outils…

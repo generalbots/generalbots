@@ -51,6 +51,10 @@
     return meta && meta.content ? String(meta.content) : "";
   }
 
+  function realJobId(value) {
+    return !!value && String(value) !== "job-preview";
+  }
+
   function request(path, options) {
     var settings = options || {};
     var method = String(settings.method || "GET").toUpperCase();
@@ -80,9 +84,13 @@
             payload = { raw: text };
           }
         }
-        if (response.status === 404 || response.status === 405) {
-          var missing = new Error("engine_unavailable");
-          missing.code = "engine_unavailable";
+        if (response.status === 404 || response.status === 405 || response.status === 410) {
+          const jobScoped = path.indexOf(BASE + "/") === 0 && path.length > BASE.length + 1;
+          const serverPayload = payload && typeof payload === "object" && !payload.raw && Object.keys(payload).length > 0;
+          const jobMissing = realJobId(state.jobId) && jobScoped &&
+            (response.status === 410 || (response.status === 404 && serverPayload));
+          const missing = new Error(jobMissing ? "job_missing" : "engine_unavailable");
+          missing.code = jobMissing ? "job_missing" : "engine_unavailable";
           missing.status = response.status;
           missing.path = path;
           throw missing;
@@ -217,6 +225,12 @@
       return M.t(
         "migration-no-job",
         "No migration job selected. Open this console from a job or add ?job=<id> to the address."
+      );
+    }
+    if (error.code === "job_missing") {
+      return M.t(
+        "migration-job-missing",
+        "This migration job no longer exists on the server. Its data may have been deleted; pick another job."
       );
     }
     if (error.code === "request_failed") {

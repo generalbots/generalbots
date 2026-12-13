@@ -110,7 +110,6 @@ function renderRules(data) {
           <th>${escapeHtml(t('fraud-col-action','Action'))}</th>
           <th>${escapeHtml(t('fraud-col-priority','Priority'))}</th>
           <th>${escapeHtml(t('fraud-col-active','Active'))}</th>
-          <th>${escapeHtml(t('fraud-col-actions','Actions'))}</th>
         </tr>
       </thead>
       <tbody>
@@ -126,9 +125,6 @@ function renderRules(data) {
                 <span class="toggle-slider"></span>
               </label>
             </td>
-            <td>
-              <button class="btn btn-danger btn-sm" data-delete-rule="${r.id}" data-i18n="action-delete">${escapeHtml(t('action-delete', 'Delete'))}</button>
-            </td>
           </tr>
         `).join('')}
       </tbody>
@@ -139,26 +135,14 @@ function renderRules(data) {
     toggle.addEventListener('change', async (e) => {
       const ruleId = e.target.dataset.ruleId;
       try {
-        await fetch(`${API_BASE}/rules/${ruleId}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ enabled: e.target.checked })
-        });
-      } catch (err) {
-        showToast(t('fraud-error-update-rule', 'Error updating rule'), 'error');
-      }
-    });
-  });
-
-  container.querySelectorAll('[data-delete-rule]').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      const ruleId = btn.dataset.deleteRule;
-      try {
-        await fetch(`${API_BASE}/rules/${ruleId}`, { method: 'DELETE' });
-        showToast(t('fraud-rule-deleted', 'Rule deleted'));
+        // The registered endpoint is PUT /api/fraud/rules/{id}; it flips the
+        // stored flag, so the list is reloaded to show the persisted state.
+        const resp = await fetch(`${API_BASE}/rules/${ruleId}`, { method: 'PUT' });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         loadRules();
       } catch (err) {
-        showToast(t('fraud-error-delete-rule', 'Error deleting rule'), 'error');
+        showToast(t('fraud-error-update-rule', 'Error updating rule'), 'error');
+        loadRules();
       }
     });
   });
@@ -250,13 +234,26 @@ function renderReports(data) {
     btn.addEventListener('click', async () => {
       const reportId = btn.dataset.downloadReport;
       try {
-        const resp = await fetch(`${API_BASE}/reports/${reportId}/download`);
+        // Only the report catalogue route is registered; render the CSV from
+        // its rows instead of calling a non-existent /download path.
+        const resp = await fetch(`${API_BASE}/reports`);
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        const blob = await resp.blob();
+        const payload = await resp.json();
+        const rows = Array.isArray(payload) ? payload : (payload.items || []);
+        const report = rows.find((row) => String(row.id) === String(reportId)) || rows[0];
+        if (!report) {
+          showToast(t('fraud-no-report-data', 'No report data available'), 'error');
+          return;
+        }
+        const headers = Object.keys(report);
+        const lines = [headers.join(',')].concat(
+          headers.map((key) => csvCell(report[key])).join(',')
+        );
+        const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `relatorio_fraude_${reportId}.csv`;
+        a.download = `fraud_report_${reportId}.csv`;
         a.click();
         URL.revokeObjectURL(url);
       } catch (err) {
@@ -264,6 +261,11 @@ function renderReports(data) {
       }
     });
   });
+}
+
+function csvCell(value) {
+  const text = value == null ? '' : String(value);
+  return '"' + text.replace(/"/g, '""') + '"';
 }
 
 function updateStats() {

@@ -1,62 +1,62 @@
 
 /* Responsive */
-@media (max-width: 1200px) {
-    .tickets-summary {
+@media (max-width: 1200px){
+    [data-gb-app="tickets"] .tickets-summary{
         flex-wrap: wrap;
     }
 
-    .tickets-summary .summary-card {
+    [data-gb-app="tickets"] .tickets-summary .summary-card{
         flex: 1 1 calc(50% - 8px);
         min-width: 180px;
     }
 }
 
 @media (max-width: 900px) {
-    .tickets-main {
+    [data-gb-app="tickets"] .tickets-main{
         flex-direction: column;
     }
 
-    .tickets-list {
+    [data-gb-app="tickets"] .tickets-list{
         width: 100%;
         max-height: 300px;
         border-right: none;
-        border-bottom: 1px solid var(--border, var(--id-line));
+        border-bottom: 1px solid var(--id-line);
     }
 
-    .ticket-detail-info {
+    [data-gb-app="tickets"] .ticket-detail-info{
         grid-template-columns: repeat(2, 1fr);
     }
 }
 
 @media (max-width: 768px) {
-    .tickets-header {
+    [data-gb-app="tickets"] .tickets-header{
         flex-direction: column;
         gap: 16px;
         align-items: stretch;
     }
 
-    .tickets-header-left {
+    [data-gb-app="tickets"] .tickets-header-left{
         flex-direction: column;
         align-items: stretch;
     }
 
-    .tickets-tabs {
+    [data-gb-app="tickets"] .tickets-tabs{
         overflow-x: auto;
     }
 
-    .tickets-search {
+    [data-gb-app="tickets"] .tickets-search{
         min-width: 100%;
     }
 
-    .tickets-summary .summary-card {
+    [data-gb-app="tickets"] .tickets-summary .summary-card{
         flex: 1 1 100%;
     }
 
-    .form-row {
+    [data-gb-app="tickets"] .form-row{
         grid-template-columns: 1fr;
     }
 
-    .ticket-detail-info {
+    [data-gb-app="tickets"] .ticket-detail-info{
         grid-template-columns: 1fr 1fr;
     }
 }

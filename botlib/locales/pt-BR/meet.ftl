@@ -230,3 +230,12 @@ meet-invitation = Convite
 meet-link-copied = Link copiado
 meet-copy-manually = Copie o link selecionado manualmente.
 meet-msg-revoke = Revogar
+# #3362 — audit fixes
+meet-msg-mod-op-mute = Silenciar ou suspender um membro
+meet-msg-mod-op-slow = Modo lento para todos
+meet-msg-mod-op-bot = Adicionar um membro bot ou app
+meet-msg-mod-op-audit = Trilha de auditoria de funções e associação
+meet-msg-mod-op-retention = Definir a retenção de mensagens
+meet-msg-mod-op-hold = Aplicar retenção legal
+meet-msg-mod-op-purge = Limpar o histórico da sala
+meet-msg-mod-op-export = Exportar a sala

@@ -1,14 +1,17 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/notepad/notepad.css?v=1" />
+<link rel="stylesheet" href="/suite/notepad/notepad.css?v=2" />
 <div class="gb-notepad" id="gb-notepad-root">
     <div class="gb-notepad-bar">
         <span class="gb-notepad-title" data-i18n="notepad-title">Notepad</span>
         <select id="gb-notepad-files" class="gb-notepad-select" aria-label="Note" data-i18n-aria-label="contacts-activity-note"></select>
-        <button type="button" class="gb-notepad-btn" id="gb-notepad-new">New</button>
+        <button type="button" class="gb-notepad-btn" id="gb-notepad-new" data-i18n="notepad-new">New</button>
         <button type="button" class="gb-notepad-btn warn" id="gb-notepad-del" data-i18n="action-delete">Delete</button>
     </div>
     <textarea id="gb-notepad-text" class="gb-notepad-text" spellcheck="false" data-gb-field="text" placeholder="Plain notes, saved locally…" data-i18n-placeholder="notepad-placeholder"></textarea>
-    <div class="gb-notepad-foot"><span id="gb-notepad-status" role="status" aria-live="polite" aria-atomic="true" data-i18n="canvas-saved">Saved</span></div>
+    <div class="gb-notepad-foot">
+        <span id="gb-notepad-status" role="status" aria-live="polite" aria-atomic="true" data-i18n="canvas-saved">Saved</span>
+        <button type="button" class="gb-notepad-btn" id="gb-notepad-retry" data-i18n="notepad-retry" hidden>Retry</button>
+    </div>
 </div>
-<script src="/suite/notepad/notepad.js?v=2"></script>
+<script src="/suite/notepad/notepad.js?v=3"></script>
 <script src="/suite/notepad/modules/13_delta.js?v=4"></script>

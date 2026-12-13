@@ -119,7 +119,7 @@
         function sync(message) {
             const item = current();
             const dirty = item && item.body !== body.value;
-            body.readOnly = !item?.can_edit;
+            body.readOnly = !item || !item.can_edit;
             save.disabled = body.readOnly || !dirty || !body.value.trim();
             info.textContent = [
                 item && t.version + " " + item.version,
@@ -152,7 +152,8 @@
             else request(false);
         };
         body.oninput = () => {
-            current().draft = body.value;
+            const item = current();
+            if (item) item.draft = body.value;
             sync();
         };
         request(false);

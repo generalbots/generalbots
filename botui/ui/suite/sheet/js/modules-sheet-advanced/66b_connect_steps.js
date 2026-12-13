@@ -1,5 +1,6 @@
 "use strict";
 
+/* #2492 — local-only data connectivity preview for Sheets. */
 (function () {
   var C = window.SheetConnectCore;
   var F = window.SheetConnectFeed;
@@ -181,7 +182,7 @@
   }
 
   function applyAll(target, connector) {
-    var table = F.simulatedFeed(connector);
+    var table = F.sampleFeed(connector);
     var applied = 0;
     (target.steps || []).forEach(function (step) {
       if (step.enabled === false) return;
@@ -193,7 +194,7 @@
   }
 
   function preview(target, connector, upTo) {
-    var table = F.simulatedFeed(connector);
+    var table = F.sampleFeed(connector);
     var limit = typeof upTo === "number" ? Math.min(upTo, (target.steps || []).length) : (target.steps || []).length;
     for (var index = 0; index < limit; index += 1) {
       var step = target.steps[index];

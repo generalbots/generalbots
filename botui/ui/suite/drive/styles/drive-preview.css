@@ -33,10 +33,10 @@
     height: min(88vh, 900px);
     overflow: hidden;
     border: 1px solid var(--border, var(--id-line));
-    border-radius: var(--id-radius-control);
+    border-radius: var(--id-radius-card);
     background: var(--surface, var(--id-surface-solid));
     color: var(--text, var(--id-ink));
-    box-shadow: 0 25px 50px -12px color-mix(in srgb, var(--id-overlay) 50%, transparent);
+    box-shadow: var(--id-shadow-float);
 }
 
 .gb-preview-shell {

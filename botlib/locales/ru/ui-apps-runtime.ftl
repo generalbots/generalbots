@@ -931,3 +931,51 @@ sheet-recalc-warning-cycle = { $count } из них входят в циклич
 sheet-recalc-warning-dismiss = Скрыть
 slides-deck-no-deck = Откройте или создайте презентацию, прежде чем уточнять слайд.
 slides-deck-prompt-refused = Уточнение отклонено. Попробуйте другую инструкцию.
+
+# #3362 — audit fixes
+project-load-failed = Не удалось загрузить выбранный проект.
+project-not-loaded = Дождитесь загрузки проекта и повторите попытку.
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+hr-candidates = Кандидаты
+hr-position = Должность
+hr-queue-applications = Заявки кандидатов
+hr-queue-review = Импорты на проверку
+hr-queue-description = Здесь показаны только явные заявки. Проверяйте неклассифицированные импорты отдельно.
+hr-queue-restricted = Требуется доступ администратора HR
+hr-open-profile = Открыть профиль
+hr-none = Нет подходящих записей
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+campaigns-service-unavailable = Кампании сейчас недоступны. Ничего не отправлено.
+campaigns-publish-failed = Не удалось опубликовать: { $error }
+dashboards-state-denied = У вас нет доступа к дашбордам.
+dashboards-state-unavailable = Дашборды сейчас недоступны.
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+templates-channel-bot = Бот
+templates-new = Новый шаблон
+
+# #3444 — actionable candidate review queue
+hr-candidate-queue-title = Выберите очередь
+hr-review-keyboard-hint = Откройте панель проверки записи, чтобы продвинуть её на вакансию, приостановить, отклонить или пометить как не относящуюся. Причина обязательна, решение фиксирует проверяющего и время.
+hr-review-disposition = Решение
+hr-review-state-advance = Продвинут
+hr-review-state-hold = На удержании
+hr-review-state-reject = Отклонён
+hr-review-state-unrelated = Не относится
+hr-review-state-none = Требует проверки
+hr-review-state-application = Заявка
+hr-review-open = Проверить решение
+hr-review-change = Изменить решение
+hr-review-vacancy = Вакансия
+hr-review-reason = Причина
+hr-review-reason-placeholder = Почему принято такое решение?
+hr-review-save = Сохранить проверку
+hr-review-none-vacancy = Без вакансии
+hr-review-unknown-actor = Неизвестный проверяющий
+hr-review-restricted = Состояния проверки недоступны (требуется доступ HR).
+hr-review-reason-required = Укажите причину перед сохранением.
+hr-review-vacancy-required = Выберите вакансию, чтобы продвинуть кандидата.
+hr-review-saved = Проверка сохранена.
+hr-review-failed = Не удалось сохранить проверку.

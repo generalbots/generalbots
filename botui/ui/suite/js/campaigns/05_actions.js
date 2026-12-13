@@ -16,6 +16,7 @@ window.CampStudio.actions = {
     if (!modal) return;
     var title = document.getElementById("campaign-modal-title");
     st.editingId = id || null;
+    st.templateId = null;
     if (title) {
       title.textContent = id
         ? campaignsT("campaigns-edit-title", "Edit Campaign")
@@ -37,6 +38,7 @@ window.CampStudio.actions = {
         if (budgetInput) budgetInput.value = c.budget || "";
         if (scheduleInput) scheduleInput.value = c.scheduled_at && c.scheduled_at.length > 16 ? c.scheduled_at.slice(0, 16) : (c.starts_at && c.starts_at.length > 16 ? c.starts_at.slice(0, 16) : "");
         if (subjectInput) subjectInput.value = metrics.subject || "";
+        st.templateId = metrics.template_id || null;
         window.CampStudio.editor.setContent(metrics.body || "");
         if (metrics.images && typeof metrics.images === "object") {
           window.CampStudio.state.channelImages = {};
@@ -69,6 +71,7 @@ window.CampStudio.actions = {
     var form = document.getElementById("campaign-form");
     if (form) form.reset();
     window.CampStudio.state.editingId = null;
+    window.CampStudio.state.templateId = null;
   },
 
   async save(e) {
@@ -88,6 +91,7 @@ window.CampStudio.actions = {
     };
     var st = window.CampStudio.state;
     if (st.channelImages) payload.metrics.images = st.channelImages;
+    if (st.templateId) payload.metrics.template_id = st.templateId;
     if (budget) payload.budget = parseFloat(budget);
     if (scheduled) {
       var d = new Date(scheduled);

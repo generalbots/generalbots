@@ -1,0 +1,333 @@
+/* Chat — assistant parity (issue 3367), part 2: composer and answer chrome.
+ *
+ * Companion to chat-parity.css; same --id-* token set and same rule: loaded
+ * last by partials/chat.html so it restates the rendered /assistant composer
+ * (760x80 rounded card, 32px tools, 36px send/stop) and the code/action type
+ * scale without touching the chat DOM or its draft logic.
+ */
+
+/* == Composer: one 760px rounded card ================================= */
+
+#chat-app footer {
+    padding: var(--id-space-3) max(var(--id-space-4), calc((100% - 760px) / 2)) var(--id-space-4);
+    border-top: 0;
+    background: transparent;
+}
+
+#chat-app .suggestions-container {
+    gap: var(--id-space-2);
+    padding: 0 0 var(--id-space-2);
+}
+
+#chat-app .suggestion-chip,
+#chat-app .suggestion-button {
+    height: 30px;
+    min-height: 30px;
+    padding: 0 var(--id-space-4);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-pill);
+    background: var(--id-surface-solid);
+    color: var(--id-text);
+    font-size: var(--id-text-sm);
+    font-weight: 500;
+}
+
+#chat-app .input-container,
+#chat-app form.input-container {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--id-space-2);
+    width: 100%;
+    max-width: 760px;
+    min-height: 80px;
+    margin: 0 auto;
+    padding: var(--id-space-2) var(--id-space-3);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-card);
+    background: var(--id-surface-solid);
+    box-shadow: var(--id-shadow-card);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+#chat-app .input-container:focus-within,
+#chat-app form.input-container:focus-within {
+    border-color: var(--id-accent);
+    box-shadow: var(--id-shadow-card-hover);
+}
+
+/* Left controls, growing field, then model, stop and send — the assistant
+   order, applied without touching the chat DOM. */
+#chat-app .input-container > :is(#fileBtn, #fileChip, #cameraBtn, #ttsToggle,
+    #voiceBtn, #voiceDuplexBtn, #chatControlsBtn, #gbIntakeBtn) {
+    order: 0;
+}
+
+#chat-app .input-container > #messageInput {
+    order: 1;
+}
+
+#chat-app .input-container > #modelPicker {
+    order: 2;
+}
+
+#chat-app .input-container > #stopBtn {
+    order: 3;
+}
+
+#chat-app .input-container > #sendBtn {
+    order: 4;
+}
+
+#chat-app #messageInput,
+#chat-app textarea#messageInput {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 56px;
+    max-height: 180px;
+    padding: var(--id-space-3) var(--id-space-1);
+    color: var(--id-ink);
+    font-family: var(--id-font-sans);
+    font-size: var(--id-text-base);
+    line-height: 1.6;
+    resize: none;
+}
+
+#chat-app #messageInput::placeholder {
+    color: var(--id-gray-400);
+}
+
+#chat-app .input-container :is(.file-btn, .chat-tool-toggle) {
+    width: 32px;
+    height: 32px;
+    margin-bottom: 0;
+    border: 1px solid transparent;
+    border-radius: var(--id-radius-sm);
+    background: transparent;
+    color: var(--id-muted);
+}
+
+#chat-app .input-container :is(.file-btn, .chat-tool-toggle):hover {
+    border-color: var(--id-line);
+    background: var(--id-fill);
+    color: var(--id-ink);
+}
+
+#chat-app .input-container .chat-tool-toggle[aria-pressed="true"],
+#chat-app .input-container .chat-tool-toggle.is-recording {
+    border-color: var(--id-accent);
+    background: var(--id-accent-soft);
+    color: var(--id-accent-text);
+}
+
+#chat-app #voiceBtn.is-recording {
+    background: var(--id-accent);
+    color: var(--id-on-accent);
+}
+
+#chat-app .gb-model-picker {
+    max-width: 140px;
+    padding: var(--id-space-1) var(--id-space-2);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
+    color: var(--id-text);
+    font-family: var(--id-font-sans);
+    font-size: var(--id-text-xs);
+}
+
+#chat-app #sendBtn,
+#chat-app #stopBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    margin: 0;
+    border-radius: var(--id-radius-control);
+    flex: 0 0 auto;
+}
+
+#chat-app #sendBtn {
+    border: 1px solid var(--id-accent);
+    background: var(--id-accent);
+    color: var(--id-on-accent);
+    box-shadow: none;
+}
+
+#chat-app #sendBtn:hover {
+    border-color: var(--id-accent-hover);
+    background: var(--id-accent-hover);
+    transform: none;
+    box-shadow: none;
+}
+
+#chat-app #sendBtn:disabled {
+    opacity: .4;
+    cursor: not-allowed;
+}
+
+#chat-app #sendBtn[hidden],
+#chat-app #stopBtn[hidden] {
+    display: none;
+}
+
+#chat-app #stopBtn {
+    border: 1px solid var(--id-line);
+    background: var(--id-surface-solid);
+    color: var(--id-text);
+    cursor: pointer;
+}
+
+#chat-app #stopBtn:hover {
+    background: var(--id-fill);
+    color: var(--id-ink);
+}
+
+#chat-app #sendBtn svg,
+#chat-app #stopBtn svg {
+    width: 18px;
+    height: 18px;
+}
+
+/* Attachment: the assistant chip is a hairline field, not an accent pill. */
+#chat-app #fileChip,
+#chat-app .gb-file-chip {
+    max-width: 200px;
+    padding: 2px var(--id-space-2);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-fill);
+    color: var(--id-text);
+    font-size: var(--id-text-xs);
+}
+
+#chat-app .scroll-to-bottom {
+    min-width: 30px;
+    height: 30px;
+    padding: 0 var(--id-space-2);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-pill);
+    background: var(--id-surface-solid);
+    color: var(--id-text);
+    box-shadow: var(--id-shadow-float);
+}
+
+/* == Code blocks and answer actions =================================== */
+
+#chat-app .gb-code-head {
+    gap: var(--id-space-2);
+    padding: var(--id-space-1) var(--id-space-3);
+    border-bottom: 1px solid var(--id-line-soft);
+    border-radius: var(--id-radius-sm) var(--id-radius-sm) 0 0;
+    background: var(--id-fill);
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+/* The enhanced block owns its own padding (header + code body), like the
+   assistant code card; the legacy pre padding would inset the header. */
+#chat-app .bot-message pre.gb-enhanced {
+    padding: 0;
+}
+
+#chat-app .gb-code-lang {
+    color: var(--id-muted);
+    font-weight: 500;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+#chat-app .gb-code-count {
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+#chat-app .gb-code-copy,
+#chat-app .gb-code-toggle {
+    padding: 2px var(--id-space-2);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
+    color: var(--id-text);
+    font-size: var(--id-text-xs);
+}
+
+#chat-app .gb-code-copy:hover,
+#chat-app .gb-code-toggle:hover {
+    background: var(--id-fill);
+    color: var(--id-ink);
+}
+
+#chat-app .gb-code-body {
+    padding: var(--id-space-3) var(--id-space-4);
+    font-family: var(--id-font-mono);
+    font-size: var(--id-text-sm);
+    line-height: 1.5;
+}
+
+#chat-app .tts-speak-btn,
+#chat-app .copy-msg-btn {
+    width: 28px;
+    height: 28px;
+    margin: 0 0 var(--id-space-1) 0;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
+    color: var(--id-muted);
+}
+
+#chat-app .tts-speak-btn:hover,
+#chat-app .copy-msg-btn:hover,
+#chat-app .copy-msg-btn.copied {
+    border-color: var(--id-accent);
+    color: var(--id-accent-text);
+}
+
+#chat-app .message-action-btn {
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+#chat-app .message-action-btn:hover {
+    background: var(--id-fill);
+    color: var(--id-ink);
+}
+
+/* == Narrow windows and phone keyboards =============================== */
+
+@media (max-width: 768px) {
+    #chat-app .gb-intake-btn {
+        width: 44px;
+        height: 44px;
+        margin-bottom: 0;
+        border-radius: var(--id-radius-pill);
+    }
+}
+
+@media (max-width: 640px) {
+    #chat-app .input-container,
+    #chat-app form.input-container {
+        gap: 2px;
+        padding: var(--id-space-2);
+        border-radius: var(--id-radius-card);
+    }
+
+    #chat-app .input-container > .tts-toggle {
+        display: none;
+    }
+
+    #chat-app #messageInput,
+    #chat-app textarea#messageInput {
+        font-size: var(--id-text-md);
+    }
+
+    #chat-app #fileChip {
+        max-width: 120px;
+    }
+}

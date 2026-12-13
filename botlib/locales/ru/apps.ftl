@@ -1541,3 +1541,32 @@ ann-via = via {channels}
 ann-waiting-events = Waiting for events…
 ann-weekly-summary = Weekly on {days} {time}
 ann-yearly-summary = Yearly on {month} {day} {time}
+ann-chat-jobs-load-failed = Не удалось загрузить задачи беседы.
+memory-load-more = Загрузить ещё
+canvas-share-manual = Скопируйте эту ссылку, чтобы поделиться
+pos-tax = Налог
+pos-tax-with-rate = Налог ({rate}%)
+timeclock-employee-choose = Выберите сотрудника…
+timeclock-employees-failed = Не удалось загрузить сотрудников. Введите ID сотрудника.
+timeclock-request-failed = Не удалось отправить запрос: {error}
+
+# #3362 — audit fixes
+plan-status-sync-failed = Синхронизация не удалась — сохранено только на этом устройстве
+o365-connect = Подключить
+o365-disconnect = Отключить
+pos-tax-rate = Ставка налога (%)
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+biometry-service-unavailable = Служба биометрии недоступна. Ничего не изменено.
+brazil-title = Бразильское налоговое соответствие
+brazil-tabs-aria = Разделы бразильского налогообложения
+brazil-tab-overview = Обзор
+brazil-tab-history = История
+brazil-tab-settings = Настройки
+brazil-validators-title = Быстрая проверка
+brazil-validator-kind = Тип
+brazil-validator-value = Значение
+brazil-validator-nfe-key = Ключ NFe
+brazil-service-unavailable = Налоговая служба не ответила. Ничего не отправлено.
+canvas-boot-error = Не удалось запустить холст.
+canvas-retry = Повторить

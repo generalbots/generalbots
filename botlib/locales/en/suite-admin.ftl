@@ -78,3 +78,20 @@ admin-run-quality = Run quality
 
 # semantic i18n key (#2542)
 admin-run-quality-desc = Frame validity, consent denials, sandbox errors and token usage for the recent run log.
+
+# #3357 — mobile layouts, contextual draft and denied-action feedback
+admin-rbac-signin = Your session expired. Sign in again to manage roles.
+admin-rbac-denied = You do not have permission for this action. Ask an administrator to grant role management.
+admin-notify-failed-to-load-permissions-reason = Failed to load permissions: { $reason }
+admin-roles-reset-confirm = Reset permissions to default? This will undo any unsaved changes.
+admin-roles-duplicate-prompt = Enter name for the new role:
+admin-roles-duplicate-title = Duplicate role
+admin-confirm-unavailable = Confirmation dialog unavailable
+admin-prompt-unavailable = Prompt dialog unavailable
+admin-notify-users-assigned = { $count } user(s) assigned to role
+admin-notify-groups-assigned = { $count } group(s) assigned to role
+admin-org-title = Organizations
+admin-org-denied = You do not have permission to list these organizations. Ask an administrator for access.
+admin-org-load-failed = Unable to load organizations
+admin-org-create-denied = You do not have permission to create an organization. Ask an administrator.
+admin-org-create-failed = The organization could not be created. Check the name and slug.

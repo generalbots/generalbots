@@ -2,7 +2,7 @@
 
 
 .related-item:hover {
-    background: var(--id-accent);
+    background: var(--id-accent-soft);
     border-color: var(--id-accent);
 }
 
@@ -15,7 +15,7 @@
 .sources-preview {
     background: var(--id-surface-solid);
     border: 1px solid var(--border);
-    border-radius: var(--id-radius-control);
+    border-radius: var(--id-radius-card);
     padding: 20px;
 }
 
@@ -56,14 +56,14 @@
     padding: 12px;
     border: 1px solid var(--border);
     border-radius: var(--id-radius-sm);
-    background: var(--id-paper);
+    background: var(--id-surface-solid);
     cursor: pointer;
     transition: all 0.15s;
 }
 
 .source-card:hover {
     border-color: var(--id-accent);
-    background: var(--id-accent);
+    background: var(--id-accent-soft);
 }
 
 .source-number {
@@ -175,14 +175,14 @@
     padding: 16px;
     border: 1px solid var(--border);
     border-radius: var(--id-radius-sm);
-    background: var(--id-paper);
+    background: var(--id-surface-solid);
     margin-bottom: 12px;
     transition: all 0.2s;
 }
 
 .source-detail-card.highlight {
     border-color: var(--id-accent);
-    box-shadow: 0 0 0 2px rgba(var(--primary-rgb), 0.2);
+    box-shadow: 0 0 0 2px var(--id-accent-soft);
 }
 
 .source-detail-header {
@@ -249,7 +249,7 @@
     transition: all 0.15s;
 }
 .source-action-btn:hover {
-    background: var(--id-accent);
+    background: var(--id-accent-soft);
     border-color: var(--id-accent);
 }
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}

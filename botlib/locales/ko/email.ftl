@@ -279,3 +279,8 @@ mail-queue-duration-seconds = { $count }초
 mail-queue-duration-minutes = { $count }분
 mail-queue-duration-hours = { $count }시간
 mail-queue-duration-days = { $count }일
+
+# #3370/#3371 share notifications
+email-share-invite-subject = { $sender } 님이 항목을 공유했습니다
+email-share-invite-body = { $sender } 님이 General Bots의 공유 항목에 { $role } 액세스를 부여했습니다.
+email-share-invite-open = General Bots에서 열기

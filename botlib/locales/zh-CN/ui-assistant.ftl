@@ -293,3 +293,9 @@ assistant-drive-folders = 文件夹
 assistant-engine = 引擎
 assistant-enter-sends = Enter 发送 · Shift+Enter 换行
 assistant-use-drive-file = 使用 Drive 文件
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+assistant-auth-retry = 正在重新连接工作区，将自动重试 — 请检查网络连接。
+
+# #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
+assistant-title = 助手
