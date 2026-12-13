@@ -145,7 +145,7 @@ pub(crate) async fn render_mail_list(
     user_id: Uuid,
     folder: &str,
 ) -> Html<String> {
-    render_mail_list_filtered(state, user_id, folder, None).await
+    render_mail_list_filtered(state, user_id, folder, None, None).await
 }
 
 /// The same list narrowed to one category (#3482). The category names the
@@ -155,6 +155,7 @@ pub(crate) async fn render_mail_list_filtered(
     user_id: Uuid,
     folder: &str,
     label: Option<&str>,
+    account: Option<Uuid>,
 ) -> Html<String> {
     let folder = folder.to_string();
     let categories: Vec<String> = label
@@ -243,6 +244,9 @@ pub(crate) async fn render_mail_list_filtered(
     let visible: Vec<Conversation> = conversations
         .into_iter()
         .filter(|conversation| matches_view(conversation, &folder))
+        // #3466 — the rail's account switch narrows the same list to one
+        // mailbox instead of mixing every connected account.
+        .filter(|conversation| account.map_or(true, |id| conversation.account_id == id))
         .filter(|conversation| matches_filter(conversation, &labels, &categories))
         .collect();
     let chips = by_conversation(&labels, &visible);

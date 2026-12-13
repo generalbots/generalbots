@@ -177,7 +177,7 @@
                 const verdict = config.recheck();
                 if (verdict && verdict.allowed === false) {
                     status.textContent = verdict.message ||
-                        t("entity-chat-access-lost", "You no longer have access to this record.");
+                        t("entity-chat-context-unavailable", "This selection is no longer available. Choose it again to ask about it.");
                     return;
                 }
             }

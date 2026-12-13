@@ -1,10 +1,10 @@
-ADD TOOL "add-stock"
-ADD TOOL "sync-erp"
-ADD TOOL "sync-inventory"
-ADD TOOL "sync-accounts"
-ADD TOOL "sync-suppliers"
-ADD TOOL "data-analysis"
-ADD TOOL "refresh-llm"
+USE TOOL "add-stock"
+USE TOOL "sync-erp"
+USE TOOL "sync-inventory"
+USE TOOL "sync-accounts"
+USE TOOL "sync-suppliers"
+USE TOOL "data-analysis"
+USE TOOL "refresh-llm"
 
 CLEAR SUGGESTIONS
 

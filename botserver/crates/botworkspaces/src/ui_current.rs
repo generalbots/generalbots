@@ -453,7 +453,11 @@ pub(crate) fn render_blocks(page: Option<&DbWorkspacePage>) -> String {
             continue;
         }
         if matches!(kind.as_str(), "file" | "embed" | "bookmark") {
-            let label = if caption.trim().is_empty() { &url } else { &caption };
+            let label = if caption.trim().is_empty() {
+                &url
+            } else {
+                &caption
+            };
             html.push_str(&format!(
                 "<div class=\"block block-{kind}\" data-block-index=\"{index}\" data-block-type=\"{kind}\"><a href=\"{href}\" target=\"_blank\" rel=\"noopener noreferrer\">{label}</a></div>",
                 kind = escaped_kind,

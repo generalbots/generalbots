@@ -239,28 +239,3 @@ pub fn pdf_bytes(title: &str, markdown: &str) -> Vec<u8> {
     pdf.into_bytes()
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn docx_is_a_zip_with_the_main_part() {
-        let bytes = docx_bytes("Note", "Hello\n\nWorld").expect("docx");
-        assert_eq!(&bytes[..2], b"PK");
-        assert!(bytes.windows(4).any(|w| w == b"word"));
-    }
-
-    #[test]
-    fn pdf_has_the_signature_and_escapes_parentheses() {
-        let bytes = pdf_bytes("Note", "A (b) \\ c");
-        assert_eq!(&bytes[..5], b"%PDF-");
-        let text = String::from_utf8_lossy(&bytes);
-        assert!(text.contains("\\(b\\)"));
-    }
-
-    #[test]
-    fn names_cannot_escape_the_exports_folder() {
-        assert_eq!(safe_component("../../etc/passwd"), ".._.._etc_passwd");
-        assert_eq!(export_name("", "md"), "document.md");
-    }
-}

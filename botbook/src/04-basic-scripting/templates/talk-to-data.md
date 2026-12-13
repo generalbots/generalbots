@@ -37,10 +37,10 @@ This template is perfect for:
 ## The Code
 
 ```basic
-ADD TOOL "query-data"
-ADD TOOL "create-chart"
-ADD TOOL "export-data"
-ADD TOOL "notify-latest-orders"
+USE TOOL "query-data"
+USE TOOL "create-chart"
+USE TOOL "export-data"
+USE TOOL "notify-latest-orders"
 
 SET ANSWER MODE "sql"
 
@@ -274,7 +274,7 @@ These conversations show how the Talk to Data template works in real-world scena
 
 | Keyword | Purpose |
 |---------|---------|
-| `ADD TOOL` | Register data query and visualization tools |
+| `USE TOOL` | Register data query and visualization tools |
 | `SET ANSWER MODE` | Configure SQL query generation mode |
 | `SET CONTEXT` | Define the data analyst role |
 | `ADD SUGGESTION` | Create quick query buttons |

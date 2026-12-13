@@ -32,8 +32,8 @@ ADD SUGGESTION "health" AS "bot-suggest-system-health"
 ADD SUGGESTION "health" AS "bot-suggest-collection-status"
 
 REM Add tools for detailed reports
-ADD TOOL "detailed-report"
-ADD TOOL "export-stats"
+USE TOOL "detailed-report"
+USE TOOL "export-stats"
 
 REM Welcome message with pre-computed summary
 IF summary <> "" THEN

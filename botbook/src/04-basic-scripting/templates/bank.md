@@ -14,14 +14,14 @@ This template is perfect for:
 ## The Code
 
 ```basic
-ADD TOOL "check-balance"
-ADD TOOL "transfer-money"
-ADD TOOL "pay-bill"
-ADD TOOL "card-services"
-ADD TOOL "loan-inquiry"
-ADD TOOL "investment-info"
-ADD TOOL "transaction-history"
-ADD TOOL "open-account"
+USE TOOL "check-balance"
+USE TOOL "transfer-money"
+USE TOOL "pay-bill"
+USE TOOL "card-services"
+USE TOOL "loan-inquiry"
+USE TOOL "investment-info"
+USE TOOL "transaction-history"
+USE TOOL "open-account"
 
 ADD BOT "fraud-detector" WITH TRIGGER "suspicious, fraud, unauthorized, stolen, hack"
 ADD BOT "investment-advisor" WITH TRIGGER "invest, stocks, funds, portfolio, returns, CDB, LCI"
@@ -278,7 +278,7 @@ These conversations show how the bank template works in real-world scenarios.
 
 | Keyword | Purpose |
 |---------|---------|
-| `ADD TOOL` | Register banking operation tools |
+| `USE TOOL` | Register banking operation tools |
 | `ADD BOT` | Register specialized bots with triggers |
 | `USE KB` | Load banking FAQ knowledge base |
 | `ADD SUGGESTION` | Create quick action buttons |
@@ -330,8 +330,8 @@ END IF
 ### Add Investment Products
 
 ```basic
-ADD TOOL "simulate-investment"
-ADD TOOL "compare-products"
+USE TOOL "simulate-investment"
+USE TOOL "compare-products"
 
 ' In investment flow
 products = FIND "investment_products.csv", "risk_level = 'low'"

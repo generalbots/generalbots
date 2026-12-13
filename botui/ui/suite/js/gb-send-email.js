@@ -202,7 +202,9 @@
     try {
       window.location.href = "/mail?compose=1&draft=" + encodeURIComponent(token);
     } catch (error) {
-      notify(t("mail-record-draft-denied", "You do not have permission to send email."), "error");
+      if (window.console && window.console.warn) {
+        window.console.warn("[gb-send-email] Mail navigation failed:", error);
+      }
     }
     return token;
   }

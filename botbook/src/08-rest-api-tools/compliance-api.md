@@ -22,6 +22,7 @@ all mounted together by the `compliance` feature
 - [Issues — `/api/compliance/issues`](#issues--apicomplianceissues)
 - [Audit trail — `/api/compliance/audit` and `/audit-log`](#audit-trail--apicomplianceaudit-and-audit-log)
 - [Training — `/api/compliance/training`](#training--apicompliancetraining)
+- [ISO readiness — `/api/compliance/iso/*`](#iso-readiness--apicomplianceiso)
 - [Risks — `/api/compliance/risks`](#risks--apicompliancerisks)
 - [Report — `/api/compliance/report`](#report--apicompliancereport)
 - [Evidence — `/api/compliance/evidence`](#evidence--apicomplianceevidence)

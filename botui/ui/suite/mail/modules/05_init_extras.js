@@ -18,8 +18,6 @@
       if (unifiedItem) htmx.trigger(unifiedItem, "click");
     }
   }
-  // mail-templates.js calls the other Mail modules directly: those files
-  // declare their functions at top level, so they are already globals.
   function mailJs(value) {
     var escaped = window.GBMailSanitize ? window.GBMailSanitize.escapeJsAttr(value)
       : mailEscape(value).replace(/\\/g, "\\\\").replace(/&#39;/g, "\\'");
@@ -387,10 +385,8 @@
     else if (target.id === "main-content" && document.querySelector(".mail-layout")) initMail();
   });
   window.snoozeEmail = snoozeEmail;
-  window.loadSmartReplies = loadSmartReplies;
-  window.useSmartReply = useSmartReply;
-  window.loadNudgesForEmail = loadNudgesForEmail;
-  window.dismissNudge = dismissNudge;
+  window.loadSmartReplies = loadSmartReplies; window.useSmartReply = useSmartReply;
+  window.loadNudgesForEmail = loadNudgesForEmail; window.dismissNudge = dismissNudge;
   window.initEmailExtras = initEmailExtras;
   // Exposed for the offline iMIP parser regression (#3212).
   window.GBMailInvites = {

@@ -148,3 +148,24 @@ slides-outline-undo-failed = 撤销失败
 slides-outline-undone = 已撤销
 slides-outline-untitled = 幻灯片 {n}
 slides-outline-up = 上移
+
+# #3504-#3509 — paragraph preview, filmstrip, paper actions, task move, KR panel, project status
+slides-filmstrip-actions = Slide selection actions
+slides-filmstrip-selected = {n} slides selected
+slides-filmstrip-move-before = Move before
+slides-filmstrip-move-after = Move after
+slides-filmstrip-edge = The selection is already at the edge of the filmstrip.
+slides-filmstrip-unsaved = Order changed — save to apply it to the deck.
+slides-filmstrip-saved = Order saved.
+slides-filmstrip-no-undo = There is no local order to undo.
+slides-filmstrip-local-undo = Local order restored. Saving the original order…
+slides-present-chat = Help present this slide
+slides-present-context = Deck {deck} · revision {rev} · slide {slide} · private draft
+slides-present-question = Help me present this slide: what should I emphasise and what question might the audience ask?
+slides-present-placeholder = Ask about this slide
+slides-present-lost = The deck changed, so the draft was not created.
+slides-analytics-unavailable = Unavailable
+slides-analytics-follow-disconnected = Disconnected — no live audience feed
+slides-analytics-follow-mode = Follow-along source
+slides-analytics-follow-live = Live feed
+slides-analytics-follow-simulated = Local simulation only

@@ -54,6 +54,9 @@ OSV_ALLOWLISTS = (
 )
 TOML_WAIVERS = Path("scripts/advisory_waivers.toml")
 JSON_WAIVERS = Path("security/policy/waivers.json")
+DENY_TOML = Path("deny.toml")
+OWNER_TOKEN = re.compile(r"\bowner=([^\s,;]+)")
+EXPIRES_TOKEN = re.compile(r"\bexpires=(\d{4}-\d{2}-\d{2})\b")
 ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 TOKEN = re.compile(r"^(?P<key>[a-z_]+)=(?P<value>\S+)$")
 
@@ -175,6 +178,55 @@ def parse_json_waivers(path: Path) -> tuple[list[ExceptionRecord], list[str]]:
     return records, errors
 
 
+def parse_deny_toml(path: Path) -> tuple[list[ExceptionRecord], list[str]]:
+    """cargo-deny has no owner/expiry fields, so the reason carries the tokens.
+
+    The blocking Rust gate is `[advisories].ignore` in `deny.toml`; a reason
+    without `owner=`/`expires=` is the same undocumented, permanent exception
+    the other registers refuse.
+    """
+    if not path.is_file():
+        return [], [f"{path}: file is missing"]
+    try:
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as error:
+        return [], [f"{path}: cannot parse: {error}"]
+    records: list[ExceptionRecord] = []
+    errors: list[str] = []
+    for index, raw in enumerate(
+        (data.get("advisories") or {}).get("ignore") or [], start=1
+    ):
+        if not isinstance(raw, dict):
+            errors.append(f"{path}: ignore #{index} is not a table")
+            continue
+        identifier = str(raw.get("id") or "").strip()
+        reason = str(raw.get("reason") or "")
+        if not identifier:
+            errors.append(f"{path}: ignore #{index} has no id")
+            continue
+        owner_match = OWNER_TOKEN.search(reason)
+        expires_match = EXPIRES_TOKEN.search(reason)
+        if owner_match is None:
+            errors.append(f"{path}: {identifier} reason has no owner=<alias>")
+            continue
+        if expires_match is None:
+            errors.append(f"{path}: {identifier} reason needs expires=YYYY-MM-DD")
+            continue
+        try:
+            records.append(
+                ExceptionRecord(
+                    str(path),
+                    identifier,
+                    owner_match.group(1),
+                    date.fromisoformat(expires_match.group(1)),
+                    reason,
+                )
+            )
+        except ValueError:
+            errors.append(f"{path}: {identifier} has an invalid expires date")
+    return records, errors
+
+
 def check(root: Path, today: date) -> tuple[list[ExceptionRecord], list[str]]:
     records: list[ExceptionRecord] = []
     errors: list[str] = []
@@ -182,7 +234,11 @@ def check(root: Path, today: date) -> tuple[list[ExceptionRecord], list[str]]:
         parsed, problems = parse_allowlist(root / relative)
         records.extend(parsed)
         errors.extend(problems)
-    for relative, parser in ((TOML_WAIVERS, parse_toml_waivers), (JSON_WAIVERS, parse_json_waivers)):
+    for relative, parser in (
+        (TOML_WAIVERS, parse_toml_waivers),
+        (JSON_WAIVERS, parse_json_waivers),
+        (DENY_TOML, parse_deny_toml),
+    ):
         parsed, problems = parser(root / relative)
         records.extend(parsed)
         errors.extend(problems)

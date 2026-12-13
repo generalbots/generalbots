@@ -5,17 +5,21 @@ const PosApp = {
     state: { products: [], cart: [], paymentMethod: 'cash', categories: [], activeCategory: 'all', submitting: false, taxRate: 0, catalogState: 'loading', sampleMode: false, sampleBackup: null, pendingOrder: null, receiptFor: null },
 
     init() {
-        const root = document.getElementById('pos-app') || document.body;
+        // The fragment root is the only element that can carry the rate the
+        // server rendered; `#pos-app` never existed, so a configured rate was
+        // silently replaced by the local default.
+        const root = document.querySelector('[data-gb-app="pos"]') || document.body;
         this.state.currency = window.GBMoney
             ? window.GBMoney.normalizeCurrency(root.getAttribute('data-currency'))
             : null;
-        const attrRate = Number(root.getAttribute('data-tax-rate'));
+        const rawRate = root && typeof root.getAttribute === 'function' ? root.getAttribute('data-tax-rate') : null;
+        const attrRate = rawRate === null || String(rawRate).trim() === '' ? NaN : Number(rawRate);
         let storedRate = 0;
         try {
             const stored = Number(localStorage.getItem('gb-pos-tax-rate'));
             if (Number.isFinite(stored) && stored >= 0) storedRate = stored;
         } catch (e) { storedRate = 0; }
-        this.state.taxRate = Number.isFinite(attrRate) && attrRate >= 0 ? attrRate : storedRate;
+        this.state.taxRate = Number.isFinite(attrRate) && attrRate >= 0 ? Math.min(attrRate, 100) : storedRate;
         document.getElementById('posSearch').addEventListener('input', e => this.filterProducts(e.target.value));
         const taxInput = document.getElementById('posTaxRate');
         if (taxInput) {

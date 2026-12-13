@@ -337,4 +337,4 @@ removeBtn.dispatchEvent({ type: "click" });
 assert.strictEqual(input.value, "my draft", "removing the chip keeps the draft");
 assert.strictEqual(chatWin.GBSelection.get(), null, "removing the chip clears the selection");
 
-console.log("PASS selection-chat: 24 assertions");
+console.log("PASS selection-chat: contract + shell menu + chat handoff");

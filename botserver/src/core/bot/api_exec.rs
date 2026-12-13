@@ -110,6 +110,8 @@ const ALLOWED_PARAM_KEYS: &[&str] = &[
     "folder_id",
     "category_id",
     "price_list_id",
+    // #3330 — versioned reviewer prompts are addressed by slug.
+    "slug",
 ];
 
 /// Executes `method path` with a JSON body/query against the running server,

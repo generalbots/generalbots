@@ -282,3 +282,17 @@
   .vault-dialog-actions { position: sticky; bottom: 0; background: var(--id-surface-solid); padding-top: 8px; }
   .vault-secret-row { flex-wrap: wrap; }
 }
+
+/* #3524 — triage summary and masked review states. */
+.vault-summary{display:flex;flex-wrap:wrap;gap:8px;padding:12px 20px;border-bottom:1px solid var(--id-line);background:var(--id-paper)}
+.vault-summary-item{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid var(--id-line);border-radius:var(--id-radius-pill);background:var(--id-surface-solid);font-size:var(--text-2xs);color:var(--id-muted)}
+.vault-summary-item strong{color:var(--id-ink);font-size:var(--id-text-xs)}
+.vault-summary-item[data-vault-summary="missing"]{border-color:var(--id-danger-line);color:var(--id-danger-text)}
+.vault-summary-item[data-vault-summary="review"]{border-color:var(--id-warn);color:var(--id-warn-text)}
+.vault-summary-item[data-vault-summary="available"]{border-color:var(--id-success-line);color:var(--id-success-text)}
+.vault-table tbody tr[data-triage="missing"]{box-shadow:inset 3px 0 0 var(--id-danger)}
+.vault-table tbody tr[data-triage="review"]{box-shadow:inset 3px 0 0 var(--id-warn)}
+.vault-table tbody tr.is-pending-update{background:var(--id-warn-soft)}
+.vault-secret-box[data-masked="false"] .vault-secret-value{user-select:none}
+.vault-chat-host{margin:0 20px 16px}
+@media(max-width:640px){.vault-summary{padding:10px 12px}.vault-chat-host{margin:0 12px 12px}}

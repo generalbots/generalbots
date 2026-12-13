@@ -1025,3 +1025,22 @@ table-result-count-one = 1 resultado
 table-no-results = Nenhum resultado
 table-sort-ascending = Classificado por { $column }, crescente
 table-sort-descending = Classificado por { $column }, decrescente
+
+# #3504-#3509 — paragraph preview, filmstrip, paper actions, task move, KR panel, project status
+project-status-panel-title = Project status
+project-blockers-none = No blocked tasks.
+project-next-milestone = Next milestone
+project-no-date = No date
+project-no-milestone = No upcoming milestone.
+project-linked-tasks = Linked tasks
+project-no-linked-tasks = No tasks are linked by a dependency yet.
+project-blockers = Blockers
+project-status-counts = {open} open · {done} complete · {total} total
+project-complete-preview-title = Open tasks before completing
+project-complete-preview-hint = These tasks are still open. Completing the project does not close them.
+project-complete-no-open = No open tasks.
+project-complete-apply = Mark complete
+project-status-cancelled = Status change cancelled. Nothing was saved.
+project-status-saving = Saving the new status…
+project-status-saved = Status saved. Reloading the project…
+project-status-rejected = The status change was rejected: {error}. The project and its tasks are unchanged.

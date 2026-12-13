@@ -188,6 +188,11 @@ paper-export-docx = 字 (.docx)
 paper-export-markdown = 降价
 paper-export-html = 超文本标记语言
 paper-export-txt = 纯文本
+paper-export-save-first = 导出前请先保存文档。
+paper-export-preparing = 正在准备导出…
+paper-export-done = 已导出 {name}。
+paper-export-failed = 无法导出文档。
+paper-export-empty = 导出未生成任何文件。
 
 # Tasks translations
 tasks-active = 主动意图
@@ -816,3 +821,26 @@ automations-retry-step = 重试失败步骤
 automations-retry-running = 已有重试在运行。
 automations-run-ask-context = 运行 {run}，步骤 {step}
 automations-run-unavailable = 此运行已不可用。
+
+# #3504-#3509 — paragraph preview, filmstrip, paper actions, task move, KR panel, project status
+paper-review-head = Review each suggestion before adding it to the note.
+paper-review-source = View source
+paper-review-accept = Accept as next step
+paper-review-accepted = Added
+paper-review-duplicate = Already added
+paper-review-dismiss = Dismiss
+paper-review-dismissed = Suggestion dismissed. The note and the source text are unchanged.
+paper-next-steps-select = Select the text you want to turn into next steps first.
+paper-next-steps-review = Review the chosen excerpt. Nothing is sent until you open and send the draft in Chat.
+paper-next-steps-use = Turn this into next steps
+paper-next-steps-title = Turn this selection into next steps
+paper-next-steps-context = Note {id} · selected excerpt · {chars} characters
+paper-next-steps-question = Turn this selection into clear next steps. Keep the original note intact and do not include other notes.
+paper-next-steps-placeholder = Describe the next steps you need
+paper-next-steps-stale = The selected text changed, so the draft was not created. Select it again.
+paper-next-steps-btn = Next steps
+paper-save-destination-initial = This workspace
+paper-save-destination = This workspace · {time}
+paper-save-destination-local = Local draft on this device
+paper-save-offline = Saved locally — retry when online
+paper-local-restored = Local draft restored — not yet saved

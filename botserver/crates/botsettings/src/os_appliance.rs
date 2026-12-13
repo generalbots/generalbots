@@ -601,6 +601,31 @@ mod tests {
     }
 
     #[test]
+    fn shared_redaction_covers_diagnostics_exports_and_errors() {
+        // #3575 — one rule set for the three support surfaces.
+        let diagnostics = "kernel=6.8\ntoken=diag-secret\nhostname=node-1";
+        let export_csv = "name,note\nana,token=export-secret\nbob,ok";
+        let error = "provider 401: Authorization: Bearer err-secret postgres://u:pw-secret@db/x";
+        for (surface, text, leaked) in [
+            ("diagnostics", diagnostics, &["diag-secret"][..]),
+            ("export", export_csv, &["export-secret"][..]),
+            ("error", error, &["err-secret", "pw-secret"][..]),
+        ] {
+            let redacted = redact(text);
+            for secret in leaked {
+                assert!(
+                    !redacted.contains(secret),
+                    "{surface} leaked <{secret}>: {redacted}"
+                );
+            }
+            assert!(
+                redacted.contains("[REDACTED]"),
+                "{surface} must carry a redaction marker: {redacted}"
+            );
+        }
+    }
+
+    #[test]
     fn graphics_support_classifies_compositing() {
         let sw = graphics_support_status(
             None,

@@ -323,15 +323,20 @@ Object.assign(app, {
     },
 
     inviteAgent() {
-        const name = window.prompt(t('handoff-agent-name', 'Agent name:'));
-        if (!name) return;
-        const email = window.prompt(t('handoff-agent-email', 'Agent e-mail:'), '') || '';
-        const skills = window.prompt(t('handoff-agent-skills', 'Skills (comma separated):'), '') || '';
-        this.api('/api/handoff/agents', {
-            method: 'POST',
-            body: JSON.stringify({ name: name, email: email, skills: skills })
-        }).then(() => this.loadAgents())
-          .catch(e => this.showFeedback(t('handoff-agent-create-failed', 'Could not create the agent: {error}', { error: e.message }), 'error'));
+        if (!(window.GBModal && typeof window.GBModal.prompt === 'function')) return;
+        const self = this;
+        window.GBModal.prompt(t('handoff-agent-name', 'Agent name:')).then(function (name) {
+            if (!name) return null;
+            return window.GBModal.prompt(t('handoff-agent-email', 'Agent e-mail:'), '').then(function (email) {
+                return window.GBModal.prompt(t('handoff-agent-skills', 'Skills (comma separated):'), '').then(function (skills) {
+                    return self.api('/api/handoff/agents', {
+                        method: 'POST',
+                        body: JSON.stringify({ name: name, email: email || '', skills: skills || '' })
+                    }).then(() => self.loadAgents())
+                      .catch(e => self.showFeedback(t('handoff-agent-create-failed', 'Could not create the agent: {error}', { error: e.message }), 'error'));
+                });
+            });
+        });
     },
 
     exportAgents() {

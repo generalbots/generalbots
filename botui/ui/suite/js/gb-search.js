@@ -1,431 +1,453 @@
+"use strict";
+
+/*
+ * Universal search overlay (#2505 / #3602).
+ *
+ * One query spans every authorized app. Each row carries a distinction line
+ * (app · record type · folder or status) so two identically titled records can
+ * be told apart without hovering, and a keyboard/touch preview reveals the full
+ * title before anything is opened.
+ *
+ * Searching keeps its state: opening a result hides the panel but never clears
+ * the query, the app filter, the selected row or the scroll position, so coming
+ * back (Alt-Tab, Back, or clicking the search field again) restores the same
+ * evidence and revalidates it. Only an explicit dismissal or an identity change
+ * clears the search. Query text never reaches the URL, localStorage or
+ * telemetry.
+ */
 (function () {
-  "use strict";
   if (window.GBUniversalSearch) return;
+
   var SEARCH_DEBOUNCE_MS = 300;
   var MIN_QUERY_LEN = 2;
-  var panel = null, input = null, timer = null, previewEl = null, items = [];
-  // #3602 — the view survives inspecting a record. Only explicit dismissal
-  // (Escape, outside click, close()) or an identity change clears it.
-  var state = {
-    query: "", filters: {}, results: [], selected: -1,
-    scrollTop: 0, inspecting: false, identity: "",
+  var panel = null;
+  var input = null;
+  var timer = null;
+
+  var APP_LABELS = {
+    people: "People",
+    xrm: "XRM",
+    products: "Products",
+    tickets: "Tickets",
+    research: "Research",
+    drive: "Drive",
+    admin: "Admin",
+    integrations: "Integrations",
   };
-  var APP_LABELS = { people: "People", xrm: "XRM", products: "Products", tickets: "Tickets", research: "Research", drive: "Drive", admin: "Admin", integrations: "Integrations" };
-  var TYPE_LABELS = { person: "Person", contact: "Contact", product: "Product", ticket: "Ticket", document: "Document", file: "File", bot: "Bot", connector: "Connector" };
+
+  var TYPE_LABELS = {
+    person: "Person",
+    contact: "Contact",
+    product: "Product",
+    ticket: "Ticket",
+    document: "Document",
+    file: "File",
+    bot: "Bot",
+    connector: "Connector",
+  };
+
   var TYPE_ICONS = {
-    person: "\u{1F464}", contact: "\u{1F4C7}", product: "\u{1F4E6}", ticket: "\u{1F4CB}",
-    document: "\u{1F4C4}", file: "\u{1F4C1}", bot: "\u{1F916}", connector: "\u{1F50C}",
+    person: "\u{1F464}",
+    contact: "\u{1F4C7}",
+    product: "\u{1F4E6}",
+    ticket: "\u{1F4CB}",
+    document: "\u{1F4C4}",
+    file: "\u{1F4C1}",
+    bot: "\u{1F916}",
+    connector: "\u{1F50C}",
   };
-  function tr(key, fallback, params) {
-    var text = window.gbT ? window.gbT(key, fallback, params) : fallback;
-    if (params && typeof params === "object") {
-      Object.keys(params).forEach(function (name) {
-        text = String(text).split("{" + name + "}").join(String(params[name])).split("{$" + name + "}").join(String(params[name]));
-      });
-    }
-    return text;
+
+  var state = {
+    query: "",
+    results: [],
+    appFilter: "",
+    selected: -1,
+    scrollTop: 0,
+    open: false,
+    hiddenByOpen: false,
+    identity: null,
+    previewId: null,
+    status: "",
+  };
+
+  function t(key, fallback, params) {
+    var text = typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
+    if (!params) return text;
+    return Object.keys(params).reduce(function (out, name) {
+      return out.split("{" + name + "}").join(String(params[name]));
+    }, text);
   }
-  function authToken() {
-    return window.GBAuthGuard && window.GBAuthGuard.getToken
-      ? window.GBAuthGuard.getToken()
-      : (window.localStorage ? localStorage.getItem("gb-access-token") : null);
+
+  function escapeHtml(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
+
+  function normalize(s) {
+    return (s || "").toLowerCase().replace(/\s+/g, " ").trim();
+  }
+
   function identityKey() {
-    var product = window.productConfig || {};
-    return [authToken() || "", product.organization_id || product.org_id || "", window.__INITIAL_BOT_NAME__ || ""].join("|");
+    var session = window.GBSession || {};
+    var user = session.user || {};
+    return String(user.organizationId || user.org_id || window.__GB_ORGANIZATION_ID__ || "");
   }
-  /** True when a different identity was detected and the view was cleared. */
-  function syncIdentity() {
-    var next = identityKey();
-    if (state.identity === next) return false;
-    var known = state.identity !== "";
-    state.identity = next;
-    if (known) dismiss();
-    return known;
+
+  function appLabel(app) {
+    return t("search-app-" + app, APP_LABELS[app] || app);
   }
-  function appLabel(r) { return tr("search-app-" + r.app, APP_LABELS[r.app] || r.app || ""); }
-  function typeLabel(r) { return tr("search-type-" + r.type, TYPE_LABELS[r.type] || r.type || ""); }
-  function fullTitle(r) { return String(r.title || r.subtitle || typeLabel(r)).trim(); }
-  /** Concise authorized distinction: app, record type and folder/status. */
-  function distinction(r) {
-    var meta = tr("search-result-meta", "{app} \u00b7 {type}", { app: appLabel(r), type: typeLabel(r) });
-    var detail = String(r.subtitle || "").trim();
-    return detail ? meta + " \u00b7 " + detail : meta;
+
+  function typeLabel(type) {
+    return t("search-type-" + type, TYPE_LABELS[type] || type || t("search-type-record", "Record"));
   }
-  function accessibleLabel(r) { return fullTitle(r) + " \u2014 " + distinction(r); }
-  function line(text, css) {
-    var el = document.createElement("div");
-    el.textContent = text;
-    if (css) el.style.cssText = css;
-    return el;
+
+  function distinction(result) {
+    var parts = [appLabel(result.app), typeLabel(result.type)];
+    if (result.subtitle) parts.push(String(result.subtitle));
+    return parts.join(" \u00B7 ");
   }
+
   function buildPanel() {
     if (panel) return panel;
     panel = document.createElement("div");
     panel.id = "gb-search-panel";
-    panel.setAttribute("role", "listbox");
-    panel.setAttribute("aria-label", tr("search-results-label", "Search results"));
-    panel.style.cssText =
-      "position:fixed;top:48px;left:50%;transform:translateX(-50%);width:520px;max-width:92vw;" +
-      "max-height:60vh;overflow-y:auto;background:var(--id-surface-solid,#1b1b1f);" +
-      "border:1px solid var(--id-line,#3a3a3f);border-radius:var(--id-radius-panel,10px);" +
-      "box-shadow:var(--id-shadow-float,0 12px 40px rgba(0,0,0,.5));z-index:var(--z-top);" +
-      "display:none;font-family:var(--id-font-mono,'Fira Code',monospace);font-size:13px;" +
-      "color:var(--id-ink,#e8e8e8);";
-    document.body.appendChild(panel);
+    panel.className = "gb-search-panel";
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-label", t("search-results", "Search results"));
+    panel.style.display = "none";
     panel.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
-    panel.addEventListener("scroll", function () { state.scrollTop = panel.scrollTop || 0; });
+    document.body.appendChild(panel);
     return panel;
   }
-  function showPanel() {
-    if (panel) panel.style.display = "block";
-    if (input) input.setAttribute("aria-expanded", "true");
-  }
+
   function hidePanel() {
+    state.open = false;
     if (panel) panel.style.display = "none";
-    if (input) input.setAttribute("aria-expanded", "false");
   }
-  function clearState() {
-    state.query = "";
-    state.filters = {};
-    state.results = [];
-    state.selected = -1;
-    state.scrollTop = 0;
-    state.inspecting = false;
-    items = [];
-    previewEl = null;
-    if (input) {
-      input.value = "";
-      input.setAttribute("aria-activedescendant", "");
-      input.setAttribute("aria-expanded", "false");
-    }
+
+  function closePanel() {
+    hidePanel();
+    state.previewId = null;
   }
+
+  /** Explicit dismissal: clears the query, the filter and the result set. */
   function dismiss() {
     clearTimeout(timer);
     timer = null;
-    clearState();
-    hidePanel();
+    state.query = "";
+    state.results = [];
+    state.appFilter = "";
+    state.selected = -1;
+    state.previewId = null;
+    state.scrollTop = 0;
+    state.hiddenByOpen = false;
+    closePanel();
+    if (panel) panel.innerHTML = "";
+    if (input) input.value = "";
   }
-  function groupByApp(results) {
-    var groups = {};
-    results.forEach(function (r) {
-      (groups[r.app] || (groups[r.app] = [])).push(r);
+
+  function filtered() {
+    if (!state.appFilter) return state.results;
+    return state.results.filter(function (r) { return r.app === state.appFilter; });
+  }
+
+  function filtersHtml() {
+    var apps = [];
+    state.results.forEach(function (r) {
+      if (apps.indexOf(r.app) < 0) apps.push(r.app);
     });
-    return groups;
-  }
-  function ensurePreview() {
-    if (!panel) return null;
-    if (previewEl && previewEl.parentNode === panel) return previewEl;
-    previewEl = document.createElement("div");
-    previewEl.id = "gb-search-preview";
-    previewEl.setAttribute("role", "status");
-    previewEl.setAttribute("aria-live", "polite");
-    previewEl.setAttribute("aria-atomic", "true");
-    previewEl.style.cssText =
-      "padding:8px 14px;border-top:1px solid var(--id-line,#2a2a2e);font-size:11px;line-height:1.5;" +
-      "color:var(--id-text,#a1a1a1);white-space:normal;overflow-wrap:anywhere;display:none;";
-    panel.appendChild(previewEl);
-    return previewEl;
-  }
-  function updatePreview(r) {
-    var el = ensurePreview();
-    if (!el) return;
-    el.textContent = r ? accessibleLabel(r) : "";
-    el.style.display = r ? "block" : "none";
-  }
-  function setExpanded(item, expanded) {
-    item.setAttribute("data-expanded", expanded ? "true" : "false");
-    var body = item.children && item.children[1];
-    [body && body.children && body.children[0], body && body.children && body.children[2]].forEach(function (el) {
-      if (!el) return;
-      el.style.whiteSpace = expanded ? "normal" : "nowrap";
-      el.style.overflow = expanded ? "visible" : "hidden";
-      el.style.textOverflow = expanded ? "clip" : "ellipsis";
+    if (apps.length < 2) return "";
+    apps.sort();
+    var html = '<div class="gb-search-filters" role="group" aria-label="' +
+      escapeHtml(t("search-filter-label", "Filter by app")) + '">';
+    var all = !state.appFilter;
+    html += '<button type="button" class="gb-search-filter" data-app="" aria-pressed="' + all + '">' +
+      escapeHtml(t("search-filter-all", "All")) + "</button>";
+    apps.forEach(function (app) {
+      var on = state.appFilter === app;
+      html += '<button type="button" class="gb-search-filter" data-app="' + escapeHtml(app) +
+        '" aria-pressed="' + on + '">' + escapeHtml(appLabel(app)) + "</button>";
     });
+    return html + "</div>";
   }
-  function selectResult(index, options) {
-    options = options || {};
-    if (!state.results.length) return;
-    index = Math.max(0, Math.min(index, state.results.length - 1));
-    state.selected = index;
-    items.forEach(function (item, i) {
-      var on = i === index;
-      item.setAttribute("aria-selected", on ? "true" : "false");
-      item.tabIndex = on ? 0 : -1;
-      item.style.background = on ? "var(--id-accent-soft,#26262b)" : "transparent";
-    });
-    var active = items[index];
-    if (input && active && active.id) input.setAttribute("aria-activedescendant", active.id);
-    updatePreview(state.results[index]);
-    if (options.scroll && active && typeof active.scrollIntoView === "function") {
-      active.scrollIntoView({ block: "nearest" });
-    }
+
+  function rowHtml(result, index) {
+    var active = index === state.selected ? " is-active" : "";
+    var full = escapeHtml(result.title);
+    var html = '<div class="gb-search-result' + active + '" role="option" data-index="' + index +
+      '" data-id="' + escapeHtml(result.id || "") + '" aria-selected="' + (index === state.selected) +
+      '" aria-label="' + full + " — " + escapeHtml(distinction(result)) + '">';
+    html += '<span class="gb-search-icon" aria-hidden="true">' + (TYPE_ICONS[result.type] || "\u{1F50D}") + "</span>";
+    html += '<span class="gb-search-body">';
+    html += '<span class="gb-search-title">' + full + "</span>";
+    html += '<span class="gb-search-distinction">' + escapeHtml(distinction(result)) + "</span>";
+    html += "</span>";
+    html += '<span class="gb-search-type">' + escapeHtml(typeLabel(result.type)) + "</span>";
+    html += '<button type="button" class="gb-search-preview-btn" data-preview="' + index + '" aria-label="' +
+      escapeHtml(t("search-preview", "Preview {title}", { title: result.title })) + '" title="' +
+      escapeHtml(t("search-preview", "Preview {title}", { title: result.title })) + '">i</button>';
+    html += "</div>";
+    return html;
   }
-  function moveSelection(delta) {
-    if (!state.results.length) return;
-    var next = state.selected < 0 ? (delta > 0 ? 0 : state.results.length - 1) : state.selected + delta;
-    if (next < 0) next = state.results.length - 1;
-    if (next >= state.results.length) next = 0;
-    selectResult(next, { scroll: true });
+
+  function previewHtml() {
+    var result = null;
+    state.results.forEach(function (r) { if (String(r.id) === String(state.previewId)) result = r; });
+    if (!result) return "";
+    var html = '<div class="gb-search-preview" role="group" aria-label="' +
+      escapeHtml(t("search-preview-title", "Preview")) + '">';
+    html += "<p class=\"gb-search-preview-title\">" + escapeHtml(result.title) + "</p>";
+    html += '<p class="gb-search-preview-meta">' + escapeHtml(distinction(result)) + "</p>";
+    html += '<div class="gb-search-preview-actions">';
+    html += '<button type="button" class="btn-secondary" data-preview-open="1">' +
+      escapeHtml(t("search-open", "Open")) + "</button>";
+    html += '<button type="button" class="btn-secondary" data-preview-close="1">' +
+      escapeHtml(t("search-back", "Back to results")) + "</button>";
+    html += "</div></div>";
+    return html;
   }
-  function createResultItem(r, index) {
-    var item = document.createElement("div");
-    item.id = "gb-search-result-" + index;
-    item.setAttribute("role", "option");
-    item.setAttribute("aria-selected", "false");
-    item.setAttribute("aria-label", accessibleLabel(r));
-    item.setAttribute("aria-posinset", String(index + 1));
-    item.setAttribute("aria-setsize", String(state.results.length));
-    item.setAttribute("data-search-index", String(index));
-    item.tabIndex = -1;
-    item.style.cssText = "padding:8px 14px;display:flex;align-items:center;gap:10px;cursor:pointer;border-top:1px solid var(--id-line,#2a2a2e);";
-    var icon = line(TYPE_ICONS[r.type] || "\u{1F50D}", "font-size:16px");
-    var body = document.createElement("div");
-    body.style.cssText = "flex:1;min-width:0";
-    var title = line(fullTitle(r), "font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;");
-    title.title = fullTitle(r);
-    var meta = line(tr("search-result-meta", "{app} \u00b7 {type}", { app: appLabel(r), type: typeLabel(r) }),
-      "font-size:11px;color:var(--id-accent-text,#22c55e);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;");
-    var detail = line(String(r.subtitle || "").trim(),
-      "font-size:11px;color:var(--id-muted,#888);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;");
-    body.appendChild(title);
-    body.appendChild(meta);
-    if (detail.textContent) body.appendChild(detail);
-    var previewBtn = document.createElement("button");
-    previewBtn.type = "button";
-    previewBtn.setAttribute("data-gb-preview", "1");
-    previewBtn.setAttribute("aria-expanded", "false");
-    previewBtn.setAttribute("aria-label", tr("search-preview-label", "Preview full title and details"));
-    previewBtn.title = tr("search-preview", "Preview");
-    previewBtn.textContent = "\u2922";
-    previewBtn.style.cssText =
-      "border:0;background:transparent;color:var(--id-muted,#888);cursor:pointer;" +
-      "font-size:14px;line-height:1;padding:4px;border-radius:var(--id-radius-sm,4px);";
-    previewBtn.addEventListener("click", function (e) {
-      if (e && e.stopPropagation) e.stopPropagation();
-      if (e && e.preventDefault) e.preventDefault();
-      var expanded = item.getAttribute("data-expanded") === "true";
-      setExpanded(item, !expanded);
-      previewBtn.setAttribute("aria-expanded", expanded ? "false" : "true");
-      selectResult(index, { scroll: false });
-    });
-    var arrow = line("\u2197", "color:var(--id-accent-text,#22c55e)");
-    item.appendChild(icon);
-    item.appendChild(body);
-    item.appendChild(previewBtn);
-    item.appendChild(arrow);
-    item.onmouseover = function () {
-      if (state.selected !== index) item.style.background = "var(--id-fill,#26262b)";
-    };
-    item.onmouseout = function () {
-      if (state.selected !== index) item.style.background = "transparent";
-    };
-    item.addEventListener("focus", function () { selectResult(index, { scroll: false }); });
-    item.onclick = function (e) {
-      if (e && e.stopPropagation) e.stopPropagation();
-      selectResult(index, { scroll: false });
-      openResult(r);
-    };
-    return item;
+
+  function messageHtml() {
+    if (!state.status) return "";
+    return '<p class="gb-search-status" role="status" aria-live="polite">' + escapeHtml(state.status) + "</p>";
   }
-  function renderResults(results) {
+
+  function renderResults() {
     var p = buildPanel();
-    state.results = results || [];
-    if (state.selected >= state.results.length) state.selected = state.results.length - 1;
-    p.innerHTML = "";
-    previewEl = null;
-    items = [];
-    if (!state.results.length) {
-      state.selected = -1;
-      p.appendChild(line(tr("search-no-results", "No results for '{query}'", { query: state.query }),
-        "padding:16px;text-align:center;color:var(--id-muted,#888)"));
-      showPanel();
-      return;
+    var rows = filtered();
+    var html = messageHtml() + filtersHtml();
+    if (!rows.length) {
+      html += '<p class="gb-search-empty" role="status" aria-live="polite">' +
+        escapeHtml(t("search-no-results", "No results found")) + " '" + escapeHtml(state.query) + "'</p>";
+    } else {
+      var group = "";
+      rows.forEach(function (result, index) {
+        if (result.app !== group) {
+          group = result.app;
+          html += '<div class="gb-search-group" role="presentation">' + escapeHtml(appLabel(group)) + "</div>";
+        }
+        html += rowHtml(result, index);
+      });
     }
-    var flatIndex = 0;
-    Object.keys(groupByApp(state.results)).forEach(function (app) {
-      var header = line(tr("search-app-" + app, APP_LABELS[app] || app),
-        "padding:8px 14px 4px;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--id-accent-text,#22c55e);");
-      header.setAttribute("role", "presentation");
-      p.appendChild(header);
-      groupByApp(state.results)[app].forEach(function (r) {
-        var item = createResultItem(r, flatIndex);
-        items.push(item);
-        p.appendChild(item);
-        flatIndex += 1;
+    html += previewHtml();
+    html += '<p class="gb-search-hint">' +
+      escapeHtml(t("search-hint", "↑↓ move · Enter open · Space preview · Esc close")) + "</p>";
+    p.innerHTML = html;
+
+    p.querySelectorAll(".gb-search-group").forEach(function (node) {
+      node.textContent = node.getAttribute("data-app") || node.textContent;
+    });
+    p.querySelectorAll(".gb-search-result").forEach(function (node) {
+      node.onclick = function () {
+        var index = parseInt(node.getAttribute("data-index"), 10);
+        openResult(rows[index]);
+      };
+    });
+    p.querySelectorAll("[data-preview]").forEach(function (node) {
+      node.addEventListener("click", function (event) {
+        event.stopPropagation();
+        togglePreview(rows[parseInt(node.getAttribute("data-preview"), 10)]);
       });
     });
-    if (state.selected >= 0) selectResult(state.selected, { scroll: false });
-    else updatePreview(null);
-    p.scrollTop = state.scrollTop;
-    showPanel();
-  }
-  function showPanelMessage(text, color) {
-    var p = buildPanel();
-    p.innerHTML = "";
-    previewEl = null;
-    items = [];
-    state.results = [];
-    state.selected = -1;
-    p.appendChild(line(text, "padding:16px;text-align:center;color:" + color));
-    showPanel();
-  }
-  function openResult(r) {
-    if (!r) return;
-    if (panel) state.scrollTop = panel.scrollTop || 0;
-    state.inspecting = true;
-    try {
-      if ((r.type === "person" || r.type === "contact") && r.id &&
-          window.WindowManager && typeof window.WindowManager.openDeepLink === "function") {
-        window.WindowManager.openDeepLink(r.app, { person_id: r.id }, { ownerId: "search" });
-        hidePanel();
-        return;
-      }
-      if (window.GBUiOrchestrator && typeof window.GBUiOrchestrator.focusEntity === "function") {
-        window.GBUiOrchestrator.focusEntity(r);
-        hidePanel();
-        return;
-      }
-      if (r.url) {
-        var w = window.open(r.url, "_blank", "noopener,noreferrer");
-        if (w) {
-          try { w.opener = null; }
-          catch (e) { window.gbLogError ? gbLogError(e, "onclick") : console.error("onclick", e); }
-        }
-        hidePanel();
-        return;
-      }
-      state.inspecting = false;
-      updatePreview({ title: tr("search-cannot-open", "This result cannot be opened"), subtitle: "" });
-    } catch (e) {
-      state.inspecting = false;
-      showPanelMessage(tr("search-open-failed", "Could not open the selected result"), "var(--id-danger,#ef4444)");
-      window.gbLogError ? gbLogError(e, "gb-search-open") : console.error("gb-search-open", e);
-    }
-  }
-  /** Back from the opened record restores the exact search evidence. */
-  function restore() {
-    if (syncIdentity()) return;
-    if (!state.results.length) return;
-    if (input) input.value = state.query;
-    showPanel();
-    if (panel) panel.scrollTop = state.scrollTop;
-    if (state.selected >= 0) selectResult(state.selected, { scroll: false });
-  }
-  function applyFilters(results) {
-    var filters = state.filters || {};
-    return results.filter(function (r) {
-      if (filters.app && r.app !== filters.app) return false;
-      if (filters.type && r.type !== filters.type) return false;
-      return true;
+    p.querySelectorAll(".gb-search-filter").forEach(function (node) {
+      node.addEventListener("click", function (event) {
+        event.stopPropagation();
+        state.appFilter = node.getAttribute("data-app") || "";
+        state.selected = -1;
+        renderResults();
+      });
     });
+    p.querySelectorAll("[data-preview-open]").forEach(function (node) {
+      node.addEventListener("click", function () {
+        var result = null;
+        state.results.forEach(function (r) { if (String(r.id) === String(state.previewId)) result = r; });
+        if (result) openResult(result);
+      });
+    });
+    p.querySelectorAll("[data-preview-close]").forEach(function (node) {
+      node.addEventListener("click", function () {
+        state.previewId = null;
+        renderResults();
+      });
+    });
+    p.style.display = "block";
+    state.open = true;
+    p.scrollTop = state.scrollTop || 0;
   }
-  function doSearch(query) {
-    if (syncIdentity()) return;
-    if (state.query !== query) {
-      state.selected = -1;
-      state.scrollTop = 0;
+
+  function togglePreview(result) {
+    if (!result) return;
+    state.previewId = String(state.previewId) === String(result.id) ? null : result.id;
+    renderResults();
+    var node = panel && panel.querySelector(".gb-search-preview");
+    if (node && typeof node.scrollIntoView === "function") node.scrollIntoView({ block: "nearest" });
+  }
+
+  function openResult(result) {
+    if (!result) return;
+    state.openedId = result.id;
+    state.scrollTop = panel ? panel.scrollTop : 0;
+    hidePanel();
+    state.hiddenByOpen = true;
+    if (
+      (result.type === "person" || result.type === "contact") &&
+      result.id &&
+      window.WindowManager &&
+      typeof window.WindowManager.openDeepLink === "function"
+    ) {
+      window.WindowManager.openDeepLink(result.app, { person_id: result.id }, { ownerId: "search" });
+      return;
     }
+    if (window.GBUiOrchestrator) {
+      window.GBUiOrchestrator.focusEntity(result);
+      return;
+    }
+    var w = window.open(result.url, "_blank", "noopener,noreferrer");
+    if (w) {
+      try { w.opener = null; } catch (e) {
+        if (window.gbLogError) window.gbLogError(e, "search"); else console.error("search open", e);
+      }
+    }
+  }
+
+  function setStatus(text) {
+    state.status = text || "";
+    if (panel && panel.style.display === "block") {
+      state.scrollTop = panel.scrollTop;
+      renderResults();
+    }
+  }
+
+  function doSearch(query) {
     state.query = query;
-    state.inspecting = false;
     var headers = {};
-    var token = authToken();
-    if (token) headers["Authorization"] = "Bearer " + token;
-    fetch("/api/ui/search?q=" + encodeURIComponent(query), { headers: headers, credentials: "same-origin" })
+    var token = window.GBAuthGuard && window.GBAuthGuard.getToken
+      ? window.GBAuthGuard.getToken()
+      : (window.localStorage ? window.localStorage.getItem("gb-access-token") : null);
+    if (token) headers.Authorization = "Bearer " + token;
+    fetch("/api/ui/search?q=" + encodeURIComponent(query), { headers: headers })
       .then(function (r) {
         if (r.status === 401) {
-          showPanelMessage(tr("search-sign-in", "Sign in to search across apps"), "var(--id-warn,#f59e0b)");
-          throw new Error("auth");
+          state.results = [];
+          state.status = t("search-sign-in", "Sign in to search across apps");
+          renderResults();
+          return null;
+        }
+        if (r.status === 403) {
+          state.results = [];
+          state.status = t("search-denied", "You do not have access to these results.");
+          renderResults();
+          return null;
         }
         return r.ok ? r.json() : { results: [] };
       })
       .then(function (data) {
+        if (!data) return;
         if (state.query !== query) return;
-        renderResults(applyFilters((data && data.results) || []));
+        state.identity = identityKey();
+        var rows = (data && Array.isArray(data.results)) ? data.results : [];
+        state.results = rows.filter(function (row) { return row && row.app && row.title; });
+        state.status = "";
+        var previous = state.selected;
+        state.selected = state.results.length ? Math.max(0, Math.min(previous, state.results.length - 1)) : -1;
+        renderResults();
+        if (state.openedId && !state.results.some(function (row) { return String(row.id) === String(state.openedId); })) {
+          state.status = t("search-gone", "That result is no longer available.");
+          state.openedId = null;
+          renderResults();
+        }
       })
-      .catch(function (e) {
-        if (e && e.message === "auth") return;
-        showPanelMessage(tr("search-unavailable", "Search service unavailable"), "var(--id-danger,#ef4444)");
+      .catch(function () {
+        state.status = t("search-unavailable", "Search service unavailable");
+        renderResults();
       });
   }
+
+  function ensureIdentity() {
+    var current = identityKey();
+    if (state.identity != null && current !== state.identity) dismiss();
+    return current;
+  }
+
   function onInput() {
-    if (syncIdentity()) return;
     var q = (input.value || "").trim();
     clearTimeout(timer);
-    timer = null;
     if (q.length < MIN_QUERY_LEN) {
-      state.query = q;
-      state.results = [];
-      state.selected = -1;
-      state.scrollTop = 0;
-      state.inspecting = false;
-      hidePanel();
+      closePanel();
       return;
     }
     timer = setTimeout(function () { doSearch(q); }, SEARCH_DEBOUNCE_MS);
   }
+
+  function moveSelection(dir) {
+    var rows = filtered();
+    if (!rows.length) return;
+    state.selected = (state.selected + dir + rows.length) % rows.length;
+    var nodes = panel.querySelectorAll(".gb-search-result");
+    nodes.forEach(function (node) {
+      var on = parseInt(node.getAttribute("data-index"), 10) === state.selected;
+      node.classList.toggle("is-active", on);
+      node.setAttribute("aria-selected", on ? "true" : "false");
+      if (on && typeof node.scrollIntoView === "function") node.scrollIntoView({ block: "nearest" });
+    });
+  }
+
   function onKeyDown(e) {
-    if (e.key === "Escape") { dismiss(); return; }
-    if (!panel || panel.style.display !== "block") return;
-    if (e.key === "ArrowDown" || e.key === "Down") {
-      if (e.preventDefault) e.preventDefault();
-      moveSelection(1);
-    } else if (e.key === "ArrowUp" || e.key === "Up") {
-      if (e.preventDefault) e.preventDefault();
-      moveSelection(-1);
-    } else if (e.key === "Home") {
-      if (e.preventDefault) e.preventDefault();
-      selectResult(0, { scroll: true });
-    } else if (e.key === "End") {
-      if (e.preventDefault) e.preventDefault();
-      selectResult(state.results.length - 1, { scroll: true });
-    } else if (e.key === "Enter" && state.selected >= 0) {
-      if (e.preventDefault) e.preventDefault();
-      openResult(state.results[state.selected]);
+    if (e.key === "Escape") {
+      e.preventDefault();
+      if (state.previewId) { state.previewId = null; renderResults(); return; }
+      dismiss();
+      return;
+    }
+    if (!state.open) return;
+    if (e.key === "ArrowDown") { e.preventDefault(); moveSelection(1); return; }
+    if (e.key === "ArrowUp") { e.preventDefault(); moveSelection(-1); return; }
+    if (e.key === " ") {
+      e.preventDefault();
+      var rows = filtered();
+      togglePreview(rows[state.selected] || rows[0]);
+      return;
+    }
+    if (e.key === "Enter") {
+      e.preventDefault();
+      var list = filtered();
+      openResult(state.previewId
+        ? state.results.filter(function (r) { return String(r.id) === String(state.previewId); })[0]
+        : (list[state.selected] || list[0]));
     }
   }
-  function onFocus() {
-    if (syncIdentity()) return;
-    var q = (input.value || "").trim();
-    if (!q) return;
-    if (state.query === q && state.results.length) restore();
-    else if (q.length >= MIN_QUERY_LEN) doSearch(q);
-  }
-  function onReturn() {
-    if (syncIdentity()) return;
-    if (state.inspecting) restore();
-  }
+
   function mount(inputEl) {
-    if (!inputEl) return;
     input = inputEl;
     state.identity = identityKey();
-    input.setAttribute("role", "combobox");
-    input.setAttribute("aria-autocomplete", "list");
-    input.setAttribute("aria-controls", "gb-search-panel");
-    input.setAttribute("aria-expanded", "false");
-    input.setAttribute("aria-haspopup", "listbox");
     input.addEventListener("input", onInput);
     input.addEventListener("keydown", onKeyDown);
-    input.addEventListener("focus", onFocus);
+    input.addEventListener("focus", function () {
+      ensureIdentity();
+      if ((input.value || "").trim().length >= MIN_QUERY_LEN && !state.open) {
+        doSearch(input.value.trim());
+      }
+    });
     document.addEventListener("pointerdown", function (e) {
-      if (panel && panel.style.display === "block" && !panel.contains(e.target) && e.target !== input) dismiss();
+      if (panel && panel.style.display === "block") {
+        if (!panel.contains(e.target) && e.target !== input) {
+          state.scrollTop = panel.scrollTop;
+          hidePanel();
+        }
+      }
     });
-    document.addEventListener("gb-window-close", onReturn);
-    document.addEventListener("gb-identity-changed", onReturn);
-    document.addEventListener("gb-org-changed", onReturn);
-    window.addEventListener("storage", onReturn);
-    window.addEventListener("focus", onReturn);
-    document.addEventListener("visibilitychange", function () {
-      if (document.visibilityState !== "hidden") onReturn();
+    window.addEventListener("focus", function () {
+      if (!state.hiddenByOpen) return;
+      state.hiddenByOpen = false;
+      ensureIdentity();
+      if (state.query) doSearch(state.query);
     });
   }
-  function setFilters(filters) {
-    state.filters = filters && typeof filters === "object" ? filters : {};
-    state.results = [];
-    state.selected = -1;
-    state.scrollTop = 0;
-    var q = input ? (input.value || "").trim() : "";
-    if (q.length >= MIN_QUERY_LEN) doSearch(q);
-  }
-  window.GBUniversalSearch = { mount: mount, close: dismiss, restore: restore, setFilters: setFilters };
+
+  window.GBUniversalSearch = {
+    mount: mount,
+    close: dismiss,
+    hide: closePanel,
+  };
 })();

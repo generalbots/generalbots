@@ -253,6 +253,24 @@ campaign-wizard-channels = 渠道
 # semantic i18n key (#2542)
 campaign-wizard-launch-campaign = 启动活动
 
+# semantic i18n key (#3376)
+campaign-new = 新建活动
+
+# semantic i18n key (#3376)
+campaigns-all = 监控
+
+# semantic i18n key (#3376)
+campaigns-lists = 列表
+
+# semantic i18n key (#3376)
+campaigns-templates = 模板
+
+# semantic i18n key (#3376)
+campaigns-title = 活动工作室
+
+# semantic i18n key (#3376)
+templates-title = 消息模板
+
 # semantic i18n key (#2542)
 campaigns-loading = 正在加载活动…
 
@@ -806,3 +824,22 @@ table-result-count-one = 1 条结果
 table-no-results = 无结果
 table-sort-ascending = 已按 { $column } 升序排序
 table-sort-descending = 已按 { $column } 降序排序
+
+# #3504-#3509 — paragraph preview, filmstrip, paper actions, task move, KR panel, project status
+project-status-panel-title = Project status
+project-blockers-none = No blocked tasks.
+project-next-milestone = Next milestone
+project-no-date = No date
+project-no-milestone = No upcoming milestone.
+project-linked-tasks = Linked tasks
+project-no-linked-tasks = No tasks are linked by a dependency yet.
+project-blockers = Blockers
+project-status-counts = {open} open · {done} complete · {total} total
+project-complete-preview-title = Open tasks before completing
+project-complete-preview-hint = These tasks are still open. Completing the project does not close them.
+project-complete-no-open = No open tasks.
+project-complete-apply = Mark complete
+project-status-cancelled = Status change cancelled. Nothing was saved.
+project-status-saving = Saving the new status…
+project-status-saved = Status saved. Reloading the project…
+project-status-rejected = The status change was rejected: {error}. The project and its tasks are unchanged.

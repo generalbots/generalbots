@@ -119,7 +119,7 @@ fn render_card(manifest: &PluginManifest, ctx: &ListContext<'_>) -> String {
 
     format!(
         concat!(
-            r##"<div class="plugin-card {status}">"##,
+            r##"<div class="plugin-card {status}" data-plugin-name="{name}" data-plugin-version="{version}" data-plugin-status="{status_label}" data-plugin-permissions="{perms_attr}">"##,
             r##"<div class="plugin-header">"##,
             r##"<div class="plugin-info">"##,
             r##"<h3 class="plugin-name">{name}</h3>"##,

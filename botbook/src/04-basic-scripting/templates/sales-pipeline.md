@@ -37,12 +37,12 @@ This template is perfect for:
 ## The Code
 
 ```basic
-ADD TOOL "create-deal"
-ADD TOOL "update-stage"
-ADD TOOL "list-deals"
-ADD TOOL "deal-details"
-ADD TOOL "pipeline-report"
-ADD TOOL "forecast-revenue"
+USE TOOL "create-deal"
+USE TOOL "update-stage"
+USE TOOL "list-deals"
+USE TOOL "deal-details"
+USE TOOL "pipeline-report"
+USE TOOL "forecast-revenue"
 
 USE KB "sales-pipeline.gbkb"
 
@@ -319,7 +319,7 @@ These conversations show how the sales pipeline template works in real-world sce
 
 | Keyword | Purpose |
 |---------|---------|
-| `ADD TOOL` | Register pipeline management tools |
+| `USE TOOL` | Register pipeline management tools |
 | `USE KB` | Load sales methodology knowledge base |
 | `SET CONTEXT` | Define sales assistant behavior |
 | `ADD SUGGESTION` | Create quick action buttons |
@@ -666,7 +666,7 @@ TALK "Deal Score: " + score + "/100"
 ### Add Activity Tracking
 
 ```basic
-ADD TOOL "log-activity"
+USE TOOL "log-activity"
 
 PARAM deal_id AS STRING DESCRIPTION "Deal ID"
 PARAM activity_type AS STRING LIKE "call" DESCRIPTION "Type: call, email, meeting, demo, proposal"
@@ -691,7 +691,7 @@ TALK "✅ Activity logged for deal " + deal_id
 ### Add Win/Loss Analysis
 
 ```basic
-ADD TOOL "win-loss-report"
+USE TOOL "win-loss-report"
 
 won = FIND "deals.csv", "stage = 'closed_won' AND closed_date >= '" + start_date + "'"
 lost = FIND "deals.csv", "stage = 'closed_lost' AND closed_date >= '" + start_date + "'"
@@ -719,7 +719,7 @@ TALK "**Top Loss Reasons:**"
 
 ```basic
 ' Send proposal email from pipeline
-ADD TOOL "send-proposal"
+USE TOOL "send-proposal"
 
 PARAM deal_id AS STRING DESCRIPTION "Deal to send proposal for"
 

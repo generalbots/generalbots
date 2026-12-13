@@ -135,7 +135,7 @@
     <!-- LLM Tools -->
     <rect x="650" y="135" width="160" height="65" class="neon-purple" rx="6.5"/>
     <text x="730" y="165" text-anchor="middle" font-size="16" font-weight="500" class="main-text">LLM Tools</text>
-    <text x="730" y="185" text-anchor="middle" font-size="12" class="secondary-text">(ADD TOOL)</text>
+    <text x="730" y="185" text-anchor="middle" font-size="12" class="secondary-text">(USE TOOL)</text>
 
     <!-- ON Events -->
     <rect x="830" y="135" width="160" height="65" class="neon-green" rx="6.5"/>

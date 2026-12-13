@@ -109,6 +109,7 @@
     '      <div id="mail-content" class="mail-content gb-pane gb-pane-detail" aria-live="polite" aria-atomic="true"></div>',
     '    </div>',
     '    <div id="mail-status" class="mail-status" role="status" aria-live="polite" aria-atomic="true"></div>',
+    '    <button type="button" class="mail-compose-fab" onclick="openCompose()" data-i18n-aria-label="mail-new-message" aria-label="New message"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>',
     '  </section>',
     '</div>',
   ].join("\n");

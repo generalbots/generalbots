@@ -104,3 +104,27 @@ pub(super) fn marker_exists(
     .map(|row| row.map(|row| row.id))
     .map_err(|error| GoalsError::Database(error.to_string()))
 }
+
+/// Every marker note of a key result, independent of the UI history window.
+///
+/// The review proves a checkpoint was applied from these notes, so it must not
+/// miss a marker just because twenty newer check-ins pushed it out of
+/// `load_history` (#3375).
+pub(super) fn load_applied_notes(
+    conn: &mut PgConnection,
+    key_result: Uuid,
+) -> Result<Vec<String>, GoalsError> {
+    #[derive(Debug, diesel::QueryableByName)]
+    struct NoteRow {
+        #[diesel(sql_type = Text)]
+        note: String,
+    }
+    diesel::sql_query(
+        "SELECT note FROM okr_checkins \
+          WHERE key_result_id = $1 AND note IS NOT NULL",
+    )
+    .bind::<SqlUuid, _>(key_result)
+    .load::<NoteRow>(conn)
+    .map(|rows| rows.into_iter().map(|row| row.note).collect())
+    .map_err(|error| GoalsError::Database(error.to_string()))
+}

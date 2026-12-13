@@ -10,8 +10,17 @@
   var running = false;
   var interval = null;
   var sessions = 0;
-  var endsAt = null;  
+  var endsAt = null;
   var currentModeMin = 25;
+
+  // #3426 — a detached Timer window must not keep ticking. The state is
+  // persisted first, so reopening restores the same remaining time.
+  if (window.GBAppLifecycle) {
+    window.GBAppLifecycle.begin("timer");
+    if (typeof window.GBAppLifecycle.onCleanup === "function") {
+      window.GBAppLifecycle.onCleanup("timer", function () { destroy(); });
+    }
+  }
   var pendingModeMin = null;
   var completedKey = null;
 
@@ -289,18 +298,38 @@
     saveState();
   }
 
+  function destroy() {
+    saveState();
+    if (interval) { clearInterval(interval); interval = null; }
+  }
+
   function reset() {
     remaining = totalSeconds;
     running = false;
     endsAt = null;
+    completedKey = null;
     if (interval) { clearInterval(interval); interval = null; }
     updateDisplay();
-    var startBtn = document.getElementById("timerStart");
-    if (startBtn) {
-      startBtn.textContent = (window.gbT ? window.gbT('action-start', 'Start') : 'Start');
-      startBtn.classList.remove("running");
-    }
+    updateChrome();
     saveState();
+  }
+
+  function skip() {
+    // Skip the current interval without counting it, then preview the next one.
+    var wasRunning = running;
+    var next = nextModeMin(currentModeMin);
+    running = false;
+    endsAt = null;
+    completedKey = null;
+    if (interval) { clearInterval(interval); interval = null; }
+    applyMode(next);
+    if (wasRunning) start();
+    var announce = document.getElementById("timerPhase");
+    if (announce) {
+      announce.textContent = t("timer-skipped", "Skipped. Active phase: {mode}", {
+        mode: getLabelForMin(currentModeMin)
+      });
+    }
   }
 
   function restoreState() {
@@ -314,11 +343,6 @@
     sessions = parseInt(st.sessions, 10) || 0;
     var sessionsEl = document.getElementById("timerSessions");
     if (sessionsEl && sessions > 0) sessionsEl.textContent = sessions + " session" + (sessions === 1 ? "" : "s") + " completed";
-    document.querySelectorAll(".timer-mode").forEach(function (m) {
-      m.classList.toggle("active", parseInt(m.dataset.min, 10) === currentModeMin);
-    });
-    var labelEl = document.getElementById("timerLabel");
-    if (labelEl) labelEl.textContent = getLabelForMin(currentModeMin);
     if (st.running && st.endsAt) {
       var now = Date.now();
       var rem = Math.ceil((parseInt(st.endsAt, 10) - now) / 1000);
@@ -327,18 +351,16 @@
         running = true;
         endsAt = parseInt(st.endsAt, 10);
         updateDisplay();
+        updateChrome();
         if (interval) clearInterval(interval);
         interval = setInterval(tick, 1000);
-        var startBtn = document.getElementById("timerStart");
-        if (startBtn) {
-          startBtn.textContent = (window.gbT ? window.gbT('action-pause', 'Pause') : 'Pause');
-          startBtn.classList.add("running");
-        }
         return;
       } else {
+        // #3547 — the tab slept (or was closed) across the deadline. Complete
+        // the interval exactly once, then stop.
         remaining = 0;
+        endsAt = parseInt(st.endsAt, 10);
         running = false;
-        endsAt = null;
         updateDisplay();
         stop(true);
         return;
@@ -349,11 +371,21 @@
       running = false;
       endsAt = null;
       updateDisplay();
-      var startBtn2 = document.getElementById("timerStart");
-      if (startBtn2) {
-        startBtn2.textContent = (window.gbT ? window.gbT('action-start', 'Start') : 'Start');
-        startBtn2.classList.remove("running");
-      }
+      updateChrome();
+    }
+  }
+
+  function openPlan() {
+    var opened = window.GBTimerPlan && window.GBTimerPlan.open({
+      mode: getLabelForMin(currentModeMin),
+      minutes: Math.round(totalSeconds / 60),
+      anchorId: "gb-timer"
+    });
+    if (opened) return;
+    var phase = document.getElementById("timerPhase");
+    if (phase) {
+      phase.textContent = t("timer-chat-unavailable",
+        "Chat is not available here. Open Chat from the desktop to plan a focus block.");
     }
   }
 
@@ -364,13 +396,30 @@
       });
     });
     var startBtn = document.getElementById("timerStart");
-    if (startBtn) {
-      startBtn.addEventListener("click", function () {
-        if (running) pause(); else start();
-      });
-    }
+    if (startBtn) startBtn.addEventListener("click", start);
+    var pauseBtn = document.getElementById("timerPause");
+    if (pauseBtn) pauseBtn.addEventListener("click", pause);
+    var resumeBtn = document.getElementById("timerResume");
+    if (resumeBtn) resumeBtn.addEventListener("click", start);
+    var skipBtn = document.getElementById("timerSkip");
+    if (skipBtn) skipBtn.addEventListener("click", skip);
     var resetBtn = document.getElementById("timerReset");
     if (resetBtn) resetBtn.addEventListener("click", reset);
+    var keepBtn = document.getElementById("timerModeKeep");
+    if (keepBtn) keepBtn.addEventListener("click", function () {
+      pendingModeMin = null;
+      var prompt = document.getElementById("timerModePrompt");
+      if (prompt) prompt.hidden = true;
+    });
+    var switchBtn = document.getElementById("timerModeSwitch");
+    if (switchBtn) switchBtn.addEventListener("click", function () {
+      var next = pendingModeMin;
+      var prompt = document.getElementById("timerModePrompt");
+      if (prompt) prompt.hidden = true;
+      if (next != null) applyMode(next);
+    });
+    var planBtn = document.getElementById("timerPlan");
+    if (planBtn) planBtn.addEventListener("click", openPlan);
     var notifyToggle = document.getElementById("timerNotifyChat");
     if (notifyToggle) {
       notifyToggle.checked = chatNotifyEnabled();
@@ -381,6 +430,23 @@
       });
     }
     restoreState();
+    updateChrome();
+    // #3547 — a suspended tab can cross the deadline; reconcile the end time
+    // when the page becomes visible again instead of trusting the interval.
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) return;
+      if (!running || !endsAt) return;
+      var left = Math.ceil((endsAt - Date.now()) / 1000);
+      if (left > 0) {
+        remaining = left;
+        updateDisplay();
+        updateChrome();
+        return;
+      }
+      remaining = 0;
+      updateDisplay();
+      stop(true);
+    });
   }
 
   if (document.readyState === "loading") {
@@ -389,5 +455,5 @@
     boot();
   }
 
-  window.GBTimer = { start: start, pause: pause, reset: reset, setMode: setMode, notify: notifyBot };
+  window.GBTimer = { start: start, pause: pause, reset: reset, setMode: setMode, notify: notifyBot, destroy: destroy };
 })();

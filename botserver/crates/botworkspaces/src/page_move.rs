@@ -58,16 +58,27 @@ pub fn sibling_ids(
     siblings.into_iter().map(|row| row.id).collect()
 }
 
-/// Inserts `moving` into `sibling_ids` at `index`. A missing index appends and
-/// an out-of-range index clamps to the end, matching drag-to-empty behaviour.
+/// Inserts `moving` into `sibling_ids` at `index`.
+///
+/// `index` is measured in the list the caller rendered, which still contains
+/// `moving` when the drop stays under the same parent. Removing the page first
+/// shifts every later slot left by one, so an index past the page's current slot
+/// is decremented. A missing index appends and an out-of-range index clamps to
+/// the end, matching drag-to-empty behaviour.
 pub fn order_after_move(sibling_ids: &[Uuid], moving: Uuid, index: Option<usize>) -> Vec<Uuid> {
+    let current_index = sibling_ids.iter().position(|id| *id == moving);
     let mut ids: Vec<Uuid> = sibling_ids
         .iter()
         .copied()
         .filter(|id| *id != moving)
         .collect();
-    let index = index.unwrap_or(ids.len()).min(ids.len());
-    ids.insert(index, moving);
+    let requested = match (index, current_index) {
+        (Some(index), Some(current)) if index > current => index - 1,
+        (Some(index), _) => index,
+        (None, _) => ids.len(),
+    };
+    let requested = requested.min(ids.len());
+    ids.insert(requested, moving);
     ids
 }
 
@@ -166,7 +177,7 @@ pub(crate) async fn workspace_page_move(
     }
 
     let old_siblings = sibling_ids(&rows, page.parent_id, Some(page_id));
-    let destination_siblings = sibling_ids(&rows, req.parent_id, Some(page_id));
+    let destination_siblings = sibling_ids(&rows, req.parent_id, None);
     let requested_index = req.position.map(|position| position.max(0) as usize);
     let target_order = order_after_move(&destination_siblings, page_id, requested_index);
     let target_position = target_order
@@ -174,7 +185,7 @@ pub(crate) async fn workspace_page_move(
         .position(|id| *id == page_id)
         .unwrap_or(0) as i32;
 
-    if req.parent_id == page.parent_id && target_order == sibling_ids(&rows, page.parent_id, None) {
+    if req.parent_id == page.parent_id && target_order == destination_siblings {
         return Json(serde_json::json!({
             "ok": true,
             "moved": current,

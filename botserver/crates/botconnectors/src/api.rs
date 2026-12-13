@@ -220,7 +220,7 @@ fn connection_in_workspace(
     .bind::<diesel::sql_types::Uuid, _>(org_id)
     .get_result::<Present>(conn)
     .optional()
-    .map(|row| row.is_some())
+    .map(|row| row.map(|row| row.present == 1).unwrap_or(false))
     .map_err(|e| {
         (
             StatusCode::INTERNAL_SERVER_ERROR,

@@ -349,14 +349,14 @@ Create new `.bas` files in the `.gbdialog` folder for your custom functionality.
 Create `start.bas` to configure your bot:
 
 ```basic
-ADD TOOL "weather"
-ADD TOOL "send-email"
-ADD TOOL "send-sms"
-ADD TOOL "calculate"
-ADD TOOL "translate"
+USE TOOL "weather"
+USE TOOL "send-email"
+USE TOOL "send-sms"
+USE TOOL "calculate"
+USE TOOL "translate"
 
 ' Add your custom tools
-ADD TOOL "my-custom-tool"
+USE TOOL "my-custom-tool"
 
 CLEAR SUGGESTIONS
 

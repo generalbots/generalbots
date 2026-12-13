@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 use diesel::RunQueryDsl;
 use diesel::OptionalExtension;
+use std::str::FromStr;
 
 use crate::branch_scope::resolve_branch;
 use crate::db;
@@ -53,6 +54,11 @@ pub struct NewProduct {
 pub struct NewOrder {
     pub items: Vec<OrderItem>,
     pub payment_method: String,
+    /// Tax calculated by the register for this sale. The order routes used to
+    /// drop it, so the stored total never matched the receipt the customer saw
+    /// and a retry could not recognise the sale it had already recorded.
+    #[serde(default)]
+    pub tax: Option<f64>,
 }
 
 fn parse_decimal(s: &str) -> Result<Decimal, (StatusCode, String)> {
@@ -70,6 +76,25 @@ fn order_total(items: &[OrderItem]) -> Result<Decimal, (StatusCode, String)> {
         total += unit * Decimal::from(item.quantity);
     }
     Ok(total)
+}
+
+/// Validates the register's tax amount and turns it into the exact decimal the
+/// `total` column stores. A missing tax keeps the older pre-tax behaviour; a
+/// negative or non-finite value is a client bug, not a discount.
+fn order_tax(tax: Option<f64>) -> Result<Decimal, (StatusCode, String)> {
+    match tax {
+        None => Ok(Decimal::ZERO),
+        Some(value) if !value.is_finite() || value < 0.0 => Err((
+            StatusCode::BAD_REQUEST,
+            format!("Invalid tax '{value}': must be a non-negative number"),
+        )),
+        Some(value) => Decimal::from_str(&value.to_string()).map_err(|error| {
+            (
+                StatusCode::BAD_REQUEST,
+                format!("Invalid tax '{value}': {error}"),
+            )
+        }),
+    }
 }
 
 /// Decodes the `items` JSONB column into order lines. Rows written by an older
@@ -193,7 +218,9 @@ pub async fn create_order(headers: HeaderMap, Json(req): Json<NewOrder>) -> Resu
     let branch = resolve_branch(&headers)?;
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
-    let total = order_total(&req.items)?;
+    let subtotal = order_total(&req.items)?;
+    let tax = order_tax(req.tax)?;
+    let total = subtotal + tax;
     let id = Uuid::new_v4();
     let now = Utc::now();
     let items_json = serde_json::to_value(&req.items).map_err(|e| {

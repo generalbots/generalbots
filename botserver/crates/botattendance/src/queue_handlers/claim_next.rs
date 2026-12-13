@@ -127,17 +127,28 @@ fn claim_in_transaction(
     let agent_name = agent.name.clone();
 
     conn.transaction::<ClaimOutcome, ClaimError, _>(|tx| {
-        let mut query = user_sessions::table
-            .filter(user_sessions::context_data.contains(serde_json::json!({"needs_human": true})))
-            .into_boxed();
-        if branch != Uuid::nil() {
-            query = query.filter(user_sessions::branch_id.eq(branch));
-        }
-        let mut candidates: Vec<UserSession> = query
-            .order(user_sessions::updated_at.desc())
-            .then_order_by(user_sessions::id.asc())
-            .for_update()
-            .load(tx)?;
+        // `list_queue` only scopes by branch when the resolver returns a real
+        // branch; the claim must see the same rows the console showed.
+        let mut candidates: Vec<UserSession> = if branch == Uuid::nil() {
+            user_sessions::table
+                .filter(
+                    user_sessions::context_data.contains(serde_json::json!({"needs_human": true})),
+                )
+                .order(user_sessions::updated_at.desc())
+                .then_order_by(user_sessions::id.asc())
+                .for_update()
+                .load(tx)?
+        } else {
+            user_sessions::table
+                .filter(
+                    user_sessions::context_data.contains(serde_json::json!({"needs_human": true})),
+                )
+                .filter(user_sessions::branch_id.eq(branch))
+                .order(user_sessions::updated_at.desc())
+                .then_order_by(user_sessions::id.asc())
+                .for_update()
+                .load(tx)?
+        };
 
         candidates.retain(|session| is_claimable(&session.context_data));
         candidates.sort_by(older_first);

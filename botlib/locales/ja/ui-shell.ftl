@@ -287,7 +287,10 @@ apps-menu-aria-close = アプリメニューを閉じる
 # --- #2921 missing keys added to every locale catalogue ---
 palette-kind-tour = ツアー
 palette-show-tour = ツアーを表示
-palette-show-tour-hint = 製品ツアーを表示
+palette-show-tour-hint = { $app } 製品ツアーを表示
+palette-resume-tour = ツアーを再開: { $app }
+palette-restart-tour = ツアーを再スタート: { $app }
+palette-skip-tour = ツアーをスキップ:
 sidebar-app-hide = このバーで { $app } を非表示
 sidebar-apps-count-off = { $count } 件非表示
 sidebar-apps-empty = 表示するアプリがありません

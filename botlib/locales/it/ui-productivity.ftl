@@ -188,6 +188,11 @@ paper-export-docx = Parola (.docx)
 paper-export-markdown = Contrassegna
 paper-export-html = HTML
 paper-export-txt = Testo semplice
+paper-export-save-first = Salva il documento prima di esportarlo.
+paper-export-preparing = Preparazione dell'esportazione…
+paper-export-done = Esportato {name}.
+paper-export-failed = Impossibile esportare il documento.
+paper-export-empty = L'esportazione non ha prodotto alcun file.
 
 # Tasks translations
 tasks-active = Intenti attivi
@@ -826,3 +831,26 @@ automations-retry-step = Riprova passaggio non riuscito
 automations-retry-running = Un nuovo tentativo è già in corso.
 automations-run-ask-context = Esecuzione {run}, passaggio {step}
 automations-run-unavailable = Questa esecuzione non è più disponibile.
+
+# #3504-#3509 — paragraph preview, filmstrip, paper actions, task move, KR panel, project status
+paper-review-head = Review each suggestion before adding it to the note.
+paper-review-source = View source
+paper-review-accept = Accept as next step
+paper-review-accepted = Added
+paper-review-duplicate = Already added
+paper-review-dismiss = Dismiss
+paper-review-dismissed = Suggestion dismissed. The note and the source text are unchanged.
+paper-next-steps-select = Select the text you want to turn into next steps first.
+paper-next-steps-review = Review the chosen excerpt. Nothing is sent until you open and send the draft in Chat.
+paper-next-steps-use = Turn this into next steps
+paper-next-steps-title = Turn this selection into next steps
+paper-next-steps-context = Note {id} · selected excerpt · {chars} characters
+paper-next-steps-question = Turn this selection into clear next steps. Keep the original note intact and do not include other notes.
+paper-next-steps-placeholder = Describe the next steps you need
+paper-next-steps-stale = The selected text changed, so the draft was not created. Select it again.
+paper-next-steps-btn = Next steps
+paper-save-destination-initial = This workspace
+paper-save-destination = This workspace · {time}
+paper-save-destination-local = Local draft on this device
+paper-save-offline = Saved locally — retry when online
+paper-local-restored = Local draft restored — not yet saved

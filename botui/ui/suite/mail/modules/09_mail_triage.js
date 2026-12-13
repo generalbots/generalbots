@@ -453,7 +453,7 @@
         ? event.target.closest('#mail-content [hx-post*="/archive"], #mail-list [hx-post*="/archive"]')
         : null;
       if (!button) return;
-      var scope = button.closest(".thread-view") ? "thread" : "thread";
+      var scope = "thread";
       var id = "";
       var view = button.closest(".thread-view");
       if (view) id = view.getAttribute("data-thread-id") || "";

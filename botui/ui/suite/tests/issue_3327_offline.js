@@ -158,9 +158,15 @@ tests.push(test("cancelling the confirmation stops before submit", function () {
 
 tests.push(test("the legacy manual confirmation still records an outcome", function () {
   var harness = makeSandbox(handlerFor(plan()), true);
+  console.log("DEBUG confirm type: " + typeof harness.sandbox.confirm +
+    " same: " + (harness.sandbox.window.confirm === harness.sandbox.confirm));
   return harness.sandbox.xrmConfirmRun(task(), true).then(function (result) {
-    check(result.submitted === true, "the manual record reached the API");
-    var confirm = harness.calls.find(function (call) { return call.url.indexOf("/confirm") !== -1; });
+    console.log("DEBUG calls: " + JSON.stringify(harness.calls));
+    console.log("DEBUG result: " + JSON.stringify(result));
+    check(result && result.submitted === true, "the manual record reached the API");
+    var confirm = harness.calls.find(function (call) {
+      return call.url.indexOf("/api/xrm/forms/runs/run-1/confirm") !== -1;
+    });
     check(confirm && confirm.body.submitted === true, "submitted=true is sent");
   });
 }));

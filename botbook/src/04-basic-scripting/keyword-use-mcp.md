@@ -12,7 +12,7 @@ are declared per tool in a `{tool}.mcp.json` manifest under the bot's work
 directory, and the tool is then invoked like any other tool —
 `USE TOOL "<tool>"`. `use_tool.rs` refuses the call with
 `Tool '<name>' is not available. .mcp.json file not found.` when the manifest is
-missing, which is the failure an `USE MCP …` script produces today.
+missing, which is the failure a `USE MCP …` script produces today.
 
 The generated [keyword reference](./generated/index.md) lists the three bare
 names under "Unavailable (not registered)" together with the `USE TOOL`

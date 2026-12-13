@@ -104,6 +104,7 @@ var APP_ALIAS_PARAMS = {
   sales: { view: "quotes" },
   admin: { view: "admin" },
   templates: { tab: "templates" },
+  "templates-app": { tab: "templates" },
 };
 // Old launcher/id → the surface that now owns it (pin migration).
 var PIN_ALIASES = {

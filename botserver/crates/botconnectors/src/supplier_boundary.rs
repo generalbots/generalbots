@@ -423,7 +423,7 @@ pub fn report(ledger: &SupplierAssuranceLedger, as_of: NaiveDate) -> SupplierBou
                 .count();
             let total = carrying.len();
             BoundaryControlCoverage {
-                control,
+                control: *control,
                 suppliers: total,
                 assured,
                 coverage_percent: if total == 0 {

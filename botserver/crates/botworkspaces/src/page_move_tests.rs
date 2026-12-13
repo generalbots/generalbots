@@ -85,6 +85,34 @@ fn moving_a_page_to_its_own_index_is_stable() {
 }
 
 #[test]
+fn dropping_past_a_later_sibling_accounts_for_the_removed_slot() {
+    let current = vec![id(1), id(2), id(3)];
+
+    assert_eq!(
+        order_after_move(&current, id(1), Some(2)),
+        vec![id(2), id(1), id(3)]
+    );
+    assert_eq!(
+        order_after_move(&current, id(1), Some(3)),
+        vec![id(2), id(3), id(1)]
+    );
+    assert_eq!(
+        order_after_move(&current, id(3), Some(1)),
+        vec![id(1), id(3), id(2)]
+    );
+}
+
+#[test]
+fn a_cross_parent_drop_uses_the_destination_index_directly() {
+    let destination = vec![id(4), id(5)];
+
+    assert_eq!(
+        order_after_move(&destination, id(1), Some(1)),
+        vec![id(4), id(1), id(5)]
+    );
+}
+
+#[test]
 fn a_stale_expected_placement_is_detected() {
     let current = PagePlacement {
         parent_id: Some(id(1)),

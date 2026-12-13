@@ -149,16 +149,41 @@ pub(crate) fn resolve_share_recipient(
 
 /// Deep-link target for a shared resource. The first value is the shell app
 /// id, the second a short kind used in the (optional) link line.
+///
+/// The collaboration API accepts both spellings the apps actually send:
+/// Notes and Tasks post a singular `resource_type` (`note`, `task`), while the
+/// registry ids and every earlier grant use the plural. Both must resolve to
+/// the app, never to the generic desktop item.
 pub(crate) fn resource_deep_target(resource_type: &str) -> (&'static str, &'static str) {
     match resource_type {
-        "docs" | "paper" => ("docs", "docs"),
-        "slides" => ("slides", "slides"),
-        "notes" => ("notes", "notes"),
-        "tasks" => ("tasks", "tasks"),
-        "sheet" => ("sheet", "sheet"),
-        "drive" => ("drive", "drive"),
-        "calendar" => ("calendar", "calendar"),
+        "docs" | "doc" | "paper" => ("docs", "docs"),
+        "slides" | "slide" => ("slides", "slides"),
+        "notes" | "note" => ("notes", "notes"),
+        "tasks" | "task" => ("tasks", "tasks"),
+        "sheet" | "sheets" => ("sheet", "sheet"),
+        "drive" | "file" => ("drive", "drive"),
+        "calendar" | "event" => ("calendar", "calendar"),
         _ => ("desktop", "item"),
+    }
+}
+
+/// Parameters the target app reads from a deep link. Most apps take the
+/// resource id as `id`; Tasks and Notes use their own key, so both are emitted
+/// to keep older and newer shells working.
+pub(crate) fn resource_deep_params(resource_type: &str, resource_id: &str) -> serde_json::Value {
+    match resource_type {
+        "tasks" | "task" => serde_json::json!({ "id": resource_id, "task_id": resource_id }),
+        "notes" | "note" => serde_json::json!({ "id": resource_id, "note_id": resource_id }),
+        _ => serde_json::json!({ "id": resource_id }),
+    }
+}
+
+/// Query parameter that addresses the resource on its app page.
+pub(crate) fn resource_query_param(resource_type: &str) -> &'static str {
+    match resource_type {
+        "tasks" | "task" => "task_id",
+        "notes" | "note" => "note_id",
+        _ => "id",
     }
 }
 
@@ -234,7 +259,7 @@ pub(crate) fn insert_share_notification(
         ],
     );
     let (app, _) = resource_deep_target(notice.resource_type);
-    let params = serde_json::json!({ "id": notice.resource_id }).to_string();
+    let params = resource_deep_params(notice.resource_type, notice.resource_id).to_string();
 
     let inserted = diesel::sql_query(
         "INSERT INTO user_notifications \
@@ -341,6 +366,29 @@ mod tests {
             let (app, kind) = resource_deep_target(resource);
             assert!(!app.is_empty() && !kind.is_empty(), "{resource}");
         }
+    }
+
+    #[test]
+    fn singular_note_and_task_grants_reach_their_app() {
+        // The Notes and Tasks apps post the singular resource type; the
+        // notification must not fall back to the desktop shell.
+        assert_eq!(resource_deep_target("note"), ("notes", "notes"));
+        assert_eq!(resource_deep_target("task"), ("tasks", "tasks"));
+        assert_eq!(resource_deep_target("notes"), resource_deep_target("note"));
+        assert_eq!(resource_deep_target("tasks"), resource_deep_target("task"));
+    }
+
+    #[test]
+    fn deep_link_params_match_the_target_app() {
+        // Tasks reads `task_id`; docs and other apps read `id`.
+        assert_eq!(resource_deep_params("task", "42")["task_id"], "42");
+        assert_eq!(resource_deep_params("task", "42")["id"], "42");
+        assert_eq!(resource_deep_params("note", "n7")["note_id"], "n7");
+        assert_eq!(resource_deep_params("docs", "d1")["id"], "d1");
+        assert!(resource_deep_params("docs", "d1").get("task_id").is_none());
+        assert_eq!(resource_query_param("task"), "task_id");
+        assert_eq!(resource_query_param("note"), "note_id");
+        assert_eq!(resource_query_param("docs"), "id");
     }
 
     #[test]

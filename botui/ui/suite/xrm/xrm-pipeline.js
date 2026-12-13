@@ -214,7 +214,9 @@ window.__XRM_PIPELINE_BUILD = "20261201-production";
     // xrm-pipeline-move.js. This module keeps only the click-suppression flag
     // so a drop never opens the record panel.
     var pipelineDragged = false;
-    window.setXrmPipelineDragged = function(value) { pipelineDragged = Boolean(value); };    window.addEventListener('click', function(e) {
+    window.setXrmPipelineDragged = function(value) { pipelineDragged = Boolean(value); };
+
+    window.addEventListener('click', function(e) {
         if (pipelineDragged) { pipelineDragged = false; return; }
         if (e.target.closest('button, a, [data-action], [hx-post], [hx-put], [hx-delete]')) return;
         var card = e.target.closest('.deal-card, .pipeline-card');

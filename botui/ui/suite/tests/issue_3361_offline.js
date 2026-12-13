@@ -281,7 +281,7 @@ function testPosTax() {
             const orderCall = configured.calls.filter((call) => /\/api\/pos\/orders$/.test(call.url))[0];
             assert(orderCall, "the order is posted");
             const order = JSON.parse(orderCall.request.body);
-            assert.strictEqual(order.tax, "0.75", "the tax amount travels with the order");
+            assert.strictEqual(order.tax, 0.75, "the tax amount travels with the order");
             assert.strictEqual(order.total, 10.75, "the total includes tax");
             assert.deepStrictEqual(order.items[0], {
                 product_id: "p1",

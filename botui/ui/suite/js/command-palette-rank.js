@@ -220,9 +220,12 @@
         score: score,
         exact: bestScore([title], needle) === 1000,
         focused: tour.id === focused,
-        order: title + "\u0000" + tour.id,
+        order: title + "\u0000" + tour.id + "\u0000" + (tour.action || "start"),
         destination: tour.appTitle || tour.id,
         needs: [],
+        tourAction: tour.action || "start",
+        tourDisabled: !!tour.disabled,
+        disabled: !!tour.disabled,
       });
     });
 

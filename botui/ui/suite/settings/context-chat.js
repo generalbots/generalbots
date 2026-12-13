@@ -74,9 +74,42 @@
     return t("settings-context-chip", "{section} · {key}", { section: section, key: key });
   }
 
+  function sharedEntityId(ctx) {
+    var raw = [ctx.section || ctx.type || "app", ctx.key || ""].join("-").toLowerCase();
+    return ("gbctx-" + raw).replace(/[^a-z0-9_.:-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 118) || "gbctx-app";
+  }
+
+  function sharedMount(ctx) {
+    if (!window.GBEntityChat || typeof window.GBEntityChat.mount !== "function") return false;
+    var label = escapeText(ctx.key || ctx.section || ctx.type || "app");
+    window.GBEntityChat.mount({
+      title: t("settings-context-title", "Ask about this"),
+      entity: {
+        type: ctx.type === "component" ? "app" : (ctx.type || "app"),
+        id: sharedEntityId(ctx),
+        name: label
+      },
+      context: contextLabel(ctx),
+      question: ctx.question || t("settings-context-default-question", "Explain what this setting affects."),
+      recheck: function () {
+        if (!window.GBSession || !window.GBSession.auth) {
+          return { allowed: true };
+        }
+        var auth = window.GBSession.auth;
+        if (auth.is_authenticated === true || auth.status === "authenticated") return { allowed: true };
+        return {
+          allowed: false,
+          message: t("settings-context-denied", "Chat is unavailable for this session. Sign in and try again.")
+        };
+      }
+    });
+    return true;
+  }
+
   function open(options) {
     var ctx = options || {};
     if (!ctx.section && !ctx.key) return;
+    if (sharedMount(ctx)) return;
     context = ctx;
     buildPanel();
     returnFocus = document.activeElement;

@@ -184,6 +184,11 @@ paper-export-docx = 워드(.docx)
 paper-export-markdown = 마크다운
 paper-export-html = HTML
 paper-export-txt = 일반 텍스트
+paper-export-save-first = 내보내기 전에 문서를 저장하세요.
+paper-export-preparing = 내보내기를 준비하는 중…
+paper-export-done = {name}을(를) 내보냈습니다.
+paper-export-failed = 문서를 내보낼 수 없습니다.
+paper-export-empty = 내보내기에서 파일이 생성되지 않았습니다.
 
 # Tasks translations
 tasks-active = 활성 의도
@@ -822,3 +827,26 @@ automations-retry-step = 실패한 단계 재시도
 automations-retry-running = 재시도가 이미 진행 중입니다.
 automations-run-ask-context = 실행 {run}, 단계 {step}
 automations-run-unavailable = 이 실행은 더 이상 사용할 수 없습니다.
+
+# #3504-#3509 — paragraph preview, filmstrip, paper actions, task move, KR panel, project status
+paper-review-head = Review each suggestion before adding it to the note.
+paper-review-source = View source
+paper-review-accept = Accept as next step
+paper-review-accepted = Added
+paper-review-duplicate = Already added
+paper-review-dismiss = Dismiss
+paper-review-dismissed = Suggestion dismissed. The note and the source text are unchanged.
+paper-next-steps-select = Select the text you want to turn into next steps first.
+paper-next-steps-review = Review the chosen excerpt. Nothing is sent until you open and send the draft in Chat.
+paper-next-steps-use = Turn this into next steps
+paper-next-steps-title = Turn this selection into next steps
+paper-next-steps-context = Note {id} · selected excerpt · {chars} characters
+paper-next-steps-question = Turn this selection into clear next steps. Keep the original note intact and do not include other notes.
+paper-next-steps-placeholder = Describe the next steps you need
+paper-next-steps-stale = The selected text changed, so the draft was not created. Select it again.
+paper-next-steps-btn = Next steps
+paper-save-destination-initial = This workspace
+paper-save-destination = This workspace · {time}
+paper-save-destination-local = Local draft on this device
+paper-save-offline = Saved locally — retry when online
+paper-local-restored = Local draft restored — not yet saved

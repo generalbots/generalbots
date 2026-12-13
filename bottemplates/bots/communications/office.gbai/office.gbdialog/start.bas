@@ -1,8 +1,8 @@
-ADD TOOL "calendar"
-ADD TOOL "tasks"
-ADD TOOL "documents"
-ADD TOOL "meetings"
-ADD TOOL "notes"
+USE TOOL "calendar"
+USE TOOL "tasks"
+USE TOOL "documents"
+USE TOOL "meetings"
+USE TOOL "notes"
 
 CLEAR SUGGESTIONS
 

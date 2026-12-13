@@ -287,7 +287,10 @@ apps-menu-aria-close = Cerrar menú de aplicaciones
 # --- #2921 missing keys added to every locale catalogue ---
 palette-kind-tour = Recorrido
 palette-show-tour = Mostrar recorrido
-palette-show-tour-hint = Mostrar el recorrido del producto
+palette-show-tour-hint = recorrido: { $app } Mostrar el recorrido del producto
+palette-resume-tour = Reanudar recorrido: { $app }
+palette-restart-tour = Reiniciar recorrido: { $app }
+palette-skip-tour = Omitir
 sidebar-app-hide = Ocultar { $app } de esta barra
 sidebar-apps-count-off = { $count } ocultos
 sidebar-apps-empty = No hay aplicaciones para mostrar

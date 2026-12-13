@@ -4,7 +4,7 @@
 //! the `items` JSONB column. Both decisions are pure and live in `order_total`
 //! and `items_from_json`; the SQL shell around them is integration-tested.
 
-use super::{items_from_json, order_total, OrderItem};
+use super::{items_from_json, order_tax, order_total, OrderItem};
 use axum::http::StatusCode;
 use rust_decimal::Decimal;
 use std::str::FromStr;
@@ -50,6 +50,27 @@ fn one_bad_price_rejects_the_whole_order() {
     let err = order_total(&[item("10.00", 1), item("ten", 1)]).expect_err("must reject");
     assert_eq!(err.0, StatusCode::BAD_REQUEST);
     assert!(err.1.contains("ten"), "message quotes the input: {}", err.1);
+}
+
+#[test]
+fn a_missing_tax_keeps_the_pre_tax_total() {
+    assert_eq!(order_tax(None).expect("no tax is valid"), Decimal::ZERO);
+}
+
+#[test]
+fn the_register_tax_is_added_to_the_order_total() {
+    let tax = order_tax(Some(0.75)).expect("valid tax");
+    assert_eq!(tax, Decimal::from_str("0.75").expect("literal"));
+    let total = order_total(&[item("10.00", 1)]).expect("valid") + tax;
+    assert_eq!(total, Decimal::from_str("10.75").expect("literal"));
+}
+
+#[test]
+fn a_negative_or_non_finite_tax_is_rejected() {
+    for value in [-0.01, f64::NAN, f64::INFINITY] {
+        let err = order_tax(Some(value)).expect_err("must reject");
+        assert_eq!(err.0, StatusCode::BAD_REQUEST);
+    }
 }
 
 #[test]

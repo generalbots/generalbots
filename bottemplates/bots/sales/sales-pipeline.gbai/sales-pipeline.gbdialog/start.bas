@@ -1,9 +1,9 @@
-ADD TOOL "create-deal"
-ADD TOOL "update-stage"
-ADD TOOL "list-deals"
-ADD TOOL "deal-details"
-ADD TOOL "pipeline-report"
-ADD TOOL "forecast-revenue"
+USE TOOL "create-deal"
+USE TOOL "update-stage"
+USE TOOL "list-deals"
+USE TOOL "deal-details"
+USE TOOL "pipeline-report"
+USE TOOL "forecast-revenue"
 
 USE KB "sales-pipeline.gbkb"
 

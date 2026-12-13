@@ -270,3 +270,20 @@ minutes-meeting-empty-actions = Aucune action liée.
 minutes-meeting-empty-signatures = Aucune signature enregistrée.
 minutes-meeting-not-found = Réunion introuvable :
 minutes-meeting-invalid = Réunion invalide :
+
+# #3504-#3509 — paragraph preview, filmstrip, paper actions, task move, KR panel, project status
+plan-move-status-detail = Move to {status}
+plan-move-date-detail = Move dates: start {start}, end {end}
+plan-move-preview = Preview: {task}
+plan-move-not-saved = not saved yet
+plan-move-affected = Linked tasks affected: {list}
+plan-move-blockers = Still blocked by: {list}
+plan-move-no-deps = No linked task changes with this move.
+plan-saving = Saving…
+plan-move-chat = What changes if I move this task?
+plan-move-context = Plan {plan} · task {task} · proposed change {change} (not saved)
+plan-move-context-none = none
+plan-move-question = What changes if I move this task? Name the linked tasks and dates that move with it.
+plan-move-placeholder = Ask about this task or the proposed move
+plan-move-lost = The task changed, so the draft was not created.
+plan-move-chat-short = Move impact

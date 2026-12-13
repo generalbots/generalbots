@@ -205,7 +205,7 @@ TALK "Analytics updated successfully."
 ### Add Export Functionality
 
 ```basic
-ADD TOOL "export-stats"
+USE TOOL "export-stats"
 
 REM In export-stats.bas
 PARAM format AS STRING LIKE "csv" DESCRIPTION "Export format: csv, json, xlsx"
@@ -241,7 +241,7 @@ END IF
 
 ```basic
 REM Generate a simple trend chart
-ADD TOOL "show-trend"
+USE TOOL "show-trend"
 
 REM Collect historical data
 history = FIND "analytics_history.csv", "date > " + FORMAT(NOW() - 30, "YYYY-MM-DD")

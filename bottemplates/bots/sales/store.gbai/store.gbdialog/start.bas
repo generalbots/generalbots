@@ -1,9 +1,9 @@
-ADD TOOL "checkout"
-ADD TOOL "search-product"
-ADD TOOL "add-to-cart"
-ADD TOOL "view-cart"
-ADD TOOL "track-order"
-ADD TOOL "product-details"
+USE TOOL "checkout"
+USE TOOL "search-product"
+USE TOOL "add-to-cart"
+USE TOOL "view-cart"
+USE TOOL "track-order"
+USE TOOL "product-details"
 
 data = FIND "products.csv"
 

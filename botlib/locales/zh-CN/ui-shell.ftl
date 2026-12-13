@@ -287,7 +287,10 @@ apps-menu-aria-close = 关闭应用菜单
 # --- #2921 missing keys added to every locale catalogue ---
 palette-kind-tour = 导览
 palette-show-tour = 显示导览
-palette-show-tour-hint = 显示产品导览
+palette-show-tour-hint = $app } 显示产品导览
+palette-resume-tour = 继续导览：{ $app }
+palette-restart-tour = 重新开始导览：{ $app }
+palette-skip-tour = 跳过导览：{
 sidebar-app-hide = 从此栏隐藏 { $app }
 sidebar-apps-count-off = { $count } 个已隐藏
 sidebar-apps-empty = 没有可显示的应用

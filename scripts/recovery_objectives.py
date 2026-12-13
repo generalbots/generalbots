@@ -125,7 +125,7 @@ def run_drill(
                 evidence.append(
                     f"backup is {last_backup_minutes_ago} min old; RPO is {objective.rpo_minutes} min"
                 )
-        passes = recovered and elapsed <= deadline and rpo_ok is not False
+        passes = recovered and elapsed <= objective.rto_ms and rpo_ok is not False
         results.append(
             ObjectiveResult(
                 objective=objective.id,
@@ -134,7 +134,7 @@ def run_drill(
                 final=final_state,
                 recovered=recovered,
                 elapsed_ms=elapsed,
-                rto_ms=deadline,
+                rto_ms=objective.rto_ms,
                 rpo_minutes=objective.rpo_minutes,
                 rpo_ok=rpo_ok,
                 passes=passes,
@@ -359,15 +359,25 @@ def run(argv: list[str]) -> int:
         if args.wait_seconds < 0:
             print("recovery_objectives: --wait-seconds cannot be negative", file=sys.stderr)
             return 2
+        if not args.token:
+            protected = [objective.id for objective in selected if objective.needs_authentication]
+            if protected:
+                print(
+                    "recovery_objectives: warning — no --token/GB_TOKEN; skipping "
+                    f"authenticated objectives: {', '.join(protected)}",
+                    file=sys.stderr,
+                )
+            selected = [objective for objective in selected if not objective.needs_authentication]
+            if not selected:
+                print(
+                    "recovery_objectives: nothing to probe without a token "
+                    "(/api/healthy is public, /api/ready and /api/ops are authenticated)",
+                    file=sys.stderr,
+                )
+                return 2
 
         def probe(objective: Objective) -> Observation:
-            token = args.token or None
-            if objective.needs_authentication and not token:
-                return Observation(
-                    objective.endpoint, 401, "", 0.0,
-                    "no --token/GB_TOKEN; authenticated readiness was not read",
-                )
-            return http_get(args.base_url, objective.endpoint, token)
+            return http_get(args.base_url, objective.endpoint, args.token or None)
 
         results = run_drill(
             selected,
@@ -378,11 +388,6 @@ def run(argv: list[str]) -> int:
             last_backup_minutes_ago=args.last_backup_minutes_ago,
             max_wait_ms=args.wait_seconds * 1000,
         )
-        if not args.token and any(o.needs_authentication for o in selected):
-            print(
-                "recovery_objectives: warning — set --token/GB_TOKEN to judge /api/ready objectives",
-                file=sys.stderr,
-            )
 
     if args.json:
         print(json.dumps({"problems": problems, "results": [asdict(r) for r in results]}, indent=2))

@@ -1,4 +1,4 @@
-ADD TOOL "qr"
+USE TOOL "qr"
 USE KB "sheetlib"
 
 CLEAR SUGGESTIONS

@@ -269,7 +269,10 @@ def parse_advertised() -> list[str]:
         return []
     end = text.find("\n}", m.end())
     body = text[m.end():end if end > 0 else len(text)]
-    return sorted({" ".join(s.split()) for s in re.findall(r'"([^"]+)"', body)})
+    # Only real catalog entries end in `.to_string()`; comments inside the
+    # function may quote example forms such as `"url"`.
+    entries = re.findall(r'"([^"]+)"\.to_string\(\)', body)
+    return sorted({" ".join(s.split()) for s in entries})
 
 
 def parse_unavailable() -> list[dict]:

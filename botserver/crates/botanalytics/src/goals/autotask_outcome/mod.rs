@@ -83,10 +83,7 @@ pub async fn get_autotask_outcome(
             None => Vec::new(),
         };
         let history = outcome_scope::load_history(&mut conn, key_result)?;
-        let applied: Vec<String> = history
-            .iter()
-            .filter_map(|row| row.note.clone())
-            .collect();
+        let applied = outcome_scope::load_applied_notes(&mut conn, key_result)?;
         let reversed: std::collections::HashSet<String> = history
             .iter()
             .filter(|row| row.source == CHECKIN_SOURCE_REVERSAL)

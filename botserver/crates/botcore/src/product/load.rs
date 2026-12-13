@@ -61,7 +61,6 @@ impl Default for ProductConfig {
             "store",
             "tasks",
             "tax",
-            "templates",
             "terminal",
             "tickets",
             "timeclock",

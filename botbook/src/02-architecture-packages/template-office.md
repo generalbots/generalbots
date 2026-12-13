@@ -196,11 +196,11 @@ Configure in `office.gbot/config.csv`:
 ### Role Detection and Setup
 
 ```basic
-ADD TOOL "calendar"
-ADD TOOL "tasks"
-ADD TOOL "documents"
-ADD TOOL "meetings"
-ADD TOOL "notes"
+USE TOOL "calendar"
+USE TOOL "tasks"
+USE TOOL "documents"
+USE TOOL "meetings"
+USE TOOL "notes"
 
 role = GET role
 
@@ -294,15 +294,15 @@ Register different tools per role:
 
 ```basic
 CASE "manager"
-    ADD TOOL "calendar"
-    ADD TOOL "tasks"
-    ADD TOOL "team-report"
-    ADD TOOL "approve-request"
+    USE TOOL "calendar"
+    USE TOOL "tasks"
+    USE TOOL "team-report"
+    USE TOOL "approve-request"
 
 CASE "developer"
-    ADD TOOL "search-docs"
-    ADD TOOL "api-tester"
-    ADD TOOL "code-review"
+    USE TOOL "search-docs"
+    USE TOOL "api-tester"
+    USE TOOL "code-review"
 ```
 
 ---

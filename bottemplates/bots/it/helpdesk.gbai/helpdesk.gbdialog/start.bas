@@ -1,8 +1,8 @@
-ADD TOOL "create-ticket"
-ADD TOOL "check-ticket-status"
-ADD TOOL "my-tickets"
-ADD TOOL "update-ticket"
-ADD TOOL "close-ticket"
+USE TOOL "create-ticket"
+USE TOOL "check-ticket-status"
+USE TOOL "my-tickets"
+USE TOOL "update-ticket"
+USE TOOL "close-ticket"
 
 USE KB "helpdesk.gbkb"
 

@@ -23,9 +23,9 @@ The `CHANNEL` built-in variable is available during start.bas execution with val
 ' NO MAIN function needed - execution starts at line 1
 
 ' 1. Register tools for LLM to use
-ADD TOOL "create-order"
-ADD TOOL "track-shipment"
-ADD TOOL "customer-lookup"
+USE TOOL "create-order"
+USE TOOL "track-shipment"
+USE TOOL "customer-lookup"
 
 ' 2. Load knowledge bases
 USE KB "products"
@@ -137,7 +137,7 @@ RETURN #{ status: 200, orderId: orderId, message: "Order processed" }
 
 ### 4. LLM Tool Invocation
 
-When registered with `ADD TOOL`, scripts become callable by the LLM during conversation.
+When registered with `USE TOOL`, scripts become callable by the LLM during conversation.
 
 ```basic
 ' create-order.bas - Called by LLM when user wants to order
@@ -361,14 +361,14 @@ Register tools in `start.bas`, implement in separate files:
 ### start.bas
 ```basic
 ' Register tools - LLM can call these
-ADD TOOL "create-customer"
-ADD TOOL "update-customer"
-ADD TOOL "delete-customer"
+USE TOOL "create-customer"
+USE TOOL "update-customer"
+USE TOOL "delete-customer"
 
 ' Or clear and re-register
 CLEAR TOOLS
-ADD TOOL "order-management"
-ADD TOOL "inventory-check"
+USE TOOL "order-management"
+USE TOOL "inventory-check"
 ```
 
 ### create-customer.bas

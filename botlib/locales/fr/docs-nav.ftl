@@ -73,3 +73,24 @@ docs-dialog-cancel = Annuler
 
 # #3422 — shared GBModal prompt for inserting a link
 docs-link-url-prompt = Adresse du lien (URL) :
+
+# #3504-#3509 — paragraph preview, filmstrip, paper actions, task move, KR panel, project status
+docs-style-label = Paragraph style
+docs-heading-nav = Heading navigator
+docs-improve-title = Improve this paragraph
+docs-improve-context = Document {id} · revision {rev} · {chars} characters
+docs-improve-question = Improve this paragraph. Keep its meaning and preserve the surrounding formatting.
+docs-improve-placeholder = Describe how the paragraph should improve
+docs-improve-select = Select the paragraph you want to improve first.
+docs-improve-stale = The selected paragraph changed, so the draft was not created. Select it again.
+docs-style-preview-label = Preview: {style}. Enter applies, Escape reverts.
+docs-style-select = Place the caret in a paragraph before previewing a style.
+docs-style-readonly = This document is read-only.
+docs-style-lost = The paragraph changed before the style was applied. Preview again.
+docs-style-preview-p = Normal
+docs-style-preview-h1 = Heading 1
+docs-style-preview-h2 = Heading 2
+docs-style-preview-h3 = Heading 3
+docs-style-preview-blockquote = Quote
+docs-style-preview-pre = Code
+entity-chat-unavailable = The assistant panel is unavailable.

@@ -14,12 +14,12 @@ This template is perfect for:
 ## The Code
 
 ```basic
-ADD TOOL "checkout"
-ADD TOOL "search-product"
-ADD TOOL "add-to-cart"
-ADD TOOL "view-cart"
-ADD TOOL "track-order"
-ADD TOOL "product-details"
+USE TOOL "checkout"
+USE TOOL "search-product"
+USE TOOL "add-to-cart"
+USE TOOL "view-cart"
+USE TOOL "track-order"
+USE TOOL "product-details"
 
 data = FIND "products.csv"
 
@@ -280,7 +280,7 @@ These conversations show how the store template works in real-world scenarios.
 
 | Keyword | Purpose |
 |---------|---------|
-| `ADD TOOL` | Register e-commerce tools |
+| `USE TOOL` | Register e-commerce tools |
 | `FIND` | Load product catalog from CSV |
 | `ADD SUGGESTION` | Create quick action buttons |
 | `SET CONTEXT` | Define store context with product data |
@@ -466,7 +466,7 @@ RETURN cart
 ### Add Product Reviews
 
 ```basic
-ADD TOOL "show-reviews"
+USE TOOL "show-reviews"
 
 ' In show-reviews.bas
 PARAM product_id AS STRING DESCRIPTION "Product to show reviews for"
@@ -520,8 +520,8 @@ END IF
 ### Add Wishlist Feature
 
 ```basic
-ADD TOOL "add-to-wishlist"
-ADD TOOL "view-wishlist"
+USE TOOL "add-to-wishlist"
+USE TOOL "view-wishlist"
 
 ' In add-to-wishlist.bas
 PARAM product_id AS STRING DESCRIPTION "Product to add to wishlist"

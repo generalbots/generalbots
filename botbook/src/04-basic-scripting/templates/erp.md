@@ -14,9 +14,9 @@ This template is perfect for:
 ## The Code
 
 ```basic
-ADD TOOL "inventory-management"
-ADD TOOL "purchasing"
-ADD TOOL "erp-jobs"
+USE TOOL "inventory-management"
+USE TOOL "purchasing"
+USE TOOL "erp-jobs"
 
 SET CONTEXT "erp" AS "You are an ERP assistant helping with inventory management, purchasing, and warehouse operations. Help users receive inventory, ship orders, check stock levels, transfer between warehouses, and conduct cycle counts."
 
@@ -296,7 +296,7 @@ These conversations show how the ERP template works in real-world scenarios.
 
 | Keyword | Purpose |
 |---------|---------|
-| `ADD TOOL` | Register ERP operation tools |
+| `USE TOOL` | Register ERP operation tools |
 | `SET CONTEXT` | Define ERP assistant behavior |
 | `FIND` | Query inventory and orders |
 | `SAVE` | Record transactions |

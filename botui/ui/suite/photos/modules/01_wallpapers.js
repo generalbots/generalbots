@@ -204,12 +204,35 @@
       if (owner && owner !== scope) applyWallpaper("default", { quiet: true });
       return;
     }
-    if (owner === scope && storedWallpaper() === mine) return;
+    if (owner === scope) {
+      // #3380 — the per-user record is authoritative. A stale global key (for
+      // example after a storage cleanup) must not override it.
+      if (storedWallpaper() !== mine) applyWallpaper(mine, { quiet: true });
+      return;
+    }
     if (owner && owner !== scope) {
       applyWallpaper(mine, { quiet: true });
       setStatus(t("photos-wallpaper-restored", "Restored your saved background: { $name }.",
         { name: label(find(mine)) }));
     }
+  }
+
+  function bindRestore() {
+    if (bindRestore.bound) return;
+    bindRestore.bound = true;
+    window.addEventListener("focus", function () {
+      restoreForUser();
+      previewId = storedWallpaper();
+      updatePreview();
+    });
+    window.addEventListener("storage", function (event) {
+      var key = event && event.key;
+      if (key === WALL_KEY || key === OWNER_KEY || (key && key.indexOf(USER_PREFIX) === 0)) {
+        restoreForUser();
+        previewId = storedWallpaper();
+        updatePreview();
+      }
+    });
   }
 
   function init() {
@@ -218,6 +241,7 @@
     grid.dataset.gbWallpaperInit = "1";
     renderGrid();
     restoreForUser();
+    bindRestore();
     previewId = storedWallpaper();
     updatePreview();
 

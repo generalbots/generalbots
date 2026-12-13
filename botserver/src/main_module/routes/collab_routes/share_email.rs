@@ -77,7 +77,8 @@ pub(crate) fn plan_share_email(
 fn share_url(resource_type: &str, resource_id: &str) -> Option<String> {
     let base = botcore::product::get_public_base_url()?;
     let (app, _) = resource_deep_target(resource_type);
-    Some(format!("{base}/{app}?id={resource_id}"))
+    let key = resource_query_param(resource_type);
+    Some(format!("{base}/{app}?{key}={resource_id}"))
 }
 
 /// Send the prepared email and persist the delivery state. Runs on the

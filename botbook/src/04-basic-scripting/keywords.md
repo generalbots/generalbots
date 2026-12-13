@@ -144,7 +144,7 @@ Scripts execute from line 1 - no `MAIN` or entry point needed:
 ```basic
 ' ✅ CORRECT - Start directly
 TALK "Hello!"
-ADD TOOL "my-tool"
+USE TOOL "my-tool"
 
 ' ❌ WRONG - Don't use MAIN
 SUB MAIN()

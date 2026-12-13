@@ -22,7 +22,7 @@ A row may claim `Implemented` only when a registration exists:
 `convert_multiword_keywords.rs`. `get_all_keywords()` is a list of names, not a
 list of features — a name with nothing behind it is moved to
 `get_unavailable_keywords()` instead of staying in the catalog, and the
-generated index renders both lists. `ADD TOOL` is still advertised but
+generated index renders both lists. `USE TOOL` is still advertised but
 unregistered; `USE MCP`, `BOT REFLECTION`, `USER FACTS`, `SECURITY …`,
 `PLAN START`/`PLAN END` and the other phantom verbs were removed from the
 catalog and now appear under "Unavailable (not registered)" with the real

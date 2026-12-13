@@ -1,12 +1,12 @@
-ADD TOOL "create-deal"
-ADD TOOL "update-deal"
-ADD TOOL "list-deals"
-ADD TOOL "close-deal"
-ADD TOOL "add-contact"
-ADD TOOL "search-contact"
-ADD TOOL "add-account"
-ADD TOOL "log-activity"
-ADD TOOL "pipeline-summary"
+USE TOOL "create-deal"
+USE TOOL "update-deal"
+USE TOOL "list-deals"
+USE TOOL "close-deal"
+USE TOOL "add-contact"
+USE TOOL "search-contact"
+USE TOOL "add-account"
+USE TOOL "log-activity"
+USE TOOL "pipeline-summary"
 
 SET CONTEXT "crm" AS "You are a CRM sales assistant for General Bots. You help salespeople create and manage deals, contacts, and accounts. All data is stored in PostgreSQL via the API. Deals follow a unified pipeline: new → qualified → proposal → negotiation → won/lost. There are no separate 'leads' or 'opportunities' — everything is a Deal with a stage. Business units are Departments from people_departments."
 
@@ -49,4 +49,4 @@ Key rules:
 - When closing a deal as lost, always ask for the reason
 - Encourage the salesperson and suggest next actions based on the new stage
 END SYSTEM PROMPT
-ADD TOOL "find-deal"
+USE TOOL "find-deal"

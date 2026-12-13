@@ -9,12 +9,22 @@ pub async fn list_emails_htmx(
     let folder = params.get("folder").cloned().unwrap_or_else(|| "inbox".to_string());
     // #3482 — `label` filters by category without changing the folder.
     let label = params.get("label").cloned().filter(|value| !value.trim().is_empty());
+    let account = params
+        .get("account")
+        .and_then(|value| Uuid::parse_str(value).ok());
     let user_id = match extract_user_from_session(&headers) {
         Ok(id) => id,
         Err(_) => return axum::response::Html(r#"<div class="empty-state"><h3 data-i18n="mail-thread-signin-required">Sign in to change this conversation</h3></div>"#.to_string()),
     };
 
-    super::mail_list_render::render_mail_list_filtered(&state, user_id, &folder, label.as_deref()).await
+    super::mail_list_render::render_mail_list_filtered(
+        &state,
+        user_id,
+        &folder,
+        label.as_deref(),
+        account,
+    )
+    .await
 }
 #[cfg(not(feature = "mail"))]
 pub async fn list_emails_htmx(

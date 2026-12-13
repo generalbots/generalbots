@@ -35,12 +35,12 @@ This template is perfect for:
 ## The Code
 
 ```basic
-ADD TOOL "request-data"
-ADD TOOL "export-data"
-ADD TOOL "delete-data"
-ADD TOOL "manage-consents"
-ADD TOOL "rectify-data"
-ADD TOOL "object-processing"
+USE TOOL "request-data"
+USE TOOL "export-data"
+USE TOOL "delete-data"
+USE TOOL "manage-consents"
+USE TOOL "rectify-data"
+USE TOOL "object-processing"
 
 USE KB "privacy.gbkb"
 
@@ -327,7 +327,7 @@ These conversations show how the privacy template works in real-world scenarios.
 
 | Keyword | Purpose |
 |---------|---------|
-| `ADD TOOL` | Register privacy rights tools |
+| `USE TOOL` | Register privacy rights tools |
 | `USE KB` | Load privacy policy knowledge base |
 | `ADD SUGGESTION` | Create quick action buttons for rights |
 | `SET CONTEXT` | Define privacy assistant behavior |

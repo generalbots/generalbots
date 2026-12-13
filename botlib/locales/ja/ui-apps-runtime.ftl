@@ -253,6 +253,24 @@ campaign-wizard-channels = チャネル
 # semantic i18n key (#2542)
 campaign-wizard-launch-campaign = キャンペーンを開始
 
+# semantic i18n key (#3376)
+campaign-new = 新しいキャンペーン
+
+# semantic i18n key (#3376)
+campaigns-all = モニター
+
+# semantic i18n key (#3376)
+campaigns-lists = リスト
+
+# semantic i18n key (#3376)
+campaigns-templates = テンプレート
+
+# semantic i18n key (#3376)
+campaigns-title = キャンペーンスタジオ
+
+# semantic i18n key (#3376)
+templates-title = メッセージテンプレート
+
 # semantic i18n key (#2542)
 campaigns-loading = キャンペーンを読み込み中…
 
@@ -806,3 +824,22 @@ table-result-count-one = 1 件の結果
 table-no-results = 結果はありません
 table-sort-ascending = { $column } で昇順に並べ替えました
 table-sort-descending = { $column } で降順に並べ替えました
+
+# #3504-#3509 — paragraph preview, filmstrip, paper actions, task move, KR panel, project status
+project-status-panel-title = Project status
+project-blockers-none = No blocked tasks.
+project-next-milestone = Next milestone
+project-no-date = No date
+project-no-milestone = No upcoming milestone.
+project-linked-tasks = Linked tasks
+project-no-linked-tasks = No tasks are linked by a dependency yet.
+project-blockers = Blockers
+project-status-counts = {open} open · {done} complete · {total} total
+project-complete-preview-title = Open tasks before completing
+project-complete-preview-hint = These tasks are still open. Completing the project does not close them.
+project-complete-no-open = No open tasks.
+project-complete-apply = Mark complete
+project-status-cancelled = Status change cancelled. Nothing was saved.
+project-status-saving = Saving the new status…
+project-status-saved = Status saved. Reloading the project…
+project-status-rejected = The status change was rejected: {error}. The project and its tasks are unchanged.

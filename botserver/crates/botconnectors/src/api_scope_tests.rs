@@ -1,9 +1,9 @@
-//! #3580 — a connector id is not a capability.
-//!
-//! The route takes `:id` from the URL, so every statement that reads, syncs,
-//! disconnects or deletes a grant must also bind the admin's verified
-//! `org_id`. A foreign id then matches no row and the handler answers 404
-//! without leaking the connection's existence.
+// #3580 — a connector id is not a capability.
+//
+// The route takes `:id` from the URL, so every statement that reads, syncs,
+// disconnects or deletes a grant must also bind the admin's verified
+// `org_id`. A foreign id then matches no row and the handler answers 404
+// without leaking the connection's existence.
 
 use super::*;
 

@@ -63,7 +63,7 @@ are worth naming so a reader does not copy them:
 | `SET BOT MEMORY "key" AS value` | `SET BOT MEMORY "key", value` |
 | `GET "url" WITH a, b` | `GET "url"`; put query parameters in the URL string |
 | `SEND EMAIL TO x WITH body` | `SEND MAIL to, subject, body`, or the `SEND_TEMPLATE` form |
-| `ADD TOOL "name"` | `USE TOOL "name"`; `ADD TOOL` has no registration |
+| `USE TOOL "name"` | `USE TOOL "name"`; `USE TOOL` has no registration |
 
 ## Where the owner page is
 

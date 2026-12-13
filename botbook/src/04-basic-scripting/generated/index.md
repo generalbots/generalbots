@@ -64,13 +64,7 @@ drift report, not a feature list.
 
 | Name | `.bas` files with a statement |
 |---|---|
-| `ADD TOOL` | 20 |
 | `url` | 3 |
-
-`ADD TOOL` is template-only: 20 `.bas` files under `bottemplates/`
-use it, no registration exists, and `USE TOOL` is the implemented form.
-Either implement it as an alias of `USE TOOL` or migrate those templates;
-until then the reference never marks it implemented.
 
 ## Unavailable (not registered)
 

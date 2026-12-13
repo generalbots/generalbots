@@ -39,12 +39,17 @@
   function readQueue() {
     try {
       var raw = window.sessionStorage.getItem(STORE_KEY);
-      if (!raw) return [];
+      if (!raw) return inMemoryQueue();
       var parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : [];
+      return Array.isArray(parsed) ? parsed : inMemoryQueue();
     } catch (error) {
-      return [];
+      return inMemoryQueue();
     }
+  }
+
+  function inMemoryQueue() {
+    var draft = window.__gbMailPendingDraft;
+    return draft ? [{ token: "memory", draft: draft }] : [];
   }
 
   function writeQueue(queue) {
@@ -172,6 +177,12 @@
   }
 
   function saveThenReplace(draft) {
+    if (Array.isArray(window.__mailPendingAttachments) &&
+        window.__mailPendingAttachments.length > 0) {
+      // Attachments belong to the open draft and cannot be written to the
+      // server draft row, so replacing the composer would drop them.
+      return Promise.resolve(waiting());
+    }
     if (typeof window.saveDraft !== "function") return Promise.resolve(waiting());
     var form = field("compose-form");
     if (!form) return Promise.resolve(waiting());
@@ -216,6 +227,9 @@
       : Promise.resolve(applyDraft(draft));
     return proceed.then(function (applied) {
       if (!applied) return false;
+      if (window.__gbMailPendingDraft === entry.draft) {
+        window.__gbMailPendingDraft = null;
+      }
       var remaining = readQueue().filter(function (item) {
         return !(item && item.token === entry.token);
       });

@@ -287,7 +287,10 @@ apps-menu-aria-close = Fermer le menu des applications
 # --- #2921 missing keys added to every locale catalogue ---
 palette-kind-tour = Visite guidée
 palette-show-tour = Afficher la visite
-palette-show-tour-hint = Afficher la visite du produit
+palette-show-tour-hint = la visite : { $app } Afficher la visite du produit
+palette-resume-tour = Reprendre la visite : { $app }
+palette-restart-tour = Redémarrer la visite : { $app }
+palette-skip-tour = Passer
 sidebar-app-hide = Masquer { $app } de cette barre
 sidebar-apps-count-off = { $count } masqués
 sidebar-apps-empty = Aucune application à afficher

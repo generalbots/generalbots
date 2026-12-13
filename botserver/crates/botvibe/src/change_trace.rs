@@ -157,8 +157,7 @@ pub fn validate_trace(rows: &[Value]) -> TraceReport {
                         "deploy record does not carry the original request environment".to_string(),
                     ));
                 }
-                if env == "production"
-                    && row.get("approved").and_then(Value::as_bool) != Some(true)
+                if env == "production" && row.get("approved").and_then(Value::as_bool) != Some(true)
                 {
                     problems.push(problem(
                         "production_not_approved",

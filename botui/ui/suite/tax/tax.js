@@ -251,27 +251,11 @@ function setSpedStatus(node, text, state) {
   node.dataset.gbSpedState = state;
 }
 
-function spedNoPeriods() {
-  return t('tax-sped-no-periods',
-    'No SPED period recorded — this server cannot generate the file.');
-}
-
-function spedRequestError(status) {
-  if (status === 401 || status === 403) {
-    return t('tax-sped-auth-error',
-      'SPED records unavailable: sign in with permission to read tax data (HTTP {status}).',
-      { status: String(status) });
-  }
-  return t('tax-sped-endpoint-error',
-    'SPED records unavailable: the server has no working SPED list route (HTTP {status}).',
-    { status: String(status) });
-}
-
 async function loadSpedStatus() {
   const contribStatus = document.getElementById('spedContribStatus');
   const fiscalStatus = document.getElementById('spedFiscalStatus');
-  setSpedStatus(contribStatus, spedUnavailableReason(), 'readonly');
-  setSpedStatus(fiscalStatus, spedUnavailableReason(), 'readonly');
+  setSpedStatus(contribStatus, TaxValidation.spedUnavailableReason(), 'readonly');
+  setSpedStatus(fiscalStatus, TaxValidation.spedUnavailableReason(), 'readonly');
   try {
     const resp = await fetch(`${API_BASE}/sped`);
     if (!resp.ok) throw Object.assign(new Error(`HTTP ${resp.status}`), { status: resp.status });
@@ -280,7 +264,7 @@ async function loadSpedStatus() {
     const latest = (kind) => rows.find((row) => row && row.kind === kind);
     const describe = (kind) => {
       const row = latest(kind);
-      if (!row) return spedNoPeriods();
+      if (!row) return TaxValidation.spedNoPeriods();
       const status = row.status || t('tax-sped-status-unknown', 'Unknown status');
       return t('tax-sped-last-period',
         'Last period {period}: {status} — generation not supported.',
@@ -291,7 +275,7 @@ async function loadSpedStatus() {
   } catch (err) {
     const status = err && err.status ? err.status : 0;
     console.error('Failed to load SPED:', err);
-    const message = status ? spedRequestError(status) : spedUnavailableReason();
+    const message = status ? TaxValidation.spedRequestError(status) : TaxValidation.spedUnavailableReason();
     setSpedStatus(contribStatus, message, 'error');
     setSpedStatus(fiscalStatus, message, 'error');
   }
@@ -311,7 +295,7 @@ function validateBeforeSubmit(tab) {
 
 function setSubmitState(state, detail) {
   if (!window.GBTaxValidation) return;
-  window.GBTaxValidation.setState(state, detail || '');
+  TaxValidation.setState(state, detail || '');
 }
 
 async function postNfe() {
@@ -334,7 +318,7 @@ async function postNfe() {
     }
   };
 
-  if (!validateBeforeSubmit('nfe')) return;
+  if (!TaxValidation.guard('nfe')) return;
   try {
     setSubmitState('checking');
     setSubmitState('submitting');
@@ -365,7 +349,7 @@ async function postNfse() {
   };
 
   try {
-    if (!validateBeforeSubmit('nfse')) return;
+    if (!TaxValidation.guard('nfse')) return;
     setSubmitState('checking');
     setSubmitState('submitting');
     const resp = await fetch(`${API_BASE}/nfse`, {
@@ -397,7 +381,7 @@ async function postCte() {
   };
 
   try {
-    if (!validateBeforeSubmit('cte')) return;
+    if (!TaxValidation.guard('cte')) return;
     setSubmitState('checking');
     setSubmitState('submitting');
     const resp = await fetch(`${API_BASE}/cte`, {
@@ -460,7 +444,7 @@ window.GBTax = {
   spedSupport: SPED_SUPPORT,
   spedUnavailableReason: spedUnavailableReason,
   formatSpedLabel: function (row) {
-    if (!row) return spedNoPeriods();
+    if (!row) return TaxValidation.spedNoPeriods();
     return (row.period || '-') + ': ' + (row.status || 'unknown');
   }
 };

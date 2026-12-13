@@ -33,12 +33,12 @@ This template is perfect for:
 ## The Code
 
 ```basic
-ADD TOOL "enrollment"
-ADD TOOL "course-info"
-ADD TOOL "schedule"
-ADD TOOL "grades"
-ADD TOOL "tuition"
-ADD TOOL "support"
+USE TOOL "enrollment"
+USE TOOL "course-info"
+USE TOOL "schedule"
+USE TOOL "grades"
+USE TOOL "tuition"
+USE TOOL "support"
 
 USE KB "edu.gbkb"
 
@@ -271,7 +271,7 @@ These conversations show how the education template works in real-world scenario
 
 | Keyword | Purpose |
 |---------|---------|
-| `ADD TOOL` | Register enrollment and academic tools |
+| `USE TOOL` | Register enrollment and academic tools |
 | `USE KB` | Load educational knowledge base |
 | `ADD SUGGESTION` | Create quick action buttons |
 | `SET CONTEXT` | Define educational assistant behavior |
@@ -442,7 +442,7 @@ RETURN enrollments
 ### Add Course Recommendations
 
 ```basic
-ADD TOOL "recommend-courses"
+USE TOOL "recommend-courses"
 
 ' Based on major and completed courses
 completed = FIND "enrollments.csv", "student_id = '" + student_id + "' AND grade >= 'C'"
@@ -471,7 +471,7 @@ NEXT
 ### Add Academic Calendar Integration
 
 ```basic
-ADD TOOL "important-dates"
+USE TOOL "important-dates"
 
 dates = FIND "academic_calendar.csv", "date >= '" + NOW() + "' AND date <= '" + DATEADD(NOW(), 30, 'days') + "'"
 
@@ -484,7 +484,7 @@ NEXT
 ### Add Advisor Scheduling
 
 ```basic
-ADD TOOL "book-advisor"
+USE TOOL "book-advisor"
 
 PARAM preferred_date AS DATE DESCRIPTION "Preferred date for appointment"
 
@@ -509,7 +509,7 @@ END IF
 ### Add Document Requests
 
 ```basic
-ADD TOOL "request-transcript"
+USE TOOL "request-transcript"
 
 PARAM delivery_method AS STRING LIKE "email" DESCRIPTION "Delivery: email, mail, or pickup"
 

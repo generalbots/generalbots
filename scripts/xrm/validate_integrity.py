@@ -252,7 +252,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Validate/repair XRM portfolio migration and pipeline integrity."
     )
-    parser.add_argument("--target", type=Path, default=Path("xrm_target.db"))
+    parser.add_argument(
+        "--target",
+        type=Path,
+        default=Path(os.environ.get("XRM_TARGET_DB", "xrm_target.db")),
+        help="SQLite mirror to validate (default: XRM_TARGET_DB or xrm_target.db)",
+    )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true", help="report only, write nothing (default)")
     mode.add_argument("--apply", action="store_true", help="persist the repair plan")

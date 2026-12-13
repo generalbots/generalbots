@@ -277,9 +277,15 @@
     html += "</div>";
     html += '<div class="gb-palette-footer">';
     if (state.total > results.length) {
-      html += '<button type="button" class="gb-palette-more" id="gb-palette-more"></button>';
+      html += '<button type="button" class="gb-palette-more" id="gb-palette-more">' +
+        escapeHtml(tr("palette-more", "Show {count} more ({shown} of {total})", {
+          count: Math.min(PAGE, state.total - results.length),
+          shown: results.length,
+          total: state.total,
+        })) + "</button>";
     }
-    html += '<span class="gb-palette-count" role="status" aria-live="polite"></span>';
+    html += '<span class="gb-palette-count" role="status" aria-live="polite">' +
+      escapeHtml(tr("palette-count", "{shown} of {total} results", { shown: results.length, total: state.total })) + "</span>";
     html += '<span class="gb-palette-hint">' + tr("palette-hint", "↑↓ navigate · Enter run · Esc close · Ctrl+K toggle") + "</span>";
     html += "</div>";
 

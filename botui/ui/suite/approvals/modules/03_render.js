@@ -94,7 +94,7 @@
         '<td class="gb-appr-mono">' + esc(shortHash(record.version_hash)) + '</td>' +
         '<td><button type="button" class="gb-appr-btn" data-action="view" data-id="' + esc(record.id) + '">' + esc(t("approvals-action-view")) + '</button></td>' +
         '</tr>';
-    }).join("");
+    });
     host.innerHTML = '<table class="gb-appr-table"><thead><tr>' +
       '<th>' + esc(t("approvals-col-doc")) + '</th>' +
       '<th>' + esc(t("approvals-col-status")) + '</th>' +
@@ -116,13 +116,11 @@
       host.innerHTML = '<p class="gb-appr-empty" role="status" aria-live="polite">' + esc(message) + "</p>";
       return;
     }
-    var route = record.route || [];
-    var step = route[record.current_step];
     var published = record.published;
     var html = '<div><span class="gb-appr-badge ' + esc(record.status) + '">' +
       esc(A.statusLabel(record.status)) + '</span></div>' +
       '<div><strong>' + esc(t("approvals-label-version")) + ':</strong> <span class="gb-appr-mono">' + esc(record.version_hash) + '</span></div>' +
-      '<div><strong>' + esc(t("approvals-label-step")) + ':</strong> ' + esc(step ? step.id : "—") + '</div>' +
+      '<div><strong>' + esc(t("approvals-label-step")) + ':</strong> ' + esc(stepLabel(record)) + '</div>' +
       '<div><strong>' + esc(t("approvals-label-due")) + ':</strong> ' + esc(record.due_at || "—") + '</div>';
     if (published) {
       html += '<div><strong>' + esc(t("approvals-label-records")) + ':</strong> ' + esc(published.records_entry) + '</div>' +
@@ -139,6 +137,16 @@
       host.innerHTML = '<p class="gb-appr-empty">' + esc(t("approvals-empty-trail")) + "</p>";
       return;
     }
+    // One timeline entry per confirmed decision: a retry that re-reads the
+    // trail must not duplicate the row.
+    var seenDecisions = {};
+    decisions = decisions.filter(function (decision) {
+      var key = [decision.actor, decision.decision, decision.decided_at || decision.at ||
+        decision.created_at, decision.step_id, decision.version_hash, decision.signature].join("|");
+      if (seenDecisions[key]) return false;
+      seenDecisions[key] = true;
+      return true;
+    });
     host.innerHTML = decisions.map(function (decision) {
       var key = DECISION_KEYS[decision.decision];
       var label = key ? t(key) : String(decision.decision);
@@ -160,8 +168,16 @@
     var step = record.route && record.route[record.current_step];
     var actor = step && step.approvers && step.approvers.length ? step.approvers[0] : record.owner;
     var disabled = record.status === "published" || record.status === "invalidated";
+    var stale = Boolean(A.revision && A.revision.blocked && A.revision.blocked());
     var block = function (disabledFlag) { return disabled || disabledFlag ? " disabled" : ""; };
+    var staleBlock = function () { return disabled || stale ? " disabled" : ""; };
     host.innerHTML =
+      (stale
+        ? '<p class="gb-appr-rev-warning" role="alert">' +
+          esc(t("approvals-stale-blocked",
+            "The document revision changed. Approve, sign and publish are blocked until you compare the fresh revision.")) +
+          "</p>"
+        : "") +
       '<div class="gb-appr-actions-row">' +
       '<label for="apprActor">' + esc(t("approvals-field-actor")) + '</label>' +
       '<input id="apprActor" type="text" value="' + esc(actor) + '" />' +
@@ -173,11 +189,11 @@
       '<input id="apprHash" type="text" value="' + esc(record.version_hash) + '" />' +
       '</div>' +
       '<div class="gb-appr-actions-row">' +
-      '<button type="button" class="gb-appr-btn gb-appr-btn-primary" data-action="approve"' + block() + '>' + esc(t("approvals-action-approve")) + '</button>' +
+      '<button type="button" class="gb-appr-btn gb-appr-btn-primary" data-action="approve"' + staleBlock() + '>' + esc(t("approvals-action-approve")) + '</button>' +
       '<button type="button" class="gb-appr-btn gb-appr-btn-danger" data-action="reject"' + block() + '>' + esc(t("approvals-action-reject")) + '</button>' +
       '<button type="button" class="gb-appr-btn" data-action="changes"' + block() + '>' + esc(t("approvals-action-request-changes")) + '</button>' +
-      '<button type="button" class="gb-appr-btn" data-action="sign"' + block() + '>' + esc(t("approvals-action-sign")) + '</button>' +
-      '<button type="button" class="gb-appr-btn" data-action="publish"' + block(record.status !== "signed") + '>' + esc(t("approvals-action-publish")) + '</button>' +
+      '<button type="button" class="gb-appr-btn" data-action="sign"' + staleBlock() + '>' + esc(t("approvals-action-sign")) + '</button>' +
+      '<button type="button" class="gb-appr-btn" data-action="publish"' + (disabled || stale || record.status !== "signed" ? " disabled" : "") + '>' + esc(t("approvals-action-publish")) + '</button>' +
       '<button type="button" class="gb-appr-btn" data-action="verify"' + block() + '>' + esc(t("approvals-action-verify")) + '</button>' +
       '<button type="button" class="gb-appr-btn" data-action="breach"' + block() + '>' + esc(t("approvals-action-simulate-breach")) + '</button>' +
       '<button type="button" class="gb-appr-btn" data-action="edit"' + block() + '>' + esc(t("approvals-action-edit-content")) + '</button>' +
@@ -203,6 +219,7 @@
     renderTrail(A.state.record);
     renderActions(A.state.record);
     renderDelegate(A.state.record);
+    if (A.revision && typeof A.revision.render === "function") A.revision.render();
   }
 
   A.render = {

@@ -69,8 +69,11 @@ test("#2505: keyboard navigation moves the active item and Enter runs it", funct
   input.dispatchEvent(f.event({ type: "keydown", key: "ArrowDown", target: input }));
   assert(f.items()[1].classList.contains("gb-palette-item-active"), "ArrowDown must move selection");
   input.dispatchEvent(f.event({ type: "keydown", key: "Enter", target: input }));
-  equal(f.launches.length, 1, "Enter must launch one app");
-  assert(f.launches[0].appId.length > 0, "launch missing app id");
+  // #3599 — actions rank above applications, so the second row is a command:
+  // running it either opens a deep link, launches an app or stages a chat
+  // request. The invariant is "Enter runs the selected row exactly once".
+  var ran = f.launches.length + f.deepLinks.length + (f.chatInput.value ? 1 : 0);
+  equal(ran, 1, "Enter must run the selected row once");
 });
 
 test("#2505: a command deep link without placeholders opens the exact app", function () {

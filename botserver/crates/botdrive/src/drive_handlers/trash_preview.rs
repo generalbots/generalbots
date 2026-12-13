@@ -124,9 +124,17 @@ async fn destination_occupancy(
             }
         }
     } else {
-        match drive.get_object(&row.bucket, &row.original_path).await {
-            Ok(_) => (true, 1),
-            Err(_) => (false, 0),
+        match drive.object_exists(&row.bucket, &row.original_path).await {
+            Ok(true) => (true, 1),
+            Ok(false) => (false, 0),
+            Err(e) => {
+                log::warn!(
+                    "Could not check restore destination {}/{}: {e}",
+                    row.bucket,
+                    row.original_path
+                );
+                (false, 0)
+            }
         }
     }
 }
