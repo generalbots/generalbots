@@ -96,6 +96,69 @@ pub fn find_active_by_provider(
     .optional()?)
 }
 
+/// Active connection of this provider owned by the caller (#3523).
+///
+/// An interrupted OAuth setup resumes into this row instead of creating a
+/// second connection for the same provider. A branch-shared row owned by
+/// someone else is deliberately not returned: resuming must never overwrite
+/// another user's grant.
+pub fn find_active_owned_by_provider(
+    conn: &mut PgConnection,
+    scope: &ConnectionScope,
+    provider_slug: &str,
+) -> Result<Option<Uuid>, IntegrationError> {
+    #[derive(diesel::QueryableByName)]
+    struct IdRow {
+        #[diesel(sql_type = diesel::sql_types::Uuid)]
+        id: Uuid,
+    }
+    Ok(diesel::sql_query(
+        "SELECT id FROM integration_connections \
+         WHERE provider_slug = $5 AND status = 'active' \
+         AND org_id = $1 AND branch_id = $2 AND bot_id = $3 AND owner_user_id = $4 \
+         ORDER BY created_at DESC LIMIT 1",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(scope.org_id)
+    .bind::<diesel::sql_types::Uuid, _>(scope.branch_id)
+    .bind::<diesel::sql_types::Uuid, _>(scope.bot_id)
+    .bind::<diesel::sql_types::Uuid, _>(scope.owner_user_id())
+    .bind::<diesel::sql_types::Text, _>(provider_slug)
+    .get_result::<IdRow>(conn)
+    .optional()?
+    .map(|row| row.id))
+}
+
+/// Replace the OAuth grant of an existing connection (#3523).
+///
+/// The Vault path stays the same because the connection id does; only the
+/// evidence of the new grant changes. The credential version advances once so
+/// the Connected inventory reflects the refresh.
+pub fn update_oauth_grant(
+    conn: &mut PgConnection,
+    scope: &ConnectionScope,
+    connection_id: Uuid,
+    granted_scopes: &serde_json::Value,
+    expires_at: Option<DateTime<Utc>>,
+) -> Result<bool, IntegrationError> {
+    let affected = diesel::sql_query(
+        "UPDATE integration_connections \
+         SET granted_scopes = $5, expires_at = $6, status = 'active', \
+             last_refreshed_at = NOW(), credential_version = credential_version + 1, \
+             updated_at = NOW() \
+         WHERE id = $7 AND org_id = $1 AND branch_id = $2 AND bot_id = $3 \
+           AND owner_user_id = $4",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(scope.org_id)
+    .bind::<diesel::sql_types::Uuid, _>(scope.branch_id)
+    .bind::<diesel::sql_types::Uuid, _>(scope.bot_id)
+    .bind::<diesel::sql_types::Uuid, _>(scope.owner_user_id())
+    .bind::<diesel::sql_types::Jsonb, _>(granted_scopes)
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(expires_at)
+    .bind::<diesel::sql_types::Uuid, _>(connection_id)
+    .execute(conn)?;
+    Ok(affected > 0)
+}
+
 pub fn insert(
     conn: &mut PgConnection,
     scope: &ConnectionScope,

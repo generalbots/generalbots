@@ -6,8 +6,14 @@
 // without leaking the connection's existence.
 
 fn assert_scoped(label: &str, sql: &str, org: &str, owner: &str) {
-    assert!(sql.contains(org), "{label} lost its workspace predicate: {sql}");
-    assert!(sql.contains(owner), "{label} lost its owner predicate: {sql}");
+    assert!(
+        sql.contains(org),
+        "{label} lost its workspace predicate: {sql}"
+    );
+    assert!(
+        sql.contains(owner),
+        "{label} lost its owner predicate: {sql}"
+    );
     assert!(
         !sql.contains("WHERE id = $1\""),
         "{label} still addresses a connection by id alone: {sql}"

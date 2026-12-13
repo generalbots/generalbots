@@ -24,7 +24,7 @@
     }
 
     function esc(value) {
-        if (app && typeof app.esc === 'function') return esc(value);
+        if (app && typeof app.esc === 'function') return app.esc(value);
         return String(value === null || value === undefined ? '' : value)
             .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -68,6 +68,11 @@
         var b = amountOf(plat);
         if (a === null || b === null) return null;
         return Math.round((a - b) * 100) / 100;
+    }
+
+    function displayAmount(row) {
+        var value = amountOf(row);
+        return value === null ? '—' : money(value);
     }
 
     function canDecide() {
@@ -141,8 +146,8 @@
             definition('banking-compare-platform', t('banking-compare-platform', 'Matching record'),
                 esc(current.plat.description || current.plat.order_id || '—')) +
             definition('banking-compare-amount', t('banking-compare-amount', 'Amount'),
-                esc(currencyOf(current.bank) + ' ' + money(current.bank.amount) + ' / ' +
-                    currencyOf(current.plat) + ' ' + money(current.plat.amount))) +
+                esc(currencyOf(current.bank) + ' ' + displayAmount(current.bank) + ' / ' +
+                    currencyOf(current.plat) + ' ' + displayAmount(current.plat))) +
             definition('banking-compare-date', t('banking-compare-date', 'Date'),
                 esc((current.bank.date || '—') + ' / ' + (current.plat.date || '—'))) +
             definition('banking-compare-currency', t('banking-compare-currency', 'Currency'),
@@ -205,7 +210,7 @@
             app.state.selectedBank = null;
             app.state.selectedPlat = null;
             document.querySelectorAll('.reconcile-item.selected').forEach(function (node) { node.classList.remove('selected'); });
-            await app.loadReconcile();
+            if (typeof app.loadReconcile === 'function') await app.loadReconcile();
             setStatus(t('banking-compare-confirmed', 'Match confirmed once. It is still present after reload.'), 'success');
         } catch (error) {
             setStatus(t('banking-compare-failed', 'The match could not be confirmed (HTTP {status}).', { status: '?' }), 'error');
@@ -333,7 +338,8 @@
                 return;
             }
         }
-        renderOrders(panel, platform, items, items.length || ordersSupported(platform) ? 'ready' : 'unavailable');
+        var ready = items.length > 0 || hasLocalSource || ordersSupported(platform);
+        renderOrders(panel, platform, items, ready ? 'ready' : 'unavailable');
     };
 
     app.closePlatformOrders = function () {

@@ -1767,3 +1767,29 @@ store-detail-ask-question = What can I do with this app, and which commands does
 store-detail-context = App: {name}
 store-chat-unavailable = Chat is not available here. Open Chat from the desktop to ask about this app.
 store-open-unavailable = This app has no launch route in the current deployment.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+learn-app-continue-eyebrow = Continue learning
+learn-app-resume = Resume
+learn-app-continue = Continue
+learn-app-start-course = Start Course
+learn-app-review = Review
+learn-app-completed = Completed
+learn-app-enrolled = Enrolled
+learn-app-continue-meta = {pct}% complete · {lessons} lessons · one next action
+learn-app-lessons = lessons
+learn-app-enrolled-count = enrolled
+learn-app-state-completed = Completed
+learn-app-state-enrolled = Enrolled
+learn-app-state-not-enrolled = Not enrolled
+learn-app-enroll-idempotent = You are already enrolled. This lesson keeps your confirmed progress.
+learn-app-enrolling = Enrolling…
+learn-app-enrolled-ok = Enrolled. Your progress will be saved as you complete lessons.
+learn-app-enroll-failed = Enrollment was not saved. Check your session and try again.
+learn-app-retry = Retry enrollment
+learn-app-explain-section = Explain this section
+learn-app-explain-question = Can you explain the main idea of this section?
+learn-app-explain-context = Lesson: {course} · overview
+learn-app-chat-unavailable = Chat is not available here. Open Chat from the desktop to explain a lesson section.

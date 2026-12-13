@@ -37,6 +37,8 @@ pub fn render_series(
         "interval": "1h",
         "start": start,
         "filters": filters,
+        // The brush appends the selected UTC window to this endpoint.
+        "drilldown": "/api/ui/analytics/drilldown",
         "buckets": buckets,
     });
     match serde_json::to_string(&payload) {
@@ -66,6 +68,7 @@ mod tests {
         assert!(html.contains("\"value\":3.0"));
         assert!(html.contains("\"value\":4.0"));
         assert!(html.contains("messages.timeseries"));
+        assert!(html.contains("\"drilldown\":\"/api/ui/analytics/drilldown\""));
     }
 
     #[test]

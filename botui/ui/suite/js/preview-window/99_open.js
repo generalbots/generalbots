@@ -257,7 +257,6 @@
     state.generation += 1;
     state.zoom = 1;
     state.fit = true;
-    state.renderedMime = "";
     stop();
     setName();
     setZoom(1, true);

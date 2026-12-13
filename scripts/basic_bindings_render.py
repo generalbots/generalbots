@@ -20,6 +20,13 @@ def _cell(text: str) -> str:
     return str(text).replace("|", "\\|").replace("\n", " ").strip()
 
 
+def _rust_str(text: str) -> str:
+    """Quote a Rust string literal, keeping embedded double quotes valid."""
+    if '"' in text:
+        return f'r#"{text}"#'
+    return f'"{text}"'
+
+
 def binding_rows(bindings: dict, profile: str = "default") -> list[str]:
     rows = ["| Advertised | Binding | Arity | Feature | Owner | Fixture | Status |",
             "|---|---|---|---|---|---|---|"]
@@ -63,7 +70,7 @@ def rust_bindings(bindings: dict) -> str:
         "pub const BINDINGS: &[(&str, Option<&str>)] = &[",
     ]
     for name, expression in entries:
-        value = f'Some("{expression}")' if expression else "None"
+        value = f"Some({_rust_str(expression)})" if expression else "None"
         lines.append(f'    ("{name}", {value}),')
     lines += [
         "];",

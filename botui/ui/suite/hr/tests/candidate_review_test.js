@@ -43,8 +43,8 @@ assert.ok(chat.includes("GBEntityChat.open") && !/fetch\(|XMLHttpRequest|WebSock
   "the handoff only seeds a draft and never sends or posts");
 assert.ok(chat.includes("type: 'person'") && chat.includes("data-hr-chat"),
   "the draft carries the person entity, not a free-form label");
-assert.ok(chat.includes("hr-candidate-card[data-contact="),
-  "the record must still be on screen before the draft opens");
+assert.ok(chat.includes("button.closest('.hr-candidate-card')"),
+  "the draft is bound to the card the user clicked, never a stale record id");
 assert.ok(chat.includes("entity-chat-chat-unavailable"),
   "a missing Chat explains itself instead of throwing");
 

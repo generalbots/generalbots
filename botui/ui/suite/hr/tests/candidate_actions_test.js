@@ -26,9 +26,9 @@ assert.ok(source.includes("hr-access-separate"),
 assert.ok(source.includes("hr-link-hint") && source.includes("hr-request-info-hint") &&
   source.includes("hr-advance-hint"),
   "every next action carries the hint the catalog prepared");
-assert.ok(source.includes("data-hr-detail-action=\"link\"") &&
-  source.includes("data-hr-detail-action=\"request_info\"") &&
-  source.includes("data-hr-detail-action=\"advance\""),
+assert.ok(source.includes("actionButton('link'") &&
+  source.includes("actionButton('request_info'") &&
+  source.includes("actionButton('advance'"),
   "the pane offers link, request information and advance");
 assert.ok(source.includes("/api/auth") && source.includes("recheckAccess"),
   "access is re-proved against /api/auth instead of trusting stale session state");

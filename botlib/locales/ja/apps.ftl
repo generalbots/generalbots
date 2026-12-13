@@ -1764,3 +1764,29 @@ store-detail-ask-question = このアプリでできることと、提供され�
 store-detail-context = アプリ: {name}
 store-chat-unavailable = ここではチャットを利用できません。デスクトップからチャットを開いてこのアプリについて質問してください。
 store-open-unavailable = このアプリには現在の配備で起動ルートがありません。
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+learn-app-continue-eyebrow = 学習を続ける
+learn-app-resume = 再開
+learn-app-continue = 続ける
+learn-app-start-course = コースを開始
+learn-app-review = 復習
+learn-app-completed = 完了
+learn-app-enrolled = 受講中
+learn-app-continue-meta = {pct}% 完了 · {lessons} レッスン · 次のアクション 1 件
+learn-app-lessons = レッスン
+learn-app-enrolled-count = 受講者
+learn-app-state-completed = 完了
+learn-app-state-enrolled = 受講中
+learn-app-state-not-enrolled = 未受講
+learn-app-enroll-idempotent = すでに受講登録済みです。確認済みの進捗は保持されます。
+learn-app-enrolling = 登録中…
+learn-app-enrolled-ok = 登録しました。レッスンを完了すると進捗が保存されます。
+learn-app-enroll-failed = 登録は保存されませんでした。セッションを確認して再試行してください。
+learn-app-retry = 登録を再試行
+learn-app-explain-section = このセクションを説明
+learn-app-explain-question = このセクションの要点を説明してもらえますか？
+learn-app-explain-context = レッスン: {course} · 概要
+learn-app-chat-unavailable = ここではチャットを利用できません。デスクトップからチャットを開いてレッスンのセクションを説明してください。

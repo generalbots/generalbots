@@ -1,6 +1,6 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" />
-<link rel="stylesheet" href="/suite/vision/vision.css?v=5">
+<link rel="stylesheet" href="/suite/vision/vision.css?v=6">
 <div class="gb-app" data-gb-app="vision">
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="vision-loading">Loading vision…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="vision-service-unavailable">Vision service unavailable</span></div>
@@ -36,7 +36,10 @@
       <div class="results-panel">
         <div class="results-header">
           <h3 id="resultsTitle" data-i18n="vision-results">Results</h3>
-          <button class="btn btn-sm" id="btnClearResults" data-i18n="vision-clear">Clear</button>
+          <div class="results-actions">
+            <button class="btn btn-sm" id="btnBackToUpload" data-i18n="vision-review-back" hidden>Back to upload</button>
+            <button class="btn btn-sm" id="btnClearResults" data-i18n="vision-clear">Clear</button>
+          </div>
         </div>
         <div class="results-body" id="resultsBody">
           <div class="empty-state" data-i18n="vision-send-image-hint">Send an image to analyze</div>
@@ -45,7 +48,8 @@
 
       <div class="history-panel">
         <div class="history-header">
-          <h3 data-i18n="vision-history-heading">History</h3>
+          <h3 data-i18n="vision-review-heading">Review</h3>
+          <p class="review-hint" data-i18n="vision-review-hint">Select a run to see what was recorded.</p>
         </div>
         <div class="history-list" id="historyList">
           <div class="loading" role="status" aria-live="polite" data-i18n="status-loading">Loading…</div>
@@ -60,4 +64,5 @@
 </div>
 
 <script src="/suite/js/entity-chat.js?v=1"></script>
-<script src="/suite/vision/vision.js?v=4"></script>
+<script src="/suite/vision/modules/21_vision_evidence.js?v=1"></script>
+<script src="/suite/vision/vision.js?v=5"></script>

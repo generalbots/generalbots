@@ -22,7 +22,6 @@
     zoom: 1,
     fit: true,
     closed: false,
-    renderedMime: "",
   };
 
   function byId(id) {
@@ -57,10 +56,6 @@
     }).filter(function (path) { return !!path; });
     if (!list.length && currentPath) list = [currentPath];
     return siblingPaths(list);
-  }
-
-  function isImageMime(mime) {
-    return String(mime || "").indexOf("image/") === 0;
   }
 
   function applyView() {
@@ -224,7 +219,6 @@
     if (!body) return;
     revoke();
     body.innerHTML = "";
-    state.renderedMime = mime;
 
     if (mime === "text/html") {
       var html = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
@@ -353,7 +347,6 @@
   N.signatureOf = signatureOf;
   N.siblingPaths = siblingPaths;
   N.discoverSiblings = discoverSiblings;
-  N.isImageMime = isImageMime;
   N.applyView = applyView;
   N.setZoom = setZoom;
 })(window, document);

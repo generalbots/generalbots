@@ -405,23 +405,42 @@ pub async fn handle_import_presentation<D: DriveOps>(
                 _ => None,
             };
             presentation = existing;
+            if let Err(error) = guard.check_time() {
+                log::warn!(
+                    "botslides::import: time budget refused after {} ms: {}",
+                    guard.elapsed_ms(),
+                    error.code()
+                );
+                return Err((error.status_code(), Json(error.json_body())));
+            }
             return persist_import(
                 state.drive.as_ref(),
                 &user_id,
                 &presentation,
                 stored_pptx,
                 notices,
+                false,
             )
             .await;
         }
     }
 
+    // #3576 — fail closed when the parse overran its budget.
+    if let Err(error) = guard.check_time() {
+        log::warn!(
+            "botslides::import: time budget refused after {} ms: {}",
+            guard.elapsed_ms(),
+            error.code()
+        );
+        return Err((error.status_code(), Json(error.json_body())));
+    }
     persist_import(
         state.drive.as_ref(),
         &user_id,
         &presentation,
         pptx_bytes,
         notices,
+        true,
     )
     .await
 }

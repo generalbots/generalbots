@@ -243,6 +243,7 @@ def parse_headers(
         if not comment:
             errors.append(f"{source}:{lineno}: allowlist entry has no justification")
             continue
+        identifier = entry
         fields, justification = model.split_metadata(comment)
         record = model.build_record(
             source, check, identifier, fields, justification, errors

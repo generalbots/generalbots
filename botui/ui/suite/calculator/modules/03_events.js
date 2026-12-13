@@ -35,19 +35,42 @@
   }
 
   function historyValue(item) {
-    // The raw value is the authoritative record; an old entry that lacks one
-    // falls back to the stored display text.
-    if (item && typeof item.value === "number" && isFinite(item.value)) {
+    if (!item) return "";
+    // The raw value is the authoritative record; `result` is only the rounded
+    // label shown in the list.
+    if (typeof item.value === "number" && isFinite(item.value)) {
       return String(item.value);
     }
-    return item && item.result != null ? String(item.result) : "";
+    // Legacy entries saved only the display text but kept the expression.
+    // Re-evaluate it at the angle that produced it instead of reusing the
+    // rounded label, so a calculation restored from history keeps its
+    // precision.
+    var engine = window.GBCalcEngine;
+    if (engine && item.expr) {
+      var angle = item.angle === "rad" ? "rad" : "deg";
+      try {
+        var raw = engine.evaluate(normalizeDecimal(item.expr), { angle: angle });
+        if (typeof raw === "number" && isFinite(raw)) return String(raw);
+      } catch (e) { /* an unreadable legacy entry keeps its label */ }
+    }
+    return item.result != null ? String(item.result) : "";
   }
+  app.historyValue = historyValue;
 
   function editHistory(index) {
     var item = app.history[index];
     if (!item) return;
     app.state.expr = item.expr || "";
-    if (item.angle === "deg" || item.angle === "rad") app.state.angle = item.angle;
+    if (item.angle === "deg" || item.angle === "rad") {
+      app.state.angle = item.angle;
+      app.writeStore("angle", app.state.angle);
+    }
+    // Reopen the tab that produced the expression (converter entries have no
+    // expression to edit).
+    if (item.mode === "standard" || item.mode === "scientific") {
+      app.state.tab = item.mode;
+      app.renderTabs();
+    }
     app.state.selectedHistory = index;
     app.renderAngle();
     app.renderScreen();

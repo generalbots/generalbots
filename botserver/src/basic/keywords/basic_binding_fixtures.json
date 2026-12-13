@@ -507,10 +507,15 @@
 {
 "name": "GROUP BY",
 "kind": "preprocess-alias",
-"parts": [],
-"target": "GROUP BY",
-"arity": 0,
-"fixture": "GROUP BY"
+"parts": [
+"GROUP_BY",
+"$expr$",
+",",
+"$expr$"
+],
+"target": "GROUP_BY",
+"arity": 2,
+"fixture": "GROUP BY 1 , 1"
 },
 {
 "name": "HEAR",

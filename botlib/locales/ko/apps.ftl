@@ -1767,3 +1767,29 @@ store-detail-ask-question = 이 앱으로 무엇을 할 수 있고 어떤 명령
 store-detail-context = 앱: {name}
 store-chat-unavailable = 여기서는 채팅을 사용할 수 없습니다. 데스크톱에서 채팅을 열어 이 앱에 대해 문의하세요.
 store-open-unavailable = 이 앱에는 현재 배포 환경에서 실행 경로가 없습니다.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+learn-app-continue-eyebrow = 학습 계속
+learn-app-resume = 이어서
+learn-app-continue = 계속
+learn-app-start-course = 과정 시작
+learn-app-review = 복습
+learn-app-completed = 완료됨
+learn-app-enrolled = 등록됨
+learn-app-continue-meta = {pct}% 완료 · {lessons}개 레슨 · 다음 행동 1개
+learn-app-lessons = 레슨
+learn-app-enrolled-count = 등록
+learn-app-state-completed = 완료됨
+learn-app-state-enrolled = 등록됨
+learn-app-state-not-enrolled = 등록 안 됨
+learn-app-enroll-idempotent = 이미 등록되어 있습니다. 확인된 진행 상황은 유지됩니다.
+learn-app-enrolling = 등록 중…
+learn-app-enrolled-ok = 등록되었습니다. 레슨을 완료하면 진행 상황이 저장됩니다.
+learn-app-enroll-failed = 등록이 저장되지 않았습니다. 세션을 확인한 후 다시 시도하세요.
+learn-app-retry = 등록 다시 시도
+learn-app-explain-section = 이 섹션 설명
+learn-app-explain-question = 이 섹션의 핵심 내용을 설명해 주시겠어요?
+learn-app-explain-context = 레슨: {course} · 개요
+learn-app-chat-unavailable = 여기서는 채팅을 사용할 수 없습니다. 데스크톱에서 채팅을 열어 레슨 섹션을 설명하세요.

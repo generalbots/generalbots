@@ -162,7 +162,7 @@
       // #3524 — triage must never need the value. The inspector states that a
       // secret exists, without echoing any protected field.
       var maskedLabel = item.can_reveal || item.can_manage
-        ? Vault.t("vault-secret-masked", "Secret is present. Values stay masked until you reveal them.")
+        ? Vault.t("vault-triage-masked", "Secret is present. Values stay masked until you reveal them.")
         : Vault.t("vault-state-inaccessible", "Inaccessible");
       html += '<p class="vault-masked" data-vault-masked="true">' +
         '<span class="vault-masked-dots" aria-hidden="true">••••••••</span> ' +

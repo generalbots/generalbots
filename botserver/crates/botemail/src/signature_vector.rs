@@ -359,3 +359,53 @@ pub fn sanitize_svg(source: &str) -> Result<SanitisedVector, DesignError> {
         text: vector_text(source),
     })
 }
+
+/// Sanitises the delivered HTML of a signature authored as editable source.
+///
+/// The output may carry formatted text and links, but no scripting, no
+/// stylesheet and no image other than a `cid:` inline part produced here.
+pub fn sanitize_output_html(html: &str) -> Result<String, DesignError> {
+    if html.len() > MAX_SOURCE_BYTES {
+        return reject("signature-source-too-large");
+    }
+    let lowercase = html.to_ascii_lowercase();
+    for token in FORBIDDEN_TOKENS {
+        if lowercase.contains(token) {
+            return reject("signature-source-active-content");
+        }
+    }
+    if contains_event_handler(&lowercase) || lowercase.contains("javascript:") {
+        return reject("signature-source-active-content");
+    }
+    let mut cleaned = html.to_string();
+    for tag in [
+        "script", "style", "iframe", "object", "embed", "link", "meta", "image",
+    ] {
+        cleaned = strip_block(&cleaned, tag);
+    }
+    // Every link must be a user-actionable scheme and every image a cid part.
+    let lower = cleaned.to_ascii_lowercase();
+    for attribute in ["href=\"", "src=\""] {
+        let mut cursor = 0usize;
+        while let Some(relative) = lower.get(cursor..).and_then(|rest| rest.find(attribute)) {
+            let start = cursor + relative + attribute.len();
+            let Some(end) = lower.get(start..).and_then(|rest| rest.find('"')) else {
+                break;
+            };
+            let value = lower.get(start..start + end).unwrap_or_default().trim();
+            let allowed = if attribute == "src=\"" {
+                value.starts_with("cid:")
+            } else {
+                value.is_empty()
+                    || value.starts_with('#')
+                    || value.starts_with("cid:")
+                    || safe_link(value)
+            };
+            if !allowed {
+                return reject("signature-source-external-resource");
+            }
+            cursor = start + end + 1;
+        }
+    }
+    Ok(cleaned.trim().to_string())
+}

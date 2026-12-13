@@ -146,8 +146,17 @@
 .reconcile-compare-status[data-kind="warning"]{color:var(--id-warn-text)}
 .reconcile-compare-status[data-kind="error"]{color:var(--id-danger-text)}
 .reconcile-compare-status[data-kind="success"]{color:var(--id-success-text)}
-.banking-platform-orders{margin-top:12px;padding-top:12px;border-top:1px solid var(--id-line-soft)}
-.banking-platform-orders h4{margin:0 0 6px;font-size:var(--id-text-xs);font-weight:600}
+.banking-platform-orders{margin:0 24px 24px;padding:16px;border:1px solid var(--id-line);border-radius:var(--id-radius-control);background:var(--id-surface-solid);box-shadow:var(--id-shadow-card)}
+.banking-platform-orders-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.banking-platform-orders h4{margin:0;font-size:var(--id-text-xs);font-weight:600;color:var(--id-ink)}
+.banking-orders-close{background:transparent;border:none;border-radius:var(--id-radius-sm);color:var(--id-muted);font-size:var(--id-text-lg);line-height:1;cursor:pointer;padding:2px 8px}
+.banking-orders-close:hover{background:var(--id-fill);color:var(--id-ink)}
+.banking-orders-close:focus-visible{outline:none;box-shadow:var(--id-focus)}
+.banking-orders-list{list-style:none;margin:8px 0 0;padding:0;max-height:240px;overflow:auto;display:flex;flex-direction:column;gap:6px}
+.banking-orders-item{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--id-line-soft);border-radius:var(--id-radius-sm);background:var(--id-paper);font-size:var(--text-2xs)}
+.banking-orders-id{font-weight:600;color:var(--id-ink);overflow-wrap:anywhere}
+.banking-orders-amount{color:var(--id-accent-text);font-weight:600;text-align:right}
+.banking-orders-date{color:var(--id-muted)}
 .banking-chat-host{margin:0 24px 16px}
 .reconcile-item[data-matched="true"]{opacity:.7}
-@media (max-width:640px){.reconcile-compare{margin:12px}.reconcile-compare-head .btn-accent,.reconcile-compare-head .btn-secondary{flex:1 1 auto}.banking-chat-host{margin:0 12px 12px}}
+@media (max-width:640px){.reconcile-compare{margin:12px}.reconcile-compare-head .btn-accent,.reconcile-compare-head .btn-secondary{flex:1 1 auto}.banking-chat-host{margin:0 12px 12px}.banking-platform-orders{margin:0 12px 12px}.banking-orders-item{grid-template-columns:1fr auto}}

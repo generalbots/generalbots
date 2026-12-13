@@ -1,4 +1,4 @@
-var CACHE = "gb-desktop-shell-v49";
+var CACHE = "gb-desktop-shell-v50";
 var CORE = [
   "/suite/desktop.html",
   "/suite/desktop-inline/01_boot_flags.js",

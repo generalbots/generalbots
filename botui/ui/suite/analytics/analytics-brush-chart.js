@@ -14,11 +14,11 @@
   var PAD_X = 8;
 
   function t(key, fallback, params) {
-    var text = typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
-    if (!params) return text;
+    if (typeof window.gbT === "function") return window.gbT(key, fallback, params);
+    if (!params) return fallback;
     return Object.keys(params).reduce(function (out, name) {
       return out.split("{" + name + "}").join(String(params[name]));
-    }, text);
+    }, fallback);
   }
 
   function el(tag, className, text) {
@@ -41,6 +41,7 @@
     data.buckets = data.buckets.map(function (bucket) {
       return { label: String(bucket.label || ""), value: Number(bucket.value) || 0 };
     });
+    data.drilldown = String(data.drilldown || "/api/ui/analytics/drilldown");
     return data;
   }
 
@@ -88,6 +89,19 @@
     var pad = function (n) { return String(n).padStart(2, "0"); };
     return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate()) +
       "T" + pad(date.getHours()) + ":00";
+  }
+
+  // Selection indexes become a half-open UTC window; the server never has to
+  // interpret a label like "14:00" for the browser's timezone.
+  function recordsUrl(series, from, to) {
+    var start = bucketTime(series, from);
+    var end = bucketTime(series, to + 1);
+    if (!start || !end) return "";
+    var base = series.drilldown || "/api/ui/analytics/drilldown";
+    return base + (base.indexOf("?") === -1 ? "?" : "&") +
+      "metric=" + encodeURIComponent(series.metric || "") +
+      "&from=" + encodeURIComponent(start.toISOString()) +
+      "&to=" + encodeURIComponent(end.toISOString());
   }
 
   function drawPlot(plot, series, from, to, cursor) {
@@ -177,6 +191,7 @@
     seriesHash: seriesHash,
     bucketTime: bucketTime,
     toLocal: toLocal,
+    recordsUrl: recordsUrl,
     drawPlot: drawPlot,
     renderTable: renderTable,
   };

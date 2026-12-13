@@ -59,6 +59,8 @@ pub(crate) struct QueueRow {
     pub agent_id: Option<Uuid>,
     #[diesel(sql_type = Nullable<Text>)]
     pub agent_name: Option<String>,
+    #[diesel(sql_type = Nullable<Text>)]
+    pub agent_status: Option<String>,
     #[diesel(sql_type = Text)]
     pub topic: String,
     #[diesel(sql_type = Nullable<Text>)]
@@ -136,7 +138,7 @@ pub(crate) const QUEUE_SELECT: &str = "\
     q.id, q.session_id, q.user_id, q.bot_id, \
     COALESCE(NULLIF(q.user_name, ''), u.email, u.username, '') AS user_name, \
     COALESCE(NULLIF(q.channel, ''), 'chat') AS channel, \
-    q.priority, q.status, q.agent_id, a.name AS agent_name, \
+    q.priority, q.status, q.agent_id, a.name AS agent_name, a.status AS agent_status, \
     COALESCE(q.topic, '') AS topic, q.reason, q.waiting_since, q.created_at, \
     q.first_response_seconds, q.metadata \
     FROM handoff_queue q \
@@ -184,20 +186,21 @@ pub(crate) fn append_event(
     kind: &str,
     payload: &serde_json::Value,
     actor_id: Option<Uuid>,
-) -> Result<(), ApiError> {
+) -> Result<Uuid, ApiError> {
     let body = serde_json::to_string(payload).unwrap_or_else(|_| "{}".to_string());
+    let id = Uuid::new_v4();
     diesel::sql_query(
         "INSERT INTO handoff_events (id, handoff_id, kind, payload, actor_id) \
          VALUES ($1, $2, $3, $4::jsonb, $5)",
     )
-    .bind::<SqlUuid, _>(Uuid::new_v4())
+    .bind::<SqlUuid, _>(id)
     .bind::<SqlUuid, _>(handoff_id)
     .bind::<Text, _>(kind)
     .bind::<Text, _>(body.as_str())
     .bind::<Nullable<SqlUuid>, _>(actor_id)
     .execute(conn)
     .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("record event: {e}")))?;
-    Ok(())
+    Ok(id)
 }
 
 /// Finds (or creates) the seat that belongs to the signed-in account.
@@ -250,6 +253,30 @@ pub(crate) fn self_agent(
     .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("reload agent: {e}")))
 }
 
+/// Resolves an existing seat for the caller without creating one on a GET.
+pub(crate) fn self_agent_id(
+    conn: &mut diesel::PgConnection,
+    actor: &Actor,
+) -> Result<Option<Uuid>, ApiError> {
+    let Some(email) = actor.email.as_deref().filter(|value| !value.is_empty()) else {
+        return Ok(None);
+    };
+    #[derive(QueryableByName)]
+    struct Row {
+        #[diesel(sql_type = SqlUuid)]
+        id: Uuid,
+    }
+    let row = diesel::sql_query(
+        "SELECT id FROM handoff_agents WHERE branch_id = $1 AND lower(email) = lower($2) LIMIT 1",
+    )
+    .bind::<SqlUuid, _>(actor.branch_id)
+    .bind::<Text, _>(email)
+    .get_result::<Row>(conn)
+    .optional()
+    .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("load agent seat: {e}")))?;
+    Ok(row.map(|row| row.id))
+}
+
 /// Adjusts the agent load without ever going negative.
 pub(crate) fn set_agent_load(
     conn: &mut diesel::PgConnection,
@@ -279,6 +306,8 @@ pub(crate) struct QueueEntry {
     pub status: String,
     pub agent_id: Option<Uuid>,
     pub agent_name: Option<String>,
+    pub agent_status: Option<String>,
+    pub owned_by_me: bool,
     pub topic: String,
     pub reason: Option<String>,
     pub waiting_since: DateTime<Utc>,

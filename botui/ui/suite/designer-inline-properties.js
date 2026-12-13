@@ -59,5 +59,33 @@
     window.updatePropertiesPanel = wrapped;
   }
 
+  function nudge(dx, dy) {
+    var ids = S.selectedNodes ? Array.from(S.selectedNodes) : [];
+    if (!ids.length) return;
+    var moved = false;
+    ids.forEach(function (id) {
+      var node = S.nodes.get(id);
+      if (!node || node.locked) return;
+      node.x += dx;
+      node.y += dy;
+      var el = window.GBDesignerGuides.nodeEl(id);
+      if (el) {
+        el.style.left = node.x + "px";
+        el.style.top = node.y + "px";
+      }
+      moved = true;
+    });
+    var status = document.getElementById("save-status");
+    if (!moved) {
+      if (status) status.textContent = t("designer-locked", "Locked elements cannot be moved");
+      return;
+    }
+    updateConnections();
+    saveToHistory();
+    updatePropertiesPanel();
+    window.GBDesignerGuides.renderHierarchy();
+  }
+
   install();
+  if (window.GBDesignerGuides) window.GBDesignerGuides.nudge = nudge;
 })();

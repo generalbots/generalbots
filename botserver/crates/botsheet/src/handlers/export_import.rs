@@ -14,6 +14,9 @@ use axum::{
 };
 use base64::Engine;
 use botcore::WorkClass;
+use botdrive::document_import::{
+    DocumentImportKind, DriveReadError, ImportGuard, cleanup_partial_write, read_object_bounded,
+};
 use botsecurity_core::upload_hostile::{macro_strip, password as password_guard};
 use botsecurity_core::upload_policy::{self, UploadClass};
 use std::sync::Arc;
@@ -192,6 +195,9 @@ pub async fn handle_import_sheet(
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = resolve_user_id(user.as_deref())?;
 
+    // #3576 — one size/count/time gate for every Sheet import path.
+    let guard = ImportGuard::new(DocumentImportKind::Sheets);
+
     // #2132 — refuse an oversized body before it is buffered.
     if let Err(error) =
         upload_policy::check_declared_length(UploadClass::SpreadsheetImport, &headers)
@@ -247,13 +253,31 @@ pub async fn handle_import_sheet(
             )
         })?;
         let bucket = crate::tenant_access::SHEET_BUCKET;
-        let file_bytes = drive.get_object(bucket, &path).await.map_err(|e| {
-            log::warn!("sheet import: drive read of {bucket}/{path} failed: {e}");
-            (
-                StatusCode::NOT_FOUND,
-                Json(serde_json::json!({ "error": "Failed to read import file" })),
-            )
-        })?;
+        // #3576 — cap the Drive object from its metadata before buffering it.
+        let file_bytes = match read_object_bounded(
+            drive.as_ref(),
+            bucket,
+            &path,
+            guard.max_bytes(),
+        )
+        .await
+        {
+            Ok(bytes) => bytes,
+            Err(DriveReadError::Refused(error)) => {
+                log::warn!(
+                    "sheet import: import gate refused {bucket}/{path}: {}",
+                    error.code()
+                );
+                return Err((error.status_code(), Json(error.json_body())));
+            }
+            Err(DriveReadError::Drive(e)) => {
+                log::warn!("sheet import: drive read of {bucket}/{path} failed: {e}");
+                return Err((
+                    StatusCode::NOT_FOUND,
+                    Json(serde_json::json!({ "error": "Failed to read import file" })),
+                ));
+            }
+        };
         let name = std::path::Path::new(&path)
             .file_name()
             .and_then(|n| n.to_str())

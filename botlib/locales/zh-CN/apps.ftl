@@ -1764,3 +1764,29 @@ store-detail-ask-question = 我可以用这个应用做什么，它提供哪些�
 store-detail-context = 应用：{name}
 store-chat-unavailable = 此处无法使用聊天。请从桌面打开聊天来咨询此应用。
 store-open-unavailable = 此应用在当前部署中没有启动路径。
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+learn-app-continue-eyebrow = 继续学习
+learn-app-resume = 继续
+learn-app-continue = 继续
+learn-app-start-course = 开始课程
+learn-app-review = 复习
+learn-app-completed = 已完成
+learn-app-enrolled = 已报名
+learn-app-continue-meta = 已完成 {pct}% · {lessons} 节课 · 一个下一步操作
+learn-app-lessons = 节课
+learn-app-enrolled-count = 已报名
+learn-app-state-completed = 已完成
+learn-app-state-enrolled = 已报名
+learn-app-state-not-enrolled = 未报名
+learn-app-enroll-idempotent = 你已报名。本节课程会保留已确认的进度。
+learn-app-enrolling = 正在报名…
+learn-app-enrolled-ok = 已报名。完成课程后会保存你的进度。
+learn-app-enroll-failed = 报名未保存。请检查你的会话后重试。
+learn-app-retry = 重试报名
+learn-app-explain-section = 解释此部分
+learn-app-explain-question = 你能解释一下本节的主要内容吗？
+learn-app-explain-context = 课程：{course} · 概览
+learn-app-chat-unavailable = 此处无法使用聊天。请从桌面打开聊天来解释课程部分。

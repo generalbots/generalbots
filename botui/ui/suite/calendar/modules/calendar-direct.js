@@ -229,6 +229,7 @@
             originEnd: new Date(evt.end_time),
             originDay: target.day,
             originWeek: target.week,
+            calendarId: evt.calendar_id || null,
             moved: false,
             chip: chip
         };
@@ -257,6 +258,7 @@
             if (end <= dragState.originStart) end = new Date(dragState.originStart.getTime() + MIN_DURATION * 60000);
         }
         dragState.preview = { start: start, end: end };
+        previewConflict(start, end, dragState.id, dragState.calendarId);
         var label = start.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + " – " +
             end.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
         dragState.chip.classList.add("previewing");
@@ -267,6 +269,7 @@
         if (!dragState || dragState.mode === "range") return;
         var state = dragState;
         dragState = null;
+        clearConflictPreview();
         if (state.chip) state.chip.classList.remove("dragging", "previewing");
         if (state.moved) suppressClick = true;
         if (!state.moved || !state.preview) return;
@@ -284,79 +287,18 @@
 
     // ---- persistence ------------------------------------------------------
 
+    // The write path lives in 10_calendar_persist.js; these thin wrappers keep
+    // the drag/keyboard code unchanged and tolerate the module being absent.
     function applyTimeChange(evt, start, end, before, quiet) {
-        var guests = Array.isArray(evt.attendees) ? evt.attendees.length : 0;
-        var ask = calendarPromptApi().askNotify
-            ? calendarPromptApi().askNotify("update", guests)
-            : Promise.resolve("never");
-        ask.then(function (decision) {
-            if (decision === "cancel") {
-                window.CalendarModule.drawEvents();
-                return;
-            }
-            var rolledBackStart = evt.start_time;
-            var rolledBackEnd = evt.end_time;
-            var writeTime = evt.all_day === true ? civilDayIso : iso;
-            evt.start_time = writeTime(start);
-            evt.end_time = writeTime(end);
-            window.CalendarModule.drawEvents();
-            var body = {
-                title: evt.title,
-                description: evt.description || "",
-                location: evt.location || "",
-                start_time: writeTime(start),
-                end_time: writeTime(end),
-                all_day: evt.all_day === true,
-                recurrence: evt.recurrence || null,
-                reminder_minutes: evt.reminder_minutes || null,
-                attendees: evt.attendees || [],
-                organizer: evt.organizer || "user",
-                calendar_id: evt.calendar_id || null,
-                notify: decision === "always" ? "always" : "never"
-            };
-            fetch("/api/calendar/events/" + encodeURIComponent(evt.id), {
-                method: "PUT",
-                credentials: "same-origin",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(body)
-            }).then(function (response) {
-                if (!response.ok) throw new Error("HTTP " + response.status);
-                return response.json();
-            }).then(function (saved) {
-                if (saved && saved.start_time) {
-                    evt.start_time = saved.start_time;
-                    evt.end_time = saved.end_time;
-                }
-                undoEntry = { id: evt.id, before: before };
-                announce(t("calendar-moved-announce", "{title} moved to {time}", {
-                    title: evt.title,
-                    time: start.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-                }));
-                if (!quiet) notifyToast(t("calendar-moved-toast", "Event moved"), t("calendar-undo", "Undo"), undoLast);
-                if (saved && saved.delivery) {
-                    notifyToast(t("calendar-delivery-result", "Sent {sent}, failed {failed}", {
-                        sent: saved.delivery.sent || 0,
-                        failed: saved.delivery.failed || 0
-                    }), null, null);
-                }
-                window.CalendarModule.loadEvents();
-            }).catch(function (error) {
-                evt.start_time = rolledBackStart;
-                evt.end_time = rolledBackEnd;
-                window.CalendarModule.drawEvents();
-                notifyToast(t("calendar-save-failed", "Failed to save event") + " (" + error.message + ")", null, null);
-            });
-        });
+        var api = window.CalendarPersist;
+        if (api && typeof api.applyTimeChange === "function") {
+            api.applyTimeChange(evt, start, end, before, quiet);
+        }
     }
 
     function undoLast() {
-        if (!undoEntry) return;
-        var evt = eventById(undoEntry.id);
-        if (!evt) return;
-        var restore = undoEntry.before;
-        undoEntry = null;
-        applyTimeChange(evt, restore.start, restore.end, restore, true);
-        notifyToast(t("calendar-undone", "Change undone"), null, null);
+        var api = window.CalendarPersist;
+        if (api && typeof api.undoLast === "function") api.undoLast();
     }
 
     // ---- keyboard ---------------------------------------------------------
@@ -437,7 +379,7 @@
             container.addEventListener("pointermove", moveDrag);
             container.addEventListener("pointerup", endRange);
             container.addEventListener("pointerup", endDrag);
-            container.addEventListener("pointercancel", function () { dragState = null; clearGhost(); });
+            container.addEventListener("pointercancel", function () { dragState = null; clearGhost(); clearConflictPreview(); });
         });
 
         document.addEventListener("click", function (event) {

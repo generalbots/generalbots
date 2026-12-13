@@ -270,6 +270,24 @@ minutes-meeting-empty-actions = Keine Aufgabe verknüpft.
 minutes-meeting-empty-signatures = Keine Unterschrift erfasst.
 minutes-meeting-not-found = Besprechung nicht gefunden:
 minutes-meeting-invalid = Ungültige Besprechung:
+minutes-decision-label = Entscheidung
+minutes-decision-placeholder = Was wurde entschieden?
+minutes-decision-context = Kontext (optional)
+minutes-decision-save = Entscheidung erfassen
+minutes-followup-label = Nachverfolgung
+minutes-followup-placeholder = Was muss getan werden?
+minutes-followup-owner = Verantwortlich
+minutes-followup-owner-placeholder = Name oder E-Mail
+minutes-followup-due = Fälligkeitsdatum
+minutes-followup-priority = Priorität
+minutes-followup-save = Nachverfolgung zuweisen
+minutes-priority-low = Niedrig
+minutes-priority-medium = Mittel
+minutes-priority-high = Hoch
+minutes-priority-critical = Kritisch
+minutes-inline-saving = Wird gespeichert…
+minutes-inline-saved = Gespeichert.
+minutes-inline-error = Speichern fehlgeschlagen. Erneut versuchen.
 
 # #3504-#3509 — paragraph preview, filmstrip, paper actions, task move, KR panel, project status
 plan-move-status-detail = Move to {status}

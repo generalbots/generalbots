@@ -1764,3 +1764,29 @@ store-detail-ask-question = Was kann ich mit dieser App tun und welche Befehle b
 store-detail-context = App: {name}
 store-chat-unavailable = Chat ist hier nicht verfügbar. Öffnen Sie Chat vom Desktop aus, um nach dieser App zu fragen.
 store-open-unavailable = Diese App hat in der aktuellen Bereitstellung keine Startroute.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+learn-app-continue-eyebrow = Weiterlernen
+learn-app-resume = Fortsetzen
+learn-app-continue = Fortsetzen
+learn-app-start-course = Kurs starten
+learn-app-review = Wiederholen
+learn-app-completed = Abgeschlossen
+learn-app-enrolled = Angemeldet
+learn-app-continue-meta = {pct}% abgeschlossen · {lessons} Lektionen · eine nächste Aktion
+learn-app-lessons = Lektionen
+learn-app-enrolled-count = angemeldet
+learn-app-state-completed = Abgeschlossen
+learn-app-state-enrolled = Angemeldet
+learn-app-state-not-enrolled = Nicht angemeldet
+learn-app-enroll-idempotent = Sie sind bereits angemeldet. Diese Lektion behält Ihren bestätigten Fortschritt.
+learn-app-enrolling = Anmeldung…
+learn-app-enrolled-ok = Angemeldet. Ihr Fortschritt wird beim Abschluss der Lektionen gespeichert.
+learn-app-enroll-failed = Die Anmeldung wurde nicht gespeichert. Prüfen Sie Ihre Sitzung und versuchen Sie es erneut.
+learn-app-retry = Anmeldung erneut versuchen
+learn-app-explain-section = Diesen Abschnitt erklären
+learn-app-explain-question = Können Sie die Hauptidee dieses Abschnitts erklären?
+learn-app-explain-context = Lektion: {course} · Überblick
+learn-app-chat-unavailable = Chat ist hier nicht verfügbar. Öffnen Sie Chat vom Desktop aus, um einen Lektionsabschnitt zu erklären.

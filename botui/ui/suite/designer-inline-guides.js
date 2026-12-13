@@ -347,7 +347,6 @@
       onDiscard: function () { clearGuides(); api.showPreview(null); }
     });
   }
-
   function selectNode(id, additive) {
     if (!S.selectedNodes) S.selectedNodes = new Set();
     if (additive) {
@@ -419,17 +418,16 @@
         var target = e.target;
         if (target && (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable)) return;
         var step = e.shiftKey ? 10 : 1;
-        if (e.key === "ArrowLeft") { e.preventDefault(); nudge(-step, 0); }
-        else if (e.key === "ArrowRight") { e.preventDefault(); nudge(step, 0); }
-        else if (e.key === "ArrowUp") { e.preventDefault(); nudge(0, -step); }
-        else if (e.key === "ArrowDown") { e.preventDefault(); nudge(0, step); }
+        if (e.key === "ArrowLeft") { e.preventDefault(); if (window.GBDesignerGuides.nudge) window.GBDesignerGuides.nudge(-step, 0); }
+        else if (e.key === "ArrowRight") { e.preventDefault(); if (window.GBDesignerGuides.nudge) window.GBDesignerGuides.nudge(step, 0); }
+        else if (e.key === "ArrowUp") { e.preventDefault(); if (window.GBDesignerGuides.nudge) window.GBDesignerGuides.nudge(0, -step); }
+        else if (e.key === "ArrowDown") { e.preventDefault(); if (window.GBDesignerGuides.nudge) window.GBDesignerGuides.nudge(0, step); }
       });
     }
   }
 
   window.GBDesignerGuides = {
     align: align,
-    nudge: nudge,
     cancel: cancel,
     suggestAlignment: suggestAlignment,
     renderHierarchy: renderHierarchy,

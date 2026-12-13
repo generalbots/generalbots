@@ -144,5 +144,4 @@
   WM.reportUnmatchedAppId = reportUnmatchedAppId;
   WM.unmatchedAppIds = function () { return unmatchedAppIds.slice(); };
   WM.isDiscoverableApp = isDiscoverableApp;
-  WM.migratePinnedItem = WM.migratePinnedItem;
 })(window);

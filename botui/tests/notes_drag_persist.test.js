@@ -28,7 +28,7 @@ function assertTrue(cond, label) {
   }
 }
 
-function makeCard(index, ts, html) {
+function makeCard(index, ts, html, key) {
   const listeners = {};
   const left = /left:(-?\d+)px/.exec(html || "");
   const top = /top:(-?\d+)px/.exec(html || "");
@@ -36,8 +36,9 @@ function makeCard(index, ts, html) {
     index: index,
     ts: ts,
     style: { left: left ? left[1] + "px" : "", top: top ? top[1] + "px" : "" },
-    attributes: { "data-i": String(index), "data-ts": String(ts) },
+    attributes: { "data-i": String(index), "data-ts": String(ts), "data-key": key || String(ts) },
     getAttribute: function (name) { return this.attributes[name]; },
+    querySelector: function () { return null; },
     getBoundingClientRect: function () {
       return { left: 100, top: 200, width: 220, height: 120 };
     },

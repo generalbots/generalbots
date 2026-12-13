@@ -3,6 +3,11 @@
 # Format: <repo-relative path> # <why this file may call `axum::serve` without
 # naming `with_security_headers` itself>.
 #
+# Every line also carries the exception metadata enforced by
+# `scripts/check_security_exceptions.py`: scope=security-headers, owner,
+# category, reviewed, expires, evidence and ticket (#3579). An expired or
+# unreviewed line fails CI instead of silently silencing a new server.
+#
 # Adding a line is not a way to silence a new server: the entry documents why
 # the router is already hardened when it arrives here.
 

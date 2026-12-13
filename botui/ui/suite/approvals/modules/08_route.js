@@ -110,7 +110,7 @@
     return target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName || "");
   }
 
-  function onClick(event) {
+  function onKeydown(event) {
     if (isTyping(event.target)) return;
     if (!event.altKey || event.ctrlKey || event.metaKey) return;
     var key = String(event.key || "").toLowerCase();
@@ -137,7 +137,7 @@
     render(event.detail);
     decorateActions();
   });
-  document.addEventListener("keydown", onClick);
+  document.addEventListener("keydown", onKeydown);
 
   A.route = { render: render, decorateActions: decorateActions };
 

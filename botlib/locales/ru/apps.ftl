@@ -1767,3 +1767,29 @@ store-detail-ask-question = Что можно делать в этом прил�
 store-detail-context = Приложение: {name}
 store-chat-unavailable = Чат здесь недоступен. Откройте Чат на рабочем столе, чтобы спросить об этом приложении.
 store-open-unavailable = У этого приложения нет маршрута запуска в текущей конфигурации.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+learn-app-continue-eyebrow = Продолжить обучение
+learn-app-resume = Продолжить
+learn-app-continue = Продолжить
+learn-app-start-course = Начать курс
+learn-app-review = Повторить
+learn-app-completed = Завершено
+learn-app-enrolled = Записан
+learn-app-continue-meta = {pct}% пройдено · {lessons} уроков · одно следующее действие
+learn-app-lessons = уроков
+learn-app-enrolled-count = записано
+learn-app-state-completed = Завершено
+learn-app-state-enrolled = Записан
+learn-app-state-not-enrolled = Не записан
+learn-app-enroll-idempotent = Вы уже записаны. Этот урок сохраняет подтверждённый прогресс.
+learn-app-enrolling = Запись…
+learn-app-enrolled-ok = Запись выполнена. Прогресс сохраняется по мере прохождения уроков.
+learn-app-enroll-failed = Запись не сохранена. Проверьте сеанс и повторите попытку.
+learn-app-retry = Повторить запись
+learn-app-explain-section = Объяснить этот раздел
+learn-app-explain-question = Можете объяснить главную мысль этого раздела?
+learn-app-explain-context = Урок: {course} · обзор
+learn-app-chat-unavailable = Чат здесь недоступен. Откройте Чат на рабочем столе, чтобы объяснить раздел урока.

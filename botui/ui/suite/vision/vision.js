@@ -9,7 +9,10 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     previewUrl: null,
     token: 0,
     status: "idle",
-    lastData: null
+    lastData: null,
+    clientDigest: "",
+    reviewId: null,
+    reviewItems: []
   };
   var TABS = { ocr: true, objects: true, damage: true, plates: true };
 
@@ -26,19 +29,12 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
-  function tabLabel(tab) {
-    var keys = {
-      ocr: ["vision-tab-ocr", "OCR"],
-      objects: ["vision-tab-objects", "Object detection"],
-      damage: ["vision-tab-damage", "Damage analysis"],
-      plates: ["vision-license-plate-recognition", "License plate recognition"]
-    };
-    var entry = keys[tab] || [tab, tab];
-    return t(entry[0], entry[1]);
+  function evidenceModule() {
+    return window.GBVisionEvidence || null;
   }
 
-  function tabIcon(tab) {
-    return { ocr: "📝", objects: "🔍", damage: "🔧", plates: "🚗" }[tab] || "📄";
+  function tabLabel(tab) {
+    return evidenceModule() ? evidenceModule().kindLabel(tab) : String(tab || "");
   }
 
   function showToast(message, type) {
@@ -58,72 +54,27 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
   }
 
   function statusLabel(status, extra) {
-    var labels = {
-      idle: t("vision-status-idle", "Waiting for an image"),
-      checking: t("vision-status-checking", "Checking"),
-      completed: t("vision-status-completed", "Analysis completed"),
-      empty: t("vision-status-empty", "No findings reported"),
-      unavailable: t("vision-status-unavailable", "Analysis unavailable"),
-      failed: t("vision-status-failed", "Analysis failed")
+    var label = evidenceModule() ? evidenceModule().statusLabel(status) : String(status || "");
+    return extra ? label + " · " + extra : label;
+  }
+
+  function resultOptions() {
+    var data = state.lastData;
+    return {
+      digestMatch: evidenceModule()
+        ? evidenceModule().digestMatch(state.clientDigest, data && data.evidence && data.evidence.sha256)
+        : "unknown"
     };
-    return extra ? labels[status] + " · " + extra : labels[status];
   }
 
-  function confidenceValue(item) {
-    var raw = item.confidence != null ? item.confidence : item.confianca;
-    if (raw == null || raw === "") return null;
-    var value = Number(raw);
-    if (!Number.isFinite(value)) return null;
-    if (value > 0 && value <= 1) value *= 100;
-    if (value < 0) value = 0;
-    if (value > 100) value = 100;
-    return value;
-  }
-
-  function regionText(item) {
-    var region = item.region || item.bounding_box || item.bbox;
-    if (region == null) return "";
-    if (typeof region === "string") return region;
-    try { return JSON.stringify(region); } catch (error) { return ""; }
-  }
-
-  function renderResults(data) {
+  function renderResults(data, options) {
     var body = document.getElementById("resultsBody");
     if (!body) return;
-    var status = data && data.status ? String(data.status) : "";
-    if (status === "unavailable" || (data && data.unavailable === true)) {
-      setStatus("unavailable");
-      body.innerHTML = '<div class="empty-state" role="status" aria-live="polite">' +
-        escapeHtml(t("vision-analysis-unavailable", "Analysis is unavailable: no vision model is configured.")) + "</div>";
-      return;
-    }
-    var items = (data && (data.results || data.items || data.detections)) || [];
-    if (!Array.isArray(items)) items = [];
-    if (!items.length) {
-      setStatus("empty");
-      body.innerHTML = '<div class="empty-state" role="status" aria-live="polite">' +
-        escapeHtml(t("label-no-results", "No results found")) + "</div>";
-      return;
-    }
-    setStatus("completed");
-    body.innerHTML = items.map(function (item, index) {
-      var confidence = confidenceValue(item || {});
-      var label = (item && (item.label || item.text || item.nome || item.type || item.tipo)) ||
-        t("vision-item-label", "Finding {index}", { index: String(index + 1) });
-      var region = regionText(item || {});
-      var confClass = confidence == null ? "unknown" : confidence >= 80 ? "high" : confidence >= 50 ? "medium" : "low";
-      return '<div class="result-item">' +
-        '<div class="result-label"><span>' + escapeHtml(label) + "</span>" +
-        (confidence == null
-          ? '<span class="result-confidence unknown">' + escapeHtml(t("vision-confidence-unavailable", "n/a")) + "</span>"
-          : '<span class="result-confidence">' + confidence.toFixed(1) + "%</span>") +
-        "</div>" +
-        (confidence == null ? "" :
-          '<div class="confidence-bar"><div class="confidence-fill ' + confClass + '" style="width:' + confidence + '%"></div></div>') +
-        (region ? '<div class="result-details"><span class="result-region-label">' +
-          escapeHtml(t("vision-region", "Region")) + ":</span> " + escapeHtml(region) + "</div>" : "") +
-        "</div>";
-    }).join("");
+    var settings = options || {};
+    if (!settings.fromReview) setStatus(evidenceModule() ? evidenceModule().statusKey(data && data.status) : "unknown");
+    body.innerHTML = evidenceModule()
+      ? evidenceModule().renderAnalysis(data, settings)
+      : '<div class="empty-state" role="status">' + escapeHtml(t("vision-status-unknown", "Not recorded")) + "</div>";
   }
 
   function renderFailure(message) {
@@ -140,18 +91,102 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     });
   }
 
+  function previewNodes() {
+    return {
+      preview: document.getElementById("uploadPreview"),
+      img: document.getElementById("previewImage"),
+      meta: document.getElementById("previewMeta")
+    };
+  }
+
+  function updatePreviewMeta() {
+    var nodes = previewNodes();
+    if (!nodes.meta || !state.file) return;
+    var parts = [tabLabel(state.tab), state.file.name];
+    parts.push(Math.max(1, Math.round(state.file.size / 1024)) + " KB");
+    if (state.clientDigest) {
+      parts.push(t("vision-evidence-sha256", "SHA-256") + " " + state.clientDigest.slice(0, 12));
+    }
+    if (state.lastData && state.lastData.evidence) {
+      var match = evidenceModule()
+        ? evidenceModule().digestMatch(state.clientDigest, state.lastData.evidence.sha256)
+        : "unknown";
+      parts.push(evidenceModule() ? evidenceModule().digestMatchLabel(match) : "");
+    }
+    nodes.meta.textContent = parts.filter(Boolean).join(" · ");
+  }
+
   function setPreview(file) {
-    var preview = document.getElementById("uploadPreview");
-    var img = document.getElementById("previewImage");
-    var meta = document.getElementById("previewMeta");
-    if (!preview || !img) return;
+    var nodes = previewNodes();
+    if (!nodes.preview || !nodes.img) return;
     if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
     state.previewUrl = URL.createObjectURL(file);
-    img.src = state.previewUrl;
-    img.alt = t("vision-uploaded-image", "Uploaded image");
-    var sizeKb = Math.max(1, Math.round(file.size / 1024));
-    meta.textContent = tabLabel(state.tab) + " · " + file.name + " · " + sizeKb + " KB";
-    preview.hidden = false;
+    nodes.img.src = state.previewUrl;
+    nodes.img.alt = t("vision-uploaded-image", "Uploaded image");
+    nodes.preview.hidden = false;
+    updatePreviewMeta();
+  }
+
+  function setStoredPreview(item) {
+    var nodes = previewNodes();
+    if (!nodes.preview || !nodes.img) return;
+    var url = item && typeof item.image_url === "string" ? item.image_url : "";
+    if (url.indexOf("data:image/") !== 0) {
+      nodes.preview.hidden = true;
+      return;
+    }
+    nodes.img.src = url;
+    nodes.img.alt = t("vision-uploaded-image", "Uploaded image");
+    nodes.preview.hidden = false;
+    if (nodes.meta) {
+      var parts = [tabLabel(item.kind), t("vision-review-recorded", "Recorded run")];
+      if (item.evidence && item.evidence.bytes != null && evidenceModule()) {
+        parts.push(evidenceModule().formatBytes(item.evidence.bytes));
+      }
+      nodes.meta.textContent = parts.join(" · ");
+    }
+  }
+
+  function restorePreview() {
+    var nodes = previewNodes();
+    if (!nodes.preview || !nodes.img) return;
+    if (!state.previewUrl || !state.file) {
+      nodes.preview.hidden = true;
+      return;
+    }
+    nodes.img.src = state.previewUrl;
+    nodes.img.alt = t("vision-uploaded-image", "Uploaded image");
+    nodes.preview.hidden = false;
+    updatePreviewMeta();
+  }
+
+  function readAsDataUrl(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () { resolve(String(reader.result || "")); };
+      reader.onerror = function () { reject(new Error(t("vision-read-failed", "Could not read the image"))); };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function digestOf(file) {
+    var module = evidenceModule();
+    if (!module || typeof module.sha256Hex !== "function") return Promise.resolve("");
+    if (file && typeof file.arrayBuffer === "function") {
+      return file.arrayBuffer()
+        .then(function (buffer) { return module.sha256Hex(buffer); })
+        .catch(function () { return ""; });
+    }
+    return new Promise(function (resolve) {
+      try {
+        var reader = new FileReader();
+        reader.onload = function () { resolve(reader.result || null); };
+        reader.onerror = function () { resolve(null); };
+        reader.readAsArrayBuffer(file);
+      } catch (error) {
+        resolve(null);
+      }
+    }).then(function (buffer) { return buffer ? module.sha256Hex(buffer) : ""; });
   }
 
   async function analyzeImage(file) {
@@ -159,8 +194,13 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     var resultsArea = document.getElementById("resultsArea");
     var resultsTitle = document.getElementById("resultsTitle");
     var resultsBody = document.getElementById("resultsBody");
+    var back = document.getElementById("btnBackToUpload");
     var token = ++state.token;
     state.file = file;
+    state.lastData = null;
+    state.clientDigest = "";
+    state.reviewId = null;
+    if (back) back.hidden = true;
     setPreview(file);
     if (resultsArea) resultsArea.style.display = "grid";
     if (progressBar) progressBar.classList.add("active");
@@ -171,12 +211,11 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
 
     var imageUrl;
     try {
-      imageUrl = await new Promise(function (resolve, reject) {
-        var reader = new FileReader();
-        reader.onload = function () { resolve(String(reader.result || "")); };
-        reader.onerror = function () { reject(new Error(t("vision-read-failed", "Could not read the image"))); };
-        reader.readAsDataURL(file);
-      });
+      imageUrl = await readAsDataUrl(file);
+      if (token !== state.token) return;
+      state.clientDigest = await digestOf(file);
+      if (token !== state.token) return;
+      updatePreviewMeta();
     } catch (error) {
       if (token === state.token) renderFailure(error.message || t("vision-analysis-failed", "Analysis failed"));
       if (progressBar) progressBar.classList.remove("active");
@@ -198,7 +237,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
       var data = await response.json();
       if (token !== state.token) return;
       state.lastData = data;
-      renderResults(data);
+      renderResults(data, resultOptions());
       loadHistory();
     } catch (error) {
       if (token !== state.token) return;
@@ -206,7 +245,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
       showToast(t("vision-analysis-failed", "Analysis failed"), "error");
     } finally {
       if (token === state.token && progressBar) progressBar.classList.remove("active");
-      if (token === state.token) setStatus(state.status);
     }
   }
 
@@ -233,41 +271,70 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
       var response = await fetch(API_BASE + "/history");
       if (!response.ok) throw new Error("HTTP " + response.status);
       var data = await response.json();
-      renderHistory(Array.isArray(data) ? data : (data.items || data.data || []));
+      var items = Array.isArray(data) ? data : (data.items || data.data || []);
+      state.reviewItems = Array.isArray(items) ? items : [];
+      if (state.reviewId && !state.reviewItems.some(function (item) {
+        return String(item.id) === String(state.reviewId);
+      })) {
+        state.reviewId = null;
+        var back = document.getElementById("btnBackToUpload");
+        if (back) back.hidden = true;
+      }
+      renderHistory();
     } catch (error) {
       historyList.innerHTML = '<div class="empty-state">' +
         escapeHtml(t("vision-history-load-failed", "Could not load history")) + "</div>";
     }
   }
 
-  function renderHistory(items) {
+  function renderHistory() {
     var historyList = document.getElementById("historyList");
     if (!historyList) return;
-    if (!items.length) {
-      historyList.innerHTML = '<div class="empty-state">' +
-        escapeHtml(t("vision-history-empty", "No history items")) + "</div>";
+    historyList.innerHTML = evidenceModule()
+      ? evidenceModule().renderHistory(state.reviewItems, { selectedId: state.reviewId })
+      : "";
+  }
+
+  function selectReview(id) {
+    var item = state.reviewItems.filter(function (entry) {
+      return String(entry.id) === String(id);
+    })[0];
+    if (!item) return;
+    state.reviewId = item.id;
+    renderHistory();
+    var resultsArea = document.getElementById("resultsArea");
+    var resultsTitle = document.getElementById("resultsTitle");
+    var back = document.getElementById("btnBackToUpload");
+    if (resultsArea) resultsArea.style.display = "grid";
+    if (resultsTitle) {
+      resultsTitle.textContent = tabLabel(item.kind) + " · " + t("vision-review-heading", "Review");
+    }
+    if (back) back.hidden = false;
+    renderResults(item, { fromReview: true });
+    setStoredPreview(item);
+  }
+
+  function restoreCurrent() {
+    state.reviewId = null;
+    renderHistory();
+    var back = document.getElementById("btnBackToUpload");
+    if (back) back.hidden = true;
+    if (state.lastData) {
+      var resultsTitle = document.getElementById("resultsTitle");
+      if (resultsTitle) resultsTitle.textContent = tabLabel(state.tab) + " · " + t("vision-results", "Results");
+      renderResults(state.lastData, resultOptions());
+      restorePreview();
       return;
     }
-    historyList.innerHTML = items.map(function (item) {
-      var type = String(item.analysis_type || item.tipo || item.kind || "ocr");
-      var time = item.created_at || item.timestamp || "";
-      var count = Number(item.results_count || item.total || 0);
-      var safeCount = Number.isFinite(count) && count >= 0 ? count : 0;
-      var timeStr = "-";
-      if (time) {
-        var date = new Date(time);
-        timeStr = isNaN(date.getTime()) ? String(time) : gbFormatDateTime(date);
-      }
-      var status = item.status ? statusLabel(String(item.status)) : "";
-      return '<div class="history-item">' +
-        '<div class="history-thumb">' + escapeHtml(tabIcon(type)) + "</div>" +
-        '<div class="history-info"><div class="history-type">' + escapeHtml(tabLabel(type)) + "</div>" +
-        '<div class="history-time">' + escapeHtml(timeStr) + "</div>" +
-        '<div class="history-count">' + escapeHtml(String(safeCount)) + " " +
-        escapeHtml(t("vision-result-count", "result(s)")) + "</div>" +
-        (status ? '<div class="history-status">' + escapeHtml(status) + "</div>" : "") +
-        "</div></div>";
-    }).join("");
+    var resultsArea = document.getElementById("resultsArea");
+    var resultsBody = document.getElementById("resultsBody");
+    if (resultsBody) {
+      resultsBody.innerHTML = '<div class="empty-state" role="status" aria-live="polite">' +
+        escapeHtml(t("vision-upload-prompt", "Upload an image to analyze")) + "</div>";
+    }
+    if (resultsArea) resultsArea.style.display = "none";
+    var preview = previewNodes().preview;
+    if (preview) preview.hidden = true;
   }
 
   var uploadArea = document.getElementById("uploadArea");
@@ -303,16 +370,44 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("vision");
     });
   });
 
+  var historyList = document.getElementById("historyList");
+  if (historyList) {
+    historyList.addEventListener("click", function (event) {
+      var row = event.target.closest && event.target.closest("[data-review-id]");
+      if (row) selectReview(row.getAttribute("data-review-id"));
+    });
+    historyList.addEventListener("keydown", function (event) {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      var row = event.target.closest && event.target.closest("[data-review-id]");
+      if (!row) return;
+      event.preventDefault();
+      selectReview(row.getAttribute("data-review-id"));
+    });
+  }
+
+  var backToUpload = document.getElementById("btnBackToUpload");
+  if (backToUpload) backToUpload.addEventListener("click", restoreCurrent);
+
   var clear = document.getElementById("btnClearResults");
   if (clear) clear.addEventListener("click", function () {
     state.token += 1;
     state.file = null;
     state.status = "idle";
     state.lastData = null;
-    document.getElementById("resultsBody").innerHTML = '<div class="empty-state">' +
-      escapeHtml(t("vision-upload-prompt", "Upload an image to analyze")) + "</div>";
-    document.getElementById("resultsArea").style.display = "none";
-    document.getElementById("uploadPreview").hidden = true;
+    state.clientDigest = "";
+    state.reviewId = null;
+    renderHistory();
+    var resultsBody = document.getElementById("resultsBody");
+    if (resultsBody) {
+      resultsBody.innerHTML = '<div class="empty-state">' +
+        escapeHtml(t("vision-upload-prompt", "Upload an image to analyze")) + "</div>";
+    }
+    var resultsArea = document.getElementById("resultsArea");
+    if (resultsArea) resultsArea.style.display = "none";
+    var preview = previewNodes().preview;
+    if (preview) preview.hidden = true;
+    var back = document.getElementById("btnBackToUpload");
+    if (back) back.hidden = true;
     if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
     state.previewUrl = null;
     if (fileInput) fileInput.value = "";

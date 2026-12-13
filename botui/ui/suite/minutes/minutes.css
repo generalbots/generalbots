@@ -178,6 +178,17 @@
 .min-meeting .gb-table td{padding:8px 10px;font-size:var(--id-text-xs);color:var(--id-text);border-bottom:1px solid var(--id-line-soft)}
 .min-meeting .gb-table tbody tr:hover td{background:var(--id-fill)}
 
+/* #3537 — capture a decision and assign a follow-up without leaving Meet. */
+.min-inline-form{display:flex;flex-direction:column;gap:8px;padding:10px;background:var(--id-fill);border:1px solid var(--id-line-soft);border-radius:var(--id-radius-sm)}
+.min-inline-form label{display:flex;flex-direction:column;gap:4px;font-size:var(--text-2xs);font-weight:600;color:var(--id-muted)}
+.min-inline-form input,.min-inline-form select,.min-inline-form textarea{width:100%;padding:6px 8px;background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-sm);color:var(--id-ink);font:inherit;font-weight:400}
+.min-inline-form textarea{resize:vertical}
+.min-inline-form input:focus-visible,.min-inline-form select:focus-visible,.min-inline-form textarea:focus-visible{outline:none;box-shadow:var(--id-focus)}
+.min-inline-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.min-inline-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.min-inline-status{font-size:var(--text-2xs);color:var(--id-muted)}
+.min-inline-status[data-state="err"]{color:var(--id-danger-text)}
+
 @media(max-width:768px){.min-stats{grid-template-columns:1fr 1fr}.min-grid{grid-template-columns:1fr}.min-keyboard-help,.min-status-bar{display:none}}
 @media(max-width:480px){.min-stats{grid-template-columns:1fr}}
 @media (prefers-reduced-motion: reduce) {

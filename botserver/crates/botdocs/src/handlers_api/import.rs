@@ -137,15 +137,12 @@ pub async fn handle_import_document(
         return Err((error.status_code(), Json(error.json_body())));
     }
 
-    // #2530 — admit before any converter runs. The permit is held for the
-    // whole parse/convert/save below and released by RAII on every exit.
+    // #2530 — admit before any converter; the RAII permit spans parse/convert/save.
     let tenant = user.id().to_string();
     let permit = admit(WorkClass::DocsImport, bytes.len() as u64, Some(&tenant)).await?;
     log::debug!("docs import admitted: class={}", permit.class().as_str());
 
-    // #2522 — strip executable parts *before* the shared gate so a
-    // macro-enabled document imports with the macros removed. The original
-    // bytes are never modified, and the notice is returned to the caller.
+    // #2522 — strip executable parts before the gate; the original bytes stay untouched.
     let stripped = match macro_strip::strip_executable_parts(&bytes) {
         Ok(result) => result,
         Err(error) => {

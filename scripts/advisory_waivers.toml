@@ -7,6 +7,9 @@
 #   approver - who accepted the risk (team alias, NOT a credential)
 #   expires  - ISO date; on/after this date the waiver stops suppressing and
 #              the finding is drafted again (visible in the report as expired)
+#   scope/category/reviewed/evidence/ticket - the auditable fields enforced by
+#              scripts/check_security_exceptions.py (#3579); an expired or
+#              stale entry fails CI instead of becoming permanent
 #
 # Every skip is audited in the report: waived entries show approver + expiry,
 # expired entries are listed under "Expired waivers" and re-drafted.

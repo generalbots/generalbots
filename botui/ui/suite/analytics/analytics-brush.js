@@ -19,11 +19,11 @@
   if (window.GBAnalyticsBrush) return;
 
   function t(key, fallback, params) {
-    var text = typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
-    if (!params) return text;
+    if (typeof window.gbT === "function") return window.gbT(key, fallback, params);
+    if (!params) return fallback;
     return Object.keys(params).reduce(function (out, name) {
       return out.split("{" + name + "}").join(String(params[name]));
-    }, text);
+    }, fallback);
   }
 
   function el(tag, className, text) {
@@ -167,11 +167,15 @@
     var table = el("div", "ab-table-wrap");
     ui.appendChild(table);
 
+    var records = el("div", "ab-records-wrap");
+    ui.appendChild(records);
+
     ui.__crumbs = crumb;
     ui.__meta = meta;
     ui.__plot = plot;
     ui.__status = status;
     ui.__table = table;
+    ui.__records = records;
     ui.__tableBtn = tableBtn;
     if (api) wirePlot(ui, plot, model);
     return ui;
@@ -324,8 +328,14 @@
 
     api.drawPlot(ui.__plot, series, from, to, model.cursor);
     ui.__tableBtn.setAttribute("aria-pressed", model.expanded ? "true" : "false");
-    if (model.expanded) api.renderTable(ui.__table, series, selected);
-    else ui.__table.textContent = "";
+    var records = window.GBBrushRecords;
+    if (model.expanded) {
+      api.renderTable(ui.__table, series, selected);
+      if (records && ui.__records) records.load(ui.__records, series, from, to);
+    } else {
+      ui.__table.textContent = "";
+      if (records && ui.__records) records.clear(ui.__records);
+    }
   }
 
   function exportCsv(model) {

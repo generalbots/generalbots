@@ -92,7 +92,7 @@ pub enum ResponsibilityOwner {
 
 impl ResponsibilityOwner {
     #[must_use]
-    fn for_party(party: ResponsibilityParty) -> Self {
+    const fn for_party(party: ResponsibilityParty) -> Self {
         match party {
             ResponsibilityParty::Supplier => Self::Supplier,
             ResponsibilityParty::Operator | ResponsibilityParty::Customer => Self::Internal,

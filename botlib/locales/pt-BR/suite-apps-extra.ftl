@@ -278,6 +278,24 @@ minutes-meeting-empty-actions = Nenhuma ação vinculada.
 minutes-meeting-empty-signatures = Nenhuma assinatura registrada.
 minutes-meeting-not-found = Reunião não encontrada:
 minutes-meeting-invalid = Reunião inválida:
+minutes-decision-label = Decisão
+minutes-decision-placeholder = O que foi decidido?
+minutes-decision-context = Contexto (opcional)
+minutes-decision-save = Registrar decisão
+minutes-followup-label = Acompanhamento
+minutes-followup-placeholder = O que precisa ser feito?
+minutes-followup-owner = Responsável
+minutes-followup-owner-placeholder = Nome ou e-mail
+minutes-followup-due = Prazo
+minutes-followup-priority = Prioridade
+minutes-followup-save = Atribuir acompanhamento
+minutes-priority-low = Baixa
+minutes-priority-medium = Média
+minutes-priority-high = Alta
+minutes-priority-critical = Crítica
+minutes-inline-saving = Salvando…
+minutes-inline-saved = Salvo.
+minutes-inline-error = Não foi possível salvar. Tente novamente.
 
 # #3504-#3509 — paragraph preview, filmstrip, paper actions, task move, KR panel, project status
 plan-move-status-detail = Move to {status}

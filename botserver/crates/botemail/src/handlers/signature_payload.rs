@@ -4,9 +4,10 @@
 use serde_json::{json, Map, Value};
 
 use crate::signature_design::{
-    design_html, design_text, prepare_jpeg, sanitize_design, sanitize_output_html, sanitize_svg,
-    DesignError, PreparedImage,
+    design_html, design_text, prepare_jpeg, sanitize_design, sanitize_svg, DesignError,
+    PreparedImage,
 };
+use crate::signature_vector::sanitize_output_html;
 
 /// Validated signature content ready for INSERT/UPDATE.
 #[derive(Debug, Clone)]

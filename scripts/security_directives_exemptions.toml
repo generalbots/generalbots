@@ -16,6 +16,11 @@
 #
 # Allowed `directive` values: "csrf" (the CSRF layer is not applicable) and
 # "rate-limit" (the limiter is installed elsewhere and documented).
+#
+# Each entry also carries the exception metadata enforced by
+# `scripts/check_security_exceptions.py` (#3579): scope=security-directives,
+# owner, category, reviewed, expires, evidence and ticket. An expired entry
+# fails the security-exception gate; it never silently renews.
 
 max_entries = 1
 

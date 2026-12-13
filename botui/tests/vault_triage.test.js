@@ -77,7 +77,7 @@ check(/Vault\.refresh = async function[\s\S]{0,300}clearReveal\(\)/.test(events)
 
 const locales = ["en", "pt-BR", "es", "fr", "de", "it", "ru", "ja", "ko", "zh-CN"];
 const keys = ["vault-summary-missing", "vault-state-review", "vault-filter-review",
-  "vault-secret-masked", "vault-reentry-title", "vault-mask-now", "vault-update-failed"];
+  "vault-triage-masked", "vault-reentry-title", "vault-mask-now", "vault-update-failed"];
 for (const locale of locales) {
   const file = path.join(ROOT, "botlib", "locales", locale, "ui-app-workflows.ftl");
   const text = fs.readFileSync(file, "utf8");

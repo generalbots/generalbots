@@ -21,7 +21,7 @@ const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 function node(extra) {
     return Object.assign({
         value: "", textContent: "", innerHTML: "", hidden: false, className: "", id: "",
-        dataset: {}, children: [], type: "",
+        dataset: {}, children: [], type: "", style: {},
         classList: { add() {}, remove() {} },
         setAttribute() {}, removeAttribute() {}, getAttribute() { return null; },
         addEventListener() {}, focus() {}, scrollIntoView() {}, remove() {},
@@ -124,6 +124,9 @@ assert.strictEqual(nodes.nfeCfop.value, "5102", "restore reinstates CFOP");
 assert.strictEqual(container.children.length, 1, "restore reinstates the product row");
 
 // Validation runs before submission and names every missing field.
+nodes.nfeDestinatario.value = "";
+nodes.nfeCfop.value = "";
+container.children = [];
 const empty = api.validate("nfe");
 const ids = empty.map((error) => error.fieldId);
 assert(ids.includes("nfeDestinatario"), "empty recipient is rejected");
@@ -145,6 +148,7 @@ assert.strictEqual(nodes.taxErrorSummary.hidden, false, "the summary is shown on
     api.setState(state, "detail");
     assert.strictEqual(nodes.taxSubmitStatus.dataset.state, state, `${state} is a distinct state`);
 });
+api.setState("rejected", "detail");
 assert(nodes.taxSubmitStatus.innerHTML.includes("Document rejected"), "the rejected state is labelled");
 
 // SPED status stays truthful.

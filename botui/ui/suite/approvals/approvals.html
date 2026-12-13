@@ -65,8 +65,16 @@
           <div id="apprNoteStatus" class="gb-appr-note-status" role="status" aria-live="polite" aria-atomic="true"></div>
         </form>
       </section>
-      <h3 data-i18n="approvals-revision-title">Document revision</h3>
-      <div id="apprRevision" class="gb-appr-revision" role="status" aria-live="polite"></div>
+      <div class="gb-appr-review-doc">
+        <div class="gb-appr-review-col">
+          <h3 data-i18n="approvals-route-title">Approval route</h3>
+          <div id="apprRoute" class="gb-appr-route-host" role="status" aria-live="polite"></div>
+        </div>
+        <div class="gb-appr-review-col">
+          <h3 data-i18n="approvals-revision-title">Document revision</h3>
+          <div id="apprRevision" class="gb-appr-revision" role="status" aria-live="polite"></div>
+        </div>
+      </div>
       <h3 data-i18n="approvals-section-trail"></h3>
       <div id="apprTrail"></div>
       <div id="apprActions"></div>
@@ -91,4 +99,5 @@
 <script src="/suite/approvals/modules/05_revision.js"></script>
 <script src="/suite/approvals/modules/06_chat.js"></script>
 <script src="/suite/approvals/modules/07_review.js"></script>
+<script src="/suite/approvals/modules/08_route.js"></script>
 <script src="/suite/approvals/modules/99_init.js"></script>

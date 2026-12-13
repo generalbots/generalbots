@@ -16,8 +16,7 @@
         const id = button.getAttribute('data-hr-chat');
         if (!card || !id) return;
         // The card is the permission evidence: it is only rendered for rows the
-        // current caller may read, and a stale card is discarded on every load.
-        if (!document.querySelector('.hr-candidate-card[data-contact="' + id + '"]')) return;
+        // current caller may read, and it is discarded on every reload.
         if (!window.GBEntityChat || typeof window.GBEntityChat.open !== 'function') {
             app.showFeedback(t('entity-chat-chat-unavailable', 'Chat is not available here.'), 'error');
             return;

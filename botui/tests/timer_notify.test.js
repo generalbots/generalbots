@@ -48,6 +48,15 @@ function makeEl(id) {
 function load(hasComposer, optIn, clock) {
   const now = clock || { at: Date.now() };
   const RealDate = Date;
+  function FakeDate() {
+    const args = Array.prototype.slice.call(arguments);
+    return args.length ? new RealDate(args[0]) : new RealDate(now.at);
+  }
+  FakeDate.now = function () { return now.at; };
+  const elements = {};
+  ["timerDisplay", "timerStart", "timerReset", "timerLabel", "timerSessions"].forEach(function (id) {
+    elements[id] = makeEl(id);
+  });
   if (hasComposer) elements.messageInput = makeEl("messageInput");
   const sent = [];
   const events = [];
@@ -71,7 +80,7 @@ function load(hasComposer, optIn, clock) {
     Math: Math,
     String: String,
     Number: Number,
-    Date: Date,
+    Date: FakeDate,
     setInterval: function (fn, ms) { intervals.push({ fn: fn, ms: ms }); return intervals.length; },
     clearInterval: function (id) { intervals[id - 1] = null; },
     setTimeout: function () { return 0; },
@@ -138,10 +147,12 @@ for (let i = 0; i < 25; i += 1) {
 }
 assertTrue(clears > 0, "a missing composer retry is bounded and cleared");
 
-const run = load(true, true);
+const clock = { at: Date.now() };
+const run = load(true, true, clock);
 run.timer.setMode(0, "Focus");
 run.timer.start();
 assertEqual(run.intervals.length, 1, "the countdown interval is armed");
+clock.at += 25 * 60 * 1000;
 run.intervals[0].fn();
 assertEqual(run.sent.length, 1, "time's up notifies the bot once opt-in is on");
 assertTrue(String(run.sent[0]).indexOf("Focus finished") > -1, "the label and duration travel with it");

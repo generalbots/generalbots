@@ -135,7 +135,7 @@ match (a name that only starts a longer registration).
 | `GET BOT MEMORY` | alias | 1 | `core` | `botserver/crates/botbasic_compiler/src/syntax_transforms/convert_multiword_keywords.rs` | `GET BOT MEMORY "probe"` | verified |
 | `GET USER MEMORY` | function | 1 | `core` | `botserver/crates/botbasic_data/src/keywords/user_memory.rs:61` | `GET USER MEMORY("probe")` | verified |
 | `GRAPHQL` | syntax | 3 | `core` | `botserver/crates/botbasic_ai/src/keywords/http_operations/register_set_header_keyword.rs:95` | `GRAPHQL 1 , 1 , 1` | verified |
-| `GROUP BY` | preprocess-alias | 0 | `core` | `botserver/crates/botbasic_compiler/src/preprocess_basic.rs` | `GROUP BY` | compile-time-directive |
+| `GROUP BY` | preprocess-alias | 2 | `core` | `botserver/crates/botbasic_compiler/src/preprocess_basic.rs` | `GROUP BY 1 , 1` | compile-time-directive |
 | `HEAR` | syntax | 1 | `core` | `botserver/crates/botbasic_core/src/keywords/hearing/syntax.rs:97` | `HEAR probe` | verified |
 | `IF` | syntax | 2 | `core` | `botserver/crates/botbasic_ai/src/keywords/workflow_dag.rs:122` | `IF 1 THEN 1` | verified |
 | `INSERT` | syntax | 2 | `core` | `botserver/crates/botbasic_data/src/keywords/data_operations/query_table_field.rs:180` | `INSERT 1 , 1` | verified |

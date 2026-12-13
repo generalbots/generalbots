@@ -167,8 +167,33 @@
   overflow-wrap: anywhere;
 }
 
-.ab-table-wrap:empty {
+.ab-table-wrap:empty,
+.ab-records-wrap:empty {
   display: none;
+}
+
+.ab-records-wrap {
+  overflow-x: auto;
+}
+
+.ab-records {
+  margin-top: var(--id-space-1);
+}
+
+.ab-records-status,
+.ab-records-note {
+  margin: 0;
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+}
+
+.ab-records-status {
+  padding: var(--id-space-1) 0;
+}
+
+.ab-records .ab-mono {
+  font-family: var(--id-font-mono);
+  font-size: var(--id-text-xs);
 }
 
 .ab-table {

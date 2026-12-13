@@ -1,6 +1,6 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css" />
-<link rel="stylesheet" href="/suite/banking/banking.css?v=3">
+<link rel="stylesheet" href="/suite/banking/banking.css?v=4">
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <div class="banking-container gb-app" data-gb-app="banking">
@@ -96,6 +96,7 @@
         <div class="platforms-grid" id="platforms-grid">
             <div class="loading-row"><div class="spinner"></div> Loading platforms...</div>
         </div>
+        <section class="banking-platform-orders" id="banking-platform-orders" hidden aria-live="polite"></section>
     </div>
 
     <div id="reconcile-view" class="banking-view">
@@ -119,13 +120,12 @@
         <section class="reconcile-compare" id="reconcile-compare" hidden aria-live="polite">
             <header class="reconcile-compare-head">
                 <h3 data-i18n="banking-compare-title">Reconciliation comparison</h3>
-                <button class="btn-secondary" type="button" onclick="BankingApp.rejectMatch()" data-i18n="banking-compare-reject">Reject match</button>
-                <button class="btn-accent" type="button" id="reconcile-confirm" onclick="BankingApp.manualMatch()" data-i18n="banking-compare-confirm">Confirm match</button>
+                <button class="btn-secondary" type="button" id="reconcile-reject" onclick="BankingApp.rejectMatch()" aria-keyshortcuts="Escape" data-i18n="banking-compare-reject">Reject match</button>
+                <button class="btn-accent" type="button" id="reconcile-confirm" onclick="BankingApp.manualMatch()" aria-keyshortcuts="Control+Enter" data-i18n="banking-compare-confirm">Confirm match</button>
             </header>
             <p class="reconcile-compare-empty" id="reconcile-compare-empty" data-i18n="banking-compare-empty">Select one statement line and one matching record to compare them.</p>
             <dl class="reconcile-compare-grid" id="reconcile-compare-grid"></dl>
             <p class="reconcile-compare-status" id="reconcile-compare-status" role="status" aria-live="polite"></p>
-            <div id="banking-platform-orders" class="banking-platform-orders" hidden></div>
         </section>
     </div>
     <div id="banking-chat-host" class="banking-chat-host" aria-live="polite"></div>
@@ -277,4 +277,4 @@
 <script src="/suite/banking/modules/03_platforms_reconcile.js?v=3"></script>
 <script src="/suite/banking/modules/04_pix_statements.js?v=3"></script>
 <script src="/suite/banking/modules/05_reports_settings_boot.js?v=4"></script>
-<script src="/suite/banking/modules/06_reconcile_compare.js?v=1"></script>
+<script src="/suite/banking/modules/06_reconcile_compare.js?v=2"></script>

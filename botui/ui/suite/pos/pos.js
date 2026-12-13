@@ -2,7 +2,7 @@
 'use strict';
 if (window.GBAppLifecycle) GBAppLifecycle.begin("pos");
 const PosApp = {
-    state: { products: [], cart: [], paymentMethod: 'cash', categories: [], activeCategory: 'all', submitting: false, taxRate: 0, catalogState: 'loading', sampleMode: false, sampleBackup: null, pendingOrder: null, receiptFor: null },
+    state: { products: [], cart: [], paymentMethod: 'cash', categories: [], activeCategory: 'all', submitting: false, taxRate: 0, catalogState: 'loading', sampleMode: false, sampleBackup: null, pendingOrder: null, receiptFor: null, checkoutReference: null },
 
     init() {
         // The fragment root is the only element that can carry the rate the
