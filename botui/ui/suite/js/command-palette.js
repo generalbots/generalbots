@@ -21,7 +21,7 @@
   window.GBCommandPalette = {};
 
   var PAGE = 40;
-  var GROUP_ORDER = { action: 0, application: 1, help: 2 };
+  var GROUP_ORDER = { application: 0, action: 1, help: 2 };
 
   var state = {
     catalog: [],
@@ -60,7 +60,9 @@
   }
 
   function locale() {
-    return (document.documentElement && document.documentElement.lang) || navigator.language || "en";
+    if (document.documentElement && document.documentElement.lang) return document.documentElement.lang;
+    if (typeof navigator !== "undefined" && navigator.language) return navigator.language;
+    return "en";
   }
 
   function compareText(a, b) {
@@ -370,8 +372,8 @@
     }
     var filter = root.querySelector("#gb-palette-app-filter");
     if (filter) {
-      filter.addEventListener("change", function () {
-        state.appFilter = this.value;
+      filter.addEventListener("change", function (e) {
+        state.appFilter = (e && e.target ? e.target.value : filter.value) || "";
         state.selected = 0;
         state.limit = PAGE;
         renderPalette(root);
@@ -418,13 +420,18 @@
       }
       return;
     }
-    if (r.type === "command" && r.needs && r.needs.length) {
+    if (r.type === "command" && r.deepLink) {
+      var required = r.needs || [];
+      if (!required.length) {
+        window.openDeepLink(r.appId, {});
+        return;
+      }
       // A command that needs a selection never runs from typing alone: the
       // value is asked for, and cancelling leaves everything untouched.
       var params = {};
       (function askNext(index) {
-        if (index >= r.needs.length) { execCommand(r, params); return; }
-        var key = r.needs[index];
+        if (index >= required.length) { window.openDeepLink(r.appId, params); return; }
+        var key = required[index];
         var promptText = tr("palette-value-prompt", "{name}: {summary} — value for {key}:", {
           name: (r.command && r.command.name) || "",
           summary: r.summary || "",
@@ -438,16 +445,7 @@
       })(0);
       return;
     }
-    execCommand(r, null);
-  }
-
-  function execCommand(r, params) {
-    if (!r.command) return;
-    if (r.deepLink && params) {
-      window.openDeepLink(r.appId, params);
-      return;
-    }
-    sendToChat(r.command);
+    execCommand(r);
   }
 
   function sendToChat(cmd) {
@@ -480,7 +478,7 @@
     }
     input.value = text;
     input.dispatchEvent(new Event("input"));
-    input.focus();
+    if (typeof input.focus === "function") input.focus();
   }
 
   function openPalette() {
@@ -504,7 +502,8 @@
     window.GBCommandPalette.overlay = null;
     var opener = state.opener;
     state.opener = null;
-    if (opener && typeof opener.focus === "function" && document.contains(opener)) opener.focus();
+    if (opener && typeof opener.focus === "function" &&
+        (typeof document.contains !== "function" || document.contains(opener))) opener.focus();
   }
 
   function toggle() {

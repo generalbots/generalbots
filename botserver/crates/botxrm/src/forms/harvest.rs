@@ -120,11 +120,21 @@ mod tests {
         assert!(result
             .emails
             .iter()
-            .any(|item| item.email == "press@acme.org" && item.role == "press"));
+            .any(|item| item.email == "grants@example.org" && item.role == "grants"));
         assert!(result.socials.contains_key("linkedin"));
         assert!(result.socials.contains_key("x"));
         assert!(!result.requires_human);
         assert!(has_contact(&result));
+    }
+
+    #[test]
+    fn harvest_roles_use_the_address_local_part() {
+        let result = harvest(
+            "https://acme.org/",
+            r#"<title>Acme</title><a href="mailto:press@acme.org">News</a>"#,
+        );
+        assert_eq!(result.emails.len(), 1);
+        assert_eq!(result.emails[0].role, "press");
     }
 
     #[test]

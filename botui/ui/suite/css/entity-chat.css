@@ -1,150 +1,80 @@
-/* Shared contextual-chat handoff panel (#3491-#3495). Uses --id-* only. */
-.gb-entity-chat {
-  position: absolute;
-  right: var(--id-space-4);
-  bottom: var(--id-space-4);
-  width: min(340px, calc(100% - var(--id-space-6)));
+/* Issue #3464 — shared contextual-Chat panel (chip + editable question). */
+.gb-entity-chat-panel {
   display: flex;
-  flex-direction: column;
-  gap: var(--id-space-2);
-  padding: var(--id-space-3);
-  background: var(--id-surface-solid);
-  color: var(--id-text);
-  border: 1px solid var(--id-line);
-  border-radius: var(--id-radius-panel);
-  box-shadow: var(--id-shadow-float);
-  z-index: 30;
-}
-
-.gb-entity-chat[hidden] { display: none; }
-
-.gb-entity-chat-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--id-space-2);
-}
-
-.gb-entity-chat-title {
-  font-size: var(--id-text-sm);
-  font-weight: 700;
-}
-
-.gb-entity-chat-close,
-.gb-entity-chat-chip-remove {
-  border: 0;
-  background: transparent;
-  color: var(--id-muted);
-  font: inherit;
-  font-size: var(--id-text-md);
-  line-height: 1;
-  padding: 4px 6px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border, var(--id-line));
   border-radius: var(--id-radius-sm);
-  cursor: pointer;
+  background: var(--surface-2, color-mix(in srgb, var(--id-surface-solid) 4%, transparent));
 }
 
-.gb-entity-chat-close:hover,
-.gb-entity-chat-chip-remove:hover { background: var(--id-hover-bg); color: var(--id-ink); }
-
-.gb-entity-chat-help,
-.gb-entity-chat-note {
-  margin: 0;
-  font-size: var(--id-text-xs);
-  color: var(--id-muted);
-  line-height: 1.45;
-}
-
-.gb-entity-chat-note[data-state="error"] { color: var(--id-danger-text); }
-.gb-entity-chat-note[data-state="ok"] { color: var(--id-success-text); }
-.gb-entity-chat-note[data-state="busy"] { color: var(--id-accent-text); }
-
-.gb-entity-chat-chip {
+.gb-entity-chip {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  align-self: flex-start;
+  gap: 6px;
   max-width: 100%;
-  padding: 2px 4px 2px 10px;
+  padding: 3px 4px 3px 9px;
   border-radius: var(--id-radius-pill);
   background: var(--id-accent-soft);
-  border: 1px solid var(--id-accent);
   color: var(--id-accent-text);
   font-size: var(--id-text-xs);
   font-weight: 600;
 }
 
-.gb-entity-chat-chip[hidden] { display: none; }
+.gb-entity-chip[hidden] { display: none; }
+.gb-entity-chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.gb-entity-chat-chip-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.gb-entity-chat-optin {
-  align-self: flex-start;
-  font: inherit;
-  font-size: var(--id-text-xs);
-  padding: 3px 10px;
-  border-radius: var(--id-radius-pill);
-  border: 1px dashed var(--id-line);
+.gb-entity-chip-remove {
+  border: 0;
   background: transparent;
-  color: var(--id-muted);
+  color: inherit;
   cursor: pointer;
+  font: inherit;
+  line-height: 1;
+  padding: 2px 5px;
+  border-radius: var(--id-radius-pill);
 }
 
-.gb-entity-chat-optin:hover { background: var(--id-hover-bg); color: var(--id-ink); }
-.gb-entity-chat-optin[hidden] { display: none; }
+.gb-entity-chip-remove:hover { background: color-mix(in srgb, var(--id-accent) 18%, transparent); }
 
-.gb-entity-chat-field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+.gb-entity-question-label {
+  flex: 1 1 100%;
   font-size: var(--id-text-xs);
+  color: var(--id-muted);
 }
 
-.gb-entity-chat-field-label { color: var(--id-muted); font-weight: 600; }
-
-.gb-entity-chat-input {
-  width: 100%;
-  resize: vertical;
-  min-height: 64px;
-  padding: var(--id-space-2);
-  font: inherit;
-  font-size: var(--id-text-sm);
-  color: var(--id-ink);
-  background: var(--id-paper);
-  border: 1px solid var(--id-line);
+.gb-entity-question {
+  flex: 1 1 240px;
+  min-height: 2.4em;
+  padding: 6px 8px;
+  border: 1px solid var(--border, var(--id-line));
   border-radius: var(--id-radius-sm);
+  background: var(--surface, var(--id-surface-solid));
+  color: var(--id-ink);
+  font: inherit;
+  font-size: var(--id-text-xs);
+  resize: vertical;
 }
 
-.gb-entity-chat-input:focus-visible { outline: none; box-shadow: var(--id-focus); }
-
-.gb-entity-chat-actions { display: flex; justify-content: flex-end; }
-
-.gb-entity-chat-open {
-  font: inherit;
-  font-size: var(--id-text-sm);
-  font-weight: 600;
-  padding: var(--id-space-2) var(--id-space-4);
-  border-radius: var(--id-radius-control);
-  border: 1px solid var(--id-accent);
+.gb-entity-ask {
+  border: 1px solid transparent;
+  border-radius: var(--id-radius-sm);
+  padding: 7px 12px;
   background: var(--id-accent);
   color: var(--id-on-accent);
+  font: inherit;
+  font-size: var(--id-text-xs);
+  font-weight: 600;
   cursor: pointer;
 }
 
-.gb-entity-chat-open:hover { background: var(--id-accent-hover); border-color: var(--id-accent-hover); }
-.gb-entity-chat-open:disabled { opacity: var(--id-disabled-opacity); cursor: default; }
-.gb-entity-chat-close:focus-visible,
-.gb-entity-chat-chip-remove:focus-visible,
-.gb-entity-chat-optin:focus-visible,
-.gb-entity-chat-open:focus-visible { outline: none; box-shadow: var(--id-focus); }
+.gb-entity-ask:disabled { opacity: 0.45; cursor: not-allowed; }
+.gb-entity-chat-status { flex: 1 1 100%; margin: 0; min-height: 1.1em; color: var(--id-muted); font-size: var(--text-2xs); }
 
-@media (max-width: 480px) {
-  .gb-entity-chat {
-    right: var(--id-space-2);
-    bottom: var(--id-space-2);
-    width: calc(100% - var(--id-space-4));
-  }
+@media (max-width: 520px) {
+  .gb-entity-chat-panel { align-items: stretch; }
+  .gb-entity-question { flex-basis: 100%; }
 }

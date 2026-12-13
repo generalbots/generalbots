@@ -43,12 +43,14 @@ pub struct RuleRow {
 
 use axum::http::StatusCode;
 
+mod folder_nav;
 mod list_emails_htmx;
 mod list_labels_htmx;
 mod list_templates_htmx;
 mod mail_list_render;
 mod search_emails_htmx;
 
+pub use folder_nav::*;
 pub use list_emails_htmx::*;
 pub(crate) use mail_list_render::render_mail_list;
 pub use list_labels_htmx::*;

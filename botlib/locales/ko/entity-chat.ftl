@@ -1,0 +1,15 @@
+entity-chat-open = 어시스턴트에게 묻기
+entity-chat-title = 이 선택에 대해 묻기
+entity-chat-remove-context = 컨텍스트 제거
+entity-chat-question-placeholder = 선택한 항목에 대해 질문하세요…
+entity-chat-question-label = 질문
+entity-chat-note = 채팅에서 메시지를 검토하고 보냅니다. 자동으로 전송되지 않습니다.
+entity-chat-context-prefix = 컨텍스트:
+entity-chat-no-auto-note = 검토용입니다. 전송되거나 실행된 내용이 없습니다.
+entity-chat-send = 채팅에서 열기
+entity-chat-apply-preview = 미리보기 적용
+entity-chat-discard-preview = 버리기
+entity-chat-context-unavailable = 이 선택은 더 이상 사용할 수 없습니다. 다시 선택하여 질문하세요.
+entity-chat-question-required = 채팅을 열기 전에 질문을 입력하세요.
+entity-chat-signin-required = 채팅을 계속하려면 다시 로그인하세요.
+entity-chat-chat-unavailable = 여기에서는 채팅을 사용할 수 없습니다. 질문은 보관되었습니다.

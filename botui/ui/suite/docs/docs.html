@@ -23,7 +23,7 @@
                 </div>
                 <span class="toolbar-divider"></span>
                 <div class="toolbar-group">
-                    <select class="docs-select" id="docStyleSelect" title="Paragraph style" aria-label="Paragraph style" onchange="window.DocsEditor && window.DocsEditor.applyBlockStyle(this.value)">
+                    <select class="docs-select" id="docStyleSelect" title="Paragraph style" aria-label="Paragraph style" data-i18n-title="docs-style-label" data-i18n-aria-label="docs-style-label" onchange="window.DocsStylePreview ? window.DocsStylePreview.preview(this.value) : (window.DocsEditor &amp;&amp; window.DocsEditor.applyBlockStyle(this.value))">
                         <option value="p" data-i18n="docs-style-normal">Normal</option>
                         <option value="h1" data-i18n="docs-heading-1">Heading 1</option>
                         <option value="h2" data-i18n="docs-heading-2">Heading 2</option>
@@ -31,6 +31,12 @@
                         <option value="blockquote" data-i18n="docs-style-quote">Quote</option>
                         <option value="pre" data-i18n="docs-style-code">Code</option>
                     </select>
+                    <button class="btn-icon" id="docsHeadingNavBtn" type="button" title="Heading navigator" aria-label="Heading navigator" data-i18n-title="docs-heading-nav" data-i18n-aria-label="docs-heading-nav">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><path d="M3 6h.01M3 12h.01M3 18h.01"></path></svg>
+                    </button>
+                    <button class="btn-icon" id="docsImproveBtn" type="button" title="Improve this paragraph" aria-label="Improve this paragraph" data-i18n-title="docs-improve-title" data-i18n-aria-label="docs-improve-title">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6z"></path><path d="M5 17l1 2.5L8.5 21 6 22l-1-2.5L2.5 18z"></path></svg>
+                    </button>
                     <select class="docs-select docs-font-family" id="docFontFamily" title="Font family" aria-label="Font family" data-i18n-title="docs-font-family" data-i18n-aria-label="docs-font-family" onchange="window.DocsEditor && window.DocsEditor.applyFontFamily(this.value)">
                         <option value="">Font</option>
                         <option value="Arial, Helvetica, sans-serif">Arial</option>
@@ -411,8 +417,11 @@
 <script src="/suite/docs/docs-export-helpers.js"></script>
 <script src="/suite/docs/modules/19_mobile.js"></script>
 <script src="/suite/docs/modules/92_outline.js"></script>
+<script src="/suite/js/entity-chat.js"></script>
+<script src="/suite/docs/modules/93_style_nav.js"></script>
 
 
+<link rel="stylesheet" href="/suite/docs/docs-style-nav.css">
 <link rel="stylesheet" href="/suite/docs/docs-present.css">
 <link rel="stylesheet" href="/suite/docs/docs-nav.css">
 <link rel="stylesheet" href="/suite/docs/docs-language.css">

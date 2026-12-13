@@ -277,6 +277,48 @@ impl Backups {
         }
         self.get(backup_id)
     }
+
+    /// #3589 — dispose of every backup record and its exported copy for a
+    /// project that is being deleted: tarballs in `{backup_root}/{project}`,
+    /// the `vm_backups` rows, then the now-empty directory. Retrying the purge
+    /// is safe (missing files/directories are treated as already disposed).
+    pub fn purge_project(&self, project_id: Uuid) -> Result<usize, String> {
+        let records = self.list(project_id)?;
+        let root = Path::new(&backup_root()).join(project_id.to_string());
+        for record in &records {
+            let tarball = root.join(format!(
+                "{}-{}.tar.gz",
+                sanitize_for_path(&record.tag),
+                sanitize_for_path(&record.env)
+            ));
+            match std::fs::remove_file(&tarball) {
+                Ok(()) => {}
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => {
+                    return Err(format!(
+                        "remove backup copy {}: {e}",
+                        tarball.display()
+                    ))
+                }
+            }
+        }
+        let mut conn = self.conn()?;
+        diesel::sql_query("DELETE FROM vm_backups WHERE project_id = $1")
+            .bind::<diesel::sql_types::Uuid, _>(project_id)
+            .execute(&mut conn)
+            .map_err(|e| format!("delete backup records: {e}"))?;
+        match std::fs::remove_dir_all(&root) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => {
+                return Err(format!(
+                    "remove backup directory {}: {e}",
+                    root.display()
+                ))
+            }
+        }
+        Ok(records.len())
+    }
 }
 
 #[derive(diesel::QueryableByName)]

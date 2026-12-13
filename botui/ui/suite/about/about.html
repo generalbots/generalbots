@@ -279,17 +279,32 @@
     <!-- #2480 — the notice and component record shipped with the appliance,
          reachable without a terminal. ?tab=licenses opens it directly. -->
     <section class="gb-licenses" id="gb-licenses-panel" hidden aria-labelledby="gb-licenses-heading">
-        <h2 id="gb-licenses-heading" data-i18n="about-licenses-title">Third-party licenses</h2>
+        <div class="gb-licenses-head">
+            <h2 id="gb-licenses-heading" data-i18n="about-licenses-title">Third-party licenses</h2>
+            <button type="button" class="btn-secondary btn-sm" id="gb-licenses-close"
+                    data-i18n="action-close">Close</button>
+        </div>
         <p class="section-description" data-i18n="about-licenses-desc">Licenses and source pointers for every component bundled with General Bots.</p>
         <p class="gb-licenses-path">
             <span data-i18n="about-licenses-path">Installed at</span>
             <code>/usr/share/doc/general-bots/licenses/</code>
         </p>
         <div id="gb-licenses-status" class="gb-licenses-status" role="status" aria-live="polite"></div>
-        <h3 data-i18n="about-licenses-notice-title">Notice</h3>
-        <pre id="gb-licenses-notice" class="gb-licenses-text" tabindex="0"></pre>
-        <h3 data-i18n="about-licenses-record-title">Component record</h3>
-        <pre id="gb-licenses-record" class="gb-licenses-text" tabindex="0"></pre>
+        <div class="gb-licenses-search">
+            <label for="gb-licenses-search" data-i18n="about-licenses-search">Search licenses</label>
+            <input type="search" id="gb-licenses-search" autocomplete="off"
+                   data-i18n-placeholder="about-licenses-search-placeholder"
+                   placeholder="Component or license…" />
+        </div>
+        <div id="gb-licenses-list" class="gb-licenses-list"></div>
+        <p id="gb-licenses-empty" class="text-muted" hidden data-i18n="about-licenses-empty">No license entry matches that search.</p>
+        <details class="gb-licenses-raw">
+            <summary data-i18n="about-licenses-raw">Raw license record</summary>
+            <h3 data-i18n="about-licenses-notice-title">Notice</h3>
+            <pre id="gb-licenses-notice" class="gb-licenses-text" tabindex="0"></pre>
+            <h3 data-i18n="about-licenses-record-title">Component record</h3>
+            <pre id="gb-licenses-record" class="gb-licenses-text" tabindex="0"></pre>
+        </details>
     </section>
 
     <!-- Footer -->
@@ -301,3 +316,6 @@
 
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/about/about-inline.css">
+<link rel="stylesheet" href="/suite/about/about-update.css?v=1">
+<script src="/suite/settings/context-chat.js?v=1"></script>
+<script src="/suite/about/about-update.js?v=1"></script>

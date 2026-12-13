@@ -21,6 +21,7 @@ pub mod routes;
 pub mod schema;
 pub mod segment;
 pub mod state;
+pub mod template_impact;
 pub mod templates;
 pub mod triggers;
 pub mod warmup;

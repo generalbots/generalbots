@@ -216,7 +216,7 @@
       items.push({ separator: true });
     }
     items = items.concat([
-      { label: T("action-cut", "Cut"), action: doCut },
+      { label: T("ctxmenu-cut", "Cut"), action: doCut },
       { label: T("action-copy", "Copy"), action: doCopy },
       { label: T("action-paste", "Paste"), action: doPaste },
       { label: T("action-select-all", "Select all"), action: doSelectAll },
@@ -239,8 +239,7 @@
     });
     menu.addEventListener("keydown", onMenuKeydown);
     document.body.appendChild(menu);
-    if (document.activeElement !== document.body) {
-      /* keyboard invocation: put focus on the first item immediately */
+    if (context && context.keyboard) {
       var firstRow = menu.querySelector("[data-autofocus]") || menuRows()[0];
       if (firstRow) firstRow.focus({ preventScroll: true });
     }
@@ -278,7 +277,8 @@
     e.preventDefault();
     buildMenu(rect.left + 8, rect.bottom + 4, {
       trigger: target,
-      selection: candidate(target)
+      selection: candidate(target),
+      keyboard: true
     });
   }
 

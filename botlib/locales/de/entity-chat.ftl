@@ -1,0 +1,15 @@
+entity-chat-open = Assistenten fragen
+entity-chat-title = Zu dieser Auswahl fragen
+entity-chat-remove-context = Kontext entfernen
+entity-chat-question-placeholder = Stelle eine Frage zum ausgewählten Element…
+entity-chat-question-label = Deine Frage
+entity-chat-note = Du prüfst und sendest die Nachricht im Chat. Nichts wird automatisch gesendet.
+entity-chat-context-prefix = Kontext:
+entity-chat-no-auto-note = Nur zur Prüfung. Es wurde nichts gesendet oder ausgeführt.
+entity-chat-send = Im Chat öffnen
+entity-chat-apply-preview = Vorschau anwenden
+entity-chat-discard-preview = Verwerfen
+entity-chat-context-unavailable = Diese Auswahl ist nicht mehr verfügbar. Wähle sie erneut aus, um zu fragen.
+entity-chat-question-required = Gib eine Frage ein, bevor du den Chat öffnest.
+entity-chat-signin-required = Melde dich erneut an, um im Chat fortzufahren.
+entity-chat-chat-unavailable = Der Chat ist hier nicht verfügbar. Deine Frage wurde behalten.

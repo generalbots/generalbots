@@ -47,6 +47,18 @@ pub async fn delete_project_assets(p: &Project, lifecycle: &VmLifecycle) -> Vec<
         errors.push(format!("vm cleanup: {e}"));
     }
 
+    // 1b. #3589 — dispose of the project's backup records AND their exported
+    //     tarball copies. Without this the `vm_backups` rows and the encrypted
+    //     VM images stayed on disk after the project was gone.
+    match crate::backups::Backups::new(lifecycle.pool().clone()).purge_project(p.id) {
+        Ok(removed) if removed > 0 => {
+            let project_id = p.id;
+            log::info!("Vibe: disposed {removed} backup record(s) for {project_id}");
+        }
+        Ok(_) => {}
+        Err(e) => errors.push(format!("backup disposal: {e}")),
+    }
+
     // 2. Unpublish + purge the published proxy site, if any (removes payload,
     //    systemd unit for python sites, Caddy route and release history).
     let slug = crate::proxy_sites::site_slug(&p.name, p.branch_id);

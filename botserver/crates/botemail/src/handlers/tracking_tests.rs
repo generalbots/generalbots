@@ -128,7 +128,7 @@ fn the_choice_requires_the_flag_the_origin_and_the_disclosure() {
         true,
         "-----BEGIN PGP MESSAGE-----"
     ));
-    let mut no_mode = AppState {
+    let no_mode = Arc::new(AppState {
         pool: state.pool.clone(),
         get_default_bot: state.get_default_bot.clone(),
         secrets_provider: Arc::new(|key: &str| match key {
@@ -136,11 +136,6 @@ fn the_choice_requires_the_flag_the_origin_and_the_disclosure() {
             "email-read-pixel" => Ok("true".to_string()),
             _ => Err(format!("secret {key} is not set")),
         }),
-    };
-    no_mode.secrets_provider = Arc::new(|key: &str| match key {
-        "email-tracking-origin" => Ok("https://gb.example".to_string()),
-        "email-read-pixel" => Ok("true".to_string()),
-        _ => Err(format!("secret {key} is not set")),
     });
-    assert!(!tracking_allowed(&Arc::new(no_mode), None, true, true, true, "<p>Hi</p>"));
+    assert!(!tracking_allowed(&no_mode, None, true, true, true, "<p>Hi</p>"));
 }

@@ -172,7 +172,7 @@
     return normalize({
       city: cityLabel,
       temp: wx.current.temperature_2m,
-      desc: "Current conditions",
+      desc: t("weather-conditions-fallback", "Current conditions"),
       emoji: emojiFor(wx.current.weather_code),
       humidity: wx.current.relative_humidity_2m,
       wind: wx.current.wind_speed_10m,
@@ -207,62 +207,100 @@
         if (!r.ok) throw new Error("weather proxy " + r.status);
         return r.json();
       })
-      .then(function (wx) { return mapForecast(wx, wx.city || params.city || "My location"); });
+      .then(function (wx) {
+        const byCoords = params.lat !== undefined && params.lon !== undefined;
+        const label = byCoords
+          ? t("weather-current-location", "Current location")
+          : (wx.city || params.city || t("weather-current-location", "Current location"));
+        return mapForecast(wx, label);
+      });
   }
 
   let discoverGeneration = 0;
 
   function search(city) {
+    const label = safeStr(city).trim();
+    if (!label) return;
     const generation = ++discoverGeneration;
-    const current = document.getElementById("weatherCurrent");
-    const forecast = document.getElementById("weatherForecast");
-    if (!current) return;
-    current.innerHTML = '<div class="weather-empty">Searching…</div>';
-    forecast.innerHTML = "";
+    GBWeatherRender.setStatus(t("weather-searching", "Searching…"), null, false);
 
-    fetchForecastProxy({ city: safeStr(city) })
+    fetchForecastProxy({ city: label })
       .catch(function () {
-        const geoUrl = "https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(city) + "&count=1&language=en&format=json";
+        const geoUrl = "https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(label) + "&count=1&language=en&format=json";
         return fetch(geoUrl)
           .then(function (r) { return r.json(); })
           .then(function (geo) {
             const hit = geo && geo.results && geo.results[0];
             if (!hit) throw new Error("not found");
-            return fetchForecast(hit.latitude, hit.longitude, safeStr(city));
+            return fetchForecast(hit.latitude, hit.longitude, label);
           });
       })
       .then(function (data) {
         if (generation !== discoverGeneration) return;
+        GBWeatherRender.clearStatus();
         writeCache(data);
-        writeCity(safeStr(city));
+        const confirmed = safeStr(data.city) || label;
+        writeCity(confirmed);
+        syncInput(label, confirmed);
         render(data);
       })
       .catch(function (error) {
         if (generation !== discoverGeneration) return;
-        debugLog("forecast search failed for " + city, error);
-        renderStale(city, function () { search(city); });
+        debugLog("forecast search failed for " + label, error);
+        searchFailed(label, function () { search(label); });
       });
+  }
+
+  function syncInput(typed, confirmed) {
+    const input = document.getElementById("weatherCity");
+    if (input && input.value.trim() === typed) input.value = confirmed;
+  }
+
+  function searchFailed(city, retry) {
+    const cached = readCache();
+    if (!hasForecast(cached)) {
+      GBWeatherRender.renderOffline(retry);
+      return;
+    }
+    const confirmed = safeStr(cached.city) || safeStr(readCity());
+    if (sameCity(city, confirmed)) {
+      GBWeatherRender.renderStale(cached, retry);
+      return;
+    }
+    const message =
+      t("weather-search-failed", "Couldn't find \u201c{city}\u201d.", { city: city }) + " " +
+      (confirmed
+        ? t("weather-keeping-last", "Still showing the last confirmed forecast for {city}.", { city: confirmed })
+        : t("weather-keeping-last-plain", "Still showing the last confirmed forecast."));
+    GBWeatherRender.setStatus(message, retry, true);
   }
 
   function requestDefaultCity() {
     if (discoverGeneration > 0) return;
-    const current = document.getElementById("weatherCurrent");
+    if (!document.getElementById("weatherCurrent")) return;
     if (!navigator.geolocation) {
       showCityPrompt();
       return;
     }
-    current.innerHTML = '<div class="weather-empty">Locating…</div>';
+    GBWeatherRender.setStatus(t("weather-locating", "Locating…"), null, false);
     const generation = ++discoverGeneration;
     const onFail = function (reason) {
       if (generation !== discoverGeneration) return;
       const cached = readCache();
-      if (cached.temp !== null || cached.daily.length) {
-        renderStale(cached.city, function () { search(cached.city); });
+      if (hasForecast(cached)) {
+        renderStale(function () { search(cached.city || readCity()); });
         return;
       }
-      showCityPrompt("Location unavailable — " + (reason || "type a city name") + ".");
+      GBWeatherRender.clearStatus();
+      showCityPrompt(
+        t("weather-location-unavailable", "Location unavailable — {reason}.", {
+          reason: reason || t("weather-location-hint", "type a city name"),
+        })
+      );
     };
-    const timer = setTimeout(function () { onFail("location lookup timed out"); }, 4000);
+    const timer = setTimeout(function () {
+      onFail(t("weather-location-timeout", "location lookup timed out"));
+    }, 4000);
     navigator.geolocation.getCurrentPosition(
       function (pos) {
         clearTimeout(timer);
@@ -271,7 +309,7 @@
       },
       function () {
         clearTimeout(timer);
-        onFail("the browser denied or could not find your location");
+        onFail(t("weather-location-denied", "the browser denied or could not find your location"));
       },
       { timeout: 4000, maximumAge: 600000 }
     );
@@ -282,11 +320,12 @@
     if (!current) return;
     current.innerHTML =
       (reason ? '<div class="weather-empty weather-reason">' + escapeHtml(reason) + "</div>" : "") +
-      '<div class="weather-empty">Type a city name to see its weather.<br/>' +
-      'Example: <em>São Paulo</em></div>';
+      '<div class="weather-empty">' +
+      escapeHtml(t("weather-search-prompt", "Search for a city to see current conditions.")) +
+      "</div>";
     const input = document.getElementById("weatherCity");
     if (input) {
-      input.placeholder = "Search city… (e.g. São Paulo)";
+      input.placeholder = t("weather-placeholder-search-city", "Search city… (e.g. São Paulo)");
       try {
         input.focus();
       } catch (e) {
@@ -296,23 +335,21 @@
   }
 
   function searchByCoords(lat, lon) {
+    if (!document.getElementById("weatherCurrent")) return;
     const generation = ++discoverGeneration;
-    const current = document.getElementById("weatherCurrent");
-    const forecast = document.getElementById("weatherForecast");
-    if (!current) return;
-    current.innerHTML = '<div class="weather-empty">Locating…</div>';
-    forecast.innerHTML = "";
+    GBWeatherRender.setStatus(t("weather-locating", "Locating…"), null, false);
     fetchForecastProxy({ lat: lat, lon: lon })
-      .catch(function () { return fetchForecast(lat, lon, "My location"); })
+      .catch(function () { return fetchForecast(lat, lon, t("weather-current-location", "Current location")); })
       .then(function (data) {
         if (generation !== discoverGeneration) return;
+        GBWeatherRender.clearStatus();
         writeCache(data);
         render(data);
       })
       .catch(function (error) {
         if (generation !== discoverGeneration) return;
         debugLog("coordinate forecast failed", error);
-        renderStale("", function () { searchByCoords(lat, lon); });
+        renderStale(function () { searchByCoords(lat, lon); });
       });
   }
 
@@ -324,23 +361,13 @@
     return GBWeatherRender.escapeHtml(s);
   }
 
-  function renderStale(city, retry) {
+  function renderStale(retry) {
     const cached = readCache();
-    if (city) cached.city = city;
-    if (cached.temp === null && !cached.daily.length) {
-      GBWeatherRender.renderOffline(cached.city || city);
+    if (!hasForecast(cached)) {
+      GBWeatherRender.renderOffline(retry);
       return;
     }
     GBWeatherRender.renderStale(cached, retry);
-  }
-
-  function renderFallback(city) {
-    const cached = readCache();
-    if (cached.temp === null && !cached.daily.length) {
-      GBWeatherRender.renderOffline(city);
-      return;
-    }
-    GBWeatherRender.render(cached);
   }
 
   function boot() {
@@ -358,11 +385,9 @@
 
     const cached = readCache();
     const saved = readCity();
-    if (saved) {
-      input.value = saved;
-      cached.city = saved;
-    }
-    if (cached.temp !== null || cached.daily.length) {
+    if (!cached.city && saved) cached.city = saved;
+    if (cached.city) input.value = cached.city;
+    if (hasForecast(cached)) {
       render(cached);
       return;
     }

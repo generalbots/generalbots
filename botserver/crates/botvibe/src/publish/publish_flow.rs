@@ -92,6 +92,12 @@ impl SitePublish<'_> {
             "caddy_route": route,
             "domain": domain.clone().unwrap_or_else(String::new),
             "track": "ok",
+            // #3588 — request provenance: the revision the deploy shipped and
+            // the environment/approval the caller asked for.
+            "deploy_rev": deploy_rev.clone().unwrap_or_default(),
+            "requested_env": env,
+            "requested_production": requested_production,
+            "approved": approved,
         });
     registry
         .append_deployment(project_id, &deployment)

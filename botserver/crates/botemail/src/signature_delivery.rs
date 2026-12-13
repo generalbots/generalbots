@@ -141,6 +141,19 @@ pub fn for_send(
     None
 }
 
+/// A signature JPEG travels as a `multipart/related` inline part whose
+/// `Content-ID` matches the `cid:` reference already present in the HTML.
+pub fn inline_attachment(signature: &DeliverySignature) -> Option<lettre::message::Attachment> {
+    if signature.jpeg.is_empty() {
+        return None;
+    }
+    let content_type = lettre::message::header::ContentType::parse("image/jpeg").ok()?;
+    Some(
+        lettre::message::Attachment::new_inline(signature.content_id.clone())
+            .body(signature.jpeg.clone(), content_type),
+    )
+}
+
 /// Appends the signature once. A body that already carries the marker (the
 /// composer inserted it, or a draft was reopened) is left untouched, so a reply
 /// never shows two signatures.

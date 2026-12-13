@@ -39,13 +39,17 @@ fn valid_folder_name(name: &str) -> Option<String> {
     Some(trimmed.to_string())
 }
 
-async fn resolve_account(
+type PooledConn = diesel::r2d2::PooledConnection<
+    diesel::r2d2::ConnectionManager<diesel::PgConnection>,
+>;
+
+fn resolve_account(
     pool: &crate::models::DbPool,
     user_id: Uuid,
     account_id: Option<Uuid>,
 ) -> Result<Uuid, String> {
     if let Some(id) = account_id {
-        let mut conn = pool.get().map_err(|e| format!("DB connection error: {e}"))?;
+        let mut conn: PooledConn = pool.get().map_err(|e| format!("DB connection error: {e}"))?;
         #[derive(diesel::QueryableByName)]
         struct Row {
             #[diesel(sql_type = diesel::sql_types::Uuid)]
@@ -63,7 +67,7 @@ async fn resolve_account(
             .map(|row| row.id)
             .ok_or_else(|| "That mailbox is not available to you.".to_string());
     }
-    let mut conn = pool.get().map_err(|e| format!("DB connection error: {e}"))?;
+    let mut conn: PooledConn = pool.get().map_err(|e| format!("DB connection error: {e}"))?;
     #[derive(diesel::QueryableByName)]
     struct Row {
         #[diesel(sql_type = diesel::sql_types::Uuid)]
@@ -83,7 +87,7 @@ async fn resolve_account(
 
 /// True when the folder already exists for that account, either in the folder
 /// catalogue or because a message is filed there.
-fn folder_exists(conn: &mut crate::models::DbConn, account_id: Uuid, name: &str) -> Result<bool, String> {
+fn folder_exists(conn: &mut PooledConn, account_id: Uuid, name: &str) -> Result<bool, String> {
     #[derive(diesel::QueryableByName)]
     struct Count {
         #[diesel(sql_type = diesel::sql_types::BigInt)]
@@ -130,7 +134,7 @@ pub async fn create_folder(
     }
     let pool = state.pool.clone();
     let outcome = tokio::task::spawn_blocking(move || -> Result<FolderChange, String> {
-        let account_id = futures_block_on(resolve_account(&pool, user_id, request.account_id))?;
+        let account_id = resolve_account(&pool, user_id, request.account_id)?;
         let mut conn = pool.get().map_err(|e| format!("DB connection error: {e}"))?;
         if folder_exists(&mut conn, account_id, &name)? {
             return Err(format!("A folder named \"{name}\" already exists."));
@@ -193,7 +197,7 @@ pub async fn rename_folder(
     }
     let pool = state.pool.clone();
     let outcome = tokio::task::spawn_blocking(move || -> Result<FolderChange, String> {
-        let account_id = futures_block_on(resolve_account(&pool, user_id, request.account_id))?;
+        let account_id = resolve_account(&pool, user_id, request.account_id)?;
         let mut conn = pool.get().map_err(|e| format!("DB connection error: {e}"))?;
         if folder_exists(&mut conn, account_id, &to)? {
             return Err(format!("A folder named \"{to}\" already exists."));
@@ -254,7 +258,7 @@ pub async fn delete_folder(
         .ok_or_else(|| EmailError("The folder to remove is missing.".to_string()))?;
     let pool = state.pool.clone();
     let outcome = tokio::task::spawn_blocking(move || -> Result<FolderChange, String> {
-        let account_id = futures_block_on(resolve_account(&pool, user_id, request.account_id))?;
+        let account_id = resolve_account(&pool, user_id, request.account_id)?;
         let mut conn = pool.get().map_err(|e| format!("DB connection error: {e}"))?;
         let moved = diesel::sql_query(
             "UPDATE email_messages SET folder = 'trash' \
@@ -373,12 +377,6 @@ fn folder_refused(message: &str) -> ApiResponse<FolderChange> {
         data: None,
         message: Some(message.to_string()),
     }
-}
-
-/// `resolve_account` is `async` for symmetry with the handler layer, but it
-/// only performs blocking pool work: run it inside the blocking task.
-fn futures_block_on<F: std::future::Future>(future: F) -> F::Output {
-    futures::executor::block_on(future)
 }
 
 #[cfg(test)]

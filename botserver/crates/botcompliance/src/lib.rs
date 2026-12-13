@@ -7,6 +7,7 @@ use axum::{
 use std::sync::Arc;
 
 pub mod access_review;
+pub mod assurance;
 pub mod audit;
 pub mod backup_verification;
 pub mod code_scanner;

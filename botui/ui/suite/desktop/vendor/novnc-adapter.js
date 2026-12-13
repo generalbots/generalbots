@@ -112,6 +112,11 @@
         if (this.rfb) this.rfb.clipboardPaste(text);
     };
 
+    /* #3500 — hand the keyboard back to the shell without dropping the session. */
+    VNCAdapter.prototype.releaseKeyboard = function () {
+        if (this.rfb && typeof this.rfb.blur === "function") this.rfb.blur();
+    };
+
     VNCAdapter.prototype._emit = function (name, detail) {
         var callbacks = this._listeners[name] || [];
         for (var i = 0; i < callbacks.length; i++) {

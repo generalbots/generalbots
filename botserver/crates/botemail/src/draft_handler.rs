@@ -1,10 +1,11 @@
 use axum::{
-    extract::State,
+    extract::{Path, State},
     Json,
 };
 use diesel::prelude::*;
 use log::info;
 use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
 use std::sync::Arc;
 use uuid::Uuid;
 
@@ -21,6 +22,10 @@ pub struct DraftRequest {
     pub body_html: Option<String>,
     pub body_text: Option<String>,
     pub draft_id: Option<String>,
+    /// #3483 — unsent files survive close/reopen and a conflict as metadata
+    /// (name, MIME type, size) so the composer can ask for them again.
+    #[serde(default)]
+    pub attachments: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Serialize)]
@@ -52,6 +57,11 @@ pub async fn upsert_draft(
         (None, Some(text)) => text.to_string(),
         (None, None) => String::new(),
     };
+    let attachments = req
+        .attachments
+        .clone()
+        .filter(serde_json::Value::is_array)
+        .unwrap_or_else(|| serde_json::json!([]));
 
     let pool = state.pool.clone();
     let result = tokio::task::spawn_blocking(move || {
@@ -64,7 +74,7 @@ pub async fn upsert_draft(
             let affected = diesel::sql_query(
                 "UPDATE email_drafts SET \
                  to_address = $2, cc_address = $3, bcc_address = $4, \
-                 subject = $5, body = $6, updated_at = NOW() \
+                 subject = $5, body = $6, updated_at = NOW(), attachments = $8 \
                  WHERE id = $1 AND user_id = $7",
             )
             .bind::<diesel::sql_types::Uuid, _>(draft_uuid)
@@ -74,6 +84,7 @@ pub async fn upsert_draft(
             .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(req.subject.as_deref())
             .bind::<diesel::sql_types::Text, _>(&body_combined)
             .bind::<diesel::sql_types::Uuid, _>(user_id)
+            .bind::<diesel::sql_types::Jsonb, _>(attachments.as_ref())
             .execute(&mut db)
             .map_err(|e| format!("Draft update failed: {e}"))?;
 
@@ -94,8 +105,8 @@ pub async fn upsert_draft(
 
             diesel::sql_query(
                 "INSERT INTO email_drafts \
-                 (id, user_id, account_id, to_address, cc_address, bcc_address, subject, body) \
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+                 (id, user_id, account_id, to_address, cc_address, bcc_address, subject, body, attachments) \
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
             )
             .bind::<diesel::sql_types::Uuid, _>(new_id)
             .bind::<diesel::sql_types::Uuid, _>(user_id)
@@ -105,6 +116,7 @@ pub async fn upsert_draft(
             .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(req.bcc.as_deref())
             .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(req.subject.as_deref())
             .bind::<diesel::sql_types::Text, _>(&body_combined)
+            .bind::<diesel::sql_types::Jsonb, _>(&attachments)
             .execute(&mut db)
             .map_err(|e| format!("Draft insert failed: {e}"))?;
 
@@ -131,11 +143,79 @@ pub async fn upsert_draft(
     }))
 }
 
+#[derive(QueryableByName)]
+struct DraftRow {
+    #[diesel(sql_type = diesel::sql_types::Uuid)]
+    id: Uuid,
+    #[diesel(sql_type = diesel::sql_types::Uuid)]
+    account_id: Uuid,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    to_address: String,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    cc_address: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    bcc_address: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Varchar>)]
+    subject: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    body: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Jsonb)]
+    attachments: Value,
+    #[diesel(sql_type = diesel::sql_types::Timestamptz)]
+    updated_at: chrono::DateTime<chrono::Utc>,
+}
+
+/// #3483 — reopens a saved draft. The mailbox is not contacted: the stored
+/// row is the draft, and the caller can keep editing it or send it.
+pub async fn get_draft(
+    State(state): State<Arc<AppState>>,
+    headers: axum::http::HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<Value>, DraftError> {
+    let user_id = extract_user_from_session(&headers)
+        .map_err(|_| DraftError("Authentication required".into()))?;
+    let draft_id = Uuid::parse_str(&id).map_err(|_| DraftError("Invalid draft ID".into()))?;
+    let pool = state.pool.clone();
+    let row = tokio::task::spawn_blocking(move || {
+        let mut db = pool.get().map_err(|e| format!("DB pool error: {e}"))?;
+        let row: DraftRow = diesel::sql_query(
+            "SELECT id, account_id, to_address, cc_address, bcc_address, subject, body, \
+             attachments, updated_at FROM email_drafts WHERE id = $1 AND user_id = $2",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(draft_id)
+        .bind::<diesel::sql_types::Uuid, _>(user_id)
+        .get_result(&mut db)
+        .map_err(|_| "Draft not found".to_string())?;
+        Ok::<_, String>(row)
+    })
+    .await
+    .map_err(|e| DraftError(format!("Task error: {e}")))?
+    .map_err(DraftError)?;
+    Ok(Json(json!({
+        "id": row.id,
+        "account_id": row.account_id,
+        "to": row.to_address,
+        "cc": row.cc_address,
+        "bcc": row.bcc_address,
+        "subject": row.subject,
+        "body": row.body,
+        "attachments": row.attachments,
+        "updated_at": row.updated_at.to_rfc3339(),
+    })))
+}
+
 pub struct DraftError(pub String);
 
 impl axum::response::IntoResponse for DraftError {
     fn into_response(self) -> axum::response::Response {
-        (axum::http::StatusCode::INTERNAL_SERVER_ERROR, self.0).into_response()
+        let status = if self.0.contains("Authentication") {
+            axum::http::StatusCode::UNAUTHORIZED
+        } else if self.0.contains("not found") || self.0.contains("Invalid draft ID") {
+            axum::http::StatusCode::NOT_FOUND
+        } else {
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR
+        };
+        (status, self.0).into_response()
     }
 }
 

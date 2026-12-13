@@ -54,13 +54,17 @@ pub struct UpdateTemplateRequest {
     pub ai_prompt: Option<String>,
     pub variables: Option<serde_json::Value>,
     pub approved: Option<bool>,
+    /// #3614 — the editor sends this only after showing the scheduled messages
+    /// the content change will affect. A missing flag keeps an automated
+    /// caller from cascading into a live schedule silently.
+    pub acknowledge_impact: Option<bool>,
 }
 
 /// Resolves the caller's verified branch for a by-id request (#2887).
 ///
 /// The server-minted JWT claim wins; the only fallback is the server-side
 /// default scope. A client-supplied org/branch is never consulted.
-fn caller_branch(state: &AppState, headers: &HeaderMap, conn: &mut PgConnection) -> Uuid {
+pub(crate) fn caller_branch(state: &AppState, headers: &HeaderMap, conn: &mut PgConnection) -> Uuid {
     let (_, default_branch_id, _) = state.get_scope();
     crate::scope::branch_from_jwt(headers, conn).unwrap_or(default_branch_id)
 }
@@ -76,7 +80,7 @@ fn in_branch_scope(row_branch_id: Uuid, caller_branch_id: Uuid) -> bool {
 
 /// Loads a template by id only when it belongs to `branch_id`. A foreign or
 /// unknown id yields `None`, which the handlers turn into `404`.
-fn load_scoped_template(
+pub(crate) fn load_scoped_template(
     conn: &mut PgConnection,
     id: Uuid,
     branch_id: Uuid,

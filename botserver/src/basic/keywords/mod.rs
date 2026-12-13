@@ -159,7 +159,9 @@ pub mod vibe_agent;
 pub fn get_all_keywords() -> Vec<String> {
     vec![
         "ADD BOT".to_string(),
-        "BOT REFLECTION".to_string(),
+        // The bare `BOT REFLECTION` form is not registered. The implemented
+        // surface is `SET BOT REFLECTION`, `REFLECT ON` and
+        // `GET REFLECTION INSIGHTS()`; see `get_unavailable_keywords`.
         "BROADCAST TO BOTS".to_string(),
         "DELEGATE TO BOT".to_string(),
         "TRANSFER CONVERSATION".to_string(),
@@ -233,7 +235,9 @@ pub fn get_all_keywords() -> Vec<String> {
         "SET CONTEXT".to_string(),
         "SET USER FACT".to_string(),
         "SET USER MEMORY".to_string(),
-        "USER FACTS".to_string(),
+        // `USER FACTS` is not executable; `GET USER FACTS()` is the registered
+        // function. Kept out of the catalog on purpose (see
+        // `get_unavailable_keywords`).
         "CLEAR KB".to_string(),
         "THINK KB".to_string(),
         "USE KB".to_string(),
@@ -264,24 +268,16 @@ pub fn get_all_keywords() -> Vec<String> {
         "SIMULATE IMPACT".to_string(),
         "CHECK CONSTRAINTS".to_string(),
         "AUDIT LOG".to_string(),
-        "PLAN START".to_string(),
-        "PLAN END".to_string(),
+        // `PLAN START` / `PLAN END` / `AUTO TASK` / `OPTION A OR B` / `DECIDE`
+        // name no registration. Durable plans are `ORCHESTRATE WORKFLOW` +
+        // `STEP … BOT …`; decisions belong to the AutoTask API. See
+        // `get_unavailable_keywords`.
         "STEP".to_string(),
-        "AUTO TASK".to_string(),
-        "USE MCP".to_string(),
-        "MCP LIST TOOLS".to_string(),
-        "MCP INVOKE".to_string(),
-        "OPTION A OR B".to_string(),
-        "DECIDE".to_string(),
         "ESCALATE".to_string(),
-        "SECURITY TOOL STATUS".to_string(),
-        "SECURITY RUN SCAN".to_string(),
-        "SECURITY GET REPORT".to_string(),
-        "SECURITY UPDATE DEFINITIONS".to_string(),
-        "SECURITY START SERVICE".to_string(),
-        "SECURITY STOP SERVICE".to_string(),
-        "SECURITY INSTALL TOOL".to_string(),
-        "SECURITY HARDENING SCORE".to_string(),
+        // The SECURITY helpers in `botbasic_system/src/keywords/security_protection.rs`
+        // are plain async functions with no Rhai registration, so a script
+        // cannot call any `SECURITY …` verb. They stay out of the catalog until
+        // one is registered (see `get_unavailable_keywords`).
         // Filesystem: the runtime registers READ / WRITE / LIST with a single
         // argument, so the catalog used to advertise forms that could not
         // compile (`READ FILE`, `WRITE FILE`, `LIST FILES`, `GET FILE`). Only
@@ -327,5 +323,45 @@ pub fn get_all_keywords() -> Vec<String> {
         "STR".to_string(),
         "TODAY".to_string(),
         "NOW".to_string(),
+    ]
+}
+
+/// Verbs that were advertised before but have no registration, directive or
+/// rewrite behind them. Each pair is `(verb, implemented surface to use
+/// instead)`; an empty reason means there is no BASIC replacement.
+///
+/// This list is the honest counterpart to [`get_all_keywords`]: the generator
+/// (`scripts/gen_basic_reference.py`) renders it as "unavailable" and its
+/// `--check` mode fails when a name listed here becomes registered, so the
+/// entry must be moved back into the catalog instead of left to rot.
+pub fn get_unavailable_keywords() -> Vec<(&'static str, &'static str)> {
+    vec![
+        (
+            "BOT REFLECTION",
+            "SET BOT REFLECTION / REFLECT ON / GET REFLECTION INSIGHTS()",
+        ),
+        ("USER FACTS", "GET USER FACTS()"),
+        ("USE MCP", "USE TOOL with a {tool}.mcp.json manifest"),
+        ("MCP LIST TOOLS", "USE TOOL with a {tool}.mcp.json manifest"),
+        ("MCP INVOKE", "USE TOOL with a {tool}.mcp.json manifest"),
+        ("PLAN START", "ORCHESTRATE WORKFLOW + STEP … BOT …"),
+        ("PLAN END", "ORCHESTRATE WORKFLOW + STEP … BOT …"),
+        ("AUTO TASK", "no BASIC form; automations run through the AutoTask API"),
+        ("OPTION A OR B", "HEAR menu + IF, or the AutoTask decide API"),
+        ("DECIDE", "no BASIC form; decisions run through the AutoTask decide API"),
+        ("SECURITY TOOL STATUS", "no BASIC form; helper-only in botbasic_system"),
+        ("SECURITY RUN SCAN", "no BASIC form; helper-only in botbasic_system"),
+        ("SECURITY GET REPORT", "no BASIC form; helper-only in botbasic_system"),
+        (
+            "SECURITY UPDATE DEFINITIONS",
+            "no BASIC form; helper-only in botbasic_system",
+        ),
+        ("SECURITY START SERVICE", "no BASIC form; helper-only in botbasic_system"),
+        ("SECURITY STOP SERVICE", "no BASIC form; helper-only in botbasic_system"),
+        ("SECURITY INSTALL TOOL", "no BASIC form; helper-only in botbasic_system"),
+        (
+            "SECURITY HARDENING SCORE",
+            "no BASIC form; helper-only in botbasic_system",
+        ),
     ]
 }

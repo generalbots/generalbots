@@ -36,9 +36,13 @@ fn system_snapshot() -> Option<(f32, u64, u64, u64, f64)> {
     }
 }
 
-pub async fn cpu_card<S: MonitoringState, U: MonitoringUrls>(_state: State<Arc<S>>) -> Html<String> {
+pub async fn cpu_card<S: MonitoringState, U: MonitoringUrls>(
+    _state: State<Arc<S>>,
+) -> Html<String> {
     let (cpu, _, _, _, _) = system_snapshot().unwrap_or((0.0, 0, 0, 0, 0.0));
-    let cores = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
+    let cores = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(1);
 
     Html(format!(
         r##"<div class="card-icon">
@@ -66,7 +70,9 @@ pub async fn cpu_card<S: MonitoringState, U: MonitoringUrls>(_state: State<Arc<S
     ))
 }
 
-pub async fn memory_card<S: MonitoringState, U: MonitoringUrls>(_state: State<Arc<S>>) -> Html<String> {
+pub async fn memory_card<S: MonitoringState, U: MonitoringUrls>(
+    _state: State<Arc<S>>,
+) -> Html<String> {
     let (_, total, used, _, mem_percent) = system_snapshot().unwrap_or((0.0, 0, 0, 0, 0.0));
 
     Html(format!(
@@ -92,7 +98,9 @@ pub async fn memory_card<S: MonitoringState, U: MonitoringUrls>(_state: State<Ar
     ))
 }
 
-pub async fn disk_card<S: MonitoringState, U: MonitoringUrls>(_state: State<Arc<S>>) -> Html<String> {
+pub async fn disk_card<S: MonitoringState, U: MonitoringUrls>(
+    _state: State<Arc<S>>,
+) -> Html<String> {
     #[cfg(feature = "monitoring")]
     let (total, used, percent) = {
         let disks = Disks::new_with_refreshed_list();
@@ -131,7 +139,9 @@ pub async fn disk_card<S: MonitoringState, U: MonitoringUrls>(_state: State<Arc<
     ))
 }
 
-pub async fn network_card<S: MonitoringState, U: MonitoringUrls>(_state: State<Arc<S>>) -> Html<String> {
+pub async fn network_card<S: MonitoringState, U: MonitoringUrls>(
+    _state: State<Arc<S>>,
+) -> Html<String> {
     #[cfg(feature = "monitoring")]
     let (rx, tx) = {
         let networks = Networks::new_with_refreshed_list();
@@ -180,7 +190,9 @@ pub async fn network_card<S: MonitoringState, U: MonitoringUrls>(_state: State<A
     ))
 }
 
-pub async fn disk_partitions<S: MonitoringState, U: MonitoringUrls>(_state: State<Arc<S>>) -> Html<String> {
+pub async fn disk_partitions<S: MonitoringState, U: MonitoringUrls>(
+    _state: State<Arc<S>>,
+) -> Html<String> {
     #[cfg(feature = "monitoring")]
     let rows = {
         let disks = Disks::new_with_refreshed_list();
@@ -220,7 +232,9 @@ pub async fn disk_partitions<S: MonitoringState, U: MonitoringUrls>(_state: Stat
     Html(rows)
 }
 
-pub async fn network_interfaces<S: MonitoringState, U: MonitoringUrls>(_state: State<Arc<S>>) -> Html<String> {
+pub async fn network_interfaces<S: MonitoringState, U: MonitoringUrls>(
+    _state: State<Arc<S>>,
+) -> Html<String> {
     #[cfg(feature = "monitoring")]
     let rows = {
         let networks = Networks::new_with_refreshed_list();
@@ -260,7 +274,10 @@ pub async fn network_interfaces<S: MonitoringState, U: MonitoringUrls>(_state: S
     Html(rows)
 }
 
-pub async fn processes<S: MonitoringState, U: MonitoringUrls>(State(_state): State<Arc<S>>, Query(query): Query<SortQuery>) -> Html<String> {
+pub async fn processes<S: MonitoringState, U: MonitoringUrls>(
+    State(_state): State<Arc<S>>,
+    Query(query): Query<SortQuery>,
+) -> Html<String> {
     let sort = query.sort.clone().unwrap_or_else(|| "cpu".to_string());
     let rows = sorted_process_rows(&sort);
 
@@ -287,7 +304,8 @@ fn sorted_process_rows(sort: &str) -> String {
     {
         let mut sys = System::new_all();
         sys.refresh_all();
-        let mut procs: Vec<(sysinfo::Pid, &Process)> = sys.processes().iter().map(|(pid, p)| (*pid, p)).collect();
+        let mut procs: Vec<(sysinfo::Pid, &Process)> =
+            sys.processes().iter().map(|(pid, p)| (*pid, p)).collect();
 
         match sort {
             "memory" => procs.sort_by(|a, b| b.1.memory().cmp(&a.1.memory())),
@@ -321,7 +339,10 @@ fn sorted_process_rows(sort: &str) -> String {
     }
 }
 
-pub async fn system_info<S: MonitoringState, U: MonitoringUrls>(_state: State<Arc<S>>) -> Html<String> {    #[cfg(feature = "monitoring")]
+pub async fn system_info<S: MonitoringState, U: MonitoringUrls>(
+    _state: State<Arc<S>>,
+) -> Html<String> {
+    #[cfg(feature = "monitoring")]
     let (hostname, os, kernel, uptime, load) = {
         let hostname = System::host_name().unwrap_or_else(|| "unknown".to_string());
         let os = System::long_os_version().unwrap_or_else(|| "unknown".to_string());
@@ -329,7 +350,13 @@ pub async fn system_info<S: MonitoringState, U: MonitoringUrls>(_state: State<Ar
         let uptime = System::uptime();
         let load = std::fs::read_to_string("/proc/loadavg")
             .ok()
-            .and_then(|s| s.split_whitespace().take(3).collect::<Vec<_>>().join(" ").into())
+            .and_then(|s| {
+                s.split_whitespace()
+                    .take(3)
+                    .collect::<Vec<_>>()
+                    .join(" ")
+                    .into()
+            })
             .unwrap_or_else(|| "--".to_string());
         (hostname, os, kernel, uptime, load)
     };
@@ -368,12 +395,16 @@ pub async fn system_info<S: MonitoringState, U: MonitoringUrls>(_state: State<Ar
     ))
 }
 
-pub async fn cpu_chart<S: MonitoringState, U: MonitoringUrls>(_state: State<Arc<S>>) -> Html<String> {
+pub async fn cpu_chart<S: MonitoringState, U: MonitoringUrls>(
+    _state: State<Arc<S>>,
+) -> Html<String> {
     let (cpu, _, _, _, _) = system_snapshot().unwrap_or((0.0, 0, 0, 0, 0.0));
     chart_svg(cpu as f64, "cpu-gradient", "#3b82f6")
 }
 
-pub async fn memory_chart<S: MonitoringState, U: MonitoringUrls>(_state: State<Arc<S>>) -> Html<String> {
+pub async fn memory_chart<S: MonitoringState, U: MonitoringUrls>(
+    _state: State<Arc<S>>,
+) -> Html<String> {
     let (_, _, _, _, mem) = system_snapshot().unwrap_or((0.0, 0, 0, 0, 0.0));
     chart_svg(mem, "memory-gradient", "#10b981")
 }

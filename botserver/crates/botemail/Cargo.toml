@@ -41,6 +41,9 @@ log = { workspace = true }
 tracing = { workspace = true }
 reqwest = { workspace = true, features = ["json", "rustls-tls"] }
 base64 = { workspace = true }
+# #3484 — a signature travels as a bounded JPEG; the crate decodes and
+# re-encodes it over an explicit background. JPEG is the only codec needed.
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
 hex = { workspace = true }
 hmac = { workspace = true }
 sha2 = { workspace = true }

@@ -1,0 +1,15 @@
+entity-chat-open = Perguntar ao assistente
+entity-chat-title = Perguntar sobre esta seleção
+entity-chat-remove-context = Remover contexto
+entity-chat-question-placeholder = Faça uma pergunta sobre o item selecionado…
+entity-chat-question-label = Sua pergunta
+entity-chat-note = Você revisa e envia a mensagem no Chat. Nada é enviado automaticamente.
+entity-chat-context-prefix = Contexto:
+entity-chat-no-auto-note = Apenas para revisão. Nada foi enviado ou executado.
+entity-chat-send = Abrir no Chat
+entity-chat-apply-preview = Aplicar prévia
+entity-chat-discard-preview = Descartar
+entity-chat-context-unavailable = Esta seleção não está mais disponível. Selecione novamente para perguntar.
+entity-chat-question-required = Digite uma pergunta antes de abrir o Chat.
+entity-chat-signin-required = Entre novamente para continuar no Chat.
+entity-chat-chat-unavailable = O Chat não está disponível aqui. Sua pergunta foi mantida.

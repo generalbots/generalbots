@@ -20,7 +20,14 @@
     };
     var NO_VOICE = "Instrumental music only. No vocals, no singing, no spoken word, no voice, no choir, and no vocal samples.";
     var BUFFER_TARGET = 2;
-    var VOLUME_KEY = "gb_jukebox_volume_v1";
+    var HELPERS = window.GBJukeboxHelpers || {};
+    var apiFetch = HELPERS.apiFetch;
+    var audioBlob = HELPERS.audioBlob;
+    var escapeHtml = HELPERS.escapeHtml;
+    var formatTime = HELPERS.formatTime;
+    var loadVolume = HELPERS.loadVolume;
+    var saveVolume = HELPERS.saveVolume;
+    var resizeHostWindow = HELPERS.resizeHostWindow;
     var savedGenre = loadGenre();
     var state = {
         genre: GENRES[savedGenre] ? savedGenre : "ambient",
@@ -51,17 +58,6 @@
         return window.gbT ? window.gbT(key, fallback, params) : fallback;
     }
 
-    function resizeHostWindow() {
-        var host = root.closest(".window-element-glass");
-        if (!host) return;
-        var width = Math.min(430, Math.max(340, window.innerWidth - 28));
-        var height = Math.min(590, Math.max(480, window.innerHeight - 72));
-        host.style.width = width + "px";
-        host.style.height = height + "px";
-        host.style.maxWidth = "calc(100vw - 16px)";
-        host.style.maxHeight = "calc(100vh - 54px)";
-    }
-
     function loadGenre() {
         try { return localStorage.getItem(STORAGE_KEY) || "ambient"; }
         catch (_error) { return "ambient"; }
@@ -69,20 +65,6 @@
 
     function saveGenre() {
         try { localStorage.setItem(STORAGE_KEY, state.genre); }
-        catch (_error) {   }
-    }
-
-    function loadVolume() {
-        try {
-            var stored = Number(localStorage.getItem(VOLUME_KEY));
-            return Number.isFinite(stored) && stored >= 0 && stored <= 100 ? stored : 70;
-        } catch (_error) {
-            return 70;
-        }
-    }
-
-    function saveVolume(value) {
-        try { localStorage.setItem(VOLUME_KEY, String(value)); }
         catch (_error) {   }
     }
 
@@ -102,59 +84,6 @@
         } else {
             label.textContent = t("jukebox-now-playing-none", "NOT PLAYING");
         }
-    }
-
-    function getToken() {
-        return (typeof window.getAccessToken === "function" && window.getAccessToken()) ||
-            sessionStorage.getItem("gb_access_token") || localStorage.getItem("gb_access_token");
-    }
-
-    async function apiFetch(url, options) {
-        options = options || {};
-        options.headers = Object.assign({ "Content-Type": "application/json" }, options.headers || {});
-        var token = getToken();
-        if (token) options.headers.Authorization = "Bearer " + token;
-        var response = await fetch(url, options);
-        var body = await response.json().catch(function () { return {}; });
-        if (!response.ok) throw new Error(body.detail || body.error || "Request failed (" + response.status + ")");
-        return body;
-    }
-
-    async function audioBlob(path) {
-        var headers = {};
-        var token = getToken();
-        if (token) headers.Authorization = "Bearer " + token;
-        var url = "/api/jukebox/audio?path=" + encodeURIComponent(path);
-        var lastError = null;
-        for (var attempt = 0; attempt < 3; attempt += 1) {
-            try {
-                var response = await fetch(url, { headers: headers, cache: "no-store" });
-                if (!response.ok) {
-                    var body = await response.json().catch(function () { return {}; });
-                    var responseError = new Error(body.detail || body.error || "Generated audio is unavailable");
-                    if (response.status < 500 || attempt === 2) throw responseError;
-                    lastError = responseError;
-                } else {
-                    return await response.blob();
-                }
-            } catch (error) {
-                lastError = error;
-                if (attempt === 2) throw error;
-            }
-            await new Promise(function (resolve) { setTimeout(resolve, 400 * (attempt + 1)); });
-        }
-        throw lastError || new Error("Generated audio is unavailable");
-    }
-
-    function escapeHtml(value) {
-        return String(value == null ? "" : value).replace(/[&<>"']/g, function (character) {
-            return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[character];
-        });
-    }
-
-    function formatTime(seconds) {
-        var value = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0;
-        return String(Math.floor(value / 60)).padStart(2, "0") + ":" + String(value % 60).padStart(2, "0");
     }
 
     function setStatus(title, detail) {
@@ -230,6 +159,7 @@
         var token = state.token;
         state.pending = { title: payload.title, genre: requestedGenre, status: "queued", job_id: null };
         setStatus("COMPOSING " + GENRES[requestedGenre].label.toUpperCase(), "INSTRUMENTAL ENGINE IS RENDERING THE NEXT TRACK");
+        setBuffer(t("jukebox-buffering", "BUFFERING") + "…");
         renderQueue();
         try {
             var created = await apiFetch("/api/jukebox/generate", { method: "POST", body: JSON.stringify(payload) });
@@ -279,6 +209,7 @@
     async function loadTrack(track, token) {
         state.current = track;
         setStatus(track.title.toUpperCase(), "LOADING GENERATED INSTRUMENTAL");
+        setBuffer(t("jukebox-loading-track", "LOADING") + "…");
         renderQueue();
         var blob = await audioBlob(track.path);
         if (token !== state.token) return false;
@@ -287,6 +218,7 @@
         audio.src = state.objectUrl;
         audio.load();
         setStatus(track.title.toUpperCase(), "ACE-STEP INSTRUMENTAL • " + GENRES[track.genre].label.toUpperCase());
+        setBuffer("");
         return true;
     }
 
@@ -323,8 +255,10 @@
                 setStatus(track.title.toUpperCase(), "TRACK READY • PRESS PLAY TO BEGIN");
             } else {
                 showMessage(error.message || "Generated audio could not be played.");
+                state.retryGenre = track.genre || state.genre;
                 state.current = null;
-                setStatus("TRACK UNAVAILABLE", "PRESS PLAY TO RETRY THE INSTRUMENTAL STATION");
+                setStatus("TRACK UNAVAILABLE", "PRESS RETRY TO REQUEST THE STATION AGAIN");
+                setBuffer("");
                 renderQueue();
             }
         }
@@ -350,12 +284,32 @@
         state.token += 1;
         state.pending = null;
         state.stationActive = false;
+        state.retryGenre = null;
         audio.pause();
         if (audio.currentTime) audio.currentTime = 0;
+        setBuffer("");
         if (state.current) setStatus(state.current.title.toUpperCase(), "STOPPED • PRESS PLAY TO RESUME");
         else setStatus("STATION STOPPED", "SELECT A GENRE OR PRESS PLAY");
         setControls();
         renderQueue();
+    }
+
+    async function retryStation() {
+        var genre = state.retryGenre || state.genre;
+        state.retryGenre = null;
+        state.token += 1;
+        state.queue = [];
+        state.pending = null;
+        state.primed = false;
+        state.genre = genre;
+        state.highlighted = genre;
+        saveGenre();
+        showMessage("");
+        setStatus(GENRES[genre].label.toUpperCase() + " STATION", "RETRYING THE LAST REQUESTED STATION");
+        updateGenreDisplay();
+        renderQueue();
+        setControls();
+        await startStation();
     }
 
     function clearCurrentAudio() {
@@ -398,6 +352,10 @@
         var opening = genreMenu.hidden;
         genreMenu.hidden = !opening;
         genreTrigger.setAttribute("aria-expanded", String(opening));
+        if (opening) {
+            var selected = genreMenu.querySelector('[data-genre="' + state.highlighted + '"]');
+            if (selected) selected.focus();
+        }
     }
 
     function closeGenreMenu() {
@@ -457,9 +415,19 @@
     });
     playButton.addEventListener("click", startStation);
     stopButton.addEventListener("click", stopStation);
+    if (retryButton) retryButton.addEventListener("click", retryStation);
+    if (volumeInput) {
+        var initialVolume = loadVolume();
+        volumeInput.value = String(initialVolume);
+        audio.volume = initialVolume / 100;
+        volumeInput.addEventListener("input", function () {
+            var value = Math.max(0, Math.min(100, Number(volumeInput.value) || 0));
+            audio.volume = value / 100;
+            saveVolume(value);
+        });
+    }
     audio.addEventListener("play", function () { setControls(); renderQueue(); });
-    audio.addEventListener("pause", function () { setControls(); renderQueue(); });
-    audio.addEventListener("timeupdate", function () {
+    audio.addEventListener("pause", function () { setControls(); renderQueue(); });    audio.addEventListener("timeupdate", function () {
         var ratio = audio.duration ? audio.currentTime / audio.duration : 0;
         progress.style.width = (ratio * 100) + "%";
         document.getElementById("jukeboxClock").textContent = formatTime(audio.currentTime);

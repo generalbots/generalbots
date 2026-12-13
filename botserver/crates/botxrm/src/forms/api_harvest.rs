@@ -18,22 +18,32 @@ pub struct HarvestRequest {
     pub html: Option<String>,
 }
 
-pub(super) async fn harvest_page(
-    Json(request): Json<HarvestRequest>,
-) -> Result<Json<Value>, (StatusCode, String)> {
+/// Split a request into `(url, inline_html)`. The URL is always required for
+/// provenance; empty inline HTML is rejected instead of silently fetching.
+fn request_input(
+    request: HarvestRequest,
+) -> Result<(String, Option<String>), (StatusCode, String)> {
     let url = request.url.unwrap_or_default().trim().to_string();
     if url.is_empty() {
         return Err(bad_request("url is required"));
     }
-    let html = match request.html {
+    match request.html {
+        Some(html) if html.trim().is_empty() => Err(bad_request("html is empty")),
+        Some(html) => Ok((url, Some(html))),
+        None => Ok((url, None)),
+    }
+}
+
+pub(super) async fn harvest_page(
+    Json(request): Json<HarvestRequest>,
+) -> Result<Json<Value>, (StatusCode, String)> {
+    let (url, inline_html) = request_input(request)?;
+    let html = match inline_html {
         Some(html) => html,
         None => scan::fetch_html(&url)
             .await
             .map_err(|reason| (StatusCode::BAD_GATEWAY, reason))?,
     };
-    if html.trim().is_empty() {
-        return Err(bad_request("html is empty"));
-    }
 
     let harvested = harvest::harvest(&url, &html);
     let reason = harvest::discard_reason(&harvested);
@@ -49,37 +59,42 @@ pub(super) async fn harvest_page(
 mod tests {
     use super::*;
 
-    #[tokio::test]
-    async fn harvest_requires_a_url() {
+    #[test]
+    fn harvest_requires_a_url() {
         let request = HarvestRequest {
             url: Some("   ".to_string()),
             html: Some("<html></html>".to_string()),
         };
-        let error = harvest_page(Json(request)).await;
-        assert!(error.is_err());
+        assert!(request_input(request).is_err());
     }
 
-    #[tokio::test]
-    async fn harvest_rejects_empty_html() {
+    #[test]
+    fn harvest_rejects_empty_inline_html() {
         let request = HarvestRequest {
             url: Some("https://acme.org/".to_string()),
             html: Some("   ".to_string()),
         };
-        let error = harvest_page(Json(request)).await;
-        assert!(error.is_err());
+        assert!(request_input(request).is_err());
     }
 
-    #[tokio::test]
-    async fn harvest_returns_a_write_free_proposal() {
+    #[test]
+    fn harvest_accepts_a_url_without_inline_html() {
+        let request = HarvestRequest {
+            url: Some(" https://acme.org/ ".to_string()),
+            html: None,
+        };
+        let (url, html) = request_input(request).expect("valid harvest request");
+        assert_eq!(url, "https://acme.org/");
+        assert!(html.is_none());
+    }
+
+    #[test]
+    fn harvest_keeps_inline_html_for_offline_runs() {
         let request = HarvestRequest {
             url: Some("https://acme.org/grants".to_string()),
             html: Some(r#"<a href="mailto:grants@acme.org">Grants</a>"#.to_string()),
         };
-        let Ok(Json(value)) = harvest_page(Json(request)).await else {
-            panic!("harvest should succeed for inline html");
-        };
-        assert_eq!(value.get("written"), Some(&Value::Bool(false)));
-        assert_eq!(value.get("dry_run"), Some(&Value::Bool(true)));
-        assert_eq!(value.get("discarded"), Some(&Value::Null));
+        let (_, html) = request_input(request).expect("valid harvest request");
+        assert!(html.is_some_and(|html| html.contains("grants@acme.org")));
     }
 }

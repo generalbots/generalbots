@@ -14,7 +14,14 @@
         <!-- #2261 — offset of the shown zone and its distance from the reader's
              zone, e.g. "GMT-3 · +0h vs local". -->
         <div class="gb-clock-diff" id="gb-clock-diff"></div>
-        <select id="gb-clock-tz" class="gb-clock-select" aria-label="Time zone" data-i18n-aria-label="timeclock-timezone"></select>
+        <div class="gb-clock-actions">
+            <select id="gb-clock-tz" class="gb-clock-select" aria-label="Time zone" data-i18n-aria-label="timeclock-timezone"></select>
+            <!-- #3533 — one surviving Clock action for time-zone help. It seeds
+                 an editable Chat draft; nothing is sent automatically. -->
+            <button type="button" class="gb-clock-btn" id="gb-clock-ask"
+                    data-i18n="clock-ask-timezone">Time zone help</button>
+        </div>
+        <p class="gb-clock-status" id="gb-clock-status" role="status" aria-live="polite" hidden></p>
     </section>
 
     <section id="gb-clock-stopwatch" class="gb-clock-panel" hidden>

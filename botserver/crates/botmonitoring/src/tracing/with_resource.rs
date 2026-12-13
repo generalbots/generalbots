@@ -17,8 +17,7 @@ impl DistributedTracingService {
     }
 
     pub fn span(&self, operation_name: &str) -> SpanBuilder {
-        SpanBuilder::new(operation_name)
-            .with_service_name(&self.resource.service_name)
+        SpanBuilder::new(operation_name).with_service_name(&self.resource.service_name)
     }
 
     pub async fn should_sample(&self, trace_id: &str, operation_name: &str) -> bool {
@@ -94,8 +93,7 @@ impl DistributedTracingService {
                 }
             }
             ExporterType::Otlp => {
-                let endpoint = config.endpoint.trim_end_matches('/').to_string()
-                    + "/v1/traces";
+                let endpoint = config.endpoint.trim_end_matches('/').to_string() + "/v1/traces";
                 let client = reqwest::Client::builder()
                     .timeout(std::time::Duration::from_secs(10))
                     .build()
@@ -149,8 +147,7 @@ impl DistributedTracingService {
                 }
             }
             ExporterType::Jaeger => {
-                let endpoint = config.endpoint.trim_end_matches('/').to_string()
-                    + "/api/traces";
+                let endpoint = config.endpoint.trim_end_matches('/').to_string() + "/api/traces";
                 let client = reqwest::Client::builder()
                     .timeout(std::time::Duration::from_secs(10))
                     .build()
@@ -190,29 +187,31 @@ impl DistributedTracingService {
                 }
             }
             ExporterType::Zipkin => {
-                let endpoint = config.endpoint.trim_end_matches('/').to_string()
-                    + "/api/v2/spans";
+                let endpoint = config.endpoint.trim_end_matches('/').to_string() + "/api/v2/spans";
                 let client = reqwest::Client::builder()
                     .timeout(std::time::Duration::from_secs(10))
                     .build()
                     .map_err(|e| log::error!("Failed to build Zipkin client: {}", e));
                 if let Ok(client) = client {
-                    let zipkin_spans: Vec<serde_json::Value> = spans.iter().map(|s| {
-                        let ts_micros = s.start_time.timestamp_nanos_opt().unwrap_or(0) / 1000;
-                        let duration_micros = s.duration_us.unwrap_or(0).max(1);
-                        serde_json::json!({
-                            "id": s.span_id,
-                            "traceId": s.trace_id,
-                            "parentId": s.parent_span_id,
-                            "name": s.operation_name,
-                            "timestamp": ts_micros,
-                            "duration": duration_micros,
-                            "localEndpoint": {
-                                "serviceName": s.service_name
-                            },
-                            "tags": zipkin_tags(s),
+                    let zipkin_spans: Vec<serde_json::Value> = spans
+                        .iter()
+                        .map(|s| {
+                            let ts_micros = s.start_time.timestamp_nanos_opt().unwrap_or(0) / 1000;
+                            let duration_micros = s.duration_us.unwrap_or(0).max(1);
+                            serde_json::json!({
+                                "id": s.span_id,
+                                "traceId": s.trace_id,
+                                "parentId": s.parent_span_id,
+                                "name": s.operation_name,
+                                "timestamp": ts_micros,
+                                "duration": duration_micros,
+                                "localEndpoint": {
+                                    "serviceName": s.service_name
+                                },
+                                "tags": zipkin_tags(s),
+                            })
                         })
-                    }).collect();
+                        .collect();
                     match client.post(&endpoint).json(&zipkin_spans).send().await {
                         Ok(resp) => {
                             if !resp.status().is_success() {
@@ -237,7 +236,8 @@ impl DistributedTracingService {
 
         let root_span = trace_spans.iter().find(|s| s.parent_span_id.is_none());
 
-        let services: std::collections::HashSet<_> = trace_spans.iter().map(|s| &s.service_name).collect();
+        let services: std::collections::HashSet<_> =
+            trace_spans.iter().map(|s| &s.service_name).collect();
         let has_errors = trace_spans.iter().any(|s| s.status == SpanStatus::Error);
 
         let start_time = trace_spans.iter().map(|s| s.start_time).min();

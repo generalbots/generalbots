@@ -1,0 +1,15 @@
+entity-chat-open = Ask assistant
+entity-chat-title = Ask about this selection
+entity-chat-remove-context = Remove context
+entity-chat-question-placeholder = Ask a question about the selected item…
+entity-chat-question-label = Your question
+entity-chat-note = You review and send the message in Chat. Nothing is sent automatically.
+entity-chat-context-prefix = Context:
+entity-chat-no-auto-note = For review only. Nothing was sent or executed.
+entity-chat-send = Open in Chat
+entity-chat-apply-preview = Apply preview
+entity-chat-discard-preview = Discard
+entity-chat-context-unavailable = This selection is no longer available. Choose it again to ask about it.
+entity-chat-question-required = Type a question before opening Chat.
+entity-chat-signin-required = Sign in again to continue in Chat.
+entity-chat-chat-unavailable = Chat is not available here. Your question was kept.

@@ -256,20 +256,39 @@ impl ProjectRegistry {
 
     /// Append a deployment record to the project payload (deploy history;
     /// consumed by #772 rollback and the UI deployment list).
+    ///
+    /// #3589 — the history is a *derived* record family and must not grow
+    /// forever. The append keeps only the newest
+    /// [`MAX_DEPLOYMENT_RECORDS`](crate::retention::MAX_DEPLOYMENT_RECORDS)
+    /// entries, in the same atomic UPDATE, oldest first, so a rollback still
+    /// finds the previous deployment at the cap.
     pub fn append_deployment(&self, id: Uuid, record: &serde_json::Value) -> Result<(), String> {
         let mut conn = self.conn()?;
         diesel::sql_query(
-            "UPDATE vibe_projects
+            "UPDATE vibe_projects AS v
              SET payload = jsonb_set(
-                   payload,
+                   v.payload,
                    '{deployments}',
-                   COALESCE(payload->'deployments', '[]'::jsonb) || $2::jsonb
+                   (
+                     SELECT COALESCE(jsonb_agg(kept.value ORDER BY kept.ordinality), '[]'::jsonb)
+                     FROM (
+                       SELECT element.value, element.ordinality
+                       FROM jsonb_array_elements(
+                              COALESCE(v.payload->'deployments', '[]'::jsonb) || $2::jsonb
+                            ) WITH ORDINALITY AS element(value, ordinality)
+                       ORDER BY element.ordinality DESC
+                       LIMIT $3
+                     ) AS kept
+                   )
                  ),
                  updated_at = NOW()
-             WHERE id = $1",
+             WHERE v.id = $1",
         )
         .bind::<diesel::sql_types::Uuid, _>(id)
         .bind::<diesel::sql_types::Jsonb, _>(record)
+        .bind::<diesel::sql_types::BigInt, _>(
+            crate::retention::MAX_DEPLOYMENT_RECORDS as i64,
+        )
         .execute(&mut conn)
         .map_err(|e| format!("append deployment: {e}"))?;
         Ok(())

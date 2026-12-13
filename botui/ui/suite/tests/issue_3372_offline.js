@@ -231,6 +231,9 @@ function loadWizard(objectives) {
             observe() {}
             disconnect() {}
         },
+        URLSearchParams,
+        encodeURIComponent,
+        decodeURIComponent,
     };
     vm.createContext(sandbox);
     ["01_state_utils.js", "15a_autotask_consent.js", "15_autotask_wizard.js"].forEach((file) => {
@@ -243,7 +246,7 @@ function loadWizard(objectives) {
     vm.runInContext(fs.readFileSync(path.join(MODULES, "15_autotask_wizard.js"), "utf8"), sandbox, {
         filename: "15_autotask_wizard-boot.js",
     });
-    return { app, host, document };
+    return { app, host, document, sandbox };
 }
 
 function respond(body) {
@@ -271,7 +274,7 @@ async function main() {
             { id: "kr-2", title: "KR two" },
         ],
     };
-    const { app, host } = loadWizard([objective]);
+    const { app, host, sandbox } = loadWizard([objective]);
     const form = host.querySelector("form");
     const objectiveSelect = form.elements.objective_id;
     const krSelect = form.elements.key_result_id;

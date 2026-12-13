@@ -423,7 +423,7 @@
             // and the forecast exactly once.
             document.body.dispatchEvent(new CustomEvent('xrm:stage-changed'));
         }).catch(function(error) {
-            card.parentNode.removeChild(card);
+            if (card.parentNode) card.parentNode.removeChild(card);
             if (nextSibling && nextSibling.parentNode === sourceCards) {
                 sourceCards.insertBefore(card, nextSibling);
             } else {
@@ -452,8 +452,11 @@
             var stage = card.getAttribute('data-deal-stage') || '';
             card.setAttribute('aria-label', dealTitle(card) + (stage ? ' — ' + stageLabel(stage) : ''));
         }
-        if (card.hasAttribute('data-deal-stage')) {
-            card.setAttribute('data-deal-stage', card.getAttribute('data-deal-stage'));
+        var stage = card.getAttribute('data-deal-stage');
+        if (!stage) {
+            var column = card.closest('.pipeline-column');
+            stage = column ? (column.getAttribute('data-stage') || '') : '';
+            if (stage) card.setAttribute('data-deal-stage', stage);
         }
         var host = card.querySelector('.pipeline-card-actions') || card;
         if (!host.querySelector('[data-action="move-stage"]')) {

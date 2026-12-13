@@ -64,6 +64,8 @@ function applyProjectSelection(p, persist) {
     if (!p) return;
     var id = p.project_id || p.id;
     var name = p.name || vibeProjectsT("vibe-projects-unnamed", "Unnamed project");
+    var previousId = (typeof currentProjectId !== "undefined" && currentProjectId) ||
+        window.currentProjectId || "";
     if (typeof currentProject !== "undefined") currentProject = name;
     if (typeof currentProjectId !== "undefined") currentProjectId = id;
     window.currentProjectKind = String(p.project_type || "").toLowerCase();
@@ -81,7 +83,7 @@ function applyProjectSelection(p, persist) {
     var trail = document.querySelector(".vibe-trail");
     if (trail) trail.textContent = "// " + String(name).toUpperCase();
     document.dispatchEvent(
-        new CustomEvent("gb:vibe-project", { detail: { id: id, project: name } }),
+        new CustomEvent("gb:vibe-project", { detail: { id: id, project: name, previousId: previousId } }),
     );
 }
 

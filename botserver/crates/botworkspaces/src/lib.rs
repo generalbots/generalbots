@@ -2,7 +2,7 @@ use axum::{
     extract::{Path, Query, State},
     http::StatusCode,
     response::{Html, IntoResponse},
-    routing::{delete, get, post},
+    routing::{delete, get, post, put},
     Json, Router,
 };
 use chrono::{DateTime, Utc};
@@ -66,6 +66,10 @@ mod dto;
 mod handlers;
 mod handlers_pages;
 mod models;
+mod page_move;
+#[cfg(test)]
+#[path = "page_move_tests.rs"]
+mod page_move_tests;
 mod page_ops;
 #[cfg(test)]
 mod page_ops_tests;
@@ -90,6 +94,7 @@ pub use dto::*;
 pub(crate) use handlers::*;
 pub(crate) use handlers_pages::*;
 pub use models::*;
+pub use page_move::*;
 pub use page_ops::*;
 pub use pages::*;
 pub use transform::*;

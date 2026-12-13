@@ -38,8 +38,63 @@ ALLOWED_FILES = frozenset({
     Path("botui/ui/suite/js/gb-toasts.js"),
 })
 NATIVE_DIALOG = re.compile(
-    r"\b(?:window|globalThis)\s*\.\s*(?:alert|confirm|prompt)\s*\("
+    r"(?<![\w$.'\"`])(?:(?:window|globalThis)\s*\.\s*)?(alert|confirm|prompt)\s*\("
 )
+BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
+HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
+LINE_COMMENT = re.compile(r"(?<![:\\])//[^\n]*")
+STRING_LITERAL = re.compile(
+    r"'(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\"|`(?:\\.|[^`\\])*`", re.DOTALL
+)
+INLINE_HANDLER = re.compile(
+    r"\bon[a-z]+\s*=\s*(?:\"([^\"]*)\"|'([^']*)')", re.IGNORECASE
+)
+FUNCTION_DECL = re.compile(r"\bfunction\s+(?:alert|confirm|prompt)\b")
+
+
+def _strip_non_executable(text: str) -> str:
+    """Blank comments and string contents while keeping call syntax.
+
+    A dialog name inside a quoted sanitizer vector or a comment is not an
+    executable call; `alert("x")` keeps its `alert(` prefix because only the
+    quoted contents are removed.
+    """
+    text = BLOCK_COMMENT.sub("", text)
+    text = HTML_COMMENT.sub("", text)
+    text = LINE_COMMENT.sub("", text)
+    return STRING_LITERAL.sub("''", text)
+
+
+def _executable_matches(text: str) -> list[re.Match[str]]:
+    matches = []
+    for match in NATIVE_DIALOG.finditer(text):
+        prefix = text[max(0, match.start() - 12):match.start()]
+        if FUNCTION_DECL.search(prefix):
+            continue
+        if re.search(r"\bfunction\s+$", prefix):
+            continue
+        # A local function/closure bound to the same name (`var prompt =
+        # function () {}`) is shadowing, not the browser API.
+        if re.search(r"(?:=|:)\s*$", prefix):
+            continue
+        matches.append(match)
+    return matches
+
+
+def scan_text(text: str) -> list[int]:
+    """Return 1-based line numbers of executable native dialog calls."""
+    lines: set[int] = set()
+    stripped = _strip_non_executable(text)
+    for match in _executable_matches(stripped):
+        lines.add(stripped.count("\n", 0, match.start()) + 1)
+    # Inline HTML handlers are executable but sit inside an attribute string
+    # that the general pass strips. Scan their values on their own.
+    for match in INLINE_HANDLER.finditer(text):
+        value = match.group(1) if match.group(1) is not None else match.group(2) or ""
+        if _executable_matches(_strip_non_executable(value)):
+            lines.add(text.count("\n", 0, match.start()) + 1)
+    return sorted(lines)
+
 
 
 def candidates(root: Path) -> list[Path]:
@@ -58,11 +113,6 @@ def candidates(root: Path) -> list[Path]:
             continue
         files.append(path)
     return sorted(files)
-
-
-def scan_text(text: str) -> list[int]:
-    """Return 1-based line numbers of native dialog calls in `text`."""
-    return [text.count("\n", 0, m.start()) + 1 for m in NATIVE_DIALOG.finditer(text)]
 
 
 def check(root: Path) -> int:
@@ -107,6 +157,9 @@ def self_test() -> int:
         'window.prompt("x", "y")',
         'globalThis.alert("x")',
         "if (ok) window . confirm (msg);",
+        'alert("bare")',
+        'if (confirm("bare?")) go();',
+        'onclick="prompt(\'name\')"',
     ]
     good = [
         'GBModal.confirm(message, onYes)',
@@ -114,6 +167,10 @@ def self_test() -> int:
         'GBToasts.show(title, message, "info")',
         "// native dialogs are forbidden in the suite",
         "var fn = alert;",
+        'var fixture = "<script>alert(1)</script>";',
+        "function prompt() { return null; }",
+        "var local = prompt();",
+        '<!-- #2307 replaces native confirm() -->',
     ]
     failures = 0
     for line in bad:

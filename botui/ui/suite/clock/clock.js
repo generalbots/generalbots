@@ -27,9 +27,35 @@ window.GBClockApp = window.GBClockApp || {};
     visibilityBound: false,
   };
 
+  var TAB_KEY = "gb-clock-tab";
+
+  function t(key, fallback, params) {
+    if (typeof window.gbT !== "function") return fallback;
+    var value = window.gbT(key, fallback, params || {});
+    return value == null ? fallback : String(value);
+  }
+
   function root() {
     return document.getElementById("gb-clock-root") ||
       (document.currentScript ? document.currentScript.closest(".gb-clock") : null);
+  }
+
+  function modeLabel(tab) {
+    if (tab === "stopwatch") return t("clock-tab-stopwatch", "Stopwatch");
+    if (tab === "timer") return t("clock-tab-timer", "Timer");
+    return t("label-time", "Time");
+  }
+
+  function readTab() {
+    try {
+      var saved = window.sessionStorage.getItem(TAB_KEY);
+      if (saved === "time" || saved === "stopwatch" || saved === "timer") return saved;
+    } catch (e) { /* storage disabled */ }
+    return "time";
+  }
+
+  function writeTab(tab) {
+    try { window.sessionStorage.setItem(TAB_KEY, tab); } catch (e) { /* storage disabled */ }
   }
 
   function pad(n, width) {
@@ -201,7 +227,7 @@ window.GBClockApp = window.GBClockApp || {};
     if (state.swRunning) {
       state.swAccumulated += Date.now() - state.swStartTs;
       state.swRunning = false;
-      if (btn) btn.textContent = "Start";
+      if (btn) btn.textContent = t("action-start", "Start");
       clearInterval(state.swTimer);
       state.swTimer = null;
     } else {
@@ -365,18 +391,68 @@ window.GBClockApp = window.GBClockApp || {};
     if (widgetView) {
       box.classList.add("gb-clock-compact-view");
       state.tab = "time";
+    } else {
+      state.tab = readTab();
     }
 
     fillTimezones(box.querySelector("#gb-clock-tz"));
 
-    box.querySelectorAll(".gb-clock-tab").forEach(function (tab) {
+    var tabs = Array.prototype.slice.call(box.querySelectorAll(".gb-clock-tab"));
+    tabs.forEach(function (tab) {
       tab.addEventListener("click", function () {
         state.tab = tab.getAttribute("data-tab");
+        writeTab(state.tab);
         renderTabs(box);
+        tab.focus();
       });
+    });
+    // #3533 — keyboard equivalents for the tab strip: arrows move the
+    // selection, Home/End jump to the edges, and focus returns to the tab.
+    box.querySelector(".gb-clock-tabs").addEventListener("keydown", function (event) {
+      var current = event.target.closest ? event.target.closest(".gb-clock-tab") : null;
+      if (!current) return;
+      var index = tabs.indexOf(current);
+      if (index === -1) return;
+      var next = null;
+      if (event.key === "ArrowRight") next = tabs[(index + 1) % tabs.length];
+      else if (event.key === "ArrowLeft") next = tabs[(index - 1 + tabs.length) % tabs.length];
+      else if (event.key === "Home") next = tabs[0];
+      else if (event.key === "End") next = tabs[tabs.length - 1];
+      if (!next) return;
+      event.preventDefault();
+      state.tab = next.getAttribute("data-tab");
+      writeTab(state.tab);
+      renderTabs(box);
+      next.focus();
     });
 
     box.querySelector("#gb-clock-tz").addEventListener("change", tickClock);
+
+    var ask = box.querySelector("#gb-clock-ask");
+    if (ask) {
+      ask.addEventListener("click", function () {
+        if (!window.GBEntityChat || typeof window.GBEntityChat.open !== "function") {
+          var status = box.querySelector("#gb-clock-status");
+          if (status) {
+            status.hidden = false;
+            status.textContent = t("clock-chat-unavailable",
+              "Chat is not available here. Open Chat from the desktop to ask about time zones.");
+          }
+          return;
+        }
+        window.GBEntityChat.open({
+          app: "clock",
+          title: t("clock-ask-title", "Time zone help"),
+          question: t("clock-ask-question",
+            "How do I change the time zone shown in Clock, and how do I read the offset versus my local time?"),
+          // Only the selected mode leaves the app; no location or tool state.
+          context: { label: t("clock-ask-context", "Clock · {mode}", { mode: modeLabel(state.tab) }) },
+          resolve: function () {
+            return { allowed: !!box.isConnected };
+          }
+        });
+      });
+    }
 
     box.querySelector("#gb-clock-sw-start").addEventListener("click", toggleStopwatch);
     box.querySelector("#gb-clock-sw-lap").addEventListener("click", addLap);

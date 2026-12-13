@@ -33,7 +33,14 @@ pub(super) fn jaeger_tags(s: &Span) -> Vec<serde_json::Value> {
             AttributeValue::Float(f) => ("float64", serde_json::json!(f)),
             AttributeValue::Bool(b) => ("bool", serde_json::json!(b)),
             AttributeValue::StringArray(arr) => ("string", serde_json::json!(arr.join(","))),
-            AttributeValue::IntArray(arr) => ("int64", serde_json::json!(arr.iter().map(|i| i.to_string()).collect::<Vec<_>>().join(","))),
+            AttributeValue::IntArray(arr) => (
+                "int64",
+                serde_json::json!(arr
+                    .iter()
+                    .map(|i| i.to_string())
+                    .collect::<Vec<_>>()
+                    .join(",")),
+            ),
         };
         tags.push(serde_json::json!({"key": k, "type": typ, "value": val}));
     }
@@ -41,8 +48,14 @@ pub(super) fn jaeger_tags(s: &Span) -> Vec<serde_json::Value> {
 }
 pub(super) fn zipkin_tags(s: &Span) -> serde_json::Map<String, serde_json::Value> {
     let mut tags = serde_json::Map::new();
-    tags.insert("span.kind".to_string(), serde_json::json!(format!("{:?}", s.kind).to_lowercase()));
-    tags.insert("status".to_string(), serde_json::json!(format!("{:?}", s.status)));
+    tags.insert(
+        "span.kind".to_string(),
+        serde_json::json!(format!("{:?}", s.kind).to_lowercase()),
+    );
+    tags.insert(
+        "status".to_string(),
+        serde_json::json!(format!("{:?}", s.status)),
+    );
     if let Some(msg) = &s.status_message {
         tags.insert("status.message".to_string(), serde_json::json!(msg));
     }
@@ -56,7 +69,11 @@ pub(super) fn zipkin_tags(s: &Span) -> serde_json::Map<String, serde_json::Value
             AttributeValue::Float(f) => serde_json::json!(f),
             AttributeValue::Bool(b) => serde_json::json!(b),
             AttributeValue::StringArray(arr) => serde_json::json!(arr.join(",")),
-            AttributeValue::IntArray(arr) => serde_json::json!(arr.iter().map(|i| i.to_string()).collect::<Vec<_>>().join(",")),
+            AttributeValue::IntArray(arr) => serde_json::json!(arr
+                .iter()
+                .map(|i| i.to_string())
+                .collect::<Vec<_>>()
+                .join(",")),
         };
         tags.insert(k.clone(), val);
     }

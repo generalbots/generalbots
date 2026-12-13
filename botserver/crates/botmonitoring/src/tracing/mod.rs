@@ -223,21 +223,21 @@ pub struct DistributedTracingService {
     span_buffer: Arc<RwLock<Vec<Span>>>,
 }
 
-mod generate_trace_id;
-mod child;
-mod attribute_value;
-mod resource_attributes;
-mod trace_query;
-mod sampling_config;
-mod exporter_config;
-mod with_service_name;
-mod context;
-mod with_resource;
-mod query_traces;
 mod attr_to_otlp_value;
+mod attribute_value;
+mod child;
+mod context;
+mod exporter_config;
+mod generate_trace_id;
+mod query_traces;
+mod resource_attributes;
+mod sampling_config;
+mod trace_query;
+mod with_resource;
+mod with_service_name;
 
-use generate_trace_id::*;
 use attr_to_otlp_value::*;
+use generate_trace_id::*;
 
 #[cfg(test)]
 #[path = "serializers_tests.rs"]

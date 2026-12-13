@@ -406,6 +406,7 @@ pub fn configure_workspaces_ui_routes() -> Router<Arc<WorkspacesState>> {
             "/api/ui/pages/:page_id/editor",
             get(workspace_page_editor).put(workspace_page_update),
         )
+        .route("/api/ui/pages/:page_id/move", put(workspace_page_move))
         .route("/api/ui/pages/current/blocks", get(pages_current_blocks))
 }
 

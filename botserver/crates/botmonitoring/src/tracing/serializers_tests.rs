@@ -37,7 +37,10 @@ fn resource_with_host(host: Option<&str>) -> ResourceAttributes {
 #[test]
 fn attr_to_otlp_value_uses_the_exact_otlp_keys() {
     let cases: Vec<(AttributeValue, serde_json::Value)> = vec![
-        (AttributeValue::String("a".into()), json!({"stringValue": "a"})),
+        (
+            AttributeValue::String("a".into()),
+            json!({"stringValue": "a"}),
+        ),
         // OTLP encodes int64 as a decimal *string*, never as a JSON number.
         (AttributeValue::Int(-7), json!({"intValue": "-7"})),
         (AttributeValue::Float(1.5), json!({"doubleValue": 1.5})),
@@ -74,9 +77,18 @@ fn jaeger_tags_always_carry_the_three_standard_tags() {
     let span = span_with(SpanKind::Server, SpanStatus::Ok);
     let tags = jaeger_tags(&span);
     assert_eq!(tags.len(), 3);
-    assert_eq!(tags[0], json!({"key": "span.kind", "type": "string", "value": "server"}));
-    assert_eq!(tags[1], json!({"key": "service.name", "type": "string", "value": "botserver"}));
-    assert_eq!(tags[2], json!({"key": "status", "type": "string", "value": "Ok"}));
+    assert_eq!(
+        tags[0],
+        json!({"key": "span.kind", "type": "string", "value": "server"})
+    );
+    assert_eq!(
+        tags[1],
+        json!({"key": "service.name", "type": "string", "value": "botserver"})
+    );
+    assert_eq!(
+        tags[2],
+        json!({"key": "status", "type": "string", "value": "Ok"})
+    );
 }
 
 #[test]
@@ -89,7 +101,13 @@ fn jaeger_tags_add_message_and_host_only_when_set() {
     let keys: Vec<&str> = tags.iter().filter_map(|t| t["key"].as_str()).collect();
     assert_eq!(
         keys,
-        vec!["span.kind", "service.name", "status", "status.message", "host.name"]
+        vec![
+            "span.kind",
+            "service.name",
+            "status",
+            "status.message",
+            "host.name"
+        ]
     );
     assert_eq!(tags[3]["value"], json!("boom"));
     assert_eq!(tags[4]["value"], json!("node-1"));
@@ -98,11 +116,18 @@ fn jaeger_tags_add_message_and_host_only_when_set() {
 #[test]
 fn jaeger_tags_flatten_arrays_and_keep_attribute_types() {
     let mut span = span_with(SpanKind::Producer, SpanStatus::Unset);
-    span.attributes.insert("strings".into(), AttributeValue::StringArray(vec!["a".into(), "b".into()]));
-    span.attributes.insert("ints".into(), AttributeValue::IntArray(vec![3, 4]));
-    span.attributes.insert("flag".into(), AttributeValue::Bool(false));
-    span.attributes.insert("ratio".into(), AttributeValue::Float(0.5));
-    span.attributes.insert("count".into(), AttributeValue::Int(9));
+    span.attributes.insert(
+        "strings".into(),
+        AttributeValue::StringArray(vec!["a".into(), "b".into()]),
+    );
+    span.attributes
+        .insert("ints".into(), AttributeValue::IntArray(vec![3, 4]));
+    span.attributes
+        .insert("flag".into(), AttributeValue::Bool(false));
+    span.attributes
+        .insert("ratio".into(), AttributeValue::Float(0.5));
+    span.attributes
+        .insert("count".into(), AttributeValue::Int(9));
 
     let tags = jaeger_tags(&span);
     let find = |key: &str| {
@@ -111,17 +136,33 @@ fn jaeger_tags_flatten_arrays_and_keep_attribute_types() {
             .cloned()
             .expect("tag present")
     };
-    assert_eq!(find("strings"), json!({"key": "strings", "type": "string", "value": "a,b"}));
-    assert_eq!(find("ints"), json!({"key": "ints", "type": "int64", "value": "3,4"}));
-    assert_eq!(find("flag"), json!({"key": "flag", "type": "bool", "value": false}));
-    assert_eq!(find("ratio"), json!({"key": "ratio", "type": "float64", "value": 0.5}));
-    assert_eq!(find("count"), json!({"key": "count", "type": "int64", "value": 9}));
+    assert_eq!(
+        find("strings"),
+        json!({"key": "strings", "type": "string", "value": "a,b"})
+    );
+    assert_eq!(
+        find("ints"),
+        json!({"key": "ints", "type": "int64", "value": "3,4"})
+    );
+    assert_eq!(
+        find("flag"),
+        json!({"key": "flag", "type": "bool", "value": false})
+    );
+    assert_eq!(
+        find("ratio"),
+        json!({"key": "ratio", "type": "float64", "value": 0.5})
+    );
+    assert_eq!(
+        find("count"),
+        json!({"key": "count", "type": "int64", "value": 9})
+    );
 }
 
 #[test]
 fn an_attribute_colliding_with_span_kind_is_emitted_after_the_standard_tag() {
     let mut span = span_with(SpanKind::Server, SpanStatus::Ok);
-    span.attributes.insert("span.kind".into(), AttributeValue::String("custom".into()));
+    span.attributes
+        .insert("span.kind".into(), AttributeValue::String("custom".into()));
 
     let tags = jaeger_tags(&span);
     assert_eq!(tags[0]["value"], json!("server"));
@@ -140,8 +181,10 @@ fn zipkin_tags_are_a_map_with_the_same_contract() {
 
     span.status_message = Some("slow".into());
     span.resource = resource_with_host(Some("node-2"));
-    span.attributes.insert("ints".into(), AttributeValue::IntArray(vec![5, 6]));
-    span.attributes.insert("count".into(), AttributeValue::Int(5));
+    span.attributes
+        .insert("ints".into(), AttributeValue::IntArray(vec![5, 6]));
+    span.attributes
+        .insert("count".into(), AttributeValue::Int(5));
 
     let tags = zipkin_tags(&span);
     assert_eq!(tags.get("status.message"), Some(&json!("slow")));
@@ -155,13 +198,17 @@ fn generated_ids_have_the_w3c_shape_and_differ() {
     let trace_a = generate_trace_id();
     let trace_b = generate_trace_id();
     assert_eq!(trace_a.len(), 32);
-    assert!(trace_a.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()));
+    assert!(trace_a
+        .chars()
+        .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()));
     assert_ne!(trace_a, trace_b);
 
     let span_a = generate_span_id();
     let span_b = generate_span_id();
     assert_eq!(span_a.len(), 16);
-    assert!(span_a.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()));
+    assert!(span_a
+        .chars()
+        .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()));
     assert_ne!(span_a, span_b);
 }
 
@@ -239,7 +286,9 @@ async fn an_operation_override_wins_over_the_strategy() {
     {
         let mut config = service.sampling_config.write().await;
         config.strategy = SamplingStrategy::Never;
-        config.operation_overrides.insert("health_check".to_string(), 1.0);
+        config
+            .operation_overrides
+            .insert("health_check".to_string(), 1.0);
     }
     assert!(service.should_sample(trace_id, "health_check").await);
     assert!(!service.should_sample(trace_id, "other_op").await);
@@ -250,7 +299,10 @@ async fn probabilistic_and_rate_limiting_share_the_rate_decision() {
     let service = DistributedTracingService::new();
     let trace_id = "0af7651916cd43dd8448eb211c80319c";
 
-    for strategy in [SamplingStrategy::Probabilistic, SamplingStrategy::RateLimiting] {
+    for strategy in [
+        SamplingStrategy::Probabilistic,
+        SamplingStrategy::RateLimiting,
+    ] {
         let mut config = service.sampling_config.write().await;
         config.strategy = strategy;
         config.rate = 0.0;
@@ -311,9 +363,15 @@ async fn an_active_span_records_attributes_events_and_errors() {
     let context = active.context().clone();
     active.end().await;
 
-    let trace = service.get_trace(&context.trace_id).await.expect("recorded");
+    let trace = service
+        .get_trace(&context.trace_id)
+        .await
+        .expect("recorded");
     assert_eq!(trace.span_count, 1);
-    assert_eq!(trace.root_span_id.as_deref(), Some(context.span_id.as_str()));
+    assert_eq!(
+        trace.root_span_id.as_deref(),
+        Some(context.span_id.as_str())
+    );
     let span = &trace.spans[0];
     assert_eq!(span.operation_name, "op");
     assert_eq!(span.status, SpanStatus::Ok);
@@ -331,7 +389,10 @@ async fn record_error_marks_the_span_and_attaches_an_exception_event() {
     let context = active.context().clone();
     active.end().await;
 
-    let trace = service.get_trace(&context.trace_id).await.expect("recorded");
+    let trace = service
+        .get_trace(&context.trace_id)
+        .await
+        .expect("recorded");
     assert!(trace.has_errors);
     let span = &trace.spans[0];
     assert_eq!(span.status, SpanStatus::Error);

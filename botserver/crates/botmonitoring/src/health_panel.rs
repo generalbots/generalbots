@@ -1,9 +1,11 @@
-use crate::{health_status_class, format_uptime_duration, MonitoringState, MonitoringUrls};
+use crate::{format_uptime_duration, health_status_class, MonitoringState, MonitoringUrls};
 use axum::{extract::State, response::Html};
 use chrono::{Duration as ChronoDuration, Utc};
 use std::sync::Arc;
 
-pub async fn health_status<S: MonitoringState, U: MonitoringUrls>(State(state): State<Arc<S>>) -> Html<String> {
+pub async fn health_status<S: MonitoringState, U: MonitoringUrls>(
+    State(state): State<Arc<S>>,
+) -> Html<String> {
     let collector = state.metrics_collector();
     let health = collector.get_health().await;
     let status = health_status_class(&health.status);
@@ -12,7 +14,9 @@ pub async fn health_status<S: MonitoringState, U: MonitoringUrls>(State(state): 
     ))
 }
 
-pub async fn overview<S: MonitoringState, U: MonitoringUrls>(State(state): State<Arc<S>>) -> Html<String> {
+pub async fn overview<S: MonitoringState, U: MonitoringUrls>(
+    State(state): State<Arc<S>>,
+) -> Html<String> {
     let collector = state.metrics_collector();
     let health = collector.get_health().await;
     let db_ok = state.is_db_healthy();
@@ -25,8 +29,14 @@ pub async fn overview<S: MonitoringState, U: MonitoringUrls>(State(state): State
     };
 
     let (title, subtitle) = match status_class {
-        "unhealthy" => ("System Unavailable", "One or more health checks are failing"),
-        "degraded" => ("System Degraded", "Some components are under stress or unavailable"),
+        "unhealthy" => (
+            "System Unavailable",
+            "One or more health checks are failing",
+        ),
+        "degraded" => (
+            "System Degraded",
+            "Some components are under stress or unavailable",
+        ),
         _ => ("All Systems Operational", "All health checks are passing"),
     };
 
@@ -48,7 +58,9 @@ pub async fn overview<S: MonitoringState, U: MonitoringUrls>(State(state): State
     ))
 }
 
-pub async fn uptime<S: MonitoringState, U: MonitoringUrls>(State(state): State<Arc<S>>) -> Html<String> {
+pub async fn uptime<S: MonitoringState, U: MonitoringUrls>(
+    State(state): State<Arc<S>>,
+) -> Html<String> {
     let collector = state.metrics_collector();
     let health = collector.get_health().await;
     Html(format!(
@@ -58,7 +70,9 @@ pub async fn uptime<S: MonitoringState, U: MonitoringUrls>(State(state): State<A
     ))
 }
 
-pub async fn uptime_percent<S: MonitoringState, U: MonitoringUrls>(State(state): State<Arc<S>>) -> Html<String> {
+pub async fn uptime_percent<S: MonitoringState, U: MonitoringUrls>(
+    State(state): State<Arc<S>>,
+) -> Html<String> {
     let collector = state.metrics_collector();
     let health = collector.get_health().await;
     let window = 30 * 86400u64;
@@ -73,7 +87,9 @@ pub async fn uptime_percent<S: MonitoringState, U: MonitoringUrls>(State(state):
     ))
 }
 
-pub async fn last_incident<S: MonitoringState, U: MonitoringUrls>(State(state): State<Arc<S>>) -> Html<String> {
+pub async fn last_incident<S: MonitoringState, U: MonitoringUrls>(
+    State(state): State<Arc<S>>,
+) -> Html<String> {
     let collector = state.metrics_collector();
     let alerts = collector.get_recent_alerts(20).await;
     if let Some(alert) = alerts.iter().find(|a| a.resolved_at.is_some()) {
@@ -87,12 +103,15 @@ pub async fn last_incident<S: MonitoringState, U: MonitoringUrls>(State(state): 
     } else {
         Html(
             r##"<span class="stat-value">None</span>
-<span class="stat-label">Last Incident</span>"##.to_string(),
+<span class="stat-label">Last Incident</span>"##
+                .to_string(),
         )
     }
 }
 
-pub async fn response_time<S: MonitoringState, U: MonitoringUrls>(State(state): State<Arc<S>>) -> Html<String> {
+pub async fn response_time<S: MonitoringState, U: MonitoringUrls>(
+    State(state): State<Arc<S>>,
+) -> Html<String> {
     let collector = state.metrics_collector();
     let health = collector.get_health().await;
     Html(format!(
@@ -102,7 +121,9 @@ pub async fn response_time<S: MonitoringState, U: MonitoringUrls>(State(state): 
     ))
 }
 
-pub async fn checks<S: MonitoringState, U: MonitoringUrls>(State(state): State<Arc<S>>) -> Html<String> {
+pub async fn checks<S: MonitoringState, U: MonitoringUrls>(
+    State(state): State<Arc<S>>,
+) -> Html<String> {
     let collector = state.metrics_collector();
     let health = collector.get_health().await;
     let db_ok = state.is_db_healthy();
@@ -159,10 +180,14 @@ pub async fn checks<S: MonitoringState, U: MonitoringUrls>(State(state): State<A
         db_time = Utc::now().format("%H:%M:%S UTC"),
     ));
 
-    Html(format!(r##"<div class="health-checks-grid">{cards}</div>"##))
+    Html(format!(
+        r##"<div class="health-checks-grid">{cards}</div>"##
+    ))
 }
 
-pub async fn dependencies<S: MonitoringState, U: MonitoringUrls>(State(state): State<Arc<S>>) -> Html<String> {
+pub async fn dependencies<S: MonitoringState, U: MonitoringUrls>(
+    State(state): State<Arc<S>>,
+) -> Html<String> {
     let deps = state.dependencies();
     if deps.is_empty() {
         return Html(
@@ -202,7 +227,9 @@ pub async fn dependencies<S: MonitoringState, U: MonitoringUrls>(State(state): S
     Html(format!(r##"<div class="dependencies-list">{rows}</div>"##))
 }
 
-pub async fn uptime_history<S: MonitoringState, U: MonitoringUrls>(State(state): State<Arc<S>>) -> Html<String> {
+pub async fn uptime_history<S: MonitoringState, U: MonitoringUrls>(
+    State(state): State<Arc<S>>,
+) -> Html<String> {
     let collector = state.metrics_collector();
     let health = collector.get_health().await;
     let now = Utc::now();
@@ -219,7 +246,11 @@ pub async fn uptime_history<S: MonitoringState, U: MonitoringUrls>(State(state):
         let (class, label, percent) = if uptime_days >= i as u64 {
             ("healthy", format!("{age} - 100%"), 100.0)
         } else if uptime_days + 1 == i as u64 {
-            ("healthy", format!("{age} - {today_percent:.1}%"), today_percent)
+            (
+                "healthy",
+                format!("{age} - {today_percent:.1}%"),
+                today_percent,
+            )
         } else {
             ("outage", format!("{age} - no data"), 0.0)
         };
@@ -238,7 +269,9 @@ pub async fn uptime_history<S: MonitoringState, U: MonitoringUrls>(State(state):
     ))
 }
 
-pub async fn incidents<S: MonitoringState, U: MonitoringUrls>(State(state): State<Arc<S>>) -> Html<String> {
+pub async fn incidents<S: MonitoringState, U: MonitoringUrls>(
+    State(state): State<Arc<S>>,
+) -> Html<String> {
     let collector = state.metrics_collector();
     let alerts = collector.get_recent_alerts(10).await;
 

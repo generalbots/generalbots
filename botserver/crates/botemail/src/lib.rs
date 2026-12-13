@@ -15,6 +15,8 @@ pub mod conversation_store;
 pub mod conversation_render;
 pub mod search_handler;
 pub mod draft_handler;
+pub mod signature_design;
+pub mod signature_delivery;
 pub mod oauth;
 pub mod secret_box;
 pub(crate) mod credential_migration;

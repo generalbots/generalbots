@@ -213,9 +213,7 @@ function plVolumeIcon(muted) {
 
 function plOffline() {
     return typeof navigator !== "undefined" && navigator.onLine === false;
-}
-
-function plIsNetworkError(error) {
+}function plIsNetworkError(error) {
     if (!error) return false;
     if (error.name === "TypeError") return true;
     return /failed to fetch|networkerror|load failed/i.test(String(error.message || ""));

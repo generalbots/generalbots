@@ -92,7 +92,10 @@ fn one_unhealthy_component_outranks_every_good_signal() {
         component("db", HealthStatus::Healthy),
         component("cache", HealthStatus::Unhealthy),
     ];
-    assert_eq!(status_of(0.0, 0.0, 0.0, &components), HealthStatus::Unhealthy);
+    assert_eq!(
+        status_of(0.0, 0.0, 0.0, &components),
+        HealthStatus::Unhealthy
+    );
 }
 
 #[test]
@@ -101,7 +104,10 @@ fn one_degraded_component_degrades_the_host() {
         component("db", HealthStatus::Healthy),
         component("cache", HealthStatus::Degraded),
     ];
-    assert_eq!(status_of(0.0, 0.0, 0.0, &components), HealthStatus::Degraded);
+    assert_eq!(
+        status_of(0.0, 0.0, 0.0, &components),
+        HealthStatus::Degraded
+    );
 }
 
 #[test]
@@ -155,7 +161,11 @@ fn format_uptime_duration_drops_empty_leading_units() {
         (u64::MAX, "213503982334601d 7h 0m"),
     ];
     for (seconds, expected) in cases {
-        assert_eq!(format_uptime_duration(seconds), expected, "seconds={seconds}");
+        assert_eq!(
+            format_uptime_duration(seconds),
+            expected,
+            "seconds={seconds}"
+        );
     }
 }
 
@@ -203,9 +213,21 @@ fn request_stats_rounds_no_counters() {
 #[test]
 fn service_host_port_accepts_the_configured_url_shapes() {
     let cases = [
-        ("http://localhost:8080", 5432u16, Some(("localhost", 8080u16))),
-        ("https://db.internal/health", 5432, Some(("db.internal", 5432))),
-        ("postgres://user:pa%40ss@tables:5433/bots", 5432, Some(("tables", 5433))),
+        (
+            "http://localhost:8080",
+            5432u16,
+            Some(("localhost", 8080u16)),
+        ),
+        (
+            "https://db.internal/health",
+            5432,
+            Some(("db.internal", 5432)),
+        ),
+        (
+            "postgres://user:pa%40ss@tables:5433/bots",
+            5432,
+            Some(("tables", 5433)),
+        ),
         ("cache.internal", 6379, Some(("cache.internal", 6379))),
         ("  http://spaced:9000  ", 9000, Some(("spaced", 9000))),
         ("http://host:99999", 8080, Some(("host", 8080))),

@@ -1,0 +1,15 @@
+entity-chat-open = アシスタントに質問
+entity-chat-title = この選択について質問
+entity-chat-remove-context = コンテキストを削除
+entity-chat-question-placeholder = 選択した項目について質問する…
+entity-chat-question-label = 質問
+entity-chat-note = チャットでメッセージを確認して送信します。自動送信はされません。
+entity-chat-context-prefix = コンテキスト:
+entity-chat-no-auto-note = 確認用です。送信も実行もされていません。
+entity-chat-send = チャットで開く
+entity-chat-apply-preview = プレビューを適用
+entity-chat-discard-preview = 破棄
+entity-chat-context-unavailable = この選択は利用できなくなりました。もう一度選択して質問してください。
+entity-chat-question-required = チャットを開く前に質問を入力してください。
+entity-chat-signin-required = チャットを続けるには再サインインしてください。
+entity-chat-chat-unavailable = ここではチャットを利用できません。質問は保持されています。

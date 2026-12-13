@@ -4,6 +4,7 @@ pub mod messages;
 pub mod oauth;
 pub mod tracking;
 pub mod signatures;
+pub mod signature_payload;
 pub mod htmx;
 pub mod integration;
 pub mod snooze;

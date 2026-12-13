@@ -7,14 +7,16 @@ summary of what went wrong and what to improve.
 
 | Form | Registered? | Where |
 |---|---|---|
-| `BOT REFLECTION …` | ❌ no | advertised by `get_all_keywords()` only |
+| `BOT REFLECTION …` | ❌ no | not advertised by `get_all_keywords()`; listed as unavailable |
 | `SET BOT REFLECTION $expr$` | ✅ yes | `botserver/crates/botbasic_ai/src/keywords/agent_reflection/register_reflection_keywords.rs` |
 | `REFLECT ON $expr$` | ✅ yes | same file |
 | `GET REFLECTION INSIGHTS()` | ✅ yes | same file (`register_fn`) |
 
 A script that writes `BOT REFLECTION enabled` does not run: there is no
-registration for that form. The generated [keyword reference](./generated/index.md)
-lists the advertised name under "Advertised but not registered".
+registration for that form, so it is no longer advertised. `SET BOT REFLECTION`
+is the statement that stores the flag. The generated
+[keyword reference](./generated/index.md) lists the bare name under
+"Unavailable (not registered)" together with the alternative above.
 
 ## Syntax
 

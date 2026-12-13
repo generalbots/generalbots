@@ -93,6 +93,9 @@
                 </div>
             </div>
             <div class="player-actions">
+                <button type="button" class="btn-icon" id="btn-player-help" data-i18n-title="player-help-title" data-i18n-aria-label="player-help-title" aria-label="Help with playback">
+                    <span aria-hidden="true">?</span>
+                </button>
                 <button type="button" class="btn-icon" id="btn-queue" data-i18n-title="player-queue-toggle" data-i18n-aria-label="player-queue-toggle" aria-label="Toggle queue" aria-controls="playlist-panel" aria-expanded="false">
                     <span aria-hidden="true">☰</span>
                 </button>
@@ -157,10 +160,12 @@
         </div>
 
         <div class="playback-controls hidden" id="playback-controls">
+            <p class="player-next" id="player-next" role="status" aria-live="polite" hidden></p>
             <div class="progress-bar">
                 <div class="progress-track" id="progressTrack" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-i18n-aria-label="player-seek">
                     <div class="progress-fill" id="progress-fill"></div>
                     <div class="progress-handle" id="progress-handle"></div>
+                    <div class="seek-preview" id="seek-preview" hidden></div>
                 </div>
                 <div class="time-display">
                     <span id="current-time">0:00</span>
@@ -179,6 +184,9 @@
                     </button>
                     <input type="range" id="volume-slider" min="0" max="100" value="100" data-i18n-aria-label="player-volume" />
                 </div>
+                <button type="button" class="control-btn" id="btn-captions" data-i18n-title="player-captions" data-i18n-aria-label="player-captions" aria-label="Captions" aria-pressed="false">
+                    <span aria-hidden="true">CC</span>
+                </button>
                 <div class="playback-speed">
                     <label class="sr-only" for="speed-select" data-i18n="player-speed">Speed</label>
                     <select id="speed-select">
@@ -228,9 +236,10 @@
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/gb-modal.js?v=3"></script>
 <script src="/suite/js/gb-toasts.js?v=4"></script>
-<script src="/suite/player/modules/01_state.js?v=1"></script>
-<script src="/suite/player/modules/02_library.js?v=1"></script>
-<script src="/suite/player/modules/03_playback.js?v=1"></script>
-<script src="/suite/player/modules/04_queue.js?v=1"></script>
-<script src="/suite/player/modules/05_playlists.js?v=1"></script>
-<script src="/suite/player/modules/99_init.js?v=1"></script>
+<script src="/suite/js/entity-chat.js?v=1"></script>
+<script src="/suite/player/modules/01_state.js?v=2"></script>
+<script src="/suite/player/modules/02_library.js?v=2"></script>
+<script src="/suite/player/modules/03_playback.js?v=2"></script>
+<script src="/suite/player/modules/04_queue.js?v=2"></script>
+<script src="/suite/player/modules/05_playlists.js?v=2"></script>
+<script src="/suite/player/modules/99_init.js?v=2"></script>

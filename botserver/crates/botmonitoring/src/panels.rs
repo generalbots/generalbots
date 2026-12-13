@@ -1,7 +1,4 @@
-use super::{
-    check_llm, check_otterio, check_postgres, check_redis, MonitoringState,
-
-};
+use super::{check_llm, check_otterio, check_postgres, check_redis, MonitoringState};
 use axum::{extract::State, response::Html};
 use chrono::Local;
 use std::sync::Arc;
@@ -82,7 +79,9 @@ pub(super) async fn resources_bars<S: MonitoringState>(_state: State<Arc<S>>) ->
     ))
 }
 
-pub(super) async fn activity_latest<S: MonitoringState>(State(state): State<Arc<S>>) -> Html<String> {
+pub(super) async fn activity_latest<S: MonitoringState>(
+    State(state): State<Arc<S>>,
+) -> Html<String> {
     let collector = state.metrics_collector();
     let metrics = collector.get_metrics().await;
     let requests = metric_current(&metrics, "system_requests_per_second");
@@ -93,12 +92,12 @@ pub(super) async fn activity_latest<S: MonitoringState>(State(state): State<Arc<
                 .to_string(),
         );
     };
-    Html(format!(
-        "Requests/s: {rps:.1} · Error rate: {err:.1}%"
-    ))
+    Html(format!("Requests/s: {rps:.1} · Error rate: {err:.1}%"))
 }
 
-pub(super) async fn metric_sessions<S: MonitoringState>(State(state): State<Arc<S>>) -> Html<String> {
+pub(super) async fn metric_sessions<S: MonitoringState>(
+    State(state): State<Arc<S>>,
+) -> Html<String> {
     match state.active_session_sample() {
         Ok(count) => Html(count.to_string()),
         Err(error) => {
@@ -108,7 +107,9 @@ pub(super) async fn metric_sessions<S: MonitoringState>(State(state): State<Arc<
     }
 }
 
-pub(super) async fn metric_messages<S: MonitoringState>(State(state): State<Arc<S>>) -> Html<String> {
+pub(super) async fn metric_messages<S: MonitoringState>(
+    State(state): State<Arc<S>>,
+) -> Html<String> {
     let collector = state.metrics_collector();
     let metrics = collector.get_metrics().await;
     match metric_current(&metrics, "messages_total") {
@@ -117,7 +118,9 @@ pub(super) async fn metric_messages<S: MonitoringState>(State(state): State<Arc<
     }
 }
 
-pub(super) async fn metric_response_time<S: MonitoringState>(State(state): State<Arc<S>>) -> Html<String> {
+pub(super) async fn metric_response_time<S: MonitoringState>(
+    State(state): State<Arc<S>>,
+) -> Html<String> {
     let collector = state.metrics_collector();
     let metrics = collector.get_metrics().await;
     match metric_current(&metrics, "system_average_latency_ms") {
@@ -126,14 +129,17 @@ pub(super) async fn metric_response_time<S: MonitoringState>(State(state): State
     }
 }
 
-pub(super) async fn trend_sessions<S: MonitoringState>(State(state): State<Arc<S>>) -> Html<String> {
+pub(super) async fn trend_sessions<S: MonitoringState>(
+    State(state): State<Arc<S>>,
+) -> Html<String> {
     let active = match state.active_session_sample() {
         Ok(count) => count,
         Err(_) => return Html("—".to_string()),
     };
     let collector = state.metrics_collector();
     let metrics = collector.get_metrics().await;
-    let Some(previous) = metric_current(&metrics, "sessions_total").map(|value| value as usize) else {
+    let Some(previous) = metric_current(&metrics, "sessions_total").map(|value| value as usize)
+    else {
         return Html("—".to_string());
     };
 
@@ -164,7 +170,9 @@ pub(super) async fn rate_messages<S: MonitoringState>(State(state): State<Arc<S>
     Html(format!("{recent}/hr"))
 }
 
-pub(super) async fn sessions_panel<S: MonitoringState>(State(state): State<Arc<S>>) -> Html<String> {
+pub(super) async fn sessions_panel<S: MonitoringState>(
+    State(state): State<Arc<S>>,
+) -> Html<String> {
     let sampled = chrono::Local::now().format("%H:%M:%S").to_string();
     let sessions_list = match state.active_session_sample() {
         Ok(active_sessions) if active_sessions > 0 => format!(
@@ -190,7 +198,9 @@ pub(super) async fn sessions_panel<S: MonitoringState>(State(state): State<Arc<S
     ))
 }
 
-pub(super) async fn messages_panel<S: MonitoringState>(State(state): State<Arc<S>>) -> Html<String> {
+pub(super) async fn messages_panel<S: MonitoringState>(
+    State(state): State<Arc<S>>,
+) -> Html<String> {
     let sampled = chrono::Local::now().format("%H:%M:%S").to_string();
     let collector = state.metrics_collector();
     let metrics = collector.get_metrics().await;

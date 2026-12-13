@@ -86,6 +86,10 @@
     }
 
     function serializeElements(els) {
+        var codec = window.GBCanvasDrawCodec;
+        if (codec && typeof codec.encodeElements === "function") {
+            return codec.encodeElements(els);
+        }
         var keys = ["id", "type", "x", "y", "x1", "y1", "x2", "y2", "width", "height", "stroke", "fill", "strokeWidth", "rotation", "opacity", "fontSize", "text", "points"];
         return (els || []).map(function (el) {
             var copy = {};
@@ -145,7 +149,11 @@
                     return;
                 }
                 var parsed;
-                try { parsed = JSON.parse(text); } catch (e) { return; }
+                try {
+                    parsed = window.GBCanvasDrawCodec
+                        ? window.GBCanvasDrawCodec.decodeDocument(text)
+                        : JSON.parse(text);
+                } catch (e) { return; }
                 var items = Array.isArray(parsed.elements) ? parsed.elements : [];
                 var app = window._canvasApp;
                 if (app && typeof app.setCanvasElements === "function") {
@@ -169,14 +177,25 @@
         var f = currentCanvasFile();
         var app = window._canvasApp;
         var els = app && typeof app.getCanvasElements === "function" ? app.getCanvasElements() : [];
-        var content = JSON.stringify({
+        var drawDocument = {
             kind: "canvas-draw",
-            version: 2,
+            version: 3,
             title: canvasTitle(),
-            elements: serializeElements(els),
+            elements: els,
             connectors: [],
             generated: currentGenerated(),
-        }, null, 2);
+        };
+        var stored = window.GBCanvasDrawCodec && typeof window.GBCanvasDrawCodec.encodeDocument === "function"
+            ? window.GBCanvasDrawCodec.encodeDocument(drawDocument)
+            : {
+                kind: "canvas-draw",
+                version: 2,
+                title: drawDocument.title,
+                elements: serializeElements(els),
+                connectors: [],
+                generated: drawDocument.generated,
+            };
+        var content = JSON.stringify(stored);
 
         var name = canvasTitle();
 

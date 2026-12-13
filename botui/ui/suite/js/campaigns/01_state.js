@@ -38,11 +38,32 @@ window.CampStudio.state = {
   campaigns: [],
   igCampaigns: [],
   monitorFilter: "all",
+  validation: { ok: true, problems: [] },
 };
 
 window.CampStudio.api = {
   baseUrl: "/api/xrm/campaigns",
   instagramUrl: "/api/instagram/campaigns",
+
+  async lists() {
+    const resp = await fetch("/api/xrm/lists", { headers: window.CampStudio.authHeaders() });
+    if (!resp.ok) throw new Error("Failed to list audiences: " + resp.status);
+    return resp.json();
+  },
+
+  async previewList(id) {
+    const resp = await fetch("/api/xrm/lists/" + encodeURIComponent(id) + "/preview", {
+      method: "POST",
+      headers: window.CampStudio.authHeaders({ "Content-Type": "application/json" }),
+      body: "{}",
+    });
+    if (!resp.ok) {
+      const error = new Error("Audience preview failed: " + resp.status);
+      error.status = resp.status;
+      throw error;
+    }
+    return resp.json();
+  },
 
   async list() {
     const resp = await fetch(this.baseUrl, { headers: window.CampStudio.authHeaders() });

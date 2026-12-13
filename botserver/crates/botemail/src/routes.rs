@@ -44,6 +44,14 @@ pub fn configure(state: Arc<crate::models::AppState>) -> Router {
         .route("/api/email/tracking/status/:tracking_id", get(tracking::get_tracking_status))
         .route("/api/email/tracking/list", get(tracking::list_sent_emails_tracking))
         .route("/api/email/tracking/stats", get(tracking::get_tracking_stats))
+        // #3468 — administrator configuration check plus the sender's two
+        // privacy controls: revoke a token or delete the retained metadata.
+        .route("/api/email/tracking/preview", get(tracking::preview_tracking))
+        .route(
+            "/api/email/tracking/:tracking_id/revoke",
+            post(tracking::revoke_tracking),
+        )
+        .route("/api/email/tracking/:tracking_id", delete(tracking::delete_tracking))
         .route("/api/ui/email/accounts", get(accounts::list_email_accounts_htmx))
         .route("/api/ui/email/list", get(htmx::list_emails_htmx))
         .route("/api/ui/email/folders", get(htmx::list_folders_htmx))
@@ -79,6 +87,8 @@ pub fn configure(state: Arc<crate::models::AppState>) -> Router {
             post(thread_actions::archive_thread),
         )
         .route("/api/email/draft/auto", post(draft_handler::upsert_draft))
+        // #3483 — reopen a saved draft instead of losing it on close.
+        .route("/api/email/draft/:id", get(draft_handler::get_draft))
         .route("/api/ui/email/auto-responder", post(htmx::save_auto_responder))
         .route("/api/features/:org_id/enabled", get(integration::get_feature_flags))
         .route("/api/ai/extract-lead", post(integration::extract_lead_from_email))
@@ -96,6 +106,8 @@ pub fn configure(state: Arc<crate::models::AppState>) -> Router {
         .route("/api/email/flag/clear", post(flags::clear_flag))
         .route("/api/email/signatures", get(signatures::list_signatures).post(signatures::create_signature))
         .route("/api/email/signatures/default", get(signatures::get_default_signature))
+        // #3484 — validates the vector source and flattens the JPEG; stores nothing.
+        .route("/api/email/signatures/render", post(signatures::render_signature))
         .route("/api/email/signatures/:id", get(signatures::get_signature).put(signatures::update_signature).delete(signatures::delete_signature));
 
     // #3206 — the stale-list banner's Retry action: one sync pass for the

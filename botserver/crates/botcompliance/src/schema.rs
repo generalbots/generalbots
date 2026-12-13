@@ -12,6 +12,8 @@ pub use botschema::compliance_evidence;
 
 pub use botschema::compliance_risk_assessments;
 
+pub use botschema::compliance_risks;
+
 pub use botschema::compliance_training_records;
 
 pub use botschema::compliance_access_reviews;

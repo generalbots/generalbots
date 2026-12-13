@@ -16,6 +16,56 @@
             <span id="vibeRunDockState" class="vibe-chip state-pending">IDLE</span>
         </div>
 
+        <!-- #3472 — review the working tree before Run/Deploy. The split view
+             navigates change by change and stays collapsible with the caret
+             restored to the control that collapsed it. -->
+        <div class="vibe-rd-section vibe-review-section" id="vibeReviewSection">
+            <h4 class="vibe-rd-collapsible" id="vibeReviewToggle" role="button" tabindex="0"
+                aria-expanded="true" aria-controls="vibeReviewWrap">
+                // REVIEW CHANGES
+                <span class="vibe-rd-arrow" aria-hidden="true" data-icon="chevronDown" data-icon-size="13"></span>
+            </h4>
+            <div id="vibeReviewWrap">
+                <div class="vibe-review-toolbar">
+                    <span id="vibeReviewFile" class="vibe-review-file">No file selected</span>
+                    <button type="button" id="vibeReviewPrev" data-i18n="vibe-review-prev">Previous change</button>
+                    <button type="button" id="vibeReviewNext" data-i18n="vibe-review-next">Next change</button>
+                    <button type="button" id="vibeReviewReload" data-i18n="action-refresh">Refresh</button>
+                </div>
+                <div id="vibeReviewStatus" class="vibe-review-status" role="status" aria-live="polite"></div>
+                <div class="vibe-review-split">
+                    <div class="vibe-review-col">
+                        <div class="vibe-review-col-head" data-i18n="vibe-review-removed">Removed</div>
+                        <div id="vibeReviewBefore" class="vibe-review-lines"></div>
+                    </div>
+                    <div class="vibe-review-col">
+                        <div class="vibe-review-col-head" data-i18n="vibe-review-added">Added</div>
+                        <div id="vibeReviewAfter" class="vibe-review-lines"></div>
+                    </div>
+                </div>
+                <p id="vibeReviewEmpty" class="vibe-rd-empty" data-i18n="vibe-review-empty">No changes to review in this project.</p>
+            </div>
+        </div>
+
+        <div class="vibe-rd-section vibe-output-section">
+            <h4 class="vibe-rd-collapsible" id="vibeOutputToggle" role="button" tabindex="0"
+                aria-expanded="true" aria-controls="vibeOutputWrap">
+                // OUTPUT
+                <span class="vibe-rd-arrow" aria-hidden="true" data-icon="chevronDown" data-icon-size="13"></span>
+            </h4>
+            <div id="vibeOutputWrap">
+                <pre id="vibeRunOutputText" class="vibe-run-output" tabindex="0" aria-live="polite"></pre>
+            </div>
+        </div>
+
+        <!-- Recovery stays inline (never a blocking alert): a failed run keeps
+             its output visible and offers Retry / open the log. -->
+        <div id="vibeRunRecovery" class="vibe-run-recovery" hidden role="status" aria-live="polite">
+            <span id="vibeRunRecoveryText"></span>
+            <button type="button" id="vibeRunRetry" data-i18n="action-retry">Retry</button>
+            <button type="button" id="vibeRunOpenLog" data-i18n="vibe-review-open-log">Open log</button>
+        </div>
+
         <div class="vibe-rd-section vibe-todo-section">
             <h4>// AGENT TODO BOARD</h4>
             <div id="vibeTodoList" class="vibe-todo-list">

@@ -34,8 +34,12 @@ impl MetricsCollector {
             return;
         }
 
-        self.record_metric("system_cpu_usage_percent", health.cpu_usage_percent, HashMap::new())
-            .await;
+        self.record_metric(
+            "system_cpu_usage_percent",
+            health.cpu_usage_percent,
+            HashMap::new(),
+        )
+        .await;
         self.record_metric(
             "system_memory_usage_percent",
             health.memory_usage_percent,

@@ -4,7 +4,9 @@ use axum::extract::State;
 use axum::response::Html;
 use std::sync::Arc;
 
-pub async fn system_status<S: MonitoringState, U: MonitoringUrls>(State(state): State<Arc<S>>) -> Html<String> {
+pub async fn system_status<S: MonitoringState, U: MonitoringUrls>(
+    State(state): State<Arc<S>>,
+) -> Html<String> {
     let collector = state.metrics_collector();
     let health = collector.get_health().await;
     let db_ok = state.is_db_healthy();
@@ -18,13 +20,20 @@ pub async fn system_status<S: MonitoringState, U: MonitoringUrls>(State(state): 
     Html(text.to_string())
 }
 
-pub async fn last_sync<S: MonitoringState, U: MonitoringUrls>(State(state): State<Arc<S>>) -> Html<String> {
+pub async fn last_sync<S: MonitoringState, U: MonitoringUrls>(
+    State(state): State<Arc<S>>,
+) -> Html<String> {
     let collector = state.metrics_collector();
     let health = collector.get_health().await;
-    Html(format!("Last sync: {}", health.last_check.format("%H:%M:%S UTC")))
+    Html(format!(
+        "Last sync: {}",
+        health.last_check.format("%H:%M:%S UTC")
+    ))
 }
 
-pub async fn metrics_table<S: MonitoringState, U: MonitoringUrls>(State(state): State<Arc<S>>) -> Html<String> {
+pub async fn metrics_table<S: MonitoringState, U: MonitoringUrls>(
+    State(state): State<Arc<S>>,
+) -> Html<String> {
     let collector = state.metrics_collector();
     let metrics = collector.get_metrics().await;
 
@@ -58,7 +67,11 @@ pub async fn metrics_table<S: MonitoringState, U: MonitoringUrls>(State(state): 
 </tr>"##,
             name = html_escape(&metric.name),
             value = format_metric_value(metric.current_value, &metric.unit),
-            desc = if metric.description.is_empty() { "—" } else { &metric.description },
+            desc = if metric.description.is_empty() {
+                "—"
+            } else {
+                &metric.description
+            },
             updated = metric.updated_at.format("%H:%M:%S UTC"),
         ));
     }
@@ -66,7 +79,9 @@ pub async fn metrics_table<S: MonitoringState, U: MonitoringUrls>(State(state): 
     Html(format!(r##"<tbody>{rows}</tbody>"##))
 }
 
-pub async fn logs_services<S: MonitoringState, U: MonitoringUrls>(_state: State<Arc<S>>) -> Html<String> {
+pub async fn logs_services<S: MonitoringState, U: MonitoringUrls>(
+    _state: State<Arc<S>>,
+) -> Html<String> {
     let services = [
         "botserver",
         "postgresql",

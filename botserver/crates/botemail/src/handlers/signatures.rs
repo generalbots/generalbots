@@ -419,7 +419,11 @@ pub async fn update_signature(
                 .into_response();
         }
     }
+    let prepared_scope = prepared
+        .as_ref()
+        .map(|item| sanitize_scope(Some(&item.account_scope)));
     let result = diesel::sql_query(
+        "UPDATE email_signatures SET \
          name = COALESCE($3, name), \
          content_html = COALESCE($4, content_html), \
          content_plain = COALESCE($5, content_plain), \
@@ -441,9 +445,7 @@ pub async fn update_signature(
     .bind::<Nullable<Text>, _>(prepared.as_ref().map(|item| item.content_plain.as_str()))
     .bind::<Nullable<Text>, _>(prepared.as_ref().map(|item| item.source_svg.as_str()))
     .bind::<Nullable<diesel::sql_types::Jsonb>, _>(prepared.as_ref().map(|item| &item.design_json))
-    .bind::<Nullable<diesel::sql_types::Jsonb>, _>(prepared
-        .as_ref()
-        .map(|item| sanitize_scope(Some(&item.account_scope))))
+    .bind::<Nullable<diesel::sql_types::Jsonb>, _>(prepared_scope.as_ref())
     .bind::<Nullable<Text>, _>(prepared
         .as_ref()
         .and_then(|item| item.image_cid.as_deref()))

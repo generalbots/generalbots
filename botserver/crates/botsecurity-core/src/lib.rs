@@ -15,6 +15,7 @@ mod jwt_secret_store;
 pub mod log_sanitizer;
 pub mod panic_handler;
 pub mod path_guard;
+pub mod permission_matrix;
 pub mod prompt_security;
 pub mod request_id;
 pub mod response_error;

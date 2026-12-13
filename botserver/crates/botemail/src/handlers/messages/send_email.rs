@@ -267,6 +267,18 @@ pub async fn send_email(
     } else {
         request.body.clone()
     };
+    // #3484 — the delivered signature is appended once and travels as an
+    // inline JPEG; the editable vector is never sent.
+    let signature = crate::signature_delivery::for_send(
+        &state,
+        user_id,
+        account_uuid,
+        request.in_reply_to.is_some(),
+    );
+    let final_body = match &signature {
+        Some(signature) => crate::signature_delivery::append_once(&final_body, signature),
+        None => final_body,
+    };
     let stored_body = final_body.clone();
 
     let from_mailbox = from_addr
@@ -297,17 +309,34 @@ pub async fn send_email(
         email_builder = email_builder.references(references.to_string());
     }
 
-    let email = if request.attachments.is_empty() {
+    let body_part = |body: &str| {
+        if request.is_html {
+            SinglePart::html(body.to_string())
+        } else {
+            SinglePart::plain(body.to_string())
+        }
+    };
+    let has_inline = signature
+        .as_ref()
+        .map(|signature| !signature.jpeg.is_empty())
+        .unwrap_or(false);
+    let email = if request.attachments.is_empty() && !has_inline {
         email_builder
             .body(final_body)
             .map_err(|e| EmailError(format!("Failed to build email: {e}")))?
     } else {
-        let body_part = if request.is_html {
-            SinglePart::html(final_body.clone())
+        let content = if has_inline {
+            let mut related = MultiPart::related().singlepart(body_part(&final_body));
+            if let Some(signature) = signature.as_ref() {
+                if let Some(part) = crate::signature_delivery::inline_attachment(signature) {
+                    related = related.singlepart(part);
+                }
+            }
+            related.build()
         } else {
-            SinglePart::plain(final_body.clone())
+            MultiPart::mixed().singlepart(body_part(&final_body))
         };
-        let mut mixed = MultiPart::mixed().singlepart(body_part);
+        let mut mixed = MultiPart::mixed().multipart(content);
         for attachment in &request.attachments {
             let bytes = general_purpose::STANDARD
                 .decode(attachment.content_base64.trim())

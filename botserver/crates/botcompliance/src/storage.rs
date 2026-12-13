@@ -8,7 +8,7 @@ use uuid::Uuid;
 use crate::schema::{
     compliance_access_reviews, compliance_audit_log, compliance_checks, compliance_control_evidence,
     compliance_controls, compliance_evidence, compliance_frameworks, compliance_issues,
-    compliance_risk_assessments, compliance_training_records,
+    compliance_risk_assessments, compliance_risks, compliance_training_records,
 };
 
 use crate::types::{
@@ -115,6 +115,27 @@ pub struct DbRiskAssessment {
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub branch_id: Uuid,
+}
+
+#[derive(Debug, Clone, Queryable, Insertable, Serialize, Deserialize)]
+#[diesel(table_name = compliance_risks)]
+pub struct DbRisk {
+    pub id: Uuid,
+    pub assessment_id: Uuid,
+    pub title: String,
+    pub description: Option<String>,
+    pub category: String,
+    pub likelihood_score: i32,
+    pub impact_score: i32,
+    pub risk_score: i32,
+    pub risk_level: String,
+    pub current_controls: serde_json::Value,
+    pub treatment_strategy: String,
+    pub status: String,
+    pub owner_id: Option<Uuid>,
+    pub due_date: Option<NaiveDate>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
 }
 
 #[derive(Debug, Clone, Queryable, Insertable, Serialize, Deserialize)]

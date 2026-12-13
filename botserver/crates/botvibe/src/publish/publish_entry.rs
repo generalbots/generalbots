@@ -115,6 +115,17 @@ pub(crate) async fn do_publish(args: Value, pool: crate::types::DbPool) -> Resul
 
     #[cfg(not(target_os = "windows"))]
     let repo_name = VmLifecycle::alm_repo(&project.name);
+    // #3588 — record the revision the request named (explicit revision, else
+    // HEAD) for git-mode projects. Non-git modes keep an empty value: there is
+    // no committed revision to trace.
+    let shipped_rev = if project.source_control == "git" {
+        crate::deploy_source::deploy_revision(&project, deploy_rev.as_deref()).unwrap_or_else(|e| {
+            log::warn!("Vibe publish {}: deploy revision unavailable: {e}", project.name);
+            None
+        })
+    } else {
+        None
+    };
     #[cfg(not(target_os = "windows"))]
     let org = VmLifecycle::alm_org(project.branch_id);
 
@@ -323,7 +334,7 @@ pub(crate) async fn do_publish(args: Value, pool: crate::types::DbPool) -> Resul
     #[cfg(target_os = "windows")]
     let public_url: Option<String> = None;
     let deployment = serde_json::json!({
-        "env": env,
+        "env": env.clone(),
         "at": chrono::Utc::now().to_rfc3339(),
         "url": public_url
             .clone()
@@ -332,6 +343,11 @@ pub(crate) async fn do_publish(args: Value, pool: crate::types::DbPool) -> Resul
         "container": vm.container_name,
         "domain": domain.clone().unwrap_or_else(String::new),
         "track": "ok",
+        // #3588 — request provenance: what was asked for and which revision
+        // the deploy pipeline resolved.
+        "deploy_rev": shipped_rev.unwrap_or_default(),
+        "requested_env": env.clone(),
+        "approved": approved,
     });
     registry
         .append_deployment(project_id, &deployment)

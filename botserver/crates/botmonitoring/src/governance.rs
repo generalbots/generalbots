@@ -200,7 +200,13 @@ pub async fn handle_governance_metrics_html(
     let service = GovernanceService::new(collector);
     let dashboard = service.get_dashboard().await;
 
-    let cpu_status = if dashboard.alerts_firing > 5 { "danger" } else if dashboard.alerts_firing > 2 { "warning" } else { "success" };
+    let cpu_status = if dashboard.alerts_firing > 5 {
+        "danger"
+    } else if dashboard.alerts_firing > 2 {
+        "warning"
+    } else {
+        "success"
+    };
 
     let html = format!(
         r##"
@@ -236,12 +242,20 @@ pub async fn handle_governance_metrics_html(
 </div>
 "##,
         status = cpu_status,
-        status_text = if dashboard.alerts_firing > 0 { "ALERTS" } else { "OK" },
+        status_text = if dashboard.alerts_firing > 0 {
+            "ALERTS"
+        } else {
+            "OK"
+        },
         llm_calls = dashboard.total_llm_calls,
         tokens = dashboard.total_tokens,
         blocked = dashboard.blocked_scripts,
         blocked_count = dashboard.blocked_scripts,
-        blocked_status = if dashboard.blocked_scripts > 0 { "danger" } else { "success" },
+        blocked_status = if dashboard.blocked_scripts > 0 {
+            "danger"
+        } else {
+            "success"
+        },
         alerts = dashboard.alerts_firing,
     );
 
@@ -258,17 +272,33 @@ pub async fn handle_governance_incidents(
 
 pub fn configure_routes(collector: Arc<MetricsCollector>) -> axum::Router {
     axum::Router::new()
-        .route("/api/governance/dashboard", axum::routing::get(handle_governance_dashboard))
-        .route("/api/governance/metrics", axum::routing::get(handle_governance_metrics_html))
-        .route("/api/governance/incidents", axum::routing::get(handle_governance_incidents))
-        .route("/api/governance/sessions/kill", axum::routing::post(handle_kill_session))
+        .route(
+            "/api/governance/dashboard",
+            axum::routing::get(handle_governance_dashboard),
+        )
+        .route(
+            "/api/governance/metrics",
+            axum::routing::get(handle_governance_metrics_html),
+        )
+        .route(
+            "/api/governance/incidents",
+            axum::routing::get(handle_governance_incidents),
+        )
+        .route(
+            "/api/governance/sessions/kill",
+            axum::routing::post(handle_kill_session),
+        )
         .with_state(collector)
 }
 
 pub async fn handle_kill_session(
     Json(req): Json<KillSessionRequest>,
 ) -> Result<Json<KillSessionResponse>, StatusCode> {
-    log::warn!("Session kill requested: {} (reason: {:?})", req.session_id, req.reason);
+    log::warn!(
+        "Session kill requested: {} (reason: {:?})",
+        req.session_id,
+        req.reason
+    );
     Ok(Json(KillSessionResponse {
         success: true,
         message: format!("Session {} termination signal sent", req.session_id),

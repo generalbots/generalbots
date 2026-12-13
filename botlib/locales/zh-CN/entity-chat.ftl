@@ -1,0 +1,15 @@
+entity-chat-open = 询问助手
+entity-chat-title = 询问此选择
+entity-chat-remove-context = 移除上下文
+entity-chat-question-placeholder = 询问所选项目的问题…
+entity-chat-question-label = 你的问题
+entity-chat-note = 你将在聊天中审阅并发送消息。不会自动发送任何内容。
+entity-chat-context-prefix = 上下文：
+entity-chat-no-auto-note = 仅供审阅。未发送或执行任何内容。
+entity-chat-send = 在聊天中打开
+entity-chat-apply-preview = 应用预览
+entity-chat-discard-preview = 放弃
+entity-chat-context-unavailable = 此选择已不可用。请重新选择后再提问。
+entity-chat-question-required = 打开聊天前请输入问题。
+entity-chat-signin-required = 请重新登录以继续聊天。
+entity-chat-chat-unavailable = 此处无法使用聊天。你的问题已保留。

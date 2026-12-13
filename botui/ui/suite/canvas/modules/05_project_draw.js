@@ -68,12 +68,12 @@
             var design = {
                 id: el.id,
                 type: el.type,
-                x: Math.round(el.x),
-                y: Math.round(el.y),
-                w: Math.round(el.width),
-                h: Math.round(el.height),
+                x: el.x,
+                y: el.y,
+                w: el.width,
+                h: el.height,
             };
-            ["x1", "y1", "x2", "y2", "stroke", "fill", "strokeWidth", "fontSize", "points"].forEach(function (k) {
+            ["x1", "y1", "x2", "y2", "stroke", "fill", "strokeWidth", "rotation", "opacity", "fontSize", "points", "layer"].forEach(function (k) {
                 if (el[k] !== undefined) design[k] = el[k];
             });
             if (el.text) design.text = el.text;

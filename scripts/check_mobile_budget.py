@@ -46,6 +46,37 @@ INTERACTIVE = re.compile(
     r"close|toggle|menu|nav|control|toolbar|handle|switch|checkbox|radio)\b",
     re.IGNORECASE,
 )
+# A hit target is the interactive element itself. Pseudo-elements (an arrow,
+# a focus ring part, a scrollbar thumb) are painted by the control and cannot
+# receive a tap on their own, and a nested glyph (`... svg`, `... .icon`) is a
+# decorative drawing, not a second target. Both were counted as separate
+# sub-44px controls before #3613, inflating the debt metric.
+PSEUDO_ELEMENT = re.compile(
+    r"::?(?:before|after|placeholder|selection|marker|backdrop|first-letter|"
+    r"first-line|-webkit-[\w-]+|-moz-[\w-]+|-ms-[\w-]+)\b"
+)
+GLYPH_SELECTOR = re.compile(
+    r"(?:^|[\s>+~])(?:svg|img|canvas|use|path|span\.icon|\.icon)\s*$",
+    re.IGNORECASE,
+)
+STATE_PSEUDO = re.compile(
+    r":(?:hover|focus|focus-visible|active|disabled|checked|"
+    r"not\([^)]*\)|is\([^)]*\)|where\([^)]*\))"
+)
+
+
+def _interactive_selector(selector: str) -> str:
+    """Return only the parts of a selector group that are real hit targets."""
+    kept = []
+    for part in selector.split(","):
+        part = part.strip()
+        if not part or PSEUDO_ELEMENT.search(part):
+            continue
+        base = STATE_PSEUDO.sub("", part).strip()
+        if not base or GLYPH_SELECTOR.search(base):
+            continue
+        kept.append(base)
+    return " , ".join(kept)
 
 
 def _source_files() -> list[Path]:
@@ -77,7 +108,8 @@ def measure(files: list[Path] | None = None) -> dict[str, int]:
             # before the rules are paired.
             css = BLOCK_COMMENT_RE.sub("", text)
             for selector, body in RULE.findall(css):
-                if not INTERACTIVE.search(selector):
+                target = _interactive_selector(selector)
+                if not target or not INTERACTIVE.search(target):
                     continue
                 for value in SIZE.findall(body):
                     number = float(value)
@@ -159,6 +191,21 @@ def self_test() -> int:
         expect(measured["bp_space"] == 1, "bp_space detects `768 px`")
         probe.write_text("button { min-height: 48px; }\n", encoding="utf-8")
         expect(measure([probe])["sub44"] == 0, "sub44 ignores targets at or above 44px")
+
+        # #3613 — a decorative glyph, a pseudo-element and a state variant are
+        # not independent tap targets. Only the control's own box counts.
+        probe.write_text(
+            "button { min-height: 28px; }\n"
+            "button svg { width: 16px; height: 16px; }\n"
+            ".close::before { width: 6px; height: 6px; }\n"
+            ".tab::-webkit-scrollbar { width: 4px; }\n"
+            "button:hover { min-height: 30px; }\n",
+            encoding="utf-8",
+        )
+        stateful = measure([probe])
+        expect(stateful["sub44"] == 2, "sub44 keeps the control and its hover state, drops glyph/pseudo")
+        probe.write_text(".panel svg { width: 18px; height: 18px; }\n", encoding="utf-8")
+        expect(measure([probe])["sub44"] == 0, "sub44 ignores a decorative svg alone")
 
     if failures:
         print(f"self-test: {failures} failure(s)")

@@ -1,27 +1,100 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/terminal.css" />
 <link rel="stylesheet" href="/suite/css/vendor/xterm.css" />
+<link rel="stylesheet" href="/suite/css/entity-chat.css" />
 
-<div class="botcoder-terminal-container">
+<div class="botcoder-terminal-container" data-gb-app="terminal">
     <div class="botcoder-terminal-header">
-        <div class="botcoder-terminal-tabs" id="botcoderTerminalTabs">
-            <div class="botcoder-term-tab active">
-                <span data-i18n="terminal-tab-1">Terminal 1</span>
-                <span class="close-tab" onclick="botCoderTerminal.closeTerminal()">×</span>
-            </div>
-        </div>
+        <div class="botcoder-terminal-tabs" id="botcoderTerminalTabs" role="tablist"
+             aria-label="Terminal sessions" data-i18n-aria-label="terminal-tabs-label"></div>
         <div class="botcoder-terminal-actions">
-            <button class="botcoder-btn-icon" onclick="botCoderTerminal.newTerminal()" title="New Terminal"><span data-icon="plus" aria-hidden="true"></span></button>
-            <button class="botcoder-btn-icon" onclick="botCoderTerminal.clearTerminal()" title="Clear" data-i18n-title="action-clear" aria-label="Clear" data-i18n-aria-label="action-clear"><span data-icon="trash" aria-hidden="true"></span></button>
+            <button class="botcoder-btn-icon" id="termNewTab" type="button"
+                    title="New terminal (Ctrl+T)" data-i18n-title="terminal-new-tab-shortcut"
+                    aria-label="New terminal" data-i18n-aria-label="terminal-new-terminal">
+                <span data-icon="plus" aria-hidden="true"></span>
+            </button>
+            <button class="botcoder-btn-icon" data-entity-chat-trigger type="button" id="termAskAssistant"
+                    title="Ask assistant" data-i18n-title="terminal-ask-assistant"
+                    aria-label="Ask assistant" data-i18n-aria-label="terminal-ask-assistant">
+                <span data-icon="message" aria-hidden="true"></span>
+            </button>
         </div>
     </div>
-    
+
+    <div class="botcoder-terminal-toolbar" role="toolbar" aria-label="Terminal actions"
+         data-i18n-aria-label="terminal-toolbar-label">
+        <button class="term-toolbar-btn" id="termFindToggle" type="button"
+                title="Find output (Ctrl+F)" data-i18n-title="terminal-find-shortcut"
+                data-term-action="terminal-find" data-i18n="terminal-find">Find</button>
+        <div class="term-findbar" id="termFindBar" hidden>
+            <input type="search" id="termFindInput" autocomplete="off" spellcheck="false"
+                   placeholder="Find in output" data-i18n-placeholder="terminal-find-placeholder"
+                   aria-label="Find in output" data-i18n-aria-label="terminal-find-placeholder" />
+            <span class="term-find-count" id="termFindCount" role="status" aria-live="polite">0 / 0</span>
+            <button class="term-toolbar-btn icon" id="termFindPrev" type="button"
+                    title="Previous match (Shift+F3)" data-i18n-title="terminal-find-prev"
+                    aria-label="Previous match" data-i18n-aria-label="terminal-find-prev">↑</button>
+            <button class="term-toolbar-btn icon" id="termFindNext" type="button"
+                    title="Next match (F3)" data-i18n-title="terminal-find-next"
+                    aria-label="Next match" data-i18n-aria-label="terminal-find-next">↓</button>
+            <button class="term-toolbar-btn icon" id="termFindClose" type="button"
+                    title="Close find (Esc)" data-i18n-title="terminal-find-close"
+                    aria-label="Close find" data-i18n-aria-label="terminal-find-close">×</button>
+        </div>
+        <button class="term-toolbar-btn term-live-btn" id="termReturnLive" type="button"
+                title="Return to live output" data-i18n-title="terminal-return-live"
+                data-term-action="terminal-return-live">
+            <span data-i18n="terminal-return-live">Return to live output</span>
+            <span class="term-live-count" id="termLiveCount" hidden></span>
+        </button>
+        <span class="term-toolbar-spacer"></span>
+        <button class="term-toolbar-btn" id="termClear" type="button"
+                title="Clear screen" data-i18n-title="terminal-clear"
+                data-term-action="terminal-clear" data-i18n="terminal-clear">Clear</button>
+        <button class="term-toolbar-btn" id="termDisconnect" type="button"
+                title="Disconnect this tab (Ctrl+Shift+D)" data-i18n-title="terminal-disconnect-shortcut"
+                data-term-action="terminal-disconnect" data-i18n="terminal-disconnect">Disconnect</button>
+        <button class="term-toolbar-btn primary" id="termReconnect" type="button" hidden
+                title="Start a new shell" data-i18n-title="terminal-reconnect"
+                data-term-action="terminal-reconnect" data-i18n="terminal-reconnect">Reconnect</button>
+    </div>
+
     <div class="botcoder-terminal-body">
         <div id="xtermContainer" class="xterm-container"></div>
+    </div>
+
+    <div class="botcoder-terminal-status" role="status" aria-live="polite">
+        <span id="termConnectionState" data-i18n="terminal-connecting">Connecting...</span>
+        <span class="term-status-sep" aria-hidden="true">|</span>
+        <span id="termDimensions">80x24</span>
+        <span class="term-status-note" data-i18n="terminal-toolbar-hint">Ctrl+T new · Ctrl+F find · Esc closes find</span>
     </div>
 </div>
 
 <script src="/suite/js/vendor/xterm/xterm.js"></script>
 <script src="/suite/js/vendor/xterm/addon-fit.js"></script>
 <script src="/suite/terminal/modules/00_terminal_theme.js?v=2"></script>
-<script src="/suite/js/terminal.js?v=5"></script>
+<script src="/suite/js/entity-chat.js?v=1"></script>
+<script src="/suite/js/terminal.js?v=6"></script>
+<script>
+(function () {
+    "use strict";
+    function t(key, fallback) {
+        return window.gbT ? window.gbT(key, fallback) : fallback;
+    }
+    var button = document.getElementById("termAskAssistant");
+    if (!button) return;
+    button.addEventListener("click", function () {
+        if (!window.GBEntityChat || typeof window.GBEntityChat.panel !== "function") return;
+        var last = document.querySelector(".term-toolbar-btn:focus") || document.getElementById("termFindToggle");
+        var action = last ? t(last.getAttribute("data-term-action") || "terminal-find", "this toolbar action") : "this toolbar";
+        window.GBEntityChat.panel({
+            app: "terminal",
+            appLabel: t("terminal-title", "Terminal"),
+            context: "",
+            question: t("terminal-ask-question", "What does {action} do?", { action: action }),
+            note: t("terminal-ask-note", "No session, command, selection, host, path or output is shared.")
+        });
+    });
+})();
+</script>
