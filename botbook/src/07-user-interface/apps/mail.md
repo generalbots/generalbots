@@ -54,9 +54,9 @@ Mail is the email application in General Bots Suite. Read, compose, and organize
 
 Typing in **To** or **Cc** opens one suggestion list built from recent
 correspondents of the caller's mailboxes, permitted XRM contacts and directory
-entries; each row names its source. Arrow keys move, Enter picks, Escape closes,
-and the list is scoped to the selected mailbox. **Bcc** never searches, so a
-blind copy is not exposed through the picker.
+entries; each row names its source. Arrow keys move, Enter picks and Escape
+closes. **Bcc** never searches, so a blind copy is not exposed through the
+picker.
 
 A picked or typed address becomes an editable chip: it can be removed with
 `Backspace`, moved between To/Cc/Bcc, or pasted as a list. An address that is not

@@ -257,6 +257,8 @@
     opener = document.activeElement;
     resetForList(listId);
     current.listId = listId;
+    current.error = "";
+    current.loadFailed = false;
     stateFor(listId);
     var list = (window.allLists || []).filter(function (item) { return item.id === listId; })[0];
     if (els.title) {

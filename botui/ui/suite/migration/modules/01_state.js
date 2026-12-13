@@ -53,6 +53,9 @@
     },
     dryRun: {
       status: "none",
+      mode: "none",
+      kind: "",
+      verified: false,
       result: null,
       staleReason: "",
       accepted: {},

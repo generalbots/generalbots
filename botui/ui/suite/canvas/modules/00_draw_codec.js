@@ -14,7 +14,7 @@
  * Schema version 3 (`kind: "canvas-draw"`):
  *
  *   document: { kind, version: 3, title?, elements: Element[],
- *               connectors?, generated?, "$x"?: object }
+ *               layers?, activeLayerId?, connectors?, generated?, "$x"?: object }
  *   element:  { i: id, t: type-code, x?, y?, w?, h?, a?/b?/c?/d?,
  *               s?: stroke, f?: fill, k?: strokeWidth, r?: rotation,
  *               o?: opacity, z?: fontSize, e?: text, p?: number[],
@@ -225,7 +225,7 @@
     return (Array.isArray(elements) ? elements : []).map(decodeElement);
   }
 
-  var DOCUMENT_KEYS = ["kind", "version", "title", "elements", "connectors", "generated"];
+  var DOCUMENT_KEYS = ["kind", "version", "title", "elements", "layers", "activeLayerId", "connectors", "generated"];
 
   function encodeDocument(document) {
     var source = isPlainObject(document) ? document : {};
@@ -235,6 +235,8 @@
       elements: encodeElements(source.elements),
     };
     if (source.title !== undefined) out.title = source.title;
+    if (source.layers !== undefined) out.layers = source.layers;
+    if (source.activeLayerId !== undefined) out.activeLayerId = source.activeLayerId;
     if (source.connectors !== undefined) out.connectors = source.connectors;
     if (source.generated !== undefined) out.generated = source.generated;
     var extras = {};
@@ -257,6 +259,8 @@
       elements: decodeElements(parsed.elements),
     };
     if (parsed.title !== undefined) out.title = parsed.title;
+    if (parsed.layers !== undefined) out.layers = parsed.layers;
+    if (parsed.activeLayerId !== undefined) out.activeLayerId = parsed.activeLayerId;
     if (parsed.connectors !== undefined) out.connectors = parsed.connectors;
     if (parsed.generated !== undefined) out.generated = parsed.generated;
     Object.keys(parsed).forEach(function (key) {

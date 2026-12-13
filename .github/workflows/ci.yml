@@ -1415,6 +1415,15 @@ jobs:
           set -euo pipefail
           node botui/ui/suite/tests/issue_3555_offline.js
 
+      # #3552 — every selected app resolves its stylesheet once, a cold or
+      # restored window gates reveal on the real CSS load, a failed/stalled
+      # sheet stays diagnosable, and a narrow window gets the one-pane contract
+      # without leaking rules into the shell.
+      - name: "Guard: suite style matrix and window surfaces (#3552)"
+        run: |
+          set -euo pipefail
+          node botui/ui/suite/tests/issue_3552_offline.js
+
       # #2440/#2441/#2470/#2471/#2478 — the OS-shell static audits were only
       # run ad-hoc. Each one asserts its hard guarantees with file:line evidence
       # and prints honest GAP lines for hardware/runtime work it cannot prove.

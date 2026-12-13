@@ -204,6 +204,14 @@ chat-empty-title = Начинайте разговор.
 chat-empty-desc = Наберите сообщение внизу или выберите предложение, когда ваш бобот предлагает его.
 chat-empty-action = Написать первое сообщение
 
+chat-empty-plan = Спланировать цель
+chat-plan-goal-title = Спланировать цель
+chat-plan-goal-context = Планирование цели
+chat-plan-goal-prompt = Помогите разбить цель
+chat-plan-goal-question = Какую цель разбить?
+chat-plan-goal-open = Спланировать в Чате
+chat-plan-goal-unavailable = Планирование целей сейчас недоступно в Чате. Ваш черновик сохранён.
+
 # -----------------------------------------------------------------------------
 # #2342 — chat engineer UX: slash commands, help, inspect/copy-markdown
 # -----------------------------------------------------------------------------

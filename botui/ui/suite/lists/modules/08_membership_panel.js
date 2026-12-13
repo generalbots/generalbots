@@ -64,6 +64,20 @@
     var stack = M.undoStackFor(listId);
     var html = "";
 
+    if (M.state.loadFailed) {
+      html += '<p class="lm-error" role="alert">' + esc(M.state.error) + "</p>";
+      html += '<div class="lm-bulk"><button type="button" class="lm-btn" id="lm-retry">' +
+        esc(t("action-retry", "Retry")) + "</button></div>";
+      els.content.innerHTML = html;
+      var retry = document.getElementById("lm-retry");
+      if (retry) {
+        retry.addEventListener("click", function () {
+          M.load(listId, { focus: "#lm-search" });
+        });
+      }
+      return;
+    }
+
     if (M.state.error) {
       html += '<p class="lm-error" role="alert">' + esc(M.state.error) + "</p>";
     }

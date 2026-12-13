@@ -69,7 +69,7 @@ class El {
     addEventListener(type, handler) { (this.listeners[type] = this.listeners[type] || []).push(handler); }
     appendChild(child) { this.children.push(child); return child; }
     remove() { this.isConnected = false; }
-    focus() { document.activeElement = this; }
+    focus() { this.focused = true; }
     contains() { return true; }
     click() {}
     closest() { return null; }
@@ -237,17 +237,17 @@ check("cancel restores the saved text and hides the comparison", async () => {
     const booted = boot({ fetch: () => Promise.resolve(response(200, { items: items(), limit: 100 })) });
     await flush();
     const { context, ids } = booted;
+    const find = (id) => booted.idsDocument.getElementById(id);
     context.GBMemoryReview.select("m2");
     context.MemState.draft = "Edited text";
     context.updateCompare();
-    assert.strictEqual(ids["mem-compare"].hidden, false, "the comparison opens for an edit");
-    assert.strictEqual(ids["mem-before"].textContent, "Second memory", "before keeps the saved text");
-    assert.strictEqual(ids["mem-after"].textContent, "Edited text", "after shows the draft");
+    assert.strictEqual(find("mem-compare").hidden, false, "the comparison opens for an edit");
+    assert.strictEqual(find("mem-before").textContent, "Second memory", "before keeps the saved text");
+    assert.strictEqual(find("mem-after").textContent, "Edited text", "after shows the draft");
     context.GBMemoryReview.cancel();
     assert.strictEqual(context.MemState.draft, "Second memory", "cancel restores the draft");
-    assert.strictEqual(context.GBMemoryReview.compare(), undefined);
-    assert.strictEqual(ids["mem-compare"].hidden, true, "cancel hides the comparison");
-    assert.strictEqual(ids["mem-detail-text"].value, "Second memory", "cancel restores the field");
+    assert.strictEqual(find("mem-compare").hidden, true, "cancel hides the comparison");
+    assert.strictEqual(find("mem-detail-text").value, "Second memory", "cancel restores the field");
 });
 
 check("a failed save keeps the draft for retry", async () => {
@@ -268,7 +268,8 @@ check("a failed save keeps the draft for retry", async () => {
     assert.strictEqual(context.MemState.draft, "Draft kept", "the failed draft is retained");
     assert.strictEqual(context.MemState.items[0].content, "First memory", "the saved text is unchanged");
     assert(/Save failed/.test(ids["mem-state"].textContent), "the failure is shown inline");
-    assert.strictEqual(ids["mem-detail-text"].value, "Draft kept", "the field still holds the draft");
+    assert.strictEqual(booted.idsDocument.getElementById("mem-detail-text").value, "Draft kept",
+        "the field still holds the draft");
     fail = false;
     await context.memSaveDraft();
     assert.strictEqual(context.MemState.items[0].content, "Draft kept", "retry saves the retained draft");

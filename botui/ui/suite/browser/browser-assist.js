@@ -20,8 +20,9 @@
         if (button) button.hidden = true;
         return;
     }
+    var panelRoot = root.querySelector('.gb-app[data-gb-app="browser"]') || root;
 
-    var handle = window.GBAppAssist.mount(root, {
+    var handle = window.GBAppAssist.mount(panelRoot, {
         app: "browser-ui",
         appName: t("app-browser-name", "Browser"),
         context: api.assistContext(),

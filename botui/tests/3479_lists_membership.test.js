@@ -68,6 +68,8 @@ check(/event.key === "Escape"/.test(panel) && /key === "u"/.test(panel),
   "panel: keyboard handler covers undo and close");
 check(/restoreFocus/.test(panel) && /setSelectionRange/.test(panel),
   "panel: re-render restores field and caret");
+check(/loadFailed/.test(core) && /loadFailed/.test(panel) && /lm-retry/.test(panel),
+  "panel: unavailable and empty states are separate");
 check(/opener/.test(core) && /target.focus/.test(core),
   "core: closing the dialog returns focus to the opener");
 check(!/alert\(/.test(core + panel + importer), "panel: no blocking browser alerts");

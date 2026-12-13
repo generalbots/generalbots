@@ -15,6 +15,8 @@
 <div class="gb-app canvas-app canvas-root" id="canvas-app-root" data-gb-app="canvas">
     <div class="canvas-selection-toolbar" id="canvas-selection-toolbar" hidden role="toolbar" aria-label="Selection actions">
         <span id="canvas-selection-count" class="canvas-selection-count" role="status" aria-live="polite"></span>
+        <span id="canvas-selection-hint" class="canvas-selection-hint" data-i18n="canvas-selection-hint">Arrow keys nudge · Shift moves 10 px</span>
+        <span id="canvas-selection-note" class="canvas-selection-note" role="status" aria-live="polite" hidden></span>
         <button type="button" data-group-action="group" data-i18n="canvas-group" data-i18n-title="canvas-group-title">Group</button>
         <button type="button" data-group-action="ungroup" data-i18n="canvas-ungroup" data-i18n-title="canvas-ungroup-title">Ungroup</button>
         <button type="button" data-group-action="lock" data-i18n="canvas-lock" data-i18n-title="canvas-lock-title">Lock</button>
@@ -42,7 +44,10 @@
 <script src="/suite/js/artifact-download.js?v=1"></script>
 <script src="/suite/canvas/modules/04_canvas_export_api.js"></script>
 <script src="/suite/js/entity-chat.js?v=1"></script>
-<script src="/suite/canvas/modules/09_group_snap.js?v=1"></script>
+<script src="/suite/canvas/modules/09a_selection_model.js?v=1"></script>
+<script src="/suite/canvas/modules/09b_snap.js?v=1"></script>
+<script src="/suite/canvas/modules/09c_layers.js?v=1"></script>
+<script src="/suite/canvas/modules/09_group_snap.js?v=2"></script>
 <script src="/suite/canvas/modules/10_canvas_chat.js?v=1"></script>
 <script src="/suite/js/collab-socket.js"></script>
 <script src="/suite/js/collab.js"></script>

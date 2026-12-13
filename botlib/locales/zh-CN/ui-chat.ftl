@@ -182,6 +182,14 @@ chat-empty-title = 开始对话
 chat-empty-desc = 在下方输入消息，或选择机器人给出的建议。
 chat-empty-action = 写第一条消息
 
+chat-empty-plan = 规划目标
+chat-plan-goal-title = 规划目标
+chat-plan-goal-context = 目标规划
+chat-plan-goal-prompt = 帮我拆分一个目标
+chat-plan-goal-question = 我们要拆分哪个目标？
+chat-plan-goal-open = 在 Chat 中规划
+chat-plan-goal-unavailable = 目前无法在 Chat 中规划目标。草稿已保留.
+
 # -----------------------------------------------------------------------------
 # #2342 — chat engineer UX: slash commands, help, inspect/copy-markdown
 # -----------------------------------------------------------------------------

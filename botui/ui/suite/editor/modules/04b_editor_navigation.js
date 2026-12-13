@@ -107,9 +107,14 @@
     E.stepChange = stepChange;
 
     document.addEventListener("keydown", function (event) {
-        if (!event.altKey || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
         var buffer = activeBuffer();
         if (!buffer || document.activeElement !== buffer.textarea) return;
+        if (event.altKey && event.shiftKey && String(event.key).toLowerCase() === "c") {
+            event.preventDefault();
+            E.toggleCompare();
+            return;
+        }
+        if (!event.altKey || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
         event.preventDefault();
         stepChange(event.key === "ArrowDown" ? 1 : -1);
     });

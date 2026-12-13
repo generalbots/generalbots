@@ -182,6 +182,14 @@ chat-empty-title = 会話を始めましょう
 chat-empty-desc = 下にメッセージを入力するか、ボットの候補から選んでください。
 chat-empty-action = 最初のメッセージを書く
 
+chat-empty-plan = 目標を計画
+chat-plan-goal-title = 目標を計画
+chat-plan-goal-context = 目標計画
+chat-plan-goal-prompt = 目標を具体的な手順に分解しましょう
+chat-plan-goal-question = どの目標を分解しますか？
+chat-plan-goal-open = Chat で計画
+chat-plan-goal-unavailable = 現在 Chat で目標計画を利用できません。下書きは保持されています。
+
 # -----------------------------------------------------------------------------
 # #2342 — chat engineer UX: slash commands, help, inspect/copy-markdown
 # -----------------------------------------------------------------------------

@@ -157,6 +157,7 @@ test("banking transaction view is a scoped detail, not a placeholder toast", fun
     B.state.transactions = [{ id: "t1", date: "2026-01-02", description: "Card sale", amount: "12.50", platform: "shop", status: "reconciled" }];
     var toast = null;
     B.toast = function (message) { toast = message; };
+    B.esc = function (value) { return String(value == null ? "" : value); };
     B.viewTransaction("t1");
     assert(toast === null, "the View action must not be a placeholder toast");
     assert(detail.hidden === false && detail.innerHTML.indexOf("Card sale") >= 0, "the selected record is shown");

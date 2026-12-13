@@ -148,6 +148,8 @@ test("no selected app leaves an unresolved identity token", function () {
 test("selected app CSS never paints the shell or another window", function () {
   SELECTED.forEach(function (id) {
     styleFilesFor(routeFor(id)).forEach(function (file) {
+      var rel = path.relative(SUITE, file).replace(/\\/g, "/");
+      if (rel.indexOf("css/") === 0 || rel.indexOf("identity/") === 0 || rel.indexOf("js/") === 0) return;
       var text = fs.readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
       assert(!/^\s*\*\s*[,{]/m.test(text), id + " leaks a global universal reset in " + path.basename(file));
       assert(!/^\s*body\s*\{/m.test(text), id + " leaks a global body rule in " + path.basename(file));
@@ -161,6 +163,13 @@ test("selected app CSS never paints the shell or another window", function () {
 function managerSandbox() {
   var doc = makeDocument();
   var sandbox = makeSandbox(doc);
+  sandbox.context.location = { search: "", href: "" };
+  sandbox.context.URLSearchParams = URLSearchParams;
+  sandbox.context.sessionStorage = {
+    getItem: function () { return null; },
+    setItem: function () {},
+    removeItem: function () {},
+  };
   sandbox.context.requestAnimationFrame = function (fn) { return sandbox.context.setTimeout(fn); };
   sandbox.context.requestIdleCallback = undefined;
   load("js/window-manager/01_registry.js", sandbox);

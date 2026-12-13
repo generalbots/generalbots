@@ -452,6 +452,7 @@ mod security_headers_tests;
 #[cfg(test)]
 mod compliance_redirect_tests {
     use super::compliance_redirect_target;
+    use super::concierge_redirect_target;
 
     /// #3517 — the retired app must send every legacy spelling to a real
     /// surface, not to the desktop shell that would read `/compliance` as a
@@ -461,6 +462,16 @@ mod compliance_redirect_tests {
         assert_eq!(
             compliance_redirect_target(),
             "/suite/settings/index.html?view=admin"
+        );
+    }
+
+    /// #3542 — the retired Concierge shortcut lands in Chat with the reviewed
+    /// planning control, never on the dead planner endpoint.
+    #[test]
+    fn legacy_concierge_links_land_on_chat_goal_planning() {
+        assert_eq!(
+            concierge_redirect_target(),
+            "/suite/desktop.html?app=chat&plan=goal"
         );
     }
 }

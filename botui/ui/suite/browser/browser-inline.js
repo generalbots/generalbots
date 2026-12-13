@@ -61,8 +61,11 @@
     }
 
     function isOwned() {
-        if (registry.active === api) return true;
-        return !!(document.activeElement && root.contains && root.contains(document.activeElement));
+        var active = document.activeElement;
+        if (active && active !== document.body && active !== document.documentElement) {
+            return !!(root.contains && root.contains(active));
+        }
+        return registry.active === api;
     }
 
     function disposePage(page) {

@@ -431,8 +431,10 @@ check("all locales and the page load the navigation contract", () => {
     assert(changes.indexOf("openVibe(path, line)") !== -1, "opening accepts a line");
     assert(changes.indexOf("rememberCaret") !== -1, "caret events are recorded");
     assert(changes.indexOf('aria-keyshortcuts", "Alt+ArrowDown') !== -1, "the toolbar names its shortcut");
+    assert(changes.indexOf('aria-keyshortcuts", "Alt+Shift+C') !== -1, "Compare names its shortcut");
     const navigation = src("editor/modules/04b_editor_navigation.js");
     assert(navigation.indexOf('event.key !== "ArrowDown"') !== -1, "Alt+ArrowDown steps changes");
+    assert(navigation.indexOf("event.shiftKey") !== -1, "Alt+Shift+C opens the comparison");
     const ask = src("editor/editor-ask.js");
     assert(ask.indexOf('.editor-file-pane:not([hidden]) .editor-file-textarea') !== -1,
         "Chat context reads the active pane only");

@@ -266,6 +266,7 @@
 
     function newCanvas() {
         var app = window._canvasApp;
+        if (app && typeof app.resetDrawDocument === "function") app.resetDrawDocument();
         if (app && typeof app.setCanvasElements === "function") app.setCanvasElements([]);
         var nameEl = document.getElementById("canvas-name");
         if (nameEl) nameEl.value = "Untitled Canvas";

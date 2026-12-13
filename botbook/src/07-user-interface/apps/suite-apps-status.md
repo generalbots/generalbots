@@ -136,9 +136,12 @@ for removal.
 
 The duplicate clock widget, `concierge` (dead goal-plan wrapper) and
 `compliance` (empty dashboard) were removed from the launcher (#3424, #3430,
-#3432). `clock` is the single Clock app and desktop widget. Old
-old clock widget links open Clock; `app://concierge` and
-`app://compliance` show the "app removed" window. `Preview` and `Minutes` stay
+#3432). `clock` is the single Clock app and desktop widget. Old clock widget
+links open Clock; `app://compliance` shows the "app removed" window with its
+surviving Settings destination. `app://concierge` and `/concierge` open Chat
+with an editable "Help me break down a goal" draft, and the goal-planning
+control also stays beside the empty-conversation actions; nothing is sent or
+executed until the person reviews it (#3542). `Preview` and `Minutes` stay
 routed but are internal: Preview opens a specific file, and Minutes lives in
 Meet's meeting details (#3377, #3378).
 

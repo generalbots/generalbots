@@ -204,6 +204,14 @@ chat-empty-title = Comece a conversa
 chat-empty-desc = Digite uma mensagem abaixo ou escolha uma sugestão quando o bot oferecer.
 chat-empty-action = Escrever a primeira mensagem
 
+chat-empty-plan = Planejar um objetivo
+chat-plan-goal-title = Planejar um objetivo
+chat-plan-goal-context = Planejamento de objetivo
+chat-plan-goal-prompt = Ajude-me a dividir um objetivo
+chat-plan-goal-question = Qual objetivo devemos dividir?
+chat-plan-goal-open = Planejar no Chat
+chat-plan-goal-unavailable = O planejamento de objetivos não está disponível no Chat agora. Seu rascunho foi mantido.
+
 # -----------------------------------------------------------------------------
 # #2342 — chat engineer UX: slash commands, help, inspect/copy-markdown
 # -----------------------------------------------------------------------------
