@@ -55,20 +55,6 @@
     return String(WM.activeWindowId || window.__GBActiveAppId || "");
   }
 
-  function tours(tr) {
-    var ids = (window.GBTour && typeof window.GBTour.definitionIds === "function")
-      ? window.GBTour.definitionIds()
-      : [];
-    return ids.map(function (id) {
-      var app = (window.APPS_REGISTRY || []).filter(function (entry) { return entry.id === id; })[0] ||
-        { id: id, title: id };
-      return {
-        id: id,
-        title: tr("palette-show-tour", "Show tour: {app}", { app: app.title || id }),
-      };
-    });
-  }
-
   function filterOptions(results, options) {
     var opts = options || {};
     var tr = opts.tr || function (key, fallback) { return fallback; };
@@ -100,7 +86,6 @@
     load: load,
     apps: apps,
     focusedAppId: focusedAppId,
-    tours: tours,
     filterOptions: filterOptions,
   };
 })(window);

@@ -40,25 +40,6 @@ fn row_json(row: &EmailSignatureRow) -> Value {
     })
 }
 
-fn design_error(error: &DesignError) -> (StatusCode, Json<Value>) {
-    let code = error.0.clone();
-    let fallback = if code.starts_with("signature-image-") {
-        "The signature image could not be accepted."
-    } else if code.starts_with("signature-source-") {
-        "The signature source contains unsupported or external content."
-    } else {
-        "The signature design is not valid."
-    };
-    (
-        StatusCode::BAD_REQUEST,
-        Json(json!({
-            "success": false,
-            "error_code": code,
-            "error": fallback,
-        })),
-    )
-}
-
 pub async fn list_signatures(
     State(state): State<Arc<AppState>>,
     headers: axum::http::HeaderMap,

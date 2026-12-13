@@ -68,6 +68,7 @@ pub(super) async fn handle_proxy(
     } else {
         body
     };
+    let embed = embed_kind(&content_type);
     Ok(Json(serde_json::json!({
         "url": final_url,
         "title": extract_title(&html),
@@ -76,7 +77,7 @@ pub(super) async fn handle_proxy(
         "content_type": content_type,
         // #3497 — the Browser renders HTML and text itself; other media keeps
         // its own viewer. The category is a safe constant, never a URL.
-        "embed_kind": embed_kind(&content_type),
+        "embed_kind": embed,
     })))
 }
 

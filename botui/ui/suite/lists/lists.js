@@ -120,7 +120,10 @@ function renderLists(searchQuery) {
         + '</div>';
     }).join('');
     grid.querySelectorAll('[data-action="open"]').forEach(function(card){
-        card.addEventListener('click', function(){ showMembersModal(this.getAttribute('data-id')); });
+        card.addEventListener('click', function(){
+            var openMembers = window.showMembersModal || showMembersModal;
+            openMembers.call(window, this.getAttribute('data-id'));
+        });
     });
     grid.querySelectorAll('[data-action="edit"]').forEach(function(btn){
         btn.addEventListener('click', function(e){ e.stopPropagation(); showListModal(this.getAttribute('data-id')); });

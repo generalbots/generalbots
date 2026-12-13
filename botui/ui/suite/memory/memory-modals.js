@@ -1,7 +1,17 @@
 "use strict";
 
+/* #3493 — add/import dialogs. The module is re-executed with the app window, so
+ * its state is preserved, bindings are idempotent and closing a dialog returns
+ * focus to the control that opened it. */
+
+var memLastImportItems = memLastImportItems || null;
+
 function memCloseModals() {
     document.querySelectorAll(".mem-modal.open").forEach(m => m.classList.remove("open"));
+    const previous = MemState && MemState.lastFocus;
+    if (previous && previous.isConnected && typeof previous.focus === "function") {
+        previous.focus();
+    }
 }
 
 async function exportMemories() {
@@ -17,7 +27,7 @@ async function exportMemories() {
         link.remove();
         URL.revokeObjectURL(url);
     } catch (err) {
-        memSetState("Export failed: " + err.message, true);
+        memSetState(memT("memory-export-failed", "Export failed: {error}", { error: err.message }), true);
     }
 }
 
@@ -48,16 +58,14 @@ function renderImportReport(report, isDryRun) {
     box.classList.remove("hidden");
 }
 
-let memLastImportItems = null;
-
 async function runImport(dryRun) {
     const fileInput = document.getElementById("mem-import-file");
     const reportBox = document.getElementById("mem-import-report");
     const btn = document.getElementById("mem-import-run");
     if (!reportBox || !btn) return;
     if (dryRun || !memLastImportItems) {
-        if (!fileInput.files || !fileInput.files[0]) {
-            reportBox.textContent = "Select a JSON file first.";
+        if (!fileInput || !fileInput.files || !fileInput.files[0]) {
+            reportBox.textContent = memT("memory-import-select-file", "Select a JSON file first.");
             reportBox.classList.remove("hidden");
             return;
         }
@@ -65,10 +73,11 @@ async function runImport(dryRun) {
             const text = await fileInput.files[0].text();
             const parsed = JSON.parse(text);
             const items = memNormalizeImportItems(parsed);
-            if (!items) throw new Error("Expected a JSON array or an object with an items array.");
+            if (!items) throw new Error(memT("memory-import-invalid-shape",
+                "Expected a JSON array or an object with an items array."));
             memLastImportItems = items;
         } catch (err) {
-            reportBox.textContent = "Invalid file: " + err.message;
+            reportBox.textContent = memT("memory-import-invalid-file", "Invalid file: {error}", { error: err.message });
             reportBox.classList.add("mem-report-error");
             reportBox.classList.remove("hidden");
             return;
@@ -87,7 +96,7 @@ async function runImport(dryRun) {
             await loadItems();
         }
     } catch (err) {
-        reportBox.textContent = "Import failed: " + err.message;
+        reportBox.textContent = memT("memory-import-failed", "Import failed: {error}", { error: err.message });
         reportBox.classList.add("mem-report-error");
         reportBox.classList.remove("hidden");
     } finally {
@@ -95,8 +104,10 @@ async function runImport(dryRun) {
     }
 }
 
-document.addEventListener("click", function (event) {
-    const target = event.target.closest("[data-mem-close],[data-mem-pin],[data-mem-kind],[data-mem-more]");
+function memModalsClick(event) {
+    const target = event && event.target && event.target.closest
+        ? event.target.closest("[data-mem-close],[data-mem-pin],[data-mem-kind],[data-mem-more]")
+        : null;
     if (!target) return;
     if (target.hasAttribute("data-mem-close")) { memCloseModals(); return; }
     if (target.hasAttribute("data-mem-pin")) { togglePin(target.getAttribute("data-mem-pin")); return; }
@@ -105,18 +116,48 @@ document.addEventListener("click", function (event) {
         MemState.kindFilter = target.getAttribute("data-mem-kind");
         loadItems();
     }
-});
+}
 
-(function initMemoryApp() {
+function memModalsKeydown(event) {
+    if (!event || event.key !== "Escape") return;
+    if (!document.querySelector || !document.querySelector(".mem-modal.open")) return;
+    event.preventDefault();
+    event.stopPropagation();
+    memCloseModals();
+}
+
+function memModalsAttach() {
     const root = document.getElementById("memory-app");
     if (!root) return;
-    document.getElementById("mem-save-item").addEventListener("click", saveNewItem);
-    document.getElementById("mem-export").addEventListener("click", exportMemories);
-    document.getElementById("mem-import").addEventListener("click", function () {
-        document.getElementById("mem-import-report").classList.add("hidden");
-        document.getElementById("mem-import-modal").classList.add("open");
+    memBind(document.getElementById("mem-save-item"), "click", saveNewItem);
+    memBind(document.getElementById("mem-export"), "click", exportMemories);
+    memBind(document.getElementById("mem-import"), "click", function () {
+        MemState.lastFocus = document.activeElement;
+        const report = document.getElementById("mem-import-report");
+        const modal = document.getElementById("mem-import-modal");
+        if (report) report.classList.add("hidden");
+        if (modal) modal.classList.add("open");
+        const file = document.getElementById("mem-import-file");
+        if (file && typeof file.focus === "function") file.focus();
     });
-    document.getElementById("mem-import-run").addEventListener("click", function () {
-        runImport(document.getElementById("mem-dry-run").checked);
+    memBind(document.getElementById("mem-import-run"), "click", function () {
+        const dry = document.getElementById("mem-dry-run");
+        runImport(dry ? dry.checked : false);
     });
-})();
+}
+
+window.GBMemoryModals = {
+    attach: memModalsAttach,
+    close: memCloseModals,
+    exportAll: exportMemories,
+    runImport: runImport,
+    normalizeImportItems: memNormalizeImportItems
+};
+
+if (!window.__GBMemoryModalsBound) {
+    window.__GBMemoryModalsBound = true;
+    document.addEventListener("click", function (event) { memModalsClick(event); });
+    document.addEventListener("keydown", function (event) { memModalsKeydown(event); });
+}
+
+memModalsAttach();

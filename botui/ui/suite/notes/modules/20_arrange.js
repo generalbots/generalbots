@@ -187,4 +187,7 @@
     threshold: THRESHOLD,
     label: function () { return t("notes-arrange", "Arrange"); },
   };
+
+  var initial = document.getElementById("notesBoard");
+  if (initial) attach(initial);
 })();

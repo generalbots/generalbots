@@ -225,29 +225,35 @@
     function renderDisconnectedGuide(provider, state) {
         var permissions = permissionList(provider);
         var target = targetLabel(state);
+        var supportsSync = namespace.providerSupportsFirstSync(provider.id);
+        var testNumber = supportsSync ? 3 : 2;
         var permissionsHtml = permissions.length
             ? '<ul class="integrations-guide-list">' + permissions.map(function (item) {
                 return '<li>' + namespace.escapeHtml(item) + '</li>';
             }).join('') + '</ul>'
             : '<p class="integrations-readonly-note">' + namespace.escapeHtml(t('integrations-permissions-empty',
                 'This connector declares no required permissions.')) + '</p>';
-        return '<section class="integrations-detail-section integrations-setup-guide" data-setup-guide>' +
-            '<div class="integrations-detail-section-head"><h4>' + namespace.escapeHtml(t('integrations-setup-title',
-                'Connection setup')) + '</h4><span>1 → 4</span></div>' +
-            '<ol class="integrations-guide-steps">' +
-            '<li><strong>1. ' + namespace.escapeHtml(t('integrations-setup-permissions', 'Required permissions')) +
-                '</strong>' + permissionsHtml + '</li>' +
-            '<li><strong>2. ' + namespace.escapeHtml(t('integrations-setup-target', 'Target location')) + '</strong>' +
+        var targetStep = supportsSync
+            ? '<li><strong>2. ' + namespace.escapeHtml(t('integrations-setup-target', 'Target location')) + '</strong>' +
                 '<p class="integrations-readonly-note">' + namespace.escapeHtml(target || t('integrations-target-empty',
-                    'Choose a destination in the Files tab before the first import.')) + '</p></li>' +
-            '<li><strong>3. ' + namespace.escapeHtml(t('integrations-setup-test', 'Test connection')) + '</strong>' +
-                '<p class="integrations-readonly-note">' + namespace.escapeHtml(t('integrations-connect-first',
-                    'Connect the account first; the sign-in is not an import.')) + '</p></li>' +
-            '<li><strong>4. ' + namespace.escapeHtml(t('integrations-setup-preview', 'Preview first sync')) + '</strong>' +
+                    'Choose a destination in the Files tab before the first import.')) + '</p></li>'
+            : '';
+        var syncStep = supportsSync
+            ? '<li><strong>4. ' + namespace.escapeHtml(t('integrations-setup-preview', 'Preview first sync')) + '</strong>' +
                 '<p class="integrations-readonly-note">' + namespace.escapeHtml(t('integrations-first-sync-none',
                     'The first sync has not run yet.')) + '</p>' +
                 '<button class="integrations-button integrations-button-subtle" type="button" data-action="resume-setup">' +
-                namespace.escapeHtml(t('integrations-resume', 'Resume setup')) + '</button></li>' +
+                namespace.escapeHtml(t('integrations-resume', 'Resume setup')) + '</button></li>'
+            : '';
+        return '<section class="integrations-detail-section integrations-setup-guide" data-setup-guide>' +
+            '<div class="integrations-detail-section-head"><h4>' + namespace.escapeHtml(t('integrations-setup-title',
+                'Connection setup')) + '</h4><span>1 → ' + (supportsSync ? 4 : 2) + '</span></div>' +
+            '<ol class="integrations-guide-steps">' +
+            '<li><strong>1. ' + namespace.escapeHtml(t('integrations-setup-permissions', 'Required permissions')) +
+                '</strong>' + permissionsHtml + '</li>' + targetStep +
+            '<li><strong>' + testNumber + '. ' + namespace.escapeHtml(t('integrations-setup-test', 'Test connection')) + '</strong>' +
+                '<p class="integrations-readonly-note">' + namespace.escapeHtml(t('integrations-connect-first',
+                    'Connect the account first; the sign-in is not an import.')) + '</p></li>' + syncStep +
             '</ol></section>';
     }
 
