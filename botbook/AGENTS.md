@@ -163,20 +163,21 @@ It fails on a chapter with no owner, a chapter listed under two owners (or under
 an owner and the book cover), an owner that names a page the edition does not
 publish, and a ledger row whose source is no longer a published narrative page.
 A merged batch updates the ledger in the same commit; the 196 generated pages
-(`*/generated/`, `12-ecosystem-reference/schema/`) are Reference material and do
-not appear in it.
+(`*/generated/`, `12-ecosystem-reference/schema/`) and the 110 BASIC keyword
+usage pages (`04-basic-scripting/keyword*.md`) are Reference material and do not
+appear in it.
 
-**The old URL points at the owner.** The Astro site still publishes every legacy
-address, so a reader who kept a link must be told where the chapter went.
-`botbook/site/scripts/prepare-content.py` turns each ledger row into
-`movedTo` / `movedToTitle` / `movedToBook` frontmatter, and
-`botbook/site/src/pages/[...legacy].astro` renders it as a callout above the
-chapter body: the owner page title, a link to `/<book>/en/<slug>.html`, and the
-statement that the text below is the chapter kept at its address. The generator
-never decides ownership — it only renders the ledger. `scripts/verify-site.py`
-fails the publish when a redistributed chapter renders no pointer, when the
-pointer disagrees with the ledger, or when a pointer exists without a row.
-Book-scope rows get no pointer: they were not redistributed.
+**The old URL redirects to its one owner.** The Astro site still answers every
+legacy address. `botbook/site/scripts/prepare-content.py` turns each ledger row
+into an entry in `botbook/site/src/data/reference-redirects.json`, and
+`botbook/site/src/pages/[...legacy].astro` renders that entry as a redirect to
+`/<book>/en/<slug>.html`. A chapter no edition owns is published once, under
+`/reference/<slug>.html`, and its old address redirects there. The reference is
+one continuous library at new URLs; it never republishes a chapter that a book
+already explains. `scripts/verify-site.py` fails the publish when an old
+address has no redirect, when a redirect disagrees with the ledger, or when a
+chapter is published in both a book and the reference. Book-scope rows get no
+redirect: they were not redistributed.
 
 ## App screens
 

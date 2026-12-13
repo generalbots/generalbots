@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[3]  # repo root
 SITE = Path(__file__).resolve().parents[1]
 CONTENT = SITE / "src/content"
 NAV = SITE / "src/data/nav.json"
+REFERENCE_REDIRECTS = SITE / "src/data/reference-redirects.json"
 BOOKS = ["lite", "standard", "ops", "dev"]
 SRC = ROOT / "botbook/src"
 SUMMARY = SRC / "SUMMARY.md"
@@ -37,18 +38,20 @@ def legacy_slug(path: Path) -> str:
     return str(rel)[:-3]
 
 
-def rewrite_legacy_links(body: str, page: Path, known: set[str]) -> str:
-    """Point links at published book addresses; drop links to unpublished pages.
+def rewrite_legacy_links(body: str, page: Path, targets: dict[str, str]) -> str:
+    """Point links at the one place a chapter is published.
 
-    The old SUMMARY never published some targets (the guard list in AGENTS.md
-    calls this out). A recovered page must not ship a 404: those links become
-    plain text. Site paths (`/privacy`, `/terms`) are externalized to
-    generalbots.org instead of pretending to be book chapters.
+    ``targets`` maps an old chapter slug to its current address: the owning
+    book page, or the technical-reference page. The old SUMMARY never published
+    some targets (the guard list in AGENTS.md calls this out). A recovered page
+    must not ship a 404: those links become plain text. Site paths
+    (`/privacy`, `/terms`) are externalized to generalbots.org instead of
+    pretending to be book chapters.
     """
     page_dir = page.parent
 
     def resolve_target(target: str) -> str | None:
-        """Return the published book path, or None when it must be dropped."""
+        """Return the published address, or None when it must be dropped."""
         if not target or target.startswith("#"):
             return target
         if re.match(r"^[a-z][a-z0-9+.-]*:", target):
@@ -60,8 +63,8 @@ def rewrite_legacy_links(body: str, page: Path, known: set[str]) -> str:
             slug = path.lstrip("/")
             if slug.endswith(".html"):
                 slug = slug[: -len(".html")]
-            if slug in known:
-                return target
+            if slug in targets:
+                return targets[slug] + (f"#{frag}" if frag else "")
             return "https://generalbots.org" + path + (f"#{frag}" if frag else "")
         resolved = (page_dir / target).resolve()
         try:
@@ -73,13 +76,13 @@ def rewrite_legacy_links(body: str, page: Path, known: set[str]) -> str:
             slug = rel_text[:-3]
             if slug.endswith("/README"):
                 slug = slug[: -len("/README")] + "/index"
-            return f"/{slug}.html" if slug in known else None
+            return targets.get(slug)
         if target.endswith(".html"):
             slug = rel_text[: -len(".html")]
-            return f"/{slug}.html" if slug in known else None
+            return targets.get(slug)
         if target.endswith("/"):
             slug = f"{rel_text.rstrip('/')}/index"
-            return f"/{slug}.html" if slug in known else None
+            return targets.get(slug)
         if rel_text.startswith("assets/"):
             return f"/assets/{rel_text[len('assets/'):]}"
         return target
@@ -152,6 +155,19 @@ def load_ledger(locale: str) -> dict[str, dict[str, str]]:
     return owners
 
 
+def load_book_scope() -> dict[str, str]:
+    """Legacy front matter the ledger keeps out of every edition page.
+
+    These chapters are the old cover and release paperwork; the four editions
+    state the same material in their own Part 0. They are not technical
+    reference, so their old address redirects to the edition portal instead.
+    """
+    if not LEDGER.is_file():
+        return {}
+    data = json.loads(LEDGER.read_text(encoding="utf-8"))
+    return dict(data.get("book_scope", {}))
+
+
 def rewrite_edition_links(body: str, slug: str, known: set[str]) -> str:
     """Point an edition page's relative `.md` links at the page it publishes.
 
@@ -173,7 +189,13 @@ def rewrite_edition_links(body: str, slug: str, known: set[str]) -> str:
 
 
 def add_legacy(nav_books: dict[str, dict]) -> None:
-    """Recover the previous book (src/SUMMARY.md) at its original addresses."""
+    """Publish the technical reference as one continuous library.
+
+    A chapter a BotBook edition already explains lives in that book only: its old
+    address becomes a redirect to the owning page (#3275). What the books do not
+    explain (generated REST/BASIC/schema material, the ecosystem catalogue) is
+    the reference, published under ``/reference/`` as a single ordered list.
+    """
     if not SUMMARY.is_file():
         return
     target_dir = CONTENT / "legacy" / "en"
@@ -181,6 +203,7 @@ def add_legacy(nav_books: dict[str, dict]) -> None:
     for old in target_dir.glob("*.md"):
         old.unlink()
     owners = load_ledger("en")
+    scope = load_book_scope()
 
     parts: list[dict] = []
     current: dict | None = None
@@ -213,12 +236,31 @@ def add_legacy(nav_books: dict[str, dict]) -> None:
             parts.append(current)
         current["pages"].append({"slug": slug, "path": path, "title": title})
 
-    known = {page["slug"] for part in parts for page in part["pages"]}
-    order = 0
-    nav_parts: list[dict] = []
-    for part_index, part in enumerate(parts):
-        nav_pages = []
+    targets: dict[str, str] = {}
+    for part in parts:
         for page in part["pages"]:
+            rel = str(page["path"].relative_to(SRC.resolve()))
+            owner = owners.get(rel)
+            if owner is not None:
+                targets[page["slug"]] = owner["href"]
+            elif rel in scope:
+                targets[page["slug"]] = "/books/"
+            else:
+                targets[page["slug"]] = f"/reference/{page['slug']}.html"
+    known = set(targets)
+    redirects: dict[str, str] = {}
+    order = 0
+    nav_pages: list[dict] = []
+    skipped = 0
+    for part in parts:
+        for page in part["pages"]:
+            slug = page["slug"]
+            rel = str(page["path"].relative_to(SRC.resolve()))
+            redirects[slug] = targets[slug]
+            if rel in owners or rel in scope:
+                skipped += 1
+                continue
+            href = targets[slug]
             order += 1
             raw = page["path"].read_text(encoding="utf-8", errors="replace")
             if raw.startswith("---"):
@@ -229,26 +271,20 @@ def add_legacy(nav_books: dict[str, dict]) -> None:
                 body = "\n".join(lines[1:]).lstrip("\n")
             else:
                 body = raw
-            body = demote_h1(rewrite_legacy_links(body, page["path"], known))
-            slug = page["slug"]
+            body = demote_h1(rewrite_legacy_links(body, page["path"], targets))
             description = first_sentence(body)
             minutes = max(1, round(len(body.split()) / 200))
             frontmatter = {
                 "book": "legacy",
                 "title": page["title"],
-                "part": part["title"],
-                "partIndex": part_index,
+                "part": "Technical reference",
+                "partIndex": 0,
                 "order": order,
                 "pageSlug": slug,
                 "description": description,
                 "minutes": minutes,
                 "headings": headings(body),
             }
-            owner = owners.get(str(page["path"].relative_to(SRC.resolve())))
-            if owner is not None:
-                frontmatter["movedTo"] = owner["href"]
-                frontmatter["movedToTitle"] = owner["title"]
-                frontmatter["movedToBook"] = owner["book"]
             lines_out = ["---"]
             for key, value in frontmatter.items():
                 lines_out.append(f"{key}: {json.dumps(value, ensure_ascii=False)}")
@@ -260,23 +296,39 @@ def add_legacy(nav_books: dict[str, dict]) -> None:
                 {
                     "title": page["title"],
                     "pageSlug": slug,
-                    "href": f"/{slug}.html",
+                    "href": href,
                     "description": description,
                     "minutes": minutes,
                 }
             )
-        nav_parts.append({"index": part_index, "title": part["title"], "pages": nav_pages})
+
+    # The old directory index (`part/README.md` -> `part/index`) also answered at
+    # the bare directory. Keep that alias redirecting unless a chapter owns it.
+    aliases: dict[str, str] = {}
+    for old_slug, target in list(redirects.items()):
+        if old_slug.endswith("/index"):
+            alias = old_slug[: -len("/index")]
+            if alias not in known:
+                aliases[alias] = target
+    redirects.update(aliases)
 
     nav_books["legacy"] = {
         "book": "legacy",
         "locale": "en",
-        "title": "Reference",
+        "title": "Technical reference",
         "pageCount": order,
-        "parts": nav_parts,
+        "parts": [
+            {"index": 0, "title": "Technical reference", "pages": nav_pages}
+        ],
     }
-    print(f"prepare-content: legacy: {order} pages, {len(nav_parts)} parts")
-    if owners:
-        print(f"prepare-content: legacy: {len(owners)} chapters point at their owner page")
+    REFERENCE_REDIRECTS.write_text(
+        json.dumps(dict(sorted(redirects.items())), ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    print(
+        f"prepare-content: reference: {order} chapters, "
+        f"{skipped} redirected (owned by a book or the edition portal)"
+    )
 
 
 def first_sentence(markdown: str, limit: int = 170) -> str:

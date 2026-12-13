@@ -611,6 +611,7 @@ html[data-theme="system"] .icon-btn .sun {
   border-radius: var(--radius-pill);
   padding: 3px 7px;
   background: var(--accent-soft);
+  white-space: nowrap;
 }
 
 .nav-search {
@@ -687,6 +688,18 @@ html[data-theme="system"] .icon-btn .sun {
   font-size: 13px;
   line-height: 1.35;
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.nav-link .nav-num {
+  display: inline-block;
+  min-width: 22px;
+  margin-inline-end: 4px;
+  font: 500 9.5px/1 var(--font-mono);
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.nav-link:hover .nav-num,
+.nav-link[aria-current="page"] .nav-num {
+  color: var(--accent-text);
 }
 .nav-link:hover {
   background: var(--fill);
@@ -1998,8 +2011,8 @@ dialog.search::backdrop {
   color: var(--ink);
 }
 
-.parts-grid.two {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.parts-grid.one {
+  grid-template-columns: minmax(0, 1fr);
 }
 .section-alt {
   border-block: 1px solid var(--line);
@@ -2012,12 +2025,68 @@ dialog.search::backdrop {
   color: var(--muted);
 }
 
+/* ------------------------------------------------------- technical reference */
+
+.ref-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin-top: 26px;
+}
+
+.ref-index {
+  column-gap: 36px;
+  columns: 2;
+  margin: 36px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+.ref-index li {
+  break-inside: avoid;
+  border-bottom: 1px solid var(--line);
+}
+.ref-index a {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 9px 2px;
+  color: var(--text);
+  text-decoration: none;
+}
+.ref-index a::before {
+  content: counter(list-item, decimal-leading-zero);
+  flex: none;
+  min-width: 28px;
+  font: 500 9.5px/1.4 var(--font-mono);
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.ref-index a:hover .ref-title {
+  color: var(--accent-text);
+}
+.ref-index .ref-title {
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+.ref-index .ref-meta {
+  margin-inline-start: auto;
+  flex: none;
+  font: 500 9.5px/1.4 var(--font-mono);
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+@media (max-width: 780px) {
+  .ref-index {
+    columns: 1;
+  }
+}
+
 @media (max-width: 1000px) {
   .editions-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .parts-grid.two {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 620px) {

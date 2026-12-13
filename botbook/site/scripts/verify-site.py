@@ -10,6 +10,8 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 DIST = Path(__file__).resolve().parents[1] / "dist"
+SITE = Path(__file__).resolve().parents[1]
+REFERENCE_REDIRECTS = SITE / "src/data/reference-redirects.json"
 BOOK = Path(__file__).resolve().parents[2]  # botbook/
 LEDGER = BOOK / "editions" / "absorbed.json"
 BOOKS = {"lite": 60, "standard": 60, "ops": 60, "dev": 56}
@@ -133,10 +135,9 @@ def main() -> int:
             if needle in text:
                 errors.append(f"{rel}: contains forbidden text {needle!r}")
 
-        pointer = re.search(r'data-owner="([^"]+)"', text)
         rendered = re.search(r'data-page-slug="([^"]+)"', text)
         if rendered:
-            rendered_slugs[rendered.group(1)] = pointer.group(1) if pointer else ""
+            rendered_slugs[rendered.group(1)] = ""
 
         name, _, _ = parser.title.partition(" · ")
         if name:
@@ -158,37 +159,37 @@ def main() -> int:
     reference = DIST / "reference" / "index.html"
     if not reference.exists():
         errors.append("reference/index.html missing")
-    special = {"lite", "standard", "ops", "dev", "assets", "pagefind", "books", "reference"}
-    legacy = []
-    for path in pages:
-        rel = path.relative_to(DIST)
-        if rel.parts[0] in special:
-            continue
-        if len(rel.parts) == 1 and rel.name == "index.html":
-            continue
-        legacy.append(path)
-    if len(legacy) < 700:
-        errors.append(f"legacy reference has only {len(legacy)} pages")
 
+    # One technical reference: only chapters no edition owns are published
+    # under /reference/. Everything else is a redirect from its old address.
+    source_pages = list((SITE / "src/content/legacy/en").glob("*.md"))
+    reference_pages = [path for path in (DIST / "reference").rglob("*.html") if path != reference]
+    if len(reference_pages) != len(source_pages):
+        errors.append(
+            f"reference: expected {len(source_pages)} chapters, found {len(reference_pages)}"
+        )
+
+    redirects = json.loads(REFERENCE_REDIRECTS.read_text(encoding="utf-8"))
     rows = owner_rows()
-    pointed = 0
-    for slug, href in sorted(rows.items()):
-        rendered = rendered_slugs.get(slug)
-        if rendered is None:
-            # The chapter is a ledger row but no page renders it: another page
-            # owns its address (see the note below). Publishing that chapter is
-            # a content decision, not something this verifier can fix.
+    missing_redirects = []
+    wrong_redirects = []
+    for slug, target in redirects.items():
+        stub = DIST / f"{slug}.html"
+        if not stub.exists():
+            missing_redirects.append(slug)
             continue
-        if rendered != href:
-            errors.append(f"{slug}: owner pointer {rendered!r} != ledger {href!r}")
-            continue
-        pointed += 1
-    shadowed = sorted(slug for slug in rows if slug not in rendered_slugs)
-    stray = sorted(
-        slug for slug, href in rendered_slugs.items() if href and slug not in rows
-    )
-    for slug in stray:
-        errors.append(f"{slug}: owner pointer to {rendered_slugs[slug]} but no ledger row")
+        text = stub.read_text(encoding="utf-8", errors="replace")
+        if target not in text:
+            wrong_redirects.append(slug)
+    if missing_redirects:
+        errors.append(f"old addresses with no redirect: {len(missing_redirects)}")
+    if wrong_redirects:
+        errors.append(f"old addresses redirecting elsewhere: {len(wrong_redirects)}")
+
+    # No chapter may be published twice: a reference slug must not be a ledger row.
+    duplicated = sorted(slug for slug in rendered_slugs if slug in rows)
+    for slug in duplicated:
+        errors.append(f"{slug}: published in both a book and the reference")
 
     pagefind = DIST / "pagefind" / "pagefind.js"
     if not pagefind.exists():
@@ -200,10 +201,14 @@ def main() -> int:
     print(f"verify-site: {len(pages)} HTML pages, {len(titles)} unique page titles")
     for book, expected in BOOKS.items():
         print(f"verify-site: {book}: {len(chapters[book])}/{expected} chapters")
-    print(f"verify-site: legacy reference: {len(legacy)} recovered pages")
-    print(f"verify-site: legacy pointers: {pointed}/{len(rows)} redistributed chapters")
-    for slug in shadowed:
-        print(f"verify-site: note: {slug} is a ledger row but no page renders it")
+    print(
+        f"verify-site: reference: {len(reference_pages)} chapters, "
+        f"{len(redirects)} old addresses redirected"
+    )
+    print(
+        f"verify-site: books: {len(rows)} owned chapters, "
+        f"{len(duplicated)} published twice"
+    )
     if errors:
         print(f"verify-site: FAILED with {len(errors)} error(s)")
         for error in errors[:40]:

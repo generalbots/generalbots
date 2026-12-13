@@ -1,0 +1,80 @@
+---
+import { getCollection, render, type CollectionEntry } from "astro:content";
+import Shell from "../../layouts/Shell.astro";
+import LegacySidebar from "../../components/LegacySidebar.astro";
+import { legacyNav } from "../../lib/nav";
+
+export async function getStaticPaths() {
+  const entries = await getCollection("docs", ({ data }) => data.book === "legacy");
+  return entries.map((entry) => ({
+    params: { slug: entry.data.pageSlug },
+    props: { entry },
+  }));
+}
+
+const { entry } = Astro.props as { entry: CollectionEntry<"docs"> };
+const { Content } = await render(entry);
+const data = entry.data;
+const pages = legacyNav.parts[0].pages;
+const index = pages.findIndex((page) => page.pageSlug === data.pageSlug);
+const previous = index > 0 ? pages[index - 1] : undefined;
+const next = index !== -1 && index < pages.length - 1 ? pages[index + 1] : undefined;
+---
+
+<Shell
+  title={`${data.title} · Technical reference`}
+  description={data.description}
+  active="legacy"
+>
+  <div class="docs-shell">
+    <aside class="sidebar">
+      <LegacySidebar current={data.pageSlug} />
+    </aside>
+
+    <main id="main" class="doc-grid no-rail">
+      <div class="doc-main">
+        <article class="prose">
+          <nav class="crumbs" aria-label="Breadcrumb">
+            <a href="/">BotBook</a>
+            <span class="sep">/</span>
+            <a href="/reference/index.html">Technical reference</a>
+          </nav>
+
+          <span hidden data-pagefind-meta="book">Technical reference</span>
+
+          <p class="eyebrow">// TECHNICAL REFERENCE</p>
+          <h1 class="page-title" data-pagefind-meta="title" data-page-slug={data.pageSlug}>{data.title}</h1>
+
+          <div class="page-meta">
+            <span>Chapter {String(data.order).padStart(3, "0")} / {legacyNav.pageCount}</span>
+            <span>{data.minutes} min read</span>
+            <span>English</span>
+          </div>
+
+          <div class="prose-body" data-pagefind-body>
+            <Content />
+          </div>
+        </article>
+
+        <nav class="page-nav" aria-label="Chapter navigation">
+          {
+            previous && (
+              <a class="prev" href={previous.href}>
+                <span class="label">← PREVIOUS</span>
+                <span class="title">{previous.title}</span>
+              </a>
+            )
+          }
+          {
+            next && (
+              <a class="next" href={next.href}>
+                <span class="label">NEXT →</span>
+                <span class="title">{next.title}</span>
+              </a>
+            )
+          }
+        </nav>
+      </div>
+    </main>
+  </div>
+</Shell>

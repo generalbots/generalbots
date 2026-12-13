@@ -10,7 +10,7 @@ const { book, current } = Astro.props;
 const nav = bookNav[book];
 const meta = bookMeta(book);
 const pages = flatPagesFor(book);
-const currentPart = pages.find((page) => page.slug === current)?.partIndex ?? 0;
+const currentPart = pages.find((page) => page.pageSlug === current)?.partIndex ?? 0;
 ---
 
 <div class="sidebar-edition">
@@ -47,7 +47,7 @@ const currentPart = pages.find((page) => page.slug === current)?.partIndex ?? 0;
             <a
               class="nav-link"
               href={page.href}
-              aria-current={page.slug === current ? "page" : undefined}
+              aria-current={page.pageSlug === current ? "page" : undefined}
             >
               {page.title}
             </a>

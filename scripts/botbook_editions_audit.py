@@ -11,10 +11,11 @@ checks that claim against the tree instead of trusting it:
   book cover at the same time;
 * every owner names an existing edition and a page in that edition's ``toc.json``;
 * no ledger row points at a page that is no longer published (stale row), and no
-  row claims one of the 196 generated Reference pages as narrative.
+  row claims a generated or BASIC-keyword Reference page as narrative.
 
 The 196 generated pages (``*/generated/``, ``12-ecosystem-reference/schema/``)
-are Reference material, not narrative, and are not part of the ledger.
+and the 110 BASIC keyword usage pages (``04-basic-scripting/keyword*.md``) are
+Reference material, not narrative, and are not part of the ledger.
 
 Usage
 -----
@@ -46,9 +47,10 @@ EDITIONS = ROOT / "botbook" / "editions"
 LEDGER = EDITIONS / "absorbed.json"
 SUMMARY = SRC / "SUMMARY.md"
 
-GENERATED_PREFIXES = (
+REFERENCE_PREFIXES = (
     "08-rest-api-tools/generated/",
     "04-basic-scripting/generated/",
+    "04-basic-scripting/keyword",
     "12-ecosystem-reference/schema/",
 )
 EDITION_IDS = ("lite", "standard", "ops", "dev")
@@ -61,7 +63,7 @@ def read(path: Path) -> str:
 
 
 def published_chapters() -> tuple[list[str], list[str]]:
-    """(published markdown paths, the generated subset) in SUMMARY order."""
+    """(published markdown paths, the reference-only subset) in SUMMARY order."""
     order: list[str] = []
     seen: set[str] = set()
     for line in read(SUMMARY).splitlines():
@@ -70,8 +72,8 @@ def published_chapters() -> tuple[list[str], list[str]]:
             if rel not in seen:
                 seen.add(rel)
                 order.append(rel)
-    generated = [rel for rel in order if rel.startswith(GENERATED_PREFIXES)]
-    return order, generated
+    reference_only = [rel for rel in order if rel.startswith(REFERENCE_PREFIXES)]
+    return order, reference_only
 
 
 def edition_pages() -> dict[str, dict[str, str]]:
@@ -106,8 +108,8 @@ def audit(check: bool, quiet: bool, ledger_path: Path = LEDGER) -> int:
     book_scope: dict[str, str] = ledger.get("book_scope", {})
     pages = edition_pages()
 
-    order, generated = published_chapters()
-    narrative = [rel for rel in order if rel not in generated]
+    order, reference_only = published_chapters()
+    narrative = [rel for rel in order if rel not in reference_only]
     narrative_set = set(narrative)
     problems: list[str] = []
 
@@ -134,7 +136,8 @@ def audit(check: bool, quiet: bool, ledger_path: Path = LEDGER) -> int:
                 )
                 continue
             if rel not in narrative_set:
-                why = "generated page" if rel in generated else "not published in SUMMARY.md"
+                why = ("reference page" if rel in reference_only
+                       else "not published in SUMMARY.md")
                 problems.append(f"STALE {key}: {rel} is {why}")
                 continue
             owner_of[rel] = key
@@ -151,7 +154,7 @@ def audit(check: bool, quiet: bool, ledger_path: Path = LEDGER) -> int:
 
     print(
         f"editions_audit: {len(narrative)} narrative chapters "
-        f"({len(order)} published, {len(generated)} generated), "
+        f"({len(order)} published, {len(reference_only)} reference-only), "
         f"{len(owner_of)} assigned, {len(book_scope)} book-scope, "
         f"{len(owners)} owner pages"
     )

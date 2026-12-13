@@ -1,34 +1,46 @@
 ---
 import Shell from "../../layouts/Shell.astro";
 import { legacyNav } from "../../lib/nav";
+
+const pages = legacyNav.parts[0].pages;
 ---
 
-<Shell title="Reference · Complete chapter library" description="The complete chapter library behind the four General Bots books." active="legacy">
+<Shell
+  title="Reference · Technical reference"
+  description="The technical reference for General Bots: REST endpoints, BASIC keywords, the database schema and the ecosystem catalogue, in one continuous library."
+  active="legacy"
+>
   <main id="main" class="portal-hero" style="padding-bottom:48px">
-    <p class="eyebrow"><b>//</b> COMPLETE REFERENCE</p>
-    <h1 class="hero-headline" style="margin-top:14px">The complete<br /><span class="sweep">chapter library.</span></h1>
+    <p class="eyebrow"><b>//</b> TECHNICAL REFERENCE</p>
+    <h1 class="hero-headline" style="margin-top:14px">
+      The complete<br /><span class="sweep">technical reference.</span>
+    </h1>
     <p class="hero-lede" style="color:var(--muted)">
-      {legacyNav.pageCount} chapters across {legacyNav.parts.length} parts: the full reference
-      behind the four editions, kept at stable URLs and indexed by the same search.
+      {legacyNav.pageCount} chapters in one continuous library. Generated REST
+      endpoints, the BASIC keyword tables and their usage pages, the database
+      schema and the ecosystem catalogue live here; everything a person reads
+      as a guided chapter lives in one of the four books, so no chapter is
+      published twice.
     </p>
 
-    <div class="parts-grid" style="margin-top:28px">
+    <div class="ref-toolbar">
+      <button type="button" class="hero-btn ghost" data-search-open>
+        Search the reference
+      </button>
+      <span class="hero-meta">{legacyNav.pageCount} chapters · English · one library</span>
+    </div>
+
+    <ol class="ref-index" start="1">
       {
-        legacyNav.parts.map((part) => (
-          <section class="part-card static" id={`part-${part.index}`} style="gap:12px">
-            <span class="n">{String(part.index).padStart(2, "0")} · {part.pages.length} PAGES</span>
-            <span class="t">{part.title.replace(/^Part\s+[IVXLCDM]+\s*[—–-]\s*/i, "")}</span>
-            <span class="p" style="display:flex;flex-direction:column;gap:6px">
-              {part.pages.slice(0, 8).map((page) => (
-                <a href={page.href} style="color:var(--text);text-decoration:none">{page.title} →</a>
-              ))}
-              {part.pages.length > 8 && (
-                <span style="color:var(--muted)">+ {part.pages.length - 8} more in this part</span>
-              )}
-            </span>
-          </section>
+        pages.map((page) => (
+          <li>
+            <a href={page.href}>
+              <span class="ref-title">{page.title}</span>
+              <span class="ref-meta">{page.minutes} min</span>
+            </a>
+          </li>
         ))
       }
-    </div>
+    </ol>
   </main>
 </Shell>

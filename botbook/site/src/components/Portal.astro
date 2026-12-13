@@ -1,6 +1,6 @@
 ---
 import { books } from "../lib/books";
-import { bookNav } from "../lib/nav";
+import { bookNav, legacyNav } from "../lib/nav";
 const live = books.reduce((sum, book) => sum + bookNav[book.id].pageCount, 0);
 const screens: Record<string, string> = {
   lite: "lite-assistant-chat.svg",
@@ -122,28 +122,23 @@ const screens: Record<string, string> = {
   <section class="section section-alt">
     <div class="section-head">
       <div>
-        <p class="eyebrow"><b>//</b> COMPLETE REFERENCE</p>
-        <h2>Every chapter, behind the four books.</h2>
+        <p class="eyebrow"><b>//</b> TECHNICAL REFERENCE</p>
+        <h2>One reference, shared by every book.</h2>
       </div>
       <p>
-        The editions carry the guided path; the reference keeps the complete chapter
-        library behind them, at stable URLs and indexed by the same search. Nothing
-        is lost between the two.
+        The books explain the product in guided chapters. The chapters that are
+        reference material — REST endpoints, BASIC keywords, the schema and the
+        ecosystem catalogue — live once, in a single continuous technical
+        reference that every edition links to.
       </p>
     </div>
-    <div class="parts-grid two">
+    <div class="parts-grid one">
       <a class="part-card" href="/reference/index.html">
-        <span class="n">REFERENCE · 766 PAGES</span>
-        <span class="t">Complete library</span>
-        <span class="p">Getting started, architecture, BASIC, channels, security, configuration, scaling and the ecosystem reference — the full chapter tree the editions draw from.</span>
+        <span class="n">REFERENCE · {legacyNav.pageCount} CHAPTERS</span>
+        <span class="t">Technical reference</span>
+        <span class="p">REST endpoints, BASIC keywords, the database schema, hardware limits and the ecosystem catalogue — one ordered library for all four books.</span>
         <span class="more">Open the reference →</span>
       </a>
-      <div class="part-card static">
-        <span class="n">STATUS</span>
-        <span class="t">English first</span>
-        <span class="p">All four editions and the complete reference are live in English. Localized editions keep their existing translated pages; the new chapters are English-first.</span>
-        <span class="more muted">More languages next</span>
-      </div>
     </div>
   </section>
 </main>

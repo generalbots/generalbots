@@ -3,7 +3,7 @@ import { books, type BookId } from "./books";
 
 export type NavPage = {
   title: string;
-  slug: string;
+  pageSlug: string;
   href: string;
   description: string;
   minutes: number;
@@ -56,7 +56,7 @@ export function flatPagesFor(book: BookId): FlatPage[] {
 }
 
 export function pageBySlug(book: BookId, slug: string): FlatPage | undefined {
-  return flatPagesFor(book).find((page) => page.slug === slug);
+  return flatPagesFor(book).find((page) => page.pageSlug === slug);
 }
 
 export function neighbours(
@@ -64,7 +64,7 @@ export function neighbours(
   slug: string,
 ): { previous?: FlatPage; next?: FlatPage } {
   const pages = flatPagesFor(book);
-  const index = pages.findIndex((page) => page.slug === slug);
+  const index = pages.findIndex((page) => page.pageSlug === slug);
   if (index === -1) return {};
   return {
     previous: index > 0 ? pages[index - 1] : undefined,
