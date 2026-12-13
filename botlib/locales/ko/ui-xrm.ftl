@@ -406,3 +406,7 @@ bulk-preview-delete = 선택한 {$count}개 레코드를 삭제할까요? {$offP
 bulk-result-summary = 성공 {$succeeded}, 건너뜀 {$skipped}, 실패 {$failed}.
 bulk-retry-failed = 실패한 {$count}개 다시 시도
 xrm-move-chat = 최근 활동을 요약하고 다음 후속 조치를 제안하세요.
+
+# Hardcoded UI strings moved to the catalogue (#i18n gate)
+xrm-add-stage = Add stage
+xrm-delete-stage-confirm = Delete stage "{ $name }"? Blocked while leads still use it.

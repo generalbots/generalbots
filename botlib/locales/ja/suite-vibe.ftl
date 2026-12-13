@@ -162,3 +162,9 @@ vibe-graph-outline-toggle = アウトラインの表示/非表示
 # Missing keys restored from the UI fallbacks (#i18n gate)
 vibe-project-type-required = Please select a project type
 vibe-project-name-required = Please enter a project name
+
+# Hardcoded UI strings moved to the catalogue (#i18n gate)
+vibe-run-empty = Run events appear here — use the Chat button to talk to the agent.
+vibe-run-state-idle = IDLE
+vibe-deploy-projects-unavailable = projects unavailable
+vibe-deploy-signin = sign in to list projects

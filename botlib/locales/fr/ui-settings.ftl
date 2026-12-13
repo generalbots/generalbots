@@ -1360,3 +1360,6 @@ settings-password-error-generic = Impossible de changer le mot de passe. Réessa
 
 # #3363 — suite audit: explicit empty/denied/unavailable states and mobile recovery.
 settings-profile-saved = Profil mis à jour
+
+# Hardcoded UI strings moved to the catalogue (#i18n gate)
+settings-theme-default = default

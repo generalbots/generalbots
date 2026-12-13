@@ -408,3 +408,7 @@ bulk-preview-delete = Excluir {$count} registros selecionados? {$offPage} estão
 bulk-result-summary = {$succeeded} concluídos, {$skipped} ignorados, {$failed} falharam.
 bulk-retry-failed = Tentar novamente {$count} com falha
 xrm-move-chat = Resuma a atividade recente e sugira o próximo acompanhamento.
+
+# Hardcoded UI strings moved to the catalogue (#i18n gate)
+xrm-add-stage = Add stage
+xrm-delete-stage-confirm = Delete stage "{ $name }"? Blocked while leads still use it.

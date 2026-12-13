@@ -72,7 +72,10 @@
         if (card) card.classList.remove("visible");
         var log = q("vibeRunnerLogList");
         if (log) {
-            log.innerHTML = '<div class="vibe-rd-empty">Run events appear here — use the Chat button to talk to the agent.</div>';
+            var runEmpty = window.gbT
+                ? window.gbT("vibe-run-empty", "Run events appear here — use the Chat button to talk to the agent.")
+                : "Run events appear here — use the Chat button to talk to the agent.";
+            log.innerHTML = '<div class="vibe-rd-empty">' + runEmpty + '</div>';
         }
         var sources = q("vibeSourcesSection");
         if (sources) sources.style.display = "none";
@@ -80,7 +83,7 @@
         setText("vibeRunOutcome", "");
         var dock = q("vibeRunDockState");
         if (dock) {
-            dock.textContent = "IDLE";
+            dock.textContent = window.gbT ? window.gbT("vibe-run-state-idle", "IDLE") : "IDLE";
             dock.className = "vibe-chip state-pending";
         }
     }

@@ -410,3 +410,7 @@ bulk-preview-delete = Удалить выбранные записи ({$count})?
 bulk-result-summary = Успешно: {$succeeded}, пропущено: {$skipped}, с ошибкой: {$failed}.
 bulk-retry-failed = Повторить для {$count} с ошибкой
 xrm-move-chat = Подведите итоги недавней активности и предложите следующий шаг.
+
+# Hardcoded UI strings moved to the catalogue (#i18n gate)
+xrm-add-stage = Add stage
+xrm-delete-stage-confirm = Delete stage "{ $name }"? Blocked while leads still use it.

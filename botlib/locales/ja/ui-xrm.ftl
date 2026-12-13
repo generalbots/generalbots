@@ -406,3 +406,7 @@ bulk-preview-delete = 選択した {$count} 件を削除しますか？{$offPage
 bulk-result-summary = 成功 {$succeeded}、スキップ {$skipped}、失敗 {$failed}。
 bulk-retry-failed = 失敗した {$count} 件を再試行
 xrm-move-chat = 最近のアクティビティを要約し、次のフォローアップを提案する。
+
+# Hardcoded UI strings moved to the catalogue (#i18n gate)
+xrm-add-stage = Add stage
+xrm-delete-stage-confirm = Delete stage "{ $name }"? Blocked while leads still use it.

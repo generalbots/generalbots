@@ -2,6 +2,9 @@
 (function (window) {
   "use strict";
   var NS = (window.GBEvents = window.GBEvents || {});
+  // Wire status values, never rendered text.
+  var STATUS_LIVE = "live";
+  var STATUS_UNAVAILABLE = "unavailable";
 
   function token() {
     if (typeof window.getGBAccessToken === "function") {
@@ -81,7 +84,7 @@
     try {
       socket = new WebSocket(streamUrl(types));
     } catch (error) {
-      if (typeof opts.onStatus === "function") opts.onStatus("unavailable");
+      if (typeof opts.onStatus === "function") opts.onStatus(STATUS_UNAVAILABLE);
       return function () {};
     }
     var streamFailed = false;
@@ -96,7 +99,7 @@
       streamFailed = true;
       var app = document.getElementById("events-app");
       if (app) app.dataset.source = "stream-error";
-      notify("unavailable");
+      notify(STATUS_UNAVAILABLE);
       if (typeof opts.onStatus === "function") return;
       var status = document.getElementById("events-automation-status");
       if (status) {
@@ -105,7 +108,7 @@
           : fallback;
       }
     }
-    socket.onopen = function () { notify("live"); };
+    socket.onopen = function () { notify(STATUS_LIVE); };
     socket.onmessage = function (message) {
       var envelope;
       try {

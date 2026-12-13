@@ -12,11 +12,13 @@
                 // #3457 — keep the last confirmed project; offer retry instead
                 // of claiming the account has no projects.
                 if (sel && !M.state.projectId) {
-                    sel.innerHTML = "<option>projects unavailable</option>";
+                    sel.innerHTML = "<option>" + (window.gbT ? window.gbT("vibe-deploy-projects-unavailable", "projects unavailable") : "projects unavailable") + "</option>";
                 }
                 var label = document.getElementById("vibeDeployLabel");
                 if (label) {
-                    label.textContent = result.state === "auth" ? "sign in to list projects" : "projects unavailable";
+                    label.textContent = result.state === "auth"
+                        ? (window.gbT ? window.gbT("vibe-deploy-signin", "sign in to list projects") : "sign in to list projects")
+                        : (window.gbT ? window.gbT("vibe-deploy-projects-unavailable", "projects unavailable") : "projects unavailable");
                     label.className = "vibe-status error";
                 }
                 showProjectRetry();
@@ -53,7 +55,7 @@
             if (M.state.projectId) M.loadSecurity();
         }).catch(function () {
             var sel = document.getElementById("vibeDeployProject");
-            if (sel && !M.state.projectId) sel.innerHTML = "<option>projects unavailable</option>";
+            if (sel && !M.state.projectId) sel.innerHTML = "<option>" + (window.gbT ? window.gbT("vibe-deploy-projects-unavailable", "projects unavailable") : "projects unavailable") + "</option>";
             showProjectRetry();
         });
     }
