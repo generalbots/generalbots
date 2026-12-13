@@ -230,7 +230,7 @@ def run_check(base: str | None) -> int:
             path = path_for(surfaces[app])
             try:
                 check_fragment(base, app, path, manifest[app])
-                check_styles(app, path)
+                check_styles(UI, app, path)
                 print(f"ok   {app:<16} {path}")
             except (SmokeError, StyleError) as error:
                 errors.append(f"{app}: {error}")

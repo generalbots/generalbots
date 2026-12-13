@@ -140,7 +140,8 @@ function bootCanvas() {
         redraw() {},
         showElementProperties() {},
         hideElementProperties() {},
-        updateChat() {}
+        updateChat() {},
+        boot() {}
     };
     const sandbox = {
         window: null,
