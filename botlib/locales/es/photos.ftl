@@ -81,3 +81,21 @@ photos-wallpaper-mint = Menta
 photos-wallpaper-graphite = Grafito
 photos-wallpaper-nebula = Nebulosa
 photos-wallpaper-coral = Coral
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+photos-lb-preview = Vista previa del escritorio
+photos-lb-tools = Ajuste y posición del fondo
+photos-lb-position = Posición
+photos-lb-center = Centro
+photos-lb-top = Arriba
+photos-lb-bottom = Abajo
+photos-lb-left = Izquierda
+photos-lb-right = Derecha
+photos-lb-preview-hint = Solo vista previa. El escritorio no cambia hasta que elijas Establecer como fondo.
+photos-lb-applied = Fondo aplicado. La imagen original no se modificó.
+photos-wallpaper-fill = Rellenar
+photos-wallpaper-undone = Se restauró el fondo anterior.
+photos-wallpaper-photo-applied = Tu foto es ahora el fondo del escritorio.
+photos-wallpaper-photo-missing = Tu foto guardada no está disponible. Elige otra imagen.

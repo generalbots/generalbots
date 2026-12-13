@@ -81,3 +81,21 @@ photos-wallpaper-mint = Menthe
 photos-wallpaper-graphite = Graphite
 photos-wallpaper-nebula = Nébuleuse
 photos-wallpaper-coral = Corail
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+photos-lb-preview = Aperçu du bureau
+photos-lb-tools = Ajustement et position du fond
+photos-lb-position = Position
+photos-lb-center = Centre
+photos-lb-top = Haut
+photos-lb-bottom = Bas
+photos-lb-left = Gauche
+photos-lb-right = Droite
+photos-lb-preview-hint = Aperçu uniquement. Le bureau reste inchangé jusqu’à ce que vous choisissiez Définir comme fond.
+photos-lb-applied = Fond appliqué. L’image source n’a pas été modifiée.
+photos-wallpaper-fill = Remplir
+photos-wallpaper-undone = Le fond précédent a été rétabli.
+photos-wallpaper-photo-applied = Votre photo est désormais le fond du bureau.
+photos-wallpaper-photo-missing = Votre photo enregistrée est indisponible. Choisissez une autre image.

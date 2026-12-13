@@ -26,6 +26,8 @@ enum Disposition {
     Hold,
     Reject,
     Unrelated,
+    Link,
+    RequestInfo,
 }
 
 impl Disposition {

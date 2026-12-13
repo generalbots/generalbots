@@ -200,6 +200,10 @@
       html += '<p class="auto-run-preview-note" role="status">' +
         esc(t("automations-preview-note", "Preview only. Nothing is sent or executed.")) + "</p>";
     }
+    if (run.error) {
+      html += '<details class="auto-run-node-error"><summary>' +
+        esc(t("automations-run-error", "Error")) + "</summary><p>" + esc(redact(run.error)) + "</p></details>";
+    }
     html += '<h4 class="auto-run-section-title">' + esc(t("automations-run-path", "Run path")) + "</h4>";
     if (!nodes.length) {
       html += '<p class="auto-run-empty">' + esc(t("automations-run-no-path", "No steps recorded for this run.")) + "</p>";
@@ -352,6 +356,12 @@
     document.addEventListener("click", onClick);
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape" && STATE.runId) close();
+    });
+    document.addEventListener("gb:deep-link", function (event) {
+      var detail = event && event.detail ? event.detail : {};
+      if (String(detail.appId || "").indexOf("automations") !== 0) return;
+      var params = detail.params || {};
+      if (params.run) window.setTimeout(function () { show(params.run, { preview: false }); }, 120);
     });
     var saved = "";
     try { saved = sessionStorage.getItem(SELECTED_KEY) || ""; } catch (error) { saved = ""; }

@@ -77,6 +77,12 @@
       host.innerHTML = '<p class="gb-appr-empty">' + esc(t("approvals-empty-list")) + "</p>";
       return;
     }
+    records = records.slice().sort(function (a, b) {
+      var ka = DUE_ORDER.indexOf(dueBucket(a));
+      var kb = DUE_ORDER.indexOf(dueBucket(b));
+      if (ka !== kb) return ka - kb;
+      return String(a.due_at || "").localeCompare(String(b.due_at || ""));
+    });
     var rows = "";
     var lastBucket = "";
     records.forEach(function (record) {

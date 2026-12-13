@@ -12,7 +12,6 @@ use axum::{
     Extension, Json,
 };
 use chrono::{DateTime, NaiveDate, Utc};
-use diesel::prelude::*;
 use serde::Deserialize;
 use std::sync::Arc;
 use uuid::Uuid;

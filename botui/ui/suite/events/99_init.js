@@ -143,7 +143,9 @@
   }
 
   window.addEventListener("gb:auth:login", function () {
-    if (document.getElementById("events-app")) init();
+    if (!document.getElementById("events-app")) return;
+    if (NS.stream && typeof NS.stream.stop === "function") NS.stream.stop();
+    init();
   });
 
   if (document.readyState === "loading") {

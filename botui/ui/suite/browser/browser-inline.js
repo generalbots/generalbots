@@ -562,25 +562,51 @@
     }
 
     function mountChat() {
-        if (!window.GBEntityChat) return;
+        if (!window.GBEntityChat || !window.GBEntityChat.attach) return;
         var host = q("browser-chat-mount");
-        if (!host) return;
-        window.GBEntityChat.mount({
-            appId: "browser-" + winId,
-            root: host,
-            getContext: function () {
-                return {
-                    label: state.contextLabel || t("browser-navigation", "Browser navigation"),
-                    detail: state.contextDetail || ""
-                };
-            },
-            resolve: function (ctx) {
-                return ctx && ctx.label ? ctx : null;
-            },
-            suggestions: [
-                { label: t("browser-chat-controls", "Explain these navigation controls"), question: t("browser-chat-controls-q", "Explain the Back, Forward and Reload controls and their keyboard shortcuts.") },
-                { label: t("browser-chat-error", "Explain this error"), question: t("browser-chat-error-q", "Explain this embedding error and what I can do next, without sending the address or page text.") }
-            ]
+        if (!host || host.__gbChatBound) return;
+        host.__gbChatBound = true;
+        host.innerHTML = "";
+        var wrap = document.createElement("div");
+        wrap.className = "browser-chat-inline";
+        var actions = document.createElement("div");
+        actions.className = "browser-chat-actions";
+        var controls = document.createElement("button");
+        controls.type = "button";
+        controls.textContent = t("browser-chat-controls", "Explain these navigation controls");
+        var error = document.createElement("button");
+        error.type = "button";
+        error.textContent = t("browser-chat-error", "Explain this error");
+        actions.appendChild(controls);
+        actions.appendChild(error);
+        var target = document.createElement("div");
+        wrap.appendChild(actions);
+        wrap.appendChild(target);
+        host.appendChild(wrap);
+        var config = {
+            id: "browser-" + winId,
+            entity: { type: "app", id: "browser", name: "Browser navigation" },
+            question: t("browser-chat-controls-q", "Explain the Back, Forward and Reload controls and their keyboard shortcuts."),
+            recheck: function () { return { allowed: true }; }
+        };
+        Object.defineProperty(config, "context", {
+            get: function () {
+                var label = state.contextLabel || t("browser-navigation", "Browser navigation");
+                return label + (state.contextDetail ? " · " + state.contextDetail : "");
+            }
+        });
+        var handle = window.GBEntityChat.attach(target, config);
+        state.chatHandle = handle;
+        function setQuestion(text) {
+            if (handle && handle.update) handle.update({ question: text, context: "control" });
+            var input = target.querySelector(".gb-entity-question");
+            if (input) input.focus();
+        }
+        controls.addEventListener("click", function () {
+            setQuestion(t("browser-chat-controls-q", "Explain the Back, Forward and Reload controls and their keyboard shortcuts."));
+        });
+        error.addEventListener("click", function () {
+            setQuestion(t("browser-chat-error-q", "Explain this embedding error and what I can do next, without sending the address or page text."));
         });
     }
 

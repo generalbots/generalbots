@@ -122,7 +122,7 @@ assert.ok(fs.existsSync(path.join(suite, "hr/tests/candidate_review_test.js")),
 
 const routes = readRepo("botserver/crates/botsecurity-auth/src/rbac_middleware/routes_admin.rs");
 function roleGate(prefix, method) {
-  const at = routes.indexOf('RoutePermission::new("' + prefix + '", "' + method + '")');
+  const at = routes.indexOf('RoutePermission::new("' + prefix + '", "' + method + '", "")');
   assert.ok(at >= 0, prefix + " " + method + " is declared");
   const tail = routes.slice(at, at + 260);
   assert.ok(tail.includes('.with_roles(vec!["Admin".into(), "SuperAdmin".into()])'),

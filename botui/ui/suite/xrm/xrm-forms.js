@@ -33,6 +33,21 @@
         return capability ? { "X-Browser-Capability": capability } : {};
     }
 
+    var CAPABILITY_PREFIX = "xrm-browser-capability:";
+
+    function rememberCapability(sessionId, capability) {
+        if (!sessionId || !capability) return "";
+        try { window.sessionStorage.setItem(CAPABILITY_PREFIX + sessionId, capability); }
+        catch (_) { return capability; }
+        return capability;
+    }
+
+    function capabilityFor(sessionId) {
+        if (!sessionId) return "";
+        try { return window.sessionStorage.getItem(CAPABILITY_PREFIX + sessionId) || ""; }
+        catch (_) { return ""; }
+    }
+
     function applyStep(sessionId, capability, step) {
         if (!step || step.op !== "fill" || !step.selector || typeof step.text !== "string") {
             return Promise.resolve();

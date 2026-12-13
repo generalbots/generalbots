@@ -68,8 +68,10 @@ None: every advertised name has a registration.
 
 `get_unavailable_keywords()` lists verbs that were removed from the catalog
 because no `register_custom_syntax`, `register_fn`, directive or rewrite
-executes them. A script using one fails at compile time; the alternative
-column names the surface to use instead, or says there is no BASIC form.
+executes them. The governance and multi-bot phrases are rejected by the
+compiler with `E-BAS-0002` before any effect; the rest have no dispatch.
+The alternative column names the surface to use instead, or says there is
+no BASIC form.
 
 | Verb | Alternative | `.bas` files with a statement |
 |---|---|---|

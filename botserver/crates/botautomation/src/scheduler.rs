@@ -14,19 +14,20 @@ const TICK_SECS: u64 = 30;
 
 /// #3573 — the bot scope a due schedule is about to drive, read at fire time.
 ///
-/// A `None` result (unknown bot, pool error) is a refusal: delayed work must
-/// fail closed rather than run against a bot that no longer exists or whose
-/// tenant changed after the schedule was created.
-fn bot_scope_for_schedule(state: &AutomationService, bot_id: Uuid) -> Option<(Uuid, Uuid)> {
-    let mut conn = state.pool().get().ok()?;
+/// `Ok(None)` means the bot no longer exists (a permanent refusal); `Err(())`
+/// means the lookup itself failed (transient — skip this tick, keep the row).
+fn bot_scope_for_schedule(
+    state: &AutomationService,
+    bot_id: Uuid,
+) -> Result<Option<(Uuid, Uuid)>, ()> {
+    let mut conn = state.pool().get().map_err(|_| ())?;
     use botschema::bots::dsl as b;
     b::bots
         .filter(b::id.eq(bot_id))
         .select((b::org_id, b::branch_id))
         .first::<(Uuid, Uuid)>(&mut conn)
         .optional()
-        .ok()
-        .flatten()
+        .map_err(|_| ())
 }
 
 fn disable_schedule(conn: &mut diesel::PgConnection, schedule_id: Uuid) {
@@ -63,7 +64,16 @@ fn fire_schedule(state: &Arc<AutomationService>, schedule: &AgentSchedule) {
     // #3573 — re-authorize at execution time. The row was authorized when it
     // was created; the owner/org/bot may have changed since then.
     let scope = DelayedWorkScope::new(schedule.owner_user_id, schedule.org_id, schedule.branch_id);
-    let bot_scope = bot_scope_for_schedule(state, schedule.bot_id);
+    let bot_scope = match bot_scope_for_schedule(state, schedule.bot_id) {
+        Ok(scope) => scope,
+        Err(()) => {
+            tracing::warn!(
+                "[automation] skipping due schedule {}: bot scope lookup failed",
+                schedule.id
+            );
+            return;
+        }
+    };
     if let Err(refusal) = delayed_work_is_authorized(schedule.enabled, scope, bot_scope) {
         tracing::warn!(
             "[automation] refusing due schedule {}: {}",

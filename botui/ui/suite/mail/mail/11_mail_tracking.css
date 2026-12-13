@@ -134,3 +134,41 @@
 .mail-sent-summary a {
     color: var(--id-accent);
 }
+
+.mail-tracking-prefs {
+    margin: var(--id-space-3) var(--id-space-2);
+    padding: var(--id-space-2) var(--id-space-3);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface);
+    color: var(--id-text);
+    font-size: var(--id-text-xs);
+}
+
+.mail-tracking-prefs summary {
+    cursor: pointer;
+    color: var(--id-muted);
+}
+
+.mail-tracking-pref,
+.mail-tracking-quiet {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--id-space-2);
+    align-items: center;
+    margin: var(--id-space-2) 0;
+}
+
+.mail-tracking-quiet input {
+    width: 4em;
+    padding: var(--id-space-1);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
+    color: var(--id-text);
+}
+
+.mail-tracking-prefs-status {
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}

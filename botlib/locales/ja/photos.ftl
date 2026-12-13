@@ -81,3 +81,21 @@ photos-wallpaper-mint = ミント
 photos-wallpaper-graphite = グラファイト
 photos-wallpaper-nebula = 星雲
 photos-wallpaper-coral = コーラル
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+photos-lb-preview = デスクトップのプレビュー
+photos-lb-tools = 壁紙のフィットと位置
+photos-lb-position = 位置
+photos-lb-center = 中央
+photos-lb-top = 上
+photos-lb-bottom = 下
+photos-lb-left = 左
+photos-lb-right = 右
+photos-lb-preview-hint = プレビューのみ。背景に設定を選ぶまでデスクトップは変わりません。
+photos-lb-applied = 背景を適用しました。元の画像は変更されていません。
+photos-wallpaper-fill = 埋める
+photos-wallpaper-undone = 前の背景に戻しました。
+photos-wallpaper-photo-applied = 写真をデスクトップの背景に設定しました。
+photos-wallpaper-photo-missing = 保存された写真を利用できません。別の画像を選んでください。

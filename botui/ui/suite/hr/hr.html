@@ -163,8 +163,15 @@
 </div>
 <p class="hr-queue-description" data-i18n="hr-queue-description">Only explicit applications appear here. Review unclassified imports separately.</p>
 <p class="hr-queue-hint" data-i18n="hr-review-keyboard-hint">Open a record's review panel to advance it to a vacancy, hold it, reject it or mark it unrelated. A reason is required and the decision records the reviewer and time.</p>
+<div class="hr-candidate-tools">
 <input type="search" class="search-input" id="hrCandidateSearch" data-i18n-aria-label="action-search" data-i18n-placeholder="action-search" placeholder="Search">
+<button type="button" class="btn-secondary gb-entity-chat-trigger" id="hr-ask-chat"
+        data-i18n="hr-ask-chat" data-i18n-aria-label="hr-ask-chat">Process guidance</button>
+</div>
+<div class="hr-candidate-layout">
 <div class="job-list" id="hrCandidateList" role="status" aria-live="polite"></div>
+<aside class="hr-candidate-detail" id="hrCandidateDetail" aria-live="polite" hidden></aside>
+</div>
 <footer class="hr-candidate-footer">
 <button class="btn-secondary" id="hrCandidatePrev" data-i18n="action-previous">Previous</button>
 <span id="hrCandidateCount" role="status" aria-live="polite"></span>
@@ -255,5 +262,8 @@
 <script src="/suite/hr/modules/04_candidates.js?v=3"></script>
 <script src="/suite/hr/modules/05_attendance_perf.js"></script>
 <script src="/suite/hr/modules/06_boot.js"></script>
+<div id="hr-chat-host" class="hr-chat-host" aria-live="polite"></div>
+<script src="/suite/js/entity-chat.js"></script>
+<script src="/suite/hr/modules/07_candidate_actions.js?v=1"></script>
 <script src="/suite/hr/modules/07_chat.js"></script>
 

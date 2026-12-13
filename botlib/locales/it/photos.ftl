@@ -81,3 +81,21 @@ photos-wallpaper-mint = Menta
 photos-wallpaper-graphite = Grafite
 photos-wallpaper-nebula = Nebulosa
 photos-wallpaper-coral = Corallo
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+photos-lb-preview = Anteprima desktop
+photos-lb-tools = Adattamento e posizione dello sfondo
+photos-lb-position = Posizione
+photos-lb-center = Centro
+photos-lb-top = In alto
+photos-lb-bottom = In basso
+photos-lb-left = A sinistra
+photos-lb-right = A destra
+photos-lb-preview-hint = Solo anteprima. Il desktop resta invariato finché non scegli Imposta come sfondo.
+photos-lb-applied = Sfondo applicato. L’immagine di origine non è stata modificata.
+photos-wallpaper-fill = Riempi
+photos-wallpaper-undone = Lo sfondo precedente è stato ripristinato.
+photos-wallpaper-photo-applied = La tua foto è ora lo sfondo del desktop.
+photos-wallpaper-photo-missing = La foto salvata non è disponibile. Scegli un’altra immagine.

@@ -13,4 +13,5 @@ pub mod snooze;
 pub mod thread_assist_api;
 pub mod tone_api;
 pub mod tracking;
+pub mod tracking_notify_api;
 pub mod tracking_views;

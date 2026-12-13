@@ -84,6 +84,9 @@ pub fn list_html(records: &[TrackingStatusResponse]) -> String {
         }
     }
     html.push_str("</div>");
+    html.push_str(
+        r##"<details class="mail-tracking-prefs"><summary data-i18n="mail-tracking-prefs">Notification settings</summary><label class="mail-tracking-pref"><input type="checkbox" id="mail-tracking-mute" /> <span data-i18n="mail-tracking-mute">Mute possible-open notifications for 24 hours</span></label><div class="mail-tracking-quiet"><span data-i18n="mail-tracking-quiet">Quiet hours</span><label><span data-i18n="mail-tracking-quiet-from">from</span> <input type="number" id="mail-tracking-quiet-start" min="0" max="23" /></label><label><span data-i18n="mail-tracking-quiet-to">to</span> <input type="number" id="mail-tracking-quiet-end" min="0" max="23" /></label></div><button type="button" class="btn-secondary" data-tracking-prefs data-i18n="mail-tracking-prefs-save">Save notification settings</button><p class="mail-tracking-prefs-status" id="mail-tracking-prefs-status" role="status" aria-live="polite"></p></details>"##,
+    );
     html
 }
 

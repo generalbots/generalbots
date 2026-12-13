@@ -81,3 +81,21 @@ photos-wallpaper-mint = Minze
 photos-wallpaper-graphite = Graphit
 photos-wallpaper-nebula = Nebel
 photos-wallpaper-coral = Koralle
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+photos-lb-preview = Desktop-Vorschau
+photos-lb-tools = Anpassung und Position des Hintergrunds
+photos-lb-position = Position
+photos-lb-center = Mitte
+photos-lb-top = Oben
+photos-lb-bottom = Unten
+photos-lb-left = Links
+photos-lb-right = Rechts
+photos-lb-preview-hint = Nur Vorschau. Der Desktop bleibt unverändert, bis Sie Als Hintergrund festlegen wählen.
+photos-lb-applied = Hintergrund angewendet. Das Originalbild wurde nicht verändert.
+photos-wallpaper-fill = Füllen
+photos-wallpaper-undone = Der vorherige Hintergrund wurde wiederhergestellt.
+photos-wallpaper-photo-applied = Ihr Foto ist jetzt der Desktop-Hintergrund.
+photos-wallpaper-photo-missing = Ihr gespeichertes Foto ist nicht verfügbar. Wählen Sie ein anderes Bild.

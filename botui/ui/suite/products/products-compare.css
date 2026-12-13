@@ -1,4 +1,6 @@
 /* #3512 — split catalog price comparison; identity tokens only. */
+@import url("/suite/css/entity-chat.css");
+@import url("/suite/js/entity-chat.css");
 .products-compare {
     margin: 16px 24px 24px;
     padding: 16px;

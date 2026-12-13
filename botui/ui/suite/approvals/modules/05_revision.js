@@ -89,10 +89,30 @@
     Object.keys(next).forEach(function (key) { state[key] = next[key]; });
     render();
     A.state.revisionStale = state.stale;
-    if (A.render && typeof A.render.renderDetail === "function" && A.state.record) {
+    if (A.state.record) {
+      var draft = {
+        actor: draftValue("apprActor"), reason: draftValue("apprReason"),
+        comment: draftValue("apprComment"), hash: draftValue("apprHash")
+      };
       A.render.renderDetail(A.state.record);
       A.render.renderActions(A.state.record);
+      restoreDraft(draft);
     }
+  }
+
+  function draftValue(id) {
+    var el = document.getElementById(id);
+    return el ? el.value : "";
+  }
+
+  function restoreDraft(draft) {
+    if (!draft) return;
+    var fields = { apprActor: draft.actor, apprReason: draft.reason,
+      apprComment: draft.comment, apprHash: draft.hash };
+    Object.keys(fields).forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.value = fields[id];
+    });
   }
 
   function load(record) {

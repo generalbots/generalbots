@@ -81,3 +81,21 @@ photos-wallpaper-mint = Mint
 photos-wallpaper-graphite = Graphite
 photos-wallpaper-nebula = Nebula
 photos-wallpaper-coral = Coral
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+photos-lb-preview = Desktop preview
+photos-lb-tools = Wallpaper fit and position
+photos-lb-position = Position
+photos-lb-center = Center
+photos-lb-top = Top
+photos-lb-bottom = Bottom
+photos-lb-left = Left
+photos-lb-right = Right
+photos-lb-preview-hint = Preview only. The desktop stays unchanged until you choose Set as background.
+photos-lb-applied = Background applied. The source image was not changed.
+photos-wallpaper-fill = Fill
+photos-wallpaper-undone = The previous background was restored.
+photos-wallpaper-photo-applied = Your photo is now the desktop background.
+photos-wallpaper-photo-missing = Your saved photo is unavailable. Choose another image.

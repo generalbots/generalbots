@@ -4,8 +4,7 @@
    failures stay separate from the offline help links, and no device identifier
    or diagnostic dump is ever handed to Chat or the clipboard. */
 (function () {
-  var state = { config: null, version: "", licenseRecord: "", licenses: [], licenseTrigger: null, component: null };
-  var recordsLoaded = false;
+  var state = { config: null, version: "" };
 
   function t(key, fallback, params) {
     var value = window.gbT ? window.gbT(key, fallback) : fallback;
@@ -211,9 +210,7 @@
       licenses.className = "btn-secondary btn-sm";
       licenses.textContent = t("about-component-licenses", "View license");
       licenses.addEventListener("click", function () {
-        state.component = details;
-        state.licenseTrigger = licenses;
-        openLicenses(item.name);
+        if (window.GBAboutLicenses) window.GBAboutLicenses.open(item.name);
       });
       actions.appendChild(ask);
       actions.appendChild(licenses);
@@ -224,105 +221,9 @@
     });
   }
 
-  function parseLicenses(record) {
-    var lines = String(record || "").split(/\r?\n/);
-    var entries = [];
-    var currentEntry = null;
-    lines.forEach(function (line) {
-      var heading = line.match(/^#{2,4}\s+(.+?)\s*$/);
-      if (heading) {
-        currentEntry = { title: heading[1], body: [] };
-        entries.push(currentEntry);
-        return;
-      }
-      if (!currentEntry) return;
-      currentEntry.body.push(line);
-    });
-    if (!entries.length && String(record || "").trim()) {
-      entries.push({ title: t("about-licenses-record-title", "Component record"), body: lines });
-    }
-    return entries.map(function (entry) {
-      return {
-        title: entry.title,
-        body: entry.body.join("\n").trim(),
-        haystack: (entry.title + " " + entry.body.join(" ")).toLowerCase()
-      };
-    });
-  }
+  function parseLicensesMoved() { /* license parsing lives in about-licenses-search.js */ }
 
-  function ensureLicenseData() {
-    if (recordsLoaded) return Promise.resolve(state.licenses);
-    recordsLoaded = true;
-    return Promise.all([
-      fetch("/suite/about/licenses/NOTICE", { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).catch(function () { return ""; }),
-      fetch("/suite/about/licenses/LICENSES-desktop.md", { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).catch(function () { return ""; })
-    ]).then(function (result) {
-      state.licenseRecord = result[1] || "";
-      var notice = $("gb-licenses-notice");
-      var record = $("gb-licenses-record");
-      if (notice && result[0]) notice.textContent = result[0];
-      if (record && state.licenseRecord) record.textContent = state.licenseRecord;
-      state.licenses = parseLicenses(state.licenseRecord);
-      state.licensesLoaded = true;
-      return state.licenses;
-    });
-  }
-
-  function renderLicenseEntries(query) {
-    var list = $("gb-licenses-list");
-    var empty = $("gb-licenses-empty");
-    if (!list) return;
-    var q = String(query || "").trim().toLowerCase();
-    var matches = state.licenses.filter(function (entry) {
-      return !q || entry.haystack.indexOf(q) !== -1;
-    });
-    list.textContent = "";
-    show(empty, matches.length === 0 && !!q);
-    matches.forEach(function (entry, index) {
-      var details = document.createElement("details");
-      details.className = "gb-license-entry";
-      if (index === 0 && q) details.open = true;
-      var summary = document.createElement("summary");
-      summary.textContent = entry.title;
-      details.appendChild(summary);
-      var body = document.createElement("pre");
-      body.className = "gb-licenses-text";
-      body.tabIndex = 0;
-      body.textContent = entry.body;
-      details.appendChild(body);
-      list.appendChild(details);
-    });
-  }
-
-  function openLicenses(query) {
-    var panel = $("gb-licenses-panel");
-    if (!panel) return;
-    state.licenseTrigger = state.licenseTrigger || document.activeElement;
-    panel.hidden = false;
-    ensureLicenseData().then(function () {
-      var search = $("gb-licenses-search");
-      if (search && query) search.value = query;
-      renderLicenseEntries(search ? search.value : "");
-      var heading = $("gb-licenses-heading");
-      if (heading) {
-        heading.setAttribute("tabindex", "-1");
-        heading.focus({ preventScroll: false });
-      }
-    });
-  }
-
-  function closeLicenses() {
-    var panel = $("gb-licenses-panel");
-    if (!panel) return;
-    panel.hidden = true;
-    var target = state.licenseTrigger;
-    state.licenseTrigger = null;
-    if (target && target.isConnected && typeof target.focus === "function") {
-      var details = target.closest ? target.closest("details") : null;
-      if (details) details.open = true;
-      target.focus({ preventScroll: false });
-    }
-  }
+  function ensureLicenseDataMoved() { /* license data lives in about-licenses-search.js */ }
 
   function showDiagnostics() {
     var box = $("about-diagnostics");

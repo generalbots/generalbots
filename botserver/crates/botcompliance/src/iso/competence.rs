@@ -162,6 +162,25 @@ pub struct TrainingRequirement {
     pub validity_days: i64,
 }
 
+/// Merge one rule into the requirement list, keeping the stricter validity when
+/// two roles require the same training.
+fn apply_rule(requirements: &mut Vec<TrainingRequirement>, rule: RoleTrainingRule) {
+    for training in rule.trainings {
+        if let Some(index) = requirements
+            .iter()
+            .position(|requirement| &requirement.training_type == training)
+        {
+            let existing = &mut requirements[index];
+            existing.validity_days = existing.validity_days.min(rule.validity_days);
+        } else {
+            requirements.push(TrainingRequirement {
+                training_type: training.clone(),
+                validity_days: rule.validity_days,
+            });
+        }
+    }
+}
+
 /// Union of the requirements of every role the user holds.
 ///
 /// When the same training is required by two roles, the shorter validity wins so
@@ -169,30 +188,13 @@ pub struct TrainingRequirement {
 pub fn requirements_for_roles(roles: &[String]) -> Vec<TrainingRequirement> {
     let mut requirements: Vec<TrainingRequirement> = Vec::new();
 
-    let mut apply = |rule: RoleTrainingRule| {
-        for training in rule.trainings {
-            if let Some(index) = requirements
-                .iter()
-                .position(|requirement| &requirement.training_type == training)
-            {
-                let existing = &mut requirements[index];
-                existing.validity_days = existing.validity_days.min(rule.validity_days);
-            } else {
-                requirements.push(TrainingRequirement {
-                    training_type: training.clone(),
-                    validity_days: rule.validity_days,
-                });
-            }
-        }
-    };
-
     if roles.is_empty() {
         // An account with no role still needs the baseline awareness training.
         if let Some(rule) = ROLE_TRAINING_RULES
             .iter()
             .find(|rule| rule.role == "standard_user")
         {
-            apply(*rule);
+            apply_rule(&mut requirements, *rule);
         }
         return requirements;
     }
@@ -202,12 +204,12 @@ pub fn requirements_for_roles(roles: &[String]) -> Vec<TrainingRequirement> {
         let mut matched = false;
         for rule in ROLE_TRAINING_RULES {
             if rule.role == normalized {
-                apply(*rule);
+                apply_rule(&mut requirements, *rule);
                 matched = true;
             }
         }
         if !matched {
-            apply(fallback_rule());
+            apply_rule(&mut requirements, fallback_rule());
         }
     }
 

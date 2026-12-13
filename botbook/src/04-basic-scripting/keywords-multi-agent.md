@@ -19,6 +19,13 @@ Multi-agent orchestration enables:
 | `DELEGATE TO BOT` | `result = DELEGATE "msg" TO BOT "name"` | Send task to another bot |
 | `BROADCAST` | `BROADCAST "message" TO recipients` | Send to an explicit recipient list; `TO BOTS` is not registered |
 | `TRANSFER TO HUMAN` | `TRANSFER TO HUMAN` | Hand the conversation to a person; `TRANSFER CONVERSATION` is not registered |
+
+| Call | Registered | Destination | Ownership change |
+|------|------------|-------------|------------------|
+| `BROADCAST "message" TO recipients` | yes | explicit list (channel address or web session) | none |
+| `TRANSFER TO HUMAN` | yes | human service-desk queue | turn leaves the bot flow; no bot-to-bot transfer |
+| `BROADCAST "message" TO BOTS` | no | — | none; E-BAS-0002 |
+| `TRANSFER CONVERSATION TO "bot"` | no | — | none; E-BAS-0002 |
 | `BOT REFLECTION` | `BOT REFLECTION true` | Enable agent self-analysis |
 | `BOT REFLECTION INSIGHTS` | `insights = BOT REFLECTION INSIGHTS()` | Get reflection results |
 

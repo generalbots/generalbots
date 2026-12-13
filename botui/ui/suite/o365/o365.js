@@ -1,6 +1,69 @@
 if (window.GBAppLifecycle) GBAppLifecycle.begin("o365");
 (function(){
-var state={sharepointSites:[],calendarEvents:[],onedriveFiles:[],teams:[],currentTab:'sharepoint',currentFolder:'root',folderStack:[{id:'root',name:'Root'}]};
+var state={sharepointSites:[],calendarEvents:[],onedriveFiles:[],teams:[],currentTab:'sharepoint',currentFolder:'root',folderStack:[{id:'root',name:'Root'}],status:{}};
+var TAB_NAMES={sharepoint:'SharePoint',calendar:'Calendar',onedrive:'Drive',teams:'Teams'};
+
+function t(key,fallback,params){
+    if(typeof window.gbT!=='function')return fallback;
+    var value=window.gbT(key,fallback,params||{});
+    return value==null?fallback:String(value);
+}
+
+function setTabStatus(tab,status,detail){
+    // status: uninitialized | loading | connected | empty | error | denied
+    state.status[tab]=state.status[tab]||{};
+    state.status[tab].status=status;
+    state.status[tab].detail=detail||'';
+    if(status==='connected'||status==='empty')state.status[tab].lastSync=Date.now();
+    renderConnBar(tab);
+}
+
+function statusCopy(status){
+    if(status==='loading')return t('o365-status-loading','Loading…');
+    if(status==='connected')return t('o365-status-connected','Connected');
+    if(status==='empty')return t('o365-status-empty','Connected · no results');
+    if(status==='denied')return t('o365-status-denied','Permission denied');
+    if(status==='error')return t('o365-status-error','Could not load');
+    return t('o365-status-uninitialized','Not checked yet');
+}
+
+function renderConnBar(tab){
+    var panel=document.getElementById('panel-'+tab);
+    if(!panel)return;
+    var bar=document.getElementById('o365-conn-'+tab);
+    if(!bar){
+        bar=document.createElement('div');
+        bar.id='o365-conn-'+tab;
+        bar.className='o365-conn';
+        bar.setAttribute('role','status');
+        bar.setAttribute('aria-live','polite');
+        panel.insertBefore(bar,panel.firstChild);
+    }
+    var info=state.status[tab]||{status:'uninitialized'};
+    var last=info.lastSync?gbFormatDateTime(new Date(info.lastSync)):t('o365-never','Never');
+    var mark=info.status==='error'||info.status==='denied'?' is-error':info.status==='connected'||info.status==='empty'?' is-ok':'';
+    bar.innerHTML='<span class="o365-conn-dot'+mark+'" aria-hidden="true"></span>'
+        +'<span class="o365-conn-text">'+escapeHtml(statusCopy(info.status))+'</span>'
+        +'<span class="o365-conn-sync">'+escapeHtml(t('o365-last-sync','Last Sync'))+': '+escapeHtml(last)+'</span>'
+        +'<button type="button" class="o365-btn o365-conn-refresh" data-o365-refresh="'+escapeHtml(tab)+'">'+escapeHtml(t('o365-refresh-scope','Refresh this tab'))+'</button>';
+    if(info.status==='error'||info.status==='denied'){
+        var hint=document.createElement('span');
+        hint.className='o365-conn-hint';
+        hint.textContent=t('o365-permission-hint',
+            'Check that the workspace connection grants access to this service, then try again.');
+        bar.appendChild(hint);
+    }
+}
+
+function clearCached(){
+    state.sharepointSites=[];
+    state.calendarEvents=[];
+    state.onedriveFiles=[];
+    state.teams=[];
+    state.status={};
+    ['sharepoint','calendar','onedrive','teams'].forEach(function(tab){renderConnBar(tab)});
+    updateStats();
+}
 
 var kit = window.GBAppKit;
 function escapeHtml(value){ return kit.escapeHtml(value); }
