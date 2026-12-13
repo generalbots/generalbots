@@ -82,7 +82,10 @@ function renderDetail() {
         detail.dataset.state = "empty";
         detail.innerHTML = '<div class="mem-detail-empty" role="status">' +
             memEsc(memT("memory-detail-empty", "Select a memory to review it.")) + "</div>";
-        if (MemState.memAssist) MemState.memAssist.setContext("");
+        if (MemState.memAssist && MemState.assistContext) {
+            MemState.memAssist.setContext("");
+            MemState.assistContext = "";
+        }
         return;
     }
     const busy = MemState.saving || MemState.forgetting;
@@ -121,7 +124,11 @@ function renderDetail() {
     const forgotBox = detail.querySelector("[data-mem-forget-box]");
     if (forgotBox) forgotBox.hidden = !MemState.forgetOpen;
     updateCompare();
-    if (MemState.memAssist) MemState.memAssist.setContext(memAssistContext(item));
+    const nextContext = memAssistContext(item);
+    if (MemState.memAssist && nextContext !== MemState.assistContext) {
+        MemState.memAssist.setContext(nextContext);
+        MemState.assistContext = nextContext;
+    }
     memRememberReturn(item);
 }
 

@@ -353,6 +353,7 @@ mail-signature-name-required = 서명에 이름을 지정하세요.
 mail-signature-load-failed = 서명을 불러올 수 없습니다.
 mail-signature-insert = 서명 삽입
 mail-signature-default = 기본
+mail-signature-preview = 서명 미리보기
 mail-signature-rendering = 이미지 렌더링 중…
 mail-signature-logo-ready = 로고 확인 완료.
 mail-signature-save-failed = 서명이 저장되지 않았습니다.

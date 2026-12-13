@@ -353,6 +353,7 @@ mail-signature-name-required = Dê um nome à assinatura.
 mail-signature-load-failed = Não foi possível carregar a assinatura.
 mail-signature-insert = Inserir assinatura
 mail-signature-default = Padrão
+mail-signature-preview = Prévia da assinatura
 mail-signature-rendering = Gerando a imagem…
 mail-signature-logo-ready = Logotipo verificado e pronto.
 mail-signature-save-failed = A assinatura não foi salva.

@@ -1,7 +1,6 @@
 //! Offline tests for the signature design and JPEG bounds (#3484).
 
 use super::*;
-use crate::signature_vector::sanitize_output_html;
 
 #[test]
 fn rejects_script_and_external_resources() {

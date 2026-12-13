@@ -99,7 +99,7 @@
             '        <label class="checkbox-label"><input id="sig-default" type="checkbox" checked /> <span data-i18n="mail-signature-default">Default</span></label>',
             '      </fieldset>',
             '    </div>',
-            '    <div class="signature-preview" role="region" aria-label="Signature preview">',
+            '    <div class="signature-preview" role="region" data-i18n-aria-label="mail-signature-preview">',
             '      <div class="signature-preview-tabs" role="tablist">',
             '        <button type="button" role="tab" aria-selected="true" data-preview="desktop" data-i18n="mail-signature-preview-desktop">Desktop</button>',
             '        <button type="button" role="tab" aria-selected="false" data-preview="narrow" data-i18n="mail-signature-preview-narrow">Narrow</button>',

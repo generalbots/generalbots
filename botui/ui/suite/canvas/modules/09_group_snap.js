@@ -321,7 +321,7 @@
             else if (typeof baseUpdate === "function") baseUpdate(prop, value);
             return;
         }
-        var primary = C.selectedElement || list[0];
+        var primary = list.indexOf(C.selectedElement) !== -1 ? C.selectedElement : list[0];
         if (prop === "x" || prop === "y") {
             var next = parseInt(value, 10) || 0;
             var current = prop === "x" ? primary.x : primary.y;
@@ -345,7 +345,7 @@
             C.renderLayers();
             return;
         }
-        if (typeof baseUpdate === "function") baseUpdate(prop, value);
+        if (typeof baseUpdate === "function" && primary === C.selectedElement) baseUpdate(prop, value);
         if (list.length > 1 && (prop === "strokeColor" || prop === "fillColor" || prop === "opacity")) {
             list.forEach(function (el) {
                 if (prop === "strokeColor") el.stroke = value;

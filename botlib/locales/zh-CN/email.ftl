@@ -353,6 +353,7 @@ mail-signature-name-required = 请为签名命名。
 mail-signature-load-failed = 无法加载签名。
 mail-signature-insert = 插入签名
 mail-signature-default = 默认
+mail-signature-preview = 签名预览
 mail-signature-rendering = 正在生成图像…
 mail-signature-logo-ready = 标志已检查，准备就绪。
 mail-signature-save-failed = 签名未保存。

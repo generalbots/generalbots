@@ -47,9 +47,9 @@ fn job(status: &str, dry_run: bool) -> JobFacts {
         status: status.to_string(),
         destination: "bot.gbai/imports".to_string(),
         total: 10,
-        imported: 7,
+        imported: 8,
         skipped: 2,
-        failed: 1,
+        failed: 0,
         dry_run,
         updated_at: at(11),
     }
@@ -61,10 +61,10 @@ fn a_new_connection_starts_with_an_actionable_permission_and_test_step() {
     assert!(!status.permissions.reviewed);
     assert_eq!(
         status.steps.iter().map(|step| step.id).collect::<Vec<_>>(),
-        vec!["permissions", "target", "test", "first_sync"]
+        vec!["permissions", "test"]
     );
     assert_eq!(status.steps[0].state, "action");
-    assert_eq!(status.steps[2].state, "action");
+    assert_eq!(status.steps[1].state, "action");
     assert_eq!(status.first_sync.state, "not_applicable");
 }
 
@@ -88,7 +88,9 @@ fn a_failed_test_is_visible_and_does_not_count_as_verified() {
 
 #[test]
 fn a_finished_dry_run_is_a_preview_not_a_verified_import() {
-    let facts = job("completed", true);
+    let mut facts = job("completed", true);
+    facts.imported = 0;
+    facts.skipped = 0;
     let status = derive(&record("drive", Some("ready")), &[], Some(&facts));
     assert_eq!(status.first_sync.state, "preview_ready");
     assert!(status.first_sync.dry_run);
@@ -103,8 +105,8 @@ fn a_finished_import_verifies_the_target_and_reports_each_count() {
     let facts = job("completed", false);
     let status = derive(&record("drive", Some("ready")), &[], Some(&facts));
     assert_eq!(status.first_sync.state, "verified");
-    assert_eq!(status.first_sync.imported, 7);
-    assert_eq!(status.first_sync.failed, 1);
+    assert_eq!(status.first_sync.imported, 8);
+    assert_eq!(status.first_sync.failed, 0);
     assert_eq!(status.steps[3].state, "done");
     assert_eq!(status.target.as_deref(), Some("bot.gbai/imports"));
 }
@@ -120,10 +122,13 @@ fn a_completed_status_with_failed_items_is_still_partial() {
 
 #[test]
 fn a_partial_sync_offers_a_retry_that_replays_the_same_request() {
-    let facts = job("partial", false);
+    let mut facts = job("partial", false);
+    facts.imported = 7;
+    facts.skipped = 1;
+    facts.failed = 2;
     let status = derive(&record("drive", Some("ready")), &[], Some(&facts));
     assert_eq!(status.first_sync.state, "partial");
-    assert_eq!(status.first_sync.unresolved, 1);
+    assert_eq!(status.first_sync.unresolved, 2);
     assert!(status.first_sync.can_retry);
     assert_eq!(
         status.first_sync.retry_url.as_deref(),

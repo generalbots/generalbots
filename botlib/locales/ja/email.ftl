@@ -353,6 +353,7 @@ mail-signature-name-required = 署名に名前を付けてください。
 mail-signature-load-failed = 署名を読み込めませんでした。
 mail-signature-insert = 署名を挿入
 mail-signature-default = 既定
+mail-signature-preview = 署名プレビュー
 mail-signature-rendering = 画像を生成しています…
 mail-signature-logo-ready = ロゴを確認しました。
 mail-signature-save-failed = 署名を保存できませんでした。

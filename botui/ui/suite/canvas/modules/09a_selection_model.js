@@ -69,11 +69,15 @@
                 h: Math.abs(y2 - y1)
             };
         }
+        var width = number(el.width, 0);
+        var height = number(el.height, 0);
+        var x = number(el.x, 0);
+        var y = number(el.y, 0);
         return {
-            x: number(el.x, 0),
-            y: number(el.y, 0),
-            w: number(el.width, 0),
-            h: number(el.height, 0)
+            x: width < 0 ? x + width : x,
+            y: height < 0 ? y + height : y,
+            w: Math.abs(width),
+            h: Math.abs(height)
         };
     };
 
