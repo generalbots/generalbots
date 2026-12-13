@@ -52,10 +52,23 @@ class WindowManager {
     // #3347 — spreadsheet modules still mirror their state in window-global
     // names (`__LOADED_SHEET`, `SheetVirtualGrid`, worksheet index). A second
     // sheet window overwrites the first one's mirrors and both renderers spin.
-    // Keep one sheet window: opening another file replaces it.
-    if (id.indexOf("sheet-") === 0) {
-      const previousSheets = this.openWindows.filter((w) => w.id.indexOf("sheet-") === 0);
-      previousSheets.forEach((w) => this.close(w.id));
+    // Keep one sheet window: focus a sheet that is still initializing, and
+    // replace it only once it has settled, so closing it cannot race its first
+    // render.
+    const isSheetId = id === "sheet" || id.indexOf("sheet-") === 0;
+    if (isSheetId) {
+      const previousSheets = this.openWindows.filter(
+        (w) => w.id === "sheet" || w.id.indexOf("sheet-") === 0,
+      );
+      const previous = previousSheets.find((w) => w.id !== id);
+      if (previous) {
+        const settled = Date.now() - (previous.openedAt || 0) >= 8000;
+        if (!settled) {
+          this.focus(previous.id);
+          return;
+        }
+        previousSheets.forEach((w) => this.close(w.id));
+      }
     }
     const existingWindow = this.openWindows.find((w) => w.id === id);
     if (existingWindow) {
@@ -79,6 +92,7 @@ class WindowManager {
       isMaximized: false,
       isFullscreen: false,
       previousState: null,
+      openedAt: Date.now(),
     };
     this.openWindows.push(windowData);
 
