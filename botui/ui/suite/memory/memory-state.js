@@ -11,7 +11,7 @@ var MEM_STATE_DEFAULTS = {
     query: "", searchTimer: null, offset: 0, limit: 100, hasMore: false,
     loading: false, loadFailed: false, selectedId: null, pendingSelection: "",
     draft: "", forgetOpen: false, saving: false, forgetting: false, pinning: false,
-    lastFocus: null
+    lastFocus: null, assistContext: ""
 };
 var MemState = window.GBMemory && window.GBMemory.state;
 if (!MemState) MemState = {};

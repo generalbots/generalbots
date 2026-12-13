@@ -154,39 +154,6 @@
         C.renderLayers();
     }
 
-    C.renderLayers = function renderLayers() {
-        const list = document.getElementById("layers-list");
-        if (!list) return;
-        list.innerHTML = C.layers
-            .map(function (l) {
-                return (
-                    '<div class="layer-item' + (l.id === C.activeLayerId ? " active" : "") + '" data-layer-id="' + l.id + '">' +
-                    '<span class="layer-visibility" data-act="vis">' + (l.hidden ? (window.GBIcons ? window.GBIcons.html("eyeOff", 14) : "hidden") : (window.GBIcons ? window.GBIcons.html("eye", 14) : "visible")) + "</span>" +
-                    '<span class="layer-name">' + l.name + "</span>" +
-                    '<span class="layer-lock" data-act="lock">' + (l.locked ? (window.GBIcons ? window.GBIcons.html("lock", 14) : "locked") : (window.GBIcons ? window.GBIcons.html("unlock", 14) : "unlocked")) + "</span>" +
-                    "</div>"
-                );
-            })
-            .join("");
-        Array.prototype.forEach.call(list.querySelectorAll(".layer-item"), function (item) {
-            item.addEventListener("click", function (e) {
-                const id = item.getAttribute("data-layer-id");
-                if (e.target && e.target.getAttribute("data-act") === "vis") {
-                    const layer = C.layers.filter(function (l) { return l.id === id; })[0];
-                    if (layer) { layer.hidden = !layer.hidden; C.renderLayers(); C.redraw(); }
-                    return;
-                }
-                if (e.target && e.target.getAttribute("data-act") === "lock") {
-                    const layer = C.layers.filter(function (l) { return l.id === id; })[0];
-                    if (layer) { layer.locked = !layer.locked; C.renderLayers(); }
-                    return;
-                }
-                C.activeLayerId = id;
-                C.renderLayers();
-            });
-        });
-    }
-
     C.bringToFront = function bringToFront() {
         if (!C.selectedElement) return;
         C.elements = C.elements.filter(function (el) {
