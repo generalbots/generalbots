@@ -1746,6 +1746,7 @@ o365-status-unknown = ステータスを取得できません
 o365-items-count = { $count } 件
 o365-services-title = サービス
 o365-connect-hint = 設定で Microsoft アカウントを接続してこのサービスを同期してください。
+o365-connect-hint-sharepoint = SharePoint は Drive › 外部 から接続します。サイトの読み取り許可はそこで要求されます。
 o365-reconnect-hint = Microsoft の許可が期限切れまたは取り消されました。アカウントを再接続してください。
 o365-not-configured-hint = このデプロイには Microsoft OAuth クライアントが登録されていません。管理者に確認してください。
 o365-sync-error-hint = 前回の同期は完了しませんでした。再試行するか、アカウントを再接続してください。

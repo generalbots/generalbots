@@ -21,7 +21,7 @@
 
 .mail-folder-count {
     color: var(--id-muted);
-    font-size: var(--id-text-2xs);
+    font-size: var(--text-2xs);
     white-space: nowrap;
 }
 

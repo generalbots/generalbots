@@ -10,22 +10,6 @@
     return contract.tr(key, fallback, params);
   }
 
-  // Defensive role lookup, same contract as 99_init.js: a missing helper is
-  // "not an administrator", never a reason to abort the panel.
-  function isAdmin() {
-    try {
-      if (window.AuthService && typeof window.AuthService.isAdmin === "function") {
-        return !!window.AuthService.isAdmin();
-      }
-      if (window.GBAuth && typeof window.GBAuth.isAdmin === "function") {
-        return !!window.GBAuth.isAdmin();
-      }
-    } catch (error) {
-      console.warn("Events: role lookup failed", error);
-    }
-    return document.body.classList.contains("is-admin");
-  }
-
   function node(tag, className, text) {
     var el = document.createElement(tag);
     if (className) el.className = className;
@@ -47,23 +31,6 @@
     chat: null,
     chatEventId: ""
   };
-
-  function icon(name) {
-    var span = node("span", "events-icon");
-    span.setAttribute("aria-hidden", "true");
-    if (window.GBIcons && typeof window.GBIcons.html === "function" &&
-        window.GBIcons.names.indexOf(name) !== -1) {
-      span.innerHTML = window.GBIcons.html(name, 14);
-    }
-    return span;
-  }
-
-  function setButton(button, iconName, text) {
-    if (!button) return;
-    button.textContent = "";
-    if (iconName) button.appendChild(icon(iconName));
-    button.appendChild(document.createTextNode(text));
-  }
 
   function normalize(envelope) {
     var payload = envelope.payload || {};

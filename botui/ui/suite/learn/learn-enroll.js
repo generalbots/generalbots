@@ -247,11 +247,16 @@
       selected.enrollment_id = data.id || data.enrollment_id || selected.enrollment_id;
       selected.progress = Number(data.progress_percent || data.progress || selected.progress || 0);
       setPreviewStatus(t("learn-app-enrolled-ok", "Enrolled. Your progress will be saved as you complete lessons."));
+      var next = lessonsOf(selected).find(function (lesson) { return !lesson.completed; }) || null;
+      selected.current_lesson_id = next ? next.id : selected.current_lesson_id;
       api.loadCourses();
       api.loadProgress();
       if (btn) {
         btn.disabled = false;
-        btn.textContent = t("learn-app-enroll", "Enroll");
+        btn.textContent = next
+          ? t("learn-app-resume-lesson", "Resume lesson {order}", { order: next.lesson_order })
+          : t("learn-app-review", "Review");
+        btn.onclick = function () { resumeCourse(selected.id); };
       }
       return selected;
     }

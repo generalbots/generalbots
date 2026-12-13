@@ -153,6 +153,12 @@ fn a_term_absent_from_the_source_is_not_a_difference() {
 }
 
 #[test]
+fn a_segment_without_a_target_reports_no_difference_yet() {
+    let terms = vec![term("invoice", "Fatura")];
+    assert!(differences("The invoice is late.", "", &terms).is_empty());
+}
+
+#[test]
 fn differences_repeat_each_term_once() {
     let terms = vec![term("invoice", "Fatura"), term("invoice", "Fatura")];
     assert_eq!(differences("The invoice.", "A conta.", &terms).len(), 1);

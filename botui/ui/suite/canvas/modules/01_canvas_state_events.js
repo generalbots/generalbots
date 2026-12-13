@@ -256,6 +256,15 @@
             return;
         }
         if (C.currentTool === "select") {
+            if (C.dragCancelled) {
+                C.dragCancelled = false;
+                C.dragSnapshot = null;
+                C.snapGuides = [];
+                C.gapHints = [];
+                C.updateSelectionToolbar();
+                C.redraw();
+                return;
+            }
             if (C.dragSnapshot && C.dragMoved) C.saveHistory();
             C.dragSnapshot = null;
             C.snapGuides = [];

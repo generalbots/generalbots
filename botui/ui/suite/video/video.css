@@ -395,7 +395,7 @@
   display:inline-block;
   padding:1px var(--id-space-2);
   border-radius:var(--id-radius-pill);
-  font-size:var(--id-text-2xs);
+  font-size:var(--text-2xs);
   font-weight:600;
   text-transform:uppercase;
   letter-spacing:.04em;

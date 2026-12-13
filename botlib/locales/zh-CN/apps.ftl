@@ -1746,6 +1746,7 @@ o365-status-unknown = 状态不可用
 o365-items-count = { $count } 个项目
 o365-services-title = 服务
 o365-connect-hint = 在设置中连接 Microsoft 账户以同步此服务。
+o365-connect-hint-sharepoint = 请从 Drive › 外部 连接 SharePoint；网站读取权限在那里请求。
 o365-reconnect-hint = Microsoft 授权已过期或被撤销。请重新连接账户。
 o365-not-configured-hint = 此部署未注册 Microsoft OAuth 客户端。请联系管理员。
 o365-sync-error-hint = 上次同步未完成。请重试或重新连接账户。

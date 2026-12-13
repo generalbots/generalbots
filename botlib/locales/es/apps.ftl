@@ -1744,6 +1744,7 @@ o365-status-unknown = Estado no disponible
 o365-items-count = { $count } elementos
 o365-services-title = Servicios
 o365-connect-hint = Conecta la cuenta de Microsoft en Configuración para sincronizar este servicio.
+o365-connect-hint-sharepoint = Conecta SharePoint desde Drive › Externo; allí se solicita el permiso de lectura de Sitios.
 o365-reconnect-hint = La autorización de Microsoft caducó o fue revocada. Vuelve a conectar la cuenta para reanudar la sincronización.
 o365-not-configured-hint = No hay un cliente OAuth de Microsoft registrado en esta implementación. Solicítalo a un administrador.
 o365-sync-error-hint = La última sincronización no terminó. Inténtalo de nuevo o vuelve a conectar la cuenta.

@@ -385,7 +385,6 @@ async function testTypedNullAndCancel() {
             console.log("  \u2713 " + name);
         } catch (error) {
             console.log("  \u2717 " + name + " \u2014 " + error.message);
-            if (process.env.GB_TEST_STACK) console.log(error.stack);
             process.exitCode = 1;
         }
     }

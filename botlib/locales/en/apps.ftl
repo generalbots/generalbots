@@ -1749,6 +1749,7 @@ o365-status-unknown = Status unavailable
 o365-items-count = { $count } items
 o365-services-title = Services
 o365-connect-hint = Connect the Microsoft account in Settings to sync this service.
+o365-connect-hint-sharepoint = Connect SharePoint from Drive › External; the Sites read grant is requested there.
 o365-reconnect-hint = The Microsoft grant expired or was revoked. Reconnect the account to resume syncing.
 o365-not-configured-hint = No Microsoft OAuth client is registered for this deployment. Ask an administrator.
 o365-sync-error-hint = The last sync did not finish. Try again, or reconnect the account.

@@ -93,7 +93,7 @@
     margin: 10px 0 4px;
     padding: 0 10px;
     color: var(--id-muted);
-    font: 600 var(--id-text-2xs) var(--id-font-sans);
+    font: 600 var(--text-2xs) var(--id-font-sans);
     text-transform: uppercase;
     letter-spacing: 0.05em;
 }
@@ -236,7 +236,7 @@
 .label-count {
     flex: none;
     color: var(--id-muted);
-    font-size: var(--id-text-2xs);
+    font-size: var(--text-2xs);
 }
 
 .mail-label-list .label-dot,

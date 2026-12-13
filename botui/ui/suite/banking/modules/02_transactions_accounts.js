@@ -45,7 +45,7 @@ Object.assign(app, {
                 <td><input type="checkbox" class="tx-check" value="${this.esc(t.id)}"></td>
                 <td>${this.esc(t.date || '-')}</td>
                 <td>${this.esc(t.description || '-')}</td>
-                <td style="font-weight:600;color:${(parseFloat(t.amount)||0)<0?'var(--id-danger-icon)':'var(--id-success)'}">${this.fmtBRL(parseFloat(t.amount)||0)}</td>
+                <td style="font-weight:600;color:${Number(t.amount)<0?'var(--id-danger-icon)':'var(--id-success)'}">${this.fmtBRL(t.amount)}</td>
                 <td>${this.esc(t.platform || '-')}</td>
                 <td><span class="badge ${t.matched?'matched':'unmatched'}">${t.matched?'Matched':'Unmatched'}</span></td>
                 <td><span class="badge ${(t.status||'').toLowerCase()==='reconciled'?'matched':'pending'}">${this.esc(t.status||'pending')}</span></td>
@@ -69,7 +69,7 @@ Object.assign(app, {
                 <td><input type="checkbox" class="tx-check" value="${this.esc(t.id)}"></td>
                 <td>${this.esc(t.date || '-')}</td>
                 <td>${this.esc(t.description || '-')}</td>
-                <td style="font-weight:600;color:${(parseFloat(t.amount)||0)<0?'var(--id-danger-icon)':'var(--id-success)'}">${this.fmtBRL(parseFloat(t.amount)||0)}</td>
+                <td style="font-weight:600;color:${Number(t.amount)<0?'var(--id-danger-icon)':'var(--id-success)'}">${this.fmtBRL(t.amount)}</td>
                 <td>${this.esc(t.platform || '-')}</td>
                 <td><span class="badge ${t.matched?'matched':'unmatched'}">${t.matched?'Matched':'Unmatched'}</span></td>
                 <td><span class="badge ${(t.status||'').toLowerCase()==='reconciled'?'matched':'pending'}">${this.esc(t.status||'pending')}</span></td>
@@ -79,15 +79,19 @@ Object.assign(app, {
     },
 
     async loadStats() {
+        const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
         try {
             const s = await this.api('/api/banking/stats');
-            const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
             set('stat-total-in', this.fmtBRL(s.total_in));
             set('stat-total-out', this.fmtBRL(s.total_out));
             set('stat-net', this.fmtBRL(s.net));
-            set('stat-pending', s.pending);
-            set('stat-match-rate', (s.match_rate || 0).toFixed(1) + '%');
-        } catch (e) {   }
+            set('stat-pending', s.pending === null || s.pending === undefined ? '—' : String(s.pending));
+            const rate = Number(s.match_rate);
+            set('stat-match-rate', Number.isFinite(rate) ? rate.toFixed(1) + '%' : '—');
+        } catch (e) {
+            ['stat-total-in', 'stat-total-out', 'stat-net', 'stat-pending', 'stat-match-rate']
+                .forEach(id => set(id, '—'));
+        }
     },
 
     async loadAccounts() {

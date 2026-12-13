@@ -90,7 +90,7 @@
   padding: var(--id-space-2) var(--id-space-3);
   border: 1px solid var(--id-line);
   border-radius: var(--id-radius-sm);
-  background: var(--id-surface-2);
+  background: var(--id-fill);
   font-size: var(--id-text-sm);
   color: var(--id-muted);
 }

@@ -339,7 +339,7 @@
   padding: 0;
 }
 .tax-field-invalid { border-color: var(--id-danger) !important; }
-.tax-field-error { margin: 2px 0 0; color: var(--id-danger-text); font-size: var(--id-text-2xs); }
+.tax-field-error { margin: 2px 0 0; color: var(--id-danger-text); font-size: var(--text-2xs); }
 .tax-submit-status {
   margin-top: var(--id-space-2);
   display: flex;

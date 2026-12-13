@@ -23,7 +23,7 @@
   gap: var(--id-space-1);
   padding: var(--id-space-2);
   border-bottom: 1px solid var(--id-line);
-  background: var(--id-surface-2);
+  background: var(--id-fill);
 }
 
 .gb-notepad-find[hidden] {

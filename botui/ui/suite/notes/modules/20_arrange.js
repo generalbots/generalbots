@@ -123,12 +123,15 @@
         (target.closest("textarea") || target.closest("button"))) return;
     if (event.preventDefault) event.preventDefault();
     var key = card.getAttribute("data-key");
+    var note = noteAt(key);
     var rect = card.getBoundingClientRect();
     var origin = board.getBoundingClientRect();
     var width = rect.width || CARD_W;
     var height = rect.height || CARD_H;
-    var originX = clamp(rect.left - origin.left + (board.scrollLeft || 0));
-    var originY = clamp(rect.top - origin.top + (board.scrollTop || 0));
+    var originX = note && typeof note.x === "number"
+      ? note.x : clamp(rect.left - origin.left + (board.scrollLeft || 0));
+    var originY = note && typeof note.y === "number"
+      ? note.y : clamp(rect.top - origin.top + (board.scrollTop || 0));
     var startX = event.clientX;
     var startY = event.clientY;
     var lastX = originX;

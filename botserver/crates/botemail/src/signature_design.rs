@@ -291,7 +291,7 @@ pub fn prepare_jpeg(
     if bytes.len() > MAX_JPEG_BYTES {
         return reject("signature-image-too-large");
     }
-    if bytes.len() < 4 || bytes.get(0..2) != Some(&[0xFF, 0xD8]) {
+    if !bytes.starts_with(&[0xFF, 0xD8]) {
         return reject("signature-image-not-jpeg");
     }
     let reader = ImageReader::with_format(std::io::Cursor::new(&bytes), ImageFormat::Jpeg);

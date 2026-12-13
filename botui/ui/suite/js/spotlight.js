@@ -134,7 +134,16 @@ const Spotlight = (() => {
     if (!r) return;
     close();
     if (r.kind === "goal") {
-      if (window.AgentExecutor && r.goal) window.AgentExecutor.execute(r.goal);
+      // #3542 — the retired endpoint is never called. The goal becomes a
+      // reviewed Chat draft; nothing is sent or executed from search.
+      if (r.goal && window.GBEntityChat && typeof window.GBEntityChat.planGoal === "function") {
+        window.GBEntityChat.planGoal(r.goal);
+        return;
+      }
+      if (window.GBToasts) {
+        window.GBToasts.show(tr("chat-title", "Chat"), tr("chat-plan-goal-unavailable",
+          "Goal planning is unavailable in Chat right now. Your draft was kept."), "warning");
+      }
       return;
     }
     if (window.WindowManager) {

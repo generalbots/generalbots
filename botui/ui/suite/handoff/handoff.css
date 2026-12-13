@@ -138,7 +138,7 @@
 .handoff-modal.hidden{display:none}
 .handoff-modal-dialog--wide{width:min(720px,96vw)}
 .handoff-thread{display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow:auto;padding:4px 2px}
-.handoff-message{display:flex;flex-direction:column;gap:3px;max-width:86%;padding:8px 11px;border-radius:var(--id-radius-md);border:1px solid var(--id-line);background:var(--id-fill)}
+.handoff-message{display:flex;flex-direction:column;gap:3px;max-width:86%;padding:8px 11px;border-radius:var(--id-radius-control);border:1px solid var(--id-line);background:var(--id-fill)}
 .handoff-message--agent{align-self:flex-end;background:var(--id-accent-soft);border-color:var(--id-accent-soft)}
 .handoff-message-author{font-size:var(--text-2xs);font-weight:600;color:var(--id-muted);text-transform:uppercase;letter-spacing:.03em}
 .handoff-message-body{font-size:var(--id-text-xs);color:var(--id-ink);white-space:pre-wrap;word-break:break-word}

@@ -63,7 +63,8 @@ function testAddressHelpers() {
     assert.strictEqual(chips.isValid("ana@"), false, "a missing domain is invalid");
     assert.strictEqual(chips.isValid("ana @x.com"), false, "whitespace is invalid");
     assert.strictEqual(chips.isValid(""), false, "an empty address is invalid");
-    assert.strictEqual(chips.isValid("a@b"), true, "a short address is not guessed invalid");
+    assert.strictEqual(chips.isValid("a@b.co"), true, "a short address with a domain is accepted");
+    assert.strictEqual(chips.isValid("a@b"), false, "an address without a domain is invalid");
 
     assert.strictEqual(
         JSON.stringify(chips.splitTokens("a@x.com, b@y.com;\nc@z.com")),
