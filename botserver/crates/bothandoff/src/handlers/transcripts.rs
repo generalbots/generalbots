@@ -2,7 +2,7 @@ use axum::extract::Path;
 use axum::http::{HeaderMap, StatusCode};
 use diesel::OptionalExtension;
 
-use super::{api_error, events_for, queue_conn, transcript_json, ApiError, TranscriptRow};
+use super::{api_error, events_for, queue_conn, transcript_json, TranscriptRow};
 use crate::auth::require_actor;
 use diesel::RunQueryDsl;
 

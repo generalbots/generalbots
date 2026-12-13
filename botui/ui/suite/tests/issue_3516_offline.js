@@ -54,7 +54,7 @@ assert(inline.includes('storeSet(draftKey(current), "")'), "a successful publish
 assert(inline.includes("window.scrollTo(0, scrollTop)"), "a publish restores the reader scroll position");
 assert(inline.includes("Could not publish. Your text is still here."), "a failed publish keeps the text");
 assert(inline.includes("if (busy) return"), "a second click cannot post twice");
-assert(inline.includes("publish.disabled = busy || !allowed"), "posting permission gates the button");
+assert(inline.includes("publish.disabled = busy || !loaded || !allowed"), "posting permission and destination load gate the button");
 assert(inline.includes("can_post === false"), "a removed posting permission disables publishing");
 
 assert(inline.includes("social-attach-unavailable"), "attachments are reported as unsupported");

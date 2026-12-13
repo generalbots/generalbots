@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
-"""Native dialog guard (issues #2297/#2295).
+"""Native dialog guard (issues #2297/#2295, hardened for #3553).
 
 Suite UI must use the themed in-app dialogs (GBModal / GBToasts / GBAlerts)
 instead of blocking browser dialogs: alert/confirm/prompt are blocked inside
 the desktop-shell webview and cannot be themed or cancelled safely. The GB
 dialog systems themselves are exempt because they own the isolated fallback.
+
+The scan covers direct calls, ``.call``/``.apply`` wrappers, host aliases
+(``window``, ``globalThis``, ``self``, ``top``, ``parent``) and computed member
+calls, while ignoring comments, quoted sanitizer vectors and shadowed locals.
+
 
 Usage:
     python3 scripts/check_native_dialogs.py --check
@@ -37,8 +42,12 @@ ALLOWED_FILES = frozenset({
     Path("botui/ui/suite/js/gb-alerts.js"),
     Path("botui/ui/suite/js/gb-toasts.js"),
 })
+DIALOG_HOST = r"(?:(?:window|globalThis|self|top|parent)\s*\.\s*)?"
 NATIVE_DIALOG = re.compile(
-    r"(?<![\w$.'\"`])(?:(?:window|globalThis)\s*\.\s*)?(alert|confirm|prompt)\s*\("
+    rf"(?<![\w$.'\"`]){DIALOG_HOST}(alert|confirm|prompt)\s*(?:\.\s*(?:call|apply)\s*)?\("
+)
+COMPUTED_DIALOG = re.compile(
+    r"(?<![\w$.'\"`])(?:window|globalThis|self|top|parent)\s*\[\s*(['\"])(alert|confirm|prompt)\1\s*\]\s*\("
 )
 BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
 HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
@@ -86,6 +95,13 @@ def _strip_strings(text: str) -> str:
     return "".join(out)
 
 
+def _strip_comments(text: str) -> str:
+    """Blank comments but keep quoted text and executable call syntax."""
+    text = BLOCK_COMMENT.sub("", text)
+    text = HTML_COMMENT.sub("", text)
+    return LINE_COMMENT.sub("", text)
+
+
 def _strip_non_executable(text: str) -> str:
     """Blank comments and string contents while keeping call syntax.
 
@@ -93,20 +109,40 @@ def _strip_non_executable(text: str) -> str:
     executable call; `alert("x")` keeps its `alert(` prefix because only the
     quoted contents are removed.
     """
-    text = BLOCK_COMMENT.sub("", text)
-    text = HTML_COMMENT.sub("", text)
-    text = LINE_COMMENT.sub("", text)
-    return _strip_strings(text)
+    return _strip_strings(_strip_comments(text))
+
+
+def _in_quoted(text: str, position: int) -> bool:
+    """Return True when ``position`` falls inside a quoted JS literal."""
+    quote = ""
+    escaped = False
+    for char in text[:position]:
+        if quote:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == "\n" and quote != "`":
+                quote = ""
+            elif char == quote:
+                quote = ""
+        elif char in "'\"`":
+            quote = char
+    return bool(quote)
+
+
+def _computed_matches(text: str) -> list[re.Match[str]]:
+    """Return executable ``window["alert"](...)`` style calls outside strings."""
+    return [
+        match
+        for match in COMPUTED_DIALOG.finditer(text)
+        if not _in_quoted(text, match.start())
+    ]
 
 
 def _executable_matches(text: str) -> list[re.Match[str]]:
     matches = []
     for match in NATIVE_DIALOG.finditer(text):
-        # Literal sanitizer vectors (`alert(1)`, the payload the sanitizers
-        # must reject) are strings, not executable dialogs. Keep the exact
-        # argument so a real `alert(1)` call in production still fails.
-        if re.match(r"alert\(\s*1\b", text[match.start():]):
-            continue
         prefix = text[max(0, match.start() - 12):match.start()]
         if FUNCTION_DECL.search(prefix):
             continue
@@ -126,11 +162,15 @@ def scan_text(text: str) -> list[int]:
     stripped = _strip_non_executable(text)
     for match in _executable_matches(stripped):
         lines.add(stripped.count("\n", 0, match.start()) + 1)
+    commentless = _strip_comments(text)
+    for match in _computed_matches(commentless):
+        lines.add(commentless.count("\n", 0, match.start()) + 1)
     # Inline HTML handlers are executable but sit inside an attribute string
     # that the general pass strips. Scan their values on their own.
     for match in INLINE_HANDLER.finditer(text):
         value = match.group(1) if match.group(1) is not None else match.group(2) or ""
-        if _executable_matches(_strip_non_executable(value)):
+        stripped_value = _strip_non_executable(value)
+        if _executable_matches(stripped_value) or _computed_matches(_strip_comments(value)):
             lines.add(text.count("\n", 0, match.start()) + 1)
     return sorted(lines)
 
@@ -199,6 +239,14 @@ def self_test() -> int:
         'alert("bare")',
         'if (confirm("bare?")) go();',
         'onclick="prompt(\'name\')"',
+        "window.alert(1)",
+        'self.confirm("x")',
+        'top.prompt("x")',
+        'parent.alert("x")',
+        'window["alert"]("x")',
+        "globalThis['confirm']('x')",
+        'window.confirm.call(window, "x")',
+        'onclick="self.alert(\'x\')"',
     ]
     good = [
         'GBModal.confirm(message, onYes)',
@@ -210,6 +258,9 @@ def self_test() -> int:
         "function prompt() { return null; }",
         "var local = prompt();",
         '<!-- #2307 replaces native confirm() -->',
+        'var fixture = \'window["alert"]("x")\';',
+        'dialog.prompt("themed")',
+        'var copy = { alert: "text" };',
     ]
     failures = 0
     for line in bad:

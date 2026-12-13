@@ -254,10 +254,10 @@ the guided design (`design_json`) and the per-account scope (`account_scope`)
 apart from the delivered output (`content_html`/`content_plain`); only the
 bounded JPEG (`image_jpeg`, `image_cid`, `image_alt`) is sent, as a
 `multipart/related` inline part with a matching `Content-ID`
-(`signature_delivery.rs`, `signature_design.rs:325-390`). The vector sanitiser
+(`signature_delivery.rs`, `signature_design.rs:273-350`). The vector sanitiser
 refuses scripting, external resource loading and dimensions above 4096 px
 (`signature_vector.rs:294-361`); the JPEG is flattened over an explicit
-background and bounded to 1600 px (`signature_design.rs:325-390`). The Mail app
+background and bounded to 1600 px (`signature_design.rs:273-350`). The Mail app
 loads templates, signatures and rules as fragments and saves the autoresponder
 with a form post (`botui/ui/suite/mail/mail.html`); the JSON `POST` routes exist
 for programmatic creation. The signature designer lives in

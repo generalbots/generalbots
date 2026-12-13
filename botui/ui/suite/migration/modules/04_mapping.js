@@ -110,6 +110,43 @@
     if (M.mappingReview && typeof M.mappingReview.render === "function") M.mappingReview.render();
   }
 
+  function renderSummary() {
+    var host = document.querySelector("[data-map-summary]");
+    if (!host) return;
+    var list = rows();
+    var mapped = 0;
+    var unmatched = 0;
+    var duplicates = 0;
+    var dirty = 0;
+    list.forEach(function (row) {
+      if (isUnmatched(row)) unmatched += 1;
+      else mapped += 1;
+      if (row.match === "duplicate") duplicates += 1;
+      if (isDirty(row)) dirty += 1;
+    });
+    var source = M.pick(state, ["source", "source_kind"], "") || "";
+    var target = M.pick(state, ["target", "target_org"], "") || "";
+    var validation = state.dryRun && state.dryRun.status
+      ? M.t("migration-map-validation-" + state.dryRun.status, state.dryRun.status)
+      : M.t("migration-map-validation-none", "Not validated");
+    host.textContent = M.t(
+      "migration-map-summary",
+      "{mapped} mapped · {unmatched} unresolved · {dirty} unsaved · {duplicates} duplicate · plan {plan} · {validation}",
+      {
+        mapped: M.fmtInt(mapped),
+        unmatched: M.fmtInt(unmatched),
+        dirty: M.fmtInt(dirty),
+        duplicates: M.fmtInt(duplicates),
+        plan: state.mapping.version === null
+          ? M.t("migration-map-version-none", "Map not saved yet")
+          : M.t("migration-map-version", "Map version {version}", { version: state.mapping.version }),
+        validation: validation
+      }
+    );
+    host.setAttribute("data-state", unmatched || duplicates ? "blocked" : dirty ? "stale" : "ready");
+    if (source || target) host.setAttribute("title", source + " → " + target);
+  }
+
   function renderVersion() {
     var pill = document.querySelector("[data-map-version]");
     if (!pill) return;
@@ -301,6 +338,7 @@
 
   function render() {
     renderVersion();
+    renderSummary();
     renderTable();
     renderUnmatched();
     if (M.mappingReview && typeof M.mappingReview.render === "function") M.mappingReview.render();

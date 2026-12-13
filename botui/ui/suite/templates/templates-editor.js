@@ -16,7 +16,6 @@
         var notify = deps.notify;
         var prefix = deps.prefix;
         var modal = null;
-        var previewModal = null;
         var current = null;
         var insertTarget = null;
 
@@ -299,64 +298,6 @@
             body.setSelectionRange(body.value.length, body.value.length);
         }
 
-        function buildPreviewModal() {
-            previewModal = el("div", "xrm-modal tpl-preview-modal");
-            previewModal.style.display = "none";
-            previewModal.innerHTML =
-                '<div class="xrm-modal-overlay"></div>' +
-                '<div class="xrm-modal-content" style="max-width:600px">' +
-                '<div class="xrm-modal-header"><h2>' + esc(t("templates-preview-title", "Template Preview")) + "</h2>" +
-                '<button type="button" class="xrm-modal-close" aria-label="' + esc(t("action-close", "Close")) + '">' +
-                '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">' +
-                '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>' +
-                '<div class="tpl-full-preview-wrap">' +
-                '<p class="tpl-preview-subject" data-role="full-subject"></p>' +
-                '<div class="tpl-full-preview"></div>' +
-                '<p class="tpl-unresolved" data-role="full-unresolved" role="status"></p></div></div>';
-            root.appendChild(previewModal);
-            previewModal.querySelector(".xrm-modal-overlay").addEventListener("click", closePreview);
-            previewModal.querySelector(".xrm-modal-close").addEventListener("click", closePreview);
-            previewModal.addEventListener("keydown", function (event) {
-                if (event.key === "Escape") {
-                    event.stopPropagation();
-                    closePreview();
-                }
-            });
-        }
-
-        function preview(row) {
-            if (!previewModal) buildPreviewModal();
-            var api = window.GBTemplatesPreview;
-            var subjectNode = previewModal.querySelector('[data-role="full-subject"]');
-            var bodyNode = previewModal.querySelector(".tpl-full-preview");
-            var unresolved = previewModal.querySelector('[data-role="full-unresolved"]');
-            var email = String(row.channel || "email") === "email";
-            if (api) {
-                var subject = api.render(row.subject || "", deps.variables);
-                var body = api.render(row.body || "", deps.variables);
-                var missing = body.missing.concat(email ? subject.missing : []).filter(function (name, index, all) {
-                    return all.indexOf(name) === index;
-                });
-                if (subjectNode) { subjectNode.hidden = !email; subjectNode.innerHTML = subject.html; }
-                if (bodyNode) bodyNode.innerHTML = body.html || esc(t("templates-preview-empty", "Nothing to preview yet."));
-                if (unresolved) {
-                    unresolved.textContent = missing.length
-                        ? t("templates-unresolved", "Unresolved fields: {fields}", { fields: missing.join(", ") })
-                        : "";
-                    unresolved.classList.toggle("is-error", missing.length > 0);
-                }
-            } else {
-                if (subjectNode) { subjectNode.hidden = !email; subjectNode.textContent = row.subject || ""; }
-                if (bodyNode) bodyNode.textContent = deps.renderBody(row.body, true);
-                if (unresolved) unresolved.textContent = "";
-            }
-            previewModal.style.display = "flex";
-        }
-
-        function closePreview() {
-            if (previewModal) previewModal.style.display = "none";
-        }
-
         function contentChanged(data) {
             if (!current) return true;
             return String(data.channel || "") !== String(current.channel || "email") ||
@@ -451,10 +392,20 @@
             })
             : null;
 
+        var fullPreview = window.GBTemplatesFullPreview
+            ? window.GBTemplatesFullPreview.create({
+                t: t,
+                esc: esc,
+                root: root,
+                variables: deps.variables,
+                renderBody: deps.renderBody,
+            })
+            : null;
+
         return {
             open: open,
             close: close,
-            preview: preview,
+            preview: function (row) { if (fullPreview) fullPreview.open(row); },
             remove: function (row) { if (actions) actions.remove(row); },
             duplicate: function (row) { if (actions) actions.duplicate(row); },
             exportAll: function () { if (actions) actions.exportAll(); },

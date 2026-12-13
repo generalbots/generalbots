@@ -29,10 +29,8 @@
     var host = document.querySelector(".compliance-retired");
     if (host) host.remove();
     if (window.WindowManager && typeof window.WindowManager.close === "function") {
+      // Closing the window focuses the owner/previous app in the shell.
       window.WindowManager.close("compliance");
-    }
-    if (window.__gbLastFocusedApp && window.WindowManager && typeof window.WindowManager.focusWindow === "function") {
-      window.WindowManager.focusWindow(window.__gbLastFocusedApp);
     }
   });
 })();

@@ -55,3 +55,11 @@ events-replay-scope = 范围：本租户的一条失败投递，最多一次。�
 events-replay-scope-live = 此事件未失败，无需重放。
 events-chat-question = 解释投递失败及安全的后续检查。
 events-chat-context = 事件 {type}（{id}），状态 {status}，关联 {correlation}，发生于 {time}。不含 payload、标头或地址。
+
+# #3475 — administrative stream connection and Chat recheck.
+events-stream-connecting = 正在连接事件流…
+events-stream-unavailable = 事件流不可用。请重试或发布事件以重新连接。
+events-stream-retry = 重试
+events-stream-retry-aria = 重试事件流
+events-chat-denied = 此事件的 Chat 需要管理员会话。
+events-chat-gone = 此事件已不在时间线中。请重新选择后再提问。

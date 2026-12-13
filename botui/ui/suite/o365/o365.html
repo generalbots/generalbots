@@ -3,6 +3,7 @@
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/gb-app-kit.js?v=1"></script>
+<script src="/suite/o365/o365-status.js"></script>
 <script src="/suite/o365/o365.js"></script>
 
 <div class="gb-app o365-container" data-gb-app="o365">
@@ -85,15 +86,6 @@
             <div class="o365-settings-card">
                 <h3 data-i18n="o365-sync-frequency">Sync Frequency</h3>
                 <div class="o365-settings-row">
-                    <div><div class="o365-settings-label" data-i18n="o365-calendar-sync">Calendar Sync</div><div class="o365-settings-desc" data-i18n="o365-sync-calendar-events">Sync calendar events</div></div>
-                    <select id="sync-calendar" style="padding:6px 10px;background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius: var(--id-radius-sm);color:var(--id-ink);font-size: var(--id-text-xs)" data-o365-sync="calendar">
-                        <option value="5" data-i18n="o365-every-5-min">Every 5 min</option>
-                        <option value="15" selected data-i18n="o365-every-15-min">Every 15 min</option>
-                        <option value="30" data-i18n="o365-every-30-min">Every 30 min</option>
-                        <option value="60" data-i18n="o365-every-hour">Every hour</option>
-                    </select>
-                </div>
-                <div class="o365-settings-row">
                     <div><div class="o365-settings-label" data-i18n="o365-drive-sync">Drive Sync</div><div class="o365-settings-desc" data-i18n="o365-sync-drive-files">Sync Drive files</div></div>
                     <select id="sync-onedrive" style="padding:6px 10px;background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius: var(--id-radius-sm);color:var(--id-ink);font-size: var(--id-text-xs)" data-o365-sync="onedrive">
                         <option value="5" data-i18n="o365-every-5-min">Every 5 min</option>
@@ -104,10 +96,8 @@
                 </div>
             </div>
             <div class="o365-settings-card">
-                <h3 data-i18n="billing-col-actions">Actions</h3>
-                <div class="o365-settings-row">
-                    <div><div class="o365-settings-label" data-i18n="o365-account">Account</div><div class="o365-settings-desc" data-i18n="o365-integration-managed">o365 integration managed by your workspace</div></div>
-                </div>
+                <h3 data-i18n="o365-services-title">Services</h3>
+                <div id="settings-services"><div class="o365-empty" data-i18n="o365-status-unknown">Status unavailable</div></div>
             </div>
         </div>
     </div>

@@ -37,11 +37,28 @@ Calendar is your scheduling hub in General Bots Suite. Create events, manage app
 | `Arrow` on a focused event | Moves it by the 15-minute snap |
 | `Alt`+`Arrow` | Resizes the event |
 | `Shift`+`Arrow` | Moves it by one day |
+| Drag a range or an event | The banner previews the clash with existing events, and overlapping chips get a dashed outline |
 
 A moved event is updated optimistically and rolled back if the server refuses
 the save. Changes are announced in a polite live region for assistive
 technology, and event chips are focusable buttons; on touch devices their hit
 area grows to 44 px.
+
+### Finding a shared free slot
+
+**Find a time** in the sidebar searches the period on screen (day, week or month)
+for windows where every selected calendar is free:
+
+| Control | Meaning |
+|---|---|
+| Calendar list | Which calendars must be free; shared calendars are tagged |
+| Duration | Minimum length of the offered window, in minutes |
+| Earliest / Latest | Daily working window, in the caller's clock |
+
+The result lists the free windows; choosing one opens the quick-create popover
+at that start time with the requested duration. The search posts to
+`/api/calendar/free-slots`, which reads the caller's calendars and excludes
+cancelled events and those marked free (transparent).
 
 ### Before invitations are sent
 
@@ -217,7 +234,8 @@ the change with zero e-mail. When a message is sent, the response carries a
 | `/api/calendar/events/:id` | GET | Get event details |
 | `/api/calendar/events/:id` | PUT | Update event |
 | `/api/calendar/events/:id` | DELETE | Delete event (`?notify=always` sends the cancellation) |
-| `/api/calendar/availability` | GET | Check free/busy |
+| `/api/calendar/conflicts` | POST | Window overlap check (`calendar_id`, optional `calendar_ids`, start/end) |
+| `/api/calendar/free-slots` | POST | Shared free-slot search across the selected calendars |
 
 ### Query Parameters
 

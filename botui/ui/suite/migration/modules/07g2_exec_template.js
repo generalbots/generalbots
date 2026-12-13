@@ -19,6 +19,7 @@
     '    <button class="gb-mig-btn" type="button" data-exec-action="retry" data-i18n="migration-exec-retry">Retry failed</button>',
     '    <button class="gb-mig-btn gb-mig-btn-danger" type="button" data-exec-action="cancel" data-i18n="migration-exec-cancel">Cancel job</button>',
     '  </div>',
+    '  <span class="gb-mig-pill" data-exec-mode data-i18n="migration-exec-mode-none">No run selected</span>',
     '  <div class="gb-mig-toolbar-spacer"></div>',
     '  <label class="gb-mig-field">',
     '    <span data-i18n="migration-exec-pause-reason">Pause reason (optional)</span>',

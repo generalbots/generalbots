@@ -219,3 +219,17 @@
   color: var(--id-muted);
   font-size: var(--id-text-xs);
 }
+
+/* #3544 — locate the next unreviewed segment. */
+.gb-tr-seg.is-current {
+  border-color: var(--id-accent);
+  box-shadow: var(--id-focus);
+}
+
+.gb-tr-seg-diffs:empty {
+  display: none;
+}
+
+.gb-tr-chip {
+  font-variant-numeric: tabular-nums;
+}

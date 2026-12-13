@@ -89,12 +89,26 @@
         node.classList.remove("hidden");
     }
 
+    function calendarIdsFor(range) {
+        var ids = [];
+        var add = function (id) {
+            if (id && ids.indexOf(id) === -1 && ids.length < 50) ids.push(id);
+        };
+        add(range.calendarId);
+        var events = window.__calCS && Array.isArray(window.__calCS.events) ? window.__calCS.events : [];
+        events.forEach(function (evt) { add(evt && evt.calendar_id); });
+        return ids;
+    }
+
     function askServer(range) {
-        var calendarId = range && range.calendarId;
+        var calendarIds = calendarIdsFor(range);
+        var calendarId = (range && range.calendarId) || calendarIds[0];
         if (!calendarId) return;
+        if (calendarIds.indexOf(calendarId) === -1) calendarIds.unshift(calendarId);
         var token = ++requestToken;
         var body = {
             calendar_id: calendarId,
+            calendar_ids: calendarIds,
             start_time: new Date(range.start).toISOString(),
             end_time: new Date(range.end).toISOString()
         };

@@ -106,7 +106,7 @@
     var resumable = !!(record && (record.status === "in_progress" || record.status === "skipped"));
     var actions = makeElement("div", "gb-tour-prompt-actions");
     actions.appendChild(makeButton("skip", "tour-skip", "Skip", "ghost"));
-    if (record && record.status) {
+    if (record && record.status && record.status !== "seen") {
       actions.appendChild(makeButton("restart-tour", "tour-restart", "Restart", "ghost"));
     }
     actions.appendChild(makeButton(

@@ -2,7 +2,6 @@ use axum::extract::{Json, Path};
 use axum::http::{HeaderMap, StatusCode};
 use chrono::Utc;
 use diesel::OptionalExtension;
-use serde::Deserialize;
 use uuid::Uuid;
 
 use super::conversation;

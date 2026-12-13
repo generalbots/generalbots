@@ -72,8 +72,9 @@ pub async fn test_connection(
                 .unwrap_or(false)
                 && row.configuration.is_object();
             let mut conn = state.pool.get()?;
+            let test_status = if shape_ok { "ready" } else { "failed" };
             if let Err(mark_error) =
-                repo::mark_tested(&mut conn, &scope, connection_uuid, "ready")
+                repo::mark_tested(&mut conn, &scope, connection_uuid, test_status)
             {
                 log::error!("failed to mark test outcome for {connection_uuid}: {mark_error:?}");
             }

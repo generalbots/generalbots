@@ -55,3 +55,11 @@ events-replay-scope = Ambito: una lettera morta per questo tenant, consegnata al
 events-replay-scope-live = Questo evento non è una lettera morta: nulla da ripetere.
 events-chat-question = Spiega l’errore di consegna e i prossimi controlli sicuri.
 events-chat-context = Evento {type} ({id}), stato {status}, correlazione {correlation}, avvenuto {time}. Nessun payload, header o indirizzo.
+
+# #3475 — administrative stream connection and Chat recheck.
+events-stream-connecting = Connessione al flusso di eventi…
+events-stream-unavailable = Il flusso di eventi non è disponibile. Riprova o pubblica un evento per riconnetterti.
+events-stream-retry = Riprova
+events-stream-retry-aria = Riprova il flusso di eventi
+events-chat-denied = Chat richiede una sessione amministratore per questo evento.
+events-chat-gone = Questo evento non è più nella cronologia. Selezionalo di nuovo per chiedere.

@@ -202,21 +202,12 @@ async function loadServices(){
 
 function applySyncSettings(){
     var drive=state.services.onedrive||null;
-    var calendar=state.services.calendar||null;
     var driveSel=document.getElementById('sync-onedrive');
-    var calSel=document.getElementById('sync-calendar');
-    if(driveSel&&drive&&drive.sync_minutes){
-        var wanted=String(drive.sync_minutes);
-        Array.prototype.forEach.call(driveSel.options||[],function(option){
-            if(option.value===wanted)driveSel.value=wanted;
-        });
-    }
-    if(calSel){
-        var supported=!!(calendar&&calendar.sync_mode!=='none');
-        calSel.disabled=!supported;
-        calSel.title=supported?'':t('o365-sync-not-supported',
-            'This deployment does not sync this service. Only rows imported or created here are shown.');
-    }
+    if(!driveSel||!drive||!drive.sync_minutes)return;
+    var wanted=String(drive.sync_minutes);
+    Array.prototype.forEach.call(driveSel.options||[],function(option){
+        if(option.value===wanted)driveSel.value=wanted;
+    });
 }
 
 async function loadSettings(){

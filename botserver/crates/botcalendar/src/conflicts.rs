@@ -75,7 +75,7 @@ pub(crate) fn detect_conflicts(
     conn: &mut diesel::PgConnection,
     org_id: Uuid,
     bot_id: Uuid,
-    calendar_id: Uuid,
+    calendar_ids: &[Uuid],
     start: DateTime<Utc>,
     end: DateTime<Utc>,
     exclude_event_id: Option<Uuid>,
@@ -84,7 +84,7 @@ pub(crate) fn detect_conflicts(
     let mut q = calendar_events::table
         .filter(calendar_events::org_id.eq(org_id))
         .filter(calendar_events::bot_id.eq(bot_id))
-        .filter(calendar_events::calendar_id.eq(calendar_id))
+        .filter(calendar_events::calendar_id.eq_any(calendar_ids))
         .filter(calendar_events::start_time.lt(end))
         .filter(calendar_events::end_time.gt(start))
         .into_boxed();

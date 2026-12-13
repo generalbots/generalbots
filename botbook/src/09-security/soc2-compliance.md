@@ -368,7 +368,7 @@ the administrator tools that consume the compliance records live in
 **Settings › Administration**:
 
 ```
-/suite/settings/index.html?view=admin#audit
+/suite/settings/index.html?view=admin
 ```
 
 The JSON routes in `botcompliance` remain available to those tools; a saved

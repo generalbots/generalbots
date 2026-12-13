@@ -37,22 +37,6 @@
     return window.GBBrushChart;
   }
 
-  function timezone() {
-    try {
-      return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-    } catch (e) {
-      return "UTC";
-    }
-  }
-
-  function clock(date) {
-    try {
-      return date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-    } catch (e) {
-      return date.toISOString().slice(11, 16);
-    }
-  }
-
   function panelFor(container) {
     return (container.closest && container.closest(".chart-panel")) || container.parentNode;
   }
@@ -293,33 +277,16 @@
     var before = api.baseline(series, from, to);
     var full = from === 0 && to === count - 1;
 
-    ui.__crumbs.textContent = full
-      ? t("analytics-brush-all", "All {count} intervals", { count: count })
-      : series.buckets[from].label + " – " + series.buckets[to].label;
-
-    var meta = [
-      t("analytics-brush-unit", "Unit: {unit}", { unit: api.unitLabel(series) }),
-      before == null
-        ? t("analytics-brush-baseline-none", "Baseline: not enough earlier data")
-        : t("analytics-brush-baseline", "Baseline: {value} over the previous {count}", {
-          value: api.fmt(series, before),
-          count: t("analytics-brush-intervals", "{count} intervals", { count: to - from + 1 }),
-        }),
-      t("analytics-brush-timezone", "Timezone: {tz}", { tz: timezone() }),
-      model.stale
-        ? t("analytics-brush-stale", "Stale — last valid refresh at {time}", { time: clock(model.lastRefresh) })
-        : t("analytics-brush-refreshed", "Refreshed {time}", { time: clock(model.lastRefresh) }),
-    ];
-    ui.__meta.textContent = meta.join(" · ");
-    ui.__meta.classList.toggle("is-stale", !!model.stale);
-
-    ui.__status.textContent = t("analytics-brush-totals", "{range}: {total} across {count} intervals", {
-      range: full
-        ? t("analytics-brush-all-short", "All intervals")
-        : series.buckets[from].label + "–" + series.buckets[to].label,
-      total: api.fmt(series, total),
-      count: to - from + 1,
+    var described = api.describe(series, {
+      from: from,
+      to: to,
+      stale: model.stale,
+      lastRefresh: model.lastRefresh,
     });
+    ui.__crumbs.textContent = described.crumbs;
+    ui.__meta.textContent = described.meta.join(" \u00B7 ");
+    ui.__meta.classList.toggle("is-stale", !!model.stale);
+    ui.__status.textContent = described.status;
 
     var start = api.bucketTime(series, from);
     var end = api.bucketTime(series, to);

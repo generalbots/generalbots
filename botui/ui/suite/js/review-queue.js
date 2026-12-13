@@ -67,11 +67,11 @@
 
   function actionLabel(action) {
     var labels = {
-      save_note: ["review-action-save_note", "Save note"],
+      save_note: ["review-action-save-note", "Save note"],
       acknowledge: ["review-action-acknowledge", "Acknowledge revision"],
       approve: ["review-action-approve", "Approve"],
       reject: ["review-action-reject", "Reject"],
-      request_changes: ["review-action-request_changes", "Request changes"],
+      request_changes: ["review-action-request-changes", "Request changes"],
       sign: ["review-action-sign", "Sign"],
       publish: ["review-action-publish", "Publish"],
       verify: ["review-action-verify", "Verify trail"]

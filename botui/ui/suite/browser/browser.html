@@ -1,27 +1,83 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/css/browser.css?v=2">
+<link rel="stylesheet" href="/suite/css/browser.css?v=3">
 <link rel="stylesheet" href="/suite/css/browser-vm.css?v=1">
-<link rel="stylesheet" href="/suite/browser/browser-embed.css?v=1">
+<link rel="stylesheet" href="/suite/browser/browser-embed.css?v=2">
 <link rel="stylesheet" href="/suite/css/entity-chat.css" />
+<link rel="stylesheet" href="/suite/css/entity-chat-app.css" />
 
 <div class="gb-app browser-root" data-gb-app="browser">
-    <div class="browser-toolbar">
-        <div class="browser-nav-group">
-            <button class="browser-nav-btn" id="btn-back" title="Back" data-i18n-title="action-back" aria-label="Back" data-i18n-aria-label="action-back" disabled>&#8592;</button>
-            <button class="browser-nav-btn" id="btn-forward" title="Forward" data-i18n-title="action-forward" aria-label="Forward" data-i18n-aria-label="action-forward" disabled>&#8594;</button>
-            <button class="browser-nav-btn" id="btn-refresh" title="Refresh" data-i18n-title="action-refresh" aria-label="Refresh" data-i18n-aria-label="action-refresh">&#8635;</button>
-            <button class="browser-nav-btn" id="btn-home" title="Home" data-i18n-title="nav-home" aria-label="Home" data-i18n-aria-label="nav-home">&#8962;</button>
+    <div class="browser-toolbar" role="toolbar"
+         aria-label="Browser toolbar" data-i18n-aria-label="browser-toolbar-label">
+        <div class="browser-nav-group" role="group"
+             aria-label="History controls" data-i18n-aria-label="browser-history-group">
+            <button class="browser-nav-btn" id="btn-back" title="Back" data-i18n-title="action-back"
+                    aria-label="Back" data-i18n-aria-label="action-back" aria-keyshortcuts="Alt+ArrowLeft" disabled>
+                <span class="browser-nav-icon" aria-hidden="true">&#8592;</span>
+                <span class="browser-nav-text" data-i18n="action-back">Back</span>
+            </button>
+            <button class="browser-nav-btn" id="btn-forward" title="Forward" data-i18n-title="action-forward"
+                    aria-label="Forward" data-i18n-aria-label="action-forward" aria-keyshortcuts="Alt+ArrowRight" disabled>
+                <span class="browser-nav-icon" aria-hidden="true">&#8594;</span>
+                <span class="browser-nav-text" data-i18n="action-forward">Forward</span>
+            </button>
+            <button class="browser-nav-btn" id="btn-refresh" title="Refresh" data-i18n-title="action-refresh"
+                    aria-label="Refresh" data-i18n-aria-label="action-refresh" aria-keyshortcuts="Control+R">
+                <span class="browser-nav-icon" aria-hidden="true">&#8635;</span>
+                <span class="browser-nav-text" data-i18n="action-refresh">Refresh</span>
+            </button>
+            <button class="browser-nav-btn" id="btn-home" title="Home" data-i18n-title="nav-home"
+                    aria-label="Home" data-i18n-aria-label="nav-home" aria-keyshortcuts="Alt+Home">
+                <span class="browser-nav-icon" aria-hidden="true">&#8962;</span>
+                <span class="browser-nav-text" data-i18n="nav-home">Home</span>
+            </button>
         </div>
         <div class="browser-url-bar">
-            <span class="browser-protocol-icon" id="protocol-icon">&#128274;</span>
-            <input type="text" id="browser-url" class="browser-url-input" data-i18n-placeholder="browser-url-placeholder" autocomplete="off" spellcheck="false" aria-label="Address bar" data-gb-field="address bar" title="Address bar">
+            <span class="browser-protocol-icon" id="protocol-icon" aria-hidden="true">&#128274;</span>
+            <input type="text" id="browser-url" class="browser-url-input"
+                   data-i18n-placeholder="browser-url-placeholder" autocomplete="off" spellcheck="false"
+                   aria-label="Address bar" data-i18n-aria-label="browser-help-url"
+                   aria-keyshortcuts="Control+L" data-gb-field="address bar" title="Address bar">
             <button class="browser-go-btn" id="btn-go" data-i18n="browser-go">Go</button>
         </div>
-        <div class="browser-toolbar-right">
-            <div id="browser-chat-mount"></div>
-            <button class="browser-nav-btn" id="btn-screenshot" title="Screenshot" data-i18n-title="browser-action-screenshot" aria-label="Screenshot" data-i18n-aria-label="browser-action-screenshot">&#128247;</button>
-            <button class="browser-nav-btn" id="btn-bookmark" title="Bookmark">&#9734;</button>
-            <button class="browser-nav-btn" id="btn-agentic" title="Agentic panel (memory, cited answers, browser driver)">&#129302;</button>
+        <div class="browser-toolbar-right" role="group"
+             aria-label="Browser actions" data-i18n-aria-label="browser-actions-group">
+            <button class="browser-nav-btn" id="btn-screenshot" title="Screenshot"
+                    data-i18n-title="browser-action-screenshot" aria-label="Screenshot"
+                    data-i18n-aria-label="browser-action-screenshot">
+                <svg class="browser-tool-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                     stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/>
+                    <circle cx="12" cy="13" r="3.4"/>
+                </svg>
+                <span class="browser-tool-text" data-i18n="browser-action-screenshot">Screenshot</span>
+            </button>
+            <button class="browser-nav-btn" id="btn-bookmark" title="Bookmark"
+                    aria-label="Bookmark" data-i18n-aria-label="browser-action-bookmark">
+                <svg class="browser-tool-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                     stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9Z"/>
+                </svg>
+                <span class="browser-tool-text" data-i18n="browser-action-bookmark">Bookmark</span>
+            </button>
+            <button class="browser-nav-btn" id="btn-agentic"
+                    title="Agentic panel (memory, cited answers, browser driver)"
+                    aria-label="Agentic panel" data-i18n-aria-label="browser-action-agentic">
+                <svg class="browser-tool-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                     stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="4" y="8" width="16" height="11" rx="2"/>
+                    <path d="M12 4v4M8 13h.01M16 13h.01M9 16h6"/>
+                </svg>
+                <span class="browser-tool-text" data-i18n="browser-action-agentic">Agent</span>
+            </button>
+            <button class="browser-nav-btn" id="btn-assist" title="Ask about the Browser"
+                    aria-label="Ask about the Browser" data-i18n-aria-label="browser-assist-open"
+                    aria-keyshortcuts="Alt+C">
+                <svg class="browser-tool-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                     stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2ZM8 9h8m-8 4h5"/>
+                </svg>
+                <span class="browser-tool-text" data-i18n="browser-assist-open">Ask</span>
+            </button>
         </div>
     </div>
 
@@ -41,7 +97,7 @@
 
     <div class="browser-tabs-bar" id="browser-tabs-bar" role="tablist"
          aria-label="Browser tabs" data-i18n-aria-label="browser-tabs-label">
-        <div class="browser-tab active" role="presentation" data-idx="0">
+        <div class="browser-tab active" data-idx="0">
             <button type="button" class="browser-tab-select" role="tab" data-select="0"
                     aria-selected="true" tabindex="0" title="New Tab">
                 <span class="browser-tab-title" data-i18n="browser-new-tab">New Tab</span>
@@ -51,7 +107,7 @@
                     title="Close tab" data-i18n-title="browser-close-tab">&times;</button>
         </div>
         <button class="browser-tab-add" data-add="1" aria-label="New Tab"
-                data-i18n-aria-label="browser-new-tab">+</button>
+                data-i18n-aria-label="browser-new-tab" aria-keyshortcuts="Control+T">+</button>
     </div>
 
     <div class="browser-viewport" id="browser-viewport">
@@ -66,34 +122,35 @@
                 </div>
                 <h2 class="browser-start-title">GB Browser</h2>
                 <div class="browser-search-box">
-                    <input type="text" id="browser-search" data-i18n-placeholder="browser-start-search-placeholder" class="browser-search-input">
-                    <button class="browser-search-btn" onclick="GBBrowser.navigateSearch()">Search</button>
+                    <input type="text" id="browser-search" data-i18n-placeholder="browser-start-search-placeholder" class="browser-search-input" aria-label="Search">
+                    <button class="browser-search-btn" onclick="GBBrowser.navigateSearch()"
+                            data-i18n="browser-search-action">Search</button>
                 </div>
                 <div class="browser-quick-links">
-                    <div class="browser-quick-link" onclick="GBBrowser.go('https://generalbots.com')">
-                        <div class="browser-quick-icon">GB</div>
+                    <button type="button" class="browser-quick-link" onclick="GBBrowser.go('https://generalbots.com')">
+                        <span class="browser-quick-icon" aria-hidden="true">GB</span>
                         <span>General Bots</span>
-                    </div>
-                    <div class="browser-quick-link" onclick="GBBrowser.go('https://github.com')">
-                        <div class="browser-quick-icon">GH</div>
+                    </button>
+                    <button type="button" class="browser-quick-link" onclick="GBBrowser.go('https://github.com')">
+                        <span class="browser-quick-icon" aria-hidden="true">GH</span>
                         <span>GitHub</span>
-                    </div>
-                    <div class="browser-quick-link" onclick="GBBrowser.go('https://docs.rs')">
-                        <div class="browser-quick-icon">DR</div>
+                    </button>
+                    <button type="button" class="browser-quick-link" onclick="GBBrowser.go('https://docs.rs')">
+                        <span class="browser-quick-icon" aria-hidden="true">DR</span>
                         <span>docs.rs</span>
-                    </div>
+                    </button>
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="browser-statusbar">
+    <div class="browser-statusbar" role="status" aria-live="polite" aria-atomic="false">
         <span id="browser-status-text" data-i18n="status-ready">Ready</span>
-        <span class="browser-status-sep">|</span>
-        <span id="browser-loading-indicator" style="display:none">
+        <span class="browser-status-sep" aria-hidden="true">|</span>
+        <span id="browser-loading-indicator" style="display:none" aria-hidden="true">
             <span class="browser-spinner"></span> <span data-i18n="browser-loading">Loading…</span>
         </span>
-        <span id="browser-page-info"></span>
+        <span id="browser-page-info" aria-live="off"></span>
         <span style="flex:1"></span>
         <span id="browser-security-info"></span>
     </div>
@@ -102,6 +159,10 @@
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/entity-chat.js?v=1"></script>
-<script src="/suite/browser/browser-inline.js"></script>
+<script src="/suite/js/entity-chat-app.js?v=1"></script>
+<script src="/suite/browser/browser-tabs.js?v=1"></script>
+<script src="/suite/browser/browser-inline.js?v=2"></script>
+<script src="/suite/browser/browser-controls.js?v=1"></script>
+<script src="/suite/browser/browser-assist.js?v=1"></script>
 <script src="/suite/browser/vm-tabs.js?v=1"></script>
 <script src="/suite/browser/browser-agentic.js?v=1"></script>

@@ -30,6 +30,9 @@
   var exec = {
     phase: "idle",
     job: null,
+    runMode: "none",
+    runKind: "",
+    verified: false,
     surfaces: [],
     overall: { ratio: 0, units: 0, unitsTotal: 0, rate: null, etaSeconds: null, bytes: 0 },
     throttle: { itemsPerSecond: null, mbPerSecond: null, min: null, max: null, appliedAt: null },
@@ -149,10 +152,32 @@
     };
   }
 
+  /* A dry run and a verified execution can share the same progress shape, so
+   * the mode is classified once here instead of being guessed by each render.
+   * Server run kinds win; otherwise the durable job state decides. */
+  function classifyRun(payload) {
+    var kind = String(M.pick(payload, ["kind", "run_kind"], "") || "").toLowerCase();
+    var jobState = String(M.pick(payload, ["state", "status"], "") || "").toLowerCase();
+    var verified = M.pick(payload, ["verified"], false) === true ||
+      M.pick(payload, ["verification", "verification_status"], null) === "verified";
+    if (kind === "verification" || jobState === "verified" || verified) {
+      return { mode: "verified", kind: kind || "verification", verified: true };
+    }
+    if (kind === "dry-run" || jobState === "dry_run" || jobState === "dry-run") {
+      return { mode: "dry-run", kind: kind || "dry-run", verified: false };
+    }
+    if (kind || jobState) return { mode: "execution", kind: kind, verified: false };
+    return { mode: "none", kind: "", verified: false };
+  }
+
   function applySnapshot(job) {
     var payload = job && job.job ? job.job : job;
     if (!payload || typeof payload !== "object") return exec;
     exec.job = payload;
+    var classified = classifyRun(payload);
+    exec.runMode = classified.mode;
+    exec.runKind = classified.kind;
+    exec.verified = classified.verified;
     var rows = M.pick(payload, ["surfaces", "surface_progress"], []) || [];
     exec.surfaces = Array.isArray(rows) ? rows.map(normalizeSurface) : [];
     exec.overall = computeOverall(exec.surfaces);
@@ -340,6 +365,7 @@
     computeOverall: computeOverall,
     ingestEvent: ingestEvent,
     jobState: jobState,
+    runMode: function () { return exec.runMode || "none"; },
     isTerminal: isTerminal,
     isActive: isActive,
     pushLog: pushLog,

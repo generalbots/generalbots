@@ -224,19 +224,6 @@
         });
     };
 
-    C.updateSelectionToolbar = function updateSelectionToolbar() {
-        var toolbar = document.getElementById("canvas-selection-toolbar");
-        if (!toolbar) return;
-        var count = selectedList().length;
-        toolbar.hidden = count === 0;
-        var label = document.getElementById("canvas-selection-count");
-        if (label) label.textContent = count + " " + t("canvas-selected", "selected");
-        toolbar.querySelectorAll("[data-group-action]").forEach(function (button) {
-            var action = button.getAttribute("data-group-action");
-            button.disabled = (action === "group") ? count < 2 : count === 0;
-        });
-    };
-
     C.groupSelection = function groupSelection() {
         var list = selectedList();
         if (list.length < 2) {
@@ -320,29 +307,6 @@
         var list = selectedList();
         if (!list.length) return;
         C.elements = list.concat(C.elements.filter(function (el) { return list.indexOf(el) === -1; }));
-        C.saveHistory();
-        C.redraw();
-        C.renderLayers();
-    };
-
-    C.moveSelectedLayer = function moveSelectedLayer(direction) {
-        var list = selectedList();
-        if (!list.length) return;
-        if (direction > 0) {
-            for (var i = C.elements.length - 2; i >= 0; i--) {
-                if (list.indexOf(C.elements[i]) !== -1 && list.indexOf(C.elements[i + 1]) === -1) {
-                    var item = C.elements.splice(i, 1)[0];
-                    C.elements.splice(i + 1, 0, item);
-                }
-            }
-        } else {
-            for (var j = 1; j < C.elements.length; j++) {
-                if (list.indexOf(C.elements[j]) !== -1 && list.indexOf(C.elements[j - 1]) === -1) {
-                    var moved = C.elements.splice(j, 1)[0];
-                    C.elements.splice(j - 1, 0, moved);
-                }
-            }
-        }
         C.saveHistory();
         C.redraw();
         C.renderLayers();
@@ -436,8 +400,8 @@
         if (!document.getElementById("canvas-app-root")) return;
         if (C._selectionInit) return;
         C._selectionInit = true;
-        C.updateSelectionToolbar();
-        C.renderLayers();
+        if (C.updateSelectionToolbar) C.updateSelectionToolbar();
+        if (C.renderLayers) C.renderLayers();
         var toolbar = document.getElementById("canvas-selection-toolbar");
         if (toolbar) {
             toolbar.addEventListener("click", function (e) {

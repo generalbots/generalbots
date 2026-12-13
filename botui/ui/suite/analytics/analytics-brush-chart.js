@@ -104,6 +104,58 @@
       "&to=" + encodeURIComponent(end.toISOString());
   }
 
+  function timezone() {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    } catch (e) {
+      return "UTC";
+    }
+  }
+
+  function clock(date) {
+    try {
+      return date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+    } catch (e) {
+      return date.toISOString().slice(11, 16);
+    }
+  }
+
+  /** Visible selection summary: breadcrumb, units/baseline/timezone/refresh and totals. */
+  function describe(series, options) {
+    var opts = options || {};
+    var count = series.buckets.length;
+    var to = opts.to == null ? count - 1 : opts.to;
+    var from = opts.from == null ? 0 : opts.from;
+    var buckets = slice(series, from, to);
+    var before = baseline(series, from, to);
+    var full = from === 0 && to === count - 1;
+    var range = series.buckets[from].label + "–" + series.buckets[to].label;
+    var refreshed = opts.lastRefresh || new Date();
+    return {
+      crumbs: full
+        ? t("analytics-brush-all", "All {count} intervals", { count: count })
+        : series.buckets[from].label + " – " + series.buckets[to].label,
+      meta: [
+        t("analytics-brush-unit", "Unit: {unit}", { unit: unitLabel(series) }),
+        before == null
+          ? t("analytics-brush-baseline-none", "Baseline: not enough earlier data")
+          : t("analytics-brush-baseline", "Baseline: {value} over the previous {count}", {
+            value: fmt(series, before),
+            count: t("analytics-brush-intervals", "{count} intervals", { count: to - from + 1 }),
+          }),
+        t("analytics-brush-timezone", "Timezone: {tz}", { tz: timezone() }),
+        opts.stale
+          ? t("analytics-brush-stale", "Stale — last valid refresh at {time}", { time: clock(refreshed) })
+          : t("analytics-brush-refreshed", "Refreshed {time}", { time: clock(refreshed) }),
+      ],
+      status: t("analytics-brush-totals", "{range}: {total} across {count} intervals", {
+        range: full ? t("analytics-brush-all-short", "All intervals") : range,
+        total: fmt(series, aggregate(series, buckets)),
+        count: to - from + 1,
+      }),
+    };
+  }
+
   function drawPlot(plot, series, from, to, cursor) {
     var count = series.buckets.length;
     var max = series.buckets.reduce(function (m, b) { return Math.max(m, b.value); }, 0) || 1;
@@ -202,31 +254,6 @@
     var link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
     link.download = (series.metric || "metric") + "-" + from + "-" + to + ".csv";
-    link.click();
-    URL.revokeObjectURL(link.href);
-  }
-
-  function exportCsv(series, from, to) {
-    var start = Math.min(from, to);
-    var end = Math.max(from, to);
-    var buckets = slice(series, start, end);
-    var rows = [["interval", series.metric, "unit", "aggregate"]];
-    buckets.forEach(function (bucket) {
-      rows.push([bucket.label, bucket.value, series.unit, series.aggregate]);
-    });
-    rows.push(["total", aggregate(series, buckets), series.unit, series.aggregate]);
-    var csv = rows.map(function (row) {
-      return row.map(function (cell) {
-        var value = String(cell == null ? "" : cell);
-        // Spreadsheet formula injection guard.
-        if (/^[=+\-@\t\r]/.test(value)) value = "'" + value;
-        return '"' + value.replace(/"/g, '""') + '"';
-      }).join(",");
-    }).join("\n");
-    var blob = new Blob([csv], { type: "text/csv" });
-    var link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = (series.metric || "metric") + "-" + start + "-" + end + ".csv";
     link.click();
     URL.revokeObjectURL(link.href);
   }

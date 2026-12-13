@@ -319,6 +319,10 @@
         return;
       }
       if (action === "import-map") {
+        if (state.source === "preview") {
+          M.status(M.t("migration-preview-write-blocked", "Preview mode: writes are disabled."), "error");
+          return;
+        }
         M.mapping.importFile();
         return;
       }
@@ -341,8 +345,11 @@
       wireInventory();
       wireMapping();
       wireActions();
+      wireKeyboard();
+      applyPreviewState();
       selectTab("inventory");
       return refresh();
-    }
+    },
+    applyPreview: applyPreviewState
   };
 })(window.GBMigration = window.GBMigration || {});

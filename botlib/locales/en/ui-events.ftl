@@ -55,3 +55,11 @@ events-replay-scope = Replay scope: one dead letter for this tenant, delivered a
 events-replay-scope-live = This event is not dead-lettered, so there is nothing to replay.
 events-chat-question = Explain the delivery failure and safe next checks.
 events-chat-context = Event {type} ({id}), status {status}, correlation {correlation}, occurred {time}. No payload, headers or addresses.
+
+# #3475 — administrative stream connection and Chat recheck.
+events-stream-connecting = Connecting to the event stream…
+events-stream-unavailable = The event stream is unavailable. Retry or publish an event to reconnect.
+events-stream-retry = Retry
+events-stream-retry-aria = Retry the event stream
+events-chat-denied = Chat needs an administrator session for this event.
+events-chat-gone = This event is no longer in the timeline. Select it again to ask about it.

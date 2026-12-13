@@ -107,19 +107,38 @@
     return t("vision-evidence-not-compared", "Not compared");
   }
 
+  var EXPLANATIONS = {
+    unsupported: {
+      key: "vision-explanation-unsupported",
+      fallback: "No recognition engine is connected to this tab. The digest, size and dimensions below are the only verified facts; nothing was recognised."
+    },
+    rejected: {
+      key: "vision-explanation-rejected",
+      fallback: "The uploaded bytes are not a PNG, JPEG, GIF or WEBP image. No analysis was attempted."
+    },
+    unavailable: {
+      key: "vision-explanation-unavailable",
+      fallback: "The vision service is unavailable. Nothing was analysed; the evidence below describes the file the server received."
+    },
+    failed: {
+      key: "vision-explanation-failed",
+      fallback: "The request failed before an answer was recorded. The evidence below describes the file the server received."
+    },
+    completed: {
+      key: "vision-explanation-completed",
+      fallback: "A recognition engine recorded this run. Only the evidence fields below are treated as facts."
+    },
+    legacy: {
+      key: "vision-explanation-legacy",
+      fallback: "This record predates verifiable evidence. Its old label and confidence were not produced by a recognition engine, so they are not displayed."
+    }
+  };
+
   function explanationFor(status, capability, evidence) {
     var key = status === "completed" && !evidence ? "legacy" : status;
-    var fallbacks = {
-      unsupported: "No recognition engine is connected to this tab. The digest, size and dimensions below are the only verified facts; nothing was recognised.",
-      rejected: "The uploaded bytes are not a PNG, JPEG, GIF or WEBP image. No analysis was attempted.",
-      unavailable: "The vision service is unavailable. Nothing was analysed; the evidence below describes the file the server received.",
-      failed: "The request failed before an answer was recorded. The evidence below describes the file the server received.",
-      completed: "A recognition engine recorded this run. Only the evidence fields below are treated as facts.",
-      legacy: "This record predates verifiable evidence. Its old label and confidence were not produced by a recognition engine, so they are not displayed."
-    };
-    if (!fallbacks[key]) return "";
     if (capability === "invalid_image") key = "rejected";
-    return t("vision-explanation-" + key, fallbacks[key]);
+    var entry = EXPLANATIONS[key];
+    return entry ? t(entry.key, entry.fallback) : "";
   }
 
   function fact(label, value, className) {

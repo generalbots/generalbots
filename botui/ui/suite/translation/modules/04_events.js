@@ -33,6 +33,9 @@
     on("trTranslate", "click", function () {
       run("translate");
     });
+    on("trNextUnreviewed", "click", function () {
+      if (A.render && typeof A.render.nextUnreviewed === "function") A.render.nextUnreviewed();
+    });
     on("trCancel", "click", function () {
       run("cancelRun");
     });

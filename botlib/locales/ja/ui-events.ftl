@@ -55,3 +55,11 @@ events-replay-scope = 範囲: このテナントのデッドレター1件、最�
 events-replay-scope-live = このイベントはデッドレターではないため、再送はありません。
 events-chat-question = 配信失敗と安全な次の確認を説明してください。
 events-chat-context = イベント {type}（{id}）、状態 {status}、相関 {correlation}、発生 {time}。payload・ヘッダー・アドレスは含みません。
+
+# #3475 — administrative stream connection and Chat recheck.
+events-stream-connecting = イベントストリームに接続中…
+events-stream-unavailable = イベントストリームを利用できません。再試行するか、イベントを公開して再接続してください。
+events-stream-retry = 再試行
+events-stream-retry-aria = イベントストリームを再試行
+events-chat-denied = このイベントの Chat には管理者セッションが必要です。
+events-chat-gone = このイベントはタイムラインにありません。もう一度選択して質問してください。

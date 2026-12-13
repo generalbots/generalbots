@@ -105,11 +105,14 @@ test("Campaigns loads the live preview assets in dependency order", function () 
   var html = src("campaigns/campaigns.html");
   var css = html.indexOf("/suite/templates/templates-editor-live.css");
   var preview = html.indexOf("/suite/templates/templates-editor-preview.js");
+  var full = html.indexOf("/suite/templates/templates-editor-fullpreview.js");
   var editor = html.indexOf("/suite/templates/templates-editor.js");
   assert(css >= 0, "live-preview stylesheet loaded");
   assert(preview >= 0, "preview module loaded");
+  assert(full >= 0, "full preview module loaded");
   assert(editor >= 0, "editor loaded");
   assert(preview < editor, "preview module loads before the editor");
+  assert(full < editor, "full preview module loads before the editor");
   assert(/id="campaigns-templates-host"/.test(html), "editor still mounts in the Templates tab host");
 });
 
@@ -147,15 +150,19 @@ test("typing in subject or body refreshes the live preview", function () {
 });
 
 test("the full preview resolves variables and repeats the unresolved list", function () {
-  var js = src("templates/templates-editor.js");
+  var js = src("templates/templates-editor-fullpreview.js");
   assert(js.indexOf('data-role="full-subject"') >= 0, "full preview shows the subject");
   assert(js.indexOf('data-role="full-unresolved"') >= 0, "full preview reports unresolved fields");
-  assert(js.indexOf('previewModal.querySelector(".tpl-full-preview")') >= 0, "full body target");
-  assert(js.indexOf("function preview(row)") >= 0, "card preview opens the resolved view");
+  assert(js.indexOf('modal.querySelector(".tpl-full-preview")') >= 0, "full body target");
+  assert(js.indexOf("api.render(row.subject || \"\", variables)") >= 0, "subject uses the catalog");
+  assert(js.indexOf("api.render(row.body || \"\", variables)") >= 0, "body uses the catalog");
+  assert(src("templates/templates-editor.js").indexOf("fullPreview.open(row)") >= 0,
+    "editor preview delegates to the module");
 });
 
 test("the live preview stays inside the design system", function () {
-  var css = readRepo("botui/ui/suite/templates/templates-editor-live.css");
+  var css = readRepo("botui/ui/suite/templates/templates-editor-live.css")
+    .replace(/\/\*[\s\S]*?\*\//g, "");
   assert(!/#[0-9a-fA-F]{3,8}\b/.test(css), "no literal colours in the live-preview CSS");
   var tokens = readRepo("botui/ui/suite/identity/tokens.css");
   (css.match(/var\((--id-[a-z0-9-]+)/g) || []).forEach(function (usage) {
@@ -166,6 +173,7 @@ test("the live preview stays inside the design system", function () {
 
 test("templates editor files stay under the 450-line limit", function () {
   ["templates/templates-editor.js", "templates/templates-editor-preview.js",
+    "templates/templates-editor-fullpreview.js",
     "templates/templates-editor-live.css"].forEach(function (rel) {
     var lines = src(rel).split(/\r?\n/).length;
     assert(lines <= 450, rel + " is " + lines + " lines");

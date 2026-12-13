@@ -60,5 +60,44 @@
 
     C.openChat = openChat;
     C.updateChat = updateChat;
+
+    C.updateSelectionToolbar = function updateSelectionToolbar() {
+        var toolbar = document.getElementById("canvas-selection-toolbar");
+        if (!toolbar) return;
+        var count = selected().length;
+        toolbar.hidden = count === 0;
+        var label = document.getElementById("canvas-selection-count");
+        if (label) label.textContent = count + " " + t("canvas-selected", "selected");
+        toolbar.querySelectorAll("[data-group-action]").forEach(function (button) {
+            var action = button.getAttribute("data-group-action");
+            button.disabled = (action === "group") ? count < 2 : count === 0;
+        });
+    };
+
+    C.moveSelectedLayer = function moveSelectedLayer(direction) {
+        var list = selected();
+        if (!list.length) return;
+        if (direction > 0) {
+            for (var i = C.elements.length - 2; i >= 0; i--) {
+                if (list.indexOf(C.elements[i]) !== -1 && list.indexOf(C.elements[i + 1]) === -1) {
+                    var item = C.elements.splice(i, 1)[0];
+                    C.elements.splice(i + 1, 0, item);
+                }
+            }
+        } else {
+            for (var j = 1; j < C.elements.length; j++) {
+                if (list.indexOf(C.elements[j]) !== -1 && list.indexOf(C.elements[j - 1]) === -1) {
+                    var moved = C.elements.splice(j, 1)[0];
+                    C.elements.splice(j - 1, 0, moved);
+                }
+            }
+        }
+        C.saveHistory();
+        C.redraw();
+        C.renderLayers();
+    };
+
     C.canvasChatReady = true;
+    C.updateSelectionToolbar();
+    C.renderLayers();
 })();

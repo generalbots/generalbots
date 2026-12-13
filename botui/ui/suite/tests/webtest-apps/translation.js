@@ -13,6 +13,7 @@ var MODULES = [
   "translation/modules/04_events.js",
   "translation/modules/05_actions.js",
   "translation/modules/06_run.js",
+  "translation/modules/07_resolve.js",
   "translation/modules/99_init.js",
 ];
 
@@ -64,7 +65,7 @@ function appSandbox() {
 function loadAll() {
   var sandbox = appSandbox();
   h.loadScript(MODULES[0], sandbox);
-  ["02_api.js", "03_render.js", "04_events.js", "05_actions.js", "06_run.js"].forEach(function (name) {
+  ["02_api.js", "03_render.js", "04_events.js", "05_actions.js", "06_run.js", "07_resolve.js"].forEach(function (name) {
     h.loadScript("translation/modules/" + name, sandbox);
   });
   return sandbox;
@@ -152,6 +153,173 @@ h.test("[TRANSLATION] segment source is rendered as text, never as markup", func
   h.assert(html.indexOf("&lt;script") !== -1, "target was not escaped");
 });
 
+h.test("[TRANSLATION] review renders source and target as aligned columns", function () {
+  var sandbox = loadAll();
+  var A = sandbox.GBTranslation;
+  A.state.draft = {
+    id: "d1",
+    title: "t",
+    status: "draft",
+    version: 1,
+    cost_micro: 0,
+    source_language: "en",
+    target_language: "pt-BR",
+    segments: [
+      {
+        id: "s1",
+        position: 0,
+        source: "Hello",
+        target: "Olá",
+        status: "translated",
+        glossary_hits: [],
+        glossary_differences: []
+      }
+    ]
+  };
+  A.render.segments(A.state.draft);
+  var html = sandbox.document.getElementById("trSegments").innerHTML;
+  h.assert(html.indexOf("gb-tr-seg-body") !== -1, "the aligned body is missing");
+  h.assert(
+    (html.match(/gb-tr-seg-col/g) || []).length >= 2,
+    "source and target are not paired in columns"
+  );
+  h.assert(/class="gb-tr-seg-source">Hello</.test(html), "the source column lost its text");
+  h.assert(html.indexOf('class="gb-tr-seg-target"') !== -1, "the target column lost its editor");
+});
+
+h.test("[TRANSLATION] a glossary difference names the required term", function () {
+  var sandbox = loadAll();
+  var A = sandbox.GBTranslation;
+  A.state.draft = {
+    id: "d1",
+    title: "t",
+    status: "draft",
+    version: 1,
+    cost_micro: 0,
+    source_language: "en",
+    target_language: "pt-BR",
+    segments: [
+      {
+        id: "s1",
+        position: 0,
+        source: "The invoice is late.",
+        target: "A conta está atrasada.",
+        status: "translated",
+        glossary_hits: [],
+        glossary_differences: [{ source: "invoice", target: "Fatura" }]
+      }
+    ]
+  };
+  A.render.segments(A.state.draft);
+  var html = sandbox.document.getElementById("trSegments").innerHTML;
+  h.assert(html.indexOf("Glossary differences") !== -1, "the difference group is missing");
+  h.assert(html.indexOf("invoice") !== -1 && html.indexOf("Fatura") !== -1, "the pair is not shown");
+  h.assert(html.indexOf('data-diff-source="invoice"') !== -1, "the resolve control is missing");
+});
+
+h.test("[TRANSLATION] applying a difference keeps the text and adds the term", function () {
+  var sandbox = loadAll();
+  var A = sandbox.GBTranslation;
+  h.assert(
+    typeof A.glossary.apply === "function",
+    "the resolver module did not mount"
+  );
+  var appended = A.glossary.apply("A conta está atrasada.", {
+    source: "invoice",
+    target: "Fatura"
+  });
+  h.assert(appended === "A conta está atrasada. Fatura", "a missing term is not appended: " + appended);
+  var translated = A.glossary.apply("A invoice está atrasada.", {
+    source: "invoice",
+    target: "Fatura"
+  });
+  h.assert(translated.indexOf("Fatura") !== -1, "a source-language term is not translated");
+  h.assert(translated.indexOf("invoice") === -1, "the source term survived the fix");
+  var cased = A.glossary.apply("A fatura está atrasada.", {
+    source: "invoice",
+    target: "Fatura"
+  });
+  h.assert(cased.indexOf("Fatura") !== -1, "the required casing is not restored: " + cased);
+});
+
+h.test("[TRANSLATION] resolving a difference saves the segment in place", function () {
+  var sandbox = appSandbox();
+  var calls = [];
+  sandbox.fetch = function (url, init) {
+    calls.push({ url: String(url), method: init.method, body: String(init.body || "") });
+    var body = {
+      segment: {
+        id: "s1",
+        target: "A conta está atrasada. Fatura",
+        status: "edited",
+        glossary_hits: ["invoice"],
+        glossary_misses: [],
+        glossary_differences: []
+      },
+      draft: {
+        id: "d1",
+        title: "t",
+        status: "draft",
+        version: 1,
+        cost_micro: 0,
+        source_language: "en",
+        target_language: "pt-BR",
+        segments: [
+          {
+            id: "s1",
+            position: 0,
+            source: "The invoice is late.",
+            target: "A conta está atrasada. Fatura",
+            status: "edited",
+            glossary_hits: ["invoice"],
+            glossary_differences: []
+          }
+        ]
+      }
+    };
+    return Promise.resolve({
+      ok: true,
+      status: 200,
+      text: function () { return Promise.resolve(JSON.stringify(body)); }
+    });
+  };
+  h.loadScript(MODULES[0], sandbox);
+  ["02_api.js", "03_render.js", "04_events.js", "05_actions.js", "06_run.js", "07_resolve.js"].forEach(function (name) {
+    h.loadScript("translation/modules/" + name, sandbox);
+  });
+  var A = sandbox.GBTranslation;
+  A.state.draft = {
+    id: "d1",
+    title: "t",
+    status: "draft",
+    version: 1,
+    cost_micro: 0,
+    source_language: "en",
+    target_language: "pt-BR",
+    segments: [
+      {
+        id: "s1",
+        position: 0,
+        source: "The invoice is late.",
+        target: "A conta está atrasada.",
+        status: "translated",
+        glossary_hits: [],
+        glossary_differences: [{ source: "invoice", target: "Fatura" }]
+      }
+    ]
+  };
+  A.render.segments(A.state.draft);
+  return A.actions.resolveGlossary("s1", "invoice").then(function () {
+    var patch = calls.filter(function (call) { return call.method === "PATCH"; })[0];
+    h.assert(patch, "no PATCH was sent: " + JSON.stringify(calls));
+    h.assert(patch.body.indexOf("Fatura") !== -1, "the resolved term never reached the server");
+    h.assert(
+      (A.state.draft.segments[0].glossary_differences || []).length === 0,
+      "the difference survived the save"
+    );
+  });
+});
+
 h.test("[TRANSLATION] the budget chip names an unlimited budget at a zero cap", function () {
   var sandbox = loadAll();
   var A = sandbox.GBTranslation;
@@ -213,7 +381,7 @@ h.test("[TRANSLATION] the draft list and the glossaries render from the API cont
     });
   };
   h.loadScript(MODULES[0], sandbox);
-  ["02_api.js", "03_render.js", "04_events.js", "05_actions.js", "06_run.js"].forEach(function (name) {
+  ["02_api.js", "03_render.js", "04_events.js", "05_actions.js", "06_run.js", "07_resolve.js"].forEach(function (name) {
     h.loadScript("translation/modules/" + name, sandbox);
   });
   return sandbox.GBTranslation.actions.loadAll().then(function () {

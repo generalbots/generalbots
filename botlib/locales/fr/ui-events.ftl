@@ -55,3 +55,11 @@ events-replay-scope = Portée : une lettre morte de ce locataire, livrée au plu
 events-replay-scope-live = Cet événement n’est pas une lettre morte, rien à rejouer.
 events-chat-question = Expliquez l’échec de livraison et les prochaines vérifications sûres.
 events-chat-context = Événement {type} ({id}), état {status}, corrélation {correlation}, survenu {time}. Ni payload, ni en-têtes, ni adresses.
+
+# #3475 — administrative stream connection and Chat recheck.
+events-stream-connecting = Connexion au flux d’événements…
+events-stream-unavailable = Le flux d’événements est indisponible. Réessayez ou publiez un événement pour vous reconnecter.
+events-stream-retry = Réessayer
+events-stream-retry-aria = Réessayer le flux d’événements
+events-chat-denied = Chat nécessite une session administrateur pour cet événement.
+events-chat-gone = Cet événement n’est plus dans la chronologie. Sélectionnez-le à nouveau pour poser la question.

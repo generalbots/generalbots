@@ -55,3 +55,11 @@ events-replay-scope = Область: одно недоставленное со
 events-replay-scope-live = Событие доставлено, повторять нечего.
 events-chat-question = Объясните сбой доставки и безопасные следующие проверки.
 events-chat-context = Событие {type} ({id}), статус {status}, корреляция {correlation}, время {time}. Без payload, заголовков и адресов.
+
+# #3475 — administrative stream connection and Chat recheck.
+events-stream-connecting = Подключение к потоку событий…
+events-stream-unavailable = Поток событий недоступен. Повторите попытку или опубликуйте событие для переподключения.
+events-stream-retry = Повторить
+events-stream-retry-aria = Повторить подключение к потоку событий
+events-chat-denied = Для этого события Chat требуется сеанс администратора.
+events-chat-gone = Это событие больше не в хронологии. Выберите его снова, чтобы задать вопрос.

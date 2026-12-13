@@ -185,6 +185,7 @@
     remaining = totalSeconds;
     running = false;
     endsAt = null;
+    pendingModeMin = null; var prompt = document.getElementById("timerModePrompt"); if (prompt) prompt.hidden = true;
     if (interval) { clearInterval(interval); interval = null; }
     transition = { fromMin: fromMin, toMin: toMin, at: at || Date.now(), away: !!away };
     updateDisplay();

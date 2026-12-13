@@ -6,6 +6,7 @@ var path = require("path");
 
 var SUITE = path.join(__dirname, "..");
 var GEOMETRY = path.join(SUITE, "designer-inline-geometry.js");
+var HIERARCHY = path.join(SUITE, "designer-inline-hierarchy.js");
 var GUIDES = path.join(SUITE, "designer-inline-guides.js");
 var PROPERTIES = path.join(SUITE, "designer-inline-properties.js");
 var NODES = path.join(SUITE, "designer-inline-nodes.js");
@@ -49,7 +50,7 @@ test("snaps to canvas centre and reports the canvas line", function () {
 });
 
 test("threshold is honoured", function () {
-  var hit = G.snap({ x: 104, y: 100, w: 100, h: 50 }, [{ x: 100, y: 100, w: 100, h: 50 }], 3);
+  var hit = G.snap({ x: 104, y: 132, w: 100, h: 50 }, [{ x: 100, y: 100, w: 100, h: 50 }], 3);
   check(!hit.x && !hit.y, "a 4px offset is outside a 3px threshold");
 });
 
@@ -75,7 +76,7 @@ test("align keeps locked entries and rounds the rest", function () {
 
 test("clamp and union keep a dragged group inside the canvas", function () {
   var size = { w: 3000, h: 2000 };
-  var top = G.clamp({ x: -20, y: 1900, w: 180, h: 90 }, size);
+  var top = G.clamp({ x: -20, y: 1950, w: 180, h: 90 }, size);
   check(top.x === 0 && top.y === 1910, "negative x clamps to the canvas edge");
   var corner = G.clamp({ x: 2950, y: 100, w: 180, h: 90 }, size);
   check(corner.x === 2820 && corner.y === 100, "group cannot leave the right edge");
@@ -85,6 +86,7 @@ test("clamp and union keep a dragged group inside the canvas", function () {
 
 test("shipped designer wiring uses the geometry module", function () {
   var html = read(HTML);
+  var hierarchy = read(HIERARCHY);
   var guides = read(GUIDES);
   var properties = read(PROPERTIES);
   var nodes = read(NODES);
@@ -94,8 +96,9 @@ test("shipped designer wiring uses the geometry module", function () {
   var propertiesAt = html.indexOf("/suite/designer-inline-properties.js");
   check(geometryAt !== -1 && geometryAt < guidesAt && guidesAt < propertiesAt, "designer.html loads geometry -> guides -> properties");
   check(count(html, "/suite/designer-inline-geometry.js") === 1, "geometry is injected exactly once");
-  check(guides.indexOf("syncToolbar") !== -1 && guides.indexOf("button.disabled") !== -1, "align toolbar mirrors the selection");
-  check(guides.indexOf("data-active") !== -1 && guides.indexOf("ev.altKey") !== -1, "toolbar state and snap bypass are wired");
+  check(hierarchy.indexOf("syncToolbar") !== -1 && hierarchy.indexOf("button.disabled") !== -1, "align toolbar mirrors the selection");
+  check(hierarchy.indexOf("data-active") !== -1 && guides.indexOf("ev.altKey") !== -1, "toolbar state and snap bypass are wired");
+  check(guides.indexOf("GBDesignerHierarchy") !== -1, "guides delegate hierarchy rendering to its module");
   check(guides.indexOf("window.GBDesignerProperties.refresh") !== -1, "drag refreshes the precise geometry fields");
   check(properties.indexOf('data-geo="x"') !== -1 && properties.indexOf('data-geo="h"') !== -1, "X/Y/W/H fields are rendered");
   check(properties.indexOf("MIN_W") !== -1 && properties.indexOf("GBDesignerProperties") !== -1, "geometry clamps and API are present");

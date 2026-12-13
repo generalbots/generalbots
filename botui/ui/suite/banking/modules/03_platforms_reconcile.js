@@ -48,8 +48,7 @@ Object.assign(app, {
 
     viewPlatformOrders(id) {
         // #3527: the scoped order view lives in modules/06_reconcile_compare.js.
-        // The old "coming soon" toast and the redirect to an unscoped
-        // transactions table are both gone.
+        // There is no blocking toast and no redirect to an unscoped table.
         if (typeof this.openPlatformOrders === 'function') return this.openPlatformOrders(id);
         const panel = document.getElementById('banking-platform-orders');
         if (!panel) return;

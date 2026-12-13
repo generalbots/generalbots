@@ -335,6 +335,15 @@ check("a tab returns to its exact caret and scroll", async () => {
     assert.strictEqual(E.activePath(), "a.txt", "a.txt is active again");
     assert.strictEqual(a.textarea.selectionStart, 4, "caret is back on the exact line");
     assert.strictEqual(a.textarea.scrollTop, 40, "scroll is back");
+
+    const b = E.buffers["b.txt"];
+    b.textarea.setSelectionRange(N.lineOffset(b.value, 3), N.lineOffset(b.value, 3));
+    b.textarea.scrollTop = 25;
+    b.textarea.listeners.keyup[0]();
+    booted.document.querySelector('[data-editor-tab="b.txt"]').listeners.click[0]();
+    assert.strictEqual(E.activePath(), "b.txt", "b.txt is active again");
+    assert.strictEqual(b.textarea.selectionStart, N.lineOffset(b.value, 3), "b.txt keeps its own exact line");
+    assert.strictEqual(b.textarea.scrollTop, 25, "b.txt keeps its own scroll");
 });
 
 check("changed files and compare rows jump to the exact line", async () => {

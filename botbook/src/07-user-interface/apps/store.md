@@ -13,8 +13,14 @@ The App Store lists the applications available to this installation and lets you
 |---|---|
 | **Browse** | Every application the backend offers, with name and description |
 | **Search** | Find an app by name from the search box |
+| **Preview** | Select an app to read its commands and requirements, and see whether it can actually open in this deployment |
 | **Install / manage** | Add an application to your desktop or remove it from your own layout |
 | **Popularity** | The backend keeps install counts so ranking survives navigation |
+
+The preview is a preflight, not a promise. An app that the running build does not
+compile, that needs a component this image does not install, or that has no launch
+route is shown as **Can open: No** with the reason, and its **Preview** action stays
+disabled. Previewing opens the app without installing it.
 
 ## How this relates to the Preview switch
 

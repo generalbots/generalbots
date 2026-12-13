@@ -188,20 +188,15 @@
         const data = results[0];
         const stats = results[1] || {};
         serverInstalls = stats.installs || {};
-        const seen = {};
         catalog = (data.apps || [])
-          // #3555 — the App Store is a discovery surface, not a deep link.
-          // Internal (Minutes, Preview) and admin-only (Event stream) entries
-          // stay reachable by id but are never installable applications.
-          .filter(function (a) {
-            if (!a || !a.id || seen[a.id]) return false;
-            if (a.internal === true || a.launcher_visibility === "internal") return false;
-            if (a.admin === true || a.launcher_visibility === "admin") return false;
-            if (a.discoverable === false) return false;
+          // #3555 — internal/admin stay deep-link only, never installable.
+          .filter(function (a, index, all) {
+            if (!a || !a.id || all.indexOf(a) !== index || a.discoverable === false) return false;
+            if (a.internal === true || a.launcher_visibility === "internal" ||
+                a.admin === true || a.launcher_visibility === "admin") return false;
             return a.enabled !== false || a.preview === true || a.installed === true;
           })
           .map(function (a) {
-            seen[a.id] = true;
             return {
               id: a.id,
               title: a.title,
@@ -341,9 +336,7 @@
     panel.setAttribute("aria-label", app.title);
     const action = actionFor(app);
     const verdict = openVerdict(app);
-    const openText = verdict.openable
-      ? t("common-yes", "Yes")
-      : t("common-no", "No") + " — " + blockerLabel(app, verdict);
+    const openText = verdict.openable ? t("common-yes", "Yes") : t("common-no", "No") + " — " + blockerLabel(app, verdict);
     const commands = (app.commands || []).filter(function (cmd) { return cmd && cmd.name; }).slice(0, 8);
     panel.innerHTML =
       '<div class="store-detail-head">' +

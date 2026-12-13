@@ -77,7 +77,7 @@
             ? segment.target
             : "";
     var resolved = apply(base, difference);
-    A.api
+    return A.api
       .editSegment(segmentId, resolved)
       .then(function (data) {
         if (A.dirty && typeof A.dirty.clear === "function") A.dirty.clear(segmentId);

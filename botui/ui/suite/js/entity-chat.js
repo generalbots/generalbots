@@ -131,7 +131,7 @@
     function handoff(source, context, question, options) {
         const opts = options || {};
         const payload = {
-            source: String(source || "").slice(0, 120),
+            source: contextLine(source).slice(0, 120),
             context: contextLine(context),
             question: questionLine(question),
             createdAt: Date.now()

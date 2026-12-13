@@ -55,3 +55,11 @@ events-replay-scope = Alcance: una entrega fallida de este inquilino, como máxi
 events-replay-scope-live = Este evento no falló, no hay nada que reenviar.
 events-chat-question = Explique el fallo de entrega y las siguientes comprobaciones seguras.
 events-chat-context = Evento {type} ({id}), estado {status}, correlación {correlation}, ocurrió {time}. Sin payload, cabeceras ni direcciones.
+
+# #3475 — administrative stream connection and Chat recheck.
+events-stream-connecting = Conectando al flujo de eventos…
+events-stream-unavailable = El flujo de eventos no está disponible. Reintenta o publica un evento para reconectar.
+events-stream-retry = Reintentar
+events-stream-retry-aria = Reintentar el flujo de eventos
+events-chat-denied = Chat necesita una sesión de administrador para este evento.
+events-chat-gone = Este evento ya no está en la línea de tiempo. Selecciónalo de nuevo para preguntar.

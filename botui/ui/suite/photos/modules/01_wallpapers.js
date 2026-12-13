@@ -44,8 +44,7 @@
   var PREV_KEY = "gb-wallpaper-previous";
   var fit = false;
   var previewId = "default";
-  var lastPhotoPath = "";
-  var lastPhotoUrl = "";
+  var photoUrls = {};
 
   function t(key, fallback, params) {
     var raw = window.gbT ? window.gbT(key, fallback, params) : fallback;
@@ -138,11 +137,11 @@
     });
   }
 
-  function cachePhotoUrl(path, url) { lastPhotoPath = String(path || ""); lastPhotoUrl = String(url || ""); }
+  function cachePhotoUrl(path, url) { if (path) photoUrls[String(path)] = String(url || ""); }
 
   function photoUrl(photo) {
     if (photo && photo.url) return Promise.resolve(photo.url);
-    if (photo && lastPhotoPath === photo.path && lastPhotoUrl) return Promise.resolve(lastPhotoUrl);
+    if (photo && photoUrls[photo.path]) return Promise.resolve(photoUrls[photo.path]);
     if (photo && photo.path && window.GBPhotos && typeof window.GBPhotos.blobUrlFor === "function") {
       return window.GBPhotos.blobUrlFor(photo.path, photo.name);
     }
@@ -230,7 +229,7 @@
       return false;
     }
     if (!opts || !opts.skipPrevious) rememberPrevious(previous);
-    var url = photo.url || (lastPhotoPath === stored.path ? lastPhotoUrl : "");
+    var url = photo.url || photoUrls[stored.path] || "";
     if (url) {
       cachePhotoUrl(stored.path, url);
       paintPhoto({ url: url, fit: stored.fit, position: stored.position });

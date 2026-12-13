@@ -372,6 +372,21 @@ Object.assign(app, {
             if (openId) { event.preventDefault(); this.openConversation(openId); return; }
             const transferId = read('data-handoff-transfer');
             if (transferId) { event.preventDefault(); this.openTransfer(transferId); return; }
+            const transferAgentId = read('data-handoff-transfer-agent');
+            if (transferAgentId) {
+                event.preventDefault();
+                if (!this.state.current) {
+                    this.showFeedback(t('handoff-no-conversation', 'No conversation selected'), 'error');
+                    return;
+                }
+                this.openTransfer(this.state.current.id);
+                const target = document.getElementById('transferAgentSelect');
+                if (target) {
+                    target.value = transferAgentId;
+                    target.dispatchEvent(new Event('change'));
+                }
+                return;
+            }
             const resolveId = read('data-handoff-resolve');
             if (resolveId) {
                 event.preventDefault();

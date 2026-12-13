@@ -117,6 +117,8 @@
         var owner = document.getElementById('handoff-context-owner');
         var available = document.getElementById('handoff-context-availability');
         var control = document.getElementById('handoff-context-control');
+        var reply = document.getElementById('conversation-reply-form');
+        if (reply) reply.hidden = !item || !canControl(item);
         if (age) age.textContent = item ? app.fmtTime(item.wait_seconds || 0) : '—';
         if (owner) owner.textContent = ownerLabel(item);
         if (available) available.textContent = item ? availability(item) : '—';

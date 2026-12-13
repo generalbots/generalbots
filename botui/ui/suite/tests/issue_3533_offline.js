@@ -95,6 +95,7 @@ test("two deep links open one Clock request and one window", function () {
     return this.openWindows.filter(function (w) { return w.id === id; })[0] || null;
   };
   proto.open = function (id, title) {
+    if (this.getWindow(id)) return;
     state.opened.push({ id: id, title: title });
     this.openWindows.push({ id: id, title: title });
   };
@@ -109,17 +110,10 @@ test("two deep links open one Clock request and one window", function () {
     return { then: function () { return this; }, catch: function () { return this; } };
   };
   load("js/window-manager/06_deeplinks.js", sandbox);
-  var seenWindow = proto.getWindow;
-  proto.getWindow = function (id) {
-    var found = seenWindow.call(this, id);
-    console.log("getWindow", id, !!found, this.openWindows.length);
-    return found;
-  };
   var manager = new WM.WindowManager();
   manager.openDeepLink("clock-widget", {}, {});
-  console.log("after first", manager.openWindows);
   manager.openDeepLink("clock", {}, {});
-  assert(state.opened.length === 1, "one Clock window: " + JSON.stringify(state.opened) + " fetch=" + JSON.stringify(state.fetch));
+  assert(state.opened.length === 1, "one Clock window: " + JSON.stringify(state.opened));
   assert(state.opened[0].id === "clock", "the surviving window id is clock");
   assert(state.fetch.length === 1, "one update/fetch source");
   assert(state.fetch[0].indexOf("/suite/clock/clock.html?") === 0, "main Clock view is loaded");

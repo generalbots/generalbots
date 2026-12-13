@@ -123,3 +123,11 @@ translation-glossary-difference = { $source } doit être { $target }
 translation-action-resolve = Appliquer le terme
 translation-notice-resolved = Terme du glossaire appliqué.
 translation-error-difference = Cette différence de glossaire ne s'applique plus.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+translation-next-unreviewed = Suivant non relu
+translation-direction = {source} → {target}
+translation-estimate-done = Aucune opération payante en attente.
+translation-estimate-usage = Utilisation estimée : ~{tokens} jetons pour {count} segment(s)

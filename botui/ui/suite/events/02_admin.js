@@ -21,6 +21,20 @@
     return td;
   }
 
+  function setButton(button, iconName, text) {
+    if (!button) return;
+    button.textContent = "";
+    if (window.GBIcons && typeof window.GBIcons.html === "function" &&
+        window.GBIcons.names.indexOf(iconName) !== -1) {
+      var icon = document.createElement("span");
+      icon.className = "events-icon";
+      icon.setAttribute("aria-hidden", "true");
+      icon.innerHTML = window.GBIcons.html(iconName, 14);
+      button.appendChild(icon);
+    }
+    button.appendChild(document.createTextNode(text));
+  }
+
   function stateRow(label, options) {
     var tbody = document.getElementById("events-dlq");
     if (!tbody) return;

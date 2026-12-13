@@ -212,7 +212,8 @@
       var start = content.selectionStart;
       var end = content.selectionEnd;
       if (typeof start === "number" && typeof end === "number" && end > start) {
-        return value.slice(start, end).trim();
+        var picked = value.slice(start, end).trim();
+        if (picked) return picked;
       }
       return value.trim();
     }
@@ -297,6 +298,7 @@
       var keep = communities.some(function (item) { return String(item.id) === String(previous); });
       current = keep ? previous : (communities.length ? String(communities[0].id) : "");
       if (communitySelect.value !== current) communitySelect.value = current;
+      loaded = true;
       if (!keep) restoreDraft(current);
       updateDestination();
       updatePreview();

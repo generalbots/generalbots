@@ -114,3 +114,20 @@ translation-error-generic = 이 요청을 완료하지 못했습니다.
 translation-error-no-provider = 이 봇에는 번역 제공자가 설정되어 있지 않습니다.
 translation-error-budget = 이 실행의 번역 예산이 소진되었습니다.
 translation-error-nothing-pending = 이 초안의 모든 세그먼트가 이미 번역되었습니다.
+
+# -----------------------------------------------------------------------------
+# 용어집 검토 (#3544)
+# -----------------------------------------------------------------------------
+translation-glossary-differences = 용어집 차이
+translation-glossary-difference = { $source }은(는) { $target }이어야 합니다
+translation-action-resolve = 용어 적용
+translation-notice-resolved = 용어집 용어를 적용했습니다.
+translation-error-difference = 이 용어집 차이는 더 이상 적용되지 않습니다.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+translation-next-unreviewed = 다음 미검토
+translation-direction = {source} → {target}
+translation-estimate-done = 대기 중인 유료 작업이 없습니다.
+translation-estimate-usage = 예상 사용량: {count}개 세그먼트에 약 {tokens} 토큰
