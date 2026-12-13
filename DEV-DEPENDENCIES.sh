@@ -82,7 +82,9 @@ cache_user_runtime() {
   esac
   mkdir -p "$cache_dir"
   # Use the same pinned release files the BotServer package manager expects.
-  for component in openbao tables; do
+  local components=(openbao tables)
+  if [ -z "$suffix" ]; then components+=(cache drive mc vector_db directory); fi
+  for component in "${components[@]}"; do
     read -r url filename digest < <(awk -F '"' -v component="$component" -v suffix="$suffix" '
       /^\[/ { match_section = ($0 == "[components." component "]") }
       match_section && $1 == "url" suffix " = " { url = $2 }
@@ -94,7 +96,7 @@ cache_user_runtime() {
       echo "Invalid runtime download metadata for $component." >&2
       return 1
     fi
-    [ -f "$cache_dir/$filename" ] && continue
+    if [ -f "$cache_dir/$filename" ] && printf '%s  %s\n' "$digest" "$cache_dir/$filename" | sha256sum --check --status; then continue; fi
     partial="$(mktemp "$cache_dir/.download.XXXXXX")"
     if curl -fsSL --proto '=https' --proto-redir '=https' --max-time 300 "$url" -o "$partial" &&
       printf '%s  %s\n' "$digest" "$partial" | sha256sum -c -; then

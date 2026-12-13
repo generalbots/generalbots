@@ -10,16 +10,11 @@
 use super::*;
 
 /// Bundled services a product file may switch off.
-pub const SWITCHABLE_SERVICES: &[&str] = &[
-    "drive",
-    "cache", "vector_db", "directory", "dns", "email", "proxy", "meet",
-    "alm", "alm-ci", "timeseries_db", "observability", "llm",
-];
+pub const SWITCHABLE_SERVICES: &[&str] = &["cache", "vector_db", "directory"];
 
 /// Environment variable naming services to keep on even when the product
 /// file switches them off (comma separated), e.g. `GB_SERVICES_ON=directory`.
 pub const SERVICES_ON_ENV: &str = "GB_SERVICES_ON";
-pub const SERVICES_OFF_ENV: &str = "GB_SERVICES_OFF";
 
 /// Parses the `services_off=` value. Unknown names are ignored with a warning
 /// so a typo never switches off something the edition needs.
@@ -76,11 +71,7 @@ pub fn is_service_off(name: &str) -> bool {
             HashSet::new()
         });
     let services_on = std::env::var(SERVICES_ON_ENV).ok();
-    let mut off = effective_off(&product_off, services_on.as_deref());
-    if let Ok(local_off) = std::env::var(SERVICES_OFF_ENV) {
-        off.extend(parse_services_off(&local_off));
-    }
-    off.contains(&name.to_lowercase())
+    effective_off(&product_off, services_on.as_deref()).contains(&name.to_lowercase())
 }
 
 /// Whether the server's built-in cache replaces the bundled cache service

@@ -29,6 +29,9 @@ if [ "${1:-}" = "--user" ]; then
   export TMPDIR="$prefix/tmp"
   export GB_SECRET_DIR="${GB_SECRET_DIR:-$BOTSERVER_STACK_PATH/conf/vault/credentials}"
   install -d -m 700 "$TMPDIR" "$GB_SECRET_DIR"
+  if [[ "$(uname -sm)" == "Linux x86_64" ]]; then
+    bash ./scripts/prepare-rootless-drive.sh
+  fi
   build_dir="$(realpath "${CARGO_TARGET_DIR:-target}/debug")"
   if [ ! -e "$BOTSERVER_STACK_PATH/.product" ]; then
     (
@@ -47,6 +50,9 @@ if [ "${1:-}" = "--user" ]; then
       GB_WIZARD_WITH_BOTMODELS="${GB_WIZARD_WITH_BOTMODELS:-0}" \
       "$build_dir/botserver" --provision-stack
     touch "$BOTSERVER_STACK_PATH/.provisioned"
+  fi
+  if [[ "${2:-}" == "--uat" ]]; then
+    python3 scripts/uat_drive_directory.py --verify-logins
   fi
   (cd "$BOTSERVER_STACK_PATH" && exec "$build_dir/botserver" --noconsole) > "$prefix/botserver.log" 2>&1 &
   server_pid=$!
