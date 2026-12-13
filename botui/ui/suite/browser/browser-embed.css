@@ -103,10 +103,16 @@
 @media (max-width: 520px) {
   .browser-nav-btn,
   .browser-go-btn,
+  .browser-tab-select,
   .browser-tab-close,
   .browser-embed-open {
     min-width: 36px;
     min-height: 36px;
+  }
+
+  .browser-tab-select {
+    min-width: 0;
+    padding: 5px 4px 5px 8px;
   }
 
   .browser-toolbar {

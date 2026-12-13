@@ -62,7 +62,7 @@ def signature_duplicates() -> list[str]:
         end = text.find("];", start)
         if start < 0 or end < 0:
             continue
-        for name in __import__("re").findall(r'^\(\s*"([^"]+)"\s*,', text[start:end], __import__("re").M):
+        for name in re.findall(r'^\(\s*"([^"]+)"\s*,', text[start:end], re.M):
             key = normalize(name)
             seen[key] = seen.get(key, 0) + 1
     return sorted(name for name, count in seen.items() if count > 1)
