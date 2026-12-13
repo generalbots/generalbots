@@ -13,36 +13,26 @@
   function init(ctx) {
     var root = ctx.root;
     var ta = ctx.ta;
-    var status = ctx.status;
     var persist = ctx.persist;
     var mark = ctx.mark;
     var t = ctx.t;
     var logError = ctx.logError;
-    var scopeOf = ctx.scope || function () { return ""; };
-    var noteOf = ctx.note || function () { return ""; };
     var findStrip = root.querySelector("#gb-notepad-find");
     var findInput = root.querySelector("#gb-notepad-find-input");
     var replaceInput = root.querySelector("#gb-notepad-replace-input");
     var findCount = root.querySelector("#gb-notepad-find-count");
     var findUndo = root.querySelector("#gb-notepad-replace-undo");
-    var rewriteBtn = root.querySelector("#gb-notepad-rewrite");
     var reviewPanel = root.querySelector("#gb-notepad-replace-review");
     var reviewTitle = root.querySelector("#gb-notepad-review-title");
     var reviewList = root.querySelector("#gb-notepad-review-list");
     var reviewApply = root.querySelector("#gb-notepad-review-apply");
     var reviewCancel = root.querySelector("#gb-notepad-review-cancel");
-    var rewritePanel = root.querySelector("#gb-notepad-rewrite-panel");
-    var rewriteExcerpt = root.querySelector("#gb-notepad-rewrite-excerpt");
-    var rewriteHost = root.querySelector("#gb-notepad-rewrite-host");
-    var rewriteClose = root.querySelector("#gb-notepad-rewrite-close");
     var state = {
       positions: [],
       index: -1,
       savedRange: null,
       undo: null,
       review: null,
-      chat: null,
-      chatRef: null,
     };
 
     function tpl(key, fallback, params) {

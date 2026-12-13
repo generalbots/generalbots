@@ -51,13 +51,11 @@
    * `knownVariables` is the catalog the editor offers; a token outside it is
    * highlighted as unresolved.
    */
-  function render(text, knownVariables) {
-    var known = {};
-    (knownVariables || []).forEach(function (name) { known[name] = true; });
+  function render(text) {
     var missing = [];
     var html = esc(text).replace(/\{\{\s*([\w.]+)\s*\}\}/g, function (match, name) {
       var value = sample(name);
-      if (value != null && known[name] !== false) return esc(value);
+      if (value != null) return esc(value);
       if (missing.indexOf(name) < 0) missing.push(name);
       return '<mark class="tpl-missing" data-token="' + esc(name) + '">' + esc(match) + "</mark>";
     });

@@ -29,16 +29,8 @@
         var base = typeof app.authHeaders === 'function' ? app.authHeaders(extra) : Object.assign({}, extra || {});
         return Object.assign({}, base || {});
     }
-    function rowOf(id) {
-        return (app.state.reconcilePairs || []).filter(function (row) {
-            return String(row.id) === String(id);
-        })[0] || null;
-    }
-    function platformOf(id) {
-        return (app.state.platforms || []).filter(function (row) {
-            return String(row.id) === String(id);
-        })[0] || null;
-    }
+    function rowOf(id) { return (app.state.reconcilePairs || []).filter(function (row) { return String(row.id) === String(id); })[0] || null; }
+    function platformOf(id) { return (app.state.platforms || []).filter(function (row) { return String(row.id) === String(id); })[0] || null; }
     function pair() {
         var bank = rowOf(app.state.selectedBank);
         var plat = rowOf(app.state.selectedPlat);

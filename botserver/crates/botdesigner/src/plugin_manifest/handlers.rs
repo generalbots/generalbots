@@ -69,9 +69,7 @@ fn signing_key() -> Result<String, String> {
         .ok_or_else(|| "plugin signing key is not configured".to_string())
 }
 
-pub async fn handle_list_plugins(
-    State(state): State<Arc<DesignerState>>,
-) -> Html<String> {
+pub async fn handle_list_plugins(State(state): State<Arc<DesignerState>>) -> Html<String> {
     Html(render_listing(&state, None).await)
 }
 

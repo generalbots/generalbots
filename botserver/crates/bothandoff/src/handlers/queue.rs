@@ -7,9 +7,9 @@ use uuid::Uuid;
 
 use super::conversation;
 use super::{
-    api_error, append_event, load_queue, queue_conn, self_agent, self_agent_id, set_agent_load,
-    ApiError, QueueEntry, QueueRow, ResolveRequest, TranscriptRow, OPEN_STATUSES, PRIORITY_RANK,
-    QUEUE_SELECT,
+    api_error, append_event, load_queue, owned_entry, queue_conn, self_agent, self_agent_id,
+    set_agent_load, ApiError, QueueEntry, QueueRow, ResolveRequest, TranscriptRow, OPEN_STATUSES,
+    PRIORITY_RANK, QUEUE_SELECT,
 };
 use crate::auth::require_actor;
 use diesel::RunQueryDsl;
@@ -130,12 +130,6 @@ fn claim_conflict(
         StatusCode::CONFLICT,
         format!("this conversation is already owned by {owner}; reload the queue to see its state"),
     )
-}
-
-fn owned_entry(row: QueueRow, now: chrono::DateTime<Utc>, owned_by_me: bool) -> QueueEntry {
-    let mut entry = QueueEntry::from_row(row, now);
-    entry.owned_by_me = owned_by_me;
-    entry
 }
 
 /// `POST /api/handoff/queue/:id/resolve` — closes the conversation, stores the
@@ -304,25 +298,6 @@ struct IdRow {
     id: Uuid,
 }
 
-#[derive(diesel::QueryableByName)]
-struct TransferTargetRow {
-    #[diesel(sql_type = diesel::sql_types::Uuid)]
-    id: Uuid,
-    #[diesel(sql_type = diesel::sql_types::Text)]
-    name: String,
-    #[diesel(sql_type = diesel::sql_types::Text)]
-    status: String,
-}
-
-impl TransferTargetRow {
-    fn is_available(&self) -> bool {
-        !matches!(
-            self.status.to_ascii_lowercase().as_str(),
-            "offline" | "unavailable" | "inactive"
-        )
-    }
-}
-
 fn parse_id(raw: &str) -> Result<Uuid, ApiError> {
     Uuid::parse_str(raw).map_err(|_| {
         api_error(
@@ -353,27 +328,4 @@ fn open_row(
     Ok(row)
 }
 
-fn assign(
-    conn: &mut diesel::PgConnection,
-    branch: Uuid,
-    id: Uuid,
-    agent_id: Uuid,
-    status: &str,
-    event: &str,
-    payload: serde_json::Value,
-    actor_id: Option<Uuid>,
-) -> Result<Uuid, ApiError> {
-    diesel::sql_query(
-        "UPDATE handoff_queue SET status = $1, agent_id = $2, \
-         first_response_seconds = COALESCE(first_response_seconds, \
-             GREATEST(0, EXTRACT(EPOCH FROM (NOW() - waiting_since))::BIGINT)), \
-         updated_at = NOW() WHERE id = $3 AND branch_id = $4",
-    )
-    .bind::<diesel::sql_types::Text, _>(status)
-    .bind::<diesel::sql_types::Uuid, _>(agent_id)
-    .bind::<diesel::sql_types::Uuid, _>(id)
-    .bind::<diesel::sql_types::Uuid, _>(branch)
-    .execute(conn)
-    .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("assign handoff: {e}")))?;
-    append_event(conn, id, event, &payload, actor_id)
-}
+

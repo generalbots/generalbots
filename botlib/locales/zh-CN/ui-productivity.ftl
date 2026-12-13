@@ -771,6 +771,26 @@ calendar-undo = 撤销
 calendar-undone = 已撤销更改
 calendar-delivery-result = 已发送 {sent}，失败 {failed}
 
+# #3510 — shared free-slot search and the live conflict preview
+calendar-find-slot = 查找时间
+calendar-free-slot-title = 查找共享空闲时段
+calendar-free-slot-window = 正在搜索 {range}
+calendar-free-slot-calendars = 日历
+calendar-free-slot-calendars-empty = 没有可用的日历
+calendar-free-slot-duration = 时长（分钟）
+calendar-free-slot-day-start = 最早
+calendar-free-slot-day-end = 最晚
+calendar-free-slot-search = 查找时段
+calendar-free-slot-searching = 正在搜索…
+calendar-free-slot-results = {calendars} 个日历中有 {count} 个空闲时段
+calendar-free-slot-empty = 此时间范围内没有共享空闲时段
+calendar-free-slot-error = 无法搜索空闲时段
+calendar-free-slot-use = 使用此时间
+calendar-free-slot-busy = 共享日历忙碌：{titles}
+calendar-free-slot-shared = 共享
+calendar-conflict-preview = 与 {count} 个日程冲突：{titles}
+calendar-conflict-preview-none = 没有冲突
+
 # #3488/#3489 — task timeline and automation run inspector
 tasks-step-timeline = 步骤时间线
 tasks-step = 步骤

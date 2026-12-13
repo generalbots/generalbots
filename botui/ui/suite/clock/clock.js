@@ -316,21 +316,8 @@ window.GBClockApp = window.GBClockApp || {};
       });
     }
 
-    box.querySelector("#gb-clock-sw-start").addEventListener("click", toggleStopwatch);
-    box.querySelector("#gb-clock-sw-lap").addEventListener("click", addLap);
-    box.querySelector("#gb-clock-sw-reset").addEventListener("click", resetStopwatch);
-
-    box.querySelector("#gb-clock-t-start").addEventListener("click", startPauseTimer);
-    box.querySelector("#gb-clock-t-reset").addEventListener("click", resetTimer);
-
-    ["#gb-clock-t-min", "#gb-clock-t-sec"].forEach(function (sel) {
-      box.querySelector(sel).addEventListener("input", function () {
-        if (state.tRunning) return;
-        state.tTotalMs = readTimerInputs();
-        state.tRemainingMs = state.tTotalMs;
-        renderTimer(state.tRemainingMs);
-      });
-    });
+    if (app.stopwatch && typeof app.stopwatch.bind === "function") app.stopwatch.bind(box);
+    if (app.timer && typeof app.timer.bind === "function") app.timer.bind(box);
 
     state.windowId = windowIdOf(box);
     bindWindowDetach();
@@ -338,8 +325,6 @@ window.GBClockApp = window.GBClockApp || {};
     // The desktop widget removes its host through `gb-widget-remove`; stop the
     // shared clock/stopwatch/timer intervals instead of leaving them detached.
     box.addEventListener("gb-widget-remove", function () { app.destroy(); });
-    renderStopwatch();
-    resetTimer();
   };
 })(window.GBClockApp);
 

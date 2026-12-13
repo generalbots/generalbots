@@ -180,7 +180,16 @@
     });
 
     var button = typeof opts.button === "string" ? document.querySelector(opts.button) : opts.button;
-    if (button) button.addEventListener("click", open);
+    if (button) {
+      button.addEventListener("click", open);
+      button.setAttribute("aria-keyshortcuts", "Alt+C");
+    }
+    document.addEventListener("keydown", function (event) {
+      if (!event.altKey || String(event.key).toLowerCase() !== "c") return;
+      if (!button || !button.isConnected) return;
+      event.preventDefault();
+      open();
+    });
     sync();
     return {
       open: open,

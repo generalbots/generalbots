@@ -39,5 +39,5 @@
     ],
   });
 
-  window.GBTour.autoStart("learn");
+  window.GBTour.autoStartIfOpen("learn");
 })(window);

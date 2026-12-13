@@ -149,8 +149,8 @@ pub fn list_courses() -> Vec<Course> {
 pub fn create_course(request: CreateCourseRequest) -> Result<Course, String> {
     let course = CourseService::create_course(request)?;
     with_store(|store| {
-        lessons_in(store, course.id);
         store.courses.push(course.clone());
+        lessons_in(store, course.id);
     });
     Ok(course)
 }

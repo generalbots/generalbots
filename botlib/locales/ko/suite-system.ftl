@@ -501,10 +501,9 @@ terminal-tabs-label = 터미널 세션
 terminal-toolbar-label = 터미널 작업
 terminal-toolbar-hint = Ctrl+T 새로 · Ctrl+F 찾기 · Esc 닫기
 terminal-new-tab-shortcut = 새 터미널 (Ctrl+T)
-terminal-close-tab =
+terminal-close-tab = 탭 닫기
 terminal-close-tab-confirm-title = 터미널 탭 닫기
 terminal-close-tab-confirm = 이 탭을 닫고 셸 세션을 종료할까요? 출력은 삭제됩니다.
- 탭 닫기
 terminal-title = 터미널
 terminal-ask-assistant = 어시스턴트에게 묻기
 terminal-ask-question = 이 터미널 도구 모음은 무엇을 하나요?

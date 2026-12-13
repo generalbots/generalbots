@@ -332,8 +332,7 @@
       setDetailStatus(t("store-request-hint",
         "This app is available on request. Ask an administrator to enable it for this account."));
     } else {
-      setDetailStatus(app.unavailable_reason || t("store-unavailable-hint",
-        "This app cannot run in the current deployment."));
+      setDetailStatus(blockerLabel(app, openVerdict(app)));
     }
   }
 
@@ -353,6 +352,10 @@
     panel.hidden = false;
     panel.setAttribute("aria-label", app.title);
     const action = actionFor(app);
+    const verdict = openVerdict(app);
+    const openText = verdict.openable
+      ? t("common-yes", "Yes")
+      : t("common-no", "No") + " — " + blockerLabel(app, verdict);
     const commands = (app.commands || []).filter(function (cmd) { return cmd && cmd.name; }).slice(0, 8);
     panel.innerHTML =
       '<div class="store-detail-head">' +
@@ -363,6 +366,7 @@
       '<dl class="store-detail-meta">' +
       "<dt>" + escapeHtml(t("store-detail-category", "Category")) + "</dt><dd>" + escapeHtml(app.category) + "</dd>" +
       "<dt>" + escapeHtml(t("store-detail-state", "State")) + "</dt><dd>" + escapeHtml(actionLabel(action)) + "</dd>" +
+      "<dt>" + escapeHtml(t("store-detail-openable", "Can open")) + '</dt><dd class="store-detail-openable ' + (verdict.openable ? "is-open" : "is-blocked") + '">' + escapeHtml(openText) + "</dd>" +
       "</dl>" +
       (app.requires ? '<p class="store-detail-req">' + escapeHtml(t("store-detail-requires", "Requires: {name}", { name: typeof app.requires === "string" ? app.requires : (app.requires.id || app.requires.component || "") })) + "</p>" : "") +
       '<h3 class="store-detail-sub">' + escapeHtml(t("store-detail-commands", "Available commands")) + "</h3>" +
@@ -372,6 +376,9 @@
           }).join("") + "</ul>"
         : '<p class="store-detail-muted">' + escapeHtml(t("store-detail-no-commands", "No command is published for this app.")) + "</p>") +
       '<div class="store-detail-actions">' +
+      '<button type="button" class="store-detail-btn" id="storeDetailPreview"' +
+      (verdict.openable ? "" : ' disabled title="' + escapeHtml(blockerLabel(app, verdict)) + '"') + ">" +
+      escapeHtml(t("store-action-preview", "Preview")) + "</button>" +
       (action.key === "open"
         ? '<button type="button" class="store-install-btn" id="storeDetailRun">' + escapeHtml(t("store-action-open", "Open")) + "</button>"
         : '<button type="button" class="store-install-btn' + (action.disabled ? " is-disabled" : "") + '" id="storeDetailRun"' + (action.disabled ? " disabled" : "") + ">" + escapeHtml(actionLabel(action)) + "</button>") +
@@ -382,6 +389,8 @@
     if (close) close.addEventListener("click", closeDetail);
     const run = document.getElementById("storeDetailRun");
     if (run) run.addEventListener("click", function () { runAction(app); });
+    const preview = document.getElementById("storeDetailPreview");
+    if (preview) preview.addEventListener("click", function () { previewApp(app); });
     const ask = document.getElementById("storeDetailAsk");
     if (ask) ask.addEventListener("click", function () { askAbout(app); });
     setDetailStatus("");

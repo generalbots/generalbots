@@ -18,18 +18,9 @@ the test record becomes part of the signed chain once promotion succeeds.
 
 Usage
 -----
-    python3 scripts/verify_release_artifact.py \
-        --dist dist \
-        --manifest dist/MANIFEST.json \
-        --tag v7.0.40 \
-        --commit "$(git rev-parse HEAD)" \
-        --ref "$GITHUB_REF" \
-        --repository "$GITHUB_REPOSITORY" \
-        --run-id "$GITHUB_RUN_ID" \
-        --run-attempt "$GITHUB_RUN_ATTEMPT" \
-        --tested dist/TESTED.json \
-        --allow-unlisted sbom.cyclonedx.json --allow-unlisted provenance.json
-
+    python3 scripts/verify_release_artifact.py --dist dist --tag v7.0.40 \
+        --commit "$(git rev-parse HEAD)" --tested dist/TESTED.json \
+        [--ref ...] [--repository ...] [--run-id ...] [--run-attempt ...]
     python3 scripts/verify_release_artifact.py --self-test
 
 Exit codes: 0 verified, 1 mismatch, 2 unreadable/invalid input.

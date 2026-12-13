@@ -501,10 +501,9 @@ terminal-tabs-label = Сеансы терминала
 terminal-toolbar-label = Действия терминала
 terminal-toolbar-hint = Ctrl+T новый · Ctrl+F поиск · Esc закрыть
 terminal-new-tab-shortcut = Новый терминал (Ctrl+T)
-terminal-close-tab =
+terminal-close-tab = Закрыть вкладку
 terminal-close-tab-confirm-title = Закрыть вкладку терминала
 terminal-close-tab-confirm = Закрыть эту вкладку и завершить сеанс оболочки? Вывод будет потерян.
- Закрыть вкладку
 terminal-title = Терминал
 terminal-ask-assistant = Спросить помощника
 terminal-ask-question = Что делает эта панель терминала?

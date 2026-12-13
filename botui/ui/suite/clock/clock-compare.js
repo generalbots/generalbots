@@ -164,11 +164,11 @@
         var host = el('gb-clock-chat-host');
         if (!button || !host || !window.GBEntityChat || typeof window.GBEntityChat.attach !== 'function') return;
         button.addEventListener('click', function () {
-            var zones = state.manual.length ? state.manual.join(', ') : localZone();
+            var zones = state.manual.join(', ');
             window.GBEntityChat.attach(host, {
                 id: 'clock',
                 entity: { type: 'app', id: 'clock', name: t('clock-chat-context', 'Timezone comparison') },
-                context: t('clock-chat-context', 'Timezone comparison') + ' · ' + zones,
+                context: zones ? t('clock-chat-context', 'Timezone comparison') + ' · ' + zones : '',
                 question: t('clock-chat-question', 'Find a good meeting time for these zones.'),
                 recheck: function () {
                     return fetch('/api/auth', { credentials: 'same-origin' })

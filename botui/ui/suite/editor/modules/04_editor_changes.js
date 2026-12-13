@@ -142,9 +142,13 @@
         var info = stats(buffer);
         var pos = document.getElementById("editor-change-position");
         if (pos) {
-            pos.textContent = info.changed.length
-                ? t("editor-change-count", "{count} changed line(s)", { count: info.changed.length })
-                : t("editor-no-changes", "No changes");
+            if (window.GBEditorChanges.updatePosition) {
+                window.GBEditorChanges.updatePosition(buffer);
+            } else {
+                pos.textContent = info.changed.length
+                    ? t("editor-change-count", "{count} changed line(s)", { count: info.changed.length })
+                    : t("editor-no-changes", "No changes");
+            }
         }
     }
 
@@ -169,45 +173,9 @@
         updateBar();
         if (typeof window.vibeSetActiveFile === "function") window.vibeSetActiveFile(path);
         syncDirtyIndicator();
-        if (line) gotoLine(buffer, line);
+        if (line && window.GBEditorChanges.gotoLine) window.GBEditorChanges.gotoLine(buffer, line);
+        else if (window.GBEditorChanges.restorePosition) window.GBEditorChanges.restorePosition(buffer);
         else buffer.textarea.focus();
-    }
-
-    function gotoLine(buffer, line) {
-        var text = buffer.value;
-        var offset = 0;
-        for (var i = 1; i < line; i++) {
-            var next = text.indexOf("\n", offset);
-            if (next === -1) break;
-            offset = next + 1;
-        }
-        var end = text.indexOf("\n", offset);
-        buffer.textarea.focus();
-        buffer.textarea.setSelectionRange(offset, end === -1 ? text.length : end);
-        var lineHeight = parseFloat(getComputedStyle(buffer.textarea).lineHeight) || 18;
-        buffer.textarea.scrollTop = Math.max(0, (line - 4) * lineHeight);
-    }
-
-    function stepChange(delta) {
-        var buffer = buffers[activePath];
-        if (!buffer) return;
-        var info = stats(buffer);
-        if (!info.changed.length) {
-            showState(t("editor-no-changes", "No changes"), false);
-            return;
-        }
-        var current = 1;
-        var offset = buffer.textarea.selectionStart;
-        for (var i = 0; i < offset; i++) if (buffer.value[i] === "\n") current += 1;
-        var target = info.changed.find(function (line) { return line > current; });
-        if (delta < 0) {
-            var before = info.changed.filter(function (line) { return line < current; });
-            target = before.length ? before[before.length - 1] : info.changed[info.changed.length - 1];
-        } else if (!target) {
-            target = info.changed[0];
-        }
-        gotoLine(buffer, target);
-        showState("", false);
     }
 
     function toggleCompare() {
@@ -218,8 +186,10 @@
         var body = compareEl.querySelector("[data-editor-compare-body]");
         body.innerHTML = info.slice(0, 800).map(function (op) {
             var prefix = op.type === "add" ? "+" : (op.type === "del" ? "−" : " ");
-            return '<div class="editor-diff-line ' + op.type + '"><span class="editor-diff-gutter">' +
-                (op.type === "same" ? "" : (op.newLine || op.oldLine)) + "</span>" +
+            var line = op.newLine || op.oldLine || 1;
+            return '<div class="editor-diff-line ' + op.type + '" data-line="' + line + '">' +
+                '<span class="editor-diff-gutter">' +
+                (op.type === "same" ? "" : line) + "</span>" +
                 prefix + " " + escapeHtml(op.text) + "</div>";
         }).join("");
         compareEl.hidden = false;
@@ -245,25 +215,39 @@
             syncDirtyIndicator();
             if (buffer.path === activePath) window.vibeFilePath = path;
         });
+        function rememberCaret() {
+            if (window.GBEditorChanges.rememberPosition) {
+                window.GBEditorChanges.rememberPosition(buffer);
+            }
+            if (buffer.path === activePath && window.GBEditorChanges.updatePosition) {
+                window.GBEditorChanges.updatePosition(buffer);
+            }
+        }
+        textarea.addEventListener("keyup", rememberCaret);
+        textarea.addEventListener("mouseup", rememberCaret);
+        textarea.addEventListener("select", rememberCaret);
+        textarea.addEventListener("blur", rememberCaret);
         textarea.addEventListener("scroll", function () {
             buffer.scroll = textarea.scrollTop;
+            if (window.GBEditorChanges.rememberPosition) {
+                window.GBEditorChanges.rememberPosition(buffer);
+            }
         });
         buffers[path] = buffer;
         return buffer;
     }
 
-    async function openVibe(path) {
+    async function openVibe(path, line) {
         if (!projectId() || !path) return;
-        if (buffers[path]) { activate(path); return; }
+        if (buffers[path]) { activate(path, line); return; }
         var response = await api(fileUrl(path));
         if (!response.ok) {
             showState(t("editor-file-load-failed", "Could not open {path}.", { path: path }), true);
             return;
         }
         var data = await response.json();
-        var buffer = createPane(path, data && typeof data.content === "string" ? data.content : "");
-        activate(path);
-        buffer.textarea.focus();
+        createPane(path, data && typeof data.content === "string" ? data.content : "");
+        activate(path, line);
     }
 
     function closeBuffer(path) {

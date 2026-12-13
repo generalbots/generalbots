@@ -501,10 +501,9 @@ terminal-tabs-label = Sessões do terminal
 terminal-toolbar-label = Ações do terminal
 terminal-toolbar-hint = Ctrl+T nova · Ctrl+F localizar · Esc fecha
 terminal-new-tab-shortcut = Novo terminal (Ctrl+T)
-terminal-close-tab =
+terminal-close-tab = Fechar aba
 terminal-close-tab-confirm-title = Fechar aba do terminal
 terminal-close-tab-confirm = Fechar esta aba e encerrar a sessão do shell? A saída será descartada.
- Fechar aba
 terminal-title = Terminal
 terminal-ask-assistant = Perguntar ao assistente
 terminal-ask-question = O que esta barra do terminal faz?

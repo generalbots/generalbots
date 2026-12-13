@@ -840,11 +840,13 @@ Sources is your library of prompts, templates, tools, and AI models. Find and us
 
 ### Code audit
 
-The standalone Compliance app was removed (#3432): its dashboard could not
-load real control/evidence data and its scan action was rejected on a
-cookie-only session. Code auditing (hardcoded passwords, exposed keys, SQL
-injection risks, deprecated keywords) remains part of the server's audit
-surface and is reported to administrator tools; it is not a launcher app.
+The standalone Compliance app was removed (#3432, #3517): its dashboard could
+not load real control/evidence data and its scan action was rejected on a
+cookie-only session. The audit log and the administrator tools stay under
+**Settings › Administration**; a saved `/compliance` link redirects there.
+Code auditing (hardcoded passwords, exposed keys, SQL injection risks,
+deprecated keywords) remains part of the server's audit surface and is reported
+to administrator tools; it is not a launcher app.
 
 ---
 

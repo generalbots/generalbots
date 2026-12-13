@@ -1,10 +1,8 @@
 "use strict";
-
 (function () {
   const COL_WIDTH = 96;
   const ROW_HEIGHT = 24;
   const HEADER_WIDTH = 48;
-
   let hostEl = null;
   let grid = null;
   let sel = null;
@@ -35,7 +33,6 @@
     var text = window.gbT(key, fallback, params || {});
     return text == null ? fallback : String(text);
   }
-
   function currentSheetId() {
     var D = window.SheetDefaults;
     if (D && D.currentSheetId) return D.currentSheetId();
@@ -166,6 +163,7 @@
     clearSelectionOnly();
     clearMultiSelection();
   }
+
 
   window.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && multiRanges.length > 0 && !e.ctrlKey && !e.metaKey) {

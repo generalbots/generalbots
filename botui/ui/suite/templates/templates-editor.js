@@ -157,8 +157,8 @@
         function renderLivePreview() {
             var api = window.GBTemplatesPreview;
             if (!modal || !api) return;
-            var bodyPreview = api.render(field("body").value, deps.variables);
-            var subjectPreview = api.render(field("subject").value, deps.variables);
+            var bodyPreview = api.render(field("body").value);
+            var subjectPreview = api.render(field("subject").value);
             var bodyNode = modal.querySelector('[data-role="preview-body"]');
             var subjectNode = modal.querySelector('[data-role="preview-subject"]');
             if (bodyNode) bodyNode.innerHTML = bodyPreview.html || esc(t("templates-preview-empty", "Nothing to preview yet."));

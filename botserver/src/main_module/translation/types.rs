@@ -8,7 +8,7 @@
 
 use serde::{Deserialize, Serialize};
 
-pub use super::glossary::GlossaryTerm;
+pub use super::glossary::{GlossaryDifference, GlossaryTerm};
 pub use super::job::JobMode;
 pub use super::strategy::Strategy;
 
@@ -53,6 +53,11 @@ pub struct Segment {
     /// Glossary terms this segment honoured, so the reviewer sees the proof.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub glossary_hits: Vec<String>,
+    /// Terms the segment still has to honour, with the exact target form the
+    /// glossary requires (#3544). Derived on read, never stored: a difference
+    /// disappears as soon as the text or the glossary changes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub glossary_differences: Vec<GlossaryDifference>,
 }
 
 /// The working draft, with its segments in reading order.

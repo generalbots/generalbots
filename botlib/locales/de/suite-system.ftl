@@ -497,10 +497,9 @@ terminal-tabs-label = Terminalsitzungen
 terminal-toolbar-label = Terminal-Aktionen
 terminal-toolbar-hint = Strg+T neu · Strg+F suchen · Esc schließt
 terminal-new-tab-shortcut = Neues Terminal (Strg+T)
-terminal-close-tab =
+terminal-close-tab = Tab schließen
 terminal-close-tab-confirm-title = Terminal-Tab schließen
 terminal-close-tab-confirm = Diesen Tab schließen und die Shell-Sitzung beenden? Die Ausgabe wird verworfen.
- Tab schließen
 terminal-title = Terminal
 terminal-ask-assistant = Assistent fragen
 terminal-ask-question = Was macht diese Terminal-Leiste?

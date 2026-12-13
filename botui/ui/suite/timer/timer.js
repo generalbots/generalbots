@@ -12,6 +12,11 @@
   var sessions = 0;
   var endsAt = null;
   var currentModeMin = 25;
+  var pendingModeMin = null;
+  var completedKey = null;
+  // #3547 — the phase that just ended and the one now armed. Persisted so a
+  // wake or reopen explains the transition instead of showing a stale 00:00.
+  var transition = null;
 
   // #3426 — a detached Timer window must not keep ticking. The state is
   // persisted first, so reopening restores the same remaining time.
@@ -21,13 +26,16 @@
       window.GBAppLifecycle.onCleanup("timer", function () { destroy(); });
     }
   }
-  var pendingModeMin = null;
-  var completedKey = null;
 
   function t(key, fallback, params) {
     if (!window.gbT) return fallback;
     var value = window.gbT(key, fallback, params || {});
     return value == null ? fallback : String(value);
+  }
+
+  function log(error, where) {
+    if (window.gbLogError) window.gbLogError(error, where);
+    else console.error(where, error);
   }
 
   function loadState() {
@@ -37,6 +45,7 @@
       return JSON.parse(raw);
     } catch (e) { return null; }
   }
+
   function saveState() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
@@ -45,7 +54,8 @@
         running: running,
         endsAt: endsAt,
         sessions: sessions,
-        modeMin: currentModeMin
+        modeMin: currentModeMin,
+        transition: transition
       }));
     } catch (e) {   }
   }
@@ -77,28 +87,61 @@
     }
   }
 
+  function formatDuration(seconds) {
+    var value = Math.max(0, Math.floor(seconds));
+    return String(Math.floor(value / 60)).padStart(2, "0") + ":" + String(value % 60).padStart(2, "0");
+  }
+
+  function transitionText(item) {
+    var fallback = item.away
+      ? "{from} finished while you were away — {to} is ready"
+      : "{from} complete — {to} is ready";
+    return t(item.away ? "timer-transition-away" : "timer-transition-complete", fallback, {
+      from: getLabelForMin(item.fromMin),
+      to: getLabelForMin(item.toMin)
+    });
+  }
+
+  function readTransition(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    var fromMin = parseInt(raw.fromMin, 10);
+    var toMin = parseInt(raw.toMin, 10);
+    if (nextModeMin(fromMin) !== toMin) return null;
+    return { fromMin: fromMin, toMin: toMin, at: parseInt(raw.at, 10) || 0, away: raw.away === true };
+  }
+
+  function syncSessions() {
+    var el = document.getElementById("timerSessions");
+    if (el && sessions > 0) el.textContent = sessions + " session" + (sessions === 1 ? "" : "s") + " completed";
+  }
+
   function updateChrome() {
     var labelEl = document.getElementById("timerLabel");
     if (labelEl) labelEl.textContent = getLabelForMin(currentModeMin);
     var phase = document.getElementById("timerPhase");
     if (phase) {
-      phase.textContent = t("timer-phase-active", "Active phase: {mode}", {
-        mode: getLabelForMin(currentModeMin)
-      });
+      phase.textContent = transition
+        ? transitionText(transition)
+        : t("timer-phase-active", "Active phase: {mode}", { mode: getLabelForMin(currentModeMin) });
     }
     var ends = document.getElementById("timerEnds");
     if (ends) {
-      ends.textContent = running && endsAt
-        ? t("timer-expected-finish", "Expected to finish at {time}", { time: formatClock(endsAt) })
-        : (remaining > 0 && remaining < totalSeconds
+      if (transition) {
+        ends.textContent = t("timer-ready-hint", "Tap Start when you are ready.");
+      } else if (running && endsAt) {
+        ends.textContent = t("timer-expected-finish", "Expected to finish at {time}", { time: formatClock(endsAt) });
+      } else {
+        ends.textContent = remaining > 0 && remaining < totalSeconds
           ? t("timer-paused-at", "Paused with {time} left", { time: formatDuration(remaining) })
-          : "");
+          : "";
+      }
     }
     var next = document.getElementById("timerNext");
     if (next) {
+      var upcoming = transition ? currentModeMin : nextModeMin(currentModeMin);
       next.textContent = t("timer-next-interval", "Next interval: {mode} ({minutes} min)", {
-        mode: getLabelForMin(nextModeMin(currentModeMin)),
-        minutes: nextModeMin(currentModeMin)
+        mode: getLabelForMin(upcoming),
+        minutes: upcoming
       });
     }
     var startBtn = document.getElementById("timerStart");
@@ -112,10 +155,7 @@
       m.classList.toggle("active", parseInt(m.dataset.min, 10) === currentModeMin);
     });
   }
-  function formatDuration(seconds) {
-    var value = Math.max(0, Math.floor(seconds));
-    return String(Math.floor(value / 60)).padStart(2, "0") + ":" + String(value % 60).padStart(2, "0");
-  }
+
   function applyMode(min) {
     var mins = parseInt(min, 10) || 25;
     currentModeMin = mins;
@@ -125,6 +165,7 @@
     endsAt = null;
     completedKey = null;
     pendingModeMin = null;
+    transition = null;
     if (interval) { clearInterval(interval); interval = null; }
     updateDisplay();
     updateChrome();
@@ -155,52 +196,26 @@
   function updateDisplay() {
     var el = document.getElementById("timerDisplay");
     if (!el) return;
-    var r = remaining;
-    if (r < 0) r = 0;
-    var m = Math.floor(r / 60);
-    var s = r % 60;
-    el.textContent = String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+    var r = remaining < 0 ? 0 : remaining;
+    el.textContent = String(Math.floor(r / 60)).padStart(2, "0") + ":" + String(r % 60).padStart(2, "0");
     if (window.top === window) {
-      try { document.title = el.textContent + " - Timer"; } catch (e) { window.gbLogError ? gbLogError(e, "updateDisplay") : console.error("updateDisplay", e); }
+      try { document.title = el.textContent + " - Timer"; } catch (e) { log(e, "updateDisplay"); }
     }
   }
 
-  function tick() {
-    if (running && endsAt) {
-      remaining = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
-    } else {
-      remaining -= 1;
-    }
-    if (remaining <= 0) {
-      remaining = 0;
-      updateDisplay();
-      saveState();
-      stop(true);
-      return;
-    }
-    updateDisplay();
-    updateChrome();
-    saveState();
-  }
-
-  function start() {
-    if (running) return;
-    if (remaining <= 0) remaining = totalSeconds;
-    running = true;
-    endsAt = Date.now() + remaining * 1000;
-    if (interval) clearInterval(interval);
-    interval = setInterval(tick, 1000);
-    updateChrome();
-    saveState();
-  }
-
-  function pause() {
+  // #3547 — a completed interval arms the next phase without auto-starting it,
+  // so the transition is visible before the user commits to the break (or back
+  // to focus) and survives a sleep or a reopen.
+  function enterReady(fromMin, at, away) {
+    var toMin = nextModeMin(fromMin);
+    currentModeMin = toMin;
+    totalSeconds = toMin * 60;
+    remaining = totalSeconds;
     running = false;
-    if (endsAt && remaining > 0) {
-      remaining = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
-    }
     endsAt = null;
     if (interval) { clearInterval(interval); interval = null; }
+    transition = { fromMin: fromMin, toMin: toMin, at: at || Date.now(), away: !!away };
+    updateDisplay();
     updateChrome();
     saveState();
   }
@@ -229,7 +244,7 @@
         window.dispatchEvent(new CustomEvent("gb-timer-complete", {
           detail: { text: text, delivered: false, optIn: false },
         }));
-      } catch (e4) { window.gbLogError ? gbLogError(e4, "notifyBot") : console.error("notifyBot", e4); }
+      } catch (e) { log(e, "notifyBot"); }
       return false;
     }
     if (chatComposerReady()) {
@@ -241,13 +256,13 @@
     if (!delivered) {
       try {
         if (typeof window.openDeepLink === "function") window.openDeepLink("chat", {});
-      } catch (e2) { window.gbLogError ? gbLogError(e2, "notifyBot") : console.error("notifyBot", e2); }
+      } catch (e) { log(e, "notifyBot"); }
       var attempts = 0;
       var retry = setInterval(function () {
         attempts += 1;
         if (chatComposerReady()) {
           clearInterval(retry);
-          try { window.sendMessage(text); } catch (e3) { window.gbLogError ? gbLogError(e3, "notifyBot") : console.error("notifyBot", e3); }
+          try { window.sendMessage(text); } catch (e) { log(e, "notifyBot"); }
           return;
         }
         if (attempts >= 20) clearInterval(retry);
@@ -257,36 +272,68 @@
       window.dispatchEvent(new CustomEvent("gb-timer-complete", {
         detail: { text: text, delivered: delivered },
       }));
-    } catch (e4) { window.gbLogError ? gbLogError(e4, "notifyBot") : console.error("notifyBot", e4); }
+    } catch (e) { log(e, "notifyBot"); }
     return delivered;
   }
 
-  function stop(completed) {
-    var finishedAt = endsAt;
+  function completePhase(finishedAt, away) {
+    var key = finishedAt || endsAt || Date.now();
+    if (completedKey === key) return;
+    completedKey = key;
+    var fromMin = currentModeMin;
+    var minutes = Math.round(totalSeconds / 60);
+    var label = getLabelForMin(fromMin);
+    sessions += 1;
+    syncSessions();
+    enterReady(fromMin, key, away);
+    var text = transitionText(transition);
+    if (window.GBToasts) window.GBToasts.show("Timer", text, "success");
+    notifyBot(timerMessage(label, minutes));
+    var notifAllowed = typeof window.gbDesktopNotificationsEnabled === "function"
+      ? window.gbDesktopNotificationsEnabled()
+      : localStorage.getItem("gb-desktop-notifications") !== "false";
+    if (notifAllowed) {
+      try { new Notification("Timer", { body: text }); } catch (e) { log(e, "completePhase"); }
+    }
+  }
+
+  function tick() {
+    if (running && endsAt) {
+      remaining = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+    } else {
+      remaining -= 1;
+    }
+    if (remaining <= 0) {
+      remaining = 0;
+      updateDisplay();
+      completePhase(endsAt, false);
+      return;
+    }
+    updateDisplay();
+    updateChrome();
+    saveState();
+  }
+
+  function start() {
+    if (running) return;
+    transition = null;
+    if (remaining <= 0) remaining = totalSeconds;
+    running = true;
+    endsAt = Date.now() + remaining * 1000;
+    if (interval) clearInterval(interval);
+    interval = setInterval(tick, 1000);
+    updateDisplay();
+    updateChrome();
+    saveState();
+  }
+
+  function pause() {
     running = false;
+    if (endsAt && remaining > 0) {
+      remaining = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+    }
     endsAt = null;
     if (interval) { clearInterval(interval); interval = null; }
-    if (completed) {
-      var key = finishedAt || Date.now();
-      if (completedKey === key) {
-        updateChrome();
-        return;
-      }
-      completedKey = key;
-      sessions += 1;
-      var sessionsEl = document.getElementById("timerSessions");
-      if (sessionsEl) sessionsEl.textContent = sessions + " session" + (sessions === 1 ? "" : "s") + " completed";
-      if (window.GBToasts) {
-        window.GBToasts.show("Timer", t("timer-time-up", "Time's up! Take a break."), "success");
-      }
-      notifyBot(timerMessage(getLabelForMin(currentModeMin), Math.round(totalSeconds / 60)));
-      var notifAllowed = typeof window.gbDesktopNotificationsEnabled === "function"
-        ? window.gbDesktopNotificationsEnabled()
-        : localStorage.getItem("gb-desktop-notifications") !== "false";
-      if (notifAllowed) {
-        try { new Notification("Timer", { body: t("timer-time-up", "Time's up! Take a break.") }); } catch (e) { window.gbLogError ? gbLogError(e, "stop") : console.error("stop", e); }
-      }
-    }
     updateChrome();
     saveState();
   }
@@ -301,6 +348,7 @@
     running = false;
     endsAt = null;
     completedKey = null;
+    transition = null;
     if (interval) { clearInterval(interval); interval = null; }
     updateDisplay();
     updateChrome();
@@ -327,44 +375,53 @@
   function restoreState() {
     var st = loadState();
     if (!st || typeof st !== 'object') {
-      setMode(25, null);
+      applyMode(25);
       return;
     }
     currentModeMin = parseInt(st.modeMin, 10) || 25;
     totalSeconds = parseInt(st.totalSeconds, 10) || (currentModeMin * 60);
     sessions = parseInt(st.sessions, 10) || 0;
-    var sessionsEl = document.getElementById("timerSessions");
-    if (sessionsEl && sessions > 0) sessionsEl.textContent = sessions + " session" + (sessions === 1 ? "" : "s") + " completed";
+    syncSessions();
+    transition = readTransition(st.transition);
+    if (transition && transition.toMin !== currentModeMin) transition = null;
+    if (transition && Date.now() - transition.at > 60000) transition.away = true;
     if (st.running && st.endsAt) {
-      var now = Date.now();
-      var rem = Math.ceil((parseInt(st.endsAt, 10) - now) / 1000);
+      var deadline = parseInt(st.endsAt, 10);
+      var rem = Math.ceil((deadline - Date.now()) / 1000);
       if (rem > 0) {
+        transition = null;
         remaining = rem;
         running = true;
-        endsAt = parseInt(st.endsAt, 10);
+        endsAt = deadline;
         updateDisplay();
         updateChrome();
         if (interval) clearInterval(interval);
         interval = setInterval(tick, 1000);
         return;
-      } else {
-        // #3547 — the tab slept (or was closed) across the deadline. Complete
-        // the interval exactly once, then stop.
-        remaining = 0;
-        endsAt = parseInt(st.endsAt, 10);
-        running = false;
-        updateDisplay();
-        stop(true);
-        return;
       }
-    } else {
-      remaining = parseInt(st.remaining, 10);
-      if (isNaN(remaining) || remaining < 0) remaining = totalSeconds;
+      // #3547 — the tab slept (or was closed) across the deadline. Complete
+      // the interval exactly once, then arm the next phase for a clear handoff.
+      remaining = 0;
       running = false;
-      endsAt = null;
+      endsAt = deadline;
       updateDisplay();
-      updateChrome();
+      completePhase(deadline, true);
+      return;
     }
+    running = false;
+    endsAt = null;
+    remaining = parseInt(st.remaining, 10);
+    if (isNaN(remaining) || remaining < 0) remaining = totalSeconds;
+    if (transition) {
+      remaining = totalSeconds;
+    } else if (remaining === 0) {
+      // #3547 — legacy state saved at 00:00 by the previous completion path:
+      // show the next phase instead of a stale, unexplained zero.
+      enterReady(currentModeMin, Date.now(), false);
+      return;
+    }
+    updateDisplay();
+    updateChrome();
   }
 
   function openPlan() {
@@ -418,7 +475,7 @@
       notifyToggle.addEventListener("change", function () {
         try {
           localStorage.setItem(NOTIFY_KEY, notifyToggle.checked ? "true" : "false");
-        } catch (e) { window.gbLogError ? gbLogError(e, "timerNotifyChat") : console.error("timerNotifyChat", e); }
+        } catch (e) { log(e, "timerNotifyChat"); }
       });
     }
     restoreState();
@@ -436,7 +493,7 @@
       }
       remaining = 0;
       updateDisplay();
-      stop(true);
+      completePhase(endsAt, true);
     });
   }
 

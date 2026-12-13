@@ -31,13 +31,19 @@ publication.
 | **SLA sweep** | Emits the reminder/escalation events for overdue steps |
 
 The queue is grouped by due date (overdue, today, this week, later, no due
-date), and the detail shows the active reviewer step with its approvers. The
-**document revision** panel reads the current document (`/api/docs/{id}`),
+date), and the detail shows the active reviewer step with its approvers beside
+the exact document revision. The **document revision** panel first reads the
+revision bound to the approval (`/api/approvals/{id}/revision`) — the bytes a
+decision signs against — and then reads the live document (`/api/docs/{id}`),
 hashes it with SHA-256 and compares that hash with the approved
-`version_hash`. When the document changed after the route was created, the
+`version_hash`. When the bound revision is readable but the live document is
+not, the panel still shows the exact approved text and says the comparison is
+unavailable. When the document changed after the route was created, the
 panel says *Revision changed*, lists the lines that differ from the reviewer's
 previous comparison and blocks approve, sign and publish; reject and request
 changes remain available, and **Refresh comparison** re-reads the document.
+Approving sends the observed revision hash, so the server refuses a stale
+version even if the controls were bypassed.
 
 Decisions are typed: approve, reject, request changes, sign and publish. A
 rejection or a change request requires a reason. Approving or signing a version
@@ -47,9 +53,10 @@ failed decision keeps the typed actor, reason, comment and hash in the form.
 
 ## Routes
 
-The app uses `POST/GET /api/approvals`, then the per-approval `route`,
-`delegate`, `decide`, `sign`, `update-content`, `check-sla`, `publish` and
-`verify` routes. The generated list is
+The app uses `POST/GET /api/approvals`, the exact revision at
+`GET /api/approvals/{id}/revision`, then the per-approval `route`, `delegate`,
+`decide`, `sign`, `update-content`, `check-sla`, `publish` and `verify`
+routes. The generated list is
 [API / approvals](../../08-rest-api-tools/generated/api-approvals.md) and the
 state machine lives in `botserver/crates/botconsent/src/approvals/`.
 

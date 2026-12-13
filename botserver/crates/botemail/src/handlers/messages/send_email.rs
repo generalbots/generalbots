@@ -224,9 +224,7 @@ pub async fn send_email(
         Some(signature) if request.is_html => {
             crate::signature_delivery::append_once(&final_body, signature)
         }
-        Some(signature) => {
-            crate::signature_delivery::append_plain_once(&final_body, signature)
-        }
+        Some(signature) => crate::signature_delivery::append_plain_once(&final_body, signature),
         None => final_body,
     };
     let stored_body = final_body.clone();

@@ -30,6 +30,7 @@ pub mod minutes_app_forms;
 pub mod minutes_meeting;
 pub mod shells;
 pub mod timeclock;
+pub mod timeclock_workday;
 
 pub use shells::{
     empty_state, error_box, form_field, modal_body, modal_shell, modal_shell_width,

@@ -360,20 +360,19 @@ SOC2_EVIDENCE_COLLECTION=true
 SOC2_INCIDENT_AUTO_CREATE=true
 ```
 
-### Compliance Dashboard
+### Compliance data in Settings
 
-Access the compliance dashboard at:
+The standalone Compliance dashboard was retired (#3432, #3517): its score cards
+and scan action never loaded real control or evidence data. The audit log and
+the administrator tools that consume the compliance records live in
+**Settings › Administration**:
 
 ```
-/admin/compliance
+/suite/settings/index.html?view=admin#audit
 ```
 
-Features:
-
-- Real-time compliance status
-- Control effectiveness metrics
-- Open findings and remediation
-- Upcoming audit timeline
+The JSON routes in `botcompliance` remain available to those tools; a saved
+`/compliance` link redirects there instead of showing the removed app.
 
 ## API Reference
 

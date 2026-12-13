@@ -288,14 +288,9 @@
     attemptWaiter(waiter);
   }
 
-  /*
-   * The shell preloads app definitions so Help can list a walkthrough before
-   * its app was ever opened (#3606). Only an app that already has a window is
-   * allowed to raise the automatic prompt from that preload.
-   */
+  /* Preloaded definitions prompt only when their own window already exists. */
   function autoStartIfOpen(appId, options) {
-    if (!document.getElementById("window-body-" + appId)) return;
-    autoStart(appId, options);
+    if (document.getElementById("window-body-" + appId)) autoStart(appId, options);
   }
 
   function skipApp(appId) {

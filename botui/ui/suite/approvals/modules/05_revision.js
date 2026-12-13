@@ -201,7 +201,7 @@
           diff: diff,
           firstReview: !seen,
           content: liveContent,
-          boundContent: bound ? boundContent : liveContent,
+          boundContent: bound && boundContent ? boundContent : liveContent,
           liveAvailable: Boolean(live)
         });
         return { stale: stale, hash: currentHash };

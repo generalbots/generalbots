@@ -132,6 +132,8 @@ const ids = empty.map((error) => error.fieldId);
 assert(ids.includes("nfeDestinatario"), "empty recipient is rejected");
 assert(ids.includes("nfeCfop"), "empty CFOP is rejected");
 assert(empty.some((error) => error.code === "products"), "a product is required");
+assert(empty.some((error) => error.fieldId === "nfeProdutosDesc"),
+    "the product error points at the product field");
 assert.strictEqual(api.validate("nfse").length > 0, true, "NFSe requires its fields");
 assert.strictEqual(api.validate("cte").length > 0, true, "CT-e requires its fields");
 

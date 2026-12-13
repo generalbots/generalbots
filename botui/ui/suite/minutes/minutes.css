@@ -199,3 +199,43 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* #3537 — live notes editor above the decision list. */
+.min-live-notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-2);
+  margin-bottom: var(--id-space-3);
+}
+
+.min-live-notes-label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-1);
+  font-size: var(--id-text-sm);
+}
+
+.min-live-notes-text {
+  width: 100%;
+  min-height: 5rem;
+  padding: var(--id-space-2);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface-solid);
+  color: var(--id-ink);
+  font: inherit;
+  resize: vertical;
+}
+
+.min-live-notes-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--id-space-2);
+}
+
+.min-live-notes-status {
+  min-height: 1.2em;
+  margin: 0;
+  font-size: var(--text-2xs);
+  color: var(--id-muted);
+}

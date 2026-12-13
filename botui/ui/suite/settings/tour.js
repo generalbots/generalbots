@@ -40,5 +40,5 @@
     ],
   });
 
-  window.GBTour.autoStart("settings");
+  window.GBTour.autoStartIfOpen("settings");
 })(window);
