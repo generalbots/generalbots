@@ -13,10 +13,31 @@ enable or disable it, and remove it.
 | Capability | Detail |
 |---|---|
 | **List installed manifests** | Cards with name, version, description, auth type and exposed functions, read from the server's plugin prefix in Drive |
-| **Upload** | Uploads a JSON manifest to `/api/ui/plugins/upload` |
+| **Upload** | Uploads a JSON manifest to `/api/ui/plugins/upload` after a preview of the requested changes |
+| **Capability drawer** | Details opens a panel with detected runtime support, installation (signature verified), installed version, activation status, permissions and exposed functions |
 | **Enable / disable** | Toggles the manifest and saves it back through the server-owned plugin path |
 | **Remove** | Deletes the manifest from the plugin prefix |
 | **Empty state** | Explains that a plugin adds tools and channels, with an upload action |
+
+## Installation is not activation
+
+The upload button opens a preview, not an install: the manifest is validated
+locally, then the panel shows the manifest version, the currently installed
+version (or "Not installed"), permissions and exposed functions. Installation
+runs only from the preview's **Install plugin** button, and the browser reports
+success only when the server response marks the upload as installed and the
+plugin card is present. A rejected manifest, an unreadable response or a
+signing failure is reported as a failure; nothing is labelled installed.
+
+Activation is a separate state. The card and the capability drawer report the
+installed version, that the signature was verified, and whether the plugin is
+enabled; runtime registration is reported separately because a manifest can be
+installed and signed without being reachable by `PLUGIN_CALL` in this process.
+
+When `GB_PLUGIN_SIGNING_KEY` is not configured, the list carries the signing
+banner, the upload control is disabled, and the module refuses a file even if
+the picker is triggered. No manifest is accepted and no install is claimed in
+that state.
 
 ## Verification happens before the list
 

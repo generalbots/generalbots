@@ -6,34 +6,29 @@
     if (!root) return;
 
     var STORAGE_KEY = "gb_jukebox_station_v1";
-    var GENRES = {
-        ambient: { label: "Ambient", prompt: "spacious ambient soundscape, evolving analog pads, soft piano fragments, subtle field textures, slow meditative movement" },
-        lofi: { label: "Lo-fi Hip Hop", prompt: "dusty lo-fi hip hop beat, warm vinyl texture, mellow Rhodes chords, relaxed drums, gentle bass groove" },
-        jazz: { label: "Jazz", prompt: "intimate modern jazz quartet, expressive piano, upright bass, brushed drums, lyrical saxophone improvisation" },
-        classical: { label: "Classical", prompt: "contemporary classical chamber ensemble, expressive strings and piano, elegant development, natural concert hall acoustics" },
-        electronic: { label: "Electronic", prompt: "modern electronic groove, crisp programmed drums, layered synthesizers, deep bass, evolving melodic hooks" },
-        synthwave: { label: "Synthwave", prompt: "retro synthwave drive, analog arpeggios, gated drums, neon bass line, cinematic 1980s atmosphere" },
-        bossa: { label: "Brazilian Bossa", prompt: "Brazilian bossa nova ensemble, nylon guitar, subtle percussion, acoustic bass, warm Rhodes, relaxed sophisticated harmony" },
-        cinematic: { label: "Cinematic", prompt: "cinematic orchestral score, patient strings, restrained percussion, atmospheric synth layers, broad emotional final lift" },
-        acoustic: { label: "Acoustic", prompt: "warm acoustic guitar composition, fingerpicked patterns, gentle piano, light hand percussion, organic intimate recording" },
-        chillhouse: { label: "Chill House", prompt: "sunset chill house, soft four-on-the-floor groove, rounded bass, airy synth chords, understated melodic lead" }
-    };
     var BUFFER_TARGET = 2;
     var HELPERS = window.GBJukeboxHelpers || {};
+    var GENRES = HELPERS.GENRES || {};
     var apiFetch = HELPERS.apiFetch;
     var audioBlob = HELPERS.audioBlob;
-    var escapeHtml = HELPERS.escapeHtml;
-    var formatTime = HELPERS.formatTime;
     var buildPayload = HELPERS.buildPayload;
     var loadVolume = HELPERS.loadVolume;
     var saveVolume = HELPERS.saveVolume;
     var resizeHostWindow = HELPERS.resizeHostWindow;
-    var loadGenre = function () { return HELPERS.loadGenre(STORAGE_KEY); };
-    var saveGenre = function () { HELPERS.saveGenre(STORAGE_KEY, state.genre); };
-    var savedGenre = loadGenre();
+    var nowPlayingText = HELPERS.nowPlayingText;
+    var trackFromResult = HELPERS.trackFromResult;
+    var trackDetail = HELPERS.trackDetail;
+    var queueMarkup = HELPERS.queueMarkup;
+    var chatContext = HELPERS.chatContext;
+    var previewText = HELPERS.previewText;
+    var storedGenre = typeof HELPERS.loadGenre === "function" ? HELPERS.loadGenre(STORAGE_KEY) : "ambient";
+    var savedGenre = GENRES[storedGenre] ? storedGenre : "ambient";
+    var assistant = window.GBJukeboxAssistantBridge || null;
+    var playback = null;
+
     var state = {
-        genre: GENRES[savedGenre] ? savedGenre : "ambient",
-        highlighted: GENRES[savedGenre] ? savedGenre : "ambient",
+        genre: savedGenre,
+        highlighted: savedGenre,
         stationActive: false,
         engineReady: false,
         queue: [],
@@ -51,13 +46,25 @@
     var stopButton = document.getElementById("jukeboxStop");
     var retryButton = document.getElementById("jukeboxRetry");
     var volumeInput = document.getElementById("jukeboxVolume");
+    var volumeDown = document.getElementById("jukeboxVolumeDown");
+    var volumeUp = document.getElementById("jukeboxVolumeUp");
     var genreTrigger = document.getElementById("jukeboxGenreTrigger");
     var genreMenu = document.getElementById("jukeboxGenreMenu");
     var progress = document.getElementById("jukeboxProgress");
     var bufferStatus = document.getElementById("jukeboxBuffer");
+    var previewBar = document.getElementById("jukeboxPreview");
+    var previewLabel = document.getElementById("jukeboxPreviewText");
+    var tuneButton = document.getElementById("jukeboxTune");
+    var playIcon = document.getElementById("jukeboxPlayIcon");
+    var playLabel = document.getElementById("jukeboxPlayLabel");
+    var emptyState = root.querySelector(".jukebox-tape .gb-state");
 
     function t(key, fallback, params) {
         return window.gbT ? window.gbT(key, fallback, params) : fallback;
+    }
+
+    function saveGenre() {
+        if (typeof HELPERS.saveGenre === "function") HELPERS.saveGenre(STORAGE_KEY, state.genre);
     }
 
     function setBuffer(message) {
@@ -69,13 +76,8 @@
     function paintNowPlaying() {
         var label = document.getElementById("jukeboxNowPlaying");
         if (!label) return;
-        if (state.current && state.stationActive && !audio.paused) {
-            label.textContent = t("jukebox-now-playing", "NOW PLAYING") + ": " + state.current.title;
-        } else if (state.current) {
-            label.textContent = t("jukebox-paused", "PAUSED") + ": " + state.current.title;
-        } else {
-            label.textContent = t("jukebox-now-playing-none", "NOT PLAYING");
-        }
+        var playing = state.stationActive && !audio.paused && !audio.ended;
+        label.textContent = nowPlayingText(state.current, playing, !!state.current && !state.stationActive, t);
     }
 
     function setStatus(title, detail) {
@@ -90,212 +92,87 @@
     }
 
     function setControls() {
-        playButton.disabled = state.stationActive && !audio.paused;
+        var playing = !audio.paused && !audio.ended;
+        playButton.disabled = false;
         stopButton.disabled = !state.stationActive && !state.current;
         retryButton.hidden = !state.retryGenre;
-        root.classList.toggle("is-playing", !audio.paused && !audio.ended);
+        root.classList.toggle("is-playing", playing);
+        root.classList.toggle("is-tuning", state.stationActive && !state.current && !!state.pending);
+        var mode = playing ? "pause" : (state.stationActive && state.current ? "resume" : "play");
+        if (playIcon) {
+            playIcon.setAttribute("d", mode === "pause"
+                ? "M7 5h3v14H7zM14 5h3v14h-3z"
+                : "M7 4.5v15l12-7.5z");
+        }
+        if (playLabel) playLabel.textContent = t("jukebox-" + mode, mode.toUpperCase());
+        playButton.setAttribute("aria-label",
+            t("jukebox-play-toggle-label", "Play or pause the instrumental station"));
         paintNowPlaying();
     }
 
     function renderQueue() {
         var list = document.getElementById("jukeboxQueue");
         var entries = [];
-        if (state.current) entries.push({ title: state.current.title, status: audio.paused ? "READY" : "PLAY", current: true });
-        state.queue.forEach(function (track) { entries.push({ title: track.title, status: "READY" }); });
-        if (state.pending) entries.push({ title: state.pending.title, status: state.pending.status === "queued" ? "QUEUE" : "RENDER", pending: true });
-        document.getElementById("jukeboxQueueCount").textContent = state.queue.length + " READY";
+        if (state.current) {
+            entries.push({
+                title: state.current.title,
+                status: audio.paused ? t("jukebox-queue-ready", "READY") : t("jukebox-queue-playing", "PLAY"),
+                detail: trackDetail(state.current),
+                current: true
+            });
+        }
+        state.queue.forEach(function (track) {
+            entries.push({
+                title: track.title,
+                status: t("jukebox-queue-ready", "READY"),
+                detail: trackDetail(track)
+            });
+        });
+        if (state.pending) {
+            entries.push({
+                title: state.pending.title,
+                status: state.pending.status === "queued"
+                    ? t("jukebox-queue-queued", "QUEUE")
+                    : t("jukebox-queue-rendering", "RENDER"),
+                pending: true
+            });
+        }
+        document.getElementById("jukeboxQueueCount").textContent =
+            t("jukebox-queue-count", "{count} READY", { count: state.queue.length });
         if (!entries.length) {
-            list.innerHTML = '<li class="jukebox-queue-empty">The station will keep one instrumental track ready.</li>';
+            list.innerHTML = "";
+            if (emptyState) emptyState.hidden = false;
             return;
         }
-        list.innerHTML = entries.slice(0, 7).map(function (entry, index) {
-            return '<li data-number="' + String(index + 1).padStart(2, "0") + '" class="' +
-                (entry.current ? "current " : "") + (entry.pending ? "pending" : "") + '"><i class="jukebox-vinyl" aria-hidden="true"><b>' +
-                String(index + 1).padStart(2, "0") + "</b></i><strong>" +
-                escapeHtml(entry.title) + '</strong><span>' + entry.status + "</span></li>";
-        }).join("");
+        if (emptyState) emptyState.hidden = true;
+        list.innerHTML = queueMarkup(entries);
+    }
+
+    function selectionContext() {
+        var chosen = GENRES[state.highlighted];
+        return chatContext(chosen.label, HELPERS.genreOptions(), t);
     }
 
     function updateGenreDisplay() {
-        var genre = GENRES[state.highlighted];
-        document.getElementById("jukeboxGenreValue").textContent = genre.label;
-        document.getElementById("jukeboxStationLabel").textContent = GENRES[state.genre].label.toUpperCase();
+        var active = GENRES[state.genre];
+        var chosen = GENRES[state.highlighted];
+        document.getElementById("jukeboxGenreValue").textContent = chosen.label;
+        document.getElementById("jukeboxStationLabel").textContent = active.label.toUpperCase();
         genreMenu.querySelectorAll("[data-genre]").forEach(function (button) {
             button.setAttribute("aria-selected", String(button.dataset.genre === state.highlighted));
         });
-        if (window.__jukeboxAssistant) {
-            window.__jukeboxAssistant.update({ context: t("jukebox-genre-station-label", "GENRE STATION") + ": " + genre.label });
-        }
-    }
-
-    async function generateNext() {
-        if (state.pending || state.queue.length >= BUFFER_TARGET) return;
-        state.sequence += 1;
-        var payload = buildPayload(GENRES[state.genre], state.sequence);
-        var requestedGenre = state.genre;
-        var token = state.token;
-        state.pending = { title: payload.title, genre: requestedGenre, status: "queued", job_id: null };
-        setStatus("COMPOSING " + GENRES[requestedGenre].label.toUpperCase(), "INSTRUMENTAL ENGINE IS RENDERING THE NEXT TRACK");
-        setBuffer(t("jukebox-buffering", "BUFFERING") + "…");
-        renderQueue();
-        try {
-            var created = await apiFetch("/api/jukebox/generate", { method: "POST", body: JSON.stringify(payload) });
-            if (!state.pending || state.pending.genre !== requestedGenre || token !== state.token) return;
-            state.pending.job_id = created.job_id;
-            state.pending.status = created.status || "queued";
-            renderQueue();
-        } catch (error) {
-            if (token !== state.token) return;
-            if (state.pending && state.pending.genre === requestedGenre && token === state.token) state.pending = null;
-            state.retryGenre = requestedGenre;
-            showMessage(error.message || "ACE-Step could not start this track.");
-            setStatus("ENGINE UNAVAILABLE", "CHECK ACE-STEP AND PRESS RETRY");
-            setBuffer("");
-            renderQueue();
-            setControls();
-        }
-    }
-
-    async function pollPending() {
-        var pending = state.pending;
-        if (!pending || !pending.job_id) return;
-        var token = state.token;
-        try {
-            var result = await apiFetch("/api/jukebox/jobs/" + encodeURIComponent(pending.job_id));
-            if (state.pending !== pending || token !== state.token) return;
-            pending.status = result.status;
-            if (result.status === "failed") throw new Error(result.error || "Music generation failed");
-            if (result.status !== "succeeded") { renderQueue(); return; }
-            state.pending = null;
-            if (pending.genre !== state.genre) return;
-            (result.tracks || []).forEach(function (track) {
-                state.queue.push({ path: track.audio_path, title: pending.title, genre: pending.genre });
-            });
-            renderQueue();
-            if (state.stationActive && !state.current) await playNext();
-            else if (state.stationActive) generateNext();
-        } catch (error) {
-            if (token !== state.token || state.pending !== pending) return;
-            state.pending = null;
-            showMessage(error.message || "ACE-Step could not finish this track.");
-            setStatus("TRACK FAILED", "PRESS PLAY TO TRY ANOTHER INSTRUMENTAL");
-            renderQueue();
-        }
-    }
-
-    async function loadTrack(track, token) {
-        state.current = track;
-        setStatus(track.title.toUpperCase(), "LOADING GENERATED INSTRUMENTAL");
-        setBuffer(t("jukebox-loading-track", "LOADING") + "…");
-        renderQueue();
-        var blob = await audioBlob(track.path);
-        if (token !== state.token) return false;
-        if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
-        state.objectUrl = URL.createObjectURL(blob);
-        audio.src = state.objectUrl;
-        audio.load();
-        setStatus(track.title.toUpperCase(), "ACE-STEP INSTRUMENTAL • " + GENRES[track.genre].label.toUpperCase());
-        setBuffer("");
-        return true;
-    }
-
-    async function playNext() {
-        if (!state.stationActive) return;
-        if (!state.primed && state.queue.length < BUFFER_TARGET) {
-            setStatus("BUILDING PLAYLIST RESERVE", state.queue.length + " OF " + BUFFER_TARGET + " INSTRUMENTALS READY");
-            await generateNext();
-            return;
-        }
-        if (!state.primed) state.primed = true;
-        if (!state.queue.length) {
-            setStatus("BUFFERING STATION", "COMPOSING THE NEXT INSTRUMENTAL TRACK");
-            await generateNext();
-            return;
-        }
-        var token = state.token;
-        var track = state.queue.shift();
-        try {
-            if (!await loadTrack(track, token)) return;
-            generateNext();
-            await audio.play();
-            if (token !== state.token) {
-                audio.pause();
-                return;
-            }
-            showMessage("");
-        } catch (error) {
-            if (token !== state.token) {
-                setControls();
-                return;
-            }
-            if (error && error.name === "NotAllowedError") {
-                setStatus(track.title.toUpperCase(), "TRACK READY • PRESS PLAY TO BEGIN");
-            } else {
-                showMessage(error.message || "Generated audio could not be played.");
-                state.retryGenre = track.genre || state.genre;
-                state.current = null;
-                setStatus("TRACK UNAVAILABLE", "PRESS RETRY TO REQUEST THE STATION AGAIN");
-                setBuffer("");
-                renderQueue();
+        var differs = state.highlighted !== state.genre;
+        if (previewBar) {
+            previewBar.hidden = !differs;
+            if (differs && previewLabel) {
+                previewLabel.textContent = previewText(chosen.label, state.stationActive, active.label, t);
             }
         }
-        setControls();
-    }
-
-    async function startStation() {
-        showMessage("");
-        state.stationActive = true;
-        stopButton.disabled = false;
-        if (state.current && audio.src && audio.paused && !audio.ended) {
-            try { await audio.play(); }
-            catch (error) { showMessage(error.message || "Playback could not start."); }
-            generateNext();
-        } else {
-            if (audio.ended) state.current = null;
-            await playNext();
+        if (tuneButton) {
+            tuneButton.textContent = t("jukebox-tune", "TUNE {station}",
+                { station: chosen.label.toUpperCase() });
         }
-        setControls();
-    }
-
-    function stopStation() {
-        state.token += 1;
-        state.pending = null;
-        state.stationActive = false;
-        state.retryGenre = null;
-        audio.pause();
-        if (audio.currentTime) audio.currentTime = 0;
-        setBuffer("");
-        if (state.current) setStatus(state.current.title.toUpperCase(), "STOPPED • PRESS PLAY TO RESUME");
-        else setStatus("STATION STOPPED", "SELECT A GENRE OR PRESS PLAY");
-        setControls();
-        renderQueue();
-    }
-
-    async function retryStation() {
-        var genre = state.retryGenre || state.genre;
-        state.retryGenre = null;
-        state.token += 1;
-        state.queue = [];
-        state.pending = null;
-        state.primed = false;
-        state.genre = genre;
-        state.highlighted = genre;
-        saveGenre();
-        showMessage("");
-        setStatus(GENRES[genre].label.toUpperCase() + " STATION", "RETRYING THE LAST REQUESTED STATION");
-        updateGenreDisplay();
-        renderQueue();
-        setControls();
-        await startStation();
-    }
-
-    function clearCurrentAudio() {
-        audio.pause();
-        audio.removeAttribute("src");
-        audio.load();
-        if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
-        state.objectUrl = null;
-        state.current = null;
+        if (assistant) assistant.update({ context: selectionContext() });
     }
 
     function highlightGenre(value) {
@@ -304,40 +181,27 @@
         updateGenreDisplay();
     }
 
-    function activateGenre(value) {
-        if (!GENRES[value]) { closeGenreMenu(); return; }
-        if (value === state.genre && state.stationActive) { closeGenreMenu(); return; }
-        var wasActive = state.stationActive;
-        state.token += 1;
-        state.genre = value;
-        state.highlighted = value;
-        state.retryGenre = null;
-        saveGenre();
-        state.queue = [];
-        state.pending = null;
-        state.primed = false;
-        clearCurrentAudio();
-        updateGenreDisplay();
-        renderQueue();
-        closeGenreMenu();
-        setStatus(GENRES[value].label.toUpperCase() + " STATION", wasActive ? "TUNING A NEW INSTRUMENTAL PLAYLIST" : "PRESS PLAY TO START THE STATION");
-        if (wasActive) generateNext();
-        setControls();
+    function openGenreMenu() {
+        genreMenu.hidden = false;
+        genreTrigger.setAttribute("aria-expanded", "true");
+        var selected = genreMenu.querySelector('[data-genre="' + state.highlighted + '"]');
+        if (selected) selected.focus();
+    }
+
+    function closeGenreMenu(restoreFocus) {
+        var wasOpen = !genreMenu.hidden;
+        genreMenu.hidden = true;
+        genreTrigger.setAttribute("aria-expanded", "false");
+        if (restoreFocus && wasOpen) genreTrigger.focus();
     }
 
     function toggleGenreMenu() {
-        var opening = genreMenu.hidden;
-        genreMenu.hidden = !opening;
-        genreTrigger.setAttribute("aria-expanded", String(opening));
-        if (opening) {
-            var selected = genreMenu.querySelector('[data-genre="' + state.highlighted + '"]');
-            if (selected) selected.focus();
-        }
+        if (genreMenu.hidden) openGenreMenu();
+        else closeGenreMenu(true);
     }
 
-    function closeGenreMenu() {
-        genreMenu.hidden = true;
-        genreTrigger.setAttribute("aria-expanded", "false");
+    function activateGenre(value) {
+        if (playback) playback.activateGenre(value);
     }
 
     async function checkEngine() {
@@ -347,100 +211,133 @@
             var result = await apiFetch("/api/jukebox/health");
             state.engineReady = Boolean(result.healthy);
             badge.dataset.state = state.engineReady ? "online" : "offline";
-            label.textContent = state.engineReady ? "ACE READY" : "OFFLINE";
-        } catch (_error) {
+            label.textContent = state.engineReady
+                ? t("jukebox-status-online", "ACE READY")
+                : t("jukebox-status-offline", "OFFLINE");
+        } catch (error) {
+            void error;
             state.engineReady = false;
             badge.dataset.state = "offline";
-            label.textContent = "OFFLINE";
+            label.textContent = t("jukebox-status-offline", "OFFLINE");
         }
     }
 
-    genreTrigger.addEventListener("click", toggleGenreMenu);
-    genreTrigger.addEventListener("keydown", function (event) {
-        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-            event.preventDefault();
-            toggleGenreMenu();
-        }
-    });
-    genreMenu.addEventListener("click", function (event) {
-        var option = event.target.closest("[data-genre]");
-        if (option) activateGenre(option.dataset.genre);
-    });
-    genreMenu.addEventListener("keydown", function (event) {
-        var options = Array.prototype.slice.call(genreMenu.querySelectorAll("[data-genre]"));
-        var index = options.indexOf(document.activeElement);
-        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-            event.preventDefault();
-            var next = event.key === "ArrowDown" ? index + 1 : index - 1;
-            if (next < 0) next = options.length - 1;
-            if (next >= options.length) next = 0;
-            options[next].focus();
-            highlightGenre(options[next].dataset.genre);
-            return;
-        }
-        if (event.key === "Enter" || event.key === " ") {
-            var chosen = document.activeElement.closest("[data-genre]");
-            if (chosen) {
-                event.preventDefault();
-                activateGenre(chosen.dataset.genre);
-            }
-        }
-        if (event.key === "Escape") closeGenreMenu();
-    });
-    root.addEventListener("click", function (event) {
-        if (!event.target.closest("#jukeboxGenre")) closeGenreMenu();
-    });
-    playButton.addEventListener("click", startStation);
-    stopButton.addEventListener("click", stopStation);
-    if (retryButton) retryButton.addEventListener("click", retryStation);
-    if (volumeInput) {
-        var initialVolume = loadVolume();
-        volumeInput.value = String(initialVolume);
-        audio.volume = initialVolume / 100;
-        volumeInput.addEventListener("input", function () {
-            var value = Math.max(0, Math.min(100, Number(volumeInput.value) || 0));
-            audio.volume = value / 100;
-            saveVolume(value);
-        });
+    function applyVolume(value, persist) {
+        var clamped = Math.max(0, Math.min(100, Number(value) || 0));
+        volumeInput.value = String(clamped);
+        audio.volume = clamped / 100;
+        if (persist) saveVolume(clamped);
+        return clamped;
     }
+
+    function recheckAssistant() {
+        if (!GENRES[state.highlighted] || !document.getElementById("jukeboxApp")) {
+            return {
+                allowed: false,
+                message: t("jukebox-chat-unavailable",
+                    "This station is no longer available. Choose it again.")
+            };
+        }
+        return { allowed: true };
+    }
+
+    root.addEventListener("keydown", function (event) {
+        if (event.defaultPrevented || event.code !== "Space" || !genreMenu.hidden) return;
+        var tag = event.target && event.target.tagName ? event.target.tagName.toLowerCase() : "";
+        if (tag === "input" || tag === "textarea" || tag === "select" || tag === "button") return;
+        event.preventDefault();
+        if (playback) playback.togglePlayback();
+    });
+
     audio.addEventListener("play", function () { setControls(); renderQueue(); });
-    audio.addEventListener("pause", function () { setControls(); renderQueue(); });    audio.addEventListener("timeupdate", function () {
+    audio.addEventListener("pause", function () { setControls(); renderQueue(); });
+    audio.addEventListener("timeupdate", function () {
         var ratio = audio.duration ? audio.currentTime / audio.duration : 0;
         progress.style.width = (ratio * 100) + "%";
-        document.getElementById("jukeboxClock").textContent = formatTime(audio.currentTime);
+        document.getElementById("jukeboxClock").textContent = HELPERS.formatTime(audio.currentTime);
     });
     audio.addEventListener("ended", function () {
         state.current = null;
         progress.style.width = "0";
         document.getElementById("jukeboxClock").textContent = "00:00";
         renderQueue();
-        if (state.stationActive) playNext(); else setControls();
+        if (state.stationActive && playback) playback.startStation();
+        else setControls();
     });
 
     if (window.GBAppLifecycle) {
         GBAppLifecycle.interval("jukebox", function () {
             if (!document.getElementById("jukeboxApp")) return;
-            pollPending();
+            if (playback) playback.pollPending();
         }, 3500);
     } else {
         clearInterval(window.__jukeboxPollTimer);
         window.__jukeboxPollTimer = setInterval(function () {
             if (!document.getElementById("jukeboxApp")) { clearInterval(window.__jukeboxPollTimer); return; }
-            pollPending();
+            if (playback) playback.pollPending();
         }, 3500);
     }
 
     resizeHostWindow(root);
+    applyVolume(loadVolume(), false);
     updateGenreDisplay();
     renderQueue();
+    setControls();
     checkEngine();
 
-    var assistantHost = document.getElementById("jukeboxAssistant");
-    if (window.GBEntityChat && assistantHost) {
-        window.__jukeboxAssistant = window.GBEntityChat.attach(assistantHost, {
-            entity: { type: "app", id: "jukebox", name: t("jukebox-station", "Station") },
-            context: t("jukebox-genre-station-label", "GENRE STATION") + ": " + GENRES[state.highlighted].label,
-            question: t("jukebox-assistant-question", "Suggest a station for this activity")
+    playback = window.GBJukeboxPlayback ? window.GBJukeboxPlayback.create({
+        state: state,
+        audio: audio,
+        GENRES: GENRES,
+        BUFFER_TARGET: BUFFER_TARGET,
+        t: t,
+        apiFetch: apiFetch,
+        audioBlob: audioBlob,
+        buildPayload: buildPayload,
+        trackFromResult: trackFromResult,
+        trackDetail: trackDetail,
+        setStatus: setStatus,
+        setBuffer: setBuffer,
+        renderQueue: renderQueue,
+        setControls: setControls,
+        showMessage: showMessage,
+        updateGenreDisplay: updateGenreDisplay,
+        saveGenre: saveGenre,
+        closeGenreMenu: closeGenreMenu
+    }) : null;
+
+    if (window.GBJukeboxStation) {
+        window.GBJukeboxStation.create({
+            root: root,
+            state: state,
+            genreMenu: genreMenu,
+            genreTrigger: genreTrigger,
+            playButton: playButton,
+            stopButton: stopButton,
+            retryButton: retryButton,
+            tuneButton: tuneButton,
+            volumeInput: volumeInput,
+            volumeDown: volumeDown,
+            volumeUp: volumeUp,
+            activateGenre: activateGenre,
+            highlightGenre: highlightGenre,
+            toggleGenreMenu: toggleGenreMenu,
+            closeGenreMenu: closeGenreMenu,
+            applyVolume: applyVolume,
+            togglePlayback: function () { if (playback) playback.togglePlayback(); },
+            stopStation: function () { if (playback) playback.stopStation(); },
+            retryStation: function () { if (playback) playback.retryStation(); }
         });
+    }
+
+    var assistantHost = document.getElementById("jukeboxAssistant");
+    if (assistant && assistantHost) {
+        assistant.attach(assistantHost, {
+            name: t("jukebox-station", "Station"),
+            question: t("jukebox-assistant-question", "Suggest a station for this activity"),
+            context: selectionContext,
+            recheck: recheckAssistant
+        });
+        assistant.update({ context: selectionContext() });
     }
 })();

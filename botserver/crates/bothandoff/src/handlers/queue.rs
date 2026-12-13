@@ -55,6 +55,11 @@ pub async fn list_queue(
 /// `POST /api/handoff/queue/:id/claim` — the signed-in agent takes the
 /// conversation. The seat is created on first use so a fresh workspace has a
 /// working "Claim" button instead of an empty agent list.
+///
+/// #3530 — two agents may click Claim at the same time. The first statement is
+/// a single conditional UPDATE, so only one request can win; the loser gets a
+/// 409 and reloads the queue with the confirmed owner instead of silently
+/// stealing the conversation.
 pub async fn claim_item(
     headers: HeaderMap,
     Path(id): Path<String>,
@@ -67,32 +72,79 @@ pub async fn claim_item(
 
     if row.agent_id == Some(agent.id) && matches!(row.status.as_str(), "assigned" | "accepted") {
         return Ok(Json(serde_json::json!({
-            "queue": QueueEntry::from_row(row, Utc::now()),
+            "queue": owned_entry(row, Utc::now(), true),
             "agent_id": agent.id,
             "already_claimed": true,
         })));
     }
 
-    set_agent_load(&mut conn, row.agent_id, -1)?;
-    set_agent_load(&mut conn, Some(agent.id), 1)?;
-    assign(
+    if row.agent_id.is_some() && row.agent_id != Some(agent.id) {
+        return Err(claim_conflict(&mut conn, actor.branch_id, id));
+    }
+
+    let sql = format!(
+        "UPDATE handoff_queue SET status = 'accepted', agent_id = $3, \
+         first_response_seconds = COALESCE(first_response_seconds, \
+             GREATEST(0, EXTRACT(EPOCH FROM (NOW() - waiting_since))::BIGINT)), \
+         updated_at = NOW() \
+         WHERE id = $1 AND branch_id = $2 AND status IN {OPEN_STATUSES} \
+           AND (agent_id IS NULL OR agent_id = $3) RETURNING id"
+    );
+    let won = diesel::sql_query(sql)
+        .bind::<diesel::sql_types::Uuid, _>(id)
+        .bind::<diesel::sql_types::Uuid, _>(actor.branch_id)
+        .bind::<diesel::sql_types::Uuid, _>(agent.id)
+        .get_result::<IdRow>(&mut conn)
+        .optional()
+        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("claim handoff: {e}")))?;
+    if won.is_none() {
+        return Err(claim_conflict(&mut conn, actor.branch_id, id));
+    }
+
+    if row.agent_id != Some(agent.id) {
+        set_agent_load(&mut conn, row.agent_id, -1)?;
+        set_agent_load(&mut conn, Some(agent.id), 1)?;
+    }
+    append_event(
         &mut conn,
-        actor.branch_id,
         id,
-        agent.id,
-        "accepted",
         "claimed",
-        serde_json::json!({ "agent_id": agent.id, "email": actor.email }),
+        &serde_json::json!({ "agent_id": agent.id, "email": actor.email }),
         actor.user_id,
     )?;
 
     let updated = load_queue(&mut conn, actor.branch_id, id)?
         .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "handoff not found after claim"))?;
     Ok(Json(serde_json::json!({
-        "queue": QueueEntry::from_row(updated, Utc::now()),
+        "queue": owned_entry(updated, Utc::now(), true),
         "agent_id": agent.id,
         "claimed": true,
     })))
+}
+
+fn claim_conflict(
+    conn: &mut diesel::PgConnection,
+    branch: Uuid,
+    id: Uuid,
+) -> (StatusCode, String) {
+    let owner = load_queue(conn, branch, id)
+        .ok()
+        .flatten()
+        .and_then(|row| {
+            row.agent_name
+                .or_else(|| row.agent_id.map(|agent_id| agent_id.to_string()))
+        })
+        .unwrap_or_else(|| "another agent".to_string());
+    (
+        StatusCode::CONFLICT,
+        format!("this conversation is already owned by {owner}; reload the queue to see its state"),
+    )
+}
+
+fn owned_entry(row: QueueRow, now: chrono::DateTime<Utc>, owned_by_me: bool) -> QueueEntry {
+    let mut entry = QueueEntry::from_row(row, now);
+    entry.owned_by_me = owned_by_me;
+    entry
 }
 
 /// `POST /api/handoff/transfer/:id` — assigns the conversation to another

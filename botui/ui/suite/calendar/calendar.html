@@ -523,6 +523,50 @@
     </form>
 </div>
 
+<div id="calendar-free-slot-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="free-slot-title">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 id="free-slot-title" data-i18n="calendar-free-slot-title">Find a shared free slot</h3>
+            <button type="button" class="btn-icon" data-free-slot-close data-i18n-title="action-close" data-i18n-aria-label="action-close">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+            </button>
+        </div>
+        <div class="modal-body">
+            <form id="free-slot-form" novalidate>
+                <p id="free-slot-window" class="free-slot-window" data-i18n="calendar-free-slot-window">Searching this period</p>
+                <fieldset class="form-group free-slot-fieldset">
+                    <legend data-i18n="calendar-free-slot-calendars">Calendars</legend>
+                    <div id="free-slot-calendars" class="free-slot-calendars" role="group" data-i18n-aria-label="calendar-free-slot-calendars"></div>
+                </fieldset>
+                <div class="form-row free-slot-row">
+                    <div class="form-group">
+                        <label for="free-slot-duration" data-i18n="calendar-free-slot-duration">Duration (minutes)</label>
+                        <input type="number" id="free-slot-duration" min="1" max="1440" step="15" value="30" />
+                    </div>
+                    <div class="form-group">
+                        <label for="free-slot-day-start" data-i18n="calendar-free-slot-day-start">Earliest</label>
+                        <input type="time" id="free-slot-day-start" value="09:00" />
+                    </div>
+                    <div class="form-group">
+                        <label for="free-slot-day-end" data-i18n="calendar-free-slot-day-end">Latest</label>
+                        <input type="time" id="free-slot-day-end" value="18:00" />
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn-secondary" data-free-slot-close data-i18n="action-cancel">Cancel</button>
+                    <button type="submit" class="btn-primary" data-i18n="calendar-free-slot-search">Find slots</button>
+                </div>
+                <p id="free-slot-status" class="free-slot-status" role="status" aria-live="polite"></p>
+                <ul id="free-slot-results" class="free-slot-results" aria-live="polite"></ul>
+                <p id="free-slot-busy" class="free-slot-busy" hidden></p>
+            </form>
+        </div>
+    </div>
+</div>
+
 <div id="calendar-notify-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="calendar-notify-title">
     <div class="modal-content modal-sm">
         <div class="modal-header">

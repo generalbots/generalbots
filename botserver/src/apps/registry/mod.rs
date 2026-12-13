@@ -6,6 +6,7 @@
 
 use serde::Serialize;
 
+pub use launch::{has_launch_route, launch_blocker, OpenBlocker};
 pub use ownership::{ownership_of, AppOwnership, AppStatus, OWNERSHIP, UNOWNED};
 pub use requires::{is_available, unavailable_reason, AppRequirement};
 

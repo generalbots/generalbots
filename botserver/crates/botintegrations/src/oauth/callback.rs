@@ -33,21 +33,12 @@ async fn callback_inner(
     provider: String,
     query: CallbackQuery,
 ) -> Result<Response, ResponseError> {
-    if let Some(error) = query.error {
-        return Err(error_response(
+    let signed = query.state.ok_or_else(|| {
+        error_response(
             StatusCode::BAD_REQUEST,
-            IntegrationError::Validation(error),
-        ));
-    }
-    let (code, signed) = match (query.code, query.state) {
-        (Some(code), Some(state)) => (code, state),
-        _ => {
-            return Err(error_response(
-                StatusCode::BAD_REQUEST,
-                IntegrationError::Validation("missing code or state".to_string()),
-            ))
-        }
-    };
+            IntegrationError::Validation("missing state".to_string()),
+        )
+    })?;
     let (encoded, signature) = signed.rsplit_once('.').ok_or_else(|| {
         error_response(
             StatusCode::BAD_REQUEST,
@@ -141,6 +132,30 @@ async fn callback_inner(
             )
         })?
         .to_string();
+    let return_to = payload
+        .get("r")
+        .and_then(Value::as_str)
+        .filter(|value| value.starts_with('/'))
+        .unwrap_or("/integrations")
+        .to_string();
+
+    // A consent screen the operator dismissed must land back on the same
+    // catalog with nothing changed: no Vault write, no connection row (#3523).
+    if let Some(error) = query.error {
+        let outcome = if error.eq_ignore_ascii_case("access_denied") {
+            "denied"
+        } else {
+            "failed"
+        };
+        log::info!("oauth callback: {provider} returned {outcome} from the consent screen");
+        return Ok(redirect_to_catalog(&base, &return_to, outcome, &provider, false));
+    }
+    let code = query.code.ok_or_else(|| {
+        error_response(
+            StatusCode::BAD_REQUEST,
+            IntegrationError::Validation("missing code".to_string()),
+        )
+    })?;
 
     let mut conn = state.pool.get().map_err(|_| {
         error_response(

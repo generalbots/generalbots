@@ -494,7 +494,8 @@
         e.preventDefault();
         if (state.positions.length) selectMatch(state.index + (e.shiftKey ? -1 : 1));
       } else if (e.key === "Escape") {
-        if (rewritePanel && !rewritePanel.hidden && (inside || rewritePanel.contains(active))) {
+        if (rewritePanel && !rewritePanel.hidden &&
+            (inside || (rewritePanel.contains && rewritePanel.contains(active)))) {
           e.preventDefault();
           closeChat(true);
         } else if (findStrip && !findStrip.hidden) {
