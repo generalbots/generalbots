@@ -20,6 +20,7 @@
       return T.start(appId, merged);
     },
     autoStart: T.autoStart,
+    autoStartIfOpen: T.autoStartIfOpen,
     next: T.next,
     prev: T.prev,
     skip: T.skip,

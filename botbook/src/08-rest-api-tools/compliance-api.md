@@ -30,7 +30,7 @@ all mounted together by the `compliance` feature
 - [Frameworks, controls and coverage](#frameworks-controls-and-coverage)
 - [Dashboard fragments, scan and export](#dashboard-fragments-scan-and-export)
 - [Status vocabularies do not agree](#status-vocabularies-do-not-agree)
-- [What the Compliance app calls](#what-the-compliance-app-calls)
+- [The retired Compliance app](#the-retired-compliance-app)
 - [Not present](#not-present)
 - [See also](#see-also)
 
@@ -368,23 +368,18 @@ This is the most consequential detail in the family:
 
 A scanned row therefore cannot be read back as its stored value:
 `db_check_to_result` falls back to `in_progress` for `pass` and `fail`
-(`storage.rs:200-207`). The dashboard can show `3 / 5` passing while the report
-and the checks tab see five `in_progress` rows.
+(`storage.rs:200-207`). The dashboard fragments can show `3 / 5` passing while
+the report and the checks view see five `in_progress` rows.
 
-## What the Compliance app calls
+## The retired Compliance app
 
-`botui/ui/suite/compliance/compliance.js` reads
-`/api/compliance/checks?limit=200`, `/frameworks`, `/frameworks/:id`,
-`/issues`, `/audit-log`, `/risks`, `/training`, and posts `/checks/:id/run`,
-`/issues`, `/issues/:id`, `/training`, `/frameworks`, `/scan`. Four of those
-calls do not match the request structs:
-
-| Call | Mismatch |
-|---|---|
-| `POST /issues` sends `assignee` (free text) and `status` | `CreateIssueRequest` has no `assignee`; assignment needs `assigned_to` as a UUID. The unknown fields are ignored, so the issue is created unassigned. |
-| `POST /training` sends `{title, assignee, due_date, status}` | The required `user_id`, `training_type`, `training_name` and `passed` are missing, so axum rejects the body before the handler runs. |
-| `PUT /issues/:id` sends `{status}` | Accepted; `resolution_notes` is never sent and would be dropped. |
-| Framework detail opened from the dashboard cards | The cards call `openFramework('iso27001')` etc.; the HTML route resolves by `name` or `framework_key`, so a framework created as "ISO 27001" (key `iso_27001`) does not match `iso27001`. |
+The standalone app was removed (#3432, #3517). It had no real control or
+evidence data of its own; its score cards and `POST /scan` action were the
+surface that failed. A saved `/compliance` or `/suite/compliance` link now
+redirects to **Settings › Administration**, where the audit log and the
+administrator tools that consume these records are readable. No script under
+`botui/ui/suite/compliance/` exists any more; do not document calls as if it
+did.
 
 ## Not present
 

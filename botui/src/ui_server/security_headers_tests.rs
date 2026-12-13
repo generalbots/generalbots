@@ -60,7 +60,10 @@ fn header<'a>(headers: &'a HeaderMap, name: &str) -> &'a str {
 
 fn assert_all_six(headers: &HeaderMap, context: &str) {
     for name in REQUIRED {
-        assert!(!header(headers, name).is_empty(), "{name} missing from {context}");
+        assert!(
+            !header(headers, name).is_empty(),
+            "{name} missing from {context}"
+        );
     }
 }
 
@@ -220,7 +223,10 @@ async fn hsts_is_only_sent_on_tls_responses() {
     // The remaining five headers still apply on local HTTP.
     for name in REQUIRED {
         if name != "strict-transport-security" {
-            assert!(!header(&plain, name).is_empty(), "{name} missing on plain HTTP");
+            assert!(
+                !header(&plain, name).is_empty(),
+                "{name} missing on plain HTTP"
+            );
         }
     }
 }
@@ -237,12 +243,11 @@ async fn frame_and_sensor_policy_match_the_project_baseline() {
     let policy = header(&headers, "permissions-policy");
     // geolocation is fully disabled; camera/microphone stay delegated to
     // (self) so chat voice, camera capture and Meet keep working (#1691).
-    for directive in [
-        "geolocation=()",
-        "camera=(self)",
-        "microphone=(self)",
-    ] {
-        assert!(policy.contains(directive), "permissions-policy missing {directive}");
+    for directive in ["geolocation=()", "camera=(self)", "microphone=(self)"] {
+        assert!(
+            policy.contains(directive),
+            "permissions-policy missing {directive}"
+        );
     }
 }
 

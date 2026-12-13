@@ -363,11 +363,18 @@ pub async fn ws_proxy(
     let segments: Vec<&str> = uri.path().split('/').filter(|s| !s.is_empty()).collect();
     let is_app_route = segments.len() >= 3
         && segments.first() == Some(&"ws")
-        && matches!(segments.get(1).copied(), Some("sheet" | "docs" | "slides" | "canvas" | "plan"));
+        && matches!(
+            segments.get(1).copied(),
+            Some("sheet" | "docs" | "slides" | "canvas" | "plan")
+        );
     if is_app_route {
         let mut url = format!(
             "{}{}",
-            state.client.base_url().replace("https://", "wss://").replace("http://", "ws://"),
+            state
+                .client
+                .base_url()
+                .replace("https://", "wss://")
+                .replace("http://", "ws://"),
             uri.path()
         );
         if let Some(query) = uri.query() {
@@ -376,7 +383,9 @@ pub async fn ws_proxy(
         }
         ws.on_upgrade(move |socket| super::ws_proxy_loop::handle_ws_passthrough(socket, url))
     } else {
-        ws.on_upgrade(move |socket| super::ws_proxy_loop::handle_ws_proxy(socket, state, params_with_bot))
+        ws.on_upgrade(move |socket| {
+            super::ws_proxy_loop::handle_ws_proxy(socket, state, params_with_bot)
+        })
     }
 }
 
@@ -414,4 +423,3 @@ pub async fn ws_task_progress_proxy(
         super::ws_proxy_loop::handle_task_progress_ws_proxy(socket, state, params, token)
     })
 }
-

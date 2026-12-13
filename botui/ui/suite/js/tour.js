@@ -288,6 +288,16 @@
     attemptWaiter(waiter);
   }
 
+  /*
+   * The shell preloads app definitions so Help can list a walkthrough before
+   * its app was ever opened (#3606). Only an app that already has a window is
+   * allowed to raise the automatic prompt from that preload.
+   */
+  function autoStartIfOpen(appId, options) {
+    if (!document.getElementById("window-body-" + appId)) return;
+    autoStart(appId, options);
+  }
+
   function skipApp(appId) {
     var def = T.definitions[appId];
     if (!def) return false;
@@ -342,6 +352,7 @@
   T.scheduleWaiter = scheduleWaiter;
   T.attemptWaiter = attemptWaiter;
   T.autoStart = autoStart;
+  T.autoStartIfOpen = autoStartIfOpen;
   T.skipApp = skipApp;
   T.drainWaiters = drainWaiters;
   T.pokeWaiters = pokeWaiters;
@@ -367,6 +378,11 @@
     autoStart: function (appId, options) {
       if (ready || overlayReady()) return autoStart(appId, options);
       queue.push(["autoStart", [appId, options]]);
+      return undefined;
+    },
+    autoStartIfOpen: function (appId, options) {
+      if (ready || overlayReady()) return autoStartIfOpen(appId, options);
+      queue.push(["autoStartIfOpen", [appId, options]]);
       return undefined;
     },
     definitionIds: function () {

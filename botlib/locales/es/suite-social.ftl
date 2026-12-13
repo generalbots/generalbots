@@ -39,3 +39,11 @@ social-analytics-likes = Me gusta
 
 # semantic i18n key (#2542)
 social-analytics-shares = Compartidos
+
+# #3516 — inline composer contextual Chat handoff
+social-refine = Ayúdame a mejorar esta publicación
+social-refine-hint = Selecciona parte del borrador, o úsalo entero, para pedir a Chat una revisión privada.
+social-refine-empty = Escribe un borrador antes de pedir a Chat que lo mejore.
+social-refine-context = Borrador de la publicación para {community} ({audience}): {excerpt}
+social-refine-private = Chat mantiene esta revisión privada. Nada se publica hasta que publiques.
+social-publish-hint = Publicar (Ctrl+Intro)

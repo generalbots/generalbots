@@ -98,10 +98,20 @@
     return node ? String(node.value || "").trim() : "";
   }
 
+  // Read the visible label instead of the input id, so the summary names the
+  // field the way the form does and still follows the current locale.
+  function fieldLabel(fieldId) {
+    var field = document.getElementById(fieldId);
+    var group = field && typeof field.closest === "function" ? field.closest(".form-group") : null;
+    var labelNode = group && typeof group.querySelector === "function" ? group.querySelector("label") : null;
+    var text = labelNode ? String(labelNode.textContent || "").trim() : "";
+    return text || fieldId;
+  }
+
   function validate(tab) {
     var errors = [];
     function require(id, code) {
-      if (!textValue(id)) errors.push({ fieldId: id, code: code, label: id, message: t("tax-error-required", "Required") });
+      if (!textValue(id)) errors.push({ fieldId: id, code: code, label: fieldLabel(id), message: t("tax-error-required", "Required") });
     }
     if (tab === "nfe") {
       require("nfeDestinatario", "required");
@@ -116,7 +126,7 @@
         if (desc && value && desc.value.trim() && Number(value.value) > 0) validProduct = true;
       });
       if (!validProduct) {
-        errors.push({ fieldId: "nfeDestinatario", code: "products", label: t("tax-products-label", "Products"), message: t("tax-error-products", "Add at least one product with a description and value") });
+        errors.push({ fieldId: "nfeProdutosDesc", code: "products", label: t("tax-products-label", "Products"), message: t("tax-error-products", "Add at least one product with a description and value") });
       }
     } else if (tab === "nfse") {
       require("nfseTomador", "required");

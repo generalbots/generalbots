@@ -781,6 +781,26 @@ calendar-undo = Отменить
 calendar-undone = Изменение отменено
 calendar-delivery-result = Отправлено {sent}, ошибок {failed}
 
+# #3510 — shared free-slot search and the live conflict preview
+calendar-find-slot = Найти время
+calendar-free-slot-title = Найти общий свободный слот
+calendar-free-slot-window = Поиск {range}
+calendar-free-slot-calendars = Календари
+calendar-free-slot-calendars-empty = Нет доступных календарей
+calendar-free-slot-duration = Длительность (минуты)
+calendar-free-slot-day-start = Не раньше
+calendar-free-slot-day-end = Не позже
+calendar-free-slot-search = Найти слоты
+calendar-free-slot-searching = Поиск…
+calendar-free-slot-results = {count} свободных окон в {calendars} календарях
+calendar-free-slot-empty = В этом периоде нет общего свободного слота
+calendar-free-slot-error = Не удалось найти свободные слоты
+calendar-free-slot-use = Использовать это время
+calendar-free-slot-busy = Занятые общие календари: {titles}
+calendar-free-slot-shared = Общий
+calendar-conflict-preview = Конфликт с {count} событием(ями): {titles}
+calendar-conflict-preview-none = Конфликтов нет
+
 # #3488/#3489 — task timeline and automation run inspector
 tasks-step-timeline = Хронология шагов
 tasks-step = Шаг

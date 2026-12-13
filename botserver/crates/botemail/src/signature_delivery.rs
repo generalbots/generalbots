@@ -141,6 +141,19 @@ pub fn for_send(
     None
 }
 
+/// Appends the plain-text signature once. Used when a message is sent as
+/// text; the JPEG would have no `cid:` reference to point at.
+pub fn append_plain_once(body: &str, signature: &DeliverySignature) -> String {
+    let plain = signature.plain.trim();
+    if plain.is_empty() || body.contains(plain) {
+        return body.to_string();
+    }
+    let mut output = body.trim_end().to_string();
+    output.push_str("\n\n");
+    output.push_str(plain);
+    output
+}
+
 /// A signature JPEG travels as a `multipart/related` inline part whose
 /// `Content-ID` matches the `cid:` reference already present in the HTML.
 pub fn inline_attachment(signature: &DeliverySignature) -> Option<lettre::message::Attachment> {

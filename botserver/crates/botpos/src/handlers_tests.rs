@@ -4,7 +4,7 @@
 //! the `items` JSONB column. Both decisions are pure and live in `order_total`
 //! and `items_from_json`; the SQL shell around them is integration-tested.
 
-use super::{items_from_json, order_tax, order_total, OrderItem};
+use super::{items_from_json, normalize_reference, order_tax, order_total, OrderItem};
 use axum::http::StatusCode;
 use rust_decimal::Decimal;
 use std::str::FromStr;
@@ -98,4 +98,27 @@ fn a_non_array_items_column_decodes_to_no_lines() {
     assert!(items_from_json(&serde_json::Value::Null).is_empty());
     assert!(items_from_json(&serde_json::json!({"product_id": "x"})).is_empty());
     assert!(items_from_json(&serde_json::json!([])).is_empty());
+}
+
+#[test]
+fn a_missing_recovery_key_keeps_the_old_order_contract() {
+    assert_eq!(normalize_reference(None), Ok(None));
+    assert_eq!(normalize_reference(Some("   ".to_string())), Ok(None));
+}
+
+#[test]
+fn a_recovery_key_is_trimmed_and_reused_verbatim() {
+    assert_eq!(
+        normalize_reference(Some("  ref-123  ".to_string())),
+        Ok(Some("ref-123".to_string()))
+    );
+}
+
+#[test]
+fn an_unbounded_or_control_recovery_key_is_rejected() {
+    let long = "x".repeat(129);
+    for value in [long, "ref\n123".to_string(), "ref\u{0}".to_string()] {
+        let err = normalize_reference(Some(value)).expect_err("must reject");
+        assert_eq!(err.0, StatusCode::BAD_REQUEST);
+    }
 }

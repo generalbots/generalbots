@@ -77,12 +77,20 @@ async fn list_courses_handler(
     let courses = content_store::list_courses();
     Ok(Json(courses.into_iter().map(|course| {
         let enrollment = enrollments.iter().find(|e| e.course_id == course.id);
+        let detail = content_store::course_progress(user_id, course.id);
         let mut value = serde_json::to_value(&course).unwrap_or_else(|_| serde_json::json!({}));
         if let Some(map) = value.as_object_mut() {
             map.insert("enrolled".into(), serde_json::json!(enrollment.is_some()));
             map.insert("enrollment_id".into(), serde_json::json!(enrollment.map(|e| e.id)));
-            map.insert("progress".into(), serde_json::json!(enrollment.map(|e| e.progress_percent).unwrap_or(0.0)));
-            map.insert("completed".into(), serde_json::json!(enrollment.map(|e| e.completed_at.is_some()).unwrap_or(false)));
+            map.insert("enrolled_count".into(), serde_json::json!(content_store::enrolled_count(course.id)));
+            map.insert("duration".into(), serde_json::json!(format!("{} min", course.duration_minutes)));
+            map.insert("progress".into(), serde_json::json!(detail.percent));
+            map.insert("completed".into(), serde_json::json!(detail.percent >= 100.0));
+            map.insert("lesson_count".into(), serde_json::json!(detail.lesson_count));
+            map.insert("lessons_completed".into(), serde_json::json!(detail.lessons_completed));
+            map.insert("current_lesson_id".into(), serde_json::json!(detail.current_lesson_id));
+            map.insert("current_lesson_order".into(), serde_json::json!(detail.current_lesson_order));
+            map.insert("lessons".into(), serde_json::json!(detail.lessons));
         }
         value
     }).collect()))
@@ -201,7 +209,7 @@ async fn list_progress_handler(
     let (completed, in_progress, total) = content_store::progress_counts(user_id);
     Ok(Json(serde_json::json!({
         "user_id": user_id,
-        "hours_learned": 0.0,
+        "hours_learned": content_store::hours_learned(user_id),
         "courses_completed": completed,
         "courses_in_progress": in_progress,
         "courses_total": total,
@@ -279,14 +287,19 @@ async fn save_content_handler(
     )))
 }
 
+/// Record the lesson the learner opened (`completed: false`) or finished
+/// (`completed: true`). Progress is recomputed from the course outline, so the
+/// client cannot claim a percentage it did not earn (#3536).
 async fn update_progress_handler(
     Path(enrollment_id): Path<Uuid>,
     Json(payload): Json<ProgressUpdateRequest>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    match content_store::update_progress(enrollment_id, payload.progress_percent) {
-        Some(enrollment) => Ok(Json(serde_json::to_value(enrollment).map_err(|e| {
-            (StatusCode::INTERNAL_SERVER_ERROR, e.to_string())
-        })?)),
+    match content_store::record_lesson(enrollment_id, payload.lesson_id, payload.completed) {
+        Some(Ok((enrollment, progress))) => Ok(Json(serde_json::json!({
+            "enrollment": enrollment,
+            "progress": progress,
+        }))),
+        Some(Err(error)) => Err((StatusCode::BAD_REQUEST, error)),
         None => Err((
             StatusCode::NOT_FOUND,
             format!("Enrollment {enrollment_id} not found"),

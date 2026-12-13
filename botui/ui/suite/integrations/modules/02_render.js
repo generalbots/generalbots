@@ -178,6 +178,9 @@
         if (value === "available") {
             return "available";
         }
+        if (value === "connected") {
+            return "connected";
+        }
         return "all";
     }
 
@@ -213,7 +216,7 @@
             catalog.innerHTML = stateView("0", "No matching integrations", "Try a broader search or clear the category and availability filters.", "clear-filters", "Clear filters", false);
         } else {
             catalog.innerHTML = '<div class="integrations-catalog-grid ' + (state.view === "list" ? "is-list" : "") + '">' +
-                filtered.map(providerCard).join("") + '</div>';
+                filtered.map(function (provider) { return providerCard(provider, state); }).join("") + '</div>';
         }
         namespace.renderCatalogHealth(root);
     };

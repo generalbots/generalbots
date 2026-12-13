@@ -94,10 +94,12 @@
     }
 
     function scrollTopForLine(line, lineHeight, viewport, contentHeight) {
+        var target = parseInt(line, 10);
+        if (!isFinite(target) || target < 1) target = 1;
         var height = lineHeight > 0 ? lineHeight : 18;
         var visible = viewport > 0 ? viewport : 0;
         var content = contentHeight > 0 ? contentHeight : 0;
-        var centred = (line - 1) * height - (visible - height) / 2;
+        var centred = (target - 1) * height - (visible - height) / 2;
         var maximum = Math.max(0, content - visible);
         return Math.max(0, Math.min(centred, maximum));
     }

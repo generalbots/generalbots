@@ -178,3 +178,23 @@
 .attachment-chip.is-inline .attachment-inline {
     background: var(--id-accent-soft);
 }
+
+@media (max-width: 480px) {
+    .compose-row,
+    .cc-bcc {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .recipient-field {
+        flex: 1 1 100%;
+    }
+
+    .recipient-chip {
+        max-width: 100%;
+    }
+
+    .recipient-suggestions {
+        max-width: calc(100vw - 16px);
+    }
+}

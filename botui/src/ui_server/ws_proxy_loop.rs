@@ -9,8 +9,8 @@ use tokio_tungstenite::{
     tungstenite::{self, protocol::Message as TungsteniteMessage},
 };
 
-use crate::shared::AppState;
 use super::ws::{OptionalWsQuery, WsQuery};
+use crate::shared::AppState;
 
 /// Connect to an app-collaboration WS endpoint, preserving its full path.
 pub(crate) async fn handle_ws_passthrough(client_socket: WebSocket, backend_url: String) {

@@ -127,4 +127,141 @@
 
     window.minutesInlineSubmit = submit;
     doc.addEventListener("submit", submit);
+
+    // ---- #3537 live notes, selection conversion and private Chat handoff ----
+    function notesKey(id) {
+        var user = "";
+        try {
+            if (window.__GB_SESSION__ && window.__GB_SESSION__.user_id) user = String(window.__GB_SESSION__.user_id);
+            else if (window.GBSession && typeof window.GBSession.token === "function") user = String(window.GBSession.token()).slice(-12);
+        } catch (_) { user = ""; }
+        return "gb-minutes-draft:" + (user || "anon") + ":" + id;
+    }
+
+    function notesStatus(root, text) {
+        var node = root ? root.querySelector("[data-minutes-notes-status]") : null;
+        if (node) node.textContent = text || "";
+    }
+
+    function restoreNotes(box) {
+        if (!box || box.dataset.minutesNotesInit === "1") return;
+        box.dataset.minutesNotesInit = "1";
+        var id = box.getAttribute("data-meeting-id") || "";
+        var text = box.querySelector("[data-minutes-notes-text]");
+        if (!text) return;
+        try {
+            text.value = window.localStorage.getItem(notesKey(id)) || "";
+        } catch (_) { /* storage disabled */ }
+        text.addEventListener("input", function () {
+            try {
+                window.localStorage.setItem(notesKey(id), text.value);
+                notesStatus(box, tr("minutes-notes-saved", "Draft saved on this device."));
+            } catch (_) {
+                notesStatus(box, tr("minutes-notes-storage",
+                    "Could not save the draft on this device."));
+            }
+        });
+    }
+
+    function scanNotes(root) {
+        var scope = root || doc;
+        var boxes = scope.querySelectorAll ? scope.querySelectorAll("[data-minutes-notes]") : [];
+        Array.prototype.forEach.call(boxes, restoreNotes);
+    }
+
+    function selectedLine(box) {
+        var text = box ? box.querySelector("[data-minutes-notes-text]") : null;
+        if (!text) return "";
+        var start = typeof text.selectionStart === "number" ? text.selectionStart : 0;
+        var end = typeof text.selectionEnd === "number" ? text.selectionEnd : 0;
+        if (end > start) return text.value.slice(start, end).trim();
+        var value = text.value || "";
+        var at = typeof text.selectionStart === "number" ? text.selectionStart : value.length;
+        var lineStart = value.lastIndexOf("\n", Math.max(0, at - 1)) + 1;
+        var lineEnd = value.indexOf("\n", at);
+        if (lineEnd === -1) lineEnd = value.length;
+        return value.slice(lineStart, lineEnd).trim();
+    }
+
+    function fillField(scope, selector, value) {
+        var field = scope ? scope.querySelector(selector) : null;
+        if (!field) return false;
+        field.value = value;
+        field.dispatchEvent(new window.Event("input", { bubbles: true }));
+        field.focus();
+        return true;
+    }
+
+    function convert(box, kind) {
+        var line = selectedLine(box);
+        if (!line) {
+            notesStatus(box, tr("minutes-select-line",
+                "Select a line in the live notes first."));
+            return;
+        }
+        var meeting = box.closest(".min-meeting");
+        var form = meeting
+            ? meeting.querySelector(kind === "followup"
+                ? 'form[data-minutes-endpoint="/api/minutes/forms/action"]'
+                : 'form[data-minutes-endpoint="/api/minutes/forms/document"]')
+            : null;
+        if (!form) {
+            notesStatus(box, tr("minutes-convert-unavailable",
+                "The decision form is not available here."));
+            return;
+        }
+        if (fillField(form, 'input[name="title"]', line)) {
+            if (kind === "followup") fillField(form, 'input[name="owner"]', "");
+            notesStatus(box, kind === "followup"
+                ? tr("minutes-converted-followup", "Selection copied into the follow-up draft. Review owner and due date before assigning.")
+                : tr("minutes-converted-decision", "Selection copied into the decision draft. Review it before recording."));
+        }
+    }
+
+    function askChat(box) {
+        var line = selectedLine(box);
+        if (!line) {
+            notesStatus(box, tr("minutes-select-line", "Select a line in the live notes first."));
+            return;
+        }
+        if (!window.GBEntityChat || typeof window.GBEntityChat.open !== "function") {
+            notesStatus(box, tr("minutes-chat-unavailable",
+                "Chat is not available here. Open Chat from the desktop to draft follow-ups."));
+            return;
+        }
+        var excerpt = line.length > 400 ? line.slice(0, 400) + "…" : line;
+        window.GBEntityChat.open({
+            app: "minutes",
+            title: tr("minutes-draft-followups", "Draft follow-ups in Chat"),
+            question: tr("minutes-draft-followups-question",
+                "Draft follow-up actions from this selected portion of the minutes. Require my approval before creating any task or sending anything."),
+            context: { label: tr("minutes-followups-context", "Minutes selection: {text}", { text: excerpt }) },
+            resolve: function () {
+                return { allowed: Boolean(box.isConnected && selectedLine(box) === line) };
+            }
+        });
+    }
+
+    function onClick(event) {
+        var box = event.target.closest ? event.target.closest("[data-minutes-notes]") : null;
+        if (!box) return;
+        if (event.target.closest("[data-minutes-to-decision]")) {
+            event.preventDefault();
+            convert(box, "decision");
+        } else if (event.target.closest("[data-minutes-to-followup]")) {
+            event.preventDefault();
+            convert(box, "followup");
+        } else if (event.target.closest("[data-minutes-ask]")) {
+            event.preventDefault();
+            askChat(box);
+        }
+    }
+
+    doc.addEventListener("click", onClick);
+    doc.addEventListener("htmx:afterSwap", function () { scanNotes(doc); });
+    if (doc.readyState === "loading") {
+        doc.addEventListener("DOMContentLoaded", function () { scanNotes(doc); }, { once: true });
+    } else {
+        scanNotes(doc);
+    }
 })(window);

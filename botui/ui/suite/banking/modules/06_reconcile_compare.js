@@ -5,7 +5,6 @@
     'use strict';
     if (!app || !app.state) return;
     var STALE_MS = 300000;
-
     function t(key, fallback, params) {
         var text = fallback;
         try { if (window.gbT) text = window.gbT(key, fallback, params) || fallback; }
@@ -14,93 +13,77 @@
             return out.split('{' + name + '}').join(String(params[name]));
         }, text);
     }
-
     function money(value) {
         var n = Number(value);
         if (!Number.isFinite(n)) return '—';
         try { return new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n); }
         catch (error) { return n.toFixed(2); }
     }
-
     function esc(value) {
         if (app && typeof app.esc === 'function') return app.esc(value);
         return String(value === null || value === undefined ? '' : value)
             .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
-
     function headers(extra) {
         var base = typeof app.authHeaders === 'function' ? app.authHeaders(extra) : Object.assign({}, extra || {});
         return Object.assign({}, base || {});
     }
-
     function rowOf(id) {
         return (app.state.reconcilePairs || []).filter(function (row) {
             return String(row.id) === String(id);
         })[0] || null;
     }
-
     function platformOf(id) {
         return (app.state.platforms || []).filter(function (row) {
             return String(row.id) === String(id);
         })[0] || null;
     }
-
     function pair() {
         var bank = rowOf(app.state.selectedBank);
         var plat = rowOf(app.state.selectedPlat);
         return bank && plat ? { bank: bank, plat: plat } : null;
     }
-
     function currencyOf(row) {
         return String((row && row.currency) || 'BRL').toUpperCase();
     }
-
     function amountOf(row) {
         if (!row || row.amount === null || row.amount === undefined || row.amount === '') return null;
         var n = Number(row.amount);
         return Number.isFinite(n) ? n : null;
     }
-
     function difference(bank, plat) {
         var a = amountOf(bank);
         var b = amountOf(plat);
         if (a === null || b === null) return null;
         return Math.round((a - b) * 100) / 100;
     }
-
     function displayAmount(row) {
         var value = amountOf(row);
         return value === null ? '—' : money(value);
     }
-
     function canDecide() {
         var session = window.__GB_SESSION__ || (window.GBSession && window.GBSession.auth) || {};
         var role = String(session.role || '').toLowerCase();
         if (!role) return true;
         return ['admin', 'owner', 'superadmin', 'finance', 'accountant', 'controller'].indexOf(role) !== -1;
     }
-
     function element(id) { return document.getElementById(id); }
-
     function setStatus(message, kind) {
         var node = element('reconcile-compare-status');
         if (!node) return;
         node.textContent = message || '';
         node.setAttribute('data-kind', kind || 'info');
     }
-
     function focusAgain(node) {
         if (!node || typeof node.focus !== 'function') return;
         try { node.focus({ preventScroll: true }); } catch (error) { try { node.focus(); } catch (ignored) { void ignored; } }
     }
-
     function matchedLabel(row) {
         return row && row.matched
             ? t('banking-compare-matched', 'Matched')
             : t('banking-compare-unmatched', 'Unmatched');
     }
-
     function blockReason(current) {
         if (!current) return t('banking-compare-empty', 'Select one statement line and one matching record to compare them.');
         if (currencyOf(current.bank) !== currencyOf(current.plat)) {
@@ -115,7 +98,6 @@
         if (!canDecide()) return t('banking-no-permission', 'Your role cannot confirm reconciliation matches.');
         return '';
     }
-
     app.renderCompare = function () {
         var panel = element('reconcile-compare');
         var grid = element('reconcile-compare-grid');
@@ -160,7 +142,6 @@
         if (reject) reject.disabled = false;
         setStatus(blocked, blocked ? 'warning' : 'info');
     };
-
     app.rejectMatch = function () {
         var previous = app._reconcileFocus || document.activeElement;
         app.state.selectedBank = null;
@@ -172,7 +153,6 @@
         setStatus(t('banking-compare-rejected', 'Match rejected. No balance changed.'), 'info');
         focusAgain(previous && previous.isConnected ? previous : element('bank-list'));
     };
-
     app.manualMatch = async function () {
         if (app._matchSaving) return;
         var current = pair();
@@ -221,7 +201,6 @@
             if (confirm) confirm.disabled = !!blockReason(pair());
         }
     };
-
     function orderBelongs(order, platform, id, trustMissing) {
         if (!order) return false;
         var platformId = order.platform_id !== undefined ? order.platform_id
@@ -236,7 +215,6 @@
         }
         return trustMissing === true;
     }
-
     function localOrders(platform, id) {
         var out = [];
         var seen = {};
@@ -260,21 +238,18 @@
         }
         return out;
     }
-
     function ordersSupported(platform) {
         if (!platform) return false;
         return platform.orders_supported === true || platform.supports_orders === true ||
             !!platform.orders_endpoint || !!(platform.capabilities && platform.capabilities.orders === true) ||
             Array.isArray(platform.orders) || Array.isArray(platform.delivery_orders);
     }
-
     function orderAmount(order) {
         var value = order && (order.amount !== undefined ? order.amount
             : order.net_value !== undefined ? order.net_value
             : order.total !== undefined ? order.total : null);
         return value === null || value === '' ? null : value;
     }
-
     function orderRow(order) {
         var orderId = order.order_id || order.orderId || order.id || order.description || '—';
         var amount = orderAmount(order);
@@ -286,7 +261,6 @@
             '<span class="banking-orders-amount">' + esc(currency + ' ' + (amount === null ? '—' : money(amount))) + '</span>' +
             '<span class="banking-orders-date">' + esc(date) + '</span>' + status + '</li>';
     }
-
     function renderOrders(panel, platform, items, state) {
         var name = platform && platform.name ? platform.name + ' · ' : '';
         var message = state === 'unavailable'
@@ -304,7 +278,6 @@
             (items.length ? '<ul class="banking-orders-list">' +
                 items.slice(0, 50).map(orderRow).join('') + '</ul>' : '');
     }
-
     app.openPlatformOrders = async function (id) {
         var panel = element('banking-platform-orders');
         if (!panel) return;
@@ -342,7 +315,6 @@
         var ready = items.length > 0 || hasLocalSource || ordersSupported(platform);
         renderOrders(panel, platform, items, ready ? 'ready' : 'unavailable');
     };
-
     app.closePlatformOrders = function () {
         var panel = element('banking-platform-orders');
         if (panel) {
@@ -356,7 +328,6 @@
         app._ordersTrigger = null;
         focusAgain(trigger);
     };
-
     if (!app._reconcileLoadWrapped) {
         var baseLoad = app.loadReconcile;
         app.loadReconcile = async function () {
@@ -396,7 +367,6 @@
         };
         app._reconcileLoadWrapped = true;
     }
-
     document.addEventListener('click', function (event) {
         if (event.target.closest && event.target.closest('[data-orders-close]')) {
             event.preventDefault();
@@ -408,7 +378,6 @@
         app._reconcileFocus = item;
         window.setTimeout(function () { app.renderCompare(); }, 0);
     });
-
     document.addEventListener('keydown', function (event) {
         var item = event.target.closest && event.target.closest('.reconcile-item');
         if (item && (event.key === 'Enter' || event.key === ' ')) {
@@ -429,7 +398,6 @@
             else if (pair()) app.rejectMatch();
         }
     });
-
     function chatContext() {
         var current = pair();
         if (!current) return '';
@@ -438,7 +406,6 @@
         else if (difference(current.bank, current.plat) === 0) kind = t('banking-compare-matched', 'Matched');
         return t('banking-chat-context', 'Bank reconciliation') + ' · ' + kind;
     }
-
     function bindChat() {
         var button = element('banking-ask-chat');
         var host = element('banking-chat-host');
@@ -481,7 +448,6 @@
             if (field) focusAgain(field);
         });
     }
-
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindChat);
     else bindChat();
 })(window.BankingApp);

@@ -284,6 +284,7 @@
     grid.innerHTML = list
       .map(function (a) {
         const action = actionFor(a);
+        const verdict = openVerdict(a);
         const count = serverInstalls[a.id] || 0;
         const iconColor = a.color || "var(--id-accent)";
         return (
@@ -293,6 +294,7 @@
           '<div><div class="store-app-name">' + escapeHtml(a.title) + '</div><div class="store-app-cat">' + escapeHtml(a.category) + "</div></div>" +
           "</div>" +
           '<div class="store-app-desc">' + escapeHtml(a.description || "") + "</div>" +
+          (verdict.openable ? "" : '<div class="store-app-blocked">' + escapeHtml(blockerLabel(a, verdict)) + "</div>") +
           '<div class="store-card-actions">' +
           '<button class="store-detail-btn" type="button" data-detail="' + escapeHtml(a.id) + '">' + escapeHtml(t("store-action-details", "Details")) + '</button>' +
           '<button class="store-install-btn' + (action.disabled ? " is-disabled" : "") + '" data-action-for="' + escapeHtml(a.id) + '"' + (action.disabled ? " disabled" : "") + '>' + escapeHtml(actionLabel(action)) + '</button>' +

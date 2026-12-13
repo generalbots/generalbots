@@ -345,10 +345,8 @@
     fillTooltip.style.display = "block";
     fillTooltip.style.left = (cx(sel.endCol) + 14) + "px";
     fillTooltip.style.top = (rTop(sel.endRow) + 18) + "px";
-    fillTooltip.textContent = plan
-      ? mode + " · " + plan.range + (plan.skipped.length
-        ? " · " + tr("sheet-fill-protected", "{count} protected", { count: plan.skipped.length })
-        : "")
+    fillTooltip.textContent = window.SheetClipboard && window.SheetClipboard.describeFillPreview
+      ? window.SheetClipboard.describeFillPreview(fillMode, plan)
       : mode;
   }
 

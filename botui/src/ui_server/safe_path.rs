@@ -17,7 +17,8 @@ fn percent_decode(input: &str) -> String {
     let mut index = 0;
     while index < bytes.len() {
         if bytes[index] == b'%' && index + 2 < bytes.len() {
-            if let (Some(hi), Some(lo)) = (hex_value(bytes[index + 1]), hex_value(bytes[index + 2])) {
+            if let (Some(hi), Some(lo)) = (hex_value(bytes[index + 1]), hex_value(bytes[index + 2]))
+            {
                 out.push(hi * 16 + lo);
                 index += 3;
                 continue;
@@ -143,10 +144,8 @@ mod tests {
 
     #[test]
     fn canonicalize_requires_existing_path_under_root() {
-        let base = std::env::temp_dir().join(format!(
-            "gb-safe-path-missing-{}",
-            std::process::id()
-        ));
+        let base =
+            std::env::temp_dir().join(format!("gb-safe-path-missing-{}", std::process::id()));
         let root = base.join("root");
         std::fs::create_dir_all(&root).unwrap();
         assert!(resolve_static_path(&root, &root.join("missing.txt")).is_none());

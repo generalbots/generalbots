@@ -27,10 +27,10 @@ use tower::Service;
 #[cfg(not(feature = "embed-ui"))]
 use tower_http::services::ServeDir;
 
-#[cfg(feature = "embed-ui")]
-use crate::ui_server::constants::Assets;
 #[cfg(not(feature = "embed-ui"))]
 use crate::ui_server::constants::get_ui_root;
+#[cfg(feature = "embed-ui")]
+use crate::ui_server::constants::Assets;
 use crate::ui_server::safe_path::is_safe_relative_path;
 
 /// Suite sub-paths whose static files used to be forwarded to botserver.
@@ -120,10 +120,7 @@ fn serve_embedded(path: &str, method: &Method) -> Option<Response<Body>> {
 
 /// Try to answer `uri` from the local UI tree. Returns `None` for every request
 /// that must still be proxied to botserver.
-pub async fn try_serve_local_suite_asset(
-    uri: &Uri,
-    method: &Method,
-) -> Option<Response<Body>> {
+pub async fn try_serve_local_suite_asset(uri: &Uri, method: &Method) -> Option<Response<Body>> {
     if !is_local_suite_asset(method, uri.path()) {
         return None;
     }

@@ -39,3 +39,11 @@ social-analytics-likes = Любит
 
 # semantic i18n key (#2542)
 social-analytics-shares = Доли
+
+# #3516 — inline composer contextual Chat handoff
+social-refine = Помочь доработать этот пост
+social-refine-hint = Выделите часть черновика или используйте весь текст, чтобы попросить Chat о приватной доработке.
+social-refine-empty = Сначала напишите черновик, затем попросите Chat его доработать.
+social-refine-context = Черновик поста для {community} ({audience}): {excerpt}
+social-refine-private = Chat хранит эту доработку приватно. Ничего не публикуется, пока вы не опубликуете.
+social-publish-hint = Опубликовать (Ctrl+Enter)

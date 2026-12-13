@@ -14,12 +14,12 @@
 //! bodies are touched — JS, CSS, JSON and image responses pass through
 //! untouched.
 
+use axum::response::{IntoResponse, Response};
 use axum::{
     extract::Request,
     http::{header::CONTENT_TYPE, HeaderValue},
     middleware::Next,
 };
-use axum::response::{IntoResponse, Response};
 #[cfg(not(feature = "embed-ui"))]
 use tower::Service;
 
@@ -132,10 +132,7 @@ pub async fn inject_into_response(response: Response) -> Response {
 /// Some suite paths are resolved by the catch-all index handler rather than a
 /// directory service. Keeping this middleware at the finished suite router
 /// makes the contract independent of which route produced the HTML.
-pub(crate) async fn inject_login_url_middleware(
-    request: Request,
-    next: Next,
-) -> Response {
+pub(crate) async fn inject_login_url_middleware(request: Request, next: Next) -> Response {
     let inject = request.method() == axum::http::Method::GET;
     let response = next.run(request).await;
     if inject {

@@ -260,6 +260,12 @@ pub fn configure_router() -> Router {
         .route("/templates/", get(legacy_templates_redirect))
         .route("/templates-app", get(legacy_templates_redirect))
         .route("/templates-app/", get(legacy_templates_redirect))
+        // #3555 — `/suite/widgets/clock.html` was the retired duplicate Clock
+        // widget (#3424). Saved widget links land on the one Clock surface.
+        .route(
+            "/suite/widgets/clock.html",
+            get(|| async { Redirect::temporary("/suite/clock/clock.html?widget=1") }),
+        )
         .route("/suite", get(serve_suite));
 
     // Server-generated HTMX fragments live in botserver, not as static

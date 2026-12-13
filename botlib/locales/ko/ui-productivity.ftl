@@ -777,6 +777,26 @@ calendar-undo = 실행 취소
 calendar-undone = 변경을 취소했습니다
 calendar-delivery-result = 전송 {sent}, 실패 {failed}
 
+# #3510 — shared free-slot search and the live conflict preview
+calendar-find-slot = 시간 찾기
+calendar-free-slot-title = 공유 가능한 빈 시간 찾기
+calendar-free-slot-window = {range} 검색 중
+calendar-free-slot-calendars = 캘린더
+calendar-free-slot-calendars-empty = 사용 가능한 캘린더가 없습니다
+calendar-free-slot-duration = 소요 시간(분)
+calendar-free-slot-day-start = 가장 이른 시간
+calendar-free-slot-day-end = 가장 늦은 시간
+calendar-free-slot-search = 빈 시간 찾기
+calendar-free-slot-searching = 검색 중…
+calendar-free-slot-results = {calendars}개 캘린더에서 {count}개의 빈 시간
+calendar-free-slot-empty = 이 기간에 공유 가능한 빈 시간이 없습니다
+calendar-free-slot-error = 빈 시간을 검색할 수 없습니다
+calendar-free-slot-use = 이 시간 사용
+calendar-free-slot-busy = 공유 캘린더 사용 중: {titles}
+calendar-free-slot-shared = 공유
+calendar-conflict-preview = {count}개 일정과 겹침: {titles}
+calendar-conflict-preview-none = 겹치는 일정 없음
+
 # #3488/#3489 — task timeline and automation run inspector
 tasks-step-timeline = 단계 타임라인
 tasks-step = 단계

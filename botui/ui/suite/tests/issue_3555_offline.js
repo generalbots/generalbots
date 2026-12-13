@@ -346,6 +346,9 @@ test("discovery surfaces route through the resolver", function () {
   assert(store.indexOf("launcher_visibility === \"internal\"") !== -1, "store hides internal entries");
   assert(store.indexOf("openDeepLink(app.id") !== -1, "store opens through the resolver");
   assert(spotlight.indexOf("openDeepLink(r.id") !== -1, "search opens through the resolver");
+  var ui = repo("botui/src/ui_server/mod.rs");
+  assert(ui.indexOf("/suite/widgets/clock.html") !== -1, "retired widget URL is routed");
+  assert(ui.indexOf("/suite/clock/clock.html?widget=1") !== -1, "old widget URL lands on Clock");
 });
 
 h.finish();

@@ -781,6 +781,26 @@ calendar-undo = Desfazer
 calendar-undone = Alteração desfeita
 calendar-delivery-result = Enviados {sent}, falharam {failed}
 
+# #3510 — shared free-slot search and the live conflict preview
+calendar-find-slot = Encontrar um horário
+calendar-free-slot-title = Encontrar um horário livre compartilhado
+calendar-free-slot-window = Buscando {range}
+calendar-free-slot-calendars = Calendários
+calendar-free-slot-calendars-empty = Nenhum calendário disponível
+calendar-free-slot-duration = Duração (minutos)
+calendar-free-slot-day-start = Mais cedo
+calendar-free-slot-day-end = Mais tarde
+calendar-free-slot-search = Buscar horários
+calendar-free-slot-searching = Buscando…
+calendar-free-slot-results = {count} horários livres em {calendars} calendários
+calendar-free-slot-empty = Nenhum horário livre compartilhado neste período
+calendar-free-slot-error = Não foi possível buscar horários livres
+calendar-free-slot-use = Usar este horário
+calendar-free-slot-busy = Calendários compartilhados ocupados: {titles}
+calendar-free-slot-shared = Compartilhado
+calendar-conflict-preview = Conflito com {count} evento(s): {titles}
+calendar-conflict-preview-none = Sem conflitos
+
 # #3488/#3489 — task timeline and automation run inspector
 tasks-step-timeline = Linha do tempo das etapas
 tasks-step = Etapa

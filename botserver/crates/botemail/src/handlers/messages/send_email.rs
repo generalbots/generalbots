@@ -221,7 +221,12 @@ pub async fn send_email(
         request.in_reply_to.is_some(),
     );
     let final_body = match &signature {
-        Some(signature) => crate::signature_delivery::append_once(&final_body, signature),
+        Some(signature) if request.is_html => {
+            crate::signature_delivery::append_once(&final_body, signature)
+        }
+        Some(signature) => {
+            crate::signature_delivery::append_plain_once(&final_body, signature)
+        }
         None => final_body,
     };
     let stored_body = final_body.clone();
@@ -261,10 +266,11 @@ pub async fn send_email(
             SinglePart::plain(body.to_string())
         }
     };
-    let has_inline = signature
-        .as_ref()
-        .map(|signature| !signature.jpeg.is_empty())
-        .unwrap_or(false);
+    let has_inline = request.is_html
+        && signature
+            .as_ref()
+            .map(|signature| !signature.jpeg.is_empty())
+            .unwrap_or(false);
     let email = if request.attachments.is_empty() && !has_inline {
         email_builder
             .body(final_body)

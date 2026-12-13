@@ -149,6 +149,10 @@
     }
 
     function setActivePane(path) {
+        var current = buffers[activePath];
+        if (current && window.GBEditorChanges.rememberPosition) {
+            window.GBEditorChanges.rememberPosition(current);
+        }
         Object.keys(buffers).forEach(function (item) {
             buffers[item].pane.hidden = item !== path;
         });

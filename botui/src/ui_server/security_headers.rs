@@ -88,9 +88,10 @@ fn policy_carries_sandbox(value: &HeaderValue) -> bool {
 
 /// Proxies may set a chain such as `https, http`; any hop over HTTPS is enough.
 fn forwarded_proto_is_https(value: Option<&HeaderValue>) -> bool {
-    value
-        .and_then(|raw| raw.to_str().ok())
-        .is_some_and(|raw| raw.split(',').any(|hop| hop.trim().eq_ignore_ascii_case("https")))
+    value.and_then(|raw| raw.to_str().ok()).is_some_and(|raw| {
+        raw.split(',')
+            .any(|hop| hop.trim().eq_ignore_ascii_case("https"))
+    })
 }
 
 #[cfg(test)]

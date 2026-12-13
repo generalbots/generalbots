@@ -78,7 +78,11 @@
             if (op.type === "add") { added += 1; changed.push(op.newLine); }
             if (op.type === "del") { removed += 1; changed.push(op.newLine); }
         });
-        return { added: added, removed: removed, changed: changed };
+        changed.sort(function (a, b) { return a - b; });
+        var unique = changed.filter(function (line, index) {
+            return index === 0 || line !== changed[index - 1];
+        });
+        return { added: added, removed: removed, changed: unique };
     }
 
     window.GBEditorDiff = { lineDiff: lineDiff, stats: stats };

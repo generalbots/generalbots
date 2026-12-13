@@ -100,12 +100,13 @@ pub async fn handle_open_from_drive(
 
     // #2530/#3576 — admit the conversion against the same gate the multipart
     // importer uses. The permit is held through parsing and released by RAII.
-    let _permit = crate::handlers_api::admission::admit(
+    let permit = crate::handlers_api::admission::admit(
         WorkClass::DocsImport,
         bytes.len() as u64,
         Some(user.id()),
     )
     .await?;
+    log::debug!("docs editor: import admitted: class={}", permit.class().as_str());
 
     let file_name = req.path.rsplit('/').next().unwrap_or(&req.path).to_string();
     let ext = file_name.rsplit('.').next().unwrap_or("").to_lowercase();
