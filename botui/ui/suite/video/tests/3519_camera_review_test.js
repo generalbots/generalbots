@@ -108,6 +108,7 @@ vm.runInContext(fs.readFileSync(path.join(root, "video.js"), "utf8"), sandbox);
 
   const a1 = alerts.find((alert) => alert.id === "a1");
   const a3 = alerts.find((alert) => alert.id === "a3");
+  const a4 = alerts.find((alert) => alert.id === "a4");
   const gateAlerts = review.timelineAlerts(app.state.alerts, cameras[1]);
   assert.equal(review.selectedEventIndex(gateAlerts, a1.timestamp), 1, "the chosen event is found");
   assert.equal(review.selectedEventIndex(gateAlerts, new Date(new Date(a1.timestamp).getTime() + 40000).toISOString()), -1,
@@ -121,20 +122,16 @@ vm.runInContext(fs.readFileSync(path.join(root, "video.js"), "utf8"), sandbox);
   app.selectCamera("cam-1");
   assert.equal(app.state.live, true, "opening a camera keeps the live edge");
   assert.equal(app.state.selectedTime, null, "opening a camera selects no event");
-  if (!elements.camerasGrid.innerHTML.includes(
-    'camera-card camera-live data-id="cam-1" data-state="live" data-selected="true"')) {
-    console.log(elements.camerasGrid.innerHTML.slice(0, 900));
-  }
   assert.ok(elements.camerasGrid.innerHTML.includes(
-    'camera-card camera-live data-id="cam-1" data-state="live" data-selected="true"'),
+    'class="camera-card camera-live" data-id="cam-1" data-state="live" data-selected="true"'),
   "the selected live card is marked");
   assert.ok(elements.videoTimelineStatus.textContent.includes("live edge"), "the timeline says it is at the live edge");
 
   // Choosing an event is a recording review: the card must say Recorded.
-  app.selectEvent("cam-1", a1.timestamp);
+  app.selectEvent("cam-1", a4.timestamp);
   assert.equal(app.state.live, false, "choosing an event leaves the live edge");
   assert.ok(elements.camerasGrid.innerHTML.includes(
-    'camera-card camera-recorded data-id="cam-1" data-state="recorded" data-selected="true"'),
+    'class="camera-card camera-recorded" data-id="cam-1" data-state="recorded" data-selected="true"'),
   "a reviewed live camera is shown as recorded");
   assert.ok(elements.camerasGrid.innerHTML.includes("Selected event at"), "the card names the reviewed event");
   assert.ok(elements.videoTimelineStatus.textContent.includes("Selected event at"), "the status names the event");
@@ -147,13 +144,13 @@ vm.runInContext(fs.readFileSync(path.join(root, "video.js"), "utf8"), sandbox);
   assert.equal(app.state.selectedCamera, "cam-1", "return to live keeps the camera open");
   assert.equal(app.state.selectedTime, null, "return to live clears the event");
   assert.ok(elements.camerasGrid.innerHTML.includes(
-    'camera-card camera-live data-id="cam-1" data-state="live" data-selected="true"'),
+    'class="camera-card camera-live" data-id="cam-1" data-state="live" data-selected="true"'),
   "the card is live again");
 
   // An offline camera with events opens on its recorded timeline.
   app.selectCamera("cam-2");
   assert.ok(elements.camerasGrid.innerHTML.includes(
-    'camera-card camera-recorded data-id="cam-2" data-state="recorded"'),
+    'class="camera-card camera-recorded" data-id="cam-2" data-state="recorded"'),
   "an offline camera with events is recorded");
   assert.ok(elements.videoTimelineStatus.textContent.includes("recorded events"), "the timeline says it shows recordings");
 

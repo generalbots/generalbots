@@ -30,15 +30,18 @@
   function stepTarget(appId, options) {
     var def = T.definitions[appId];
     var root = T.appRoot(appId);
-    if (!def || !root) return false;
+    if (!def || !root || typeof T.resolveTarget !== "function") return false;
+    var permitted = function (step) {
+      return typeof T.stepPermitted !== "function" || T.stepPermitted(step);
+    };
     var steps = def.steps;
     var index = resumeIndex(appId, options);
     if (index > 0) {
       var step = steps[Math.min(index, steps.length - 1)];
-      return !!(T.stepPermitted(step) && T.resolveTarget(step, root));
+      return !!(permitted(step) && T.resolveTarget(step, root));
     }
     for (var i = 0; i < steps.length; i += 1) {
-      if (T.stepPermitted(steps[i]) && T.resolveTarget(steps[i], root)) return true;
+      if (permitted(steps[i]) && T.resolveTarget(steps[i], root)) return true;
     }
     return false;
   }

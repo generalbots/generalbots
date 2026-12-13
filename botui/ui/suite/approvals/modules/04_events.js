@@ -52,7 +52,7 @@
     return api.listApprovals().then(function (payload) {
       A.state.listState = "ready";
       A.state.records = payload.approvals || [];
-      var keep = A.state.selectedId;
+      var keep = A.state.selectedId || A.recallSelection();
       var found = keep && A.state.records.some(function (r) { return r.id === keep; });
       var target = found ? keep : (A.state.records.length ? A.state.records[0].id : null);
       if (!target) {

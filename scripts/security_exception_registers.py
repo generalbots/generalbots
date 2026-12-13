@@ -43,6 +43,15 @@ WORKFLOWS = (
 )
 PRIVATE_REGISTER = Path("security/policy/security_exceptions_private.toml")
 IGNORE_VULN = re.compile(r"--ignore-vuln\s+([A-Za-z0-9_.-]+)")
+COMMENT = re.compile(r"\s+#")
+
+
+def _split_comment(raw: str) -> tuple[str, str]:
+    """Split `entry # justification`, keeping `name#fragment` tokens intact."""
+    match = COMMENT.search(raw)
+    if match is None:
+        return raw.strip(), ""
+    return raw[: match.start()].strip(), raw[match.end() :].strip()
 
 
 def parse_allowlist(
@@ -55,8 +64,9 @@ def parse_allowlist(
     errors: list[str] = []
     seen: set[str] = set()
     for lineno, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-        head, marker, comment = raw.partition("#")
-        line = head.strip()
+        if raw.lstrip().startswith("#"):
+            continue
+        line, comment = _split_comment(raw)
         if not line:
             continue
         parts = line.split()
@@ -67,7 +77,7 @@ def parse_allowlist(
         seen.add(identifier)
         fields = model.parse_fields(source, identifier, parts[1:], errors)
         record = model.build_record(
-            source, check, identifier, fields, comment.strip(), errors
+            source, check, identifier, fields, comment, errors
         )
         if record is not None:
             records.append(record)
@@ -229,12 +239,11 @@ def parse_headers(
     for lineno, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         if not raw.strip() or raw.lstrip().startswith("#"):
             continue
-        entry, marker, comment = raw.partition("#")
-        if not marker:
+        entry, comment = _split_comment(raw)
+        if not comment:
             errors.append(f"{source}:{lineno}: allowlist entry has no justification")
             continue
-        identifier = entry.strip()
-        fields, justification = model.split_metadata(comment.strip())
+        fields, justification = model.split_metadata(comment)
         record = model.build_record(
             source, check, identifier, fields, justification, errors
         )

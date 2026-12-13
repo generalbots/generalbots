@@ -91,7 +91,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/check_security_exceptions.py --self-test
-          python3 scripts/check_security_exceptions.py --report /tmp/security-exceptions.json
+          python3 scripts/check_security_exceptions.py --report /tmp/security-exceptions.json --require-decisions
       - name: Install osv-scanner 2.7.0 (checksum verified)
         run: |
           set -euo pipefail

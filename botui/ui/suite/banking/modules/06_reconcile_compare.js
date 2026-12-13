@@ -5,6 +5,8 @@
     'use strict';
     if (!app || !app.state) return;
 
+    var STALE_MS = 300000;
+
     function t(key, fallback, params) {
         var text = fallback;
         try { if (window.gbT) text = window.gbT(key, fallback, params) || fallback; }
@@ -21,8 +23,26 @@
         catch (error) { return n.toFixed(2); }
     }
 
+    function esc(value) {
+        if (app && typeof app.esc === 'function') return esc(value);
+        return String(value === null || value === undefined ? '' : value)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function headers(extra) {
+        var base = typeof app.authHeaders === 'function' ? app.authHeaders(extra) : Object.assign({}, extra || {});
+        return Object.assign({}, base || {});
+    }
+
     function rowOf(id) {
         return (app.state.reconcilePairs || []).filter(function (row) {
+            return String(row.id) === String(id);
+        })[0] || null;
+    }
+
+    function platformOf(id) {
+        return (app.state.platforms || []).filter(function (row) {
             return String(row.id) === String(id);
         })[0] || null;
     }
@@ -37,15 +57,21 @@
         return String((row && row.currency) || 'BRL').toUpperCase();
     }
 
+    function amountOf(row) {
+        if (!row || row.amount === null || row.amount === undefined || row.amount === '') return null;
+        var n = Number(row.amount);
+        return Number.isFinite(n) ? n : null;
+    }
+
     function difference(bank, plat) {
-        var a = Number(bank && bank.amount);
-        var b = Number(plat && plat.amount);
-        if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
+        var a = amountOf(bank);
+        var b = amountOf(plat);
+        if (a === null || b === null) return null;
         return Math.round((a - b) * 100) / 100;
     }
 
     function canDecide() {
-        var session = window.__GB_SESSION__ || {};
+        var session = window.__GB_SESSION__ || (window.GBSession && window.GBSession.auth) || {};
         var role = String(session.role || '').toLowerCase();
         if (!role) return true;
         return ['admin', 'owner', 'superadmin', 'finance', 'accountant', 'controller'].indexOf(role) !== -1;
@@ -60,11 +86,38 @@
         node.setAttribute('data-kind', kind || 'info');
     }
 
+    function focusAgain(node) {
+        if (!node || typeof node.focus !== 'function') return;
+        try { node.focus({ preventScroll: true }); } catch (error) { try { node.focus(); } catch (ignored) { void ignored; } }
+    }
+
+    function matchedLabel(row) {
+        return row && row.matched
+            ? t('banking-compare-matched', 'Matched')
+            : t('banking-compare-unmatched', 'Unmatched');
+    }
+
+    function blockReason(current) {
+        if (!current) return t('banking-compare-empty', 'Select one statement line and one matching record to compare them.');
+        if (currencyOf(current.bank) !== currencyOf(current.plat)) {
+            return t('banking-currency-mismatch', 'The currencies differ, so this match cannot be confirmed.');
+        }
+        if (String(current.bank.id) === String(current.plat.id)) {
+            return t('banking-compare-same', 'Choose two different records to compare.');
+        }
+        if (app.reconcileLoadedAt && Date.now() - app.reconcileLoadedAt > STALE_MS) {
+            return t('banking-stale', 'The comparison is stale. Reload the candidates before confirming.');
+        }
+        if (!canDecide()) return t('banking-no-permission', 'Your role cannot confirm reconciliation matches.');
+        return '';
+    }
+
     app.renderCompare = function () {
         var panel = element('reconcile-compare');
         var grid = element('reconcile-compare-grid');
         var empty = element('reconcile-compare-empty');
         var confirm = element('reconcile-confirm');
+        var reject = element('reconcile-reject');
         if (!panel || !grid) return;
         var current = pair();
         panel.hidden = false;
@@ -72,71 +125,80 @@
             empty.hidden = false;
             grid.hidden = true;
             if (confirm) confirm.disabled = true;
+            if (reject) reject.disabled = true;
             setStatus('');
             return;
         }
         empty.hidden = true;
         grid.hidden = false;
         var diff = difference(current.bank, current.plat);
-        var sameCurrency = currencyOf(current.bank) === currencyOf(current.plat);
-        var currentRole = canDecide();
-        var stale = app.reconcileLoadedAt && Date.now() - app.reconcileLoadedAt > 300000;
         function definition(labelKey, label, value) {
             return '<div><dt data-i18n="' + labelKey + '">' + label + '</dt><dd>' + value + '</dd></div>';
         }
         grid.innerHTML =
             definition('banking-compare-bank', t('banking-compare-bank', 'Statement line'),
-                app.esc(current.bank.description || current.bank.order_id || '—')) +
+                esc(current.bank.description || current.bank.order_id || '—')) +
             definition('banking-compare-platform', t('banking-compare-platform', 'Matching record'),
-                app.esc(current.plat.description || current.plat.order_id || '—')) +
+                esc(current.plat.description || current.plat.order_id || '—')) +
             definition('banking-compare-amount', t('banking-compare-amount', 'Amount'),
-                app.esc(currencyOf(current.bank) + ' ' + money(current.bank.amount))) +
-            definition('banking-compare-date', t('banking-compare-date', 'Date'), app.esc(current.bank.date || '—')) +
+                esc(currencyOf(current.bank) + ' ' + money(current.bank.amount) + ' / ' +
+                    currencyOf(current.plat) + ' ' + money(current.plat.amount))) +
+            definition('banking-compare-date', t('banking-compare-date', 'Date'),
+                esc((current.bank.date || '—') + ' / ' + (current.plat.date || '—'))) +
             definition('banking-compare-currency', t('banking-compare-currency', 'Currency'),
-                app.esc(currencyOf(current.bank) + ' / ' + currencyOf(current.plat))) +
+                esc(currencyOf(current.bank) + ' / ' + currencyOf(current.plat))) +
             definition('banking-compare-difference', t('banking-compare-difference', 'Difference'),
-                diff == null ? '—' : app.esc((diff > 0 ? '+' : '') + money(diff))) +
+                diff === null ? '—' : esc((diff > 0 ? '+' : '') + money(diff))) +
             definition('banking-compare-status', t('banking-compare-status', 'Reconciliation status'),
-                app.esc(current.bank.matched ? t('banking-compare-matched', 'Matched') : t('banking-compare-unmatched', 'Unmatched')));
-        var blocked = '';
-        if (!sameCurrency) blocked = t('banking-currency-mismatch', 'The currencies differ, so this match cannot be confirmed.');
-        else if (String(current.bank.id) === String(current.plat.id)) blocked = t('banking-compare-same', 'Choose two different records to compare.');
-        else if (stale) blocked = t('banking-stale', 'The comparison is stale. Reload the candidates before confirming.');
-        else if (!currentRole) blocked = t('banking-no-permission', 'Your role cannot confirm reconciliation matches.');
-        if (confirm) confirm.disabled = !!blocked;
+                esc(matchedLabel(current.bank) + ' / ' + matchedLabel(current.plat)));
+        var blocked = blockReason(current);
+        if (confirm) confirm.disabled = !!blocked || !!app._matchSaving;
+        if (reject) reject.disabled = false;
         setStatus(blocked, blocked ? 'warning' : 'info');
     };
 
     app.rejectMatch = function () {
+        var previous = app._reconcileFocus || document.activeElement;
         app.state.selectedBank = null;
         app.state.selectedPlat = null;
         var selected = document.querySelectorAll('.reconcile-item.selected');
         selected.forEach(function (node) { node.classList.remove('selected'); });
         app.renderCompare();
         setStatus(t('banking-compare-rejected', 'Match rejected. No balance changed.'), 'info');
+        focusAgain(previous && previous.isConnected ? previous : element('bank-list'));
     };
 
     app.manualMatch = async function () {
+        if (app._matchSaving) return;
         var current = pair();
         if (!current) {
+            app.renderCompare();
             setStatus(t('banking-compare-empty', 'Select one statement line and one matching record to compare them.'), 'warning');
             return;
         }
-        app.renderCompare();
+        var blocked = blockReason(current);
+        if (blocked) {
+            app.renderCompare();
+            setStatus(blocked, 'warning');
+            return;
+        }
+        app._matchSaving = true;
         var confirm = element('reconcile-confirm');
-        if (confirm && confirm.disabled) return;
+        if (confirm) confirm.disabled = true;
         setStatus(t('banking-compare-saving', 'Confirming match…'), 'info');
         try {
             var response = await fetch('/api/banking/reconcile/match', {
                 method: 'POST',
                 credentials: 'same-origin',
-                headers: app.authHeaders({ 'Content-Type': 'application/json' }),
+                headers: headers({ 'Content-Type': 'application/json' }),
                 body: JSON.stringify({ bank_id: current.bank.id, platform_id: current.plat.id })
             });
             if (!response.ok) {
                 var message = response.status === 401 || response.status === 403
                     ? t('banking-no-permission', 'Your role cannot confirm reconciliation matches.')
-                    : t('banking-compare-failed', 'The match could not be confirmed (HTTP {status}).', { status: response.status });
+                    : response.status === 400
+                        ? t('banking-compare-same', 'Choose two different records to compare.')
+                        : t('banking-compare-failed', 'The match could not be confirmed (HTTP {status}).', { status: response.status });
                 setStatus(message, 'error');
                 return;
             }
@@ -147,93 +209,272 @@
             setStatus(t('banking-compare-confirmed', 'Match confirmed once. It is still present after reload.'), 'success');
         } catch (error) {
             setStatus(t('banking-compare-failed', 'The match could not be confirmed (HTTP {status}).', { status: '?' }), 'error');
+        } finally {
+            app._matchSaving = false;
+            var remaining = pair();
+            if (confirm) confirm.disabled = !!blockReason(remaining);
         }
     };
 
-    app.viewPlatformOrders = async function (id) {
+    function orderBelongs(order, platform, id, trustMissing) {
+        if (!order) return false;
+        var platformId = order.platform_id !== undefined ? order.platform_id
+            : order.platformId !== undefined ? order.platformId : null;
+        if (platformId !== null && platformId !== undefined && String(platformId) !== '') {
+            return String(platformId) === String(id);
+        }
+        var label = order.platform || order.platform_name || order.source_name;
+        if (label !== null && label !== undefined && String(label) !== '') {
+            return String(label) === String(id) ||
+                !!(platform && platform.name && String(label) === String(platform.name));
+        }
+        return trustMissing === true;
+    }
+
+    function localOrders(platform, id) {
+        var out = [];
+        var seen = {};
+        function push(order, trustMissing) {
+            if (!orderBelongs(order, platform, id, trustMissing)) return;
+            var key = String(order.id !== undefined ? order.id
+                : order.order_id !== undefined ? order.order_id : out.length);
+            if (seen[key]) return;
+            seen[key] = true;
+            out.push(order);
+        }
+        [
+            platform && platform.orders,
+            platform && platform.delivery_orders,
+            app.state.platformOrders && app.state.platformOrders[id]
+        ].forEach(function (list) {
+            if (Array.isArray(list)) list.forEach(function (order) { push(order, true); });
+        });
+        if (Array.isArray(app.state.transactions)) {
+            app.state.transactions.forEach(function (order) { push(order, false); });
+        }
+        return out;
+    }
+
+    function ordersSupported(platform) {
+        if (!platform) return false;
+        return platform.orders_supported === true || platform.supports_orders === true ||
+            !!platform.orders_endpoint || !!(platform.capabilities && platform.capabilities.orders === true) ||
+            Array.isArray(platform.orders) || Array.isArray(platform.delivery_orders);
+    }
+
+    function orderAmount(order) {
+        var value = order && (order.amount !== undefined ? order.amount
+            : order.net_value !== undefined ? order.net_value
+            : order.total !== undefined ? order.total : null);
+        return value === null || value === '' ? null : value;
+    }
+
+    function orderRow(order) {
+        var orderId = order.order_id || order.orderId || order.id || order.description || '—';
+        var amount = orderAmount(order);
+        var currency = currencyOf(order);
+        var date = order.date || order.order_date || order.created_at || '—';
+        var status = order.status ? '<span class="badge pending">' + esc(order.status) + '</span>' : '';
+        return '<li class="banking-orders-item">' +
+            '<span class="banking-orders-id">' + esc(orderId) + '</span>' +
+            '<span class="banking-orders-amount">' + esc(currency + ' ' + (amount === null ? '—' : money(amount))) + '</span>' +
+            '<span class="banking-orders-date">' + esc(date) + '</span>' + status + '</li>';
+    }
+
+    function renderOrders(panel, platform, items, state) {
+        var name = platform && platform.name ? platform.name + ' · ' : '';
+        var message = state === 'unavailable'
+            ? name + t('banking-order-unavailable', 'This platform does not expose a scoped order view. No unrelated transactions are shown.')
+            : t('banking-order-count', '{count} pending orders', { count: items.length });
+        panel.setAttribute('data-state', state);
+        panel.setAttribute('aria-busy', 'false');
+        panel.innerHTML =
+            '<div class="banking-platform-orders-head">' +
+                '<h4>' + esc(t('banking-order-scope', 'Orders for this platform')) + '</h4>' +
+                '<button type="button" class="banking-orders-close" data-orders-close aria-label="' +
+                    esc(t('action-close', 'Close')) + '">×</button>' +
+            '</div>' +
+            '<p class="reconcile-compare-empty">' + esc(message) + '</p>' +
+            (items.length ? '<ul class="banking-orders-list">' +
+                items.slice(0, 50).map(orderRow).join('') + '</ul>' : '');
+    }
+
+    app.openPlatformOrders = async function (id) {
         var panel = element('banking-platform-orders');
         if (!panel) return;
-        var platform = (app.state.platforms || []).filter(function (p) { return String(p.id) === String(id); })[0];
+        var platform = platformOf(id);
+        var trigger = document.activeElement;
+        if (trigger && trigger.closest && trigger.closest('.platform-actions')) app._ordersTrigger = trigger;
         panel.hidden = false;
+        panel.setAttribute('data-platform-id', String(id));
+        panel.setAttribute('aria-busy', 'true');
         panel.textContent = t('banking-order-loading', 'Loading platform orders…');
-        try {
-            var response = await fetch('/api/banking/platforms/' + encodeURIComponent(id) + '/orders', {
-                credentials: 'same-origin',
-                headers: app.authHeaders()
-            });
-            if (!response.ok) {
-                panel.innerHTML = '<p class="reconcile-compare-empty">' +
-                    app.esc(t('banking-order-unavailable', 'This platform does not expose a scoped order view. No unrelated transactions are shown.')) +
-                    '</p>';
+        var items = localOrders(platform, id);
+        var hasLocalSource = !!(platform && (Array.isArray(platform.orders) ||
+            Array.isArray(platform.delivery_orders) ||
+            (app.state.platformOrders && Array.isArray(app.state.platformOrders[id]))));
+        if (!items.length && !hasLocalSource && ordersSupported(platform)) {
+            try {
+                var response = await fetch('/api/banking/platforms/' + encodeURIComponent(id) + '/orders', {
+                    credentials: 'same-origin',
+                    headers: headers()
+                });
+                if (!response.ok) {
+                    renderOrders(panel, platform, [], 'unavailable');
+                    return;
+                }
+                var data = await response.json();
+                var remote = Array.isArray(data) ? data : (data.items || data.orders || []);
+                items = remote.filter(function (order) {
+                    return orderBelongs(order, platform, id, true);
+                });
+            } catch (error) {
+                renderOrders(panel, platform, [], 'unavailable');
                 return;
             }
-            var data = await response.json();
-            var items = Array.isArray(data) ? data : (data.items || []);
-            panel.innerHTML = '<h4>' + app.esc(t('banking-order-scope', 'Orders for this platform')) + '</h4>' +
-                '<p class="reconcile-compare-empty">' + app.esc(t('banking-order-count', '{count} pending orders', { count: items.length })) + '</p>';
-        } catch (error) {
-            panel.innerHTML = '<p class="reconcile-compare-empty">' +
-                app.esc((platform && platform.name ? platform.name + ': ' : '') +
-                    t('banking-order-unavailable', 'This platform does not expose a scoped order view. No unrelated transactions are shown.')) + '</p>';
         }
+        renderOrders(panel, platform, items, items.length || ordersSupported(platform) ? 'ready' : 'unavailable');
     };
 
-    var baseLoad = app.loadReconcile;
-    app.loadReconcile = async function () {
-        if (typeof baseLoad === 'function') await baseLoad.call(this);
-        app.reconcileLoadedAt = Date.now();
-        try {
-            var response = await fetch('/api/banking/reconcile/matches', {
-                credentials: 'same-origin', headers: app.authHeaders()
-            });
-            if (response.ok) {
-                var data = await response.json();
-                var seen = {};
-                (data.items || []).forEach(function (match) {
-                    seen[String(match.bank_id)] = true;
-                    seen[String(match.platform_id)] = true;
-                });
-                (app.state.reconcilePairs || []).forEach(function (row) {
-                    if (seen[String(row.id)]) row.matched = true;
-                });
-            }
-        } catch (error) { /* the comparison still renders from the loaded pairs */ }
-        app.renderReconcile();
-        (app.state.reconcilePairs || []).forEach(function (row) {
-            var nodes = document.querySelectorAll('.reconcile-item[data-id="' + String(row.id).replace(/"/g, '') + '"]');
-            nodes.forEach(function (node) { node.setAttribute('data-matched', row.matched ? 'true' : 'false'); });
-        });
-        app.renderCompare();
-        var bEl = element('bank-unmatched-count');
-        var pEl = element('plat-unmatched-count');
-        var unmatched = (app.state.reconcilePairs || []).filter(function (row) { return !row.matched; }).length;
-        if (bEl) bEl.textContent = t('banking-unmatched-count', '{count} unmatched', { count: unmatched });
-        if (pEl) pEl.textContent = t('banking-unmatched-count', '{count} unmatched', { count: unmatched });
+    app.closePlatformOrders = function () {
+        var panel = element('banking-platform-orders');
+        if (panel) {
+            panel.hidden = true;
+            panel.textContent = '';
+            panel.removeAttribute('data-state');
+            panel.removeAttribute('aria-busy');
+            panel.removeAttribute('data-platform-id');
+        }
+        var trigger = app._ordersTrigger;
+        app._ordersTrigger = null;
+        focusAgain(trigger);
     };
+
+    if (!app._reconcileLoadWrapped) {
+        var baseLoad = app.loadReconcile;
+        app.loadReconcile = async function () {
+            if (typeof baseLoad === 'function') await baseLoad.call(this);
+            app.reconcileLoadedAt = Date.now();
+            try {
+                var response = await fetch('/api/banking/reconcile/matches', {
+                    credentials: 'same-origin', headers: headers()
+                });
+                if (response.ok) {
+                    var data = await response.json();
+                    var matches = data.items || data.matches || [];
+                    var seen = {};
+                    app.state.reconcileMatches = matches;
+                    matches.forEach(function (match) {
+                        seen[String(match.bank_id)] = true;
+                        seen[String(match.platform_id)] = true;
+                    });
+                    (app.state.reconcilePairs || []).forEach(function (row) {
+                        if (seen[String(row.id)]) row.matched = true;
+                    });
+                }
+            } catch (error) { /* the comparison still renders from the loaded pairs */ }
+            if (!rowOf(app.state.selectedBank)) app.state.selectedBank = null;
+            if (!rowOf(app.state.selectedPlat)) app.state.selectedPlat = null;
+            if (typeof app.renderReconcile === 'function') app.renderReconcile();
+            (app.state.reconcilePairs || []).forEach(function (row) {
+                var nodes = document.querySelectorAll('.reconcile-item[data-id="' + String(row.id).replace(/"/g, '') + '"]');
+                nodes.forEach(function (node) { node.setAttribute('data-matched', row.matched ? 'true' : 'false'); });
+            });
+            app.renderCompare();
+            var bEl = element('bank-unmatched-count');
+            var pEl = element('plat-unmatched-count');
+            var unmatched = (app.state.reconcilePairs || []).filter(function (row) { return !row.matched; }).length;
+            if (bEl) bEl.textContent = t('banking-unmatched-count', '{count} unmatched', { count: unmatched });
+            if (pEl) pEl.textContent = t('banking-unmatched-count', '{count} unmatched', { count: unmatched });
+        };
+        app._reconcileLoadWrapped = true;
+    }
 
     document.addEventListener('click', function (event) {
+        if (event.target.closest && event.target.closest('[data-orders-close]')) {
+            event.preventDefault();
+            app.closePlatformOrders();
+            return;
+        }
         var item = event.target.closest && event.target.closest('.reconcile-item');
         if (!item) return;
+        app._reconcileFocus = item;
         window.setTimeout(function () { app.renderCompare(); }, 0);
     });
+
+    document.addEventListener('keydown', function (event) {
+        var item = event.target.closest && event.target.closest('.reconcile-item');
+        if (item && (event.key === 'Enter' || event.key === ' ')) {
+            event.preventDefault();
+            item.click();
+            return;
+        }
+        var panel = element('reconcile-compare');
+        if (!panel || panel.hidden) return;
+        var typing = /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName || '');
+        if (typing) return;
+        if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+            event.preventDefault();
+            app.manualMatch();
+        } else if (event.key === 'Escape') {
+            var orders = element('banking-platform-orders');
+            if (orders && !orders.hidden) app.closePlatformOrders();
+            else if (pair()) app.rejectMatch();
+        }
+    });
+
+    function chatContext() {
+        var current = pair();
+        if (!current) return '';
+        var kind = t('banking-compare-difference', 'Difference');
+        if (currencyOf(current.bank) !== currencyOf(current.plat)) kind = t('banking-compare-currency', 'Currency');
+        else {
+            var diff = difference(current.bank, current.plat);
+            if (diff === 0) kind = t('banking-compare-matched', 'Matched');
+        }
+        return t('banking-chat-context', 'Bank reconciliation') + ' · ' + kind;
+    }
 
     function bindChat() {
         var button = element('banking-ask-chat');
         var host = element('banking-chat-host');
         if (!button || !host || !window.GBEntityChat || typeof window.GBEntityChat.attach !== 'function') return;
         button.addEventListener('click', function () {
-            window.GBEntityChat.attach(host, {
-                id: 'banking',
-                entity: { type: 'app', id: 'banking', name: t('banking-chat-context', 'Bank reconciliation') },
-                context: pair() ? t('banking-chat-context', 'Bank reconciliation') : '',
-                question: t('banking-chat-question', 'Help with the selected reconciliation step.'),
-                recheck: function () {
-                    return fetch('/api/banking/reconcile/pairs', { credentials: 'same-origin' })
-                        .then(function (response) { return response.ok; }).catch(function () { return false; });
-                }
-            });
+            if (!pair()) {
+                app.renderCompare();
+                setStatus(t('banking-compare-empty', 'Select one statement line and one matching record to compare them.'), 'warning');
+                return;
+            }
+            var entity = { type: 'app', id: 'banking', name: t('banking-chat-context', 'Bank reconciliation') };
+            var context = chatContext();
+            var question = t('banking-chat-question', 'Help with the selected reconciliation step.');
+            if (!app._chatPanel) {
+                app._chatPanel = window.GBEntityChat.attach(host, {
+                    id: 'banking',
+                    entity: entity,
+                    context: context,
+                    question: question,
+                    recheck: function () {
+                        if (!pair()) return Promise.resolve({
+                            allowed: false,
+                            message: t('banking-compare-empty', 'Select one statement line and one matching record to compare them.')
+                        });
+                        return fetch('/api/banking/reconcile/pairs', {
+                            credentials: 'same-origin', headers: headers()
+                        }).then(function (response) {
+                            if (response.ok) return { allowed: true };
+                            if (response.status === 401 || response.status === 403) {
+                                return { allowed: false, message: t('banking-no-permission', 'Your role cannot confirm reconciliation matches.') };
+                            }
+                            return { allowed: false, message: t('entity-chat-context-unavailable', 'This selection is no longer available. Choose it again to ask about it.') };
+                        }).catch(function () { return false; });
+                    }
+                });
+            } else {
+                app._chatPanel.update({ entity: entity, context: context, question: question });
+            }
             var field = host.querySelector('.gb-entity-question');
-            if (field) field.focus();
+            if (field) focusAgain(field);
         });
     }
 

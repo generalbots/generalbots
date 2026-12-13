@@ -78,3 +78,49 @@
 @media(max-width:768px){.learn-app-stats{grid-template-columns:1fr 1fr}.learn-app-grid{grid-template-columns:1fr}}
 @media(max-width:480px){.learn-app-stats{grid-template-columns:1fr}}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* #3536 — Continue learning banner and inline enrollment status. */
+.learn-app-continue {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--id-space-3);
+  flex-wrap: wrap;
+  margin: var(--id-space-3) 0;
+  padding: var(--id-space-3);
+  border: 1px solid var(--id-line);
+  border-left: 3px solid var(--id-accent);
+  border-radius: var(--id-radius-card);
+  background: var(--id-surface-2);
+}
+
+.learn-app-continue-eyebrow {
+  margin: 0 0 2px;
+  font-size: var(--text-2xs);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--id-accent);
+}
+
+.learn-app-continue h2 {
+  margin: 0;
+  font-size: var(--id-text-md);
+}
+
+.learn-app-continue-meta {
+  margin: 2px 0 0;
+  font-size: var(--id-text-sm);
+  color: var(--id-muted);
+}
+
+.learn-app-preview-status {
+  min-height: 1.2em;
+  margin: 0;
+  padding: 0 var(--id-space-3) var(--id-space-2);
+  font-size: var(--text-2xs);
+  color: var(--id-muted);
+}
+
+.learn-app-preview-status.is-error {
+  color: var(--id-danger-icon);
+}

@@ -3,6 +3,7 @@ pub mod handlers;
 pub mod handlers_activity;
 pub mod handlers_charts;
 pub mod handlers_dashboard;
+pub mod handlers_drilldown;
 pub mod handlers_ops;
 pub mod handlers_ops_cost;
 pub mod handlers_ops_endpoints;

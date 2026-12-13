@@ -54,6 +54,17 @@ function boot() {
         "panel-nfe": panel, nfeProdutos: container
     };
     ["nfe", "nfse", "cte"].forEach((tab) => { nodes["panel-" + tab] = tab === "nfe" ? panel : node(); });
+    for (const id of [
+        "nfeDestinatario", "nfeCfop", "nfeIcms", "nfeIpi", "nfePis", "nfeCofins",
+        "nfseTomador", "nfseDescricao", "nfseValor", "nfseCodigoServico", "nfseIss",
+        "cteRemetente", "cteDestinatario", "cteOrigem", "cteDestino", "ctePeso",
+        "cteValorFrete", "cteModalidade"
+    ]) {
+        const field = node({ id });
+        field.closest = () => null;
+        nodes[id] = field;
+        fields[id] = field;
+    }
     const document = {
         getElementById(id) {
             if (!nodes[id]) {
@@ -99,7 +110,8 @@ const nfeDraft = api.snapshot("nfe");
 assert.strictEqual(nfeDraft.nfeDestinatario, "ACME Ltda", "draft keeps the recipient");
 assert.strictEqual(nfeDraft.nfeCfop, "5102", "draft keeps CFOP");
 assert.strictEqual(nfeDraft.nfeIcms, "18", "draft keeps the ICMS rate");
-assert.deepStrictEqual(nfeDraft.__products, [["Widget", "10.50"]], "draft keeps product rows");
+assert.strictEqual(JSON.stringify(nfeDraft.__products), JSON.stringify([["Widget", "10.50"]]),
+    "draft keeps product rows");
 assert.strictEqual(api.snapshot("nfse").nfeDestinatario, undefined, "drafts do not leak across tabs");
 
 // Restoring after a tab switch puts the values back, including product rows.
@@ -116,7 +128,7 @@ const empty = api.validate("nfe");
 const ids = empty.map((error) => error.fieldId);
 assert(ids.includes("nfeDestinatario"), "empty recipient is rejected");
 assert(ids.includes("nfeCfop"), "empty CFOP is rejected");
-assert(ids.includes("nfeDestinatario"), "a product is required");
+assert(empty.some((error) => error.code === "products"), "a product is required");
 assert.strictEqual(api.validate("nfse").length > 0, true, "NFSe requires its fields");
 assert.strictEqual(api.validate("cte").length > 0, true, "CT-e requires its fields");
 

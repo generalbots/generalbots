@@ -80,6 +80,26 @@
     setNoteStatus(state.error, true);
   }
 
+  function draftValues() {
+    var ids = ["apprActor", "apprReason", "apprComment", "apprHash"];
+    var values = {};
+    ids.forEach(function (id) { values[id] = el(id) ? el(id).value : ""; });
+    return values;
+  }
+
+  function restoreDraft(values) {
+    Object.keys(values || {}).forEach(function (id) {
+      if (el(id)) el(id).value = values[id];
+    });
+  }
+
+  function refreshActions() {
+    if (!A.render || typeof A.render.renderActions !== "function") return;
+    var values = draftValues();
+    A.render.renderActions(A.state.record);
+    restoreDraft(values);
+  }
+
   function apply(payload, preserveText) {
     var view = payload && payload.review ? payload.review : payload;
     if (!view || !view.approval_id) return null;
@@ -93,6 +113,7 @@
       setNote(view.private_note ? view.private_note.text : "", true);
     }
     render();
+    refreshActions();
     return view;
   }
 

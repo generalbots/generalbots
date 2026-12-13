@@ -25,7 +25,15 @@
 
   function selectedCard() {
     return document.querySelector(".ticket-card.selected") ||
-      document.querySelector('.ticket-card[aria-current="true"]');
+      document.querySelector('.ticket-card[aria-current="true"]') ||
+      document.querySelector(".sla-queue-item.selected");
+  }
+
+  function ownerLabel(raw) {
+    if (!raw) return t("tickets-context-unassigned", "Unassigned");
+    if (raw === "assigned") return t("tickets-queue-assigned", "Assigned");
+    if (raw === "unassigned") return t("tickets-context-unassigned", "Unassigned");
+    return raw;
   }
 
   function injectContext() {
@@ -52,7 +60,7 @@
       '<span class="ticket-context-item"><span data-i18n="tickets-context-priority">Priority</span>: <strong>' +
         esc(priority || t("tickets-context-none", "Not set")) + "</strong></span>" +
       '<span class="ticket-context-item"><span data-i18n="tickets-context-owner">Owner</span>: <strong>' +
-        esc(owner || t("tickets-context-unassigned", "Unassigned")) + "</strong></span>" +
+        esc(ownerLabel(owner)) + "</strong></span>" +
       '<span class="ticket-context-item"><span data-i18n="tickets-context-due">Next due</span>: <strong>' +
         esc(fmtDate(due)) + "</strong></span>" +
       '<span class="ticket-context-item"><span data-i18n="tickets-context-state">State</span>: <strong>' +
@@ -78,9 +86,18 @@
   function injectAudience() {
     var form = document.querySelector("#ticket-detail .comment-form");
     if (!form || form.querySelector(".ticket-audience")) return;
+    // Clone the server form so htmx never posts the comment: the pane sends
+    // the audience as a real boolean and reloads the rendered case itself.
+    var clean = form.cloneNode(true);
+    ["hx-post", "hx-target", "hx-swap"].forEach(function (name) {
+      clean.removeAttribute(name);
+    });
+    form.parentNode.replaceChild(clean, form);
+    form = clean;
     var textarea = form.querySelector("textarea");
     var checkbox = form.querySelector('input[name="is_internal"]');
     if (!textarea || !checkbox) return;
+    var ticketId = form.dataset.ticketId || "";
     var banner = document.createElement("div");
     banner.className = "ticket-audience";
     banner.dataset.mode = checkbox.checked ? "internal" : "reply";
@@ -104,6 +121,10 @@
       textarea.placeholder = internal
         ? t("tickets-note-placeholder", "Write an internal note…")
         : t("tickets-reply-placeholder", "Write a reply to the requester…");
+      var submit = form.querySelector('button[type="submit"]');
+      if (submit) submit.textContent = internal
+        ? t("tickets-save-note", "Save note")
+        : t("tickets-send-reply", "Send reply");
       banner.querySelectorAll("[data-audience]").forEach(function (button) {
         button.setAttribute("aria-pressed", String((button.dataset.audience === "internal") === internal));
       });
@@ -116,6 +137,39 @@
       });
     });
     checkbox.addEventListener("change", paint);
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      var content = textarea.value.trim();
+      if (!content || !ticketId) {
+        textarea.focus();
+        return;
+      }
+      var internal = checkbox.checked;
+      var submit = form.querySelector('button[type="submit"]');
+      if (submit) submit.disabled = true;
+      banner.querySelector(".ticket-audience-text").textContent = t("tickets-saving", "Saving…");
+      fetch("/api/tickets/" + ticketId + "/comments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          content: content,
+          is_internal: internal,
+          author_name: (window.gbCurrentUser && window.gbCurrentUser.email) || "User"
+        })
+      }).then(function (response) {
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        textarea.value = "";
+        htmx.ajax("GET", "/api/ui/tickets/" + ticketId, "#ticket-detail");
+      }).catch(function (fetchError) {
+        if (submit) submit.disabled = false;
+        banner.dataset.mode = internal ? "internal" : "reply";
+        banner.querySelector(".ticket-audience-text").textContent =
+          t("tickets-reply-failed", "Could not save the reply");
+        window.gbLogError ? gbLogError(fetchError, "submitTicketReply")
+                            : console.error("submitTicketReply", fetchError);
+      });
+    });
     paint();
   }
 

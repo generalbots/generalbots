@@ -144,7 +144,10 @@ fn public_app_list_is_stable_and_duplicate_free() {
     let apps = all_apps();
     let mut seen: HashSet<String> = HashSet::new();
     for app in &apps {
-        assert!(!app.id.trim().is_empty(), "a registry entry has an empty id");
+        assert!(
+            !app.id.trim().is_empty(),
+            "a registry entry has an empty id"
+        );
         assert!(
             seen.insert(app.id.clone()),
             "`{}` is registered more than once",
@@ -156,7 +159,11 @@ fn public_app_list_is_stable_and_duplicate_free() {
             app.id
         );
         assert!(!app.title.trim().is_empty(), "`{}` has no title", app.id);
-        assert!(!app.category.trim().is_empty(), "`{}` has no category", app.id);
+        assert!(
+            !app.category.trim().is_empty(),
+            "`{}` has no category",
+            app.id
+        );
         assert!(
             app.url.starts_with("/suite/"),
             "`{}` has no suite launch route: {}",
@@ -172,8 +179,8 @@ fn public_app_list_is_stable_and_duplicate_free() {
 #[test]
 fn discoverability_matches_the_launcher_split() {
     for app in all_apps() {
-        let deep_link_only = app.is_internal()
-            || app.launcher_visibility == LauncherVisibility::Admin;
+        let deep_link_only =
+            app.is_internal() || app.launcher_visibility == LauncherVisibility::Admin;
         assert_eq!(
             app.is_discoverable(),
             !deep_link_only,

@@ -112,6 +112,9 @@
       A.render.renderActions(A.state.record);
       restoreDraft(draft);
     }
+    if (A.route && typeof A.route.decorateActions === "function") {
+      A.route.decorateActions();
+    }
   }
 
   function draftValue(id) {
@@ -131,31 +134,60 @@
 
   function load(record) {
     if (!record || !record.id) {
-      setState({ available: false, loading: false, stale: false, error: "", diff: [] });
+      setState({ available: false, loading: false, stale: false, error: "", diff: [],
+        boundContent: "", liveAvailable: false });
       return Promise.resolve(null);
     }
     var doc = record.doc_id;
     if (!doc) {
       setState({
         available: false, loading: false, stale: false, diff: [],
+        boundContent: "", liveAvailable: false,
         error: t("approvals-revision-no-document", "This request has no document reference to compare.")
       });
       return Promise.resolve(null);
     }
     setState({ loading: true, available: false, stale: false, diff: [], error: "",
-      currentHash: "", approvedHash: record.version_hash || "", content: "" });
-    return A.api.getDocument(doc).then(function (document) {
-      var content = document && typeof document.content === "string" ? document.content : "";
-      var serverHash = document && (document.version_hash || document.revision_hash) || "";
-      return sha256(content).then(function (digest) {
-        var currentHash = serverHash || digest;
-        var seen = readSeen(record);
+      currentHash: "", approvedHash: record.version_hash || "", boundHash: "",
+      content: "", boundContent: "", liveAvailable: false });
+    var boundCall = typeof A.api.getRevision === "function"
+      ? settle(A.api.getRevision(record.id))
+      : Promise.resolve({ ok: false });
+    var liveCall = settle(A.api.getDocument(doc));
+    function failed(error) {
+      var denied = error && (error.status === 401 || error.status === 403);
+      setState({
+        available: false,
+        loading: false,
+        stale: false,
+        diff: [],
+        boundContent: "",
+        liveAvailable: false,
+        error: denied
+          ? t("approvals-revision-denied", "Not authorized to read this document revision.")
+          : t("approvals-revision-unavailable",
+            "The document revision could not be read. Approval stays available, but compare it first.")
+      });
+      return null;
+    }
+    return Promise.all([boundCall, liveCall]).then(function (results) {
+      var bound = results[0].ok && results[0].value ? results[0].value.revision : null;
+      var live = results[1].ok ? results[1].value : null;
+      if (!bound && !live) return failed(results[1].error || results[0].error);
+      var boundContent = bound && typeof bound.content === "string" ? bound.content : "";
+      var boundHash = bound && (bound.content_hash || bound.version_hash) || "";
+      var liveContent = live && typeof live.content === "string" ? live.content : boundContent;
+      var liveHash = live && (live.version_hash || live.revision_hash) || "";
+      var observed = liveHash ? Promise.resolve(liveHash) : sha256(liveContent);
+      return observed.then(function (digest) {
+        var currentHash = digest || boundHash || record.version_hash || "";
         var stale = Boolean(currentHash && record.version_hash &&
           currentHash !== record.version_hash);
+        var seen = readSeen(record);
         var diff = seen && typeof seen.content === "string"
-          ? lineDiff(seen.content, content) : [];
+          ? lineDiff(seen.content, liveContent) : [];
         if (!seen) {
-          writeSeen(record, { hash: currentHash, content: content, at: new Date().toISOString() });
+          writeSeen(record, { hash: currentHash, content: liveContent, at: new Date().toISOString() });
         }
         setState({
           available: true,
@@ -164,26 +196,16 @@
           error: "",
           currentHash: currentHash,
           approvedHash: record.version_hash || "",
+          boundHash: boundHash,
           fetchedAt: new Date().toISOString(),
           diff: diff,
           firstReview: !seen,
-          content: content
+          content: liveContent,
+          boundContent: bound ? boundContent : liveContent,
+          liveAvailable: Boolean(live)
         });
         return { stale: stale, hash: currentHash };
       });
-    }).catch(function (error) {
-      var denied = error && (error.status === 401 || error.status === 403);
-      setState({
-        available: false,
-        loading: false,
-        stale: false,
-        diff: [],
-        error: denied
-          ? t("approvals-revision-denied", "Not authorized to read this document revision.")
-          : t("approvals-revision-unavailable",
-            "The document revision could not be read. Approval stays available, but compare it first.")
-      });
-      return null;
     });
   }
 
@@ -236,6 +258,25 @@
     head.appendChild(chip("hash", t("approvals-revision-current", "Current") + ": " +
       (shortHash(state.currentHash) || "—")));
     host.appendChild(head);
+
+    if (!state.liveAvailable) {
+      var liveNote = document.createElement("p");
+      liveNote.className = "gb-appr-rev-note";
+      liveNote.textContent = t("approvals-revision-unavailable",
+        "The document revision could not be read. Approval stays available, but compare it first.");
+      host.appendChild(liveNote);
+    }
+
+    var previewLabel = document.createElement("p");
+    previewLabel.className = "gb-appr-rev-diff-label";
+    previewLabel.textContent = t("approvals-revision-title", "Document revision");
+    host.appendChild(previewLabel);
+    var preview = document.createElement("pre");
+    preview.className = "gb-appr-rev-preview";
+    preview.setAttribute("role", "region");
+    preview.setAttribute("aria-label", t("approvals-revision-title", "Document revision"));
+    preview.textContent = state.boundContent;
+    host.appendChild(preview);
 
     if (state.stale) {
       var warning = document.createElement("p");
@@ -310,6 +351,9 @@
     render: render,
     blocked: function () {
       return Boolean(state.available && state.stale);
+    },
+    observedHash: function () {
+      return state.available ? state.currentHash : "";
     }
   };
 })();

@@ -12,6 +12,7 @@ whole chain and only then attaches the trust material to the release.
 | File | Purpose |
 |------|---------|
 | `MANIFEST.json` | Every asset with its SHA-256 and byte size, plus release, commit, ref and CI run id. |
+| `TESTED.json` | The exact installer the release job unpacked and provisioned, its SHA-256, the source commit and CI run. The publish gate refuses to promote bytes that do not match it. |
 | `SHA256SUMS` | One command check of the whole release (`sha256sum -c SHA256SUMS`). |
 | `sbom-source.cdx.json` | CycloneDX SBOM covering Rust (`pkg:cargo/`), JavaScript (`pkg:npm/`) and Python (`pkg:pypi/`) dependencies, including the vendored trees. |
 | `provenance.slsa.json` | in-toto Statement v1 with an SLSA v1.0 predicate: source repository, exact commit, tag, workflow, builder id and CI run invocation id. |
@@ -23,8 +24,12 @@ or certificate stored in this repository and no CDN-hosted key material.
 
 ## Fail closed
 
-The CI gate re-checks the checksums, the manifest, the SBOM ecosystem coverage,
-the provenance subjects/commit/run fields and every cosign signature. If any of
+Before anything is published, `scripts/verify_release_artifact.py` binds the
+staged bytes to `TESTED.json`, the tag, commit, ref, repository and CI run; a
+mismatch aborts the publish. After publication the same gate checks the
+downloaded bytes again before any signature is created. The CI gate then
+re-checks the checksums, the manifest, the SBOM ecosystem coverage, the
+provenance subjects/commit/run fields and every cosign signature. If any of
 them disagrees, the job fails and immediately returns the release to draft
 (unpublishes it). A release with a broken chain is never left available for
 download.

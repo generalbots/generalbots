@@ -201,8 +201,6 @@ pub fn clear_other_defaults(
     }
 }
 
-/// Used by the list endpoint to know whether a delivered image exists.
-
 #[cfg(test)]
 mod tests {
     use super::*;

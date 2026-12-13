@@ -45,11 +45,9 @@ function makeEl(id) {
   };
 }
 
-function load(hasComposer, optIn) {
-  const elements = {};
-  ["timerDisplay", "timerStart", "timerReset", "timerLabel", "timerSessions"].forEach(function (id) {
-    elements[id] = makeEl(id);
-  });
+function load(hasComposer, optIn, clock) {
+  const now = clock || { at: Date.now() };
+  const RealDate = Date;
   if (hasComposer) elements.messageInput = makeEl("messageInput");
   const sent = [];
   const events = [];

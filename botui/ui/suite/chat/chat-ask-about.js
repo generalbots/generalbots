@@ -270,11 +270,15 @@
       return;
     }
     STATE.applying = true;
-    var result = helper.handoff("chat-message:" + ctx.messageId, ctx.excerpt, ctx.question, {
-      noNavigate: true,
-      checkAccess: function () { return div.isConnected && checkAccess(ctx); }
-    });
-    STATE.applying = false;
+    var result;
+    try {
+      result = helper.handoff("chat-message:" + ctx.messageId, ctx.excerpt, ctx.question, {
+        noNavigate: true,
+        checkAccess: function () { return div.isConnected && checkAccess(ctx); }
+      });
+    } finally {
+      STATE.applying = false;
+    }
     if (!result || !result.ok) {
       announce((result && result.reason) || t("chat-ask-about-unavailable", "This message is no longer available."), "error");
       return;

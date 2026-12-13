@@ -130,9 +130,7 @@ pub async fn handle_import_document(
         )
     })?;
 
-    // #3576 — one shared gate for size, count and wall-clock budget. The
-    // document model is not built until the cheap byte check passes, and the
-    // time check below runs again before anything is persisted.
+    // #3576 — shared size/count/time gate; the time check runs again before save.
     let guard = ImportGuard::new(DocumentImportKind::Docs);
     if let Err(error) = guard.check_bytes(bytes.len() as u64) {
         log::warn!("botdocs::import: import gate refused: {}", error.code());
@@ -251,8 +249,7 @@ pub async fn handle_import_document(
         }
     };
 
-    // #3576 — fail closed: a conversion that exceeded the import budget is
-    // refused before `save_document`, so no partial document is stored.
+    // #3576 — fail closed: refuse an over-budget conversion before saving anything.
     if let Err(error) = guard.check_time() {
         log::warn!(
             "botdocs::import: time budget refused after {} ms: {}",

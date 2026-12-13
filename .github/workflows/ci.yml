@@ -1406,6 +1406,15 @@ jobs:
           set -euo pipefail
           node botui/ui/suite/tests/webtest-offline-payload.js
 
+      # #3555 — reconcile both catalogs: the client registry, the server
+      # registry and the product profiles must name the same surviving ids,
+      # compatibility aliases must resolve to a permitted surface, and a
+      # restored session must never open a blank window.
+      - name: "Guard: suite navigation reconciliation (#3555)"
+        run: |
+          set -euo pipefail
+          node botui/ui/suite/tests/issue_3555_offline.js
+
       # #2440/#2441/#2470/#2471/#2478 — the OS-shell static audits were only
       # run ad-hoc. Each one asserts its hard guarantees with file:line evidence
       # and prints honest GAP lines for hardware/runtime work it cannot prove.

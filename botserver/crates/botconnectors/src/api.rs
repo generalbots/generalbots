@@ -120,7 +120,7 @@ async fn list_connections(
     use schema::connector_connections::dsl::*;
 
     let rows: Vec<crate::models::ConnectionRow> = connector_connections
-        .filter(org_id.eq(org).and(user_id.eq(owner)))
+        .filter(org_id.eq(org).and(user_id.eq(Some(owner))))
         .order(created_at.desc())
         .limit(200)
         .load(&mut conn)
@@ -188,7 +188,7 @@ async fn create_connection(
         .values((
             id.eq(connection_id),
             org_id.eq(org),
-            user_id.eq(owner),
+            user_id.eq(Some(owner)),
             kind.eq(body.kind.trim()),
             display_name.eq(body
                 .display_name

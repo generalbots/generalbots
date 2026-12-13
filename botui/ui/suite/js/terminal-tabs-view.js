@@ -22,41 +22,48 @@
         app.tabs.forEach(function (tab, index) {
             var node = document.createElement("div");
             node.className = "botcoder-term-tab" + (index === app.active ? " active" : "") + " state-" + tab.state;
-            node.setAttribute("role", "tab");
-            node.setAttribute("aria-selected", index === app.active ? "true" : "false");
-            node.tabIndex = index === app.active ? 0 : -1;
             node.dataset.tab = String(index);
-            node.title = tab.label + " — " + stateText(tab.state);
+            var select = document.createElement("button");
+            select.type = "button";
+            select.className = "botcoder-term-tab-select";
+            select.setAttribute("role", "tab");
+            select.setAttribute("aria-selected", index === app.active ? "true" : "false");
+            select.tabIndex = index === app.active ? 0 : -1;
+            select.dataset.select = String(index);
+            select.title = tab.label + " — " + stateText(tab.state);
             var dot = document.createElement("span");
             dot.className = "botcoder-term-state-dot";
             dot.setAttribute("aria-hidden", "true");
-            node.appendChild(dot);
+            select.appendChild(dot);
             var label = document.createElement("span");
             label.className = "botcoder-term-tab-label";
             label.textContent = tab.label;
-            node.appendChild(label);
+            select.appendChild(label);
+            select.addEventListener("click", function () { app.switchTab(index); });
+            select.addEventListener("keydown", function (event) {
+                var next = null;
+                if (event.key === "ArrowRight") next = Math.min(app.tabs.length - 1, index + 1);
+                else if (event.key === "ArrowLeft") next = Math.max(0, index - 1);
+                else if (event.key === "Home") next = 0;
+                else if (event.key === "End") next = app.tabs.length - 1;
+                if (next === null) return;
+                event.preventDefault();
+                app.switchTab(next, false);
+                app.focusTab(next);
+            });
+            node.appendChild(select);
             var close = document.createElement("button");
             close.type = "button";
             close.className = "botcoder-term-tab-close";
             close.textContent = "\u00d7";
-            close.setAttribute("aria-label", t("terminal-close-tab", "Close tab"));
-            close.setAttribute("data-i18n-aria-label", "terminal-close-tab");
+            close.setAttribute("aria-label",
+                t("terminal-end-session", "End session and close tab") + " " + (index + 1));
+            close.title = t("terminal-end-session", "End session and close tab") + " " + (index + 1);
             close.addEventListener("click", function (event) {
                 event.stopPropagation();
                 app.closeTab(index);
             });
             node.appendChild(close);
-            node.addEventListener("click", function () { app.switchTab(index); });
-            node.addEventListener("keydown", function (event) {
-                if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    app.switchTab(index);
-                } else if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
-                    event.preventDefault();
-                    app.switchTab(Math.max(0, Math.min(app.tabs.length - 1,
-                        index + (event.key === "ArrowRight" ? 1 : -1))));
-                }
-            });
             tabsEl.appendChild(node);
         });
         if (app.tabs.length < app.maxTabs) {

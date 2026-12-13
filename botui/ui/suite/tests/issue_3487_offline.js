@@ -55,9 +55,26 @@ const integrations = [
     "botserver/crates/botxrm/src/ui/fragments/record_detail.rs",
     "botserver/crates/bottickets/src/ui/handle_tickets_cards.rs",
     "botserver/crates/botbilling/src/billing_ui/handle_subscription_cancel.rs",
+    "botui/ui/suite/xrm/xrm-pipeline-move-panel.js",
 ];
 for (const file of integrations) {
     assert(read(file).includes("data-gb-send-email"), `${file} exposes the shared action`);
+}
+
+/* Calendar, Meet, Tasks, Photos and the document Share dialog hand the record
+ * to Mail directly. They must still use the one shared action and never post
+ * to the mail API themselves. */
+const composers = [
+    "botui/ui/suite/calendar/modules/09_event_email.js",
+    "botui/ui/suite/meet/modules/86_email_link.js",
+    "botui/ui/suite/tasks/tasks-email.js",
+    "botui/ui/suite/photos/modules/03_email.js",
+    "botui/ui/suite/js/collab-share.js",
+];
+for (const file of composers) {
+    const source = read(file);
+    assert(source.includes("GBSendEmail.compose"), `${file} hands the record to Mail`);
+    assert(!source.includes("/api/email/send"), `${file} never sends the email itself`);
 }
 
 for (const locale of LOCALES) {

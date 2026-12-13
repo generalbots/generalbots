@@ -116,6 +116,7 @@ function load() {
       if (raw == null) return fallback;
       try { return JSON.parse(raw); } catch (error) { return fallback; }
     },
+    gbFormatDateTime: function () { return "now"; },
     fetch: function () { return Promise.reject(new Error("offline test")); },
     console: console,
     Math: Math,

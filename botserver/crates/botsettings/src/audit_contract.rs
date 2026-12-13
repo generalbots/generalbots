@@ -184,9 +184,7 @@ impl DiffSummary {
     }
 }
 
-fn sanitise_fields(
-    fields: impl IntoIterator<Item = impl Into<String>>,
-) -> Vec<String> {
+fn sanitise_fields(fields: impl IntoIterator<Item = impl Into<String>>) -> Vec<String> {
     fields
         .into_iter()
         .map(|field| sanitise_label(&field.into()))

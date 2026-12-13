@@ -423,7 +423,11 @@
                 else if (state.stream) startPreview();
             });
         });
-        modal.addEventListener("close", function () { stopPreview(); });
+        modal.addEventListener("close", function () {
+            state.limited = false;
+            stopPreview();
+        });
+        modal.addEventListener("cancel", function () { stopPreview(); });
         form.addEventListener("submit", savePrefs, true);
         refreshDevices();
     }
@@ -456,12 +460,22 @@
         };
     }
 
+    var baseShowModal = window.showModal;
+    if (typeof baseShowModal === "function") {
+        window.showModal = function (id) {
+            // Labels only become readable after permission, so refresh on open.
+            if (id === "join-modal") refreshDevices();
+            return baseShowModal.apply(this, arguments);
+        };
+    }
+
     window.MeetDeviceCheck = {
         start: startPreview,
         stop: stopPreview,
         refresh: refreshDevices,
         prefs: prefs,
-        switchDevice: switchDevice
+        switchDevice: switchDevice,
+        applyOutput: applyOutput
     };
 
     if (document.readyState === "loading") {

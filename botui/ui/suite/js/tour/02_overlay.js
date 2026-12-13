@@ -181,7 +181,7 @@
     var target = null;
 
     while (cursor >= 0 && cursor < steps.length) {
-      if (!T.stepPermitted || !T.stepPermitted(steps[cursor])) {
+      if (typeof T.stepPermitted === "function" && !T.stepPermitted(steps[cursor])) {
         cursor += direction < 0 ? -1 : 1;
         continue;
       }

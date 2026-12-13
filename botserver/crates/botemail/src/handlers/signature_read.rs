@@ -10,7 +10,7 @@ use axum::{
     Json,
 };
 use diesel::prelude::*;
-use diesel::sql_types::{Nullable, Text, Uuid as DieselUuid, Varchar};
+use diesel::sql_types::Uuid as DieselUuid;
 use serde_json::{json, Value};
 use std::sync::Arc;
 use uuid::Uuid;

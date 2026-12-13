@@ -247,30 +247,6 @@
     renderHierarchy();
   }
 
-  function nudge(dx, dy) {
-    var ids = selectedIds();
-    if (!ids.length) return;
-    var moved = false;
-    ids.forEach(function (id) {
-      var node = S.nodes.get(id);
-      if (!node || node.locked) return;
-      node.x += dx;
-      node.y += dy;
-      var el = nodeEl(id);
-      if (el) el.style.left = node.x + "px";
-      if (el) el.style.top = node.y + "px";
-      moved = true;
-    });
-    if (!moved) {
-      status(t("designer-locked", "Locked elements cannot be moved"));
-      return;
-    }
-    updateConnections();
-    saveToHistory();
-    updatePropertiesPanel();
-    renderHierarchy();
-  }
-
   function align(mode) {
     var ids = selectedIds();
     if (ids.length < 2) {
@@ -372,50 +348,6 @@
     });
   }
 
-  function installGeometry() {
-    var base = window.updatePropertiesPanel;
-    window.updatePropertiesPanel = function () {
-      base();
-      var node = S.nodes.get(primary());
-      var content = document.getElementById("properties-content");
-      if (!content || !node) return;
-      var box = measure(node);
-      var group = document.createElement("div");
-      group.className = "property-group";
-      group.innerHTML = '<div class="property-group-title">' + t("designer-geometry", "Geometry") + '</div>'
-        + '<div class="property-field property-field-grid">'
-        + '<label class="property-label">X<input type="number" class="property-input" data-geo="x" value="' + Math.round(box.x) + '"></label>'
-        + '<label class="property-label">Y<input type="number" class="property-input" data-geo="y" value="' + Math.round(box.y) + '"></label>'
-        + '<label class="property-label">W<input type="number" class="property-input" data-geo="w" min="40" value="' + Math.round(box.w) + '"></label>'
-        + '<label class="property-label">H<input type="number" class="property-input" data-geo="h" min="30" value="' + Math.round(box.h) + '"></label>'
-        + '</div>'
-        + '<label class="property-lock"><input type="checkbox" data-geo="locked"' + (node.locked ? " checked" : "") + '> '
-        + t("designer-lock", "Lock position") + '</label>';
-      content.appendChild(group);
-      group.querySelectorAll("[data-geo]").forEach(function (input) {
-        input.addEventListener("change", function () {
-          var n = S.nodes.get(primary());
-          if (!n) return;
-          var key = input.getAttribute("data-geo");
-          if (key === "locked") n.locked = input.checked;
-          else if (key === "w" || key === "h") {
-            n[key] = Math.max(key === "w" ? 40 : 30, parseInt(input.value, 10) || 0);
-            var el = nodeEl(n.id);
-            if (el) el.style[key === "w" ? "width" : "height"] = n[key] + "px";
-          } else n[key] = parseInt(input.value, 10) || 0;
-          var el = nodeEl(n.id);
-          if (el && key !== "w" && key !== "h") {
-            el.style.left = n.x + "px";
-            el.style.top = n.y + "px";
-          }
-          updateConnections();
-          saveToHistory();
-          renderHierarchy();
-        });
-      });
-    };
-  }
-
   function selectNode(id, additive) {
     if (!S.selectedNodes) S.selectedNodes = new Set();
     if (additive) {
@@ -507,7 +439,6 @@
     init: init
   };
 
-  installGeometry();
   window.selectNode = selectNode;
   window.startNodeDrag = startNodeDrag;
   var baseInit = window.initDesigner;

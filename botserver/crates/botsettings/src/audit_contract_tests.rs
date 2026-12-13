@@ -49,7 +49,10 @@ fn the_envelope_records_actor_action_target_decision_revision_and_diff() {
     assert_eq!(envelope["outcome"], json!("completed"));
     assert_eq!(envelope["policy_revision"], json!(4));
     assert_eq!(envelope["revision"], json!(42));
-    assert_eq!(envelope["diff"]["changed"], json!(["display_name", "description"]));
+    assert_eq!(
+        envelope["diff"]["changed"],
+        json!(["display_name", "description"])
+    );
     assert!(envelope.get("correlation_id").is_some());
 }
 
@@ -137,7 +140,10 @@ fn the_diff_is_bounded_and_empty_summaries_are_omitted() {
 #[test]
 fn a_legacy_prose_note_has_no_contract_version() {
     assert_eq!(event_version("Created role 'analyst'"), None);
-    assert_eq!(event_version("{\"v\":1,\"action\":\"role.create\"}"), Some(1));
+    assert_eq!(
+        event_version("{\"v\":1,\"action\":\"role.create\"}"),
+        Some(1)
+    );
     assert_eq!(event_version("not json"), None);
 }
 

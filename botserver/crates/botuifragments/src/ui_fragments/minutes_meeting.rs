@@ -201,12 +201,54 @@ pub(super) async fn meeting_minutes(
   </header>
   <div class="min-meeting-panels">
     <section><h5 data-i18n="minutes-meeting-attendees">Attendees</h5><ul class="min-att-list">{attendees}</ul></section>
-    <section><h5 data-i18n="minutes-meeting-decisions">Notes and decisions</h5><ul class="min-doc-list">{decisions}</ul></section>
-    <section><h5 data-i18n="minutes-meeting-actions">Actions (owner, due date)</h5>
+    <section>
+      <h5 data-i18n="minutes-meeting-decisions">Notes and decisions</h5>
+      <ul class="min-doc-list">{decisions}</ul>
+      <!-- #3537 — a decision is captured in the meeting and lands in the list above. -->
+      <form class="min-inline-form" data-minutes-inline-form data-minutes-endpoint="/api/minutes/forms/document">
+        <input type="hidden" name="meeting_id" value="{id}">
+        <input type="hidden" name="kind" value="decision">
+        <label><span data-i18n="minutes-decision-label">Decision</span>
+          <input type="text" name="title" required data-i18n-placeholder="minutes-decision-placeholder" placeholder="What was decided?"></label>
+        <label><span data-i18n="minutes-decision-context">Context (optional)</span>
+          <textarea name="content" rows="2"></textarea></label>
+        <footer class="min-inline-actions">
+          <button type="submit" class="gb-btn gb-btn-primary" data-i18n="minutes-decision-save">Record decision</button>
+          <span class="min-inline-status" role="status" aria-live="polite"></span>
+        </footer>
+      </form>
+    </section>
+    <section>
+      <h5 data-i18n="minutes-meeting-actions">Actions (owner, due date)</h5>
       <div class="gb-table-wrapper"><table class="gb-table">
         <thead><tr><th>Título</th><th>Responsável</th><th>Prazo</th><th>Prioridade</th><th>Status</th></tr></thead>
         <tbody>{actions}</tbody>
       </table></div>
+      <!-- #3537 — a follow-up assigned here is bound to this meeting. -->
+      <form class="min-inline-form" data-minutes-inline-form data-minutes-endpoint="/api/minutes/forms/action">
+        <input type="hidden" name="meeting_id" value="{id}">
+        <div class="min-inline-row">
+          <label><span data-i18n="minutes-followup-label">Follow-up</span>
+            <input type="text" name="title" required data-i18n-placeholder="minutes-followup-placeholder" placeholder="What must be done?"></label>
+          <label><span data-i18n="minutes-followup-owner">Owner</span>
+            <input type="text" name="owner" required data-i18n-placeholder="minutes-followup-owner-placeholder" placeholder="Name or email"></label>
+        </div>
+        <div class="min-inline-row">
+          <label><span data-i18n="minutes-followup-due">Due date</span>
+            <input type="date" name="due"></label>
+          <label><span data-i18n="minutes-followup-priority">Priority</span>
+            <select name="priority">
+              <option value="low" data-i18n="minutes-priority-low">Low</option>
+              <option value="medium" selected data-i18n="minutes-priority-medium">Medium</option>
+              <option value="high" data-i18n="minutes-priority-high">High</option>
+              <option value="critical" data-i18n="minutes-priority-critical">Critical</option>
+            </select></label>
+        </div>
+        <footer class="min-inline-actions">
+          <button type="submit" class="gb-btn gb-btn-primary" data-i18n="minutes-followup-save">Assign follow-up</button>
+          <span class="min-inline-status" role="status" aria-live="polite"></span>
+        </footer>
+      </form>
     </section>
     <section><h5 data-i18n="minutes-meeting-signatures">Signatures</h5><ul class="min-sig-list">{signatures}</ul></section>
   </div>

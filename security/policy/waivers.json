@@ -9,6 +9,7 @@
       "expires": "2026-12-31",
       "evidence": "SECURITY.md#accepted-residual-risk",
       "ticket": "#3579",
+      "decision": "remove",
       "approver": "security-owner",
       "reason": "Example waiver: remove before production use"
     }

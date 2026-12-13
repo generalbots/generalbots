@@ -26,7 +26,10 @@ fn edition_shows_chat_and_drive_only() {
     let config = edition_profile();
     let enabled: HashSet<String> = config.get_enabled_apps().into_iter().collect();
     let expected: HashSet<String> = EDITION_APPS.iter().map(|id| (*id).to_string()).collect();
-    assert_eq!(enabled, expected, ".product.gblite apps= must be chat,drive");
+    assert_eq!(
+        enabled, expected,
+        ".product.gblite apps= must be chat,drive"
+    );
     assert!(
         config.get_preview_apps().is_empty(),
         ".product.gblite must not declare preview apps"

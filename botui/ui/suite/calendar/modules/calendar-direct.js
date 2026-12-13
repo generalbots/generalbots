@@ -1,10 +1,10 @@
 "use strict";
 
 // #3463 — direct manipulation for Calendar: click/drag to create, drag to move,
-// edges to resize, keyboard equivalents and a confirmation before any iMIP
-// mail leaves the server. Geometry is derived from the rendered grid, so the
-// same code works in day view (one column) and week view (seven columns).
-// The two dialogs live in calendar-invite-prompt.js.
+// edges to resize, keyboard equivalents and iMIP confirmation. Geometry comes
+// from the rendered grid, so day and week views share the code. #3510 adds the
+// live conflict preview while a chip/range is dragged. Dialogs live in
+// calendar-invite-prompt.js.
 (function () {
     var CS = window.__calCS;
     if (!CS) return;
@@ -84,6 +84,20 @@
         return window.CalendarPrompt || {};
     }
 
+    // #3510 — one hook for the live preview, kept tiny so the geometry code
+    // stays readable. Both helpers tolerate the preview module being absent.
+    function previewConflict(start, end, excludeId, calendarId) {
+        var api = window.CalendarConflicts;
+        if (api && typeof api.preview === "function") {
+            api.preview({ start: start, end: end, excludeId: excludeId, calendarId: calendarId });
+        }
+    }
+
+    function clearConflictPreview() {
+        var api = window.CalendarConflicts;
+        if (api && typeof api.clear === "function") api.clear();
+    }
+
     // ---- geometry ---------------------------------------------------------
 
     function columnOf(clientX, clientY) {
@@ -158,6 +172,11 @@
         var top = Math.min(dragState.startMinutes, endMinutes);
         var bottom = Math.max(dragState.startMinutes, endMinutes);
         showGhost(target.container, top, Math.max(bottom, top + MIN_DURATION));
+        var day = columnDay(target.day, target.week);
+        previewConflict(
+            withMinutes(day, top),
+            withMinutes(day, Math.max(bottom, top + MIN_DURATION))
+        );
     }
 
     function endRange(event) {
@@ -165,6 +184,7 @@
         var state = dragState;
         dragState = null;
         clearGhost();
+        clearConflictPreview();
         var target = columnOf(event.clientX, event.clientY);
         if (!target || !target.container) return;
         var endMinutes = minutesAt(target.container, event.clientY);

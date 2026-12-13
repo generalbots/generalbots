@@ -123,9 +123,7 @@ pub async fn create_role(
                     outcome: Outcome::Completed,
                     policy_revision: None,
                     revision: None,
-                    diff: Some(
-                        DiffSummary::new().added(["name", "display_name", "description"]),
-                    ),
+                    diff: Some(DiffSummary::new().added(["name", "display_name", "description"])),
                     correlation_id: user
                         .as_ref()
                         .and_then(|extension| extension.0.session_id.as_deref())
@@ -195,9 +193,7 @@ pub async fn update_role(
                     outcome: Outcome::Completed,
                     policy_revision: None,
                     revision: u64::try_from(role.updated_at.timestamp()).ok(),
-                    diff: Some(
-                        DiffSummary::new().changed(["name", "display_name", "description"]),
-                    ),
+                    diff: Some(DiffSummary::new().changed(["name", "display_name", "description"])),
                     correlation_id: user
                         .as_ref()
                         .and_then(|extension| extension.0.session_id.as_deref())

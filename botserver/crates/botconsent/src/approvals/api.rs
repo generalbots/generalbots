@@ -536,6 +536,8 @@ mod tests {
     fn error_status_mapping() {
         assert_eq!(status_for("approval not found"), StatusCode::NOT_FOUND);
         assert_eq!(status_for("version_mismatch"), StatusCode::CONFLICT);
+        assert_eq!(status_for("review_required"), StatusCode::CONFLICT);
+        assert_eq!(status_for("stale_review"), StatusCode::CONFLICT);
         assert_eq!(status_for("reason_required"), StatusCode::BAD_REQUEST);
         assert_eq!(status_for("owner_cannot_approve"), StatusCode::FORBIDDEN);
     }

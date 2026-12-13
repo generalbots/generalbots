@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use uuid::Uuid;
 
 use crate::db;
+use crate::evidence::{self, ImageEvidence};
 use crate::storage::ensure_schema_sync;
 
 /// Resolves the caller's tenant branch from the server-minted JWT claims
@@ -23,6 +24,9 @@ pub struct AnalysisRequest {
     pub parameters: Option<HashMap<String, String>>,
 }
 
+/// What the request recorded. `labels` and `confidence` stay in the wire shape
+/// for old callers, but this endpoint never fills them with a fabricated answer:
+/// `evidence` carries the facts that can be verified.
 #[derive(serde::Serialize)]
 pub struct AnalysisResult {
     pub id: Uuid,
@@ -32,7 +36,35 @@ pub struct AnalysisResult {
     pub labels: Vec<String>,
     pub confidence: String,
     pub parameters: Option<HashMap<String, String>>,
+    pub evidence: Option<ImageEvidence>,
+    /// Recognition engine that answered; `none` when the tab is not wired.
+    pub engine: String,
+    /// Machine code the UI maps to a localized explanation.
+    pub capability: String,
     pub created_at: chrono::DateTime<Utc>,
+}
+
+/// Maps the measured evidence to the recorded status and capability.
+///
+/// A readable image proves nothing about recognition, so it is recorded as
+/// `unsupported`. A payload whose magic bytes are not an image is `rejected`.
+fn outcome(evidence: &ImageEvidence) -> (&'static str, &'static str) {
+    if evidence.is_image() {
+        ("unsupported", "not_implemented")
+    } else {
+        ("rejected", "invalid_image")
+    }
+}
+
+fn capability_for(status: &str) -> &'static str {
+    match status {
+        "unsupported" => "not_implemented",
+        "rejected" => "invalid_image",
+        "unavailable" => "service_unavailable",
+        "failed" => "analysis_failed",
+        "completed" => "recorded",
+        _ => "none",
+    }
 }
 
 pub async fn analyze_image(
@@ -40,6 +72,17 @@ pub async fn analyze_image(
     Json(req): Json<AnalysisRequest>,
 ) -> Result<Json<AnalysisResult>, (StatusCode, String)> {
     ensure_schema_sync()?;
+    let (declared_mime, bytes) = evidence::decode_data_url(&req.image_url).map_err(|error| {
+        log::warn!("vision analyze: upload refused: {error:?}");
+        (StatusCode::BAD_REQUEST, error.message().to_string())
+    })?;
+    let evidence = evidence::inspect(&bytes, declared_mime);
+    let (status, capability) = outcome(&evidence);
+    let evidence_json = serde_json::to_value(&evidence).unwrap_or_else(|error| {
+        log::warn!("vision analyze: evidence could not be serialized: {error}");
+        serde_json::Value::Null
+    });
+
     let branch = resolve_branch(&headers);
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|error| {
@@ -62,19 +105,21 @@ pub async fn analyze_image(
         })
         .unwrap_or(serde_json::Value::Null);
     let labels = serde_json::json!([]);
-    // No image-analysis model is wired into this endpoint, so the honest
-    // result is an explicit unavailable state — never a fabricated 95%.
+    // No image-recognition model is wired into this endpoint, so the honest
+    // confidence is zero; the evidence above is what a reviewer can check.
     let confidence = Decimal::new(0, 2);
     diesel::sql_query(
-        "INSERT INTO vision_analysis (id, image_url, kind, status, labels, confidence, parameters, created_at, branch_id)
-         VALUES ($1, $2, $3, 'unavailable', $4, $5, $6, $7, $8)",
+        "INSERT INTO vision_analysis (id, image_url, kind, status, labels, confidence, parameters, evidence, created_at, branch_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
     )
     .bind::<diesel::sql_types::Uuid, _>(id)
     .bind::<diesel::sql_types::Text, _>(&req.image_url)
     .bind::<diesel::sql_types::Text, _>(&req.kind)
-    .bind::<diesel::sql_types::Jsonb, _>(&labels)
+    .bind::<diesel::sql_types::Text, _>(status)
+    .bind::<diesel::sql_types::Jsonb, _>(labels)
     .bind::<diesel::sql_types::Numeric, _>(confidence)
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Jsonb>, _>(params_json)
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Jsonb>, _>(evidence_json)
     .bind::<diesel::sql_types::Timestamptz, _>(now)
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .execute(&mut conn)
@@ -83,10 +128,13 @@ pub async fn analyze_image(
         id,
         image_url: req.image_url,
         kind: req.kind,
-        status: "unavailable".to_string(),
+        status: status.to_string(),
         labels: Vec::new(),
         confidence: confidence.to_string(),
         parameters: req.parameters,
+        evidence: Some(evidence),
+        engine: "none".to_string(),
+        capability: capability.to_string(),
         created_at: now,
     }))
 }
@@ -120,11 +168,13 @@ pub async fn list_history(
         confidence: Decimal,
         #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Jsonb>)]
         parameters: Option<serde_json::Value>,
+        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Jsonb>)]
+        evidence: Option<serde_json::Value>,
         #[diesel(sql_type = diesel::sql_types::Timestamptz)]
         created_at: chrono::DateTime<Utc>,
     }
     let rows: Vec<Row> = diesel::sql_query(
-        "SELECT id, image_url, kind, status, labels, confidence, parameters, created_at
+        "SELECT id, image_url, kind, status, labels, confidence, parameters, evidence, created_at
          FROM vision_analysis WHERE branch_id = $1 ORDER BY created_at DESC LIMIT 500",
     )
     .bind::<diesel::sql_types::Uuid, _>(branch)
@@ -136,7 +186,9 @@ pub async fn list_history(
             serde_json::json!({
                 "id": r.id, "image_url": r.image_url, "kind": r.kind, "status": r.status,
                 "labels": r.labels, "confidence": r.confidence.to_string(),
-                "parameters": r.parameters, "created_at": r.created_at,
+                "parameters": r.parameters, "evidence": r.evidence,
+                "engine": "none", "capability": capability_for(&r.status),
+                "created_at": r.created_at,
             })
         })
         .collect();
@@ -155,16 +207,41 @@ mod tests {
     #[test]
     fn analysis_request_deserializes_with_and_without_parameters() {
         let minimal: AnalysisRequest = serde_json::from_str(
-            r#"{"image_url":"https://example.invalid/a.png","kind":"general"}"#,
+            r#"{"image_url":"data:image/png;base64,iVBORw0KGgo=","kind":"general"}"#,
         )
         .expect("minimal request");
         assert!(minimal.parameters.is_none());
 
         let full: AnalysisRequest = serde_json::from_str(
-            r#"{"image_url":"https://example.invalid/a.png","kind":"ocr","parameters":{"lang":"pt"}}"#,
+            r#"{"image_url":"data:image/png;base64,iVBORw0KGgo=","kind":"ocr","parameters":{"lang":"pt"}}"#,
         )
         .expect("full request");
         assert_eq!(full.parameters.expect("parameters")["lang"], "pt");
+    }
+
+    #[test]
+    fn a_readable_image_is_unsupported_never_completed() {
+        let evidence = crate::evidence::inspect(
+            &[
+                0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, b'I', b'H', b'D',
+                b'R', 0, 0, 0, 2, 0, 0, 0, 3, 8, 6, 0, 0, 0, 0, 0, 0, 0,
+            ],
+            Some("image/png".to_string()),
+        );
+        assert_eq!(outcome(&evidence), ("unsupported", "not_implemented"));
+    }
+
+    #[test]
+    fn a_payload_without_image_magic_is_rejected() {
+        let evidence = crate::evidence::inspect(b"plain text", Some("image/png".to_string()));
+        assert_eq!(outcome(&evidence), ("rejected", "invalid_image"));
+    }
+
+    #[test]
+    fn history_capabilities_follow_the_recorded_status() {
+        assert_eq!(capability_for("unsupported"), "not_implemented");
+        assert_eq!(capability_for("rejected"), "invalid_image");
+        assert_eq!(capability_for("unavailable"), "service_unavailable");
     }
 
     #[test]
