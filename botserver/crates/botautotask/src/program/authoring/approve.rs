@@ -130,6 +130,7 @@ fn map_write_error(error: ProgramWriteError) -> AuthoringError {
 mod tests {
     use super::*;
     use crate::program::authoring::{draft, AuthoringRequest, ProgramDraft};
+    use crate::program::lookup::content_hash;
     use std::cell::RefCell;
     use std::collections::HashMap;
 
@@ -218,7 +219,7 @@ mod tests {
         assert!(outcome.written);
         assert_eq!(outcome.program_ref, "tool:restock-low-skus");
         assert_eq!(outcome.relative_path, "restock-low-skus.bas");
-        assert_eq!(outcome.content_hash, draft.hash());
+        assert_eq!(outcome.content_hash, content_hash(draft.code()));
         let files = writer.files.borrow();
         assert_eq!(files.len(), 1);
         assert_eq!(
@@ -230,7 +231,7 @@ mod tests {
             Err(error) => panic!("bind must accept the key result: {error}"),
         };
         assert_eq!(binding.program_ref, "tool:restock-low-skus");
-        assert_eq!(binding.content_hash, draft.hash());
+        assert_eq!(binding.content_hash, content_hash(draft.code()));
         assert_eq!(binding.key_result_id, kr);
     }
 
@@ -277,6 +278,30 @@ mod tests {
         let edited = drafted(None, "TALK \"anything\"\n");
 
         let refused = approve(Some(&writer), None, &edited, draft.hash());
+        assert_eq!(
+            refused.err().map(|error| error.code()),
+            Some("draft_not_approved")
+        );
+        assert!(writer.files.borrow().is_empty());
+        assert!(writer.writes.borrow().is_empty());
+    }
+
+    #[test]
+    fn a_card_for_a_same_title_sibling_cannot_approve_it() {
+        let first = Uuid::new_v4();
+        let sibling = Uuid::new_v4();
+        let writer = RecordingWriter::default();
+        let card = drafted(Some(first), "TALK \"restock\"\n");
+        let sibling = drafted(Some(sibling), "TALK \"restock\"\n");
+        // Equal titles render equal source, so only the target-aware card hash
+        // keeps the consent bound to the key result the user selected.
+        assert_eq!(card.code(), sibling.code());
+        let refused = approve(
+            Some(&writer),
+            Some(&known(sibling.key_result_id().unwrap_or_default())),
+            &sibling,
+            card.hash(),
+        );
         assert_eq!(
             refused.err().map(|error| error.code()),
             Some("draft_not_approved")
