@@ -174,7 +174,9 @@ def run_gates(gates: tuple[Gate, ...]) -> list[Result]:
     for gate in gates:
         result = run_gate(gate)
         print(f"{result.status:7} {gate.id} ({result.elapsed:.1f}s) — {gate.title}")
-        if result.status != PASS and result.detail:
+        if result.detail:
+            # Keep the gate's own evidence (including explicit GAP lines) in the
+            # consolidated log; never re-word a PASS into a stronger claim.
             print(_indent(_clip(result.detail)))
         results.append(result)
     return results

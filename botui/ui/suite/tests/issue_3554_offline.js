@@ -31,7 +31,8 @@ function listsSandbox(response, demo) {
     load("lists/modules/02_model.js", sandbox);
     load("lists/modules/03_sample_data.js", sandbox);
     load("lists/modules/04_preview.js", sandbox);
-    return sandbox.context.GBSegments;
+    load("lists/modules/05_render.js", sandbox);
+    return { ns: sandbox.context.GBSegments, doc: doc };
 }
 
 function preview(ns, response, demo) {
@@ -42,7 +43,7 @@ function preview(ns, response, demo) {
 }
 
 test("lists never substitute sample contacts when the server is unavailable", function () {
-    var ns = listsSandbox({ ok: false, status: 503 }, false);
+    var ns = listsSandbox({ ok: false, status: 503 }, false).ns;
     return preview(ns, { ok: false, status: 503 }, false).then(function (result) {
         assert(result.source === "unavailable", "source is " + result.source);
         assert(result.items.length === 0, "no sample rows may be shown");
@@ -53,7 +54,7 @@ test("lists never substitute sample contacts when the server is unavailable", fu
 });
 
 test("lists only shows the labelled sample preview in explicit demo mode", function () {
-    var ns = listsSandbox({ ok: false, status: 404 }, true);
+    var ns = listsSandbox({ ok: false, status: 404 }, true).ns;
     return preview(ns, { ok: false, status: 404 }, true).then(function (result) {
         assert(result.source === "sample", "source is " + result.source);
         assert(result.items.length > 0, "demo preview keeps its fixture rows");
@@ -63,11 +64,11 @@ test("lists only shows the labelled sample preview in explicit demo mode", funct
 });
 
 test("lists keeps a successful zero and a nonzero server answer distinct", function () {
-    var ns = listsSandbox({ ok: true, status: 200, body: { matched: 0, suppressed: 0, matches: [] } }, false);
+    var ns = listsSandbox({ ok: true, status: 200, body: { matched: 0, suppressed: 0, matches: [] } }, false).ns;
     return preview(ns, { ok: true, status: 200, body: { matched: 0, suppressed: 0, matches: [] } }, false).then(function (zero) {
         assert(zero.source === "server", "server source survives");
         assert(zero.matched === 0 && zero.suppressed === 0, "zero is a real reading");
-        var ns2 = listsSandbox({ ok: true, status: 200, body: { matched: 7, suppressed: 2, matches: [] } }, false);
+        var ns2 = listsSandbox({ ok: true, status: 200, body: { matched: 7, suppressed: 2, matches: [] } }, false).ns;
         return preview(ns2, { ok: true, status: 200, body: { matched: 7, suppressed: 2, matches: [] } }, false);
     }).then(function (nonzero) {
         assert(nonzero.matched === 7 && nonzero.suppressed === 2, "nonzero totals match the response");

@@ -149,6 +149,11 @@ fn connection_state(
     if row.status == "reauth_required" {
         return "reconnect_required";
     }
+    // A service with no pipeline is not made "synced" by a healthy account, and
+    // an unrelated OneDrive failure does not turn it into a broken service.
+    if sync_mode == "none" {
+        return "not_synced";
+    }
     if row
         .last_error
         .as_deref()
@@ -156,9 +161,6 @@ fn connection_state(
         .unwrap_or(false)
     {
         return "error";
-    }
-    if sync_mode == "none" {
-        return "not_synced";
     }
     "connected"
 }
@@ -284,6 +286,12 @@ mod tests {
         assert_eq!(
             connection_state(true, Some(&connected), "on_demand"),
             "connected"
+        );
+        let failing = row("onedrive", "connected", Some("provider unavailable"));
+        assert_eq!(
+            connection_state(true, Some(&failing), "none"),
+            "not_synced",
+            "an unsynced service is not blamed for another provider's failure"
         );
     }
 

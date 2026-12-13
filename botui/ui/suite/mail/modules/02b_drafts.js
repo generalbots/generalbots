@@ -273,15 +273,8 @@
                 if (input) window.GBRecipientChips.syncInput(input);
             });
         }
-        var invalid = window.GBRecipientChips && typeof window.GBRecipientChips.hasInvalid === "function"
-            ? window.GBRecipientChips.hasInvalid()
-            : [];
-        if (invalid.length) {
-            status(mailT("mail-recipient-fix-invalid", "Fix the highlighted address before sending: {address}", {
-                address: invalid[0].email
-            }), "error");
-            return Promise.resolve(false);
-        }
+        // An invalid address does not block a draft: Send refuses it, but the
+        // text must still be saved so nothing typed is lost.
         return snapshot().then(function (data) {
             writeLocal(data);
             if (!data.accountId) {

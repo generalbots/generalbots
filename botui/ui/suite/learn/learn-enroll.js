@@ -252,6 +252,7 @@
       setPreviewStatus(t("learn-app-enrolled-ok", "Enrolled. Your progress will be saved as you complete lessons."));
       var next = lessonsOf(selected).find(function (lesson) { return !lesson.completed; }) || null;
       selected.current_lesson_id = next ? next.id : selected.current_lesson_id;
+      if (typeof api.upsertCourse === "function") api.upsertCourse(selected);
       api.loadCourses();
       api.loadProgress();
       if (btn) {

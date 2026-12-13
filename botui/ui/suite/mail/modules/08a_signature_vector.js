@@ -100,7 +100,9 @@
     function renderJpeg(design, svgMarkup) {
         var width = 1600;
         var margin = 72;
-        var height = design.layout === "inline" ? 520 : 760;
+        // Room for a wrapped name, contact lines and up to eight links. The
+        // result stays inside MAX_JPEG_DIMENSION, so the server accepts it.
+        var height = design.layout === "inline" ? 760 : 980;
         var canvas = document.createElement("canvas");
         canvas.width = width;
         canvas.height = height;

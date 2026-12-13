@@ -358,7 +358,7 @@ pub async fn disconnect_account(headers: HeaderMap) -> Result<Json<serde_json::V
         botdrive::external::db::disconnect(&mut conn, branch, provider)
             .map_err(|e| internal_error(e, "botm365::handlers::disconnect"))?;
     }
-    diesel::sql_query("UPDATE oauth_microsoft_settings SET connected_at = NULL, updated_at = NOW() WHERE branch_id = $1")
+    diesel::sql_query("UPDATE oauth_microsoft_settings SET connected_at = NULL, last_sync = NULL, updated_at = NOW() WHERE branch_id = $1")
         .bind::<diesel::sql_types::Uuid, _>(branch)
         .execute(&mut conn)
         .map_err(db::map_diesel_err)?;
