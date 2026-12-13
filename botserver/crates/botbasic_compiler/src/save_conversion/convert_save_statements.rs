@@ -301,6 +301,13 @@ impl BasicCompiler {
     }
 }
 
+/// `SAVE FROM UNSTRUCTURED …` is not the row upsert; the multiword rewrite
+/// turns it into `save_from_unstructured(table, text)`. The SAVE converter must
+/// leave it alone, otherwise `FROM UNSTRUCTURED "table"` is read as the table.
+fn is_save_from_unstructured(upper: &str) -> bool {
+    upper.starts_with("SAVE FROM UNSTRUCTURED")
+}
+
 /// Table name declared by a `BEGIN TABLE <name>` or `TABLE <name>` header.
 fn table_header_name(line: &str) -> Option<&str> {    let upper = line.to_uppercase();
     let prefix_len = if upper.starts_with("BEGIN TABLE ") {

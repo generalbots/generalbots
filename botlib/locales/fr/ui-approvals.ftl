@@ -96,3 +96,4 @@ approvals-revision-fetched = Comparé {time}
 approvals-stale-blocked = La révision du document a changé. Comparez la nouvelle révision avant d’approuver, signer ou publier.
 approvals-chat-question = Résumez les changements et les conditions en attente.
 approvals-chat-context = Approbation {title} ({id}), document {doc}, révision {revision}, état {status}. L’autorité de signature ou de décision reste dans l’app.
+approvals-impact = Approuver fait avancer la route ; Demander des modifications la renvoie au propriétaire ; Déléguer réaffecte l’étape courante. Chaque décision est signée.
