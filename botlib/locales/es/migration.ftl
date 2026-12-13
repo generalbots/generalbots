@@ -572,3 +572,13 @@ migration-cutover-gate-freeze-detail = El origen heredado es de solo lectura dur
 migration-cutover-gate-rollback = Prueba de reversión superada
 migration-cutover-gate-rollback-detail = Hay una prueba de reversión registrada o dispensada explícitamente.
 migration-cutover-manifest-downloading = El manifiesto de desmantelamiento se está abriendo en una pestaña nueva.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+migration-map-summary = {mapped} asignados · {unmatched} sin resolver · {dirty} sin guardar · {duplicates} duplicados · plan {plan} · {validation}
+migration-map-validation-none = Sin validar
+migration-map-validation-running = Validando
+migration-map-validation-ready = Validado
+migration-map-validation-blocked = Bloqueado
+migration-map-validation-stale = Desactualizado

@@ -48,8 +48,9 @@
             nodeEl.addEventListener('pointerdown', (e) => {
                 if (e.target.classList.contains('node-port') || !e.isPrimary) return;
                 if (e.pointerType !== 'mouse') return;
-                selectNode(node.id, e.ctrlKey || e.metaKey || e.shiftKey);
-                startNodeDrag(e, node, nodeEl);
+                const additive = e.ctrlKey || e.metaKey || e.shiftKey;
+                selectNode(node.id, additive);
+                if (!additive) startNodeDrag(e, node, nodeEl);
             });
             if (window.gbGestures) {
                 window.gbGestures.onLongPress(nodeEl, function (e, start) {
@@ -182,9 +183,11 @@
                 const el = document.getElementById(GBDesignerState.selectedNode);
                 if (el) el.classList.remove('selected');
             }
+            if (GBDesignerState.selectedNodes) GBDesignerState.selectedNodes.clear();
             GBDesignerState.selectedNode = null;
             GBDesignerState.selectedConnection = null;
             updatePropertiesPanel();
+            if (window.GBDesignerGuides) window.GBDesignerGuides.renderHierarchy();
         }
 
         function startConnection(nodeId, portType) {

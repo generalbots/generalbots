@@ -32,7 +32,7 @@
         var text = window.gbT ? window.gbT(key, fallback, params) : fallback;
         text = text == null ? "" : String(text);
         Object.keys(params || {}).forEach(function (name) {
-            text = text.split("{" + name + "}").replaceAll("{" + name + "}", String(params[name]));
+            text = text.split("{" + name + "}").join(String(params[name]));
         });
         return text;
     }
@@ -342,7 +342,6 @@
     function showEmbedFailure(host, kind, message, url, page) {
         if (!host) return;
         page = page || activePage();
-        var index = state.pages.indexOf(page);
         var iframe = ensureIframe(host);
         if (iframe) { iframe.removeAttribute("srcdoc"); iframe.removeAttribute("src"); }
         page.embedKind = kind || "unavailable";
@@ -352,7 +351,6 @@
         setPageInfo(page, page.info);
         setErrorContext(page.embedKind);
         notice(host, page.embedKind, message, url, page);
-        state.contextDetail = "category: " + page.embedKind + (index >= 0 ? "" : "");
     }
 
     function syncHistory() {
@@ -424,6 +422,10 @@
             iframe.onload = null;
             iframe.onerror = null;
             if (page.timer) { clearTimeout(page.timer); page.timer = null; }
+            try {
+                var docTitle = iframe.contentDocument && iframe.contentDocument.title;
+                if (docTitle && docTitle.trim()) page.title = docTitle.trim();
+            } catch (error) { void error; }
             page.embedKind = null;
             setPageLoading(page, false);
             setPageStatus(page, t("browser-done", "Done"), "ready");

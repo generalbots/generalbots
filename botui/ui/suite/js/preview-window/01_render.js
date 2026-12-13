@@ -3,6 +3,7 @@
 (function (window, document) {
   "use strict";
   var N = (document.__gb_mod_preview_window = {});
+  var H = document.__gb_mod_preview_host || {};
   var POLL_MS = 3000;
   var STABLE_CYCLES = 3;
   var MAX_POLLS = 200;  
@@ -153,6 +154,126 @@
       try {
         URL.revokeObjectURL(state.objectUrl);
       } catch (e) {
+      }
+  function token() {
+    try {
+      if (window.getGBAccessToken) {
+        var t = window.getGBAccessToken();
+        if (t) return t;
+      }
+      return (
+        localStorage.getItem("gb-access-token") ||
+        sessionStorage.getItem("gb-access-token") ||
+        localStorage.getItem("management_token") ||
+        ""
+      );
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function fileUrl(conversation, path) {
+    return (
+      "/api/agent/vm/file?conversation_id=" +
+      encodeURIComponent(conversation) +
+      "&path=" +
+      encodeURIComponent(path) +
+      "&raw=1"
+    );
+  }
+
+  function mimeOf(path) {
+    var ext = String(path || "").split(".").pop().toLowerCase();
+    return (
+      {
+        pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg",
+        gif: "image/gif", webp: "image/webp", svg: "image/svg+xml", html: "text/html",
+        htm: "text/html", csv: "text/csv", json: "application/json", txt: "text/plain",
+        md: "text/markdown", py: "text/plain", js: "text/plain", sh: "text/plain",
+        mp4: "video/mp4", mp3: "audio/mpeg", wav: "audio/wav", zip: "application/zip",
+        xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        xls: "application/vnd.ms-excel",
+        docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        doc: "application/msword",
+        pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        ppt: "application/vnd.ms-powerpoint"
+      }[ext] || "application/octet-stream"
+    );
+  }
+
+  function status(text, kind) {
+    var el = byId("gbPreviewStatus");
+    if (!el) return;
+    el.textContent = text || "";
+    el.className = "gb-preview-status" + (kind ? " " + kind : "");
+  }
+
+  function revoke() {
+    if (state.objectUrl) {
+      try {
+        URL.revokeObjectURL(state.objectUrl);
+      } catch (e) {
+        state.objectUrl = null;
+      }
+  function token() {
+    try {
+      if (window.getGBAccessToken) {
+        var t = window.getGBAccessToken();
+        if (t) return t;
+      }
+      return (
+        localStorage.getItem("gb-access-token") ||
+        sessionStorage.getItem("gb-access-token") ||
+        localStorage.getItem("management_token") ||
+        ""
+      );
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function fileUrl(conversation, path) {
+    return (
+      "/api/agent/vm/file?conversation_id=" +
+      encodeURIComponent(conversation) +
+      "&path=" +
+      encodeURIComponent(path) +
+      "&raw=1"
+    );
+  }
+
+  function mimeOf(path) {
+    var ext = String(path || "").split(".").pop().toLowerCase();
+    return (
+      {
+        pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg",
+        gif: "image/gif", webp: "image/webp", svg: "image/svg+xml", html: "text/html",
+        htm: "text/html", csv: "text/csv", json: "application/json", txt: "text/plain",
+        md: "text/markdown", py: "text/plain", js: "text/plain", sh: "text/plain",
+        mp4: "video/mp4", mp3: "audio/mpeg", wav: "audio/wav", zip: "application/zip",
+        xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        xls: "application/vnd.ms-excel",
+        docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        doc: "application/msword",
+        pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        ppt: "application/vnd.ms-powerpoint"
+      }[ext] || "application/octet-stream"
+    );
+  }
+
+  function status(text, kind) {
+    var el = byId("gbPreviewStatus");
+    if (!el) return;
+    el.textContent = text || "";
+    el.className = "gb-preview-status" + (kind ? " " + kind : "");
+  }
+
+  function revoke() {
+    if (state.objectUrl) {
+      try {
+        URL.revokeObjectURL(state.objectUrl);
+      } catch (e) {
+        state.objectUrl = null;
       }
       state.objectUrl = null;
     }

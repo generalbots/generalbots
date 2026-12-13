@@ -572,3 +572,13 @@ migration-cutover-gate-freeze-detail = Устаревший источник д�
 migration-cutover-gate-rollback = Проверка отката пройдена
 migration-cutover-gate-rollback-detail = Проверка отката записана или явно отменена.
 migration-cutover-manifest-downloading = Манифест вывода из эксплуатации открывается в новой вкладке.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+migration-map-summary = {mapped} сопоставлено · {unmatched} нерешено · {dirty} не сохранено · {duplicates} дубликатов · план {plan} · {validation}
+migration-map-validation-none = Не проверено
+migration-map-validation-running = Проверка
+migration-map-validation-ready = Проверено
+migration-map-validation-blocked = Заблокировано
+migration-map-validation-stale = Устарело

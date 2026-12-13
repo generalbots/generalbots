@@ -75,6 +75,8 @@ administrative timeline.
 
 - The catalog is the Office taxonomy; it does not list unrelated webhook
   families from other crates.
+- The inspector's initial window is the 300 most recent native envelopes; older
+  history is not replayed on open.
 - A dead letter stays in the ledger until it is replayed or pruned by the
   delivery store.
 - The browser fallback reports a stream failure in the status line; it does not

@@ -572,3 +572,13 @@ migration-cutover-gate-freeze-detail = カットオーバー期間中、旧ソ�
 migration-cutover-gate-rollback = ロールバック訓練合格
 migration-cutover-gate-rollback-detail = ロールバック訓練が記録されているか、明示的に免除されています。
 migration-cutover-manifest-downloading = 廃止マニフェストを新しいタブで開いています。
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+migration-map-summary = {mapped} 件マッピング済み · {unmatched} 件未解決 · {dirty} 件未保存 · {duplicates} 件重複 · 計画 {plan} · {validation}
+migration-map-validation-none = 未検証
+migration-map-validation-running = 検証中
+migration-map-validation-ready = 検証済み
+migration-map-validation-blocked = ブロック中
+migration-map-validation-stale = 古い

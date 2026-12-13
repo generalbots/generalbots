@@ -83,7 +83,8 @@
         if (!match) return;
         tab.term.scrollToLine(Math.max(0, match.row - Math.floor(tab.term.rows / 3)));
         tab.term.select(match.col, match.row, match.len);
-        if (tab === app.activeTab()) tab.term.focus();
+        /* Keep focus where the user is: the find input after typing/Enter, or
+         * the terminal after F3. closeFind() restores the terminal explicitly. */
     }
 
     function updateCount(app) {

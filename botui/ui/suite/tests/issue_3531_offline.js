@@ -248,6 +248,7 @@ check("every locale carries the new checklist and evidence strings", () => {
         "kyc-check-documents-missing", "kyc-check-document-restricted",
         "kyc-check-risk", "kyc-check-risk-hint", "kyc-check-risk-none",
         "kyc-check-decision", "kyc-check-decision-done", "kyc-check-decision-hint",
+        "kyc-check-liveness", "kyc-check-liveness-hint", "kyc-check-liveness-done",
         "kyc-checklist-required", "kyc-checklist-readonly",
         "kyc-evidence-title", "kyc-evidence-item",
         "kyc-step-attention", "kyc-step-failed"

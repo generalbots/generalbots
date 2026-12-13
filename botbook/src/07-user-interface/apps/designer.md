@@ -27,8 +27,8 @@ flow language — the artifact is the BASIC script.
 |---|---|---|
 | Toolbar | — | New, Open, Save, Undo, Redo, Validate, Export, Search, Deploy, Magic, History, Edit Text |
 | Toolbox | `.toolbox-panel` | The 16 statement nodes, grouped in five sections |
-| Canvas | `#canvas`, `#canvas-inner` | Node graph and the connection layer (`#connections-layer`) |
-| Properties | `#properties-panel` | Editable fields of the selected node or connection |
+| Canvas | `#canvas`, `#canvas-inner` | Node graph, the connection layer (`#connections-layer`) and the alignment guide layer (`#designer-guides`) |
+| Properties | `#properties-panel` | Editable fields of the selected node, exact X/Y/W/H geometry (`#designer-geometry-group`) and the component hierarchy (`#designer-hierarchy`) |
 | Magic | `#magic-panel` | AI suggestions for the current graph |
 | Minimap | `#minimap` | Overview of the graph with a viewport rectangle |
 | Status bar | `#node-count`, `#connection-count`, `#zoom-value`, `#save-status` | Node and connection counts, zoom, last save state |

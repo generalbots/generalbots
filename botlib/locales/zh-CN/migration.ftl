@@ -572,3 +572,13 @@ migration-cutover-gate-freeze-detail = 在切换窗口期间，旧源为只读�
 migration-cutover-gate-rollback = 回滚演练通过
 migration-cutover-gate-rollback-detail = 回滚演练已记录或已明确豁免。
 migration-cutover-manifest-downloading = 停用清单正在新标签页中打开。
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+migration-map-summary = {mapped} 个已映射 · {unmatched} 个未解决 · {dirty} 个未保存 · {duplicates} 个重复 · 计划 {plan} · {validation}
+migration-map-validation-none = 未验证
+migration-map-validation-running = 正在验证
+migration-map-validation-ready = 已验证
+migration-map-validation-blocked = 已阻止
+migration-map-validation-stale = 已过期

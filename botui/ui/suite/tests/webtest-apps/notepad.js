@@ -4,6 +4,8 @@ var h = require("./00_harness");
 h.test("NOTEPAD: files exist", function () {
   h.assert(h.fileExists("notepad/notepad.js"), "notepad.js missing");
   h.assert(h.fileExists("notepad/modules/13_delta.js"), "notepad delta module missing");
+  h.assert(h.fileExists("notepad/modules/20_find.js"), "notepad find module missing");
+  h.assert(h.fileExists("notepad/modules/25_rewrite.js"), "notepad rewrite module missing");
 });
 
 h.test("NOTEPAD: mounts after load (readyState complete)", function () {

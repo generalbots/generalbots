@@ -2,16 +2,11 @@ use super::*;
 use botschema::{calendar_events, calendars};
 
 // #3510 — a shared free slot is a window where every selected calendar is
-// free. The overlap check for a single calendar already lives in `conflicts.rs`
-// (used while dragging); this module answers the "when can we all meet?"
-// question and is the only mounted caller of the interval search.
-//
-// The window is sliced into UTC days so work hours (`day_start_minute` ..
-// `day_end_minute`) do not leak into the next day. Busy intervals are expanded
-// by the buffer, merged, and subtracted from each day's working window.
+// free. The single-calendar overlap check lives in `conflicts.rs` (used while
+// dragging); this module answers "when can we all meet?" by subtracting the
+// merged, buffered busy intervals from each day's working window.
 
-/// Upper bound on the searched window; a year-long scan would load the whole
-/// table and is never what the dialog asks for.
+/// A year-long scan would load the whole table and is never what the dialog asks for.
 pub(crate) const MAX_WINDOW_DAYS: i64 = 31;
 pub(crate) const MAX_SLOTS: usize = 50;
 const MINUTES_PER_DAY: i64 = 24 * 60;
@@ -73,17 +68,11 @@ fn default_duration() -> i64 {
     30
 }
 
-fn default_day_start() -> i64 {
-    0
-}
+fn default_day_start() -> i64 { 0 }
 
-fn default_day_end() -> i64 {
-    MINUTES_PER_DAY
-}
+fn default_day_end() -> i64 { MINUTES_PER_DAY }
 
-fn default_max_slots() -> usize {
-    20
-}
+fn default_max_slots() -> usize { 20 }
 
 /// Request with every unbounded field clamped to a value the interval search can
 /// finish with. `None` means the window itself is unusable (empty, inverted).

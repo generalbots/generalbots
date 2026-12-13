@@ -194,10 +194,10 @@
       category: categoryLabel(category)
     });
     return chat.mount({
-      title: t("migration-chat-title", "Explain this mapping warning"),
+      title: t("migration-chat-explain", "Explain this mapping warning"),
       entity: { type: "app", id: "migration", name: t("migration-eyebrow", "Migration") },
       context: context,
-      question: t("migration-chat-question", "Explain this mapping warning."),
+      question: t("migration-chat-explain", "Explain this mapping warning"),
       id: "migration-" + (step || "warning"),
       recheck: recheck
     });

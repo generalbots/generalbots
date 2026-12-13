@@ -124,7 +124,7 @@
 <!-- Members Modal -->
 <div id="members-modal" class="xrm-modal" style="display: none;">
     <div class="xrm-modal-overlay" onclick="hideMembersModal()"></div>
-    <div class="xrm-modal-content" style="max-width: 700px;">
+    <div class="xrm-modal-content" style="max-width: 700px;" role="dialog" aria-modal="true" aria-labelledby="members-modal-title">
         <div class="xrm-modal-header">
             <h2 id="members-modal-title">List Members</h2>
             <button class="xrm-modal-close" onclick="hideMembersModal()" data-i18n-aria-label="action-close" data-i18n-title="action-close">
@@ -163,9 +163,9 @@
 <!-- Import Modal -->
 <div id="import-modal" class="xrm-modal" style="display: none;">
     <div class="xrm-modal-overlay" onclick="hideImportModal()"></div>
-    <div class="xrm-modal-content" style="max-width: 500px;">
+    <div class="xrm-modal-content" style="max-width: 500px;" role="dialog" aria-modal="true" aria-labelledby="import-modal-title">
         <div class="xrm-modal-header">
-            <h2>Import Contacts to List</h2>
+            <h2 id="import-modal-title">Import Contacts to List</h2>
             <button class="xrm-modal-close" onclick="hideImportModal()" data-i18n-aria-label="action-close" data-i18n-title="action-close">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
@@ -184,7 +184,9 @@
             <div id="import-preview" class="lm-import-preview" role="region" aria-live="polite"></div>
             <div class="xrm-form-actions">
                 <button class="btn-secondary" onclick="hideImportModal()">Cancel</button>
-                <button class="btn-primary" onclick="processImport()">Import</button>
+                <button class="btn-primary" type="button" onclick="processImport()">
+                    <span data-i18n="segments-preview-title">Preview</span>
+                </button>
             </div>
         </div>
     </div>
@@ -263,7 +265,11 @@
 <script src="/suite/lists/modules/04_preview.js"></script>
 <script src="/suite/lists/modules/05_render.js"></script>
 <script src="/suite/lists/modules/06_dialog.js"></script>
-<script src="/suite/lists/modules/07_membership.js?v=1"></script>
+<script src="/suite/lists/modules/07_membership.js?v=2"></script>
+<script src="/suite/lists/modules/08_membership_panel.js?v=1"></script>
+<script src="/suite/lists/modules/09_membership_import.js?v=1"></script>
+<script src="/suite/lists/modules/08_membership_panel.js?v=1"></script>
+<script src="/suite/lists/modules/09_membership_import.js?v=1"></script>
 <script src="/suite/js/entity-chat.js?v=1"></script>
 <script src="/suite/lists/modules/99_init.js"></script>
 <!-- Every other suite app registers its delta renderer; the lists fragment did

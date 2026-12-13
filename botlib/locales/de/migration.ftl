@@ -572,3 +572,13 @@ migration-cutover-gate-freeze-detail = Die Altquelle ist während des Umstellung
 migration-cutover-gate-rollback = Rollback-Test bestanden
 migration-cutover-gate-rollback-detail = Ein Rollback-Test ist erfasst oder ausdrücklich erlassen.
 migration-cutover-manifest-downloading = Das Außerbetriebnahme-Manifest wird in einem neuen Tab geöffnet.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+migration-map-summary = {mapped} zugeordnet · {unmatched} ungelöst · {dirty} ungespeichert · {duplicates} Duplikate · Plan {plan} · {validation}
+migration-map-validation-none = Nicht validiert
+migration-map-validation-running = Wird validiert
+migration-map-validation-ready = Validiert
+migration-map-validation-blocked = Blockiert
+migration-map-validation-stale = Veraltet

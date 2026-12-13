@@ -114,16 +114,18 @@ The Office event surface has two transports. Both are mounted in
 ### JSON endpoints (bearer token required)
 
 These three routes are wrapped in `require_auth` middleware
-(`commerce.rs:276-284`) and admitted by the default-deny RBAC catalogue
+(`commerce.rs:198-225`) and admitted by the default-deny RBAC catalogue
 (`botserver/crates/botsecurity-auth/src/rbac_middleware/routes_user/app_routes.rs`).
-A caller without a verified session receives 401; the catalogue grants these
-routes to any authenticated caller, so no extra role is required.
+A caller without a verified session receives 401. Dead-letter inspection and
+replay additionally require an administrator; publish is available to any
+authenticated caller because its event is written into that caller's own
+tenant pipeline.
 
 | Method | Path | Purpose | Source |
 |---|---|---|---|
-| GET | `/api/events/dead-letters` | Privacy-safe dead-letter-queue summary for the admin UI | `commerce.rs:97-100` |
-| POST | `/api/events/replay` | Exactly-once replay by idempotency key; body `{"idempotency_key": "..."}` | `commerce.rs:102-132` |
-| POST | `/api/events/publish` | Emit one metadata-only event. Accepts `event_type`, optional `doc_id`, `workspace_id`, `actor_id` and `webhook_url`; clients never supply content or an event id | `commerce.rs:134-169` |
+| GET | `/api/events/dead-letters` | Privacy-safe dead-letter-queue summary for the admin UI | `commerce.rs:54-64` |
+| POST | `/api/events/replay` | Exactly-once replay by idempotency key; body `{"idempotency_key": "..."}` | `commerce.rs:66-98` |
+| POST | `/api/events/publish` | Emit one metadata-only event. Accepts `event_type`, optional `doc_id`, `workspace_id`, `actor_id` and `webhook_url`; clients never supply content or an event id | `commerce.rs:100-146` |
 
 `POST /api/events/replay` answers 200 with the delivery receipt (including a
 `deduped` flag), 404 for an unknown key, 409 when the subscription is gone and
@@ -135,7 +137,7 @@ an unknown or invalid event type.
 `EventSource` and `WebSocket` upgrades cannot set an `Authorization` header, so
 both streams verify the credential inside the handler: the `?access_token=`
 query parameter or the `gb-access-token` cookie, resolved by
-`token_authenticated` (`commerce.rs:61-65`). A missing or invalid token answers
+`token_caller` (`events_stream.rs:66-70`). A missing or invalid token answers
 401 `authentication_required`. At the transport layer they are declared as
 capabilities in
 `botserver/crates/botsecurity-auth/src/auth_api/public_routes.rs:178-179`, so
@@ -143,11 +145,17 @@ the request reaches that check; the JSON API above is never anonymous.
 
 | Method | Path | Transport | Source |
 |---|---|---|---|
-| GET | `/ws/events/stream` | Server-Sent Events (`event: native`), supports `?types=` filtering | `commerce.rs:171-222` |
-| GET | `/ws/events` | WebSocket, same `?types=` filtering and token rules | `commerce.rs:224-241` |
+| GET | `/ws/events/stream` | Server-Sent Events (`event: native`), supports `?types=` filtering | `events_stream.rs:139-185` |
+| GET | `/ws/events` | WebSocket, same `?types=` filtering and token rules | `events_stream.rs:187-252` |
+
+`?types=` is a comma-separated filter. A filtered subscription starts at the
+tail and is available to any authenticated caller (the suite automation uses
+this path). An empty or absent filter is the administrative inspector: it
+answers `403 admin_required` without an administrator identity and opens with
+the most recent 300 native envelopes before continuing live (`ADMIN_BACKLOG`).
 
 The `sheet.exported` wire name is accepted as a singular alias for the
-taxonomy's `sheets.exported` event (`commerce.rs:23-31`).
+taxonomy's `sheets.exported` event (`events_stream.rs:35-41`).
 
 ### Operator UAT checklist (#2503)
 

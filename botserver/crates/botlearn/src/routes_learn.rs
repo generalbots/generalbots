@@ -69,9 +69,9 @@ async fn list_courses_handler(
     Extension(user): Extension<AuthenticatedUser>,
     headers: HeaderMap,
 ) -> Result<Json<Vec<serde_json::Value>>, (StatusCode, String)> {
-    // #3536 — the catalog carries the caller's enrollment state and progress so
-    // a card can say Enrolled/Continue and the console can resume the last
-    // confirmed course without inventing a lesson position.
+    // #3536 — the catalog carries the caller's enrollment state, the authored
+    // outline and the last lesson the learner opened, so Continue resumes that
+    // exact lesson and the percentage comes from completed lessons only.
     let user_id = resolved_user_id(&headers, &user);
     let enrollments = content_store::enrollments_for(user_id);
     let courses = content_store::list_courses();
@@ -291,9 +291,27 @@ async fn save_content_handler(
 /// (`completed: true`). Progress is recomputed from the course outline, so the
 /// client cannot claim a percentage it did not earn (#3536).
 async fn update_progress_handler(
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Path(enrollment_id): Path<Uuid>,
     Json(payload): Json<ProgressUpdateRequest>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let user_id = require_user(&headers, &user)?;
+    match content_store::enrollment_progress(enrollment_id) {
+        Some((enrollment, _)) if enrollment.user_id == user_id => {}
+        Some(_) => {
+            return Err((
+                StatusCode::FORBIDDEN,
+                "This enrollment belongs to another learner".to_string(),
+            ))
+        }
+        None => {
+            return Err((
+                StatusCode::NOT_FOUND,
+                format!("Enrollment {enrollment_id} not found"),
+            ))
+        }
+    }
     match content_store::record_lesson(enrollment_id, payload.lesson_id, payload.completed) {
         Some(Ok((enrollment, progress))) => Ok(Json(serde_json::json!({
             "enrollment": enrollment,
@@ -308,8 +326,26 @@ async fn update_progress_handler(
 }
 
 async fn complete_course_handler(
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
     Path(enrollment_id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let user_id = require_user(&headers, &user)?;
+    match content_store::enrollment_progress(enrollment_id) {
+        Some((enrollment, _)) if enrollment.user_id == user_id => {}
+        Some(_) => {
+            return Err((
+                StatusCode::FORBIDDEN,
+                "This enrollment belongs to another learner".to_string(),
+            ))
+        }
+        None => {
+            return Err((
+                StatusCode::NOT_FOUND,
+                format!("Enrollment {enrollment_id} not found"),
+            ))
+        }
+    }
     match content_store::complete(enrollment_id) {
         Some(Ok((enrollment, certificate))) => Ok(Json(serde_json::json!({
             "enrollment": enrollment,

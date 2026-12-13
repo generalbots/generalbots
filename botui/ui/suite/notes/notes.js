@@ -274,6 +274,61 @@
     return -1;
   }
 
+  function textChanged(key, value) {
+    const items = list();
+    const at = indexOfKey(items, key);
+    if (at === -1 || typeof value !== "string") return false;
+    if (textBases[key] === undefined) textBases[key] = String(items[at].text || "");
+    if (textBases[key] === value) return true;
+    if (!serverMode) {
+      const local = readLocal();
+      const index = indexOfKey(local, key);
+      if (index === -1) return false;
+      local[index].text = value;
+      writeLocal(local);
+      clearTimeout(textTimers[key]);
+      textTimers[key] = setTimeout(function () { flushText(key); }, 700);
+      return true;
+    }
+    clearTimeout(patchTimers[key]);
+    if (failedPatches[key] !== undefined) {
+      delete failedPatches[key];
+      updateStatus();
+    }
+    patchTimers[key] = setTimeout(function () {
+      api("/api/notes/" + encodeURIComponent(key), {
+        method: "PATCH",
+        body: JSON.stringify({ text: value }),
+      }).then(function () {
+        const current = serverNotes[indexOfKey(serverNotes, key)];
+        if (current) current.text = value;
+        if (failedPatches[key] === value) delete failedPatches[key];
+        updateStatus();
+        flushText(key);
+      }).catch(function (err) {
+        failedPatches[key] = value;
+        updateStatus();
+        window.gbLog && window.gbLog.warn ? window.gbLog.warn("notes: patch failed: " + err) : null;
+      });
+    }, 600);
+    return true;
+  }
+
+  function flushText(key) {
+    clearTimeout(textTimers[key]);
+    delete textTimers[key];
+    const before = textBases[key];
+    delete textBases[key];
+    if (before === undefined) return false;
+    const items = list();
+    const at = indexOfKey(items, key);
+    if (at === -1) return false;
+    const after = String(items[at].text || "");
+    if (before === after) return false;
+    recordUndo({ kind: "text", key: String(key), before: before, after: after });
+    return true;
+  }
+
   function patch(key, text) {
     if (typeof text !== "string") return false;
     if (serverMode) {
@@ -303,10 +358,75 @@
     return true;
   }
 
-  function remove(key) {
+  function move(key, x, y) {
+    if (typeof x !== "number" || typeof y !== "number" || !isFinite(x) || !isFinite(y)) return false;
+    const nx = Math.max(0, Math.round(x));
+    const ny = Math.max(0, Math.round(y));
     if (serverMode) {
       const at = indexOfKey(serverNotes, key);
       if (at === -1) return false;
+      serverNotes[at].x = nx;
+      serverNotes[at].y = ny;
+      api("/api/notes/" + encodeURIComponent(key), {
+        method: "PATCH",
+        body: JSON.stringify({ x: nx, y: ny }),
+      }).catch(function (err) {
+        window.gbLog && window.gbLog.warn ? window.gbLog.warn("notes: move failed: " + err) : null;
+      });
+      render();
+      return true;
+    }
+    const items = readLocal();
+    const at = indexOfKey(items, key);
+    if (at === -1) return false;
+    items[at].x = nx;
+    items[at].y = ny;
+    writeLocal(items);
+    render();
+    return true;
+  }
+
+  function restore(note) {
+    if (!note) return false;
+    const copy = Object.assign({}, note);
+    if (serverMode) {
+      api("/api/notes", {
+        method: "POST",
+        body: JSON.stringify({
+          text: String(copy.text || ""),
+          color: copy.color,
+          x: typeof copy.x === "number" ? Math.round(copy.x) : null,
+          y: typeof copy.y === "number" ? Math.round(copy.y) : null,
+        }),
+      }).then(function (created) {
+        serverNotes.unshift(Object.assign(copy, {
+          id: created.id,
+          ts: created.ts,
+          role: "owner",
+          mine: true,
+          text: copy.text,
+          color: copy.color,
+        }));
+        render();
+      }).catch(function (err) {
+        window.gbLogError ? gbLogError(err, "restore") : console.error("restore", err);
+      });
+      return true;
+    }
+    const items = readLocal();
+    items.push(copy);
+    items.sort(function (a, b) { return (Number(b.ts) || 0) - (Number(a.ts) || 0); });
+    writeLocal(items);
+    render();
+    return true;
+  }
+
+  function remove(key, options) {
+    const record = !!(options && options.record);
+    if (serverMode) {
+      const at = indexOfKey(serverNotes, key);
+      if (at === -1) return false;
+      const snapshot = Object.assign({}, serverNotes[at]);
       api("/api/notes/" + encodeURIComponent(key), { method: "DELETE" })
         .then(function () {
           serverNotes.splice(at, 1);
@@ -314,6 +434,7 @@
             delete failedPatches[String(key)];
             updateStatus();
           }
+          if (record) recordUndo({ kind: "delete", key: String(key), note: snapshot });
           render();
         })
         .catch(function (err) {
@@ -324,8 +445,10 @@
     const items = readLocal();
     const at = indexOfKey(items, key);
     if (at === -1) return false;
+    const snapshot = Object.assign({}, items[at]);
     items.splice(at, 1);
     writeLocal(items);
+    if (record) recordUndo({ kind: "delete", key: String(key), note: snapshot });
     render();
     return true;
   }
@@ -351,5 +474,9 @@
     boot();
   }
 
-  window.GBNotes = { add: add, patch: patch, remove: remove, render: render, sync: syncFromServer };
+  window.GBNotes = {
+    add: add, patch: patch, remove: remove, render: render, sync: syncFromServer,
+    move: move, restore: restore, textChanged: textChanged, flushText: flushText,
+    recordUndo: recordUndo, list: list, keyOf: entryKey,
+  };
 })();

@@ -83,6 +83,23 @@ uses PKCE and the exchanged token stays in the vault.
   every user in that installation connects with their own account.
 - **Precedence.** A client stored in the vault always wins over the managed
   one, so an operator can replace the shipped app without a rebuild.
+- **Cancel and resume.** Dismissing the provider consent screen returns to the
+  same catalog with nothing changed. Authorizing a provider that already has an
+  active connection updates that grant instead of creating a second connection.
+
+### Guided setup
+
+Opening a provider shows a four-step setup pane: required permissions, target
+location, credential test and first sync. The permission review is recorded as
+an acknowledgement; the scopes themselves are not widened. The credential test
+validates the stored envelope and is reported as *ready*, never as an import.
+
+A dry run is a preview: it reports how many items the first import would touch
+and writes nothing. After an import, the pane reports imported, skipped and
+failed counts from the transfer job. A partial job keeps the successful items
+and offers a retry that replays the same request; the import ledger skips what
+was already written, so only unresolved items are attempted. A verified first
+sync links to the destination view.
 
 ### Connected Services
 

@@ -256,6 +256,11 @@ function testPendingLockAndShortcuts() {
         assert.strictEqual(search.focused, true, "F2 focuses the scan field");
         booted.document._listeners.keydown[0]({ key: "7", target: booted.document.body, preventDefault() {} });
         assert.strictEqual(search.value, "7", "a scan fired outside the field lands there");
+        const card = new E("div");
+        card.setAttribute("role", "button");
+        let prevented = false;
+        booted.document._listeners.keydown[0]({ key: " ", target: card, preventDefault() { prevented = true; } });
+        assert.strictEqual(prevented, false, "buttons and role=button cards keep their own Space/Enter handling");
         app.addToCart("p-caf");
         app.state.pendingOrder = { order: { client_reference: "ref-lock", total: 4.5 }, at: 1 };
         const before = app.state.cart.length;

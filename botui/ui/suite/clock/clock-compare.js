@@ -20,7 +20,6 @@
         instant: new Date(),
         zones: [],
         manual: [],
-        timer: null,
         chat: null,
     };
 
@@ -281,11 +280,11 @@
         if (open) open.addEventListener('click', openCalendar);
         bindChat();
         render();
-        state.timer = window.setInterval(function () {
+        box.addEventListener('gb-clock-tick', function () {
             if (document.hidden) return;
             renderZones();
             syncInputs();
-        }, 60000);
+        });
     }
 
     window.GBClockCompare = {

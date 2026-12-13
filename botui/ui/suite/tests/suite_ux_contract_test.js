@@ -81,7 +81,7 @@ has("migration/modules/07_exec_preview.js", "REVIEW ONLY", "preview fixture is e
 /* ── #3555 retired entries and aliases ──────────────────────────────────── */
 const ownership = read("botserver/src/apps/registry/ownership_guard_tests.rs");
 check(/clock-widget/.test(registry) && /"clock-widget": "clock"/.test(registry), "clock-widget is an alias, not a second tile");
-check(/"templates": "campaigns"/.test(registry), "templates deep links route to Campaigns");
+check(/\btemplates:\s*"campaigns"/.test(registry), "templates deep links route to Campaigns");
 check(/concierge:/.test(registry) && /compliance:/.test(registry), "removed apps have a dismissible explanation");
 check(/RETIRED_IDS/.test(ownership) && /"clock-widget"/.test(ownership), "server guard pins the same retired ids");
 check(/removed_apps_are_not_registered/.test(read("botserver/src/apps/registry/launcher_split_tests.rs")), "server test proves retired ids are not launched");
@@ -131,7 +131,7 @@ check(/ArrowRight|Home|End/.test(suite("integrations/modules/04_events_b.js")), 
 
 /* ── #3596 workspace members panel ─────────────────────────────────────── */
 const workspace = suite("workspace/workspace.html");
-check(/id="members-panel-toggle"[\s\S]*?aria-expanded="false"[\s\S]*?aria-controls="members-panel-content"/.test(workspace), "members toggle names and controls its panel");
+check(/id="members-panel-toggle"[\s\S]*?aria-controls="members-panel-content"/.test(workspace) && /id="members-panel-toggle"[\s\S]*?aria-expanded="false"/.test(workspace), "members toggle names and controls its panel");
 check(/panel-toggle-label[^>]*data-i18n="workspace-members"/.test(workspace), "members toggle has a visible localized name");
 check(/id="members-panel-content"[^>]*inert/.test(workspace), "collapsed member contents start outside the focus order");
 const workspaceJs = suite("workspace/workspace-inline.js");

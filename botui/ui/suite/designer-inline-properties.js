@@ -124,6 +124,12 @@
     }
     if (key === "x" || key === "y") applyPosition(key, value);
     else applySize(node, key, value);
+    if (key === "w" || key === "h") {
+      input.value = String(Math.round(node[key]));
+    } else {
+      var box = selected().measure(current());
+      input.value = String(Math.round(box[key]));
+    }
     save();
   }
 

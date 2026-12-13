@@ -572,3 +572,13 @@ migration-cutover-gate-freeze-detail = 컷오버 기간 동안 레거시 소스�
 migration-cutover-gate-rollback = 롤백 훈련 통과
 migration-cutover-gate-rollback-detail = 롤백 훈련이 기록되었거나 명시적으로 면제되었습니다.
 migration-cutover-manifest-downloading = 폐기 매니페스트를 새 탭에서 엽니다.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+migration-map-summary = {mapped}개 매핑됨 · {unmatched}개 미해결 · {dirty}개 미저장 · {duplicates}개 중복 · 계획 {plan} · {validation}
+migration-map-validation-none = 검증되지 않음
+migration-map-validation-running = 검증 중
+migration-map-validation-ready = 검증됨
+migration-map-validation-blocked = 차단됨
+migration-map-validation-stale = 오래됨

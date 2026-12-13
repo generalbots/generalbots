@@ -349,20 +349,12 @@ function showListStatus(message, isError) {
 function showListsStatus(message, isError) {
     var status = document.getElementById('lists-status');
     if (!status) return;
-    status.textContent = message || '';
-    status.hidden = !message;
+    status.textContent = message || ''; status.hidden = !message;
     status.classList.toggle('is-error', Boolean(isError));
 }
 
 var deletingList = false;
 var savingList = false;
-
-function setListSaveBusy(pending) {
-    var button = document.getElementById('list-save-btn');
-    if (!button) return;
-    button.disabled = pending;
-    button.setAttribute('aria-busy', pending ? 'true' : 'false');
-}
 
 async function saveList() {
     if (savingList) return;
@@ -379,8 +371,9 @@ async function saveList() {
         list_type: document.getElementById('list-type').value || 'static',
         query_text: document.getElementById('list-query').value || null,
     };
+    var saveBtn = document.getElementById('list-save-btn');
     savingList = true;
-    setListSaveBusy(true);
+    if (saveBtn) { saveBtn.disabled = true; saveBtn.setAttribute('aria-busy', 'true'); }
     try {
         await campaignsApi('/api/xrm/lists', { method: 'POST', body: JSON.stringify(payload) });
         closeListModal();
@@ -391,7 +384,7 @@ async function saveList() {
         showListStatus(t('campaigns-failed-save-list','Failed to save list') + (err && err.message ? ': ' + err.message : ''), true);
     } finally {
         savingList = false;
-        setListSaveBusy(false);
+        if (saveBtn) { saveBtn.disabled = false; saveBtn.setAttribute('aria-busy', 'false'); }
     }
 }
 
@@ -404,25 +397,15 @@ async function deleteList(id, trigger) {
     var card = trigger && typeof trigger.closest === 'function' ? trigger.closest('.campaign-card') : null;
     var title = card ? card.querySelector('.campaign-card-title') : null;
     var meta = card ? card.querySelector('.campaign-card-meta') : null;
-    var message = t('campaigns-delete-list-confirm','Delete this list?');
-    if (title) message += '\n' + title.textContent + (meta ? ' — ' + meta.textContent : '');
+    var message = t('campaigns-delete-list-confirm','Delete this list?') +
+        (title ? '\n' + title.textContent + (meta ? ' — ' + meta.textContent : '') : '');
     deletingList = true;
-    var confirmed = false;
-    try {
-        confirmed = await window.GBModal.confirm(message, {
-            title: t('campaigns-delete-list-title', 'Delete list?'),
-            confirmLabel: t('action-delete', 'Delete'),
-            destructive: true,
-        });
-    } catch (err) {
-        deletingList = false;
-        showListsStatus(t('campaigns-failed-delete-list','Failed to delete list'), true);
-        return;
-    }
-    if (!confirmed) {
-        deletingList = false;
-        return;
-    }
+    var confirmed = await window.GBModal.confirm(message, {
+        title: t('campaigns-delete-list-title', 'Delete list?'),
+        confirmLabel: t('action-delete', 'Delete'),
+        destructive: true,
+    }).catch(function () { return false; });
+    if (!confirmed) { deletingList = false; return; }
     try {
         await campaignsApi('/api/xrm/lists/' + encodeURIComponent(id), { method: 'DELETE' });
         showListsStatus(t('campaigns-list-deleted','List deleted.'));
@@ -432,9 +415,8 @@ async function deleteList(id, trigger) {
     } catch (err) {
         console.error('Delete list failed:', err);
         showListsStatus(t('campaigns-failed-delete-list','Failed to delete list') + (err && err.message ? ': ' + err.message : ''), true);
-    } finally {
-        deletingList = false;
     }
+    deletingList = false;
 }
 
 async function loadLists() {
@@ -447,7 +429,7 @@ async function loadLists() {
             return;
         }
         grid.innerHTML = lists.map(function (l) {
-            return '<div class="campaign-card"><div class="campaign-card-header"><span class="campaign-card-title">' + escHtml(l.name) + '</span><span class="campaign-card-badge">' + escHtml(l.list_type || 'static') + '</span></div><div class="campaign-card-meta">' + (l.member_count || l.contact_count || 0) + ' ' + escHtml(t('campaigns-members','members')) + '</div><div class="campaign-card-actions"><button class="btn-secondary" onclick="deleteList(\'' + l.id + '\')">' + escHtml(t('action-delete','Delete')) + '</button></div></div>';
+            return '<div class="campaign-card"><div class="campaign-card-header"><span class="campaign-card-title">' + escHtml(l.name) + '</span><span class="campaign-card-badge">' + escHtml(l.list_type || 'static') + '</span></div><div class="campaign-card-meta">' + (l.member_count || l.contact_count || 0) + ' ' + escHtml(t('campaigns-members','members')) + '</div><div class="campaign-card-actions"><button class="btn-secondary" onclick="deleteList(\'' + l.id + '\', this)">' + escHtml(t('action-delete','Delete')) + '</button></div></div>';
         }).join('');
     } catch (err) {
         grid.innerHTML = '<div class="pipeline-column" style="grid-column: 1 / -1;"><div style="padding: 40px; text-align: center; color: var(--text-secondary);">' + escHtml(t('campaigns-failed-load-lists','Failed to load lists')) + '</div></div>';

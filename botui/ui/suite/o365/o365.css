@@ -41,6 +41,7 @@
 .o365-badge{padding:2px 8px;border-radius:var(--id-radius-pill);font-size:var(--text-2xs);font-weight:600;text-transform:uppercase}
 .o365-badge.connected,.o365-badge.active,.o365-badge-connected{background:var(--id-success-soft);color:var(--id-success-text)}
 .o365-badge.disconnected,.o365-badge.inactive,.o365-badge-disconnected{background:var(--id-fill);color:var(--id-muted)}
+.o365-badge-error{background:var(--id-danger-soft);color:var(--id-danger-text)}
 .o365-badge.folder{background:var(--id-accent-soft);color:var(--id-accent-text)}
 .o365-badge.file{background:var(--id-fill);color:var(--id-text)}
 .o365-breadcrumb{display:flex;align-items:center;gap:4px;padding:8px 0;margin-bottom:12px;flex-wrap:wrap}
@@ -120,6 +121,14 @@
   color: var(--id-danger-icon);
 }
 
+.o365-conn-items {
+  color: var(--id-muted);
+}
+
 .o365-conn-refresh {
   margin-left: auto;
+}
+
+.o365-service-row {
+  align-items: flex-start;
 }

@@ -572,3 +572,13 @@ migration-cutover-gate-freeze-detail = L'origine legacy è in sola lettura duran
 migration-cutover-gate-rollback = Prova di rollback superata
 migration-cutover-gate-rollback-detail = Una prova di rollback è registrata o esplicitamente rinunciata.
 migration-cutover-manifest-downloading = Il manifesto di dismissione si sta aprendo in una nuova scheda.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+migration-map-summary = {mapped} mappati · {unmatched} irrisolti · {dirty} non salvati · {duplicates} duplicati · piano {plan} · {validation}
+migration-map-validation-none = Non convalidato
+migration-map-validation-running = Convalida in corso
+migration-map-validation-ready = Convalidato
+migration-map-validation-blocked = Bloccato
+migration-map-validation-stale = Non aggiornato

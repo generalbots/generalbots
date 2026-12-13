@@ -572,3 +572,13 @@ migration-cutover-gate-freeze-detail = La source héritée est en lecture seule 
 migration-cutover-gate-rollback = Test de restauration réussi
 migration-cutover-gate-rollback-detail = Un test de restauration est enregistré ou explicitement dispensé.
 migration-cutover-manifest-downloading = Le manifeste de décommissionnement s'ouvre dans un nouvel onglet.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+migration-map-summary = {mapped} mappés · {unmatched} non résolus · {dirty} non enregistrés · {duplicates} doublons · plan {plan} · {validation}
+migration-map-validation-none = Non validé
+migration-map-validation-running = Validation
+migration-map-validation-ready = Validé
+migration-map-validation-blocked = Bloqué
+migration-map-validation-stale = Obsolète

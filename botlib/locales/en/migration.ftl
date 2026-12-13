@@ -572,3 +572,13 @@ migration-cutover-gate-freeze-detail = The legacy source is read-only for the cu
 migration-cutover-gate-rollback = Rollback drill passed
 migration-cutover-gate-rollback-detail = A rollback drill is recorded or explicitly waived.
 migration-cutover-manifest-downloading = The decommission manifest is opening in a new tab.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+migration-map-summary = {mapped} mapped · {unmatched} unresolved · {dirty} unsaved · {duplicates} duplicate · plan {plan} · {validation}
+migration-map-validation-none = Not validated
+migration-map-validation-running = Validating
+migration-map-validation-ready = Validated
+migration-map-validation-blocked = Blocked
+migration-map-validation-stale = Out of date

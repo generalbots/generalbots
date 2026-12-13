@@ -224,9 +224,13 @@
     A.render.renderAll();
     restoreDraft(draft);
     var denied = err && (err.status === 401 || err.status === 403);
+    var staleReview = err && err.message === "review_required";
     var template = denied
       ? A.format("approvals-status-denied", { error: err.message })
-      : A.format("approvals-status-decision-error", { error: err.message });
+      : staleReview
+        ? t("approvals-review-requires",
+          "Another reviewer acted or the case changed. Your note is preserved. Review the current revision before deciding.")
+        : A.format("approvals-status-decision-error", { error: err.message });
     A.setStatus(template, true);
     // #3612 — a stale review acknowledgement means a peer acted after this
     // panel was loaded. Reload the comparison and keep the private note.

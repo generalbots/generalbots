@@ -76,7 +76,11 @@
     }
     opts.headers = headers;
     var r = await fetch(url, opts);
-    if (!r.ok) throw new Error("HTTP " + r.status);
+    if (!r.ok) {
+      var failure = new Error("HTTP " + r.status);
+      failure.status = r.status;
+      throw failure;
+    }
     return r;
   }
 

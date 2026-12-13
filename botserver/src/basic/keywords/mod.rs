@@ -174,8 +174,10 @@ pub fn get_all_keywords() -> Vec<String> {
         "SEND SMS".to_string(),
         "ADD SUGGESTION".to_string(),
         "ADD_SUGGESTION_TOOL".to_string(),
+        // One spelling per form: `ADD SWITCHER` is rewritten to the runtime
+        // `ADD_SWITCHER` by `preprocess_basic.rs`, so advertising both would
+        // repeat the same catalog row once the spellings are normalized.
         "ADD SWITCHER".to_string(),
-        "ADD_SWITCHER".to_string(),
         "CLEAR SWITCHERS".to_string(),
         "CLEAR SUGGESTIONS".to_string(),
         "CLEAR TOOLS".to_string(),

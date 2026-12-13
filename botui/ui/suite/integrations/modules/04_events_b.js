@@ -1,5 +1,9 @@
 "use strict";
 (function (namespace) {
+    function t(key, fallback, params) {
+        return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+    }
+
     function clearFilters(root) {
         var state = namespace.getState(root);
         state.search = "";
