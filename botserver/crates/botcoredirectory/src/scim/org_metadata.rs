@@ -187,7 +187,7 @@ pub fn decode(raw: &str) -> Option<String> {
         .bytes()
         .filter(|b| !b.is_ascii_whitespace())
         .collect();
-    if bytes.is_empty() || bytes.len() % 4 != 0 {
+    if bytes.len() % 4 != 0 {
         return None;
     }
     let mut out = Vec::with_capacity(bytes.len() / 4 * 3);

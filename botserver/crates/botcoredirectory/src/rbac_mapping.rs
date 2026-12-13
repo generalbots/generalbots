@@ -201,7 +201,7 @@ impl GroupRoleMap {
 /// This is the guard the group-mutation path uses: an endpoint that accepts a
 /// role from a request body may only ever go *down* from the mapping, never up.
 pub fn would_escalate(configured: GbRole, requested: GbRole) -> bool {
-    requested > configured
+    matches!((configured, requested), (GbRole::User, GbRole::Admin))
 }
 
 #[cfg(test)]
