@@ -19,6 +19,7 @@
       A.state.selectedId = null;
       A.state.record = null;
       if (A.review) A.review.load(null);
+      if (A.route && typeof A.route.render === "function") A.route.render(null);
     }
     A.render.renderAll();
   }

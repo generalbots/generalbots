@@ -87,6 +87,7 @@ function searchLists(q) {
 }
 
 function renderLists(searchQuery) {
+    window.allLists = allLists;
     const grid = document.getElementById('listsList');
     let filtered = allLists;
     if (currentFilter !== 'all') {

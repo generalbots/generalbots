@@ -143,11 +143,11 @@ const browser = suite("browser/browser-inline.js");
 check(/data-close=/.test(browser) && /aria-label=/.test(browser), "browser tab close is a named control");
 check(/event\.stopPropagation\(\)/.test(browser), "closing a browser tab does not also activate it");
 check(/if \(index < state\.activePage\) state\.activePage -= 1/.test(browser), "closing a background tab keeps the active tab");
-check(/querySelector\('\.browser-tab\[data-idx=/.test(browser), "focus follows the surviving browser tab");
+check(/focusTab\(Math\.min\(index/.test(browser), "focus follows the tab nearest the closed position");
 const terminal = suite("js/terminal.js");
-check(/terminal-end-session/.test(terminal), "terminal close says it ends the session");
+check(/terminal-close-tab-confirm/.test(terminal) && /end its shell session/.test(terminal), "terminal close says it ends the shell session");
 check(/if \(index < this\.active\) this\.active -= 1/.test(terminal), "closing a background terminal keeps the active tab");
-check(/botcoder-term-tab-add/.test(terminal) && /focus\(\)/.test(terminal), "focus falls back to the new-tab action");
+check(/botcoder-term-tab-add/.test(terminal) && /focus\(\)/.test(terminal), "terminal focus is restored after a close");
 
 /* ── #3600 KYC signing without a pointer ──────────────────────────────── */
 const kyc = suite("kyc/kyc.html");

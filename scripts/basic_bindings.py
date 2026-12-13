@@ -438,21 +438,31 @@ def check_self_test(bindings: dict) -> list[str]:
     """Inject the three regressions the guard must catch."""
     problems: list[str] = []
     rows = bindings["rows"]
-    verified = next((r for r in rows if r["profiles"]["default"]["status"] == "verified"), None)
+    # Argument-count injection only means something for a syntax binding: an
+    # alias or directive row is verified before its fixture is compared, so
+    # mutating that fixture proved nothing and the self-test passed vacuously.
+    verified = next(
+        (
+            row for row in rows
+            if row["profiles"]["default"]["status"] == "verified"
+            and row["profiles"]["default"]["binding"]
+            and row["profiles"]["default"]["binding"]["kind"] == "syntax"
+        ),
+        None,
+    )
     if not verified:
-        return ["self-test: no verified row to corrupt"]
+        return ["self-test: no verified syntax row to corrupt"]
     original = verified["bindings"]
     verified["bindings"] = []
     if classify(verified, bindings["profiles"]["default"])["status"] != "missing-binding":
         problems.append("self-test: injected missing binding was accepted")
     verified["bindings"] = original
     binding = verified["profiles"]["default"]["binding"]
-    if binding and binding["kind"] == "syntax":
-        saved = binding["fixture"]
-        binding["fixture"] = saved + " extra"
-        if classify(verified, bindings["profiles"]["default"])["status"] != "argument-count":
-            problems.append("self-test: injected argument count was accepted")
-        binding["fixture"] = saved
+    saved = binding["fixture"]
+    binding["fixture"] = saved + " extra"
+    if classify(verified, bindings["profiles"]["default"])["status"] != "argument-count":
+        problems.append("self-test: injected argument count was accepted")
+    binding["fixture"] = saved
     multi = next((r for r in rows if r["prefix_only"]), None)
     if multi:
         row = {"normalized": multi["normalized"], "bindings": [],

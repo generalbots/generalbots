@@ -595,3 +595,14 @@ jukebox-stop-label = Stop the instrumental station
 jukebox-tune = TUNE {station}
 jukebox-volume-down = Lower volume
 jukebox-volume-up = Raise volume
+
+# --- #3520 JukeBox station preview ---
+jukebox-chat-context = Selected station: {station}. Supported stations: {stations}.
+jukebox-no-track = The engine returned no track. Press retry.
+jukebox-press-play-station = PRESS PLAY TO START {station}
+jukebox-preview-differs = Preview: {station}. {playing} keeps playing until you tune.
+jukebox-preview-ready = Preview: {station}. Press play to start this station.
+jukebox-retrying = RETRYING {station} STATION
+jukebox-stopped = STOPPED
+jukebox-stopped-resume = STOPPED · PRESS PLAY TO RESUME
+jukebox-tuning = TUNING {station} STATION

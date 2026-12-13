@@ -317,7 +317,7 @@ window.CampStudio.actions = {
           { channels: failedChannels.join(", ") }
         );
       }
-      GBModal.alert(summary);
+      campaignsNotify(summary);
       window.CampStudio.monitor.load();
     } catch (err) {
       console.error("Publish error:", err);

@@ -595,3 +595,14 @@ jukebox-stop-label = Parar a estação instrumental
 jukebox-tune = SINTONIZAR {station}
 jukebox-volume-down = Diminuir volume
 jukebox-volume-up = Aumentar volume
+
+# --- #3520 JukeBox station preview ---
+jukebox-chat-context = Estação selecionada: {station}. Estações disponíveis: {stations}.
+jukebox-no-track = O mecanismo não retornou faixa. Pressione tentar novamente.
+jukebox-press-play-station = PRESSIONE TOCAR PARA INICIAR {station}
+jukebox-preview-differs = Prévia: {station}. {playing} continua tocando até você sintonizar.
+jukebox-preview-ready = Prévia: {station}. Pressione tocar para iniciar esta estação.
+jukebox-retrying = TENTANDO NOVAMENTE {station}
+jukebox-stopped = PARADO
+jukebox-stopped-resume = PARADO · PRESSIONE TOCAR PARA RETOMAR
+jukebox-tuning = SINTONIZANDO {station}

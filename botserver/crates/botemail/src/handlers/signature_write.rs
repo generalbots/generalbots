@@ -63,24 +63,6 @@ fn strip_html_tags(html: &str) -> String {
     cleaned.trim().to_string()
 }
 
-fn row_json(row: &EmailSignatureRow) -> Value {
-    json!({
-        "id": row.id,
-        "name": row.name,
-        "content_html": row.content_html,
-        "content_plain": row.content_plain,
-        "source_svg": row.source_svg,
-        "design": row.design_json,
-        "account_scope": row.account_scope,
-        "is_default": row.is_default,
-        "is_active": row.is_active,
-        "image_cid": row.image_cid,
-        "image_alt": row.image_alt,
-        "has_image": row.image_jpeg.as_ref().map(|bytes| !bytes.is_empty()).unwrap_or(false),
-        "updated_at": row.updated_at,
-    })
-}
-
 pub async fn create_signature(
     State(state): State<Arc<AppState>>,
     headers: axum::http::HeaderMap,

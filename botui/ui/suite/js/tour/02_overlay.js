@@ -148,6 +148,10 @@
     if (!def || !def.steps || !def.steps.length) return false;
     var allowed = typeof T.access === "function" ? T.access(appId) : { ok: true };
     if (!allowed.ok) return false;
+    if (options.force && typeof T.isAppInFront === "function" && !T.isAppInFront(appId) &&
+        typeof T.launchApp === "function") {
+      T.launchApp(appId);
+    }
     var root = options.root || T.appRoot(appId);
     if (!root) {
       /* Help resumes a closed app by opening it first (#3606). */

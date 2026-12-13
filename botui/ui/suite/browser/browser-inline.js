@@ -314,7 +314,7 @@
                 window.open(targetUrl, "_blank", "noopener,noreferrer");
             });
         }
-        if (typeof api.openAssist === "function") {
+        if (api.__hasAssist) {
             addAction(t("browser-embed-ask", "Explain this"), "browser-embed-secondary", function () {
                 setErrorContext(kind);
                 api.openAssist();
