@@ -1,4 +1,5 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
+<link rel="stylesheet" href="/suite/css/entity-chat.css" />
 <link rel="stylesheet" href="/suite/integrations/integrations.css">
 <link rel="stylesheet" href="/suite/integrations/integrations-controls.css">
 <link rel="stylesheet" href="/suite/integrations/integrations-catalog.css">
@@ -27,6 +28,8 @@
                     <span class="integrations-health-dot" aria-hidden="true"></span>
                     <span data-catalog-health-text data-i18n="integrations-loading-catalog">Loading catalog</span>
                 </span>
+                <button class="integrations-button integrations-button-subtle gb-entity-chat-trigger" type="button" id="integrations-ask-chat"
+                        data-i18n="integrations-ask-chat" data-i18n-aria-label="integrations-ask-chat">What does this connector need?</button>
                 <button class="integrations-button integrations-button-subtle" type="button" data-action="refresh" data-i18n="action-refresh">
                     Refresh
                 </button>
@@ -455,6 +458,8 @@
 
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
+<div id="integrations-chat-host" class="integrations-chat-host" aria-live="polite"></div>
+<script src="/suite/js/entity-chat.js"></script>
 <script src="/suite/integrations/modules/02_source_kind.js"></script>
 <script src="/suite/integrations/modules/01_state.js?v=2"></script>
 <script src="/suite/integrations/modules/01b_clipboard.js"></script>
@@ -462,6 +467,7 @@
 <script src="/suite/integrations/modules/02a_render_test_cell.js?v=1"></script>
 <script src="/suite/integrations/modules/03_details_fields.js?v=4"></script>
 <script src="/suite/integrations/modules/03b_connect_form.js?v=2"></script>
+<script src="/suite/integrations/modules/03c_setup_guide.js?v=1"></script>
 <script src="/suite/integrations/modules/03_details_panel.js?v=3"></script>
 <script src="/suite/integrations/modules/04_events_a.js?v=9"></script>
 <script src="/suite/integrations/modules/04_events_b.js?v=7"></script>

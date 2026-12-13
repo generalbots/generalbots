@@ -316,3 +316,61 @@ pub fn update_review(
         .map(|_| ())
         .map_err(|error| crate::ComplianceError::Database(error.to_string()))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn issue(status: &str, resolved_by: Option<Uuid>, notes: Option<&str>) -> DbComplianceIssue {
+        let now = Utc::now();
+        DbComplianceIssue {
+            id: Uuid::new_v4(),
+            org_id: Uuid::nil(),
+            bot_id: Uuid::nil(),
+            check_id: Some(Uuid::new_v4()),
+            severity: "high".to_string(),
+            title: "leaver retained access".to_string(),
+            description: "observed during the access review".to_string(),
+            remediation: Some("gate the offboarding checklist".to_string()),
+            due_date: Some(now),
+            assigned_to: Some(Uuid::new_v4()),
+            status: status.to_string(),
+            resolved_at: resolved_by.map(|_| now),
+            resolved_by,
+            resolution_notes: notes.map(str::to_string),
+            created_at: now,
+            updated_at: now,
+            branch_id: Uuid::new_v4(),
+        }
+    }
+
+    #[test]
+    fn a_resolved_issue_stays_pending_verification_until_verified() {
+        let verifier = Uuid::new_v4();
+        let action = action_from_issue(&issue("resolved", Some(verifier), Some("rechecked")));
+        assert_eq!(action.status, CorrectionStatus::PendingVerification);
+        assert!(!action.can_close());
+        let closure = action.closure.clone().expect("closure evidence");
+        assert_eq!(closure.verified_by, verifier);
+        assert_eq!(closure.evidence_reference, "rechecked");
+        assert!(!closure.effectiveness_checked);
+    }
+
+    #[test]
+    fn a_closed_issue_without_a_verifier_has_no_closure_evidence() {
+        let action = action_from_issue(&issue("closed", None, Some("done")));
+        assert_eq!(action.status, CorrectionStatus::Closed);
+        assert!(action.closure.is_none());
+    }
+
+    #[test]
+    fn an_issue_maps_onto_a_corrective_action() {
+        let action = action_from_issue(&issue("open", None, None));
+        assert_eq!(action.status, CorrectionStatus::Open);
+        assert_eq!(action.source, CorrectionSource::InternalAudit);
+        assert!(action.source_check_id.is_some());
+        assert_eq!(action.planned_action, "gate the offboarding checklist");
+        assert!(action.owner_id.is_some());
+        assert!(action.due_date.is_some());
+    }
+}

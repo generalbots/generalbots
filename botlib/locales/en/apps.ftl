@@ -1710,3 +1710,21 @@ memory-list-label = Memory list
 memory-detail-label = Memory detail
 memory-privacy-body = memories are scoped to your workspace branch. Private items are visible only to you; shared branch items are visible to members of the same workspace.
 memory-import-file-label = JSON file (array of {kind, content} objects)
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+o365-status-loading = Loading…
+o365-status-connected = Connected
+o365-status-empty = Connected · no results
+o365-status-denied = Permission denied
+o365-status-error = Could not load
+o365-status-uninitialized = Not checked yet
+o365-refresh-scope = Refresh this tab
+o365-permission-hint = Check that the workspace connection grants access to this service, then try again.
+o365-stat-files-folder = Files in this folder
+o365-help-setup = Help me set up this service
+o365-setup-title = Help me set up this service
+o365-setup-question = Help me set up this service and understand its permissions.
+o365-setup-context = {service} · {status}
+o365-chat-unavailable = Chat is not available here. Open Chat from the desktop for setup help.

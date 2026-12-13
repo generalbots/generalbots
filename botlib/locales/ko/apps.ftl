@@ -1710,3 +1710,21 @@ memory-list-label = 기억 목록
 memory-detail-label = 기억 세부정보
 memory-privacy-body = 기억은 워크스페이스 브랜치 범위입니다. 비공개 항목은 본인만, 공유 항목은 같은 워크스페이스 멤버가 볼 수 있습니다.
 memory-import-file-label = JSON 파일 ({kind, content} 객체 배열)
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+o365-status-loading = 불러오는 중…
+o365-status-connected = 연결됨
+o365-status-empty = 연결됨 · 결과 없음
+o365-status-denied = 권한이 거부됨
+o365-status-error = 불러올 수 없음
+o365-status-uninitialized = 아직 확인되지 않음
+o365-refresh-scope = 이 탭 새로고침
+o365-permission-hint = 워크스페이스 연결이 이 서비스에 대한 액세스를 허용하는지 확인한 후 다시 시도하세요.
+o365-stat-files-folder = 이 폴더의 파일
+o365-help-setup = 이 서비스 설정을 도와주세요
+o365-setup-title = 이 서비스 설정을 도와주세요
+o365-setup-question = 이 서비스 설정과 권한을 이해하도록 도와주세요.
+o365-setup-context = {service} · {status}
+o365-chat-unavailable = 여기서는 채팅을 사용할 수 없습니다. 데스크톱에서 채팅을 열어 설정 도움말을 받으세요.

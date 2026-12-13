@@ -1707,3 +1707,21 @@ memory-list-label = メモリー一覧
 memory-detail-label = メモリー詳細
 memory-privacy-body = メモリーはワークスペースのブランチに属します。非公開は本人のみ、共有は同じワークスペースのメンバーに表示されます。
 memory-import-file-label = JSON ファイル ({kind, content} オブジェクトの配列)
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+o365-status-loading = 読み込み中…
+o365-status-connected = 接続済み
+o365-status-empty = 接続済み · 結果なし
+o365-status-denied = アクセスが拒否されました
+o365-status-error = 読み込めませんでした
+o365-status-uninitialized = まだ確認していません
+o365-refresh-scope = このタブを更新
+o365-permission-hint = ワークスペースの接続がこのサービスへのアクセスを許可しているか確認して、もう一度お試しください。
+o365-stat-files-folder = このフォルダーのファイル
+o365-help-setup = このサービスの設定を手伝ってください
+o365-setup-title = このサービスの設定を手伝ってください
+o365-setup-question = このサービスの設定と権限について説明してください。
+o365-setup-context = {service} · {status}
+o365-chat-unavailable = ここではチャットを利用できません。デスクトップからチャットを開いて設定のヘルプを利用してください。

@@ -1707,3 +1707,21 @@ memory-list-label = Erinnerungsliste
 memory-detail-label = Erinnerungsdetail
 memory-privacy-body = Erinnerungen gelten für Ihren Arbeitsbereichszweig. Private Elemente sehen nur Sie; geteilte sehen Mitglieder desselben Arbeitsbereichs.
 memory-import-file-label = JSON-Datei (Array von {kind, content}-Objekten)
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+o365-status-loading = Wird geladen…
+o365-status-connected = Verbunden
+o365-status-empty = Verbunden · keine Ergebnisse
+o365-status-denied = Zugriff verweigert
+o365-status-error = Konnte nicht geladen werden
+o365-status-uninitialized = Noch nicht geprüft
+o365-refresh-scope = Diesen Tab aktualisieren
+o365-permission-hint = Prüfen Sie, ob die Workspace-Verbindung Zugriff auf diesen Dienst gewährt, und versuchen Sie es erneut.
+o365-stat-files-folder = Dateien in diesem Ordner
+o365-help-setup = Helfen Sie mir, diesen Dienst einzurichten
+o365-setup-title = Helfen Sie mir, diesen Dienst einzurichten
+o365-setup-question = Helfen Sie mir, diesen Dienst einzurichten und seine Berechtigungen zu verstehen.
+o365-setup-context = {service} · {status}
+o365-chat-unavailable = Chat ist hier nicht verfügbar. Öffnen Sie Chat vom Desktop aus für Einrichtungshilfe.

@@ -15,7 +15,7 @@
 //!    an omission fails the build instead of surfacing as a missing screen.
 //!
 //! The database-side parity (legacy tables, archive-only decisions) lives with
-//! the migration connector: `main_module::migration::xrm::parity`.
+//! the migration connector: `main_module::migration::xrm::map`.
 
 mod capabilities;
 

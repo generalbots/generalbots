@@ -483,6 +483,30 @@
     display: none;
 }
 
+/* A wide window keeps the same handle the shared contract shows at medium
+ * width, and the width it sets is honoured by this app's list column. */
+.mail-panes > #mail-list {
+    flex: 0 0 var(--gb-pane-primary-size, clamp(220px, 38%, 360px));
+}
+
+@media (min-width: 1025px) {
+    .mail-panes .gb-panes-resize {
+        display: block;
+        flex: 0 0 8px;
+        align-self: stretch;
+        cursor: col-resize;
+        background: transparent;
+        border: 0;
+        border-left: 1px solid var(--id-line-soft);
+    }
+
+    .mail-panes .gb-panes-resize:hover,
+    .mail-panes .gb-panes-resize:focus-visible {
+        background: var(--id-accent-soft);
+        box-shadow: var(--id-focus);
+    }
+}
+
 /* ------------------------------------------------------------------ *
  * Reader tools, per-message reply bar, More menu, Chat context chip.   *
  * ------------------------------------------------------------------ */

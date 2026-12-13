@@ -84,6 +84,8 @@
       A.render.renderAll();
       announce(payload.approval);
       if (A.revision) A.revision.load(payload.approval);
+      var opened = document.querySelector('[data-action="view"][data-id="' + id + '"]');
+      if (opened) opened.focus({ preventScroll: true });
     }).catch(function (err) { A.setStatus(err.message, true); });
   }
 

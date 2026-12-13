@@ -322,6 +322,26 @@
     }
     renderFilter();
     renderToolbar();
+    if (!document.body.dataset.gbEventsKeys) {
+      document.body.dataset.gbEventsKeys = "1";
+      document.addEventListener("keydown", function (event) {
+        if (!document.getElementById("events-app") || event.target.matches("input, textarea, select")) return;
+        if (event.key === "p" || event.key === "P") {
+          event.preventDefault();
+          togglePause();
+          var button = document.getElementById("events-pause-btn");
+          if (button) button.focus();
+        } else if (event.key === "/") {
+          event.preventDefault();
+          var filterEl = document.getElementById("events-filter");
+          if (filterEl) filterEl.focus();
+        } else if (event.key === "Escape" && state.selected) {
+          state.selected = null;
+          renderTimeline();
+          renderInspector();
+        }
+      });
+    }
   }
 
   function init() {

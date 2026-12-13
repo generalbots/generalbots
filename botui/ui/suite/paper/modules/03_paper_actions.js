@@ -314,12 +314,17 @@
     document.addEventListener("htmx:afterSwap", function (event) {
       var target = event.detail && event.detail.target;
       if (target && (target.id === "ai-response-content" || (target.closest && target.closest("#ai-response-content")))) {
+        target.removeAttribute("data-paper-reviewed");
         decorate();
       }
     });
     document.addEventListener("htmx:afterRequest", function (event) {
       var path = (event.detail && event.detail.pathInfo && event.detail.pathInfo.requestPath) || "";
-      if (path.indexOf("/api/ui/paper/ai/") === 0) decorate();
+      if (path.indexOf("/api/ui/paper/ai/") === 0) {
+        var content = document.getElementById("ai-response-content");
+        if (content) content.removeAttribute("data-paper-reviewed");
+        decorate();
+      }
     });
     var status = document.getElementById("save-status");
     if (status) {

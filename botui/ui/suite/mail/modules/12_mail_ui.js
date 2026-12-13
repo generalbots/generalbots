@@ -261,10 +261,20 @@
     }
     var count = document.getElementById("folder-count");
     if (count && window.GBMailTriage) {
-      var total = window.GBMailTriage.rows().length;
-      count.textContent = total === 1
+      var rows = window.GBMailTriage.rows();
+      var total = rows.length;
+      var unread = rows.filter(function (row) {
+        return row.classList.contains("unread");
+      }).length;
+      var label = total === 1
         ? t("mail-count-one", "1 conversation")
         : t("mail-count-messages", "{count} conversations", { count: total });
+      if (unread > 0) {
+        // #3466 — the current mailbox shows its unread count even when the
+        // rail is collapsed.
+        label += " \u00b7 " + t("mail-thread-unread-count", "{count} unread", { count: unread });
+      }
+      count.textContent = label;
     }
   }
 
@@ -331,6 +341,29 @@
       handle.dataset.mailBound = "1";
       handle.addEventListener("pointerup", savePaneSize);
       handle.addEventListener("keyup", savePaneSize);
+      // #3466 — panes stay adjustable on a wide window too, not only at the
+      // shared contract's medium width.
+      handle.addEventListener("pointerdown", function (event) {
+        var root = document.querySelector(".mail-panes");
+        if (!root || (window.matchMedia && window.matchMedia("(min-width: 1025px)").matches === false)) return;
+        var rect = root.getBoundingClientRect();
+        if (!rect.width) return;
+        handle.setPointerCapture(event.pointerId);
+        function move(moveEvent) {
+          var percent = Math.max(24, Math.min(72, ((moveEvent.clientX - rect.left) / rect.width) * 100));
+          root.style.setProperty("--gb-pane-primary-size", percent.toFixed(1) + "%");
+          handle.setAttribute("aria-valuenow", String(Math.round(percent)));
+        }
+        function stop() {
+          handle.removeEventListener("pointermove", move);
+          handle.removeEventListener("pointerup", stop);
+          handle.removeEventListener("pointercancel", stop);
+          savePaneSize();
+        }
+        handle.addEventListener("pointermove", move);
+        handle.addEventListener("pointerup", stop);
+        handle.addEventListener("pointercancel", stop);
+      });
     }
     // The rail is re-rendered by htmx, so a listener on the old buttons would
     // miss every folder after the first swap. One delegated listener keeps the

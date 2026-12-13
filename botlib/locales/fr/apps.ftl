@@ -1707,3 +1707,21 @@ memory-list-label = Liste des mémoires
 memory-detail-label = Détail de la mémoire
 memory-privacy-body = les mémoires sont limitées à la branche de votre espace. Les éléments privés ne sont visibles que par vous ; les éléments partagés par les membres du même espace.
 memory-import-file-label = Fichier JSON (tableau d’objets {kind, content})
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+o365-status-loading = Chargement…
+o365-status-connected = Connecté
+o365-status-empty = Connecté · aucun résultat
+o365-status-denied = Autorisation refusée
+o365-status-error = Impossible de charger
+o365-status-uninitialized = Pas encore vérifié
+o365-refresh-scope = Actualiser cet onglet
+o365-permission-hint = Vérifiez que la connexion de l’espace de travail autorise l’accès à ce service, puis réessayez.
+o365-stat-files-folder = Fichiers de ce dossier
+o365-help-setup = Aidez-moi à configurer ce service
+o365-setup-title = Aidez-moi à configurer ce service
+o365-setup-question = Aidez-moi à configurer ce service et à comprendre ses autorisations.
+o365-setup-context = {service} · {status}
+o365-chat-unavailable = Le Chat n’est pas disponible ici. Ouvrez le Chat depuis le bureau pour l’aide à la configuration.

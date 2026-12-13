@@ -248,12 +248,30 @@
     if (newest && !view.querySelector(".is-active-message")) newest.classList.add("is-active-message");
   }
 
+  function clearChipOnCompose() {
+    var modal = document.getElementById("compose-modal");
+    if (modal && !modal.dataset.mailChatBound) {
+      modal.dataset.mailChatBound = "1";
+      modal.addEventListener("close", removeChip);
+    }
+    document.addEventListener("click", function (event) {
+      var target = event.target;
+      if (!target || !target.closest) return;
+      if (target.closest("#compose-btn, [onclick*='openCompose'], [onclick*='closeCompose']")) {
+        removeChip();
+      }
+    }, true);
+  }
+
   document.addEventListener("click", markActiveMessage, true);
   document.addEventListener("htmx:afterSwap", function (event) {
     var target = event.detail && event.detail.target;
     if (target && target.id === "mail-content") enhanceReader();
   });
-  document.addEventListener("DOMContentLoaded", enhanceReader);
+  document.addEventListener("DOMContentLoaded", function () {
+    enhanceReader();
+    clearChipOnCompose();
+  });
 
   window.mailDraftReplyWithChat = draftReplyWithChat;
   window.GBMailReader = {

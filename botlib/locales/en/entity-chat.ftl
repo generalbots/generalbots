@@ -1,8 +1,5 @@
-entity-chat-open = Ask assistant
 entity-chat-title = Ask about this selection
-entity-chat-remove-context = Remove context
 entity-chat-question-placeholder = Ask a question about the selected item…
-entity-chat-question-label = Your question
 entity-chat-note = You review and send the message in Chat. Nothing is sent automatically.
 entity-chat-context-prefix = Context:
 entity-chat-no-auto-note = For review only. Nothing was sent or executed.
@@ -10,18 +7,10 @@ entity-chat-send = Open in Chat
 entity-chat-apply-preview = Apply preview
 entity-chat-discard-preview = Discard
 entity-chat-context-unavailable = This selection is no longer available. Choose it again to ask about it.
-entity-chat-question-required = Type a question before opening Chat.
 entity-chat-signin-required = Sign in again to continue in Chat.
 entity-chat-chat-unavailable = Chat is not available here. Your question was kept.
 
 # #3511-#3514 contextual handoff and app review panes
-entity-chat-ask = Ask in Chat
-entity-chat-context = Context: {context}
-entity-chat-context-chip = {type}: {name}
-entity-chat-context-removed = Context removed — this message will not reference the record.
-entity-chat-followup = Draft a follow-up for my review. Do not send it.
-entity-chat-handed-off = Added to Chat as a draft. Nothing is sent from here.
-entity-chat-update = Help me update this record. Ask me which fields to change before saving.
 entity-chat-checking = Checking this selection…
 entity-chat-access-lost = You no longer have access to this record.
 

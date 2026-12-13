@@ -1707,3 +1707,21 @@ memory-list-label = 记忆列表
 memory-detail-label = 记忆详情
 memory-privacy-body = 记忆属于你的工作区分支。私有项仅你可见；共享项对同一工作区成员可见。
 memory-import-file-label = JSON 文件（{kind, content} 对象数组）
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+o365-status-loading = 正在加载…
+o365-status-connected = 已连接
+o365-status-empty = 已连接 · 无结果
+o365-status-denied = 权限被拒绝
+o365-status-error = 无法加载
+o365-status-uninitialized = 尚未检查
+o365-refresh-scope = 刷新此标签页
+o365-permission-hint = 请检查工作区连接是否授予了此服务的访问权限，然后重试。
+o365-stat-files-folder = 此文件夹中的文件
+o365-help-setup = 帮我设置此服务
+o365-setup-title = 帮我设置此服务
+o365-setup-question = 帮我设置此服务并了解其权限。
+o365-setup-context = {service} · {status}
+o365-chat-unavailable = 此处无法使用聊天。请从桌面打开聊天获取设置帮助。

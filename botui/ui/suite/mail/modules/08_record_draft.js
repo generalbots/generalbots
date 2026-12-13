@@ -97,6 +97,11 @@
     // A closed composer may still carry the last saved draft id; it is not a
     // reason to treat the next fresh compose as occupied.
     if (modal && modal.open && form.getAttribute("data-draft-id")) return true;
+    var chips = window.GBRecipientChips;
+    if (chips && typeof chips.valueFor === "function" &&
+        (chips.valueFor("to") || chips.valueFor("cc") || chips.valueFor("bcc"))) {
+      return true;
+    }
     if ((field("compose-to") || {}).value) return true;
     if ((field("compose-subject") || {}).value) return true;
     var body = bodyNode();
@@ -117,6 +122,9 @@
   function clearComposer() {
     var form = field("compose-form");
     if (form) form.removeAttribute("data-draft-id");
+    if (window.GBRecipientChips && typeof window.GBRecipientChips.reset === "function") {
+      window.GBRecipientChips.reset();
+    }
     ["compose-to", "compose-subject", "compose-in-reply-to"].forEach(function (id) {
       setValue(id, "");
     });
@@ -144,7 +152,11 @@
       window.openCompose();
     }
     clearComposer();
-    setValue("compose-to", draft.to);
+    if (window.GBRecipientChips && typeof window.GBRecipientChips.setValues === "function") {
+      window.GBRecipientChips.setValues({ to: draft.to, cc: "", bcc: "" });
+    } else {
+      setValue("compose-to", draft.to);
+    }
     setValue("compose-subject", draft.subject);
     var body = bodyNode();
     if (body) {

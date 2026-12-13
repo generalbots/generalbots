@@ -132,7 +132,7 @@
         for (var i = 0; i < state.pages.length; i++) {
             var cls = i === state.activePage ? " active" : "";
             var title = state.pages[i].title || t("browser-new-tab", "New Tab");
-            html += '<div class="browser-tab' + cls + '" data-idx="' + i + '" role="tab" aria-selected="' + (i === state.activePage) + '">' +
+            html += '<div class="browser-tab' + cls + '" data-idx="' + i + '" role="tab" tabindex="' + (i === state.activePage ? '0' : '-1') + '" aria-selected="' + (i === state.activePage) + '">' +
                 '<span class="browser-tab-title">' + sanitizeHtml(title) + "</span>" +
                 '<button type="button" class="browser-tab-close" data-close="' + i + '" aria-label="' +
                 sanitizeHtml(t("browser-close-tab", "Close tab")) + '">&times;</button></div>';
@@ -404,15 +404,24 @@
         },
         closeTab: function (index) {
             if (state.pages.length <= 1) return;
+            if (index < 0 || index >= state.pages.length) return;
             var page = state.pages[index];
             if (page && page.pageEl) page.pageEl.remove();
             state.pages.splice(index, 1);
+            // Closing a background tab must not select the next tab in its
+            // place; only the active index shifts when the tab was before it.
+            if (index < state.activePage) state.activePage -= 1;
             if (state.activePage >= state.pages.length) state.activePage = state.pages.length - 1;
+            if (state.activePage < 0) state.activePage = 0;
             state.pages.forEach(function (item, i) {
                 if (item.pageEl) item.pageEl.dataset.page = i;
             });
             api.switchTab(state.activePage);
             updateTabs();
+            // Focus follows the surviving tab (or the new-tab action when no
+            // tab button can take it), never a removed close control.
+            var next = tabsBar && (tabsBar.querySelector('.browser-tab[data-idx="' + state.activePage + '"]') || tabsBar.querySelector("[data-add]"));
+            if (next && typeof next.focus === "function") next.focus();
         },
         switchTab: function (index) {
             if (index < 0 || index >= state.pages.length) return;
