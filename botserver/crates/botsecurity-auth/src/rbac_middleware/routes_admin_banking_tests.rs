@@ -5,7 +5,7 @@
 //! regular user) on every read the app issues, keeps mutations admin-only,
 //! and never opens the prefix to an anonymous caller.
 
-use crate::rbac_middleware::{RbacManager, build_default_route_permissions};
+use crate::rbac_middleware::{build_default_route_permissions, RbacManager};
 use crate::{AuthenticatedUser, Role};
 use uuid::Uuid;
 
