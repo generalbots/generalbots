@@ -44,7 +44,9 @@
         if (opts.body !== undefined && !(opts.body instanceof FormData)) {
             headers["Content-Type"] = "application/json";
         }
-        var response = await fetch(MM.base + path, {
+        var request = window.GBSession && typeof window.GBSession.fetch === "function"
+            ? window.GBSession.fetch.bind(window.GBSession) : window.fetch.bind(window);
+        var response = await request(MM.base + path, {
             method: opts.method || "GET",
             headers: headers,
             credentials: "same-origin",

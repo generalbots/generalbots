@@ -83,36 +83,29 @@ pub async fn handle_source_counts<S: ResearchState>(
     let conn = state.db_pool().clone();
     let scope = bot_scope_clause(&state.resolve_scope(&headers));
 
-    let (all, web) = tokio::task::spawn_blocking(move || {
-        let mut db_conn = match conn.get() {
-            Ok(c) => c,
-            Err(e) => {
-                log::error!("DB connection error: {}", e);
-                return (0i64, 0i64);
-            }
-        };
-
-        let total: i64 = diesel::sql_query(format!(
-            "SELECT COUNT(*) AS n FROM kb_documents WHERE 1 = 1{}",
+    let counts = tokio::task::spawn_blocking(move || {
+        let mut db_conn = conn.get().ok()?;
+        diesel::sql_query(format!(
+            "SELECT COUNT(*) AS n, COUNT(*) FILTER (WHERE collection_name ILIKE '%web%') AS web,
+             COUNT(*) FILTER (WHERE collection_name ILIKE '%docs%') AS docs,
+             COUNT(*) FILTER (WHERE collection_name ILIKE '%knowledge%') AS kb
+             FROM kb_documents WHERE 1 = 1{}",
             scope
         ))
         .get_result::<SourceCountRow>(&mut db_conn)
-        .map(|r| r.n)
-        .unwrap_or(0);
-
-        (total, 0i64)
+        .ok()
     })
     .await
-    .unwrap_or((0, 0));
-
-    let docs = all.saturating_sub(web);
-    Json(serde_json::json!({
-        "all": all,
-        "web": web,
-        "docs": docs,
-        "kb": all,
-    }))
+    .ok()
+    .flatten();
+    Json(match counts {
+        Some(row) => serde_json::json!({
+            "all": row.n, "web": row.web, "docs": row.docs, "kb": row.kb,
+        }),
+        None => serde_json::json!({}),
+    })
 }
+
 pub async fn handle_list_collections<S: ResearchState>(
     State(state): State<Arc<S>>,
     headers: axum::http::HeaderMap,
@@ -271,8 +264,10 @@ pub async fn handle_get_collection<S: ResearchState>(
         };
 
         diesel::sql_query(format!(
-            "SELECT id, file_path, collection_name, metadata FROM kb_documents WHERE collection_name = $1{} ORDER BY file_path ASC LIMIT 50",
-            scope
+            "SELECT id, file_path, collection_name, metadata FROM kb_documents WHERE collection_name IN (
+                    SELECT unnest(ARRAY[id::text, name::text, qdrant_collection::text]) FROM kb_collections
+                    WHERE id::text = $1{scope}
+                ){scope} ORDER BY file_path ASC LIMIT 50"
         ))
         .bind::<diesel::sql_types::Text, _>(&collection_id)
         .load::<KbDocumentRow>(&mut db_conn)
@@ -311,6 +306,7 @@ pub async fn handle_get_collection<S: ResearchState>(
     html.push_str("</div>");
     html.push_str("</div>");
 
+    html.push_str(&sources_oob(&documents));
     Html(html)
 }
 

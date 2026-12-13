@@ -111,6 +111,12 @@ pub struct TrendingTagRow {
 #[diesel(check_for_backend(diesel::pg::Pg))]
 struct SourceCountRow {
     #[diesel(sql_type = diesel::sql_types::BigInt)]
+    web: i64,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    docs: i64,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    kb: i64,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
     pub n: i64,
 }
 

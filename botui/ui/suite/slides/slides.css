@@ -430,3 +430,12 @@
   color: var(--id-ink-secondary, var(--id-ink));
   font-size: var(--id-font-size-sm, 0.875rem);
 }
+
+.slides-app #saveStatus {
+  font-size: var(--id-text-sm);
+  color: var(--id-muted);
+  max-width: 24ch;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.slides-app #saveStatus:empty { display: none; }

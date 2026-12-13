@@ -58,6 +58,11 @@ pub struct CreatePresentationRequest {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SavePresentationRequest {
+    /// True on the first save of the blank canvas. False means the caller
+    /// opened an existing deck, which must never be recreated on a miss.
+    /// Older clients omit it and retain their create-or-update behavior.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub new_blank: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
     /// Optional so partial payloads work: the title field posts

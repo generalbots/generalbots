@@ -96,7 +96,7 @@ SlideCanvas.bindElement = function (el) {
           window.GBCollab.send("typing_stop", {});
         }
         t.contentEditable = "false";
-        self.persistElement(el, t.textContent || "");
+        self.persistElement(el, t.innerText || t.textContent || "");
       }, { once: true });
     }
     e.stopPropagation();
@@ -116,7 +116,7 @@ SlideCanvas.deleteElement = function (el) {
   this.selectedId = null;
   var rg = document.getElementById("rotation-group");
   if (rg) rg.style.display = "none";
-  fetch("/api/slides/element/delete", {
+  window.gbSlidesWrite("/api/slides/element/delete", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -234,7 +234,7 @@ SlideCanvas.insertShape = function (type) {
     rotation: 0,
     fill: (window.GBIdentityTokens && window.GBIdentityTokens.color("accent")) || ""
   };
-  fetch("/api/slides/element/add", {
+  window.gbSlidesWrite("/api/slides/element/add", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload)
@@ -263,7 +263,7 @@ SlideCanvas.persistElement = function (el, text) {
     rotation: parseFloat(el.dataset.rotation || "0")
   };
   if (typeof text === "string") payload.text = text;
-  fetch("/api/slides/element/update", {
+  window.gbSlidesWrite("/api/slides/element/update", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload)
@@ -302,7 +302,7 @@ SlideCanvas.persistSlide = function () {
   if (!this.canvas) return;
   var slide = this.canvas.dataset.slideId;
   var elements = $$(".sl-element", this.canvas).map(function (el) { return el.dataset.id; });
-  fetch("/api/slides/element/add", {
+  window.gbSlidesWrite("/api/slides/element/add", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ presentation_id: (window.getSlidesPresentationId && window.getSlidesPresentationId()) || "", slide_id: slide, elements: elements })

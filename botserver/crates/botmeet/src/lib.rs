@@ -104,6 +104,7 @@ pub struct TurnCredentialsQuery {
 #[derive(Debug, Deserialize)]
 pub struct SendInvitesRequest {
     pub room_id: String,
+    #[serde(default)]
     pub emails: Vec<String>,
 }
 

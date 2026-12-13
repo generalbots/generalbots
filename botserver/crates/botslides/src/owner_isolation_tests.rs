@@ -237,3 +237,27 @@ async fn creating_a_deck_uses_the_verified_owner() {
     let deck: crate::types::Presentation = serde_json::from_slice(&body).expect("deck json");
     assert_eq!(deck.owner_id, "user-a");
 }
+
+#[tokio::test]
+async fn listed_deck_reopens_with_saved_typography_and_background() {
+    let drive = MemoryDrive::default();
+    let mut deck = create_new_presentation("user-a");
+    let slide = &mut deck.slides[0];
+    slide.background.color = Some("#abcdef".into());
+    let style = &mut slide.elements[0].style;
+    style.font_weight = Some("bold".into());
+    style.font_style = Some("italic".into());
+    style.font_size = Some(23.5);
+    style.text_align = Some("right".into());
+    save_presentation_to_drive(&drive, "user-a", &deck).await.expect("save");
+    let list = list_presentations_from_drive(&drive, "user-a").await.expect("list");
+    let user = SlidesUser::new("user-a", "different-display-name");
+    let state = slides_state(drive);
+    let reopened = crate::ui_fragments::get_bridge::load_or_blank(&state, &user, &list[0].id, false)
+        .await.expect("reopen listed deck");
+    let html = crate::ui_fragments::sidebars::render_presentation_view(&reopened, 0);
+    for css in ["background:#abcdef", "font-weight:bold", "font-style:italic",
+        "font-size:23.5px", "justify-content:flex-end"] {
+        assert!(html.contains(css), "missing {css}");
+    }
+}

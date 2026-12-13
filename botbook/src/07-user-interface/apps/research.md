@@ -37,6 +37,8 @@ Just type your question in natural language:
 
 ### Search Sources
 
+Select a preview above the results or choose **Cite** to reveal the matching source. **View** opens an external link when available or expands the stored excerpt. Browsing a category keeps the original citations intact. On smaller screens, use **Sources** to open or dismiss the pane. **Export Citations** uses the last displayed search even if you have already started typing another question.
+
 Choose where to search:
 
 | Source | What It Searches | Best For |

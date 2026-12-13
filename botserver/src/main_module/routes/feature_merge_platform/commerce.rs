@@ -403,6 +403,7 @@ pub(super) async fn merge_commerce(
             .merge(crate::learn::ui::configure_learn_ui_routes());
         *sub_router = sub_router.clone().merge(
             crate::learn::creator::configure_learn_api_routes()
+                .layer(axum::Extension(app_state.conn.clone()))
                 .with_state(Arc::new(botlearn::GamificationService::new())),
         );
     }

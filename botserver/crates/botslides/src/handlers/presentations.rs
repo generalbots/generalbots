@@ -160,10 +160,7 @@ pub async fn handle_load_presentation<D: DriveOps>(
 
     match load_presentation_from_drive(drive, &scope.storage_owner, &Some(deck_id)).await {
         Ok(presentation) => Ok(Json(presentation)),
-        Err(e) => Err((
-            StatusCode::NOT_FOUND,
-            Json(serde_json::json!({ "error": e })),
-        )),
+        Err(e) => Err(load_error(&e)),
     }
 }
 
@@ -234,9 +231,18 @@ pub async fn handle_get_presentation_by_id<D: DriveOps>(
 
     match load_presentation_by_id(drive, &scope.storage_owner, &presentation_id).await {
         Ok(presentation) => Ok(Json(presentation)),
-        Err(e) => Err((
-            StatusCode::NOT_FOUND,
-            Json(serde_json::json!({ "error": e })),
-        )),
+        Err(e) => Err(load_error(&e)),
+    }
+}
+
+fn load_error(message: &str) -> (StatusCode, Json<serde_json::Value>) {
+    if message == "Presentation not found" {
+        (StatusCode::NOT_FOUND, Json(serde_json::json!({ "error": message })))
+    } else {
+        log::warn!("Slide deck could not be read: {message}");
+        (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(serde_json::json!({ "error": "Unable to read this presentation. Please retry." })),
+        )
     }
 }

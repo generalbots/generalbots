@@ -400,3 +400,29 @@
     scroll-behavior: auto !important;
   }
 }
+
+#meet-app dialog.modal:not([open]) {
+    display: none;
+}
+
+#meet-invite-list {
+    max-height: 20vh;
+    overflow-y: auto;
+}
+
+#meet-invite-list > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-block: 0.5rem;
+}
+
+#meet-invite-created {
+    padding-block: 0.75rem;
+}
+
+#meet-invite-share, #invite-modal select, #meeting-link {
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+}

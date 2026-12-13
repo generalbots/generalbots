@@ -4,7 +4,7 @@
 <link rel="stylesheet" href="/suite/research/research-responsive.css?v=1" />
 <link rel="stylesheet" href="/suite/research/research-inline-sidebar.css?v=1" />
 <link rel="stylesheet" href="/suite/research/research-inline-results.css?v=1" />
-<link rel="stylesheet" href="/suite/research/research-inline-responsive.css?v=1" />
+<link rel="stylesheet" href="/suite/research/research-inline-responsive.css?v=2" />
 
 <!-- Research - AI-Powered Search & Discovery -->
 <div class="research-container gb-app" id="research-app" data-gb-app="research">
@@ -37,7 +37,7 @@
                     </svg>
                     <textarea
                         name="query"
-                        id="search-input"
+                        id="search-input" required
                         data-i18n-placeholder="research-search-placeholder"
                         rows="1"
                         autofocus
@@ -57,6 +57,8 @@
                 </div>
 
                 <div class="search-options">
+                    <button type="button" id="research-menu" class="btn-text" aria-controls="research-sidebar" data-i18n="nav-research">Research</button>
+                    <button type="button" id="toggle-sources" class="btn-text" aria-expanded="true" aria-controls="sources-panel" data-i18n="research-sources">Sources</button>
                     <label class="option-toggle">
                         <input type="checkbox" id="pro-search-toggle" />
                         <span class="toggle-label">
@@ -226,9 +228,10 @@
                 </button>
             </div>
         </div>
-        <div class="sources-list" id="sources-list">
+        <div class="sources-list" id="sources-list" aria-live="polite" role="region">
             <div class="sources-empty">Run a search to see its sources</div>
         </div>
+        <div class="sources-list" id="category-sources" hidden role="region" aria-live="polite"></div>
     </aside>
 </div>
 
@@ -339,4 +342,4 @@
 <div class="gb-state gb-state-loading" role="status" aria-live="polite" aria-atomic="true"><span class="gb-state-msg" data-i18n="research-loading">Loading Research…</span></div>
 <div class="gb-state gb-state-error" role="alert" aria-live="assertive" aria-atomic="true"><span class="gb-state-msg" data-i18n="research-service-unavailable">Research service unavailable</span></div>
 <script src="/suite/research/research-templates.js?v=1"></script>
-<script src="/suite/research/research-inline.js?v=1"></script>
+<script src="/suite/research/research-inline.js?v=2"></script>

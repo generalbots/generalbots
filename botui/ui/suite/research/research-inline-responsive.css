@@ -37,3 +37,15 @@
             width: 100%;
         }
     }
+
+#research-app { position: relative; min-height: 0; }
+#research-app .search-options { flex-wrap: wrap; gap: 8px; }
+#research-app .sources-list[hidden] { display: none; }
+#research-app .source-card, #research-app .source-detail-card {
+    overflow-wrap: anywhere;
+    min-width: 0;
+}
+@media (max-width: 1024px) {
+    #research-app .sources-panel { top: 0; max-width: 100%; }
+}
+@media (min-width: 769px) { #research-menu { display: none; } }

@@ -42,6 +42,7 @@ pub async fn handle_rename_presentation<D: DriveOps>(
         user,
         Json(SavePresentationRequest {
             id: Some(req.presentation_id),
+            new_blank: Some(false),
             name: Some(req.title),
             slides: None,
             theme: None,
@@ -80,17 +81,33 @@ pub async fn handle_save_presentation<D: DriveOps>(
     // import source identity (needed for save-back to the .pptx) and the
     // creation timestamp even when the client posts a full slides+theme
     // payload (#1710).
-    let mut presentation = match state.drive.as_ref() {
-        Some(drive) => load_presentation_by_id(drive, &storage_owner, &presentation_id)
-            .await
-            .ok(),
-        None => None,
-    }
-    .unwrap_or_else(|| {
-        let mut fresh = create_new_presentation(&storage_owner);
-        fresh.id = presentation_id.clone();
-        fresh
-    });
+    let drive = state.drive.as_ref().ok_or_else(|| {
+        (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(serde_json::json!({ "error": "Drive unavailable. Presentation not saved." })),
+        )
+    })?;
+    // Only an explicit missing object permits creation. A read outage or
+    // malformed JSON must never turn a rename into a blank replacement.
+    let mut presentation = match load_presentation_by_id(drive, &storage_owner, &presentation_id).await {
+        Ok(deck) => deck,
+        Err(error) if error == "Presentation not found" && scope.role == "owner"
+            && req.new_blank != Some(false) => {
+            let mut fresh = create_new_presentation(&storage_owner);
+            fresh.id = presentation_id.clone();
+            if req.new_blank == Some(true) {
+                fresh.slides = vec![crate::utils::create_blank_slide(&fresh.theme)];
+            }
+            fresh
+        }
+        Err(error) => {
+            log::warn!("Could not read deck before save: {error}");
+            return Err((
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(serde_json::json!({ "error": "Cannot read the existing deck. Nothing was overwritten." })),
+            ));
+        }
+    };
     if let Some(name) = req.name {
         presentation.name = name;
     }
@@ -236,7 +253,9 @@ pub async fn handle_save_presentation<D: DriveOps>(
 
     // Make the deck shareable from a fresh save: the collab dialog grants
     // roles on top of an existing owner row.
-    crate::access::ensure_deck_owner(&state, &presentation_id, &user);
+    if scope.role == "owner" {
+        crate::access::ensure_deck_owner(&state, &presentation_id, &user);
+    }
 
     let response = match (write_back, write_failure) {
         (Some((target, fidelity, reason)), _) => {

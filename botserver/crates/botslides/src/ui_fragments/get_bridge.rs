@@ -147,7 +147,7 @@ pub(crate) fn blank_presentation(owner_id: &str, id: &str) -> Presentation {
 ///   fragment loads share one identity.
 /// - otherwise: a requested id must exist; a miss is `Err("deck not found")`
 ///   so a missing/deleted/foreign id never silently becomes a blank deck.
-pub(super) async fn load_or_blank<D: DriveOps>(
+pub(crate) async fn load_or_blank<D: DriveOps>(
     state: &Arc<SlidesState<D>>,
     user: &SlidesUser,
     id: &str,
@@ -173,7 +173,7 @@ pub(super) async fn load_or_blank<D: DriveOps>(
     }
     let scope = crate::access::resolve_deck_scope(state, requested, user);
     if !scope.can_read() {
-        return Err("Deck not found".to_string());
+        return Err("You do not have access to this presentation.".to_string());
     }
     match state.drive.as_ref() {
         Some(drive) => {
@@ -181,12 +181,15 @@ pub(super) async fn load_or_blank<D: DriveOps>(
                 .await
             {
                 Ok(presentation) => Ok(presentation),
-                Err(_) if transient_new => Ok(blank_presentation(user.owner_id(), requested)),
+                Err(error) if error != "Presentation not found" => {
+                    Err("Unable to read this presentation. Please retry.".to_string())
+                }
+                Err(_) if transient_new && scope.role == "owner" => Ok(blank_presentation(user.owner_id(), requested)),
                 Err(_) => Err("Deck not found".to_string()),
             }
         }
         None if transient_new => Ok(blank_presentation(user.owner_id(), requested)),
-        None => Err("Deck not found".to_string()),
+        None => Err("Drive unavailable. Please retry.".to_string()),
     }
 }
 

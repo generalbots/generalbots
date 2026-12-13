@@ -130,27 +130,13 @@ pub async fn send_meeting_invites(
         )
             .into_response();
     };
-    // Rooms created from the Meet shell live in the in-memory service, not in
-    // the conversation store. They have no conversation membership row, so the
-    // store lookup would answer unknown_room before the invite is built (#3351).
-    let live_room = crate::service::shared_meeting_service(&state)
-        .get_room(&room_id.to_string())
-        .await;
-    if live_room.is_some() {
+    if !payload.emails.is_empty() {
         return (
-            StatusCode::OK,
-            Json(serde_json::json!({
-                "status": "invite_created",
-                "link": format!("/meet?room={room_id}"),
-                "recipients": payload.emails,
-            })),
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(serde_json::json!({"error": "Email delivery is unavailable. Create a link instead."})),
         )
             .into_response();
     }
-    let member = match crate::room_handlers::member_for(&state, &user, room_id).await {
-        Ok(member) => member,
-        Err(error) => return error.into_response(),
-    };
     let request = crate::room_store::CreateInviteRequest {
         invite_type: Some("link".to_string()),
         user_id: None,
@@ -160,40 +146,15 @@ pub async fn send_meeting_invites(
         expires_in_seconds: Some(7 * 24 * 60 * 60),
         max_uses: Some(100),
     };
-    match crate::room_store::create_invite(&state.conn, room_id, &request, &member).await {
-        Ok(invite) => {
-            info!("Created meeting invite for room {room_id}");
-            (
-                StatusCode::OK,
-                Json(serde_json::json!({
-                    "status": "invite_created",
-                    "link": format!("/meet?invite={}", invite.token),
-                    "invite": invite,
-                    "recipients": payload.emails,
-                })),
-            )
-                .into_response()
-        }
-        Err(error) => {
-            // Meeting rooms created from the shell live in the in-memory
-            // meeting service, not the conversation store. Offer a real room
-            // link for them instead of the old fake "invites_sent" stub (#3351).
-            let live = crate::service::shared_meeting_service(&state)
-                .get_room(&room_id.to_string())
-                .await;
-            if live.is_some() {
-                return (
-                    StatusCode::OK,
-                    Json(serde_json::json!({
-                        "status": "invite_created",
-                        "link": format!("/meet?room={room_id}"),
-                        "recipients": payload.emails,
-                    })),
-                )
-                    .into_response();
-            }
-            crate::conversation_errors::error_response(&error).into_response()
-        }
+    match crate::room_handlers::create_invite(
+        State(state), Extension(user), Path(room_id), Json(request),
+    ).await {
+        Ok(Json(invite)) => Json(serde_json::json!({
+            "status": "invite_created",
+            "link": format!("/?app=meet#meetInvite={}", invite.token),
+            "invite": invite,
+        })).into_response(),
+        Err(error) => error.into_response(),
     }
 }
 pub async fn meeting_websocket(

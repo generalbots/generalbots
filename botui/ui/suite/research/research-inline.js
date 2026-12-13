@@ -10,6 +10,19 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
         const suggestionsPanel = document.getElementById("suggestions-panel");
         const resultsContainer = document.getElementById("main-results");
         const sourcesPanel = document.getElementById("sources-panel");
+        const root = document.getElementById("research-app");
+        const sources = root.querySelector("#sources-list");
+        const categorySources = root.querySelector("#category-sources");
+        const toggle = root.querySelector("#toggle-sources");
+        const compact = window.matchMedia("(max-width: 1024px)");
+        function showSources(open, category = false) {
+            sourcesPanel.classList.toggle("hidden", !open);
+            toggle.setAttribute("aria-expanded", String(open));
+            sources.hidden = category;
+            categorySources.hidden = !category;
+        }
+        showSources(!compact.matches);
+        toggle.addEventListener("click", () => showSources(sourcesPanel.classList.contains("hidden")));
         const sidebar = document.getElementById("research-sidebar");
 
         searchInput.addEventListener("input", function () {
@@ -72,28 +85,30 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
         document
             .getElementById("toggle-research-sidebar")
             .addEventListener("click", function () {
-                sidebar.classList.toggle("collapsed");
+                if (window.matchMedia("(max-width: 768px)").matches) sidebar.classList.remove("open");
+                else sidebar.classList.toggle("collapsed");
             });
 
-        document.addEventListener("click", function (e) {
+        root.addEventListener("click", function (e) {
             if (
                 e.target.id === "view-all-sources" ||
                 e.target.closest("#view-all-sources")
             ) {
-                sourcesPanel.classList.remove("hidden");
+                showSources(true);
             }
         });
 
         document
             .getElementById("close-sources")
             .addEventListener("click", function () {
-                sourcesPanel.classList.add("hidden");
+                showSources(false);
+                toggle.focus();
             });
 
         const exportButton = document.getElementById("export-citations");
         if (exportButton) {
             exportButton.addEventListener("click", function () {
-                const query = searchInput.value.trim();
+                const query = resultsContainer.querySelector(".search-results")?.dataset.query?.trim();
                 if (!query) {
                     if (window.showNotification) {
                         window.showNotification(researchT("research-search-first", "Run a search first"));
@@ -129,31 +144,26 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
 
         function revealSource(item) {
             if (!item || !sourcesPanel) return;
-            sourcesPanel.classList.remove("hidden");
+            showSources(true);
             item.scrollIntoView({ behavior: "smooth", block: "center" });
             item.classList.add("highlight");
             setTimeout(() => item.classList.remove("highlight"), 2000);
         }
 
-        document.addEventListener("click", function (e) {
-            const citation = e.target.closest(".citation");
-            if (citation) {
-                const sourceNum = citation.textContent.replace(/[^0-9]/g, "");
-                revealSource(
-                    sourcesPanel.querySelector(`[data-source="${sourceNum}"]`),
+        root.addEventListener("click", function (e) {
+            const citation = e.target.closest(".citation, .source-card[data-source]");
+            const action = e.target.closest(".btn-view, .btn-cite");
+            if (citation || action) {
+                const id = action?.closest(".result-item")?.dataset.id;
+                const card = Array.from(sources.querySelectorAll(".source-detail-card")).find(
+                    node => citation ? node.dataset.source === citation.dataset.source : node.dataset.id === id,
                 );
-                return;
-            }
-
-            const citeBtn = e.target.closest(".btn-cite");
-            if (citeBtn) {
-                const result = citeBtn.closest(".result-item");
-                const id = result ? result.dataset.id : "";
-                revealSource(
-                    sourcesPanel.querySelector(
-                        `.source-detail-card[data-id="${id}"]`,
-                    ),
-                );
+                if (!card) return;
+                revealSource(card);
+                const link = card.querySelector("a.source-action-btn");
+                if (action?.matches(".btn-view") && link) link.click();
+                else if (!link) card.classList.add("is-open");
+                card.querySelector(".source-action-btn")?.focus({ preventScroll: true });
                 return;
             }
 
@@ -170,13 +180,14 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
                 htmx.ajax(
                     "GET",
                     `/api/ui/research/sources?category=${encodeURIComponent(value)}`,
-                    { target: "#sources-list" },
+                    { target: "#category-sources" },
                 );
-                if (sourcesPanel) sourcesPanel.classList.remove("hidden");
+                sidebar.classList.remove("open");
+                showSources(true, true);
             }
         });
 
-        document.addEventListener("click", function (e) {
+        root.addEventListener("click", function (e) {
             const relatedItem = e.target.closest(".related-item");
             if (relatedItem) {
                 searchInput.value = relatedItem.textContent.trim();
@@ -185,7 +196,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
             }
         });
 
-        document.addEventListener("click", function (e) {
+        root.addEventListener("click", function (e) {
             const trendingTag = e.target.closest(".trending-tag");
             if (trendingTag) {
                 searchInput.value =
@@ -194,7 +205,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
             }
         });
 
-        document.addEventListener("click", function (e) {
+        root.addEventListener("click", function (e) {
             const copyBtn = e.target.closest('.action-btn[title="Copy"]');
             if (copyBtn) {
                 const content = document.getElementById("answer-content");
@@ -208,7 +219,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
             }
         });
 
-        document.addEventListener("click", function (e) {
+        root.addEventListener("click", function (e) {
             const exportBtn = e.target.closest(
                 '.action-btn[title="Export to Paper"]',
             );
@@ -229,7 +240,23 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
 
         htmx.on("#main-results", "htmx:afterSwap", function () {
             suggestionsPanel.classList.add("hidden");
-            if (sourcesPanel) sourcesPanel.classList.remove("hidden");
+            sidebar.classList.remove("open");
+            showSources(!compact.matches);
+            const cards = sources.querySelectorAll(".source-detail-card");
+            const preview = document.querySelector("#result-template")?.content.querySelector(".sources-preview")?.cloneNode(true);
+            if (cards.length && preview && !resultsContainer.querySelector("#sources-preview")) {
+                const list = preview.querySelector("#sources-preview");
+                for (const card of Array.from(cards).slice(0, 3)) {
+                    const button = document.createElement("button");
+                    button.type = "button";
+                    button.className = "source-card";
+                    button.dataset.source = card.dataset.source;
+                    button.textContent = card.querySelector(".source-detail-title").textContent;
+                    list.appendChild(button);
+                }
+                const results = resultsContainer.querySelector(".results-list");
+                if (results) results.before(preview);
+            }
 
             useResultTemplate();
 
@@ -275,11 +302,17 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
         }
 
         function saveCurrentResult(btn) {
-            const ans = currentAnswerText(btn);
+            const result = btn.closest(".result-item");
+            const ans = result?.querySelector(".result-snippet")?.innerText || currentAnswerText(btn);
+            const title = result?.querySelector(".result-title")?.innerText || searchInput.value;
+            const source = Array.from(sources.querySelectorAll(".source-detail-card")).find(
+                node => node.dataset.id === result?.dataset.id,
+            );
+            const url = source?.querySelector("a.source-action-btn")?.href || "";
             fetch("/api/ui/research/collections/save", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ title: "Research result", content: ans, url: "" }),
+                body: JSON.stringify({ title, content: ans, url }),
             })
                 .then(function (r) { return r.json(); })
                 .then(function (d) {
@@ -309,8 +342,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
                 .catch(function () { researchToast("Share failed"); });
         }
 
-        document.addEventListener("click", function (e) {
-            const saveBtn = e.target.closest('.action-btn[title="Save to Collection"]');
+        root.addEventListener("click", function (e) {
+            const saveBtn = e.target.closest('.btn-save, .action-btn[title="Save to Collection"]');
             const shareBtn = e.target.closest('.action-btn[title="Share"]');
             if (saveBtn) {
                 e.preventDefault();
@@ -321,16 +354,24 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
             }
         });
 
-        function updateSourceCounts() {
-            htmx.ajax("GET", "/api/ui/research/source-counts", {
-                swap: "none",
-            }).then((response) => {
-            });
+        async function updateSourceCounts() {
+            try {
+                const response = await fetch("/api/ui/research/source-counts");
+                if (!response.ok) return;
+                const counts = await response.json();
+                for (const key of ["all", "docs", "web", "kb"]) {
+                    const label = root.querySelector("#count-" + key);
+                    if (label) label.textContent = counts[key] ?? "—";
+                }
+            } catch {
+                // The search results remain usable if counts are unavailable.
+            }
         }
+        updateSourceCounts();
 
-        document.addEventListener("click", function (e) {
+        root.addEventListener("click", function (e) {
             const collectionItem = e.target.closest(".collection-item");
-            if (collectionItem) {
+            if (collectionItem && !e.target.closest("[hx-get]")) {
                 const collectionId = collectionItem.dataset.id;
                 htmx.ajax("GET", `/api/ui/research/collections/${collectionId}`, {
                     target: "#main-results",
@@ -338,7 +379,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
             }
         });
 
-        document.addEventListener("click", function (e) {
+        root.addEventListener("click", function (e) {
             const recentItem = e.target.closest(".recent-item");
             if (recentItem) {
                 searchInput.value = recentItem.dataset.query;
@@ -346,6 +387,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
             }
         });
 
+        root.querySelector("#research-menu").addEventListener("click", () => sidebar.classList.toggle("open"));
         window.toggleResearchSidebar = function () {
             sidebar.classList.toggle("open");
         };

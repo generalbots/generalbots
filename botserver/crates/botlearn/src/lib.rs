@@ -1,6 +1,7 @@
 pub mod basic_storage;
 pub mod certification;
 pub mod course;
+mod enrollment;
 pub mod gamification;
 pub use gamification::GamificationService;
 pub mod models;

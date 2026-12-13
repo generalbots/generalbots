@@ -9,7 +9,11 @@
   function applyLocal(el, style) {
     if (style.font_weight) el.style.fontWeight = style.font_weight;
     if (style.font_style) el.style.fontStyle = style.font_style;
-    if (style.text_align) el.style.textAlign = style.text_align;
+    if (style.text_align) {
+      el.style.textAlign = style.text_align;
+      el.style.justifyContent = style.text_align === "center" ? "center" :
+        style.text_align === "right" ? "flex-end" : "flex-start";
+    }
     if (style.color) el.style.color = style.color;
     if (style.fill) el.style.background = style.fill;
     if (style.font_size) el.style.fontSize = style.font_size + "px";
@@ -55,7 +59,7 @@
     }
     var canvas = document.getElementById("slide-canvas");
     var slide = canvas ? parseInt(canvas.dataset.slideId, 10) || 0 : 0;
-    fetch("/api/slides/element/update", {
+    window.gbSlidesWrite("/api/slides/element/update", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

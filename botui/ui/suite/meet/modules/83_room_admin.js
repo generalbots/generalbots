@@ -188,9 +188,9 @@
                 var token = input ? input.value.trim() : "";
                 if (!token) return;
                 accept.disabled = true;
-                MM.api("/invites/" + encodeURIComponent(token) + "/accept", {
+                MM.api("/invites/accept", {
                     method: "POST",
-                    body: "{}"
+                    body: JSON.stringify({ token: token })
                 })
                     .then(function (result) {
                         status(document.getElementById("mm-discover-error"),

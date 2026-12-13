@@ -21,59 +21,49 @@ function pointDeckAt(id) {
   }
   window.__SLIDES_PRESENTATION_ID = id;
   if (window.gbSlidesRebindCollab) window.gbSlidesRebindCollab();
-  var titleEl = slidesScope().querySelector('#presTitle');
-  if (titleEl) {
-    titleEl.setAttribute('hx-vals', JSON.stringify({ id: id, action: 'rename' }));
-    if (window.htmx) htmx.process(titleEl);
-  }
+  SlideCanvas.selectedId = null;
 }
 
 function loadDeckById(id) {
   if (!id || id === 'current' || id === 'new') return;
-  pointDeckAt(id);
-  var scope = slidesScope();
-  var headers = (window.GBSidebarConvos && window.GBSidebarConvos.authHeaders)
-    ? window.GBSidebarConvos.authHeaders()
-    : {};
-  var setStatus = function (text) {
-    var el = scope.querySelector('#saveStatus');
-    if (el) el.textContent = text;
-  };
-  setStatus('Opening deck…');
-  fetch('/api/slides/' + encodeURIComponent(id), { headers: headers })
-    .then(function (r) {
-      if (!r.ok) throw new Error(r.status === 404 ? 'Deck not found' : 'HTTP ' + r.status);
-      return r.json();
-    })
-    .then(function (presentation) {
-      var titleEl = scope.querySelector('#presTitle');
-      if (titleEl && presentation && presentation.name) titleEl.value = presentation.name;
-      setStatus('Opened deck');
-      if (window.htmx) {
-        htmx.ajax('GET', '/suite/slides/fragments/presentation-view?id=' + encodeURIComponent(id),
-          { target: '#slides-content', swap: 'innerHTML' });
-        htmx.ajax('GET', '/suite/slides/fragments/slide-thumbnails?id=' + encodeURIComponent(id),
-          { target: '#sidebar-thumbs', swap: 'innerHTML' });
-      }
-    })
-    .catch(function (err) {
-      var msg = err && err.message ? err.message : 'Deck not found';
-      setStatus(msg);
-      var titleEl = scope.querySelector('#presTitle');
-      if (titleEl) titleEl.value = 'Deck not found';
-      if (window.htmx) {
-        htmx.ajax('GET', '/suite/slides/fragments/presentation-view?id=' + encodeURIComponent(id),
-          { target: '#slides-content', swap: 'innerHTML' });
-        htmx.ajax('GET', '/suite/slides/fragments/slide-thumbnails?id=' + encodeURIComponent(id),
-          { target: '#sidebar-thumbs', swap: 'innerHTML' });
-      }
-    });
+  if (isDriveOfficePath(id)) return loadDrivePresentationIntoApp({ file: id });
+  var root = document.getElementById('slides-app');
+  if (!root) return;
+  root.dataset.openingDeck = id;
+  var status = root.querySelector('#saveStatus');
+  status.textContent = 'Opening deck…';
+  return fetch('/api/slides/load?id=' + encodeURIComponent(id), {
+    headers: window.GBSidebarConvos && window.GBSidebarConvos.authHeaders
+      ? window.GBSidebarConvos.authHeaders() : {}
+  }).then(function (response) {
+    if (!response.ok) throw new Error({
+      401: 'Sign in to open this presentation.',
+      403: 'You do not have access to this presentation.',
+      404: 'Deck not found.',
+      503: 'Drive unavailable. Please retry.'
+    }[response.status] || 'Unable to open presentation.');
+    return response.json();
+  }).then(function (deck) {
+    if (!root.isConnected || root.dataset.openingDeck !== id) return;
+    if (deck.id !== id) throw new Error('Unexpected deck identity.');
+    pointDeckAt(id);
+    root.querySelector('#presTitle').value = deck.name;
+    status.textContent = '';
+    window.refreshSlideView(0);
+  }).catch(function (error) {
+    if (root.isConnected && root.dataset.openingDeck === id) status.textContent = error.message;
+  });
 }
 
 function loadNewBlankDeck() {
   var id = (window.crypto && typeof window.crypto.randomUUID === "function")
     ? window.crypto.randomUUID()
     : "deck-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+  var root = document.getElementById('slides-app');
+  if (root) {
+    root.dataset.newDeck = id;
+    root.dataset.openingDeck = id;
+  }
   pointDeckAt(id);
   if (!window.htmx) return;
   var qs = 'id=' + encodeURIComponent(id) + '&new=1';
@@ -86,8 +76,8 @@ function loadNewBlankDeck() {
 function loadDrivePresentationIntoApp(linkParams) {
   var params = new URLSearchParams(window.location.search);
   var gp = linkParams || window.__gbAppParams__ || {};
-  var file = params.get('file') || gp.file;
-  var bucket = params.get('bucket') || gp.bucket;
+  var file = gp.file || gp.path || params.get('file');
+  var bucket = gp.bucket || params.get('bucket');
   var fileIsPath = isDriveOfficePath(file);
   var deckRef = deckRefFromParams(params, gp) || (fileIsPath ? '' : file || '');
   if (deckRef && !fileIsPath) {
@@ -129,13 +119,9 @@ function loadDrivePresentationIntoApp(linkParams) {
     .then(function (presentation) {
       var id = presentation && presentation.id;
       if (!id) throw new Error('import returned no id');
-      window.__SLIDES_PRESENTATION_ID = id;
+      pointDeckAt(id);
       var titleEl = scope.querySelector('#presTitle');
-      if (titleEl) {
-        titleEl.value = presentation.name || file.split('/').pop();
-        titleEl.setAttribute('hx-vals', JSON.stringify({ id: id, action: 'rename' }));
-        if (window.htmx) htmx.process(titleEl);
-      }
+      if (titleEl) titleEl.value = presentation.name || file.split('/').pop();
       if (window.htmx) {
         htmx.ajax('GET', '/suite/slides/fragments/presentation-view?id=' + encodeURIComponent(id),
           { target: '#slides-content', swap: 'innerHTML' });
@@ -179,19 +165,6 @@ function slidesInit() {
     loadNewBlankDeck();
   }
   initCollab();
-  // #3270 — the deck title posts to /api/slides/save through htmx; show the
-  // write target and fidelity it returns instead of dropping the response.
-  if (!window.__gbSlidesSaveNoticeBound) {
-    window.__gbSlidesSaveNoticeBound = true;
-    document.addEventListener('htmx:afterRequest', function (event) {
-      var detail = event.detail || {};
-      var elt = detail.elt;
-      if (!elt || elt.id !== 'presTitle') return;
-      if (window.GBOfficeSaveNotice) {
-        window.GBOfficeSaveNotice.fromXhr(detail.xhr, { app: 'slides' });
-      }
-    });
-  }
   if (!window.__gbSlidesDeepLinkBound) {
     window.__gbSlidesDeepLinkBound = true;
     document.addEventListener('gb:deep-link', function (event) {

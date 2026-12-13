@@ -2559,6 +2559,7 @@ dependencies = [
  "diesel",
  "serde",
  "serde_json",
+ "tokio",
  "uuid",
 ]
 

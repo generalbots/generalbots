@@ -216,7 +216,7 @@ pub async fn load_presentation_by_id<D: DriveOps>(
     );
 
     let bytes = drive.get_object("gbo", &path).await.map_err(|error| {
-        if error.contains("404") {
+        if error.contains("404") || error.contains("NoSuchKey") || error.contains("NoSuchBucket") {
             "Presentation not found".to_string()
         } else {
             log::error!("presentation load failed: {error}");

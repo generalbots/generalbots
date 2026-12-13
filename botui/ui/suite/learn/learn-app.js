@@ -6,6 +6,17 @@ var certifications=[];
 var progress={};
 var currentTab='courses';
 var selectedCourse=null;
+var enrolling=false;
+
+function escapeText(value){
+    var el=document.createElement('span');
+    el.textContent=String(value==null?'':value);
+    return el.innerHTML;
+}
+
+function enrollment(course){
+    return (progress.enrollments||[]).find(function(row){return row.course_id===course.id});
+}
 
 function showFeedback(msg,type){
     var el=document.getElementById('la-feedback');
@@ -28,6 +39,12 @@ function showFeedback(msg,type){
 
 async function apiCall(url,options){
     try{
+        options=Object.assign({credentials:'same-origin',cache:'no-store'},options);
+        options.headers=Object.assign({Accept:'application/json'},options.headers);
+        if(options.method && options.method!=='GET'){
+            var token=document.cookie.match(/(?:^|;\s*)csrf_token=([^;]+)/);
+            if(token)options.headers['X-CSRF-Token']=decodeURIComponent(token[1]);
+        }
         var request=(window.GBSession&&typeof window.GBSession.fetch==='function')
             ? window.GBSession.fetch(url,options)
             : fetch(url,options);
@@ -69,13 +86,14 @@ function renderCourses(){
     if(courses.length===0){grid.innerHTML='<div class="learn-app-empty" role="status" aria-live="polite"><div class="learn-app-empty-icon" aria-hidden="true">'+learnIcon(null,'book',34)+'</div><h3>No Courses Available</h3><p>Check back later for new content</p></div>';return}
     grid.innerHTML=courses.map(function(c){
         var diffClass=c.difficulty==='beginner'?'beginner':c.difficulty==='advanced'?'advanced':'intermediate';
-        var pct=c.progress!=null?c.progress:0;
+        var row=enrollment(c);
+        var pct=row&&row.status==='completed'?100:0;
         return '<div class="learn-app-card" onclick="window._learnApp.previewCourse(\''+c.id+'\')">'
-            +'<div class="learn-app-card-header"><span class="learn-app-card-icon" aria-hidden="true">'+learnIcon(c.icon,'book',18)+'</span><span class="learn-app-card-title">'+(c.title||'')+'</span><span class="learn-app-badge '+diffClass+'">'+(c.difficulty||'')+'</span></div>'
-            +'<div class="learn-app-card-desc">'+(c.description||'')+'</div>'
-            +'<div class="learn-app-card-meta"><span>'+(c.duration||'')+'</span><span>'+(c.lessons||0)+' lessons</span><span>'+(c.enrolled||0)+' enrolled</span></div>'
+            +'<div class="learn-app-card-header"><span class="learn-app-card-icon" aria-hidden="true">'+learnIcon(c.icon,'book',18)+'</span><span class="learn-app-card-title">'+escapeText(c.title)+'</span><span class="learn-app-badge '+diffClass+'">'+escapeText(c.difficulty)+'</span></div>'
+            +'<div class="learn-app-card-desc">'+escapeText(c.description)+'</div>'
+            +'<div class="learn-app-card-meta"><span>'+Number(c.duration_minutes||0)+' min</span></div>'
             +(pct>0?'<div class="learn-app-progress"><div class="learn-app-progress-fill" style="width:'+pct+'%"></div></div>':'')
-            +'<div class="learn-app-card-actions"><button class="learn-app-btn learn-app-btn-primary" onclick="event.stopPropagation();window._learnApp.previewCourse(\''+c.id+'\')">'+(pct>0?'Continue':'Start Course')+'</button></div>'
+            +'<div class="learn-app-card-actions"><button class="learn-app-btn learn-app-btn-primary" onclick="event.stopPropagation();window._learnApp.previewCourse(\''+c.id+'\')">'+(pct===100?'Completed':row?'Enrolled':'Start Course')+'</button></div>'
             +'</div>';
     }).join('');
 }
@@ -87,8 +105,8 @@ function renderCertifications(){
     grid.innerHTML=certifications.map(function(c){
         var isEarned=c.earned===true;
         return '<div class="learn-app-card">'
-            +'<div class="learn-app-card-header"><span class="learn-app-card-icon" aria-hidden="true">'+learnIcon(null,isEarned?'trophy':'clipboard',18)+'</span><span class="learn-app-card-title">'+(c.name||'')+'</span><span class="learn-app-badge '+(isEarned?'earned':'available')+'">'+(isEarned?'Earned':'Available')+'</span></div>'
-            +'<div class="learn-app-card-desc">'+(c.description||'')+'</div>'
+            +'<div class="learn-app-card-header"><span class="learn-app-card-icon" aria-hidden="true">'+learnIcon(null,isEarned?'trophy':'clipboard',18)+'</span><span class="learn-app-card-title">'+escapeText(c.name)+'</span><span class="learn-app-badge '+(isEarned?'earned':'available')+'">'+(isEarned?'Earned':'Available')+'</span></div>'
+            +'<div class="learn-app-card-desc">'+escapeText(c.description)+'</div>'
             +'<div class="learn-app-checklist">'+(c.requirements||[]).map(function(r){return '<div class="learn-app-check '+(r.completed?'done':'pending')+'"><span aria-hidden="true">'+learnIcon(null,r.completed?'checkSquare':'square',15)+'</span><span>'+(r.text||'')+'</span></div>'}).join('')+'</div>'
             +(isEarned?'<div style="margin-top:8px;font-size: var(--id-text-xs);color:var(--text-secondary,var(--id-muted))">Earned: '+(c.earned_date||'')+'</div>':'')
             +'</div>';
@@ -132,7 +150,7 @@ async function loadCertifications(){
 
 async function loadProgress(){
     var data=await apiCall('/api/learn/progress');
-    if(data){progress=data||{};updateStats();renderProgress()}
+    if(data){progress=data||{};updateStats();renderProgress();renderCourses()}
 }
 
 function previewCourse(courseId){
@@ -142,17 +160,27 @@ function previewCourse(courseId){
     var body=document.getElementById('la-preview-body');
     if(title)title.textContent=selectedCourse.title||'Course Preview';
     if(body){
-        body.innerHTML='<div style="margin-bottom:16px"><span class="learn-app-badge '+(selectedCourse.difficulty||'beginner')+'">'+(selectedCourse.difficulty||'beginner')+'</span> <span style="margin-left:8px;font-size: var(--id-text-xs);color:var(--text-secondary,var(--id-muted))">'+(selectedCourse.duration||'')+' | '+(selectedCourse.lessons||0)+' lessons</span></div>'
-            +'<p style="font-size: var(--id-text-sm);line-height:1.6;color:var(--text-secondary,var(--id-muted))">'+(selectedCourse.description||'')+'</p>'
+        body.innerHTML='<div style="margin-bottom:16px"><span class="learn-app-badge '+escapeText(selectedCourse.difficulty||'beginner')+'">'+escapeText(selectedCourse.difficulty||'beginner')+'</span> <span style="margin-left:8px;font-size: var(--id-text-xs);color:var(--text-secondary,var(--id-muted))">'+Number(selectedCourse.duration_minutes||0)+' min</span></div>'
+            +'<p style="font-size: var(--id-text-sm);line-height:1.6;color:var(--text-secondary,var(--id-muted))">'+escapeText(selectedCourse.description)+'</p>'
             +(selectedCourse.features?'<div style="margin-top:16px"><h4 style="font-size: var(--id-text-xs);font-weight:600;margin:0 0 8px 0">Features</h4><div style="display:flex;flex-direction:column;gap:4px">'+(selectedCourse.features||[]).map(function(f){return '<div style="font-size: var(--id-text-xs);color:var(--text-secondary,var(--id-muted))">'+learnIcon(null,'check',13)+' '+f+'</div>'}).join('')+'</div></div>':'');
     }
+    var button=document.querySelector('#la-preview-modal .learn-app-btn-primary');
+    if(button)button.hidden=!!enrollment(selectedCourse);
     showModal('la-preview-modal');
 }
 
 async function enrollCourse(){
-    if(!selectedCourse)return;
-    var data=await apiCall('/api/learn/courses/'+selectedCourse.id+'/enroll',{method:'POST'});
-    if(data){hideModal('la-preview-modal');showFeedback('Enrolled successfully','success');loadCourses();loadProgress()}
+    if(!selectedCourse||enrolling||enrollment(selectedCourse))return;
+    var course=selectedCourse;
+    enrolling=true;
+    try{
+        var data=await apiCall('/api/learn/courses/'+encodeURIComponent(course.id)+'/enroll',{method:'POST'});
+        if(data){
+            if(selectedCourse===course)hideModal('la-preview-modal');
+            showFeedback('Enrolled successfully','success');
+            await loadProgress();
+        }
+    }finally{enrolling=false}
 }
 
 function createContent(type){

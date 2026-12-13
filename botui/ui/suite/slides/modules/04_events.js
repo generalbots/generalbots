@@ -359,14 +359,16 @@ document.addEventListener("htmx:afterSwap", function (e) {
     if (view && view.dataset.presentationId) {
       var adopted = view.dataset.presentationId;
       if (adopted && adopted !== "current" && adopted !== "new") {
+        var switched = window.__SLIDES_PRESENTATION_ID !== adopted;
         window.__SLIDES_PRESENTATION_ID = adopted;
         var titleInput = document.getElementById("presTitle");
-        if (titleInput) {
-          titleInput.setAttribute(
-            "hx-vals",
-            JSON.stringify({ id: adopted, action: "rename" })
-          );
-          if (window.htmx) htmx.process(titleInput);
+        var heading = view.querySelector(".sl-view-header h2");
+        if (titleInput && heading && document.activeElement !== titleInput) titleInput.value = heading.textContent;
+        if (switched) {
+          SlideCanvas.selectedId = null;
+          rebindCollab();
+          if (window.htmx) htmx.ajax("GET", "/suite/slides/fragments/slide-thumbnails?id=" + encodeURIComponent(adopted),
+            { target: "#sidebar-thumbs", swap: "innerHTML" });
         }
       }
     }

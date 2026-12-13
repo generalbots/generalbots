@@ -139,7 +139,9 @@ pub async fn handle_presentation_view(Json(pres): Json<Presentation>) -> Html<St
 pub fn render_presentation_view(pres: &Presentation, requested: usize) -> String {
     let total = pres.slides.len();
     let current = requested.min(total.saturating_sub(1));
-    let bg = pres.theme.colors.background.clone();
+    let bg = pres.slides.get(current)
+        .and_then(|slide| slide.background.color.as_ref())
+        .unwrap_or(&pres.theme.colors.background);
     let primary = pres.theme.colors.primary.clone();
     let current_slide = pres.slides.get(current);
     let slide_html = current_slide.map_or_else(String::new, render_slide);
@@ -156,7 +158,7 @@ pub fn render_presentation_view(pres: &Presentation, requested: usize) -> String
 <button hx-post="/api/slides/presenter/start" hx-vals='{{"presentation_id":"{id}"}}' hx-swap="none" hx-on::after-request="if(event.detail.successful && window.GBSlidesStartPresent) GBSlidesStartPresent()" style="background:#f59e0b;color:white;border:none;padding:6px 12px;border-radius:4px;cursor:pointer;font-size:12px;">▶ Apresentar</button>
 </div>
 </div>
-<div class="sl-canvas-container" id="slides-content" style="background:#1e293b;padding:24px;display:flex;align-items:center;justify-content:center;min-height:60vh;">
+<div class="sl-canvas-container" style="background:#1e293b;padding:24px;display:flex;align-items:center;justify-content:center;min-height:60vh;">
 <div class="sl-canvas" id="slide-canvas" data-bg="{bg}" data-slide-id="{cur0}" style="aspect-ratio:16/9;width:100%;max-width:960px;background:{bg};border:1px solid #334155;border-radius:8px;position:relative;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,0.4);">{slide_html}</div>
 </div>
 <div class="sl-status-bar" style="padding:8px 12px;border-top:1px solid #334155;display:flex;justify-content:space-between;align-items:center;background:#0f172a;font-size:12px;color:#94a3b8;">
@@ -195,7 +197,7 @@ pub async fn handle_slide_thumbnails(Json(payload): Json<serde_json::Value>) -> 
         .and_then(|s| s.background.color.clone())
         .unwrap_or_else(|| "#0f172a".to_string());
     Html(format!(
-        r##"<div class="sl-canvas-container" id="slides-content" data-current-slide="{idx}" style="background:#1e293b;padding:24px;display:flex;align-items:center;justify-content:center;min-height:60vh;">
+        r##"<div class="sl-canvas-container" data-current-slide="{idx}" style="background:#1e293b;padding:24px;display:flex;align-items:center;justify-content:center;min-height:60vh;">
 <div class="sl-canvas" id="slide-canvas" data-bg="{bg}" data-slide-id="{idx}" style="aspect-ratio:16/9;width:100%;max-width:960px;background:{bg};border:1px solid #334155;border-radius:8px;position:relative;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,0.4);">{slide_html}</div>
 </div>
 <input type="hidden" id="current-presentation" value="{pid}" />
@@ -365,7 +367,16 @@ pub(super) fn render_slide(slide: &Slide) -> String {
             .color
             .clone()
             .unwrap_or_else(|| "#f8fafc".to_string());
-        let font_size = e.style.font_size.unwrap_or(16.0) as i32;
+        let font_size = e.style.font_size.unwrap_or(16.0);
+        let weight = match e.style.font_weight.as_deref() {
+            Some(weight @ ("bold" | "bolder" | "lighter" | "100" | "200" | "300" | "400"
+                | "500" | "600" | "700" | "800" | "900")) => weight,
+            _ => "normal",
+        };
+        let italic = match e.style.font_style.as_deref() {
+            Some(style @ ("italic" | "oblique")) => style,
+            _ => "normal",
+        };
         let font_family = e
             .style
             .font_family
@@ -414,7 +425,7 @@ pub(super) fn render_slide(slide: &Slide) -> String {
             _ => html_escape(&text),
         };
         html.push_str(&format!(
-            r##"<div class="sl-element" data-id="{id}" data-type="{kind}" data-rotation="{r}" style="{style}background:{fill};color:{color};font-size:{fs}px;font-family:{ff};text-align:{ta};display:flex;align-items:center;padding:4px;overflow:hidden;">{inner}</div>"##,
+            r##"<div class="sl-element" data-id="{id}" data-type="{kind}" data-rotation="{r}" style="{style}background:{fill};color:{color};font-size:{fs}px;font-family:{ff};font-weight:{weight};font-style:{italic};text-align:{ta};white-space:pre-wrap;display:flex;justify-content:{align};align-items:center;padding:4px;overflow:hidden;">{inner}</div>"##,
             id = html_escape(&e.id),
             kind = html_escape(&e.element_type),
             r = e.rotation as i32,
@@ -424,6 +435,11 @@ pub(super) fn render_slide(slide: &Slide) -> String {
             fs = font_size,
             ff = html_escape(&font_family),
             ta = html_escape(&text_align),
+            align = match text_align.as_str() {
+                "center" => "center",
+                "right" | "end" => "flex-end",
+                _ => "flex-start",
+            },
             inner = inner
         ));
     }
