@@ -30,14 +30,33 @@
             return modal.querySelector("#" + prefix + "-" + name);
         }
 
+        function channel() {
+            var hidden = field("channel");
+            return hidden ? hidden.value : "email";
+        }
+
+        function setChannel(value) {
+            var hidden = field("channel");
+            if (hidden) hidden.value = value;
+            modal.querySelectorAll(".tpl-channel-tab").forEach(function (tab) {
+                var on = tab.getAttribute("data-channel") === value;
+                tab.classList.toggle("active", on);
+                tab.setAttribute("aria-selected", on ? "true" : "false");
+            });
+            var subjectRow = modal.querySelector('[data-role="subject"]');
+            if (subjectRow) subjectRow.hidden = value !== "email";
+            renderLivePreview();
+        }
+
         function buildModal() {
             modal = el("div", "xrm-modal tpl-editor-modal");
             modal.style.display = "none";
             modal.innerHTML =
                 '<div class="xrm-modal-overlay"></div>' +
-                '<div class="xrm-modal-content" style="max-width:700px">' +
+                '<div class="xrm-modal-content" style="max-width:820px">' +
                 '<div class="xrm-modal-header">' +
                 '<h2>' + esc(t("templates-create", "Create Template")) + "</h2>" +
+                '<span class="tpl-revision" data-role="revision"></span>' +
                 '<button type="button" class="xrm-modal-close" aria-label="' + esc(t("action-close", "Close")) + '">' +
                 '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">' +
                 '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>' +
@@ -46,26 +65,40 @@
                 '<div class="tpl-form-row">' +
                 '<div class="xrm-form-group"><label for="' + prefix + '-name">' + esc(t("templates-name-label", "Template Name")) + "</label>" +
                 '<input type="text" id="' + prefix + '-name" required placeholder="' + esc(t("templates-name-placeholder", "e.g., Welcome Email")) + '"></div>' +
-                '<div class="xrm-form-group"><label for="' + prefix + '-channel">' + esc(t("templates-channel-label", "Channel")) + "</label>" +
-                '<select id="' + prefix + '-channel">' + deps.channels.map(function (channel) {
-                    return '<option value="' + channel + '">' + esc(t("templates-channel-" + channel, channel)) + "</option>";
-                }).join("") + "</select></div>" +
                 "</div>" +
+                '<div class="tpl-channel-tabs" role="tablist" aria-label="' + esc(t("templates-channel-label", "Channel")) + '">' +
+                deps.channels.map(function (name) {
+                    return '<button type="button" role="tab" class="tpl-channel-tab" data-channel="' + esc(name) +
+                        '" aria-selected="false">' + esc(t("templates-channel-" + name, name)) + "</button>";
+                }).join("") + "</div>" +
+                '<input type="hidden" id="' + prefix + '-channel" value="email">' +
                 '<div class="xrm-form-group" data-role="subject"><label for="' + prefix + '-subject">' + esc(t("templates-subject-label", "Subject (for email)")) + "</label>" +
                 '<input type="text" id="' + prefix + '-subject" placeholder="' + esc(t("templates-subject-placeholder", "e.g., Welcome to {{company}}!")) + '"></div>' +
+                '<div class="tpl-split">' +
+                '<div class="tpl-edit-col">' +
                 '<div class="xrm-form-group"><label for="' + prefix + '-body">' + esc(t("templates-body-label", "Body")) +
                 ' <span class="tpl-hint">' + esc(t("templates-variable-hint", "Use {{variable}} for personalization")) + "</span></label>" +
                 '<textarea id="' + prefix + '-body" rows="8" placeholder="' + esc(t("templates-body-placeholder", "Write your message here. Use {{contact.name}}, {{company}}, etc.")) + '"></textarea></div>' +
                 '<div class="xrm-form-group"><label for="' + prefix + '-ai">' + esc(t("templates-ai-prompt-label", "AI Prompt (optional)")) + "</label>" +
                 '<textarea id="' + prefix + '-ai" rows="2" placeholder="' + esc(t("templates-ai-prompt-placeholder", "Describe how AI should generate content...")) + '"></textarea></div>' +
-                '<div class="tpl-preview-box" hidden><div class="tpl-preview-head"><strong>' + esc(t("sources-template-preview", "Preview")) + "</strong></div>" +
-                '<div class="tpl-preview-content"></div></div>' +
+                "</div>" +
+                '<aside class="tpl-preview-col" aria-live="polite">' +
+                '<div class="tpl-preview-head"><strong>' + esc(t("templates-live-preview", "Live preview")) + "</strong>" +
+                '<span class="tpl-preview-note">' + esc(t("templates-sample-values", "Synthetic values — nothing is sent")) + "</span></div>" +
+                '<p class="tpl-preview-subject" data-role="preview-subject"></p>' +
+                '<div class="tpl-preview-content" data-role="preview-body"></div>' +
+                '<p class="tpl-unresolved" data-role="unresolved" role="status"></p>' +
+                "</aside>" +
+                "</div>" +
                 '<div class="xrm-form-group"><label>' + esc(t("templates-available-variables", "Available Variables")) + "</label>" +
-                '<div class="tpl-variables">' + deps.variables.map(function (name) {
-                    return '<button type="button" class="tpl-var-tag" data-var="' + esc(name) + '">{{' + esc(name) + "}}</button>";
+                '<div class="tpl-variables" role="group" aria-label="' + esc(t("templates-available-variables", "Available Variables")) + '">' +
+                deps.variables.map(function (name) {
+                    return '<button type="button" class="tpl-var-tag" draggable="true" data-var="' + esc(name) +
+                        '" title="' + esc(t("templates-insert-at-caret", "Insert at the cursor")) + '">{{' + esc(name) + "}}</button>";
                 }).join("") + "</div></div>" +
                 '<div class="tpl-form-status" role="status" aria-live="polite" hidden></div>' +
                 '<div class="xrm-form-actions">' +
+                '<button type="button" class="btn-secondary" data-role="ask">' + esc(t("templates-ask", "Ask why")) + "</button>" +
                 '<button type="button" class="btn-secondary" data-role="cancel">' + esc(t("action-cancel", "Cancel")) + "</button>" +
                 '<button type="button" class="btn-secondary" data-role="preview">' + esc(t("sources-template-preview", "Preview")) + "</button>" +
                 '<button type="submit" class="btn-primary" data-role="submit">' + esc(t("templates-create", "Create Template")) + "</button>" +
@@ -78,8 +111,23 @@
             modal.querySelector('[data-role="preview"]').addEventListener("click", function () {
                 showInlinePreview(field("body"));
             });
-            modal.querySelector("textarea").addEventListener("input", function () {
-                showInlinePreview(this);
+            modal.querySelector('[data-role="ask"]').addEventListener("click", askAboutTemplate);
+            modal.querySelectorAll(".tpl-channel-tab").forEach(function (tab) {
+                tab.addEventListener("click", function () { setChannel(tab.getAttribute("data-channel")); });
+            });
+            var body = field("body");
+            body.addEventListener("input", renderLivePreview);
+            field("subject").addEventListener("input", renderLivePreview);
+            body.addEventListener("dragover", function (event) {
+                event.preventDefault();
+                body.classList.add("is-drop-target");
+            });
+            body.addEventListener("dragleave", function () { body.classList.remove("is-drop-target"); });
+            body.addEventListener("drop", function (event) {
+                event.preventDefault();
+                body.classList.remove("is-drop-target");
+                var name = event.dataTransfer && event.dataTransfer.getData("text/plain");
+                if (name) insertVariable(name.replace(/[{}]/g, "").trim());
             });
             modal.querySelector("form").addEventListener("submit", function (event) {
                 event.preventDefault();
@@ -87,15 +135,15 @@
             });
             modal.querySelectorAll(".tpl-var-tag").forEach(function (tag) {
                 tag.addEventListener("click", function () { insertVariable(tag.dataset.var); });
+                tag.addEventListener("dragstart", function (event) {
+                    if (event.dataTransfer) event.dataTransfer.setData("text/plain", "{{" + tag.dataset.var + "}}");
+                });
             });
             modal.addEventListener("keydown", function (event) {
                 if (event.key === "Escape") {
                     event.stopPropagation();
                     close();
                 }
-            });
-            field("channel").addEventListener("change", function () {
-                modal.querySelector('[data-role="subject"]').hidden = this.value !== "email";
             });
         }
 

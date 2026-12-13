@@ -557,3 +557,4 @@ editor-ask-question = Explica este cambio.
 editor-use-change-context = Usar la ruta y el rango de líneas como contexto
 editor-ask-context-line = { $path } · line { $line }
 editor-ask-context-range = { $path } · lines { $start }-{ $end }
+terminal-ask-action-question = ¿Qué hace { $action }?

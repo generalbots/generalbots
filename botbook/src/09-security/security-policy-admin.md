@@ -23,6 +23,7 @@ person using the suite — see
   - [Field-level encryption](#field-level-encryption)
   - [Audit trail of security decisions](#audit-trail-of-security-decisions)
   - [Retention that exists](#retention-that-exists)
+  - [Audit boundary and responsibility per edition](#audit-boundary-and-responsibility-per-edition)
 - [What the platform does not do](#what-the-platform-does-not-do)
 - [Policies the product cannot decide for you](#policies-the-product-cannot-decide-for-you)
 - [Mechanical gates in CI](#mechanical-gates-in-ci)

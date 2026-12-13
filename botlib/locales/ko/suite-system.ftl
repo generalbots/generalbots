@@ -561,3 +561,4 @@ editor-ask-question = 이 변경을 설명해 주세요.
 editor-use-change-context = 경로와 줄 범위를 컨텍스트로 사용
 editor-ask-context-line = { $path } · line { $line }
 editor-ask-context-range = { $path } · lines { $start }-{ $end }
+terminal-ask-action-question = { $action }은(는) 무엇을 하나요?

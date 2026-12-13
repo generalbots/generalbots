@@ -160,7 +160,9 @@ function renderTimeline() {
   const alerts = timelineAlerts(state.selectedCamera);
   const kind = camera ? cameraState(camera) : 'offline';
   if (window.__videoAssistant) {
-    window.__videoAssistant.setContext(((camera && (camera.name || camera.nome)) || t('video-camera', 'Camera')) + ' · ' + cameraStateLabel(kind));
+    window.__videoAssistant.update({
+      context: ((camera && (camera.name || camera.nome)) || t('video-camera', 'Camera')) + ' · ' + cameraStateLabel(kind)
+    });
   }
   if (!alerts.length) {
     track.innerHTML = '<div class="video-timeline-empty">' +
@@ -417,9 +419,8 @@ window.__videoPollTimer = window.GBAppLifecycle
 
 const videoAssistantHost = document.getElementById('videoAssistant');
 if (window.GBEntityChat && videoAssistantHost) {
-  window.__videoAssistant = window.GBEntityChat.mount(videoAssistantHost, {
-    entity: 'video',
-    label: t('video-connection-state', 'Connection state'),
+  window.__videoAssistant = window.GBEntityChat.attach(videoAssistantHost, {
+    entity: { type: 'app', id: 'video', name: t('video-connection-state', 'Connection state') },
     context: t('video-state-live', 'Live'),
     question: t('video-assistant-question', 'Explain the playback controls and connection state')
   });

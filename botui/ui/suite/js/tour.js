@@ -72,43 +72,6 @@
       : { ok: true, reason: "" };
   }
 
-  function appSpec(appId) {
-    var apps = window.APPS_REGISTRY || [];
-    for (var i = 0; i < apps.length; i += 1) {
-      if (apps[i] && apps[i].id === appId) return apps[i];
-    }
-    return null;
-  }
-
-  function canSeeAdminApps() {
-    var wm = window.__GBWindowManager || window.WindowManager || {};
-    return typeof wm.canSeeAdminApps === "function" && wm.canSeeAdminApps();
-  }
-
-  /* A step that needs a role is never suggested or shown to another account. */
-  function stepPermitted(step) {
-    if (!step) return false;
-    var role = step.requiresRole || step.role || (step.admin === true ? "admin" : "");
-    if (role === "admin" && !canSeeAdminApps()) return false;
-    if (typeof step.permitted === "function") {
-      try {
-        return step.permitted() !== false;
-      } catch (e) {
-        return false;
-      }
-    }
-    return true;
-  }
-
-  function launchApp(appId) {
-    var wm = window.WindowManager;
-    if (!wm || typeof wm.launchFromMenu !== "function") return false;
-    var spec = appSpec(appId);
-    var hxGet = (spec && (spec.hxGet || spec.url)) || ("/suite/" + appId + "/" + appId + ".html");
-    wm.launchFromMenu(appId, (spec && spec.title) || appId, hxGet);
-    return true;
-  }
-
   function mark(appId, value, detail) {
     var store = progressStore();
     if (store) store.mark(appId, value, detail);
@@ -185,7 +148,7 @@
     if (!root) return null;
     for (var i = 0; i < def.steps.length; i += 1) {
       var step = def.steps[i];
-      if (!stepPermitted(step)) continue;
+      if (typeof T.stepPermitted === "function" && !T.stepPermitted(step)) continue;
       if (!resolveTarget(step, root)) continue;
       return {
         index: i,

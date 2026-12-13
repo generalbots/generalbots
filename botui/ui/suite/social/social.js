@@ -379,9 +379,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
   if (window.GBSocialInline && host) window.__socialInline = window.GBSocialInline.mount(host);
   var assistantHost = document.getElementById("socialAssistant");
   if (window.GBEntityChat && assistantHost) {
-    window.__socialAssistant = window.GBEntityChat.mount(assistantHost, {
-      entity: "social",
-      label: window.gbT ? window.gbT("social-destination", "Destination") : "Destination",
+    window.__socialAssistant = window.GBEntityChat.attach(assistantHost, {
+      entity: { type: "app", id: "social", name: window.gbT ? window.gbT("social-destination", "Destination") : "Destination" },
       context: window.gbT ? window.gbT("social-no-community", "No community") : "No community",
       question: window.gbT ? window.gbT("social-assistant-question", "Help refine this post") : "Help refine this post"
     });

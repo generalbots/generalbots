@@ -194,12 +194,39 @@
         if (first) first.focus();
     };
 
-    DBApp.hideCellEdit = function hideCellEdit() {
+    DBApp.hideCellEdit = function hideCellEdit(force) {
         var modal = document.getElementById('db-cell-edit-modal');
-        if (modal) modal.style.display = 'none';
-        DB.rowEditSnapshot = null;
-        DB.rowEditIndex = null;
+        if (!modal) return;
+        function closeNow() {
+            modal.style.display = 'none';
+            DB.rowEditSnapshot = null;
+            DB.rowEditIndex = null;
+        }
+        if (!force && modal.style.display !== 'none' && DB.rowEditSnapshot) {
+            var changed = collectPending(modal, DB.rowEditSnapshot);
+            if (changed.length && window.GBModal && window.GBModal.confirm) {
+                window.GBModal.confirm(
+                    t('db-discard-changes', 'Discard the unsaved changes to this row?'),
+                    t('db-discard-title', 'Unsaved changes'),
+                    closeNow
+                );
+                return;
+            }
+        }
+        closeNow();
     };
+
+    function collectPending(modal, snapshot) {
+        var pending = [];
+        DB.columns.forEach(function (col) {
+            if (DB.isPK(col.name) || isGenerated(col)) return;
+            var rowEl = modal.querySelector('[data-col="' + CSS.escape(col.name) + '"].db-diff-row');
+            if (!rowEl) return;
+            var next = readValue(col, rowEl);
+            if (!sameValue(next.value, snapshot[col.name])) pending.push({ col: col, value: next.value });
+        });
+        return pending;
+    }
 
     function readValue(col, rowEl) {
         var input = rowEl.querySelector('[data-edit-col="' + CSS.escape(col.name) + '"]');
@@ -254,16 +281,9 @@
         var index = DB.rowEditIndex;
         var snapshot = DB.rowEditSnapshot;
         var pkValue = snapshot[DB.pkColumn];
-        var pending = [];
-        DB.columns.forEach(function (col) {
-            if (DB.isPK(col.name) || isGenerated(col)) return;
-            var rowEl = modal.querySelector('[data-col="' + CSS.escape(col.name) + '"].db-diff-row');
-            if (!rowEl) return;
-            var next = readValue(col, rowEl);
-            if (!sameValue(next.value, snapshot[col.name])) pending.push({ col: col, value: next.value });
-        });
+        var pending = collectPending(modal, snapshot);
         if (!pending.length) {
-            DBApp.hideCellEdit();
+            DBApp.hideCellEdit(true);
             return;
         }
         try {
@@ -292,7 +312,7 @@
                     body: JSON.stringify({ column: pending[i].col.name, value: pending[i].value })
                 });
             }
-            DBApp.hideCellEdit();
+            DBApp.hideCellEdit(true);
             DB.loadTableData(DB.currentTable);
         } catch (e) {
             var msg = t('db-save-failed', 'Could not save the row:') + ' ' + e.message;

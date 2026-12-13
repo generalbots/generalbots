@@ -35,6 +35,7 @@ const PosApp = {
         this.updateTaxLabel();
         this.bindSearch();
         this.bindChat();
+        if (typeof this.restoreCart === 'function') this.restoreCart();
         this.loadProducts();
     },
 

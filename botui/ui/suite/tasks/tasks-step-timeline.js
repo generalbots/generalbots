@@ -56,7 +56,8 @@
 
   function stepRow(step, pinned) {
     var status = step.status;
-    var cls = D.isDone(status) ? "done" : (D.isBlocked(status) ? "blocked" : (status === "running" || status === "active" ? "active" : "pending"));
+    var cls = D.isDone(status) ? "done" : (D.isBlocked(status) ? "blocked" :
+      (status === "skipped" ? "skipped" : (status === "running" || status === "active" ? "active" : "pending")));
     var labelKey = "tasks-step-" + (cls === "done" ? "completed" : cls);
     var label = t(labelKey, cls);
     var detail = step.detail ? '<p class="gb-step-reason">' + esc(step.detail) + "</p>" : "";

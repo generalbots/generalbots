@@ -430,7 +430,7 @@ loadSpedStatus();
 
 window.GBTax = {
   spedSupport: SPED_SUPPORT,
-  spedUnavailableReason: spedUnavailableReason,
+  spedUnavailableReason: TaxValidation.spedUnavailableReason,
   formatSpedLabel: function (row) {
     if (!row) return TaxValidation.spedNoPeriods();
     return (row.period || '-') + ': ' + (row.status || 'unknown');

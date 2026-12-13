@@ -217,7 +217,11 @@ pub fn convert_multiword_keywords(script: &str) -> String {
             }
         }
 
-        // Check for multiword keywords in ANY position (not just start of line)
+        // Check for multiword keywords in ANY position (not just start of line).
+        // Match against a masked copy so a keyword quoted in a string literal
+        // or written in a comment is never rewritten (`TALK "SEND SMS a, b"`).
+        let masked_line = masked_code(line);
+        let comment_at = code_end(line);
         for (pattern, min_params, max_params, _param_names) in &multiword_patterns {
             // Use a regex that captures prefix (indent + any text before keyword) and params after keyword
             // Zero-param keywords (e.g. CLEAR KB) have no trailing params, so make the param group optional
@@ -234,11 +238,22 @@ pub fn convert_multiword_keywords(script: &str) -> String {
             };
 
             if let Some(re) = crate::re_cache::dynamic(&regex_str) {
-                if let Some(caps) = re.captures(line) {
+                if let Some(caps) = re.captures(&masked_line) {
                     if let Some(prefix_match) = caps.get(2) {
-                        let indent = caps.get(1).map_or("", |m| m.as_str());
-                        let prefix = prefix_match.as_str();
-                        let mut params_str = caps.get(3).map_or("", |m| m.as_str().trim()).to_string();
+                        let indent = caps
+                            .get(1)
+                            .and_then(|m| line.get(m.range()))
+                            .unwrap_or("");
+                        let prefix = line.get(prefix_match.range()).unwrap_or("");
+                        let params_start = caps
+                            .get(3)
+                            .map_or(comment_at, |m| m.start())
+                            .min(comment_at);
+                        let mut params_str = line
+                            .get(params_start..comment_at)
+                            .unwrap_or("")
+                            .trim()
+                            .to_string();
                         // The .ast files written by BasicCompiler append a
                         // statement terminator ';' to every line. Strip it when
                         // it sits OUTSIDE quoted strings so it never leaks into
@@ -364,4 +379,52 @@ pub fn convert_multiword_keywords(script: &str) -> String {
     }
 
     result
+}
+
+/// Byte offset where a BASIC/Rhai comment starts, outside string literals.
+fn code_end(line: &str) -> usize {
+    let bytes = line.as_bytes();
+    let mut in_string = false;
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'"' => in_string = !in_string,
+            b'\'' if !in_string => return i,
+            b'/' if !in_string && bytes.get(i + 1) == Some(&b'/') => return i,
+            _ => {}
+        }
+        i += 1;
+    }
+    line.len()
+}
+
+/// A copy of `line` with string literals and comments blanked to spaces.
+///
+/// Replacing bytes one-for-one keeps every byte offset usable on the original,
+/// so the rewrite can match the keyword here and still read the real argument
+/// text (including literals) from `line`.
+fn masked_code(line: &str) -> String {
+    let mut bytes = line.as_bytes().to_vec();
+    let mut in_string = false;
+    let mut i = 0;
+    while i < bytes.len() {
+        let byte = bytes[i];
+        if in_string {
+            if byte == b'"' {
+                in_string = false;
+            }
+            bytes[i] = b' ';
+        } else if byte == b'"' {
+            in_string = true;
+            bytes[i] = b' ';
+        } else if byte == b'\'' {
+            bytes[i..].fill(b' ');
+            break;
+        } else if byte == b'/' && bytes.get(i + 1) == Some(&b'/') {
+            bytes[i..].fill(b' ');
+            break;
+        }
+        i += 1;
+    }
+    String::from_utf8_lossy(&bytes).into_owned()
 }

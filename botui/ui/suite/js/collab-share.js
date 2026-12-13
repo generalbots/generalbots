@@ -6,7 +6,7 @@
 
   var CSS_ID = "gb-collab-share-css";
   var overlay = null;
-  var state = { resourceType: null, resourceId: null, title: "Share" };
+  var state = { resourceType: null, resourceId: null, title: "Share", links: [] };
 
   function ensureCss() {
     if (document.getElementById(CSS_ID)) return;
@@ -187,6 +187,13 @@
               esc(T("share-create-link", "Create link")) + '</button>' +
           '</div>' +
           '<div id="gbs-links"></div>' +
+          '<div class="gbs-section">' + esc(T("share-anyone-with-link", "Anyone with the link")) + '</div>' +
+          '<div class="gbs-row">' +
+            '<input id="gbs-email-link-to" type="email" autocomplete="off" placeholder="' +
+              esc(T("mail-placeholder-recipients", "Recipients")) + '" />' +
+            '<button class="gbs-btn" id="gbs-email-link">' +
+              esc(T("contacts-action-send-email", "Send Email")) + '</button>' +
+          '</div>' +
           '<div class="gbs-section">' + esc(T("share-transfer-ownership", "Transfer ownership")) + '</div>' +
           '<div class="gbs-row">' +
             '<input id="gbs-new-owner" type="email" placeholder="' +
@@ -201,6 +208,7 @@
     overlay.querySelector(".gbs-close").addEventListener("click", close);
     overlay.querySelector("#gbs-add").addEventListener("click", addGrant);
     overlay.querySelector("#gbs-create-link").addEventListener("click", createLink);
+    overlay.querySelector("#gbs-email-link").addEventListener("click", emailRestrictedLink);
     overlay.querySelector("#gbs-transfer").addEventListener("click", transfer);
     overlay.addEventListener("click", function (e) { if (e.target === overlay) close(); });
     return overlay;
@@ -241,6 +249,7 @@
           "&resource_id=" + encodeURIComponent(state.resourceId));
       })
       .then(function (links) {
+        state.links = Array.isArray(links) ? links : [];
         var list = document.getElementById("gbs-links");
         var linkBase = sharingConfig().linkBase;
         list.innerHTML = links.map(function (l) {

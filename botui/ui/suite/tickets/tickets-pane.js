@@ -122,9 +122,8 @@
   function mount() {
     var host = document.getElementById("ticketsAssistant");
     if (window.GBEntityChat && host) {
-      window.__ticketsAssistant = window.GBEntityChat.mount(host, {
-        entity: "tickets",
-        label: t("tickets-context-case", "Case"),
+      window.__ticketsAssistant = window.GBEntityChat.attach(host, {
+        entity: { type: "app", id: "tickets", name: t("tickets-context-case", "Case") },
         context: "",
         question: t("tickets-handoff-question", "Summarize this case for handoff.")
       });

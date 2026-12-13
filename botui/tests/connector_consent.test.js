@@ -33,7 +33,7 @@ const sandbox = {
   Intl: Intl,
   setTimeout: function () {},
 };
-for (const file of ["01_state.js", "02_render.js"]) {
+for (const file of ["01_state.js", "02_render.js", "02a_render_test_cell.js"]) {
   vm.runInNewContext(fs.readFileSync(path.join(MODULES, file), "utf8"), sandbox, {
     filename: path.join(MODULES, file),
   });

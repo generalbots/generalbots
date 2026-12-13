@@ -72,8 +72,11 @@ function loadExportModule() {
     },
   };
   window.GBToasts = { show: function () {} };
+  const gbT = function (key, fallback) { return fallback || key; };
+  window.gbT = gbT;
   const sandbox = {
     window: window,
+    gbT: gbT,
     document: fakeDocument(),
     Blob: Blob,
     URL: {

@@ -358,10 +358,12 @@ def report() -> int:
         }
         usage = inventory["template_usage"]
     print("profile: offline-python (no cargo, no server, no network)")
-    print("accepted syntax: none; refused by the compiler with E-BAS-0002")
+    print("accepted syntax: approval_is_approved(request) and the other approval_* functions")
+    print("refused syntax: the four phrases below, E-BAS-0002 before dispatch")
     print()
     print("| Phrase | Classification | Catalog status | Templates |")
     print("|---|---|---|---|")
+    problems: list[str] = []
     for phrase in GOVERNANCE_PHRASES:
         status = []
         status.append("advertised" if phrase in advertised else "not advertised")
@@ -373,11 +375,18 @@ def report() -> int:
             f"| {phrase} | product description ({reason}) | "
             f"{', '.join(status)} | {usage.get(phrase, 0)} |"
         )
-    missing = [p for p in GOVERNANCE_PHRASES if p not in reasons]
-    if missing:
-        print(f"\nERROR: no compiler diagnostic for: {', '.join(missing)}")
+        if phrase not in reasons:
+            problems.append(f"no compiler diagnostic for {phrase}")
+        if phrase in advertised:
+            problems.append(f"{phrase} is still advertised by get_all_keywords()")
+        if inventory is not None and phrase not in unavailable:
+            problems.append(f"{phrase} is not listed as unavailable")
+    if problems:
+        print()
+        for problem in problems:
+            print(f"ERROR: {problem}")
         return 1
-    print("\nOK: every governance phrase is refused before dispatch.")
+    print("\nOK: every governance phrase is refused before dispatch and absent from the catalog.")
     return 0
 
 

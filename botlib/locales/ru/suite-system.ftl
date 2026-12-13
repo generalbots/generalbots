@@ -561,3 +561,4 @@ editor-ask-question = Объясните это изменение.
 editor-use-change-context = Использовать путь и диапазон строк как контекст
 editor-ask-context-line = { $path } · line { $line }
 editor-ask-context-range = { $path } · lines { $start }-{ $end }
+terminal-ask-action-question = Что делает { $action }?

@@ -61,7 +61,7 @@ def normalize(value: str) -> str:
 
 
 def words(value: str) -> list[str]:
-    return [word for word in re.split(r"([(),=:;])", value) if word.strip()]
+    return [word for word in re.split(r"\s+|([(),=:;])", value) if word and word.strip()]
 
 
 def maximal_prefix(parts: list[str]) -> str:

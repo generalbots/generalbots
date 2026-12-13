@@ -91,7 +91,7 @@ window.GBApprovals = (function () {
     "approvals-revision-first": "First comparison for this session. The next external change is shown here.",
     "approvals-revision-diff": "Changes since your last comparison",
     "approvals-revision-refresh": "Refresh comparison",
-    "approvals-revision-reviewed": "I have reviewed this revision",
+    "approvals-revision-reviewed": "Update comparison baseline",
     "approvals-revision-marked": "Comparison baseline updated to the revision you just reviewed.",
     "approvals-revision-fetched": "Compared {time}",
     "approvals-stale-blocked": "The document revision changed. Compare the fresh revision before approving, signing or publishing.",

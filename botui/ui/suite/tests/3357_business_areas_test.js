@@ -71,6 +71,11 @@ has(chat, /replace\(\/\[\\u0000-\\u001f\\u007f@<>\\u202a-\\u202e\\u2066-\\u2069\
   "entity names and context are stripped of control and mention characters");
 has(chat, /function ready\(input\)/, "the handoff waits for the real Chat composer");
 has(chat, /selectedMentions/, "the record becomes a removable mention, not a hidden recipient");
+has(chat, /function mount\(config\)/, "toolbar apps get the same contextual panel");
+has(chat, /if \(typeof config\.recheck === "function"\)/,
+  "a panel re-checks access before handing the record to Chat");
+has(chat, /if \(verdict === false \|\| \(verdict && verdict\.allowed === false\)\)/,
+  "a revoked selection is refused instead of leaking its context");
 has(chat, /Added to Chat as a draft\. Nothing is sent from here\./,
   "the panel tells the user the draft is not sent");
 

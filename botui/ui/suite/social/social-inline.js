@@ -119,9 +119,10 @@
         ? draftState.textContent
         : t("social-publish-denied", "You no longer have permission to publish here.");
       if (window.__socialAssistant) {
-        window.__socialAssistant.setContext(
-          (community ? community.name : t("social-no-community", "No community")) + " · " +
-          (audienceSelect ? audienceSelect.options[audienceSelect.selectedIndex].textContent : ""));
+        window.__socialAssistant.update({
+          context: (community ? community.name : t("social-no-community", "No community")) + " · " +
+            (audienceSelect ? audienceSelect.options[audienceSelect.selectedIndex].textContent : "")
+        });
       }
     }
 

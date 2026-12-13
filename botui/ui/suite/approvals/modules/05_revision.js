@@ -269,11 +269,11 @@
       var accept = document.createElement("button");
       accept.type = "button";
       accept.className = "gb-appr-btn";
-      accept.textContent = t("approvals-revision-reviewed", "I have reviewed this revision");
+      accept.textContent = t("approvals-revision-reviewed", "Update comparison baseline");
       accept.addEventListener("click", function () {
         markReviewed(A.state.record);
         A.setStatus(t("approvals-revision-marked",
-          "Comparison baseline updated to the revision you just reviewed."));
+          "Comparison baseline updated to the current revision. The approval stays blocked until it is re-routed."));
       });
       actions.appendChild(accept);
     }

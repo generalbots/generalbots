@@ -371,18 +371,22 @@
     }
   }
 
+  function refreshPosition() {
+    if (typeof T.schedulePosition === "function") T.schedulePosition();
+  }
+
   function bindGlobalListeners() {
     if (R.listenersBound) return;
     R.listenersBound = true;
     document.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("resize", schedulePosition, true);
-    window.addEventListener("scroll", schedulePosition, true);
+    window.addEventListener("resize", refreshPosition, true);
+    window.addEventListener("scroll", refreshPosition, true);
     window.addEventListener("localeChanged", function () {
       if (!R.layer) return;
       if (window.i18n && typeof window.i18n.translatePage === "function") {
         window.i18n.translatePage(R.layer.root);
       }
-      schedulePosition();
+      refreshPosition();
     });
   }
 
@@ -393,6 +397,7 @@
   T.skip = skip;
   T.finish = finish;
   T.close = close;
+  T.revalidate = revalidate;
   T.current = function () {
     return R.state ? { appId: R.state.appId, index: R.state.index } : null;
   };

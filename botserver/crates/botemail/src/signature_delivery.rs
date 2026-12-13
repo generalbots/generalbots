@@ -37,8 +37,6 @@ struct SignatureRow {
     #[diesel(sql_type = Text)]
     content_plain: String,
     #[diesel(sql_type = diesel::sql_types::Jsonb)]
-    design_json: Value,
-    #[diesel(sql_type = diesel::sql_types::Jsonb)]
     account_scope: Value,
     #[diesel(sql_type = Nullable<Text>)]
     image_cid: Option<String>,
@@ -88,7 +86,7 @@ pub fn for_send(
         }
     };
     let rows: Result<Vec<SignatureRow>, _> = diesel::sql_query(
-        "SELECT id, content_html, content_plain, design_json, account_scope, \
+        "SELECT id, content_html, content_plain, account_scope, \
          image_cid, image_alt, image_jpeg \
          FROM email_signatures \
          WHERE user_id = $1 AND is_active = true AND COALESCE(is_default, false) = true \

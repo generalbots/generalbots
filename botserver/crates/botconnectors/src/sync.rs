@@ -13,10 +13,11 @@ use uuid::Uuid;
 /// Hard ceiling on items indexed per sync run across all containers.
 pub const MAX_ITEMS_PER_SYNC: i64 = 2000;
 
-/// #3580 — a connector id addresses a row only inside the caller's workspace.
-/// The sync route takes the id from the URL, so the load binds `org_id` too.
+/// #3580 — a connector id addresses a row only inside the caller's workspace
+/// and only for the grant's owner. The sync route takes the id from the URL,
+/// so the load binds `org_id` and `user_id`.
 pub(crate) const SELECT_CONNECTION_SQL: &str =
-    "SELECT * FROM connector_connections WHERE id = $1 AND org_id = $2";
+    "SELECT * FROM connector_connections WHERE id = $1 AND org_id = $2 AND user_id = $3";
 const UPSERT_ITEM_SQL: &str = "INSERT INTO indexed_items \
     (id, connection_id, external_id, title, body_tsv, vector_ref, acl, container, external_url, updated_at) \
     VALUES ($1, $2, $3, $4, $5, NULL, $6::jsonb, $7, $8, COALESCE($9, NOW())) \
@@ -49,6 +50,7 @@ pub async fn sync_connection(
     state: &Arc<AppState>,
     connection_id: Uuid,
     org_id: Uuid,
+    user_id: Uuid,
 ) -> Result<SyncOutcome, (StatusCode, String)> {
     let pool = state.conn.clone();
     let mut conn = pool
@@ -57,6 +59,7 @@ pub async fn sync_connection(
     let row: ConnectionRow = diesel::sql_query(SELECT_CONNECTION_SQL)
         .bind::<diesel::sql_types::Uuid, _>(connection_id)
         .bind::<diesel::sql_types::Uuid, _>(org_id)
+        .bind::<diesel::sql_types::Uuid, _>(user_id)
         .get_result(&mut conn)
         .optional()
         .map_err(|e| {

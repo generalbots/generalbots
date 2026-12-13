@@ -557,3 +557,4 @@ editor-ask-question = 解释此更改。
 editor-use-change-context = 使用路径和行范围作为上下文
 editor-ask-context-line = { $path } · line { $line }
 editor-ask-context-range = { $path } · lines { $start }-{ $end }
+terminal-ask-action-question = { $action } 有什么作用？

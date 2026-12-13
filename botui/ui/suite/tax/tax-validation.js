@@ -16,6 +16,16 @@
     sped: ["tax-tab-sped", "SPED"]
   };
 
+  // The document forms live in modals outside the tab panels, so a draft must
+  // name its fields explicitly; reading only the active panel would snapshot
+  // the tables and lose everything the user typed.
+  var DRAFT_FIELDS = {
+    nfe: ["nfeDestinatario", "nfeCfop", "nfeIcms", "nfeIpi", "nfePis", "nfeCofins"],
+    nfse: ["nfseTomador", "nfseDescricao", "nfseValor", "nfseCodigoServico", "nfseIss"],
+    cte: ["cteRemetente", "cteDestinatario", "cteOrigem", "cteDestino", "ctePeso", "cteValorFrete", "cteModalidade"],
+    sped: []
+  };
+
   function t(key, fallback, params) {
     return window.gbT ? window.gbT(key, fallback, params) : fallback;
   }

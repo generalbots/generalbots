@@ -20,8 +20,6 @@
 //! what, when and with which result". The result is capped at
 //! [`MAX_DETAILS_LEN`] characters; a note is evidence, not a payload store.
 
-use botsecurity_core::redaction::redact_secrets_with_marker;
-
 /// Hard cap for one `details` value. Keeps a pasted document out of the trail.
 pub const MAX_DETAILS_LEN: usize = 512;
 
@@ -35,6 +33,8 @@ const CREDENTIAL_KEYS: &[&str] = &[
     "api_key",
     "access_key",
     "accesskey",
+    "access_token",
+    "refresh_token",
     "private_key",
     "client_secret",
     "signature",
@@ -52,11 +52,10 @@ const URL_TAIL: &str = "/[redacted]";
 /// Returns an audit-safe rendering of caller-supplied detail text.
 #[must_use]
 pub fn redact_details(details: &str) -> String {
-    // Reuse the one shared credential rule set (#3575) so a token shape added
-    // for diagnostics/exports is masked here too. The audit-specific passes
-    // below add the URL-path and length boundaries this surface needs.
-    let shared = redact_secrets_with_marker(details, REDACTED);
-    let urls_removed = redact_urls(&shared);
+    // The audit surface keeps the credential *key* (`token=[redacted]`) so the
+    // action stays traceable; the shared diagnostics redactor (#3575) replaces
+    // the whole assignment, so it is not reused here.
+    let urls_removed = redact_urls(details);
     let assignments_removed = redact_credential_assignments(&urls_removed);
     let tokens_removed = redact_opaque_tokens(&assignments_removed);
     truncate(&normalise(&tokens_removed), MAX_DETAILS_LEN)
@@ -230,14 +229,30 @@ fn flush_run(run: &str, out: &mut String) {
     // Keep it so the trail stays traceable.
     let uuid_like = is_uuid_like(run);
     let opaque = !uuid_like
-        && run.len() >= 32
-        && run.chars().any(|c| c.is_ascii_digit())
-        && run.chars().any(|c| c.is_ascii_alphabetic());
+        && (is_known_token_prefix(run)
+            || (run.len() >= 32
+                && run.chars().any(|c| c.is_ascii_digit())
+                && run.chars().any(|c| c.is_ascii_alphabetic())));
     if jwt_like || opaque {
         out.push_str(REDACTED);
     } else {
         out.push_str(run);
     }
+}
+
+/// Well-known credential prefixes are masked even when short (an AWS access
+/// key id is 20 characters, a Slack token can be under 32).
+fn is_known_token_prefix(run: &str) -> bool {
+    let lower = run.to_ascii_lowercase();
+    lower.starts_with("akia")
+        || lower.starts_with("sk-")
+        || lower.starts_with("ghp_")
+        || lower.starts_with("gho_")
+        || lower.starts_with("ghu_")
+        || lower.starts_with("ghs_")
+        || lower.starts_with("github_pat_")
+        || lower.starts_with("xox")
+        || lower.starts_with("gb_")
 }
 
 fn is_uuid_like(run: &str) -> bool {

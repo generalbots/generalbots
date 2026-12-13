@@ -557,3 +557,4 @@ editor-ask-question = Erklären Sie diese Änderung.
 editor-use-change-context = Pfad und Zeilenbereich als Kontext verwenden
 editor-ask-context-line = { $path } · line { $line }
 editor-ask-context-range = { $path } · lines { $start }-{ $end }
+terminal-ask-action-question = Was macht { $action }?
