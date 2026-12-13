@@ -41,8 +41,14 @@ pub fn convert_multiword_keywords(script: &str) -> String {
         // `SAVE FROM UNSTRUCTURED` shares the SAVE first token with the plain
         // row upsert, so the engine keeps only one of them. Rewrite it to a
         // function call before the SAVE statement converter sees it; the
-        // converter also skips this form explicitly.
+        // converter also skips this form explicitly. The underscored spelling
+        // is the one shipped `.bas` templates use (`SAVE_FROM_UNSTRUCTURED
+        // "table", text`), and the reference documents it as an alias, so both
+        // must reach the same registered function. `SAVE` and every other
+        // SAVE-prefixed statement are left untouched: these patterns match the
+        // whole verb.
         (r#"SAVE\s+FROM\s+UNSTRUCTURED"#, 2, 2, vec!["table", "text"]),
+        (r#"SAVE_FROM_UNSTRUCTURED"#, 2, 2, vec!["table", "text"]),
 
         (r#"ON\s+FORM\s+SUBMIT"#, 1, 1, vec!["form"]),
         (r#"ON\s+EMAIL"#, 1, 1, vec!["filter"]),

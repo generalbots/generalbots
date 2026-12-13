@@ -141,6 +141,7 @@
 .gb-step.done .gb-step-dot { background: var(--id-success); }
 .gb-step.blocked .gb-step-dot { background: var(--id-danger); }
 .gb-step.active .gb-step-dot { background: var(--id-accent); }
+.gb-step.skipped .gb-step-dot { background: var(--id-warn); }
 .gb-step-body { flex: 1; min-width: 0; }
 .gb-step-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--id-space-2); }
 .gb-step-name { font-size: var(--id-text-xs); font-weight: 600; overflow-wrap: anywhere; }

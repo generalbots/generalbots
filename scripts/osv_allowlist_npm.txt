@@ -1,4 +1,4 @@
-# npm advisory baseline for the botui lockfiles (#2742).
+# npm advisory baseline for the botui lockfiles (#2742 / #3579).
 #
 # `scripts/check_osv_allowlist.py --allow-empty` accepts this file with no IDs:
 # the baseline is "no known advisories" for the exact versions pinned in
@@ -6,11 +6,11 @@
 # 2026-11-23. The osv job feeds the npm scan report to the same gate, so any
 # advisory reported from either lockfile is NEW and fails CI.
 #
-# To accept one, add its advisory ID here with an accountable owner, an ISO
-# expiry and a written reachability argument — the same rule as
-# scripts/osv_allowlist.txt for Rust. `scripts/check_security_exceptions.py`
-# refuses an entry without either field or with a past expiry (#3579).
-# For example:
-#   GHSA-xxxx-xxxx-xxxx owner=@security-team expires=2027-11-19  # dev-only monaco-editor, not shipped
+# To accept one, add its advisory ID here with the same auditable fields as the
+# Rust allowlist — `scripts/check_security_exceptions.py` refuses an entry
+# without a matching scope, owner, justification, review date, future expiry,
+# evidence or ticket, and fails closed when it expires (#3579):
 #
-# Format: `ID owner=<alias> expires=YYYY-MM-DD  # comment`.
+#   GHSA-xxxx-xxxx-xxxx scope=osv-npm owner=@security-team category=dev-only \
+#     reviewed=2026-11-19 expires=2027-11-19 evidence=SECURITY.md#accepted-residual-risk \
+#     ticket=#2742  # dev-only monaco-editor, not shipped

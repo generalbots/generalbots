@@ -76,6 +76,81 @@ fn two_argument_keywords_become_calls() {
 }
 
 #[test]
+fn send_sms_rewrites_each_registered_arity_exactly_once() {
+    for (line, call) in [
+        ("SEND SMS phone, message", "send_sms(phone, message);"),
+        (
+            "SEND SMS phone, message, priority",
+            "send_sms(phone, message, priority);",
+        ),
+        (
+            "SEND SMS phone, message, provider, priority",
+            "send_sms(phone, message, provider, priority);",
+        ),
+        (
+            "SEND_SMS phone, message",
+            "send_sms(phone, message);",
+        ),
+        (
+            "SEND_SMS phone, message, priority",
+            "send_sms(phone, message, priority);",
+        ),
+        (
+            "SEND_SMS phone, message, provider, priority",
+            "send_sms(phone, message, provider, priority);",
+        ),
+        // The advertised example: one message literal, commas inside it kept.
+        (
+            "SEND SMS \"+15551234567\", \"hi, there\"",
+            "send_sms(\"+15551234567\", \"hi, there\");",
+        ),
+        (
+            "result = SEND SMS phone, message, \"high\"",
+            "result = send_sms(phone, message, \"high\");",
+        ),
+    ] {
+        let out = convert(&format!("{line}\n"));
+        assert_eq!(out.matches("send_sms(").count(), 1, "{line} -> {out}");
+        assert_eq!(out, format!("{call}\n"), "{line}");
+    }
+}
+
+#[test]
+fn send_sms_incomplete_or_extra_arguments_are_not_rewritten() {
+    for line in [
+        "SEND SMS",
+        "SEND SMS phone",
+        "SEND SMS phone,",
+        "SEND SMS a, b, c, d, e",
+        "SEND_SMS",
+        "SEND_SMS phone",
+        "SEND_SMS a, b, c, d, e",
+    ] {
+        let out = convert(&format!("{line}\n"));
+        assert!(!out.contains("send_sms("), "{line} -> {out}");
+    }
+}
+
+#[test]
+fn bare_sms_and_sms_mentions_in_text_are_not_rewritten() {
+    for line in [
+        "SMS phone, message",
+        "SMS \"+15551234567\", \"hi\"",
+        "TALK \"SEND SMS phone, message\"",
+        "msg = \"SEND_SMS phone, message\"",
+        "' SEND SMS phone, message",
+    ] {
+        let out = convert(&format!("{line}\n"));
+        assert!(!out.contains("send_sms("), "{line} -> {out}");
+    }
+    // The literals survive byte-for-byte; only a terminator is added.
+    assert_eq!(
+        convert("TALK \"SEND SMS phone, message\"\n"),
+        "TALK \"SEND SMS phone, message\";\n"
+    );
+}
+
+#[test]
 fn set_bot_memory_accepts_the_equals_separator() {
     assert_eq!(
         convert("SET BOT MEMORY \"k\" = v\n"),
@@ -257,5 +332,50 @@ fn for_each_becomes_the_rhai_for_loop() {
     assert_eq!(
         convert("FOR_EACH x in list_of(x);\nNEXT;\n"),
         "for x in (list_of(x)) {\n}\n"
+    );
+}
+
+#[test]
+fn save_from_unstructured_spaced_and_underscored_forms_share_one_call() {
+    // The canonical form and the spelling shipped templates use must reach the
+    // same registered function, or a template silently calls an unknown name.
+    let expected = "id = save_from_unstructured(\"leads\", \"Maria, ACME\");\n";
+    assert_eq!(
+        convert("id = SAVE FROM UNSTRUCTURED \"leads\", \"Maria, ACME\"\n"),
+        expected
+    );
+    assert_eq!(
+        convert("id = SAVE_FROM_UNSTRUCTURED \"leads\", \"Maria, ACME\"\n"),
+        expected
+    );
+}
+
+#[test]
+fn save_from_unstructured_requires_both_arguments() {
+    // A short statement must not become a call with missing arguments; leaving
+    // it alone lets the compiler report the real syntax error.
+    for line in ["SAVE FROM UNSTRUCTURED \"leads\"", "SAVE_FROM_UNSTRUCTURED \"leads\""] {
+        let out = convert(&format!("{line}\n"));
+        assert!(!out.contains("save_from_unstructured("), "rewrote a short form: {out}");
+    }
+}
+
+#[test]
+fn plain_save_and_other_save_prefixes_are_not_hijacked() {
+    // `SAVE` keeps its owned first token: only the full verb is rewritten.
+    let out = convert(
+        "SAVE \"customers\", record\n\
+         SAVE row TO \"customers\" WHERE id = row.id\n\
+         SAVE \"customers\", id, name, email\n",
+    );
+    assert!(!out.contains("save_from_unstructured"), "SAVE was hijacked: {out}");
+    assert!(out.contains("SAVE \"customers\", record;"), "got: {out}");
+    assert!(
+        out.contains("SAVE row TO \"customers\" WHERE id = row.id;"),
+        "got: {out}"
+    );
+    assert!(
+        out.contains("SAVE \"customers\", id, name, email;"),
+        "got: {out}"
     );
 }

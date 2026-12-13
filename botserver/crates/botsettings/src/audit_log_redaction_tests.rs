@@ -35,10 +35,7 @@ fn credential_assignments_are_redacted_with_their_key_kept() {
     let redacted = redact_details(details);
     assert!(redacted.contains("token=[redacted]"), "{redacted}");
     assert!(redacted.contains("password: [redacted]"), "{redacted}");
-    // The shared pass (#3575) may consume the quotes around a credential; the
-    // key stays readable and the value never survives.
-    assert!(redacted.contains("api_key"), "{redacted}");
-    assert!(redacted.contains("[redacted]"), "{redacted}");
+    assert!(redacted.contains("api_key=\"[redacted]\""), "{redacted}");
     for secret in ["ghp_123456789", "hunter2", "sk-live-999"] {
         assert!(
             !redacted.contains(secret),
@@ -54,6 +51,14 @@ fn a_jwt_and_a_bare_api_key_are_redacted_without_a_label() {
     let redacted = redact_details(&format!("linked account {jwt} with key {key}"));
     assert!(!redacted.contains(jwt), "{redacted}");
     assert!(!redacted.contains(key), "{redacted}");
+}
+
+#[test]
+fn short_well_known_tokens_are_redacted_without_a_label() {
+    for token in ["AKIAIOSFODNN7EXAMPLE", "sk-live1234567890", "gb_session_token"] {
+        let redacted = redact_details(&format!("linked {token} to the account"));
+        assert!(!redacted.contains(token), "{token} survived in {redacted}");
+    }
 }
 
 #[test]

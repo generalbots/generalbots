@@ -41,7 +41,10 @@ END IF
   credentials come from the Integrations app.
 - A four-argument form chooses both provider and priority; the positional
   meaning is ambiguous by design (a known priority word vs a provider name).
-- There is no bare `SMS` statement. `SEND SMS` (or `SEND_SMS`) is the form.
+- There is no bare `SMS` statement and no compatibility alias for it. The
+  bare spelling is unregistered and listed as unavailable in the catalog
+  (`SEND SMS phone, message` is the form); `SEND_SMS` is accepted as the
+  underscored spelling of the same keyword.
 - Message length and encoding limits are provider-specific.
 
 Implementation: `botserver/crates/botbasic_comms/src/keywords/sms/`.

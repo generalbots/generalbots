@@ -15,3 +15,5 @@ db-explain-type-hint = 共有されるのはテーブル、列、型のみです
 db-context-none = フィールドが選択されていません
 db-context-line = データベースフィールド {table}.{column} · 型 {type} · {nullability}
 db-chat-field-q = このフィールド型と受け付ける値の種類を説明してください。
+db-discard-changes = この行の未保存の変更を破棄しますか？
+db-discard-title = 未保存の変更

@@ -497,7 +497,10 @@ terminal-tabs-label = ターミナルセッション
 terminal-toolbar-label = ターミナル操作
 terminal-toolbar-hint = Ctrl+T 新規 · Ctrl+F 検索 · Esc 閉じる
 terminal-new-tab-shortcut = 新しいターミナル (Ctrl+T)
-terminal-close-tab = タブを閉じる
+terminal-close-tab =
+terminal-close-tab-confirm-title = ターミナルタブを閉じる
+terminal-close-tab-confirm = このタブを閉じてシェルセッションを終了しますか？出力は破棄されます。
+ タブを閉じる
 terminal-title = ターミナル
 terminal-ask-assistant = アシスタントに聞く
 terminal-ask-question = このターミナルツールバーは何をしますか？

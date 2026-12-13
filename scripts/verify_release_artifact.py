@@ -7,18 +7,26 @@ bytes the manifest covers, that the manifest belongs to *this* tag and commit,
 or that the combined checksum file has not drifted. A stale artifact copied
 from an older run would still publish cleanly.
 
-This script is the promotion gate:
+This script is the promotion gate. It fails closed unless all of these hold:
 
-1. `MANIFEST.json` must name the expected release and commit.
-2. Every asset it lists must exist in `dist/` with the recorded size and
+1. `MANIFEST.json` names the expected release, commit, ref, repository and CI
+   run (id and attempt) — never just "some build".
+2. `TESTED.json`, written by the job that actually ran the artifact, names the
+   tested asset's SHA-256. The promoted file must still have that digest and
+   `MANIFEST.json` must agree, so a rebuilt, stale or swapped file cannot ride
+   on an old test record.
+3. Every asset the manifest lists exists in `dist/` with the recorded size and
    SHA-256 (computed streaming, constant memory).
-3. Every file in `dist/` must be listed, except the metadata files generated
-   after the manifest (`sbom.cyclonedx.json`, `provenance.json`) and the
-   checksum/metadata files themselves.
-4. `SHA256SUMS` must list every asset with the same digest as the manifest, so
-   the two independent records agree.
+4. Every file in `dist/` is listed, except metadata generated after the
+   manifest (`sbom.cyclonedx.json`, `provenance.json`), the checksum/metadata
+   files themselves, and explicit signature sidecars when the post-publish
+   provenance gate re-checks a signed release.
+5. `SHA256SUMS` lists every asset with the same digest as the manifest, so the
+   two independent records agree.
 
-Any mismatch is a hard failure. Nothing is uploaded or mutated.
+Any mismatch is a hard failure. Nothing is uploaded or mutated. The release
+provenance workflow signs `TESTED.json` together with every other asset, so the
+test record itself becomes part of the signed chain once promotion succeeds.
 
 Usage
 -----
@@ -27,6 +35,11 @@ Usage
         --manifest dist/MANIFEST.json \
         --tag v7.0.40 \
         --commit "$(git rev-parse HEAD)" \
+        --ref "$GITHUB_REF" \
+        --repository "$GITHUB_REPOSITORY" \
+        --run-id "$GITHUB_RUN_ID" \
+        --run-attempt "$GITHUB_RUN_ATTEMPT" \
+        --tested dist/TESTED.json \
         --allow-unlisted sbom.cyclonedx.json --allow-unlisted provenance.json
 
     python3 scripts/verify_release_artifact.py --self-test
@@ -75,26 +88,95 @@ def parse_sums(path: Path) -> dict[str, str]:
     return sums
 
 
-def verify(dist: Path, manifest_path: Path, tag: str | None, commit: str | None,
-           allow_unlisted: set[str]) -> list[str]:
-    errors: list[str] = []
+def load_json(path: Path, label: str) -> dict:
+    """Read a JSON object, raising ValueError with a promotion-safe message."""
     try:
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        value = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
-        raise ValueError(f"cannot read manifest {manifest_path}: {error}") from error
+        raise ValueError(f"cannot read {label} {path}: {error}") from error
+    if not isinstance(value, dict):
+        raise ValueError(f"{label} {path} must contain a JSON object")
+    return value
+
+
+def verify(dist: Path, manifest_path: Path, tag: str | None, commit: str | None,
+           allow_unlisted: set[str], ref: str | None = None,
+           repository: str | None = None, run_id: str | None = None,
+           run_attempt: str | None = None, tested_path: Path | None = None,
+           allow_unlisted_suffix: tuple[str, ...] = ()) -> list[str]:
+    errors: list[str] = []
+    manifest = load_json(manifest_path, "manifest")
 
     assets = manifest.get("assets")
     if not isinstance(assets, dict) or not assets:
         raise ValueError("manifest has no `assets` object")
 
-    if tag is not None and manifest.get("release") != tag:
-        errors.append(
-            f"manifest release {manifest.get('release')!r} does not match tag {tag!r}"
-        )
-    if commit is not None and manifest.get("commit") != commit:
-        errors.append(
-            f"manifest commit {manifest.get('commit')!r} does not match checked-out commit {commit!r}"
-        )
+    expected_fields = (
+        ("release", tag),
+        ("commit", commit),
+        ("ref", ref),
+        ("repository", repository),
+        ("run_id", run_id),
+        ("run_attempt", run_attempt),
+    )
+    for field, expected in expected_fields:
+        if expected is None:
+            continue
+        stated = manifest.get(field)
+        if str(stated) != str(expected):
+            errors.append(
+                f"manifest {field} {stated!r} does not match promotion {field} {expected!r}"
+            )
+
+    # The tested-build record is what makes this a promotion gate rather than a
+    # self-check: the bytes being published must be the bytes that were run.
+    tested_assets: dict = {}
+    if tested_path is not None:
+        tested = load_json(tested_path, "tested record")
+        for field in ("release", "commit", "ref", "run_id", "run_attempt"):
+            if not tested.get(field):
+                errors.append(f"TESTED.json does not name the {field}")
+        tested_expected = {
+            "release": tag if tag is not None else manifest.get("release"),
+            "commit": commit if commit is not None else manifest.get("commit"),
+            "ref": ref if ref is not None else manifest.get("ref"),
+            "run_id": run_id if run_id is not None else manifest.get("run_id"),
+            "run_attempt": (
+                run_attempt if run_attempt is not None else manifest.get("run_attempt")
+            ),
+        }
+        for field, expected in tested_expected.items():
+            if expected is not None and str(tested.get(field)) != str(expected):
+                errors.append(
+                    f"TESTED.json {field} {tested.get(field)!r} does not match "
+                    f"promotion {field} {expected!r}"
+                )
+        stated_assets = tested.get("assets")
+        if not isinstance(stated_assets, dict) or not stated_assets:
+            errors.append("TESTED.json has no `assets` object")
+        else:
+            tested_assets = stated_assets
+            for name, digest in tested_assets.items():
+                path = dist / name
+                if not path.is_file():
+                    errors.append(f"tested asset {name} is missing from {dist}")
+                    continue
+                expected = str(digest).lower()
+                if len(expected) != 64 or any(char not in "0123456789abcdef" for char in expected):
+                    errors.append(f"tested asset {name} has no SHA-256 in TESTED.json")
+                    continue
+                actual = sha256_file(path)
+                if actual != expected:
+                    errors.append(
+                        f"{name}: tested build SHA-256 {actual} does not match record {expected}"
+                    )
+                meta = assets.get(name)
+                if not isinstance(meta, dict):
+                    errors.append(f"tested asset {name} is not covered by MANIFEST.json")
+                elif str(meta.get("sha256", "")).lower() != expected:
+                    errors.append(
+                        f"tested asset {name} digest disagrees with MANIFEST.json"
+                    )
 
     listed = set(assets)
     for name, meta in assets.items():
@@ -121,7 +203,12 @@ def verify(dist: Path, manifest_path: Path, tag: str | None, commit: str | None,
         for path in dist.iterdir()
         if path.is_file() and path.name not in METADATA_FILES
     }
-    unlisted = sorted(on_disk - listed - allow_unlisted)
+    suffixes = tuple(allow_unlisted_suffix)
+    unlisted = sorted(
+        name
+        for name in on_disk - listed - allow_unlisted
+        if not (suffixes and name.endswith(suffixes))
+    )
     if unlisted:
         errors.append(f"files not covered by the manifest: {unlisted}")
     missing_allowed = sorted(allow_unlisted - on_disk)

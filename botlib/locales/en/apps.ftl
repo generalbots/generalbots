@@ -1745,3 +1745,25 @@ sheet-fill-down-series = Fill down · series
 sheet-fill-right-copy = Fill right · copy
 sheet-fill-right-series = Fill right · series
 sheet-fill-hint = Choose an option to preview the destination range.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+store-action-open = Open
+store-action-enable = Enable
+store-action-request = Request access
+store-action-unavailable = Unavailable
+store-action-details = Details
+store-installs = {count} installs
+store-request-hint = This app is available on request. Ask an administrator to enable it for this account.
+store-unavailable-hint = This app cannot run in the current deployment.
+store-detail-category = Category
+store-detail-state = State
+store-detail-requires = Requires: {name}
+store-detail-commands = Available commands
+store-detail-no-commands = No command is published for this app.
+store-detail-ask = What can I do with this app?
+store-detail-ask-question = What can I do with this app, and which commands does it provide?
+store-detail-context = App: {name}
+store-chat-unavailable = Chat is not available here. Open Chat from the desktop to ask about this app.
+store-open-unavailable = This app has no launch route in the current deployment.

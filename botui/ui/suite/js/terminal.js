@@ -137,7 +137,12 @@
       });
     },
 
-    switchTab: function (index) {
+    focusTab: function (index) {
+      var select = this.tabsEl && this.tabsEl.querySelector('.botcoder-term-tab-select[data-select="' + index + '"]');
+      if (select) select.focus();
+    },
+
+    switchTab: function (index, focusTerminal) {
       if (index < 0 || index >= this.tabs.length) return;
       this.tabs.forEach(function (tab, i) {
         tab.pane.classList.toggle("active", i === index);
@@ -150,13 +155,33 @@
       this.renderTabs();
       this.syncFind();
       this.updateToolbar();
-      tab.term.focus();
+      if (focusTerminal !== false) tab.term.focus();
       this.updateStatus();
     },
 
-    closeTab: function (index) {
+    closeTab: function (index, options) {
       var tab = this.tabs[index];
       if (!tab) return;
+      var force = !!(options && options.force);
+      var guarded = !force && (tab.state === "connected" || tab.state === "connecting");
+      if (guarded && window.GBModal && typeof window.GBModal.confirm === "function") {
+        var self = this;
+        window.GBModal.confirm(
+          t("terminal-close-tab-confirm", "Close this tab and end its shell session? Its output will be discarded."),
+          {
+            title: t("terminal-close-tab-confirm-title", "Close terminal tab"),
+            confirmLabel: t("terminal-close-tab", "Close tab"),
+            cancelLabel: t("modal-cancel", "Cancel"),
+            destructive: true
+          }
+        ).then(function (ok) {
+          var current = self.tabs.indexOf(tab);
+          if (current === -1) return;
+          if (ok) self.closeTab(current, { force: true });
+          else self.focusTab(current);
+        });
+        return;
+      }
       tab.generation += 1;
       if (tab.reconnectTimer) clearTimeout(tab.reconnectTimer);
       if (tab.ws) {
@@ -169,15 +194,15 @@
       if (!this.tabs.length) {
         this.active = -1;
         this.addTab();
+        this.focusTab(0);
         return;
       }
       if (index < this.active) this.active -= 1;
       if (this.active >= this.tabs.length) this.active = this.tabs.length - 1;
       if (this.active < 0) this.active = 0;
       this.tabs.forEach(function (item, i) { item.pane.dataset.pane = String(i); });
-      this.switchTab(this.active);
-      var next = this.tabsEl && (this.tabsEl.querySelector('.botcoder-term-tab[data-tab="' + this.active + '"]') || this.tabsEl.querySelector(".botcoder-term-tab-add"));
-      if (next && typeof next.focus === "function") next.focus();
+      this.switchTab(this.active, false);
+      this.focusTab(Math.min(index, this.tabs.length - 1));
     },
 
     connect: function (tab) {
@@ -203,40 +228,47 @@
       this.tabs.forEach(function (tab, index) {
         var node = document.createElement("div");
         node.className = "botcoder-term-tab" + (index === self.active ? " active" : "") + " state-" + tab.state;
-        node.setAttribute("role", "tab");
-        node.setAttribute("aria-selected", index === self.active ? "true" : "false");
-        node.tabIndex = index === self.active ? 0 : -1;
         node.dataset.tab = String(index);
-        node.title = tab.label + " — " + self.stateText(tab.state);
+        var select = document.createElement("button");
+        select.type = "button";
+        select.className = "botcoder-term-tab-select";
+        select.setAttribute("role", "tab");
+        select.setAttribute("aria-selected", index === self.active ? "true" : "false");
+        select.tabIndex = index === self.active ? 0 : -1;
+        select.dataset.select = String(index);
+        select.title = tab.label + " — " + self.stateText(tab.state);
         var dot = document.createElement("span");
         dot.className = "botcoder-term-state-dot";
         dot.setAttribute("aria-hidden", "true");
-        node.appendChild(dot);
+        select.appendChild(dot);
         var label = document.createElement("span");
         label.className = "botcoder-term-tab-label";
         label.textContent = tab.label;
-        node.appendChild(label);
+        select.appendChild(label);
+        select.addEventListener("click", function () { self.switchTab(index); });
+        select.addEventListener("keydown", function (event) {
+          var next = null;
+          if (event.key === "ArrowRight") next = Math.min(self.tabs.length - 1, index + 1);
+          else if (event.key === "ArrowLeft") next = Math.max(0, index - 1);
+          else if (event.key === "Home") next = 0;
+          else if (event.key === "End") next = self.tabs.length - 1;
+          if (next === null) return;
+          event.preventDefault();
+          self.switchTab(next, false);
+          self.focusTab(next);
+        });
+        node.appendChild(select);
         var close = document.createElement("button");
         close.type = "button";
         close.className = "botcoder-term-tab-close";
         close.textContent = "\u00d7";
-        close.setAttribute("aria-label", t("terminal-end-session", "End session and close tab"));
-        close.setAttribute("data-i18n-aria-label", "terminal-end-session");
+        close.setAttribute("aria-label", t("terminal-end-session", "End session and close tab") + " " + (index + 1));
+        close.title = t("terminal-end-session", "End session and close tab") + " " + (index + 1);
         close.addEventListener("click", function (event) {
           event.stopPropagation();
           self.closeTab(index);
         });
         node.appendChild(close);
-        node.addEventListener("click", function () { self.switchTab(index); });
-        node.addEventListener("keydown", function (event) {
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            self.switchTab(index);
-          } else if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
-            event.preventDefault();
-            self.switchTab(Math.max(0, Math.min(self.tabs.length - 1, index + (event.key === "ArrowRight" ? 1 : -1))));
-          }
-        });
         self.tabsEl.appendChild(node);
       });
       if (this.tabs.length < MAX_TABS) {

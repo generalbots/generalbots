@@ -162,7 +162,7 @@ pub fn get_all_keywords() -> Vec<String> {
         // The bare `BOT REFLECTION` form is not registered. The implemented
         // surface is `SET BOT REFLECTION`, `REFLECT ON` and
         // `GET REFLECTION INSIGHTS()`; see `get_unavailable_keywords`.
-        "DELEGATE TO BOT".to_string(),
+        "DELEGATE TO".to_string(),
         "ADD MEMBER".to_string(),
         "CREATE DRAFT".to_string(),
         "SEND MAIL".to_string(),
@@ -210,7 +210,6 @@ pub fn get_all_keywords() -> Vec<String> {
         "WRITE".to_string(),
         "CLEAR HEADERS".to_string(),
         "DELETE HTTP".to_string(),
-        "GET".to_string(),
         "GRAPHQL".to_string(),
         "PATCH".to_string(),
         "POST".to_string(),
@@ -223,14 +222,13 @@ pub fn get_all_keywords() -> Vec<String> {
         "SWITCH".to_string(),
         "WAIT".to_string(),
         "WHILE".to_string(),
-        "GET".to_string(),
         "SET".to_string(),
         "GET BOT MEMORY".to_string(),
         "GET USER MEMORY".to_string(),
         "REMEMBER".to_string(),
+        "REMEMBER USER FACT".to_string(),
         "SET BOT MEMORY".to_string(),
         "SET CONTEXT".to_string(),
-        "SET USER FACT".to_string(),
         "SET USER MEMORY".to_string(),
         // `USER FACTS` is not executable; `GET USER FACTS()` is the registered
         // function. Kept out of the catalog on purpose (see
@@ -241,7 +239,6 @@ pub fn get_all_keywords() -> Vec<String> {
         "USE ACCOUNT".to_string(),
         "USE WEBSITE".to_string(),
         "LLM".to_string(),
-        "SET CONTEXT".to_string(),
         "USE MODEL".to_string(),
         "RUN BASH".to_string(),
         "RUN JAVASCRIPT".to_string(),
@@ -283,13 +280,11 @@ pub fn get_all_keywords() -> Vec<String> {
         // `POST HTTP` and `PUT HTTP` names never had a handler; drop them
         // instead of teaching a form that cannot compile (see
         // `get_unavailable_keywords`).
-        "WEBHOOK".to_string(),
         // Messaging. `BROADCAST` is registered as
         // `BROADCAST message TO recipients`; `BROADCAST TO BOTS` is not.
         "BROADCAST".to_string(),
         "SEND TO".to_string(),
         // Session memory.
-        "REMEMBER".to_string(),
         "RECALL".to_string(),
         // Perception / media: enough to generate a classify-and-file tool from
         // the catalog alone (no shipped implementation required). The bare
@@ -332,6 +327,9 @@ pub fn get_all_keywords() -> Vec<String> {
 /// entry must be moved back into the catalog instead of left to rot.
 pub fn get_unavailable_keywords() -> Vec<(&'static str, &'static str)> {
     vec![
+        // The bare spelling is not a compatibility alias: `SMS` has no
+        // registration or rewrite. `SEND SMS`/`SEND_SMS` are the forms (#3561).
+        ("SMS", "SEND SMS phone, message"),
         (
             "BOT REFLECTION",
             "SET BOT REFLECTION / REFLECT ON / GET REFLECTION INSIGHTS()",

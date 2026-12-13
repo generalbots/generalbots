@@ -211,6 +211,49 @@ its job (`main_module/background.rs:125-131`):
 There is no per-data-type retention schedule for conversations or files: no
 configuration key sets one, and nothing purges `message_history` by age.
 
+### Audit boundary and responsibility per edition
+
+An audit trail is evidence only inside a declared boundary. The binary ships as
+three editions with different operators, so each edition declares the systems it
+covers, the responsibilities that stay internal, the responsibilities delegated
+to a supplier, and the exclusions with their rationale. The definition is
+`botserver/crates/botcompliance/src/audit_boundary.rs`; the portable export
+contract is
+`botserver/crates/botcompliance/schemas/audit-boundary.schema.json`, and
+`GET /api/compliance/audit-boundary` serves the same declarations. An edition
+without a system, an internal responsibility or a supplier responsibility is
+rejected instead of being served as a complete claim.
+
+| Edition | Profile / matrix tier | In-scope systems | Internal responsibilities | Supplier responsibilities |
+|---|---|---|---|---|
+| `cloud` | `.product` / `cloud` | botserver API, botui suite/cloud/login, Drive, PostgreSQL, Vault, directory, cache, vector database, optional mail and model gateway | tenant isolation; audit storage, review and export; authentication and revocation; customer role and data-lifecycle decisions | identity federation; hosted model inference |
+| `desktop` | `.product.gblite` / `gblite` | botserver sidecar, botui shell, local Drive, local PostgreSQL, optional local model | local storage and sidecar; local sign-in and RBAC; host patching, disk encryption and device policy | hosted model inference; external mail |
+| `os` | `.product.desktop-local` / `desktop-local` | sidecar on the image, botui shell, local Drive, local PostgreSQL, signed image and update path, optional local model | image, boot chain and update path; local sign-in and session; physical custody and disk encryption | bundled third-party services and upstream fixes; hosted model inference |
+
+| Edition | Explicitly outside the boundary |
+|---|---|
+| `cloud` | activity on the customer's devices; the content of documents, mail and messages (only the action is recorded); the hosting provider's hypervisor and network telemetry |
+| `desktop` | tenant signup and billing; cross-tenant administration (the edition has no tenants); platform review of the local trail |
+| `os` | hosted multi-tenant administration; cloud billing and subscription events; central collection of the local trail |
+
+Each edition records `owner_role`, `review_period_days` (365), a
+`restricted://assurance/scope/<edition>` evidence reference and a `status`
+(`in_review` until the owner approves the private statement). The private
+statement, the names behind the roles and any customer data stay outside this
+repository; this page publishes no audit artifact and asserts no certification
+or nonconformity.
+
+Review is required when a release tag changes the deployed version, a supplier
+or data category/processing location changes, the product matrix moves an app
+between tiers, or a connector changes the data flow. The same list is
+`REVIEW_TRIGGERS` in the module and `review_triggers` in the export.
+
+The scope walkthrough uses synthetic records only: a connector reads a document
+into a workspace, the action is written to the trail, the tenant exports and
+deletes the record, and a restored backup copy is checked against the same
+retention and erasure rules. The signed record of that walkthrough lives at the
+restricted reference above; no customer data is used.
+
 ## What the platform does not do
 
 | Area | Reality | Who provides it |

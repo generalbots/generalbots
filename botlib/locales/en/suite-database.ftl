@@ -15,3 +15,5 @@ db-explain-type-hint = Only the table, column and type are shared. Queries, row 
 db-context-none = No field selected
 db-context-line = Database field {table}.{column} · type {type} · {nullability}
 db-chat-field-q = Explain this field type and what values it accepts.
+db-discard-changes = Discard the unsaved changes to this row?
+db-discard-title = Unsaved changes

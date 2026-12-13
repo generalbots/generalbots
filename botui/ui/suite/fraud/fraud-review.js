@@ -192,7 +192,7 @@
       detailEl.querySelectorAll("[data-decision]").forEach(function (button) {
         button.addEventListener("focus", function () { showConsequence(button.dataset.decision); });
         // #3613 — pointerenter also fires for a pen/touch tap, so the hint has
-        // a touch path; mouseenter was hover-only debt.
+        // a touch path; the former hover-only listener ignored touch.
         button.addEventListener("pointerenter", function () { showConsequence(button.dataset.decision); });
         button.addEventListener("click", function () { confirmDecision(event, button.dataset.decision); });
       });

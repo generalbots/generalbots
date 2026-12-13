@@ -34,5 +34,6 @@ browser-chat-error = 이 오류 설명
 browser-chat-error-q = 이 임베드 오류와 다음에 할 일을 주소나 페이지 텍스트를 보내지 않고 설명하세요.
 browser-navigation = 브라우저 탐색
 browser-page-frame = 임베드된 페이지
+browser-tabs-label = 브라우저 탭
 browser-close-tab = 탭 닫기
 browser-stop = 로딩 중지

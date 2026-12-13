@@ -390,6 +390,12 @@
                     <div class="popup-rsvp" id="popup-rsvp" hidden></div>
                     <span class="popup-rsvp-status" id="popup-rsvp-status"
                         role="status" aria-live="polite"></span>
+                    <!-- #3487 — hand the guest list to Mail; sending stays in Mail. -->
+                    <button type="button" class="btn-sm" id="popup-email-guests" hidden
+                        data-i18n-title="contacts-action-send-email"
+                        data-i18n-aria-label="contacts-action-send-email">
+                        <span data-i18n="contacts-action-send-email">Send Email</span>
+                    </button>
                 </div>
             </div>
         </div>
@@ -532,6 +538,7 @@
 <script src="/suite/calendar/modules/06_links.js?v=1"></script>
 <script src="/suite/calendar/modules/07_ical.js?v=1"></script>
 <script src="/suite/calendar/modules/08_attendee_contacts.js?v=1"></script>
+<script src="/suite/calendar/modules/09_event_email.js?v=1"></script>
 <script src="/suite/calendar/modules/calendar-direct.js?v=2"></script>
 <script src="/suite/calendar/modules/calendar-invite-prompt.js?v=1"></script>
 <link rel="stylesheet" href="/suite/links/links.css?v=1" />

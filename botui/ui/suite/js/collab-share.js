@@ -360,6 +360,49 @@
       .catch(function (e) { err(e.message); });
   }
 
+  /* #3487 — email a link the owner already created. This never mints a link
+   * (so it cannot silently publish a document) and never sends: it hands Mail
+   * a recipient, a subject and the restricted URL, and the person presses
+   * Send there. Editor links are not offered for email; viewer/commenter keep
+   * the document read-only for the recipient. */
+  function restrictedLink() {
+    var links = Array.isArray(state.links) ? state.links : [];
+    return links.filter(function (link) {
+      return link && link.token && (link.role === "viewer" || link.role === "commenter");
+    })[0] || null;
+  }
+
+  function emailRestrictedLink() {
+    var input = document.getElementById("gbs-email-link-to");
+    var to = input ? input.value.trim() : "";
+    if (!to) { err(T("share-enter-email", "Enter an email")); return; }
+    var link = restrictedLink();
+    if (!link) { err(T("share-no-links", "No public link yet.")); return; }
+    if (!window.GBSendEmail || typeof window.GBSendEmail.compose !== "function") {
+      err(T("share-no-links", "No public link yet."));
+      return;
+    }
+    var viewer = state.resourceType === "slides"
+      ? "/suite/slides/shared.html?link="
+      : "/suite/docs/shared.html?link=";
+    var base = sharingConfig().linkBase || window.location.origin;
+    var url = base + viewer + link.token;
+    var label = state.title || T("action-share", "Share");
+    var context = T("mail-record-context", "Regarding { $label }", { label: label });
+    err("");
+    window.GBSendEmail.compose({
+      to: to,
+      subject: label,
+      body: context + "\n\n" + url,
+      record: {
+        app: state.resourceType,
+        entity: "document",
+        id: state.resourceId,
+        label: label
+      }
+    });
+  }
+
   function transfer() {
     var email = document.getElementById("gbs-new-owner").value.trim();
     if (!email) { err(T("share-enter-new-owner", "Enter the new owner's email")); return; }

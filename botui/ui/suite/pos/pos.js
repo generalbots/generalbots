@@ -33,8 +33,8 @@ const PosApp = {
             });
         }
         this.updateTaxLabel();
-        this.bindSearch();
-        this.bindChat();
+        if (typeof this.bindSearch === 'function') this.bindSearch();
+        if (typeof this.bindChat === 'function') this.bindChat();
         if (typeof this.restoreCart === 'function') this.restoreCart();
         this.loadProducts();
     },
@@ -42,35 +42,6 @@ const PosApp = {
     t(key, fallback, params) {
         try { return window.gbT ? (window.gbT(key, fallback, params) || fallback) : fallback; }
         catch (e) { return fallback; }
-    },
-
-    bindSearch() {
-        const input = document.getElementById('posSearch');
-        if (!input) return;
-        input.addEventListener('keydown', (e) => {
-            if (e.key !== 'Enter') return;
-            e.preventDefault();
-            const first = this.visibleProducts()[0];
-            if (first) this.addToCart(first.id);
-        });
-        window.setTimeout(() => input.focus({ preventScroll: true }), 60);
-    },
-
-    bindChat() {
-        const button = document.getElementById('pos-ask-chat');
-        const host = document.getElementById('pos-chat-host');
-        if (!button || !host || !window.GBEntityChat || typeof window.GBEntityChat.attach !== 'function') return;
-        button.addEventListener('click', () => {
-            window.GBEntityChat.attach(host, {
-                id: 'pos',
-                entity: { type: 'app', id: 'pos', name: this.t('pos-chat-context', 'POS checkout') },
-                context: this.state.cart.length ? this.t('pos-chat-context', 'POS checkout') : '',
-                question: this.t('pos-chat-question', 'How do I correct this cart?'),
-                recheck: () => fetch('/api/pos/products', { credentials: 'same-origin' }).then((r) => r.ok).catch(() => false)
-            });
-            const field = host.querySelector('.gb-entity-question');
-            if (field) field.focus();
-        });
     },
 
     taxCents(subtotalCents) {
@@ -303,6 +274,7 @@ const PosApp = {
         document.getElementById('cart-tax').textContent = this.fmt(taxCents / 100);
         document.getElementById('cart-total').textContent = this.fmt(totalCents / 100);
         document.getElementById('pos-confirm').disabled = !items.length;
+        if (typeof this.persistCart === 'function') this.persistCart();
     },
 
     setPayment(method, el) {

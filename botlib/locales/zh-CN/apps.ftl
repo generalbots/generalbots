@@ -1742,3 +1742,25 @@ sheet-fill-down-series = 向下填充 · 序列
 sheet-fill-right-copy = 向右填充 · 复制
 sheet-fill-right-series = 向右填充 · 序列
 sheet-fill-hint = 选择一个选项以预览目标区域。
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+store-action-open = 打开
+store-action-enable = 启用
+store-action-request = 请求访问
+store-action-unavailable = 不可用
+store-action-details = 详情
+store-installs = {count} 次安装
+store-request-hint = 此应用需申请使用。请管理员为此账户启用。
+store-unavailable-hint = 此应用无法在当前部署中运行。
+store-detail-category = 类别
+store-detail-state = 状态
+store-detail-requires = 需要：{name}
+store-detail-commands = 可用命令
+store-detail-no-commands = 此应用未发布任何命令。
+store-detail-ask = 我可以用这个应用做什么？
+store-detail-ask-question = 我可以用这个应用做什么，它提供哪些命令？
+store-detail-context = 应用：{name}
+store-chat-unavailable = 此处无法使用聊天。请从桌面打开聊天来咨询此应用。
+store-open-unavailable = 此应用在当前部署中没有启动路径。

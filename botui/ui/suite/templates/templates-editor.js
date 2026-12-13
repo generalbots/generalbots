@@ -154,12 +154,94 @@
             node.classList.toggle("is-error", !!isError);
         }
 
+        function renderLivePreview() {
+            var api = window.GBTemplatesPreview;
+            if (!modal || !api) return;
+            var bodyPreview = api.render(field("body").value, deps.variables);
+            var subjectPreview = api.render(field("subject").value, deps.variables);
+            var bodyNode = modal.querySelector('[data-role="preview-body"]');
+            var subjectNode = modal.querySelector('[data-role="preview-subject"]');
+            if (bodyNode) bodyNode.innerHTML = bodyPreview.html || esc(t("templates-preview-empty", "Nothing to preview yet."));
+            if (subjectNode) subjectNode.innerHTML = subjectPreview.html;
+            var missing = bodyPreview.missing.concat(subjectPreview.missing).filter(function (name, index, all) {
+                return all.indexOf(name) === index;
+            });
+            var unresolved = modal.querySelector('[data-role="unresolved"]');
+            if (unresolved) {
+                unresolved.textContent = missing.length
+                    ? t("templates-unresolved", "Unresolved fields: {fields}", { fields: missing.join(", ") })
+                    : "";
+                unresolved.classList.toggle("is-error", missing.length > 0);
+            }
+            updateRevision(missing);
+        }
+
+        function contentHash() {
+            var text = [field("name").value, field("subject").value, field("body").value, field("ai").value]
+                .join("\u0000");
+            var hash = 5381;
+            for (var i = 0; i < text.length; i++) hash = ((hash << 5) + hash + text.charCodeAt(i)) | 0;
+            return (hash >>> 0).toString(16);
+        }
+
+        function updateRevision(missing) {
+            var node = modal.querySelector('[data-role="revision"]');
+            if (!node) return;
+            var parts = [];
+            if (current) {
+                var stamp = current.updated_at || current.created_at || "";
+                parts.push(t("templates-revision", "Revision {revision}", {
+                    revision: String(stamp).slice(0, 19) || "—",
+                }));
+                if (contentHash() !== state.loadedHash) parts.push(t("templates-dirty", "Unsaved changes"));
+            }
+            if (missing && missing.length) {
+                parts.push(t("templates-missing-count", "{count} unresolved", { count: missing.length }));
+            }
+            node.textContent = parts.join(" · ");
+        }
+
+        function askAboutTemplate() {
+            if (!window.GBEntityChat || typeof window.GBEntityChat.mount !== "function") return;
+            var api = window.GBTemplatesPreview;
+            var unresolved = api.tokens(field("body").value).concat(api.tokens(field("subject").value))
+                .filter(function (name, index, all) { return all.indexOf(name) === index; });
+            var context = [
+                t("templates-context-revision", "Revision: {revision}", {
+                    revision: current ? String(current.updated_at || current.created_at || "new").slice(0, 19) : "new",
+                }),
+                t("templates-context-unresolved", "Unresolved fields: {fields}", {
+                    fields: unresolved.join(", ") || "none",
+                }),
+                t("templates-context-body", "Current body: {body}", { body: field("body").value.slice(0, 400) }),
+            ].join("; ");
+            var proceed = function () {
+                window.GBEntityChat.mount({
+                    title: t("templates-ask", "Ask why"),
+                    entity: {
+                        type: "template",
+                        id: current ? (current.id || current.template_id) : "draft",
+                        name: field("name").value || t("templates-unnamed", "Unnamed"),
+                    },
+                    context: context,
+                    question: t("templates-ask-question", "Suggest a shorter version preserving all variables."),
+                });
+            };
+            var id = current ? (current.id || current.template_id) : null;
+            if (!id) { proceed(); return; }
+            // Re-check access before resolving the reference into a draft.
+            deps.request("/api/xrm/templates/" + encodeURIComponent(id))
+                .then(proceed)
+                .catch(function () {
+                    showStatus(t("templates-access", "You no longer have access to this template."), true);
+                });
+        }
+
         function open(row) {
             if (!modal) buildModal();
             current = row || null;
             state.editingId = row ? (row.id || row.template_id) : null;
             field("name").value = row ? (row.name || "") : "";
-            field("channel").value = row ? (row.channel || "email") : "email";
             field("subject").value = row ? (row.subject || "") : "";
             field("body").value = row ? (row.body || "") : "";
             field("ai").value = row ? (row.ai_prompt || "") : "";
@@ -169,10 +251,11 @@
             modal.querySelector('[data-role="submit"]').textContent = row
                 ? t("templates-save-changes", "Save Changes")
                 : t("templates-create", "Create Template");
-            modal.querySelector('[data-role="subject"]').hidden = field("channel").value !== "email";
-            modal.querySelector(".tpl-preview-box").hidden = true;
+            setChannel(row ? (row.channel || "email") : "email");
+            state.loadedHash = contentHash();
             showStatus("");
             modal.style.display = "flex";
+            renderLivePreview();
             field("name").focus();
         }
 
@@ -188,18 +271,14 @@
             body.value = body.value.substring(0, start) + token + body.value.substring(end);
             body.focus();
             body.selectionStart = body.selectionEnd = start + token.length;
-            showInlinePreview(body);
+            renderLivePreview();
         }
 
-        function showInlinePreview(textarea) {
-            var body = textarea ? textarea.value : field("body").value;
-            var box = modal.querySelector(".tpl-preview-box");
-            if (!body.trim()) {
-                box.hidden = true;
-                return;
-            }
-            box.hidden = false;
-            box.querySelector(".tpl-preview-content").textContent = deps.renderBody(body, true);
+        function showInlinePreview() {
+            renderLivePreview();
+            var body = field("body");
+            body.focus();
+            body.setSelectionRange(body.value.length, body.value.length);
         }
 
         function buildPreviewModal() {

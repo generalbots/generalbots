@@ -34,5 +34,6 @@ browser-chat-error = Explica este error
 browser-chat-error-q = Explica este error de inserción y qué hacer después, sin enviar la dirección ni el texto de la página.
 browser-navigation = Navegación del navegador
 browser-page-frame = Página insertada
+browser-tabs-label = Pestañas del navegador
 browser-close-tab = Cerrar pestaña
 browser-stop = Detener carga

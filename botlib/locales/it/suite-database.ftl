@@ -15,3 +15,5 @@ db-explain-type-hint = Sono condivisi solo tabella, colonna e tipo. Query, conte
 db-context-none = Nessun campo selezionato
 db-context-line = Campo database {table}.{column} · tipo {type} · {nullability}
 db-chat-field-q = Spiega questo tipo di campo e quali valori accetta.
+db-discard-changes = Ignorare le modifiche non salvate di questa riga?
+db-discard-title = Modifiche non salvate

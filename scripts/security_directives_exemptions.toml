@@ -22,6 +22,12 @@ max_entries = 1
 [[exemption]]
 file = "botserver/crates/botdeployment/src/gateway_server/configure_gateway_routes.rs"
 directive = "csrf"
+scope = "security-directives"
+owner = "@security-team"
+category = "compensating-control"
+reviewed = "2026-12-13"
+expires = "2027-12-13"
+ticket = "#2031"
 reason = """
 The deploy gateway listens on its own port (5860) and is called by alm-ci, not
 by a browser. There is no cookie session to forge: every request carries

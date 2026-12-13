@@ -8,28 +8,13 @@
   var strip = null;
   var items = readStore();
 
-  // #3377/#3378/#3424/#3430/#3432 — stored pins must not outlive the app they
-  // point at. `clock-widget` becomes `clock`, a Minutes pin becomes Meet (where
-  // Minutes now lives), a Preview pin is dropped (contextual viewer only) and
-  // a pin to a removed app disappears.
+  // #3377/#3378/#3424/#3430/#3432/#3555 — stored pins must not outlive the app
+  // they point at. The one compatibility table (window-manager/01b_compat.js)
+  // migrates aliases (`clock-widget`→Clock, Minutes→Meet, Templates→Campaigns)
+  // and drops ids with no surviving surface, reporting each unmatched id.
   function migrateItem(item) {
     var WM = window.__GBWindowManager || {};
-    var aliases = WM.PIN_ALIASES || {};
-    var removed = WM.REMOVED_APPS || {};
-    if (!item || typeof item !== "object") return null;
-    if (item.kind === "app") {
-      var id = String(item.appId || "");
-      if (!id || id === "vibe" || id.indexOf("vibe-") === 0) return null;
-      if (removed[id] || id === "preview") return null;
-      if (aliases[id] && aliases[id] !== id) {
-        return { kind: "app", appId: aliases[id], title: null };
-      }
-      return item;
-    }
-    if (item.kind === "widget" && item.appId === "clock-widget") {
-      item.appId = "clock";
-      if (item.id === "app-clock-widget") item.id = "app-clock";
-    }
+    if (WM.migratePinnedItem) return WM.migratePinnedItem(item);
     return item;
   }
 

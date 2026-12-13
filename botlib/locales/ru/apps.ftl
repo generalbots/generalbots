@@ -1745,3 +1745,25 @@ sheet-fill-down-series = Заполнить вниз · ряд
 sheet-fill-right-copy = Заполнить вправо · копия
 sheet-fill-right-series = Заполнить вправо · ряд
 sheet-fill-hint = Выберите вариант, чтобы увидеть диапазон назначения.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+store-action-open = Открыть
+store-action-enable = Включить
+store-action-request = Запросить доступ
+store-action-unavailable = Недоступно
+store-action-details = Подробнее
+store-installs = {count} установок
+store-request-hint = Это приложение доступно по запросу. Попросите администратора включить его для этой учётной записи.
+store-unavailable-hint = Это приложение не может работать в текущей конфигурации.
+store-detail-category = Категория
+store-detail-state = Состояние
+store-detail-requires = Требуется: {name}
+store-detail-commands = Доступные команды
+store-detail-no-commands = Для этого приложения не опубликовано команд.
+store-detail-ask = Что можно делать в этом приложении?
+store-detail-ask-question = Что можно делать в этом приложении и какие команды оно предоставляет?
+store-detail-context = Приложение: {name}
+store-chat-unavailable = Чат здесь недоступен. Откройте Чат на рабочем столе, чтобы спросить об этом приложении.
+store-open-unavailable = У этого приложения нет маршрута запуска в текущей конфигурации.

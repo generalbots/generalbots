@@ -497,7 +497,10 @@ terminal-tabs-label = Sessions de terminal
 terminal-toolbar-label = Actions du terminal
 terminal-toolbar-hint = Ctrl+T nouvelle · Ctrl+F rechercher · Échap ferme
 terminal-new-tab-shortcut = Nouveau terminal (Ctrl+T)
-terminal-close-tab = Fermer l’onglet
+terminal-close-tab =
+terminal-close-tab-confirm-title = Fermer l’onglet du terminal
+terminal-close-tab-confirm = Fermer cet onglet et terminer la session du shell ? Sa sortie sera perdue.
+ Fermer l’onglet
 terminal-title = Terminal
 terminal-ask-assistant = Demander à l’assistant
 terminal-ask-question = Que fait cette barre du terminal ?

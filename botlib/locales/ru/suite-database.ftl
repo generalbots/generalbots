@@ -15,3 +15,5 @@ db-explain-type-hint = Передаются только таблица, сто�
 db-context-none = Поле не выбрано
 db-context-line = Поле базы {table}.{column} · тип {type} · {nullability}
 db-chat-field-q = Объясни этот тип поля и какие значения он принимает.
+db-discard-changes = Отменить несохранённые изменения этой строки?
+db-discard-title = Несохранённые изменения

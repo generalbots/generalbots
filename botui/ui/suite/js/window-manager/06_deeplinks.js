@@ -26,6 +26,14 @@
   WM.defineMethods(WindowManager.prototype, {
   openDeepLink(appId, params, opts) {
     opts = opts || {};
+    // #3555 — every entry point (deep link, restored `?app=` session, pinned
+    // item, search result) resolves through the one compatibility table
+    // before any window is opened or any request is issued.
+    const resolved = WM.resolveAppId ? WM.resolveAppId(appId, params, "deep-link") : null;
+    if (resolved) {
+      appId = resolved.id;
+      params = resolved.params;
+    }
     // #3377/#3378/#3424/#3430/#3432 — removed registry ids keep resolving:
     // aliases open the surface that replaced them, and an id with no
     // replacement explains the removal in a normal window.
@@ -38,7 +46,9 @@
       if (body) {
         this._injectBodyContent(appId,
           '<div class="gb-state gb-state-empty" role="status" aria-live="polite"><p>' +
-          t(removed.key, removed.fallback) + "</p></div>");
+          t(removed.key, removed.fallback) + "</p>" +
+          this._removedActionsHtml(removed) + "</div>");
+        this._bindRemovedActions(appId, removed, opts);
       }
       return;
     }
@@ -87,7 +97,11 @@
         ? window.gbAppTitle(app)
         : app.title
       : appId;
-    const hxGet = app ? app.hxGet : `/suite/partials/${appId}.html`;
+    const hxGet = app
+      ? app.hxGet
+      : resolved && resolved.url
+        ? resolved.url
+        : `/suite/partials/${appId}.html`;
     this.closeStartMenu();
     const forceNew = opts.new === true;
     const targetId = forceNew ? `${appId}-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e4)}` : appId;
@@ -134,6 +148,41 @@
     this._injectBodyContent(appId, '<div style="padding:20px"><p>' +
       t("cloud-appstores-login-first", "Please login first") + '</p><a href="' + url + '">' +
       t("auth-go-to-login", "Go to Login") + '</a></div>');
+  },
+
+  // #3555 — a removed app offers a permitted destination (when one exists) and
+  // a dismissible explanation. No blank shell, no second request.
+  _removedActionsHtml(removed) {
+    const t = (k, f) => window.gbT ? window.gbT(k, f) : f;
+    const parts = [];
+    const target = removed && removed.destination;
+    if (target && target.app) {
+      const appTitle = t(target.titleKey || "app-chat-name", "Chat");
+      const label = window.gbT
+        ? window.gbT("palette-open-app", "Open {app}", { app: appTitle })
+        : "Open " + appTitle;
+      parts.push('<button type="button" class="gb-btn gb-btn-primary" data-gb-removed-open="1">' +
+        label + "</button>");
+    }
+    parts.push('<button type="button" class="gb-btn" data-gb-removed-close="1">' +
+      t("action-close", "Close") + "</button>");
+    return '<p class="gb-state-actions">' + parts.join(" ") + "</p>";
+  },
+
+  _bindRemovedActions(appId, removed, opts) {
+    const body = document.getElementById(`window-body-${appId}`);
+    if (!body || typeof body.querySelector !== "function") return;
+    const closeBtn = body.querySelector("[data-gb-removed-close]");
+    if (closeBtn) closeBtn.addEventListener("click", () => this.close(appId));
+    const target = removed && removed.destination;
+    const openBtn = body.querySelector("[data-gb-removed-open]");
+    if (openBtn && target && target.app) {
+      openBtn.addEventListener("click", (event) => {
+        if (event && event.preventDefault) event.preventDefault();
+        this.close(appId);
+        this.openDeepLink(target.app, target.params || {}, { ownerId: opts.ownerId || null });
+      });
+    }
   },
 
   offerPreviewApp(appId, params, opts) {

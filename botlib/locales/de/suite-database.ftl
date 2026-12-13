@@ -15,3 +15,5 @@ db-explain-type-hint = Nur Tabelle, Spalte und Typ werden geteilt. Abfragen, Zei
 db-context-none = Kein Feld ausgewählt
 db-context-line = Datenbankfeld {table}.{column} · Typ {type} · {nullability}
 db-chat-field-q = Erkläre diesen Feldtyp und welche Werte er akzeptiert.
+db-discard-changes = Nicht gespeicherte Änderungen an dieser Zeile verwerfen?
+db-discard-title = Nicht gespeicherte Änderungen

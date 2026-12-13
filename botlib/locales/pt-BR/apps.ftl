@@ -1743,3 +1743,25 @@ sheet-fill-down-series = Preencher para baixo · série
 sheet-fill-right-copy = Preencher para a direita · copiar
 sheet-fill-right-series = Preencher para a direita · série
 sheet-fill-hint = Escolha uma opção para visualizar o intervalo de destino.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+store-action-open = Abrir
+store-action-enable = Ativar
+store-action-request = Solicitar acesso
+store-action-unavailable = Indisponível
+store-action-details = Detalhes
+store-installs = {count} instalações
+store-request-hint = Este app está disponível sob solicitação. Peça a um administrador para ativá-lo nesta conta.
+store-unavailable-hint = Este app não pode ser executado na implantação atual.
+store-detail-category = Categoria
+store-detail-state = Estado
+store-detail-requires = Requer: {name}
+store-detail-commands = Comandos disponíveis
+store-detail-no-commands = Nenhum comando publicado para este app.
+store-detail-ask = O que posso fazer com este app?
+store-detail-ask-question = O que posso fazer com este app e quais comandos ele oferece?
+store-detail-context = App: {name}
+store-chat-unavailable = O Chat não está disponível aqui. Abra o Chat na área de trabalho para perguntar sobre este app.
+store-open-unavailable = Este app não tem uma rota de abertura na implantação atual.

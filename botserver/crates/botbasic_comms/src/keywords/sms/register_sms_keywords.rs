@@ -145,3 +145,30 @@ fn register_send_sms_functions(
         },
     );
 }
+
+#[cfg(test)]
+mod tests {
+    use super::split_third_argument;
+
+    #[test]
+    fn third_argument_priority_words_are_priorities() {
+        for word in ["low", "NORMAL", "High", "urgent", "CRITICAL"] {
+            assert_eq!(
+                split_third_argument(word),
+                (None, Some(word.to_string())),
+                "{word}"
+            );
+        }
+    }
+
+    #[test]
+    fn third_argument_other_values_are_provider_overrides() {
+        for provider in ["twilio", "aws", "vonage", "messagebird", "custom-gateway"] {
+            assert_eq!(
+                split_third_argument(provider),
+                (Some(provider.to_string()), None),
+                "{provider}"
+            );
+        }
+    }
+}

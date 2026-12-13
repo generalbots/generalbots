@@ -1742,3 +1742,25 @@ sheet-fill-down-series = 下方向にフィル · 連続
 sheet-fill-right-copy = 右方向にフィル · コピー
 sheet-fill-right-series = 右方向にフィル · 連続
 sheet-fill-hint = オプションを選ぶと、適用先の範囲をプレビューします。
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+store-action-open = 開く
+store-action-enable = 有効化
+store-action-request = アクセスをリクエスト
+store-action-unavailable = 利用不可
+store-action-details = 詳細
+store-installs = {count} 件インストール
+store-request-hint = このアプリはリクエストに応じて利用できます。管理者にこのアカウントでの有効化を依頼してください。
+store-unavailable-hint = このアプリは現在の配備では実行できません。
+store-detail-category = カテゴリ
+store-detail-state = 状態
+store-detail-requires = 必要: {name}
+store-detail-commands = 利用可能なコマンド
+store-detail-no-commands = このアプリには公開されたコマンドがありません。
+store-detail-ask = このアプリで何ができますか？
+store-detail-ask-question = このアプリでできることと、提供されるコマンドを教えてください。
+store-detail-context = アプリ: {name}
+store-chat-unavailable = ここではチャットを利用できません。デスクトップからチャットを開いてこのアプリについて質問してください。
+store-open-unavailable = このアプリには現在の配備で起動ルートがありません。

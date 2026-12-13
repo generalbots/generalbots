@@ -49,6 +49,21 @@
     <section class="gb-appr-panel gb-appr-detail" aria-labelledby="apprDetailHeading">
       <h2 id="apprDetailHeading" data-i18n="approvals-section-detail"></h2>
       <div id="apprDetail"></div>
+      <section class="gb-appr-review" aria-labelledby="apprReviewHeading">
+        <h3 id="apprReviewHeading" data-i18n="approvals-review-title"></h3>
+        <p class="gb-appr-review-subtitle" data-i18n="approvals-review-subtitle"></p>
+        <div id="apprReviewContext" class="gb-appr-review-context" role="status" aria-live="polite" aria-atomic="true"></div>
+        <form id="apprReviewForm" autocomplete="off">
+          <div id="apprNoteAudience" class="gb-appr-audience-row"></div>
+          <label for="apprNote" data-i18n="approvals-review-note-label"></label>
+          <textarea id="apprNote" rows="4" data-i18n-placeholder="approvals-review-note-placeholder"></textarea>
+          <div class="gb-appr-review-buttons">
+            <button type="submit" class="gb-appr-btn" id="apprNoteSave" data-i18n="approvals-review-save"></button>
+            <button type="button" class="gb-appr-btn" id="apprNoteDiscard" data-i18n="approvals-review-discard"></button>
+          </div>
+          <div id="apprNoteStatus" class="gb-appr-note-status" role="status" aria-live="polite" aria-atomic="true"></div>
+        </form>
+      </section>
       <h3 data-i18n="approvals-revision-title">Document revision</h3>
       <div id="apprRevision" class="gb-appr-revision" role="status" aria-live="polite"></div>
       <h3 data-i18n="approvals-section-trail"></h3>
@@ -67,10 +82,12 @@
   </div>
 </div>
 <script src="/suite/js/entity-chat.js?v=1"></script>
+<script src="/suite/js/review-queue.js"></script>
 <script src="/suite/approvals/modules/01_state.js"></script>
 <script src="/suite/approvals/modules/02_api.js"></script>
 <script src="/suite/approvals/modules/03_render.js"></script>
 <script src="/suite/approvals/modules/04_events.js"></script>
 <script src="/suite/approvals/modules/05_revision.js"></script>
 <script src="/suite/approvals/modules/06_chat.js"></script>
+<script src="/suite/approvals/modules/07_review.js"></script>
 <script src="/suite/approvals/modules/99_init.js"></script>

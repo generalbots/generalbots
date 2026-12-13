@@ -1745,3 +1745,25 @@ sheet-fill-down-series = Riempi in basso · serie
 sheet-fill-right-copy = Riempi a destra · copia
 sheet-fill-right-series = Riempi a destra · serie
 sheet-fill-hint = Scegli un’opzione per visualizzare l’intervallo di destinazione.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+store-action-open = Apri
+store-action-enable = Abilita
+store-action-request = Richiedi accesso
+store-action-unavailable = Non disponibile
+store-action-details = Dettagli
+store-installs = {count} installazioni
+store-request-hint = Questa app è disponibile su richiesta. Chiedi a un amministratore di abilitarla per questo account.
+store-unavailable-hint = Questa app non può essere eseguita nella distribuzione corrente.
+store-detail-category = Categoria
+store-detail-state = Stato
+store-detail-requires = Richiede: {name}
+store-detail-commands = Comandi disponibili
+store-detail-no-commands = Nessun comando pubblicato per questa app.
+store-detail-ask = Cosa posso fare con questa app?
+store-detail-ask-question = Cosa posso fare con questa app e quali comandi offre?
+store-detail-context = App: {name}
+store-chat-unavailable = Chat non è disponibile qui. Apri Chat dal desktop per chiedere informazioni su questa app.
+store-open-unavailable = Questa app non ha una rotta di avvio nella distribuzione corrente.

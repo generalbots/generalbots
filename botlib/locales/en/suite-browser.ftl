@@ -34,5 +34,6 @@ browser-chat-error = Explain this error
 browser-chat-error-q = Explain this embedding error and what I can do next, without sending the address or page text.
 browser-navigation = Browser navigation
 browser-page-frame = Embedded page
+browser-tabs-label = Browser tabs
 browser-close-tab = Close tab
 browser-stop = Stop loading

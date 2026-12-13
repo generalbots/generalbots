@@ -501,7 +501,10 @@ terminal-tabs-label = Terminal sessions
 terminal-toolbar-label = Terminal actions
 terminal-toolbar-hint = Ctrl+T new · Ctrl+F find · Esc closes find
 terminal-new-tab-shortcut = New terminal (Ctrl+T)
-terminal-close-tab = Close tab
+terminal-close-tab =
+terminal-close-tab-confirm-title = Close terminal tab
+terminal-close-tab-confirm = Close this tab and end its shell session? Its output will be discarded.
+ Close tab
 terminal-title = Terminal
 terminal-ask-assistant = Ask assistant
 terminal-ask-question = What does this terminal toolbar do?

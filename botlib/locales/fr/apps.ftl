@@ -1742,3 +1742,25 @@ sheet-fill-down-series = Remplir vers le bas · série
 sheet-fill-right-copy = Remplir à droite · copier
 sheet-fill-right-series = Remplir à droite · série
 sheet-fill-hint = Choisissez une option pour prévisualiser la plage de destination.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+store-action-open = Ouvrir
+store-action-enable = Activer
+store-action-request = Demander l’accès
+store-action-unavailable = Indisponible
+store-action-details = Détails
+store-installs = {count} installations
+store-request-hint = Cette application est disponible sur demande. Demandez à un administrateur de l’activer pour ce compte.
+store-unavailable-hint = Cette application ne peut pas s’exécuter dans le déploiement actuel.
+store-detail-category = Catégorie
+store-detail-state = État
+store-detail-requires = Nécessite : {name}
+store-detail-commands = Commandes disponibles
+store-detail-no-commands = Aucune commande n’est publiée pour cette application.
+store-detail-ask = Que puis-je faire avec cette application ?
+store-detail-ask-question = Que puis-je faire avec cette application et quelles commandes propose-t-elle ?
+store-detail-context = Application : {name}
+store-chat-unavailable = Le Chat n’est pas disponible ici. Ouvrez le Chat depuis le bureau pour poser une question sur cette application.
+store-open-unavailable = Cette application n’a pas d’itinéraire de lancement dans le déploiement actuel.

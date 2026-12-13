@@ -197,6 +197,9 @@ mod tests {
         assert!(reference.contains("DELETE HTTP \"url\""));
         // SMS is one comma-separated pair, not `SEND SMS TO … MESSAGE …` (#3561).
         assert!(reference.contains("SEND SMS \"+5511999999999\", \"text\""));
+        // The bare spelling is not advertised as a callable signature.
+        assert!(!reference.contains("\n- SMS "), "reference teaches bare SMS");
+        assert!(!reference.contains("\n- SMS\"") && !reference.contains("\n- SMS("));
         // SAVE takes the table and a record map; `SAVE record TO table` is not a
         // form the compiler accepts, and the unstructured verb is separate (#3562).
         assert!(reference.contains("SAVE \"table\", #{ id: id, name: name }"));

@@ -114,7 +114,9 @@ var PIN_ALIASES = {
   templates: "campaigns",
 };
 var REMOVED_APPS = {
-  concierge: { key: "app-removed-concierge", fallback: "Concierge was removed. Ask the assistant in Chat to plan a goal." },
+  // #3555 — a removed app offers its authorized destination (the planner now
+  // lives in Chat) next to the dismissible explanation.
+  concierge: { key: "app-removed-concierge", fallback: "Concierge was removed. Ask the assistant in Chat to plan a goal.", destination: { app: "chat", params: {}, titleKey: "app-chat-name" } },
   compliance: { key: "app-removed-compliance", fallback: "Compliance was removed. Audit data is still available to the server features that use it." },
 };
 

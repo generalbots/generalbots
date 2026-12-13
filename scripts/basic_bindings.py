@@ -262,7 +262,7 @@ def match_parts(parts: list[str], source: str) -> bool:
     expected: list[str] = []
     for part in parts:
         if PLACEHOLDER.match(part):
-            expected.append("$")
+            expected.append(part)
         else:
             expected.extend(token.upper() for token in words(part) if token.strip())
     memo: dict[tuple[int, int], bool] = {}
@@ -273,8 +273,10 @@ def match_parts(parts: list[str], source: str) -> bool:
             return memo[key]
         if i == len(expected):
             answer = j == len(tokens)
-        elif expected[i] == "$":
-            answer = j < len(tokens) and walk(i + 1, j + 1)
+        elif expected[i] == "$block$":
+            answer = any(walk(i + 1, k) for k in range(j, len(tokens) + 1))
+        elif expected[i].startswith("$"):
+            answer = any(walk(i + 1, k) for k in range(j + 1, len(tokens) + 1))
         else:
             answer = j < len(tokens) and expected[i] == tokens[j] and walk(i + 1, j + 1)
         memo[key] = answer

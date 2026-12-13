@@ -1745,3 +1745,25 @@ sheet-fill-down-series = 아래로 채우기 · 계열
 sheet-fill-right-copy = 오른쪽으로 채우기 · 복사
 sheet-fill-right-series = 오른쪽으로 채우기 · 계열
 sheet-fill-hint = 옵션을 선택하면 대상 범위를 미리 볼 수 있습니다.
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+store-action-open = 열기
+store-action-enable = 사용
+store-action-request = 액세스 요청
+store-action-unavailable = 사용할 수 없음
+store-action-details = 세부 정보
+store-installs = {count}회 설치
+store-request-hint = 이 앱은 요청 시 사용할 수 있습니다. 관리자에게 이 계정에 대해 활성화해 달라고 요청하세요.
+store-unavailable-hint = 이 앱은 현재 배포 환경에서 실행할 수 없습니다.
+store-detail-category = 카테고리
+store-detail-state = 상태
+store-detail-requires = 필요: {name}
+store-detail-commands = 사용 가능한 명령
+store-detail-no-commands = 이 앱에 공개된 명령이 없습니다.
+store-detail-ask = 이 앱으로 무엇을 할 수 있나요?
+store-detail-ask-question = 이 앱으로 무엇을 할 수 있고 어떤 명령을 제공하나요?
+store-detail-context = 앱: {name}
+store-chat-unavailable = 여기서는 채팅을 사용할 수 없습니다. 데스크톱에서 채팅을 열어 이 앱에 대해 문의하세요.
+store-open-unavailable = 이 앱에는 현재 배포 환경에서 실행 경로가 없습니다.

@@ -71,6 +71,33 @@ function t(key, fallback, params) {
 
 var TaxValidation = window.GBTaxValidation || {};
 
+// The shared validation module owns the messages, but tax.js is also loaded on
+// its own by the offline checks. Fall back to the same catalog keys instead of
+// calling a member that may not be there.
+function spedUnavailableReason() {
+  if (TaxValidation.spedUnavailableReason) return TaxValidation.spedUnavailableReason();
+  return t('tax-sped-readonly-reason',
+    'This server only lists SPED periods (GET /api/tax/sped); it has no route to generate or download the file.');
+}
+
+function spedNoPeriods() {
+  if (TaxValidation.spedNoPeriods) return TaxValidation.spedNoPeriods();
+  return t('tax-sped-no-periods',
+    'No SPED period recorded — this server cannot generate the file.');
+}
+
+function spedRequestError(status) {
+  if (TaxValidation.spedRequestError) return TaxValidation.spedRequestError(status);
+  if (status === 401 || status === 403) {
+    return t('tax-sped-auth-error',
+      'SPED records unavailable: sign in with permission to read tax data (HTTP {status}).',
+      { status: String(status) });
+  }
+  return t('tax-sped-endpoint-error',
+    'SPED records unavailable: the server has no working SPED list route (HTTP {status}).',
+    { status: String(status) });
+}
+
 // The server exposes exactly one SPED route: `GET /api/tax/sped` lists the
 // recorded periods. There is no generation route and no file to download, so
 // both actions stay disabled instead of promising a save that cannot happen.
@@ -254,8 +281,8 @@ function setSpedStatus(node, text, state) {
 async function loadSpedStatus() {
   const contribStatus = document.getElementById('spedContribStatus');
   const fiscalStatus = document.getElementById('spedFiscalStatus');
-  setSpedStatus(contribStatus, TaxValidation.spedUnavailableReason(), 'readonly');
-  setSpedStatus(fiscalStatus, TaxValidation.spedUnavailableReason(), 'readonly');
+  setSpedStatus(contribStatus, spedUnavailableReason(), 'readonly');
+  setSpedStatus(fiscalStatus, spedUnavailableReason(), 'readonly');
   try {
     const resp = await fetch(`${API_BASE}/sped`);
     if (!resp.ok) throw Object.assign(new Error(`HTTP ${resp.status}`), { status: resp.status });
@@ -264,7 +291,7 @@ async function loadSpedStatus() {
     const latest = (kind) => rows.find((row) => row && row.kind === kind);
     const describe = (kind) => {
       const row = latest(kind);
-      if (!row) return TaxValidation.spedNoPeriods();
+      if (!row) return spedNoPeriods();
       const status = row.status || t('tax-sped-status-unknown', 'Unknown status');
       return t('tax-sped-last-period',
         'Last period {period}: {status} — generation not supported.',
@@ -275,7 +302,7 @@ async function loadSpedStatus() {
   } catch (err) {
     const status = err && err.status ? err.status : 0;
     console.error('Failed to load SPED:', err);
-    const message = status ? TaxValidation.spedRequestError(status) : TaxValidation.spedUnavailableReason();
+    const message = status ? spedRequestError(status) : spedUnavailableReason();
     setSpedStatus(contribStatus, message, 'error');
     setSpedStatus(fiscalStatus, message, 'error');
   }
@@ -430,9 +457,9 @@ loadSpedStatus();
 
 window.GBTax = {
   spedSupport: SPED_SUPPORT,
-  spedUnavailableReason: TaxValidation.spedUnavailableReason,
+  spedUnavailableReason: spedUnavailableReason,
   formatSpedLabel: function (row) {
-    if (!row) return TaxValidation.spedNoPeriods();
+    if (!row) return spedNoPeriods();
     return (row.period || '-') + ': ' + (row.status || 'unknown');
   }
 };

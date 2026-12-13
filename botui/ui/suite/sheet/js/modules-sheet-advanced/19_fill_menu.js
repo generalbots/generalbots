@@ -73,7 +73,9 @@
     button.type = "button";
     button.className = "ss-fill-menu-item";
     button.textContent = label;
-    button.addEventListener("mouseenter", function () { showPreview(direction, mode); });
+    // #3613 — pointerenter reaches pen/touch as well as the mouse; the focus
+    // listener already covers keyboard, so the hint has no hover-only gap.
+    button.addEventListener("pointerenter", function () { showPreview(direction, mode); });
     button.addEventListener("focus", function () { showPreview(direction, mode); });
     button.addEventListener("click", function () { run(direction, mode); });
     return button;

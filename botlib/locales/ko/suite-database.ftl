@@ -15,3 +15,5 @@ db-explain-type-hint = 테이블, 열, 유형만 공유됩니다. 쿼리, 행 �
 db-context-none = 선택된 필드가 없습니다
 db-context-line = 데이터베이스 필드 {table}.{column} · 유형 {type} · {nullability}
 db-chat-field-q = 이 필드 유형과 허용되는 값의 종류를 설명하세요.
+db-discard-changes = 이 행의 저장되지 않은 변경 사항을 버리시겠습니까?
+db-discard-title = 저장되지 않은 변경 사항

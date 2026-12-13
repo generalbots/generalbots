@@ -41,10 +41,6 @@
     return month + " " + now.getFullYear();
   }
 
-  function fieldErrorNode(fieldId) {
-    return document.getElementById("tax-error-" + fieldId);
-  }
-
   function clearErrors() {
     document.querySelectorAll(".tax-field-error").forEach(function (node) { node.remove(); });
     document.querySelectorAll(".tax-field-invalid").forEach(function (node) {
@@ -173,18 +169,24 @@
   }
 
   function snapshot(tab) {
-    var panel = document.getElementById("panel-" + tab);
-    if (!panel) return null;
     var data = {};
+    (DRAFT_FIELDS[tab] || []).forEach(function (id) {
+      var field = document.getElementById(id);
+      if (field) data[id] = field.value;
+    });
+    var panel = document.getElementById("panel-" + tab);
+    if (!panel) return data;
     panel.querySelectorAll("input, textarea, select").forEach(function (field) {
       if (field.id) data[field.id] = field.value;
     });
-    var rows = panel.querySelectorAll("#nfeProdutos .form-row");
-    if (rows.length) {
-      data.__products = Array.prototype.map.call(rows, function (row) {
-        return [row.querySelector(".produto-desc") ? row.querySelector(".produto-desc").value : "",
-          row.querySelector(".produto-valor") ? row.querySelector(".produto-valor").value : ""];
-      });
+    if (tab === "nfe") {
+      var rows = document.querySelectorAll("#nfeProdutos .form-row");
+      if (rows.length) {
+        data.__products = Array.prototype.map.call(rows, function (row) {
+          return [row.querySelector(".produto-desc") ? row.querySelector(".produto-desc").value : "",
+            row.querySelector(".produto-valor") ? row.querySelector(".produto-valor").value : ""];
+        });
+      }
     }
     return data;
   }

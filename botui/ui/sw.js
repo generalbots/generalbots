@@ -16,6 +16,7 @@ var CORE = [
   "/suite/js/security-bootstrap/02_interceptors.js?v=8",
   "/suite/js/security-bootstrap/99_init.js?v=8",
   "/suite/js/window-manager/01_registry.js?v=131",
+  "/suite/js/window-manager/01b_compat.js?v=1",
   "/suite/js/window-manager/02_class_core.js?v=131",
   "/suite/js/window-manager/03_window_chrome.js?v=131",
   "/suite/js/window-manager/04_window_state.js?v=131",

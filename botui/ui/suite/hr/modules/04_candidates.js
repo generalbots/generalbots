@@ -1,19 +1,9 @@
 /*
- * #3357/#3444 — candidate reconciliation and actionable review.
- *
- * HR shows two disjoint queues over the People directory:
- *   - "Application records": rows that carry explicit application evidence
- *     (kind/status/application_id) and are therefore candidates.
- *   - "Imports to review": legacy rows that cannot be verified as applications
- *     (legacy id/uuid or a legacy XRM source), so a human classifies them.
- * Rows that also exist as HR employees are dropped, and every row is de-duped
- * by normalized email (falling back to its record id) so an import cannot
- * appear twice.
- *
- * A review is a decision, not a reclassification: it is stored in
- * `hr_candidate_reviews` with the disposition, reason, vacancy, actor and time.
- * The contact record itself is never rewritten, so a legacy import stays in the
- * review queue until a reviewer explicitly decides what it is.
+ * #3357/#3444 — one review queue over the People directory: rows with
+ * application evidence are candidates, legacy rows without it stay in review,
+ * employees are skipped and duplicate identities are folded. A review is a
+ * decision in hr_candidate_reviews (disposition, reason, vacancy, actor, time);
+ * the contact itself is never rewritten.
  */
 (function (app) {
     'use strict';

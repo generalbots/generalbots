@@ -15,3 +15,5 @@ db-explain-type-hint = Seuls la table, la colonne et le type sont partagés. Les
 db-context-none = Aucun champ sélectionné
 db-context-line = Champ de base {table}.{column} · type {type} · {nullability}
 db-chat-field-q = Expliquez ce type de champ et les valeurs acceptées.
+db-discard-changes = Ignorer les modifications non enregistrées de cette ligne ?
+db-discard-title = Modifications non enregistrées

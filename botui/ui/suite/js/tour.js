@@ -332,9 +332,6 @@
   T.appRoot = appRoot;
   T.availability = availability;
   T.access = access;
-  T.appSpec = appSpec;
-  T.stepPermitted = stepPermitted;
-  T.launchApp = launchApp;
   T.suggest = suggest;
   T.foregroundApp = foregroundApp;
   T.isAppInFront = isAppInFront;
@@ -403,7 +400,6 @@
     isSuppressed: isSuppressed,
     availability: availability,
     access: access,
-    launchApp: launchApp,
     suggest: suggest,
     reset: reset,
     current: function () {
@@ -424,7 +420,7 @@
 
   document.addEventListener("gb-window-focus", onWindowFocus);
 
-  var modules = ["/suite/js/tour/01_progress.js?v=2", "/suite/js/tour/02_layout.js?v=1", "/suite/js/tour/02a_launch.js?v=1", "/suite/js/tour/02_overlay.js?v=4", "/suite/js/tour/99_init.js?v=2"];
+  var modules = ["/suite/js/tour/01_progress.js?v=2", "/suite/js/tour/01a_helpers.js?v=1", "/suite/js/tour/02_layout.js?v=1", "/suite/js/tour/02a_launch.js?v=1", "/suite/js/tour/02_overlay.js?v=4", "/suite/js/tour/99_init.js?v=2"];
 
   function loadNext() {
     var src = modules.shift();
