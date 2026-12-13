@@ -16,9 +16,9 @@ class WindowManager {
     this.taskbarCenter = null;
     this.startMenuOpen = false;
     this.useGlassWindows = true;
-      this._startMenuKeyHandler = (e) => {
-        if (e.key === "Escape") this.closeStartMenu();
-      };
+    this._startMenuKeyHandler = (e) => {
+      if (e.key === "Escape") this.closeStartMenu();
+    };
   }
 
   getWorkspace() {
@@ -93,6 +93,10 @@ class WindowManager {
       isFullscreen: false,
       previousState: null,
       openedAt: Date.now(),
+      dirty: false,
+      dirtyReason: null,
+      closeGuard: null,
+      tool: opts.tool === true,
     };
     this.openWindows.push(windowData);
 
@@ -122,6 +126,17 @@ class WindowManager {
     windowEl.style.top = `${top}px`;
     windowEl.style.left = `${left}px`;
     windowEl.style.zIndex = this.zIndexCounter++;
+    const APP_LAYOUT = {
+      settings: "nav",
+      admin: "nav",
+      drive: "list-detail",
+      xrm: "list-detail",
+      mail: "split",
+      docs: "editor",
+      sheet: "grid",
+      chat: "chat",
+    };
+    windowEl.dataset.windowLayout = APP_LAYOUT[id] || (opts.tool ? "tool" : "app");
 
     if (this.useGlassWindows) {
       windowEl.className = "window-element-glass";
@@ -149,9 +164,13 @@ class WindowManager {
       calculator: { width: 320, height: 420 },
       clock: { width: 360, height: 300 },
       notepad: { width: 420, height: 320 },
-      settings: { width: 940, height: 680 },
+      settings: { width: 1000, height: 720 },
+      admin: { width: 1000, height: 720 },
       preview: { width: 780, height: 640 },
-      admin: { width: 940, height: 680 },
+      drive: { width: 1180, height: 780 },
+      xrm: { width: 1240, height: 820 },
+      mail: { width: 1280, height: 800 },
+      docs: { width: 1180, height: 800 },
       sheet: { width: 1260, height: 840 },
     };
     const defSize = APP_DEFAULT_SIZE[id];

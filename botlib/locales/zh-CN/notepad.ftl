@@ -6,3 +6,4 @@ notepad-delete-confirm = 删除此笔记？
 notepad-placeholder = 本地保存的简单笔记…
 notepad-title = 记事本
 notepad-retry = 重试
+notepad-new = 新建

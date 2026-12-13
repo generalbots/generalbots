@@ -17,6 +17,7 @@
     const scheduleMeeting = scope.scheduleMeeting;
     const apiFetch = scope.apiFetch;
     const toSnakeBody = scope.toSnakeBody;
+    const normalizeContact = scope.normalizeContact;
     const contactsQuery = scope.contactsQuery;
 
     function peopleT(key, fallback, params) {
@@ -84,18 +85,52 @@
             }
         }
 
-        function confirmPeopleIoAction(message, title) {
-            if (window.GBModal && typeof window.GBModal.confirm === "function") {
-                return new Promise((resolve) => {
-                    try {
-                        window.GBModal.confirm(message, title || "Confirm", () => resolve(true), () => resolve(false));
-                    } catch (e) {
-                        console.error("GBModal.confirm failed", e);
-                        resolve(false);
-                    }
-                });
+        // Stable identity for de-duplication: a normalized email first, then
+        // name + phone. A row without either key stays in review instead of
+        // being imported twice or vanishing silently.
+        function identityKeys(contact) {
+            const email = String(contact.email || "").trim().toLowerCase();
+            if (email) return ["email:" + email];
+            const name = [contact.firstName, contact.lastName]
+                .map((part) => String(part || "").trim().toLowerCase())
+                .filter(Boolean).join(" ");
+            const phone = String(contact.phone || contact.mobile || "")
+                .replace(/[^0-9+]/g, "");
+            return name && phone ? ["person:" + name + "|" + phone] : [];
+        }
+
+        function renderImportReview(rows) {
+            const host = document.getElementById("people-import-review");
+            if (!host) return;
+            host.replaceChildren();
+            if (!rows.length) {
+                host.hidden = true;
+                return;
             }
-            return Promise.resolve(false);
+            const title = document.createElement("h3");
+            title.textContent = peopleT("people-import-review-title", "Imports to review");
+            const explain = document.createElement("p");
+            explain.textContent = peopleT("people-import-review-desc",
+                "These rows have no email or phone, so they cannot be matched or de-duplicated. Add them manually.");
+            const list = document.createElement("ul");
+            rows.slice(0, 20).forEach((row) => {
+                const item = document.createElement("li");
+                item.textContent = peopleT("people-import-review-row", "Line {line}: {values}", {
+                    line: row.line,
+                    values: row.values || "",
+                });
+                list.append(item);
+            });
+            const dismiss = document.createElement("button");
+            dismiss.type = "button";
+            dismiss.className = "btn btn-secondary";
+            dismiss.textContent = peopleT("people-import-review-dismiss", "Dismiss");
+            dismiss.addEventListener("click", () => {
+                state.importReview = [];
+                renderImportReview([]);
+            });
+            host.append(title, explain, list, dismiss);
+            host.hidden = false;
         }
 
         window.importCsv = async function(event) {
@@ -107,7 +142,23 @@
                 const lines = text.split(/\r?\n/).filter((l) => l.trim());
                 if (lines.length < 2) return;
                 const headers = parseCsvLine(lines[0]).map((h) => h.toLowerCase().trim());
+                const known = new Set();
+                let knownContacts = state.contacts || [];
+                try {
+                    // The grid may be filtered or paged; de-duplicate against
+                    // the full directory, not only the visible rows.
+                    const data = await apiFetch("/api/people/directory?limit=500");
+                    const list = Array.isArray(data) ? data : (data.items || data.contacts || []);
+                    knownContacts = list.map(normalizeContact);
+                } catch (error) {
+                    console.error("Directory preload for import de-duplication failed", error);
+                }
+                knownContacts.forEach((contact) => {
+                    identityKeys(contact).forEach((key) => known.add(key));
+                });
+                const review = [];
                 let imported = 0;
+                let duplicates = 0;
                 for (let i = 1; i < lines.length; i++) {
                     const cols = parseCsvLine(lines[i]);
                     const row = {};
@@ -122,18 +173,41 @@
                         company: row["company"] || "",
                         title: row["title"] || row["job title"] || "",
                     };
-                    if (!data.firstName && !data.email) continue;
+                    const keys = identityKeys(data);
+                    if (!keys.length) {
+                        review.push({
+                            line: i + 1,
+                            values: [data.firstName, data.lastName, data.email, data.phone, data.company]
+                                .filter(Boolean).join(" · ") || lines[i].slice(0, 120),
+                        });
+                        continue;
+                    }
+                    if (keys.some((key) => known.has(key))) {
+                        duplicates++;
+                        continue;
+                    }
                     try {
                         await apiFetch("", {
                             method: "POST",
                             body: JSON.stringify(toSnakeBody(data)),
                         });
+                        keys.forEach((key) => known.add(key));
                         imported++;
                     } catch (err) {
                         console.error("CSV import row failed", err);
+                        review.push({
+                            line: i + 1,
+                            values: peopleT("people-import-review-error", "Could not be saved ({reason})", {
+                                reason: err.message,
+                            }),
+                        });
                     }
                 }
-                showPeopleIoNotice(`Imported ${imported} contacts`, "success");
+                state.importReview = review;
+                renderImportReview(review);
+                showPeopleIoNotice(peopleT("people-import-summary",
+                    "Imported {imported}, skipped {duplicates} duplicates, {review} need review.",
+                    { imported: imported, duplicates: duplicates, review: review.length }), "success");
                 await loadContacts();
             };
             reader.readAsText(file);
@@ -175,20 +249,8 @@
         }
 
         window.mergeContacts = async function(id1, id2) {
-            const confirmed = await confirmPeopleIoAction("Merge these contacts? The first contact will be kept.", "Confirm");
-            if (!confirmed) return;
-            try {
-                await apiFetch(`/${id1}`, {
-                    method: "PUT",
-                    body: JSON.stringify(toSnakeBody({
-                        mergeInto: id2,
-                        mergedAt: new Date().toISOString(),
-                    })),
-                });
-                await loadContacts();
-            } catch (err) {
-                console.error("Merge failed", err);
-                showPeopleIoNotice("Merge failed: " + err.message, "error");
+            if (window.__peopleScope && typeof window.__peopleScope.mergeContacts === "function") {
+                return window.__peopleScope.mergeContacts(id1, id2);
             }
         }
 
@@ -202,9 +264,4 @@
         window.startChat = startChat;
         window.sendEmail = sendEmail;
         window.scheduleMeeting = scheduleMeeting;
-        window.advancedSearch = advancedSearch;
-        window.exportCsv = exportCsv;
-        window.exportPack = exportPack;
-        window.importCsv = importCsv;
-        window.mergeContacts = mergeContacts;
 })();

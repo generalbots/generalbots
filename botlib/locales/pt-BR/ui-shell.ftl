@@ -395,3 +395,5 @@ close-all-unsaved-message = Estas janelas têm alterações não salvas: { $wind
 close-all-accept = Fechar sem salvar
 close-all-cancel = Manter abertas
 toast-repeated = Repetido { $count } vezes
+close-all-incomplete-title = Algumas janelas permaneceram abertas
+close-all-incomplete-message = Estas janelas não puderam ser fechadas: { $windows }

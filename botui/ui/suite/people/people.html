@@ -1,6 +1,6 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/people/people-layout.css?v=1" />
-<link rel="stylesheet" href="/suite/people/people-detail-forms.css?v=1" />
+<link rel="stylesheet" href="/suite/people/people-layout.css?v=3" />
+<link rel="stylesheet" href="/suite/people/people-detail-forms.css?v=3" />
 
 <div class="people-container gb-app" data-gb-app="people">
     <!-- Header -->
@@ -27,6 +27,9 @@
                 <input
                     type="text"
                     data-i18n-placeholder="people-search"
+                    data-i18n-aria-label="people-search"
+                    aria-label="Search"
+                    autocomplete="off"
                     id="people-search"
                 />
             </div>
@@ -137,6 +140,7 @@
     <div class="people-content">
         <!-- Contacts Tab -->
         <div id="contacts-tab" class="tab-content active">
+            <div id="people-import-review" class="import-review" role="status" aria-live="polite" aria-atomic="true" hidden></div>
             <!-- Alphabet Filter -->
             <div class="alphabet-filter">
                 <button
@@ -305,9 +309,24 @@
         </div>
     </div>
 
-    <!-- Contact Detail Panel (slides in from right) -->
-    <div class="contact-panel" id="contact-panel">
+    <!-- Contact Detail Panel (slides in from right; on phones it is the view) -->
+    <div class="contact-panel" id="contact-panel" role="complementary" aria-label="Contact details" aria-hidden="true" data-i18n-aria-label="people-detail-aria">
         <div class="panel-header">
+            <button class="back-btn" type="button" id="contact-back" onclick="closeContactPanel()" data-i18n-aria-label="people-back" data-i18n-title="people-back">
+                <svg
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    aria-hidden="true"
+                >
+                    <line x1="19" y1="12" x2="5" y2="12" />
+                    <polyline points="12 19 5 12 12 5" />
+                </svg>
+                <span data-i18n="people-back">Back</span>
+            </button>
             <button class="close-btn" onclick="closeContactPanel()" data-i18n-aria-label="action-close" data-i18n-title="action-close">
                 <svg
                     width="20"
@@ -362,6 +381,7 @@
                 </button>
             </div>
         </div>
+        <p class="people-status" id="people-status" role="status" aria-live="polite"></p>
         <div class="panel-content" id="contact-detail">
             <!-- Contact details will be loaded here -->
         </div>
@@ -435,9 +455,42 @@
     </div>
 </dialog>
 
+<!-- #3388 — hand a verified contact to HR with an explicit review. -->
+<dialog id="hr-refer-modal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2 data-i18n="people-refer-title">Refer to HR</h2>
+            <button type="button" class="close-btn" id="hr-refer-close" data-i18n-aria-label="action-close" data-i18n-title="action-close">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+            </button>
+        </div>
+        <form id="hr-refer-form">
+            <p class="refer-contact" id="hr-refer-contact"></p>
+            <div class="form-group">
+                <label for="hr-refer-vacancy" data-i18n="people-refer-vacancy">Vacancy</label>
+                <select id="hr-refer-vacancy"></select>
+            </div>
+            <div class="form-group">
+                <label for="hr-refer-note" data-i18n="people-refer-note">Reason for referral</label>
+                <textarea id="hr-refer-note" rows="3" maxlength="1000"></textarea>
+            </div>
+            <p class="refer-status" id="hr-refer-status" role="status" aria-live="polite"></p>
+            <div class="form-actions">
+                <button type="button" class="btn btn-secondary" id="hr-refer-cancel" data-i18n="action-cancel">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="hr-refer-submit" data-i18n="people-refer-submit">Send referral</button>
+            </div>
+        </form>
+    </div>
+</dialog>
+
 <div class="gb-state gb-state-loading" role="status" aria-live="polite" aria-atomic="true"><span class="gb-state-msg" data-i18n="status-loading">Loading…</span></div>
 <div class="gb-state gb-state-error" role="alert" aria-live="assertive" aria-atomic="true"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
-<script src="/suite/people/modules/people-state/01_state_helpers.js?v=1"></script>
-<script src="/suite/people/modules/people-state/02_contacts.js?v=1"></script>
-<script src="/suite/people/modules/people-state/03_directory_boot.js?v=1"></script>
-<script src="/suite/people/modules/people-io.js?v=1"></script>
+<script src="/suite/people/modules/people-state/01_state_helpers.js?v=3"></script>
+<script src="/suite/people/modules/people-state/02_contacts.js?v=3"></script>
+<script src="/suite/people/modules/people-state/02b_contact_profile.js?v=3"></script>
+<script src="/suite/people/modules/people-state/03_directory_boot.js?v=3"></script>
+<script src="/suite/people/modules/people-state/04_profile_actions.js?v=3"></script>
+<script src="/suite/people/modules/people-io.js?v=3"></script>

@@ -1,5 +1,6 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/hr/hr.css">
+<link rel="stylesheet" href="/suite/hr/hr.css?v=3">
+<link rel="stylesheet" href="/suite/hr/hr-candidates.css?v=3">
 <div class="hr-app gb-app" data-gb-app="hr">
 <header class="app-header">
 <h1 data-i18n="hr-management-title">HR Management</h1>
@@ -152,6 +153,22 @@
 <h2 data-i18n="hr-pipeline-overview">Pipeline Overview</h2>
 </div>
 <div class="pipeline-grid" id="pipelineGrid"></div>
+<div class="section-header" style="margin-top:24px">
+<h2 data-i18n="hr-candidates">Candidates</h2>
+<select id="hrCandidateQueue" aria-label="Candidates" data-i18n-aria-label="hr-candidates" data-i18n-title="hr-candidate-queue-title" title="Choose a queue">
+<option value="review" data-i18n="hr-queue-review">Imports to review</option>
+<option value="applications" data-i18n="hr-queue-applications">Application records</option>
+</select>
+</div>
+<p class="hr-queue-description" data-i18n="hr-queue-description">Only explicit applications appear here. Review unclassified imports separately.</p>
+<p class="hr-queue-hint" data-i18n="hr-review-keyboard-hint">Open a record's review panel to advance it to a vacancy, hold it, reject it or mark it unrelated. A reason is required and the decision records the reviewer and time.</p>
+<input type="search" class="search-input" id="hrCandidateSearch" data-i18n-aria-label="action-search" data-i18n-placeholder="action-search" placeholder="Search">
+<div class="job-list" id="hrCandidateList" role="status" aria-live="polite"></div>
+<footer class="hr-candidate-footer">
+<button class="btn-secondary" id="hrCandidatePrev" data-i18n="action-previous">Previous</button>
+<span id="hrCandidateCount" role="status" aria-live="polite"></span>
+<button class="btn-secondary" id="hrCandidateNext" data-i18n="action-next">Next</button>
+</footer>
 </section>
 <section class="tab-panel" id="panel-attendance">
 <div class="section-header">
@@ -228,10 +245,11 @@
 </div>
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
-<script src="/suite/hr/modules/01_state_utils.js"></script>
+<script src="/suite/hr/modules/01_state_utils.js?v=3"></script>
 <script src="/suite/hr/modules/02_employees_shell.js"></script>
 <script src="/suite/hr/modules/03_tables.js"></script>
 <script src="/suite/hr/modules/04_recruitment.js"></script>
+<script src="/suite/hr/modules/04_candidates.js?v=3"></script>
 <script src="/suite/hr/modules/05_attendance_perf.js"></script>
 <script src="/suite/hr/modules/06_boot.js"></script>
 

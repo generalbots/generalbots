@@ -174,3 +174,4 @@ sheet-connect-source-range = Zugeordneter Bereich oder Quelle
 sheet-connect-source-none = Nichts ausgewählt
 sheet-connect-snapshot-source = Quelle: { $source }
 sheet-connect-snapshot-provenance = Herkunft: { $provenance }
+sheet-connect-source-timestamp = Quellenzeitstempel

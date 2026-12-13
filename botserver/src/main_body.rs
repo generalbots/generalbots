@@ -30,7 +30,9 @@ pub(super) async fn main() -> std::io::Result<()> {
             let stack = std::env::var_os("BOTSERVER_STACK_PATH")
                 .or_else(|| std::env::var_os("GBO_STACK_PATH"))
                 .map(std::path::PathBuf::from)
-                .unwrap_or_else(|| std::path::PathBuf::from(botcore::shared::utils::get_stack_path()));
+                .unwrap_or_else(|| {
+                    std::path::PathBuf::from(botcore::shared::utils::get_stack_path())
+                });
             std::env::set_var("GB_SECRET_DIR", stack.join("conf/vault/credentials"));
         }
         return crate::main_module::wizard_provision::run().await;
@@ -42,22 +44,33 @@ pub(super) async fn main() -> std::io::Result<()> {
     #[cfg(not(feature = "console"))]
     let no_console = true;
 
-    if let Err(e) = rustls::crypto::ring::default_provider().install_default() { warn!("rustls provider install failed: {e:?}"); }
+    if let Err(e) = rustls::crypto::ring::default_provider().install_default() {
+        warn!("rustls provider install failed: {e:?}");
+    }
 
     if std::env::var("GBO_NO_DOTENV").as_deref() != Ok("1") {
         if let Ok(stack) = std::env::var("BOTSERVER_STACK_PATH") {
             let path = std::path::PathBuf::from(stack).join(".env");
-            if let Err(e) = dotenvy::from_path(path) { warn!("stack .env load failed: {e}"); }
-        } else if let Err(e) = dotenvy::dotenv() { warn!("local .env load failed: {e}"); }
+            if let Err(e) = dotenvy::from_path(path) {
+                warn!("stack .env load failed: {e}");
+            }
+        } else if let Err(e) = dotenvy::dotenv() {
+            warn!("local .env load failed: {e}");
+        }
     }
     // A stack still on the former HashiCorp Vault storage is moved to OpenBao
     // here, before any secrets client exists: a client made earlier would
     // keep the former token and read defaults instead of the real secrets.
-    let openbao_notes = botcore::package_manager::openbao_boot::prepare(std::path::Path::new(&botcore::shared::utils::get_stack_path())).await;
+    let openbao_notes = botcore::package_manager::openbao_boot::prepare(std::path::Path::new(
+        &botcore::shared::utils::get_stack_path(),
+    ))
+    .await;
     // Windows desktop: the server's own limited Vault token, before any reader
     // of VAULT_TOKEN runs (it is no longer kept in `.env`).
     #[cfg(windows)]
-    botcore::package_manager::server_token::load_early(std::path::Path::new(&botcore::shared::utils::get_stack_path()));
+    botcore::package_manager::server_token::load_early(std::path::Path::new(
+        &botcore::shared::utils::get_stack_path(),
+    ));
     // The scoped token the first-run provisioner stored (#2498); a token
     // already in the environment wins.
     if let Err(e) = botcorepkg::installer_vault::secret_store::load_token_into_env() {
@@ -72,12 +85,13 @@ pub(super) async fn main() -> std::io::Result<()> {
         && !vault_addr.contains("localhost")
         && !vault_addr.contains("127.0.0.1");
 
-    let bootstrap_ready = is_remote_vault || (env_path_early.exists() && vault_init_path_early.exists() && {
-        std::fs::read_to_string(env_path_early)
-            .map(|content| content.contains("VAULT_TOKEN="))
-            .unwrap_or(false)
-            || (cfg!(windows) && botcoresecrets::vault_token().is_some())
-    });
+    let bootstrap_ready = is_remote_vault
+        || (env_path_early.exists() && vault_init_path_early.exists() && {
+            std::fs::read_to_string(env_path_early)
+                .map(|content| content.contains("VAULT_TOKEN="))
+                .unwrap_or(false)
+                || (cfg!(windows) && botcoresecrets::vault_token().is_some())
+        });
 
     if bootstrap_ready {
         if let Err(e) = botcore::shared::utils::init_secrets_manager().await {
@@ -103,7 +117,7 @@ pub(super) async fn main() -> std::io::Result<()> {
         Ok(existing) if !existing.is_empty() => format!("{},{}", existing, noise_filters),
         _ => format!("info,{}", noise_filters),
     };
-// Test mold+incremental build
+    // Test mold+incremental build
 
     std::env::set_var("RUST_LOG", &rust_log);
 
@@ -111,14 +125,15 @@ pub(super) async fn main() -> std::io::Result<()> {
     openbao_notes.emit();
 
     let (progress_tx, _progress_rx) = tokio::sync::mpsc::unbounded_channel::<BootstrapProgress>();
-    let (state_tx, _state_rx) = tokio::sync::mpsc::channel::<Arc<botcore::shared::state::AppState>>(1);
+    let (state_tx, _state_rx) =
+        tokio::sync::mpsc::channel::<Arc<botcore::shared::state::AppState>>(1);
 
     if args.len() > 1 {
         let command = &args[1];
         match command.as_str() {
             "install" | "remove" | "list" | "status" | "start" | "stop" | "restart"
-            | "rotate-secret" | "rotate-secrets" | "vault" | "audit"
-            | "--version" | "-v" | "--help" | "-h" => match crate::core::package_manager::cli::run().await {
+            | "rotate-secret" | "rotate-secrets" | "vault" | "audit" | "--version" | "-v"
+            | "--help" | "-h" => match crate::core::package_manager::cli::run().await {
                 Ok(_) => return Ok(()),
                 Err(e) => {
                     eprintln!("CLI error: {e}");
@@ -186,7 +201,7 @@ pub(super) async fn main() -> std::io::Result<()> {
             botcore::package_manager::server_token::ensure_scoped_token(&stack)
         })
         .await
-       {
+        {
             log::debug!("scoped token background task failed: {e}");
         }
     }
@@ -196,12 +211,25 @@ pub(super) async fn main() -> std::io::Result<()> {
     if std::env::var("GBO_NO_DOTENV").as_deref() != Ok("1") {
         if let Ok(stack) = std::env::var("BOTSERVER_STACK_PATH") {
             let path = std::path::PathBuf::from(stack).join(".env");
-            if let Err(e) = dotenvy::from_path(path) { warn!("stack .env reload failed: {e}"); }
-        } else if let Err(e) = dotenvy::dotenv() { warn!("local .env reload failed: {e}"); }
+            if let Err(e) = dotenvy::from_path(path) {
+                warn!("stack .env reload failed: {e}");
+            }
+        } else if let Err(e) = dotenvy::dotenv() {
+            warn!("local .env reload failed: {e}");
+        }
     }
 
     let pool = init_database(&progress_tx).await?;
     info!("Database initialized - PostgreSQL connected");
+
+    // #3382 — explicit, reversible branch-scoped sample data. Runs before the
+    // server starts so the operator command never competes with a live boot.
+    #[cfg(feature = "sampledata")]
+    if args.get(1).map(|arg| arg.as_str()) == Some("sampledata") {
+        let code = botsampledata::branch::cli::run(&args[2..], &pool);
+        std::process::exit(code);
+    }
+
     let refreshed_cfg = load_config(&pool).await?;
     let config = std::sync::Arc::new(refreshed_cfg.clone());
 
@@ -280,7 +308,9 @@ pub(super) async fn main() -> std::io::Result<()> {
         );
         let session_pool = app_state.conn.clone();
         botsecurity_core::set_session_cache_lookup(Box::new(move |token: &str| {
-            let cache = botcoredirectory::auth_routes::SESSION_CACHE.try_read().ok()?;
+            let cache = botcoredirectory::auth_routes::SESSION_CACHE
+                .try_read()
+                .ok()?;
             match cache.get(token) {
                 Some(u) => Some(botsecurity_core::SessionCacheEntry {
                     user_id: u.user_id.clone(),
@@ -322,7 +352,10 @@ pub(super) async fn main() -> std::io::Result<()> {
                             // to its owning user + scopes, so keys work against
                             // the API without a login session.
                             if let Some((user_id, scopes)) =
-                                botsettings::settings_credentials::resolve_api_key(&session_pool, token)
+                                botsettings::settings_credentials::resolve_api_key(
+                                    &session_pool,
+                                    token,
+                                )
                             {
                                 let mut roles = Vec::new();
                                 if scopes
@@ -367,8 +400,10 @@ pub(super) async fn main() -> std::io::Result<()> {
     }
 
     // Resume workflows after server restart
-    if let Err(e) =
-        crate::basic::keywords::orchestration::resume_workflows_on_startup(Arc::new(crate::basic::AppStateBasicRuntime(app_state.clone()))).await
+    if let Err(e) = crate::basic::keywords::orchestration::resume_workflows_on_startup(Arc::new(
+        crate::basic::AppStateBasicRuntime(app_state.clone()),
+    ))
+    .await
     {
         log::warn!("Failed to resume workflows on startup: {}", e);
     }
@@ -388,8 +423,12 @@ pub(super) async fn main() -> std::io::Result<()> {
     info!("Memory monitor started");
     log_process_memory();
 
-    if let Err(e) = state_tx.try_send(app_state.clone()) { warn!("initial app state publish failed: {e}"); }
-    if let Err(e) = progress_tx.send(BootstrapProgress::BootstrapComplete) { warn!("bootstrap completion report failed: {e}"); }
+    if let Err(e) = state_tx.try_send(app_state.clone()) {
+        warn!("initial app state publish failed: {e}");
+    }
+    if let Err(e) = progress_tx.send(BootstrapProgress::BootstrapComplete) {
+        warn!("bootstrap completion report failed: {e}");
+    }
 
     info!(
         "Starting HTTP server on {}:{}",
@@ -478,11 +517,13 @@ pub(super) async fn main() -> std::io::Result<()> {
                 loop {
                     std::thread::sleep(Duration::from_secs(10));
                     let state = pool.state();
-                    let http_ok = match (format!("127.0.0.1:{}", server_port)).parse::<std::net::SocketAddr>() {
-                        Ok(addr) => std::net::TcpStream::connect_timeout(
-                            &addr,
-                            Duration::from_secs(1),
-                        ).is_ok(),
+                    let http_ok = match (format!("127.0.0.1:{}", server_port))
+                        .parse::<std::net::SocketAddr>()
+                    {
+                        Ok(addr) => {
+                            std::net::TcpStream::connect_timeout(&addr, Duration::from_secs(1))
+                                .is_ok()
+                        }
                         Err(_) => false,
                     };
                     info!(
@@ -493,7 +534,8 @@ pub(super) async fn main() -> std::io::Result<()> {
                         if http_ok { "OK" } else { "DOWN" },
                     );
                 }
-            }) {
+            })
+        {
             warn!("watchdog thread spawn failed: {e}");
         }
     }
@@ -505,7 +547,11 @@ pub(super) async fn main() -> std::io::Result<()> {
     }
     trace!("run_axum_server returned (should not happen normally)");
 
-    if let Some(handle) = ui_handle { if let Err(e) = handle.join() { warn!("console UI thread join failed: {e:?}"); } }
+    if let Some(handle) = ui_handle {
+        if let Err(e) = handle.join() {
+            warn!("console UI thread join failed: {e:?}");
+        }
+    }
 
     Ok(())
 }

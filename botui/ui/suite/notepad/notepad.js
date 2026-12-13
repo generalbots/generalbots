@@ -2,11 +2,23 @@
 window.GBNotepad = window.GBNotepad || {};
 (function (app) {
   var IDX = "gb-notepad-index";
+  var LAST = "gb-notepad-last";
+  var CARET = "gb-notepad-caret";
+  var pending = { index: null, carets: null };
+
+  function logError(error, where) {
+    if (window.gbLogError) window.gbLogError(error, where);
+    else if (window.console && console.error) console.error(where, error);
+  }
+
   function userScope() {
     try {
       if (window.GBAuthGuard && typeof window.GBAuthGuard.getUser === "function") {
         var u = window.GBAuthGuard.getUser();
         if (u && u.id) return String(u.id);
+      }
+      if (window.__GB_SESSION__ && window.__GB_SESSION__.user_id) {
+        return String(window.__GB_SESSION__.user_id);
       }
       var raw = localStorage.getItem("gb-user-data");
       if (raw) {
@@ -17,14 +29,71 @@ window.GBNotepad = window.GBNotepad || {};
     } catch (e) {   }
     return "anonymous";
   }
+
   function indexKey() { return IDX + ":" + userScope(); }
-  function lastKey() { return "gb-notepad-last:" + userScope(); }
+  function lastKey() { return LAST + ":" + userScope(); }
+  function caretKey() { return CARET + ":" + userScope(); }
+
+  function readJSON(key, fallback) {
+    try {
+      if (typeof gbStoreGet === "function") return gbStoreGet(key, fallback);
+      var raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (e) { return fallback; }
+  }
+  function writeJSON(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+    catch (e) { logError(e, "notepad-save"); return false; }
+  }
   function loadIndex() {
-    try { return gbStoreGet(indexKey(), {}); } catch (e) { return {}; }
+    if (pending.index !== null) return pending.index;
+    return readJSON(indexKey(), {});
   }
   function saveIndex(i) {
-    try { localStorage.setItem(indexKey(), JSON.stringify(i)); return true; }
-    catch (e) { console.error("Notepad save failed:", e); return false; }
+    if (writeJSON(indexKey(), i)) { pending.index = null; return true; }
+    pending.index = i;
+    return false;
+  }
+  function loadCarets() {
+    if (pending.carets !== null) return pending.carets;
+    return readJSON(caretKey(), {});
+  }
+  function saveCarets(map) {
+    if (writeJSON(caretKey(), map)) { pending.carets = null; return true; }
+    pending.carets = map;
+    return false;
+  }
+
+  /* Notes used to live in one browser-global index. Move that index to the
+   * signed-in account once, then remove it so the next account cannot read it. */
+  function migrateLegacy(scope) {
+    if (!scope || scope === "anonymous") return;
+    try {
+      if (localStorage.getItem(indexKey()) !== null) return;
+      var legacy = localStorage.getItem(IDX);
+      if (legacy === null) return;
+      localStorage.setItem(indexKey(), legacy);
+      localStorage.removeItem(IDX);
+      localStorage.removeItem(LAST);
+    } catch (e) { logError(e, "notepad-migrate"); }
+  }
+
+  function windowIdFor(root) {
+    var win = root && root.closest ? root.closest(".window-element, .window-element-glass") : null;
+    return win && win.id ? String(win.id).replace(/^window-/, "") : "";
+  }
+
+  function appIsActive(root) {
+    try {
+      if (document.hasFocus && !document.hasFocus()) return false;
+    } catch (e) { return false; }
+    var wid = windowIdFor(root);
+    if (!wid) return true;
+    var win = document.getElementById("window-" + wid);
+    if (win && win.classList && win.classList.contains("window-focused")) return true;
+    var manager = window.WindowManager || (window.__GBWindowManager && window.__GBWindowManager.WindowManager);
+    var active = manager && manager.activeWindowId;
+    return !!(active && active === wid);
   }
 
   app.init = function () {
@@ -35,54 +104,122 @@ window.GBNotepad = window.GBNotepad || {};
     var sel = root.querySelector("#gb-notepad-files");
     var ta = root.querySelector("#gb-notepad-text");
     var status = root.querySelector("#gb-notepad-status");
+    var retryBtn = root.querySelector("#gb-notepad-retry");
     var newBtn = root.querySelector("#gb-notepad-new");
     var delBtn = root.querySelector("#gb-notepad-del");
     if (!sel || !ta || !status || !newBtn || !delBtn) return;
     root.dataset.npInit = "1";
 
+    migrateLegacy(userScope());
+    if (pending.index === null) loadIndex();
+    if (pending.carets === null) loadCarets();
+
     function names() { return Object.keys(loadIndex()).sort(); }
     function current() { return sel.value; }
-    function renderList(keep) {
-      sel.innerHTML = "";
-      names().forEach(function (n) {
-        var o = document.createElement("option");
-        o.value = n; o.textContent = n;
-        sel.appendChild(o);
-      });
-      if (keep && names().indexOf(keep) !== -1) sel.value = keep;
-      if (ta.dataset.gbDelta !== "1") {
-        ta.value = loadIndex()[sel.value] || "";
-      } else {
-        persist();
-      }
-    }
     function t(key, fallback) {
       return window.gbT ? window.gbT(key, fallback) : fallback;
+    }
+    function showFailure() {
+      status.textContent = t("notepad-save-failed", "Not saved — storage full");
+      if (retryBtn) retryBtn.hidden = false;
     }
     function mark(dirty) {
       status.textContent = dirty
         ? t("notepad-editing", "Editing…")
         : t("canvas-saved", "Saved");
+      if (!dirty && retryBtn) retryBtn.hidden = true;
+    }
+
+    function persistCaret() {
+      var note = current();
+      if (!note) return;
+      var map = loadCarets();
+      try {
+        map[note] = {
+          start: typeof ta.selectionStart === "number" ? ta.selectionStart : 0,
+          end: typeof ta.selectionEnd === "number" ? ta.selectionEnd : 0,
+        };
+        saveCarets(map);
+      } catch (e) { logError(e, "notepad-caret"); }
+    }
+
+    function restoreCaret(note) {
+      var map = loadCarets();
+      var saved = map[note];
+      var length = ta.value ? ta.value.length : 0;
+      var start = saved && typeof saved.start === "number" ? saved.start : (length ? length : 0);
+      var end = saved && typeof saved.end === "number" ? saved.end : start;
+      start = Math.max(0, Math.min(length, start));
+      end = Math.max(0, Math.min(length, end));
+      try {
+        if (typeof ta.setSelectionRange === "function") ta.setSelectionRange(start, end);
+      } catch (e) { logError(e, "notepad-caret"); }
+    }
+
+    function focusEditor() {
+      if (!appIsActive(root)) return;
+      try {
+        if (typeof ta.focus === "function") ta.focus({ preventScroll: false });
+        restoreCaret(current());
+      } catch (e) { logError(e, "notepad-focus"); }
+    }
+
+    function renderList(keep) {
+      var list = loadIndex();
+      sel.innerHTML = "";
+      Object.keys(list).sort().forEach(function (n) {
+        var o = document.createElement("option");
+        o.value = n; o.textContent = n;
+        sel.appendChild(o);
+      });
+      if (keep && Object.prototype.hasOwnProperty.call(list, keep)) sel.value = keep;
+      if (ta.dataset.gbDelta !== "1") {
+        ta.value = list[sel.value] || "";
+        restoreCaret(sel.value);
+      } else {
+        persist();
+      }
     }
 
     function persist() {
       var i = loadIndex();
-      if (!current()) return;
-      i[current()] = ta.value;
-      var ok = saveIndex(i);
-      if (!ok) {
-        clearTimeout(app._t);
-        status.textContent = t("notepad-save-failed", "Not saved — storage full");
-        return;
-      }
+      var note = current();
+      if (!note) return;
+      i[note] = ta.value;
+      if (!saveIndex(i)) { showFailure(); return; }
+      if (retryBtn) retryBtn.hidden = true;
+      persistCaret();
       mark(true);
       clearTimeout(app._t);
       app._t = setTimeout(function () { mark(false); }, 500);
     }
 
+    function retry() {
+      var ok = saveIndex(loadIndex());
+      if (ok) {
+        saveCarets(loadCarets());
+        try { localStorage.setItem(lastKey(), current()); } catch (e) { logError(e, "notepad-last"); }
+        mark(false);
+      } else {
+        showFailure();
+      }
+    }
+
     ta.addEventListener("input", persist);
     ta.addEventListener("change", persist);
-    sel.addEventListener("change", function () { ta.value = loadIndex()[current()] || ""; });
+    ta.addEventListener("keyup", persistCaret);
+    ta.addEventListener("mouseup", persistCaret);
+    ta.addEventListener("select", persistCaret);
+    ta.addEventListener("blur", persistCaret);
+
+    sel.addEventListener("change", function () {
+      persistCaret();
+      ta.value = loadIndex()[current()] || "";
+      restoreCaret(current());
+      try { localStorage.setItem(lastKey(), sel.value); } catch (e) { logError(e, "notepad-last"); }
+      focusEditor();
+    });
+
     newBtn.addEventListener("click", function () {
       GBModal.prompt(
         t("notepad-new-name", "Note name:"),
@@ -90,42 +227,62 @@ window.GBNotepad = window.GBNotepad || {};
         function (name) {
           if (!name) return;
           var i = loadIndex();
-          if (i[name] === undefined) {
-            i[name] = "";
-            if (!saveIndex(i)) {
-              status.textContent = t("notepad-save-failed", "Not saved — storage full");
-              return;
-            }
-          }
-          renderList(name); mark(false);
+          if (i[name] === undefined) i[name] = "";
+          if (!saveIndex(i)) { showFailure(); renderList(name); setTimeout(focusEditor, 0); return; }
+          renderList(name);
+          mark(false);
+          setTimeout(focusEditor, 0);
         }
       );
     });
+
     delBtn.addEventListener("click", function () {
       if (!current()) return;
       var note = current();
       GBModal.confirm(t("notepad-delete-confirm", "Delete this note?") + " " + note, function () {
-        var i = loadIndex(); delete i[note];
-        if (!saveIndex(i)) {
-          status.textContent = t("notepad-save-failed", "Not saved — storage full");
-          return;
-        }
+        var i = loadIndex();
+        delete i[note];
+        if (!saveIndex(i)) { showFailure(); return; }
         var next = names()[0] || "";
         renderList(next);
-        try { localStorage.setItem(lastKey(), next); } catch (e) { console.error("Notepad save failed:", e); }
+        try { localStorage.setItem(lastKey(), next); } catch (e) { logError(e, "notepad-last"); }
+        mark(false);
+        setTimeout(focusEditor, 0);
       });
     });
 
+    if (retryBtn) {
+      retryBtn.addEventListener("click", retry);
+      retryBtn.hidden = pending.index === null;
+    }
+
     if (!names().length) {
-      var i = loadIndex(); i["welcome"] = t("notepad-welcome", "Welcome to Notepad.\nEverything is stored locally per user."); saveIndex(i);
+      var i = loadIndex();
+      i["welcome"] = t("notepad-welcome", "Welcome to Notepad.\nEverything is stored locally per user.");
+      if (!saveIndex(i)) showFailure();
     }
-    var last = localStorage.getItem(lastKey());
-    if (last && names().indexOf(last) === -1) {
-      last = names()[0];
-      try { localStorage.setItem(lastKey(), last); } catch (e) { console.error("Notepad save failed:", e); }
+    var last = null;
+    try { last = localStorage.getItem(lastKey()); } catch (e) { logError(e, "notepad-last"); }
+    if (!last || names().indexOf(last) === -1) {
+      last = names()[0] || "";
+      try { localStorage.setItem(lastKey(), last); } catch (e) { logError(e, "notepad-last"); }
     }
-    renderList(last || names()[0]);
-    sel.addEventListener("change", function () { try { localStorage.setItem(lastKey(), sel.value); } catch (e) { window.gbLogError ? gbLogError(e, "persist") : console.error("persist", e); } });
+    renderList(last);
+    focusEditor();
+    setTimeout(focusEditor, 0);
+
+    app._focus = function (id) {
+      var wid = windowIdFor(root);
+      if (id && wid && id !== wid) return;
+      focusEditor();
+    };
+    if (!app._focusHooked) {
+      app._focusHooked = true;
+      document.addEventListener("gb-window-focus", function (e) {
+        var detail = (e && e.detail) || {};
+        if (typeof app._focus === "function") setTimeout(function () { app._focus(detail.id || ""); }, 0);
+      });
+    }
   };
 })(window.GBNotepad);
 

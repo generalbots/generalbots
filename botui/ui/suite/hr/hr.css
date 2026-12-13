@@ -375,3 +375,62 @@ transition: width 0.3s;
     scroll-behavior: auto !important;
   }
 }
+
+/* #3357 — 360–390px: the tab bar and the audit tables scroll inside their
+   own pane, the stat grid folds to two columns, and every control is 44px. */
+@media (max-width: 480px) {
+  .hr-app { padding: 12px; }
+  .app-header { flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .header-meta { flex-wrap: wrap; gap: 6px 12px; }
+  .btn-refresh { min-width: 44px; min-height: 44px; }
+  .tab-bar {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    -webkit-overflow-scrolling: touch;
+  }
+  .tab { flex: 0 0 auto; min-height: 44px; white-space: nowrap; }
+  .hr-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .section-header { flex-wrap: wrap; gap: 8px; }
+  .section-header .btn-primary,
+  .btn-primary,
+  .btn-secondary,
+  .btn-outline { min-height: 44px; }
+  .employee-grid,
+  .dept-summary-grid,
+  .goals-grid { grid-template-columns: 1fr; }
+  .employee-card { padding: 14px; }
+  .emp-actions { flex-wrap: wrap; gap: 6px; }
+  .emp-actions .btn-outline,
+  .emp-actions .btn-secondary { min-height: 44px; }
+  .review-card { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .banking-table-wrap,
+  .attendance-table-wrap {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .tab-panel { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .data-table { min-width: 620px; }
+  .modal { width: 94vw; max-height: 90vh; overflow-y: auto; }
+  .form-actions { position: sticky; bottom: 0; background: var(--bg-card); padding-top: 8px; }
+}
+
+/* #3357 — candidate reconciliation panel */
+.hr-queue-description {
+  margin: -8px 0 12px;
+  color: var(--text-secondary);
+  font-size: var(--id-text-sm);
+}
+.hr-candidate-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 12px;
+}
+.hr-candidate-footer .btn-secondary { min-height: 44px; }
+.hr-candidate-footer #hrCandidateCount {
+  color: var(--text-secondary);
+  font-size: var(--id-text-sm);
+}

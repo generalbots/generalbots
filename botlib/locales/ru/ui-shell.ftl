@@ -395,3 +395,5 @@ close-all-unsaved-message = В этих окнах есть несохранён
 close-all-accept = Закрыть без сохранения
 close-all-cancel = Оставить открытыми
 toast-repeated = Повторено { $count } раз
+close-all-incomplete-title = Некоторые окна остались открыты
+close-all-incomplete-message = Эти окна не удалось закрыть: { $windows }

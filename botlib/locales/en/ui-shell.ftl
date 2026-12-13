@@ -395,3 +395,5 @@ close-all-unsaved-message = These windows have unsaved changes: { $windows }
 close-all-accept = Close without saving
 close-all-cancel = Keep open
 toast-repeated = Repeated { $count } times
+close-all-incomplete-title = Some windows stayed open
+close-all-incomplete-message = These windows could not close: { $windows }

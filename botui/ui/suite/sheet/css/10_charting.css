@@ -94,7 +94,7 @@
     background: var(--sheet-bg-elevated, var(--id-surface-solid));
     color: var(--sheet-fg, var(--id-ink));
     box-shadow: var(--id-shadow-float);
-    font: 13px system-ui, sans-serif;
+    font: var(--id-text-sm)/1.3 var(--id-font-sans);
 }
 
 .ss-charting-header,
@@ -172,7 +172,7 @@
     border-radius: var(--id-radius-sm);
     background: var(--sheet-bg, var(--id-paper));
     color: var(--sheet-fg, var(--id-ink));
-    font: 12px system-ui, sans-serif;
+    font: var(--id-text-xs)/1.3 var(--id-font-sans);
 }
 
 .ss-charting-field input[type="checkbox"] {

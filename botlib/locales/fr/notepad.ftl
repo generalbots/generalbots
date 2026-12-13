@@ -6,3 +6,4 @@ notepad-delete-confirm = Supprimer cette note ?
 notepad-placeholder = Notes simples, enregistrées localement…
 notepad-title = Bloc-notes
 notepad-retry = Réessayer
+notepad-new = Nouveau

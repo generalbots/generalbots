@@ -448,3 +448,5 @@ people-merge-failed = Impossible de fusionner le doublon ({ $reason }).
 people-saved = Contact enregistré.
 people-created = Contact ajouté.
 people-deleted = Contact supprimé.
+people-activity = Activité
+people-email-disabled = Les actions e-mail sont désactivées

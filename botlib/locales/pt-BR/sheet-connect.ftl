@@ -174,3 +174,4 @@ sheet-connect-source-range = Intervalo ou origem mapeados
 sheet-connect-source-none = Nenhum selecionado
 sheet-connect-snapshot-source = Origem: { $source }
 sheet-connect-snapshot-provenance = Proveniência: { $provenance }
+sheet-connect-source-timestamp = Carimbo de data da origem

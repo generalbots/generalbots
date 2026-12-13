@@ -396,3 +396,5 @@ close-all-unsaved-message = 다음 창에 저장되지 않은 변경 사항이 �
 close-all-accept = 저장하지 않고 닫기
 close-all-cancel = 열어 두기
 toast-repeated = { $count }회 반복됨
+close-all-incomplete-title = 일부 창이 열린 상태로 남아 있습니다
+close-all-incomplete-message = 다음 창을 닫을 수 없습니다: { $windows }

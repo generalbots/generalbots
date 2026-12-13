@@ -448,3 +448,5 @@ people-merge-failed = Не удалось объединить дубликат 
 people-saved = Контакт сохранён.
 people-created = Контакт добавлен.
 people-deleted = Контакт удалён.
+people-activity = Активность
+people-email-disabled = Действия с электронной почтой отключены

@@ -448,3 +448,5 @@ people-merge-failed = Impossibile unire il duplicato ({ $reason }).
 people-saved = Contatto salvato.
 people-created = Contatto aggiunto.
 people-deleted = Contatto eliminato.
+people-activity = Attività
+people-email-disabled = Le azioni e-mail sono disabilitate

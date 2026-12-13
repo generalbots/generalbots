@@ -70,3 +70,6 @@ docs-qp-new-content = New content
 docs-qp-propagate-ask = This linked part is used {$n} times. Propagate the update?
 docs-dialog-ok = OK
 docs-dialog-cancel = Cancel
+
+# #3422 — shared GBModal prompt for inserting a link
+docs-link-url-prompt = Link address (URL):

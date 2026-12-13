@@ -153,7 +153,8 @@ fn resolve_doc_role(
     let rows = match sql_query(
         "SELECT role FROM resource_permissions \
          WHERE resource_type = 'docs' AND resource_id = $1 AND grantee_type = 'user' \
-           AND (grantee_id = $2 OR grantee_id = $3) \
+           AND (lower(btrim(grantee_id)) = lower(btrim($2)) \
+                OR lower(btrim(grantee_id)) = lower(btrim($3))) \
          ORDER BY CASE role WHEN 'owner' THEN 0 ELSE 1 END LIMIT 1",
     )
     .bind::<Text, _>(doc_id)
@@ -179,7 +180,8 @@ fn resolve_doc_role(
     match sql_query(
         "SELECT role FROM resource_permissions \
          WHERE resource_type = 'docs' AND resource_id = $1 AND grantee_type = 'domain' \
-           AND (grantee_id = $2 OR grantee_id = $3) LIMIT 1",
+           AND (lower(btrim(grantee_id)) = lower(btrim($2)) \
+                OR lower(btrim(grantee_id)) = lower(btrim($3))) LIMIT 1",
     )
     .bind::<Text, _>(doc_id)
     .bind::<Text, _>(domain)

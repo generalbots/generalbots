@@ -63,7 +63,7 @@ pub async fn grant_permission(
     Extension(user): Extension<AuthenticatedUser>,
     request_locale: botcore::i18n::RequestLocale,
     Json(req): Json<GrantBody>,
-) -> Result<Json<PermissionItem>, (StatusCode, Json<serde_json::Value>)> {
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
     let locale = request_locale.locale();
     if !sanitize_resource(&req.resource_type, &req.resource_id) {
         return Err(err(
@@ -86,8 +86,9 @@ pub async fn grant_permission(
             "error-collab-invalid-role",
         ));
     }
-    let grantee = req.grantee_id.trim().to_string();
-    if grantee.is_empty() || grantee.len() > 255 {
+    let is_user_grant = req.grantee_type == "user";
+    let raw_grantee = req.grantee_id.trim();
+    if raw_grantee.is_empty() || raw_grantee.len() > 255 {
         return Err(err(
             locale,
             StatusCode::BAD_REQUEST,
@@ -106,6 +107,58 @@ pub async fn grant_permission(
         ));
     }
 
+    // #3371 — a person grant names a real account, not free text. The address
+    // is trimmed/lowercased, validated and resolved against `users` (same
+    // workspace only); an unknown or foreign target is refused before the row
+    // exists, so no grant can point at nobody.
+    let recipient = if is_user_grant {
+        let email = match normalize_grantee_email(raw_grantee) {
+            Some(email) => email,
+            None => {
+                return Err(err(
+                    locale,
+                    StatusCode::BAD_REQUEST,
+                    "error-collab-invalid-grantee-id",
+                ))
+            }
+        };
+        match resolve_share_recipient(&mut conn, &email, user.organization_id)
+            .map_err(|e| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e))?
+        {
+            RecipientResolution::Found(recipient) => Some(recipient),
+            RecipientResolution::NotFound => {
+                warn!("collab grant refused: unknown recipient");
+                return Err(err(
+                    locale,
+                    StatusCode::NOT_FOUND,
+                    "error-collab-unknown-recipient",
+                ));
+            }
+            RecipientResolution::OutsideWorkspace => {
+                warn!("collab grant refused: recipient outside the caller's workspace");
+                return Err(err(
+                    locale,
+                    StatusCode::FORBIDDEN,
+                    "error-collab-recipient-outside-workspace",
+                ));
+            }
+        }
+    } else {
+        None
+    };
+    // Domain grants are case-insensitive identifiers too; group ids are kept
+    // verbatim because a directory group name may be meaningful as written.
+    let grantee = match recipient.as_ref() {
+        Some(recipient) => recipient.email.clone(),
+        None => {
+            if req.grantee_type == "domain" {
+                raw_grantee.to_ascii_lowercase()
+            } else {
+                raw_grantee.to_string()
+            }
+        }
+    };
+
     diesel::sql_query(
         "INSERT INTO resource_permissions \
          (resource_type, resource_id, grantee_type, grantee_id, role) \
@@ -121,21 +174,90 @@ pub async fn grant_permission(
     .execute(&mut conn)
     .map_err(|e| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
+    let actor_id = collab_user_id(&user);
+    let actor_name = collab_user_name(&user);
     record_activity(
         &mut conn,
-        &collab_user_id(&user),
-        &collab_user_name(&user),
+        &actor_id,
+        &actor_name,
         &req.resource_type,
         &req.resource_id,
         "share",
-        &serde_json::json!({ "grantee": grantee, "role": req.role }),
+        &serde_json::json!({ "grantee": &grantee, "role": &req.role }),
     );
 
-    Ok(Json(PermissionItem {
-        grantee_type: req.grantee_type,
-        grantee_id: grantee,
-        role: req.role,
-    }))
+    // #3370 — tell the recipient. A repeat share of the same resource is a
+    // no-op at the notification layer (unique index), so nobody is notified
+    // twice; the response below states what actually happened.
+    let mut delivery = None;
+    let mut pending_email = None;
+    if let Some(recipient) = recipient.as_ref() {
+        let self_share =
+            recipient.user_id == user.user_id || recipient.email.eq_ignore_ascii_case(&actor_id);
+        if self_share {
+            delivery = Some(ShareDelivery::self_share());
+        } else {
+            let notice = ShareNotice {
+                actor_id: &actor_id,
+                actor_name: &actor_name,
+                resource_type: &req.resource_type,
+                resource_id: &req.resource_id,
+                role: &req.role,
+                org_id: user.organization_id,
+            };
+            match insert_share_notification(&mut conn, recipient, &notice) {
+                Ok(true) => {
+                    #[cfg(any(feature = "mail", feature = "digest"))]
+                    let (email_status, pending) = plan_share_email(&mut conn, recipient, &notice);
+                    #[cfg(not(any(feature = "mail", feature = "digest")))]
+                    let (email_status, pending): (&'static str, Option<PendingEmail>) =
+                        ("not-configured", None);
+                    pending_email = pending;
+                    delivery = Some(ShareDelivery {
+                        in_app: "created",
+                        email: email_status,
+                    });
+                }
+                Ok(false) => {
+                    delivery = Some(ShareDelivery {
+                        in_app: "duplicate",
+                        email: "duplicate",
+                    });
+                }
+                Err(error) => {
+                    warn!("share notification insert failed: {error}");
+                    delivery = Some(ShareDelivery::failed());
+                }
+            }
+        }
+    }
+    drop(conn);
+
+    // The transport call runs after the request connection is released. A
+    // failure downgrades only the reported email status; it never claims the
+    // mail was sent and never rolls back the grant.
+    if let (Some(recipient), Some(mut status)) = (recipient.as_ref(), delivery.take()) {
+        status.email = finish_share_email(
+            state.conn.clone(),
+            pending_email,
+            recipient.user_id,
+            req.resource_type.clone(),
+            req.resource_id.clone(),
+            status.email,
+        )
+        .await;
+        delivery = Some(status);
+    }
+
+    let mut body = serde_json::json!({
+        "grantee_type": req.grantee_type,
+        "grantee_id": grantee,
+        "role": req.role,
+    });
+    if let Some(delivery) = delivery {
+        body["notification"] = delivery.to_json();
+    }
+    Ok(Json(body))
 }
 
 /// `DELETE /api/collab/permissions` — revoke a grant (owner only; the owner
@@ -167,9 +289,13 @@ pub async fn revoke_permission(
         ));
     }
 
+    // #3371 — revoke is case-insensitive like the grant: a recipient stored
+    // as `User2@Example.com` must still be removable from the dialog, which
+    // sends back the id it was listed with.
     let changed = diesel::sql_query(
         "DELETE FROM resource_permissions \
-         WHERE resource_type = $1 AND resource_id = $2 AND grantee_type = $3 AND grantee_id = $4 \
+         WHERE resource_type = $1 AND resource_id = $2 AND grantee_type = $3 \
+           AND lower(btrim(grantee_id)) = lower(btrim($4)) \
            AND NOT (grantee_type = 'user' AND role = 'owner')",
     )
     .bind::<Text, _>(&req.resource_type)

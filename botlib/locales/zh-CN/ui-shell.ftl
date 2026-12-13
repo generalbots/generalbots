@@ -394,3 +394,5 @@ close-all-unsaved-message = 以下窗口有未保存的更改：{ $windows }
 close-all-accept = 不保存并关闭
 close-all-cancel = 保持打开
 toast-repeated = 重复 { $count } 次
+close-all-incomplete-title = 部分窗口仍未关闭
+close-all-incomplete-message = 以下窗口无法关闭：{ $windows }

@@ -4,7 +4,6 @@ pub(super) fn seed_social(conn: &mut diesel::PgConnection, s: &Scopes) -> Result
     let org = s.org_id;
     let user = s.user_id;
 
-    
     let n = count(conn, "SELECT count(*) AS n FROM social_communities WHERE org_id::text = $1 AND slug = 'company-announcements'", &[&s.org_str])?;
     let community_id = if n == 0 {
         sql_query(
@@ -25,8 +24,15 @@ pub(super) fn seed_social(conn: &mut diesel::PgConnection, s: &Scopes) -> Result
             .map_err(|e| e.to_string())?
     };
 
-    for content in ["Welcome to the new platform! 🎉", "v1.0 is shipping this quarter"] {
-        let n = count(conn, "SELECT count(*) AS n FROM social_posts WHERE org_id::text = $1 AND content = $2", &[&s.org_str, content])?;
+    for content in [
+        "Welcome to the new platform! 🎉",
+        "v1.0 is shipping this quarter",
+    ] {
+        let n = count(
+            conn,
+            "SELECT count(*) AS n FROM social_posts WHERE org_id::text = $1 AND content = $2",
+            &[&s.org_str, content],
+        )?;
         if n == 0 {
             sql_query(
                 "INSERT INTO social_posts (id, org_id, bot_id, author_id, community_id, content, content_type, hashtags, visibility, comment_count, reaction_counts, created_at, branch_id)
@@ -44,11 +50,17 @@ pub(super) fn seed_social(conn: &mut diesel::PgConnection, s: &Scopes) -> Result
     Ok(())
 }
 
-pub(super) fn seed_marketing(conn: &mut diesel::PgConnection, scopes: &Scopes) -> Result<(), String> {
+pub(super) fn seed_marketing(
+    conn: &mut diesel::PgConnection,
+    scopes: &Scopes,
+) -> Result<(), String> {
     let branch = scopes.branch_id;
     let branch_str = &scopes.branch_str;
 
-    let campaigns: &[(&str, &str)] = &[("Q3 Launch Campaign", "email"), ("WhatsApp Promo", "whatsapp")];
+    let campaigns: &[(&str, &str)] = &[
+        ("Q3 Launch Campaign", "email"),
+        ("WhatsApp Promo", "whatsapp"),
+    ];
     for (name, ctype) in campaigns {
         let n = count(conn, "SELECT count(*) AS n FROM marketing_campaigns WHERE branch_id::text = $1 AND name = $2", &[branch_str, name])?;
         if n == 0 {
@@ -66,7 +78,11 @@ pub(super) fn seed_marketing(conn: &mut diesel::PgConnection, scopes: &Scopes) -
     }
 
     for name in ["All Active Contacts", "Warm Leads"] {
-        let n = count(conn, "SELECT count(*) AS n FROM marketing_lists WHERE branch_id::text = $1 AND name = $2", &[branch_str, name])?;
+        let n = count(
+            conn,
+            "SELECT count(*) AS n FROM marketing_lists WHERE branch_id::text = $1 AND name = $2",
+            &[branch_str, name],
+        )?;
         if n == 0 {
             sql_query(
                 "INSERT INTO marketing_lists (id, branch_id, name, list_type, description, query_text, member_count, contact_count, is_dynamic, criteria, created_at, updated_at)
@@ -160,7 +176,10 @@ pub(super) fn seed_m365(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<(
     let bot = s.bot_id;
     let org = s.org_id;
 
-    for (site, list, title) in [("site-engineering", "list-docs", "Engineering Docs"), ("site-marketing", "list-assets", "Marketing Assets")] {
+    for (site, list, title) in [
+        ("site-engineering", "list-docs", "Engineering Docs"),
+        ("site-marketing", "list-assets", "Marketing Assets"),
+    ] {
         let n = count(conn, "SELECT count(*) AS n FROM m365_sharepoint_items WHERE site_id = $1 AND list_id::text = $2", &[site, list])?;
         if n == 0 {
             sql_query(
@@ -185,7 +204,12 @@ pub(super) fn seed_drive(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<
     let user = s.user_id;
 
     for (path, ftype, name, mime) in [
-        ("/reports/q3-summary.pdf", "pdf", "q3-summary.pdf", "application/pdf"),
+        (
+            "/reports/q3-summary.pdf",
+            "pdf",
+            "q3-summary.pdf",
+            "application/pdf",
+        ),
         ("/exports/customers.csv", "csv", "customers.csv", "text/csv"),
     ] {
         let n = count(conn, "SELECT count(*) AS n FROM drive_files WHERE branch_id::text = $1 AND user_id::text = $2 AND file_path = $3", &[&s.branch_str, &s.user_str, path])?;

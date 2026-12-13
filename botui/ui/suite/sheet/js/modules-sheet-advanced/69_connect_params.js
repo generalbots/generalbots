@@ -1,5 +1,6 @@
 "use strict";
 
+/* #2492 — local-only data connectivity preview for Sheets. */
 (function () {
   var C = window.SheetConnectCore;
   var U = window.SheetConnectUi;

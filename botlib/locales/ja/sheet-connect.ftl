@@ -174,3 +174,4 @@ sheet-connect-source-range = マップされた範囲またはソース
 sheet-connect-source-none = 未選択
 sheet-connect-snapshot-source = ソース: { $source }
 sheet-connect-snapshot-provenance = 来歴: { $provenance }
+sheet-connect-source-timestamp = ソースのタイムスタンプ

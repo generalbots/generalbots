@@ -1,5 +1,6 @@
 "use strict";
 
+/* #2492 — local-only data connectivity preview for Sheets. */
 (function () {
   var CONNECTOR_TYPES = ["csv", "rest", "postgres", "mysql", "drive", "gsheet"];
   var STEP_TYPES = ["select", "filter", "rename", "type", "unpivot", "group"];
@@ -70,7 +71,6 @@
       snapshot: null,
       audit: [],
       offline: false,
-      simulateFailure: false,
       activeConnectorId: null,
       selectedCell: null,
     };
@@ -151,10 +151,14 @@
       base.schedule.lastStatus = oneOf(s.lastStatus, ["never", "success", "failed"], "never");
       base.schedule.lastError = text(s.lastError, 200);
     }
-    if (raw.snapshot && typeof raw.snapshot === "object") base.snapshot = raw.snapshot;
-    if (Array.isArray(raw.audit)) base.audit = raw.audit.slice(0, 200);
+    var simulatedSnapshot = !!(raw.snapshot && typeof raw.snapshot === "object" && raw.snapshot.simulated === true);
+    if (raw.snapshot && typeof raw.snapshot === "object" && !simulatedSnapshot) {
+      base.snapshot = raw.snapshot;
+    }
+    /* Older builds persisted a simulated snapshot. Drop it (and its audit
+     * history) instead of presenting fake rows as a connector result. */
+    if (Array.isArray(raw.audit) && !simulatedSnapshot) base.audit = raw.audit.slice(0, 200);
     base.offline = Boolean(raw.offline);
-    base.simulateFailure = Boolean(raw.simulateFailure);
     base.activeConnectorId = raw.activeConnectorId ? text(raw.activeConnectorId, 60) : null;
     base.selectedCell = raw.selectedCell && typeof raw.selectedCell === "object" ? raw.selectedCell : null;
     return base;

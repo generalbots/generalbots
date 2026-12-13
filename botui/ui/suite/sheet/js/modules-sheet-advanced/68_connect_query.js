@@ -1,5 +1,6 @@
 "use strict";
 
+/* #2492 — local-only data connectivity preview for Sheets. */
 (function () {
   var C = window.SheetConnectCore;
   var S = window.SheetConnectSteps;
@@ -213,6 +214,8 @@
 
   function renderPreview(container, ctx, target) {
     container.appendChild(U.title("sheet-connect-preview-title", "Preview"));
+    container.appendChild(U.note("sheet-connect-preview-sample",
+      "Sample rows for the query-step preview - not live connector data."));
     var connector = F.activeConnector(target);
     if (!connector) {
       container.appendChild(U.note("sheet-connect-preview-empty", "No preview available. Add an active connector first."));

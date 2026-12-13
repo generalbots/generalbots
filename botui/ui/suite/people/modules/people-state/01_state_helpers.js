@@ -16,6 +16,7 @@
 
             },
             activeLetter: "all",
+            importReview: [],
         };
 
         function snakeToCamel(key) {
@@ -71,14 +72,18 @@
 
         async function apiFetch(path, options = {}) {
             const url = path.startsWith("http") || path.startsWith("/api/") ? path : `${API_BASE}${path}`;
+            const headerSet = () => authHeaders(Object.assign(
+                { "Content-Type": "application/json" },
+                options.headers || {},
+            ));
             const opts = {
                 ...options,
-                headers: authHeaders({ "Content-Type": "application/json" }),
+                headers: headerSet(),
             };
             let resp = await fetch(url, opts);
             if (resp.status === 401) {
                 await new Promise((resolve) => setTimeout(resolve, 400));
-                resp = await fetch(url, { ...opts, headers: authHeaders({ "Content-Type": "application/json" }) });
+                resp = await fetch(url, { ...opts, headers: headerSet() });
             }
             if (!resp.ok) {
                 const text = await resp.text();

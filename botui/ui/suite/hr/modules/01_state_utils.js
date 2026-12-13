@@ -5,7 +5,16 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("hr");
 const API_BASE = '/api/hr';
 
 async function fetchApi(url, options) {
-const res = await fetch(API_BASE + url, options);
+const opts = options || {};
+const headers = Object.assign({}, opts.headers || {});
+const method = String(opts.method || 'GET').toUpperCase();
+if (method !== 'GET' && method !== 'HEAD') {
+  try {
+    const match = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]+)/);
+    if (match) headers['X-CSRF-Token'] = decodeURIComponent(match[1]);
+  } catch (e) { /* cookie access can be blocked in some shells */ }
+}
+const res = await fetch(API_BASE + url, Object.assign({}, opts, { headers }));
 if (res.status === 401) {
 let tok = null;
 try {
@@ -18,7 +27,11 @@ window.location.href = loginUrl + '?redirect=' + encodeURIComponent(window.locat
 throw new Error('Not authenticated');
 }
 }
-if (!res.ok) throw new Error('API error: ' + res.status);
+if (!res.ok) {
+const error = new Error('API error: ' + res.status);
+error.status = res.status;
+throw error;
+}
 return res.json();
 }
 
@@ -51,5 +64,15 @@ div.textContent = String(str);
 return div.innerHTML;
 }
 
-Object.assign(app, { fetchApi, nameParts, showFeedback, openModal, closeModal, esc });
+// Text escaping is not attribute escaping: a double quote survives textContent.
+function escAttr(str) {
+  return String(str === null || str === undefined ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+Object.assign(app, { fetchApi, nameParts, showFeedback, openModal, closeModal, esc, escAttr });
 })(window.__gbHr = window.__gbHr || {});

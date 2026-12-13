@@ -7,7 +7,11 @@ pub(super) fn seed_people(conn: &mut diesel::PgConnection, s: &Scopes) -> Result
     let user = s.user_id;
 
     for (dept, code) in [("Engineering", "ENG"), ("Marketing", "MKT")] {
-        let n = count(conn, "SELECT count(*) AS n FROM people_departments WHERE org_id::text = $1 AND code = $2", &[&s.org_str, code])?;
+        let n = count(
+            conn,
+            "SELECT count(*) AS n FROM people_departments WHERE org_id::text = $1 AND code = $2",
+            &[&s.org_str, code],
+        )?;
         if n == 0 {
             sql_query("INSERT INTO people_departments (id, org_id, bot_id, name, description, code, is_active, created_at, updated_at, branch_id)
                        VALUES ($1, $2, $3, $4, $4 || ' dept', $5, true, NOW(), NOW(), $6)")
@@ -23,12 +27,34 @@ pub(super) fn seed_people(conn: &mut diesel::PgConnection, s: &Scopes) -> Result
     }
 
     let people: &[(&str, &str, &str, &str, &str)] = &[
-        ("Alice", "Sample", "alice@sample.com", "Software Engineer", "Engineering"),
-        ("Bruno", "Demo", "bruno@sample.com", "Product Manager", "Marketing"),
-        ("Carla", "Test", "carla@sample.com", "Designer", "Engineering"),
+        (
+            "Alice",
+            "Sample",
+            "alice@sample.com",
+            "Software Engineer",
+            "Engineering",
+        ),
+        (
+            "Bruno",
+            "Demo",
+            "bruno@sample.com",
+            "Product Manager",
+            "Marketing",
+        ),
+        (
+            "Carla",
+            "Test",
+            "carla@sample.com",
+            "Designer",
+            "Engineering",
+        ),
     ];
     for (first, last, email, title, dept) in people {
-        let n = count(conn, "SELECT count(*) AS n FROM people WHERE org_id::text = $1 AND email = $2", &[&s.org_str, email])?;
+        let n = count(
+            conn,
+            "SELECT count(*) AS n FROM people WHERE org_id::text = $1 AND email = $2",
+            &[&s.org_str, email],
+        )?;
         if n == 0 {
             sql_query(
                 "INSERT INTO people (id, org_id, bot_id, user_id, first_name, last_name, email, phone, job_title, department, office_location, hire_date, timezone, locale, skills, social_links, custom_fields, created_at, updated_at, branch_id)
@@ -49,7 +75,11 @@ pub(super) fn seed_people(conn: &mut diesel::PgConnection, s: &Scopes) -> Result
         }
     }
 
-    let n = count(conn, "SELECT count(*) AS n FROM people_skills WHERE org_id::text = $1 AND name = 'Rust'", &[&s.org_str])?;
+    let n = count(
+        conn,
+        "SELECT count(*) AS n FROM people_skills WHERE org_id::text = $1 AND name = 'Rust'",
+        &[&s.org_str],
+    )?;
     if n == 0 {
         sql_query("INSERT INTO people_skills (id, org_id, bot_id, name, category, description, is_active, created_at, branch_id)
                    VALUES ($1, $2, $3, 'Rust', 'Engineering', 'Systems programming', true, NOW(), $4)")
@@ -67,10 +97,12 @@ pub(super) fn seed_crm(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<()
     let bot = s.bot_id;
     let user = s.user_id;
 
-    
-    let n = count(conn, "SELECT count(*) AS n FROM xrm_accounts WHERE org_id::text = $1 AND name = 'Acme Corp'", &[&s.branch_str])?;
+    let n = count(
+        conn,
+        "SELECT count(*) AS n FROM xrm_accounts WHERE org_id::text = $1 AND name = 'Acme Corp'",
+        &[&s.branch_str],
+    )?;
     let account_id = if n == 0 {
-        
         sql_query(
             "INSERT INTO xrm_accounts (id, org_id, bot_id, name, industry, website, phone, created_at, updated_at, branch_id)
              VALUES ($1, $2, $3, 'Acme Corp', 'Technology', 'https://acme.example.com', '+1 555 1000', NOW(), NOW(), $2)
@@ -90,7 +122,11 @@ pub(super) fn seed_crm(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<()
             .map_err(|e| e.to_string())?
     };
 
-    let n = count(conn, "SELECT count(*) AS n FROM xrm_accounts WHERE org_id::text = $1 AND name = 'Globex Inc'", &[&s.branch_str])?;
+    let n = count(
+        conn,
+        "SELECT count(*) AS n FROM xrm_accounts WHERE org_id::text = $1 AND name = 'Globex Inc'",
+        &[&s.branch_str],
+    )?;
     if n == 0 {
         sql_query("INSERT INTO xrm_accounts (id, org_id, bot_id, name, industry, website, phone, created_at, updated_at, branch_id)
                    VALUES ($1, $2, $3, 'Globex Inc', 'Retail', 'https://globex.example.com', '+1 555 2000', NOW(), NOW(), $2)")
@@ -101,10 +137,8 @@ pub(super) fn seed_crm(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<()
             .map_err(|e| e.to_string())?;
     }
 
-    
     let n = count(conn, "SELECT count(*) AS n FROM xrm_contacts WHERE org_id::text = $1 AND email = 'john.doe@acme.example.com'", &[&s.branch_str])?;
     let contact_id = if n == 0 {
-        
         sql_query(
             "INSERT INTO xrm_contacts (id, org_id, bot_id, first_name, last_name, email, phone, company, job_title, source, status, tags, custom_fields, city, state, country, notes, owner_id, created_at, updated_at, branch_id)
              VALUES ($1, $2, $3, 'John', 'Doe', 'john.doe@acme.example.com', '+1 555 1100', 'Acme Corp', 'CTO', 'web', 'active', ARRAY['enterprise','warm'], '{}', 'Austin', 'TX', 'US', 'Primary technical contact', $4, NOW(), NOW(), $2)
@@ -142,7 +176,11 @@ pub(super) fn seed_crm(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<()
         ("Globex pilot", "Globex pilot", 12000.0, "discovery", 20),
     ];
     for (title, name, value, stage, probability) in deals {
-        let n = count(conn, "SELECT count(*) AS n FROM xrm_deals WHERE org_id::text = $1 AND title = $2", &[&s.branch_str, title])?;
+        let n = count(
+            conn,
+            "SELECT count(*) AS n FROM xrm_deals WHERE org_id::text = $1 AND title = $2",
+            &[&s.branch_str, title],
+        )?;
         if n == 0 {
             sql_query(
                 "INSERT INTO xrm_deals (id, org_id, bot_id, contact_id, account_id, owner_id, title, name, description, value, currency, stage, probability, won, source, created_at, updated_at, branch_id)
@@ -171,8 +209,15 @@ pub(super) fn seed_tickets(conn: &mut diesel::PgConnection, s: &Scopes) -> Resul
     let branch = s.branch_id;
     let user = s.user_id;
 
-    for (cat, color, icon) in [("Incident", "#ef4444", "alert"), ("Request", "#22c55e", "hand")] {
-        let n = count(conn, "SELECT count(*) AS n FROM ticket_categories WHERE org_id::text = $1 AND name = $2", &[&s.org_str, cat])?;
+    for (cat, color, icon) in [
+        ("Incident", "#ef4444", "alert"),
+        ("Request", "#22c55e", "hand"),
+    ] {
+        let n = count(
+            conn,
+            "SELECT count(*) AS n FROM ticket_categories WHERE org_id::text = $1 AND name = $2",
+            &[&s.org_str, cat],
+        )?;
         if n == 0 {
             sql_query("INSERT INTO ticket_categories (id, org_id, bot_id, name, description, color, icon, sort_order, is_active, created_at, branch_id)
                        VALUES ($1, $2, $3, $4, $4 || ' category', $5, $6, 1, true, NOW(), $7)")
@@ -189,9 +234,30 @@ pub(super) fn seed_tickets(conn: &mut diesel::PgConnection, s: &Scopes) -> Resul
     }
 
     let tickets: &[(&str, &str, &str, &str, &str, &str)] = &[
-        ("TK-1001", "Cannot access dashboard", "Dashboard returns 502 after login", "open", "high", "alice@sample.com"),
-        ("TK-1002", "New hire onboarding", "Please provision access for new hire", "in_progress", "medium", "bruno@sample.com"),
-        ("TK-1003", "Export report missing columns", "Monthly export is missing created_at", "resolved", "low", "carla@sample.com"),
+        (
+            "TK-1001",
+            "Cannot access dashboard",
+            "Dashboard returns 502 after login",
+            "open",
+            "high",
+            "alice@sample.com",
+        ),
+        (
+            "TK-1002",
+            "New hire onboarding",
+            "Please provision access for new hire",
+            "in_progress",
+            "medium",
+            "bruno@sample.com",
+        ),
+        (
+            "TK-1003",
+            "Export report missing columns",
+            "Monthly export is missing created_at",
+            "resolved",
+            "low",
+            "carla@sample.com",
+        ),
     ];
     for (num, subject, desc, status, priority, requester) in tickets {
         let n = count(conn, "SELECT count(*) AS n FROM support_tickets WHERE org_id::text = $1 AND ticket_number = $2", &[&s.org_str, num])?;
@@ -223,13 +289,41 @@ pub(super) fn seed_billing(conn: &mut diesel::PgConnection, s: &Scopes) -> Resul
     let branch = s.branch_id;
 
     let products: &[(&str, &str, &str, f64, &str)] = &[
-        ("vps-small", "VPS Small", "4 vCPU / 8 GB RAM / 100 GB NVMe", 9.99, "infrastructure"),
-        ("gpu-basic", "GPU Basic", "RTX 3060 12 GB VRAM", 39.99, "infrastructure"),
-        ("domain-com", "Domain .com", "Annual .com domain", 21.99, "communication"),
-        ("print-pla-100g", "PLA Filament 1kg", "PLA filament 1.75mm black", 19.99, "print3d"),
+        (
+            "vps-small",
+            "VPS Small",
+            "4 vCPU / 8 GB RAM / 100 GB NVMe",
+            9.99,
+            "infrastructure",
+        ),
+        (
+            "gpu-basic",
+            "GPU Basic",
+            "RTX 3060 12 GB VRAM",
+            39.99,
+            "infrastructure",
+        ),
+        (
+            "domain-com",
+            "Domain .com",
+            "Annual .com domain",
+            21.99,
+            "communication",
+        ),
+        (
+            "print-pla-100g",
+            "PLA Filament 1kg",
+            "PLA filament 1.75mm black",
+            19.99,
+            "print3d",
+        ),
     ];
     for (sku, name, desc, price, category) in products {
-        let n = count(conn, "SELECT count(*) AS n FROM products WHERE org_id::text = $1 AND sku = $2", &[&s.org_str, sku])?;
+        let n = count(
+            conn,
+            "SELECT count(*) AS n FROM products WHERE org_id::text = $1 AND sku = $2",
+            &[&s.org_str, sku],
+        )?;
         if n == 0 {
             sql_query(
                 "INSERT INTO products (id, org_id, bot_id, sku, name, description, category, product_type, price, cost, currency, tax_rate, unit, stock_quantity, low_stock_threshold, is_active, attributes, created_at, updated_at, branch_id)
@@ -268,11 +362,23 @@ pub(super) fn seed_tasks(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<
     let user = s.user_id;
 
     let tasks: &[(&str, &str, &str)] = &[
-        ("Design onboarding flow", "UX flow for new user onboarding", "in_progress"),
-        ("Fix login token refresh", "Token refresh loop after idle", "todo"),
+        (
+            "Design onboarding flow",
+            "UX flow for new user onboarding",
+            "in_progress",
+        ),
+        (
+            "Fix login token refresh",
+            "Token refresh loop after idle",
+            "todo",
+        ),
     ];
     for (title, desc, status) in tasks {
-        let n = count(conn, "SELECT count(*) AS n FROM tasks WHERE branch_id::text = $1 AND title = $2", &[&s.branch_str, title])?;
+        let n = count(
+            conn,
+            "SELECT count(*) AS n FROM tasks WHERE branch_id::text = $1 AND title = $2",
+            &[&s.branch_str, title],
+        )?;
         if n == 0 {
             sql_query(
                 "INSERT INTO tasks (id, title, description, status, priority, assignee_id, reporter_id, due_date, tags, estimated_hours, actual_hours, progress, created_at, updated_at, branch_id)

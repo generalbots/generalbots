@@ -174,3 +174,4 @@ sheet-connect-source-range = 映射范围或源
 sheet-connect-source-none = 未选择
 sheet-connect-snapshot-source = 来源：{ $source }
 sheet-connect-snapshot-provenance = 来源信息：{ $provenance }
+sheet-connect-source-timestamp = 源时间戳

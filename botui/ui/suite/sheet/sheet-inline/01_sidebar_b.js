@@ -74,8 +74,18 @@ function GBSheetRefreshNamedRanges(sheetId) {
 window.GBSheetRefreshNamedRanges = GBSheetRefreshNamedRanges;
 function GBSheetCreateNamedRange(sheetId) {
     var ctx = _sheetCtx();
-    var name = (window.GBModal||{prompt:prompt}).prompt("Nome do intervalo:", "");
-    if (!name || !name.trim()) return;
+    var message = (typeof gbT === 'function')
+        ? gbT('sheet-named-range-prompt', 'Name this range:')
+        : 'Name this range:';
+    var asked = (window.GBModal && typeof window.GBModal.prompt === 'function')
+        ? window.GBModal.prompt(message, { defaultValue: '', title: message })
+        : Promise.resolve(window.prompt(message, ''));
+    return asked.then(function (entered) {
+        if (!entered || !String(entered).trim()) return;
+        GBSheetApplyNamedRange(ctx, sheetId, String(entered).trim());
+    });
+}
+function GBSheetApplyNamedRange(ctx, sheetId, name) {
     var sel = window.SheetAdvanced && window.SheetAdvanced.getSelection
         ? window.SheetAdvanced.getSelection() : null;
     if (!sel) {
@@ -91,7 +101,7 @@ function GBSheetCreateNamedRange(sheetId) {
         headers: headers,
         body: JSON.stringify({
             sheet_id: sheetId || getLiveSheetId(ctx),
-            name: name.trim(),
+            name: name,
             scope: "workbook",
             worksheet_index: inst && typeof inst.worksheetIndex === "number" ? inst.worksheetIndex : (window.SheetCore ? window.SheetCore.wsIndex() : 0),
             start_row: sel.startRow,

@@ -394,3 +394,5 @@ close-all-unsaved-message = Diese Fenster haben nicht gespeicherte Änderungen: 
 close-all-accept = Ohne Speichern schließen
 close-all-cancel = Geöffnet lassen
 toast-repeated = { $count }-mal wiederholt
+close-all-incomplete-title = Einige Fenster blieben geöffnet
+close-all-incomplete-message = Diese Fenster konnten nicht geschlossen werden: { $windows }

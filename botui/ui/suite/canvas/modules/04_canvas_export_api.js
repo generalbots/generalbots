@@ -298,7 +298,7 @@
         });
     }
 
-    window._canvasApp = {
+    Object.assign(C, {
         selectTool: C.selectTool,
         setStrokeColor: C.setStrokeColor,
         setFillColor: C.setFillColor,
@@ -345,8 +345,8 @@
             C.redraw();
         },
         canvasSaveMethods: { saveCanvas: C.saveCanvas, clearCanvas: C.clearCanvas, undo: C.undo, redo: C.redo },
-    };
-    Object.assign(window, window._canvasApp);
+    });
+    Object.assign(window, C);
     C.initCollab = function initCollab() {
         if (!window.GBCollab) return;
         var fc = __canvasCtx();

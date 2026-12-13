@@ -24,8 +24,7 @@ fn generate_demo_password() -> String {
 
 /// Deterministic sample tenant id (fixed namespace; never collides with the
 /// nil/global or system scopes used elsewhere in the codebase).
-pub const SAMPLE_TENANT_ID: Uuid =
-    Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0001);
+pub const SAMPLE_TENANT_ID: Uuid = Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0001);
 /// Deterministic sample organization (tenant "sample").
 pub const SAMPLE_ORG_ID: Uuid = Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0002);
 /// Deterministic sample branch inside the sample organization.
@@ -162,18 +161,31 @@ pub fn ensure_sample_scope(conn: &mut diesel::PgConnection) -> Result<SampleScop
     // 6. Demo accounts with a real Argon2 hash so they can log in.
     let users: &[(&str, &str, Uuid, bool)] = &[
         ("user.sample", "user@sample.com", SAMPLE_USER_ID, true),
-        ("alice.sample", "alice@sample.com", Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0011), false),
-        ("bruno.sample", "bruno@sample.com", Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0012), false),
-        ("carla.sample", "carla@sample.com", Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0013), false),
+        (
+            "alice.sample",
+            "alice@sample.com",
+            Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0011),
+            false,
+        ),
+        (
+            "bruno.sample",
+            "bruno@sample.com",
+            Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0012),
+            false,
+        ),
+        (
+            "carla.sample",
+            "carla@sample.com",
+            Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0013),
+            false,
+        ),
     ];
     for (username, email, user_id, is_admin) in users {
-        let existing: i64 = sql_query(
-            "SELECT count(*) AS n FROM users WHERE email = $1",
-        )
-        .bind::<Text, _>(email)
-        .get_result::<CountRow>(conn)
-        .map_err(|e| format!("fail to probe demo user {username}: {e}"))?
-        .n;
+        let existing: i64 = sql_query("SELECT count(*) AS n FROM users WHERE email = $1")
+            .bind::<Text, _>(email)
+            .get_result::<CountRow>(conn)
+            .map_err(|e| format!("fail to probe demo user {username}: {e}"))?
+            .n;
         if existing == 0 {
             sql_query(
                 "INSERT INTO users (id, username, email, password_hash, is_active, created_at, updated_at) \

@@ -1248,6 +1248,17 @@ jobs:
           python3 scripts/smoke_app_surfaces.py --self-test
           python3 scripts/smoke_app_surfaces.py --contracts
 
+      # #3462 — a per-app gate: every app the product profiles advertise must
+      # answer 200 and contain its known root selector. A throwaway static
+      # server over botui/ui keeps this deterministic and fast; no botserver,
+      # browser or model call. `--self-test` proves an error shell and a
+      # missing manifest entry both fail.
+      - name: Per-app smoke manifest and root selectors (#3462)
+        run: |
+          set -euo pipefail
+          python3 scripts/app_smoke.py --self-test
+          python3 scripts/app_smoke.py
+
       # #2119 — coverage can only move up. The self-test proves the ratchet
       # fails on a decrease; the per-crate `unit-coverage` jobs then enforce it
       # against `issues/coverage/baseline.json`.
@@ -1709,6 +1720,11 @@ jobs:
             --suite-base http://127.0.0.1:8080 \
             --static-base http://127.0.0.1:3100 \
             --catalog http://127.0.0.1:8080/api/apps/catalog
+      # #3462 — re-check the same app list against the real desktop-local
+      # server, this time requiring the known root selector and rejecting an
+      # empty/error shell. No model calls.
+      - name: Per-app root selectors on the shipped profile (#3462)
+        run: python3 scripts/app_smoke.py --live http://127.0.0.1:8080
       - name: Upload botserver log
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

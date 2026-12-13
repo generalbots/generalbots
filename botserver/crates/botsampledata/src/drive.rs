@@ -11,7 +11,8 @@
 use botlib::traits::DriveRepository;
 use diesel::prelude::*;
 use diesel::sql_query;
-use diesel::sql_types::Text;/// Name, branch slug and org slug of the default bot.
+use diesel::sql_types::Text;
+/// Name, branch slug and org slug of the default bot.
 ///
 /// The slugs are not optional decoration: the org decides whether the files
 /// land in the bot's own `{bot}.gbai` bucket or in the shared `{slug}.gborg`
@@ -20,9 +21,7 @@ use diesel::sql_types::Text;/// Name, branch slug and org slug of the default bo
 /// Bot name with its branch and org slugs.
 type DefaultBotSlugs = (String, Option<String>, Option<String>);
 
-fn resolve_default_bot(
-    conn: &mut diesel::PgConnection,
-) -> Result<Option<DefaultBotSlugs>, String> {
+fn resolve_default_bot(conn: &mut diesel::PgConnection) -> Result<Option<DefaultBotSlugs>, String> {
     #[derive(diesel::QueryableByName)]
     struct BotRow {
         #[diesel(sql_type = Text)]
@@ -107,7 +106,11 @@ pub async fn seed_drive_objects(
     let prev_month_idx = prev.format("%m").to_string().parse::<u32>().unwrap_or(7);
 
     let faturas_marker = format!("{prefix}faturas/.keep");
-    if !drive.object_exists(&bucket, &faturas_marker).await.unwrap_or(false) {
+    if !drive
+        .object_exists(&bucket, &faturas_marker)
+        .await
+        .unwrap_or(false)
+    {
         drive
             .put_object(&bucket, &faturas_marker, Vec::new(), Some("text/plain"))
             .await
@@ -115,7 +118,11 @@ pub async fn seed_drive_objects(
     }
 
     let invoice_key = format!("{prefix}faturas/telefonia-{current_month}.pdf");
-    if !drive.object_exists(&bucket, &invoice_key).await.unwrap_or(false) {
+    if !drive
+        .object_exists(&bucket, &invoice_key)
+        .await
+        .unwrap_or(false)
+    {
         drive
             .put_object(
                 &bucket,
@@ -128,7 +135,11 @@ pub async fn seed_drive_objects(
     }
 
     let financeiro_marker = format!("{prefix}financeiro/.keep");
-    if !drive.object_exists(&bucket, &financeiro_marker).await.unwrap_or(false) {
+    if !drive
+        .object_exists(&bucket, &financeiro_marker)
+        .await
+        .unwrap_or(false)
+    {
         drive
             .put_object(&bucket, &financeiro_marker, Vec::new(), Some("text/plain"))
             .await
@@ -136,7 +147,11 @@ pub async fn seed_drive_objects(
     }
 
     let finance_key = format!("{prefix}financeiro/fluxo-caixa-{current_month}.csv");
-    if !drive.object_exists(&bucket, &finance_key).await.unwrap_or(false) {
+    if !drive
+        .object_exists(&bucket, &finance_key)
+        .await
+        .unwrap_or(false)
+    {
         drive
             .put_object(
                 &bucket,
@@ -149,7 +164,11 @@ pub async fn seed_drive_objects(
     }
 
     let prev_key = format!("{prefix}financeiro/fluxo-caixa-{prev_month}.csv");
-    if !drive.object_exists(&bucket, &prev_key).await.unwrap_or(false) {
+    if !drive
+        .object_exists(&bucket, &prev_key)
+        .await
+        .unwrap_or(false)
+    {
         drive
             .put_object(
                 &bucket,

@@ -1,7 +1,11 @@
 use super::*;
 
 /// Count helper reusing the parent module's semantics.
-pub(super) fn count(conn: &mut diesel::PgConnection, sql: &str, binds: &[&str]) -> Result<i64, String> {
+pub(super) fn count(
+    conn: &mut diesel::PgConnection,
+    sql: &str,
+    binds: &[&str],
+) -> Result<i64, String> {
     #[derive(diesel::QueryableByName)]
     struct C {
         #[diesel(sql_type = diesel::sql_types::BigInt)]
@@ -51,7 +55,10 @@ pub(super) fn first_uuid(conn: &mut diesel::PgConnection, sql: &str) -> Result<U
         #[diesel(sql_type = diesel::sql_types::Uuid)]
         id: Uuid,
     }
-    sql_query(sql).get_result::<Row>(conn).map(|r| r.id).map_err(|e| e.to_string())
+    sql_query(sql)
+        .get_result::<Row>(conn)
+        .map(|r| r.id)
+        .map_err(|e| e.to_string())
 }
 /// A seed domain: its name and the function that populates it.
 type SeedDomain = (
@@ -92,10 +99,38 @@ pub(super) fn seed_products(conn: &mut diesel::PgConnection, s: &Scopes) -> Resu
     let scope_branch = s.branch_id;
     let scope_str = s.branch_str.clone();
     let catalog: &[(&str, &str, &str, &str, f64, i32)] = &[
-        ("hosting-basic", "Hosting Basic", "Shared web hosting plan", "plan", 9.99, 100),
-        ("hosting-pro", "Hosting Pro", "VPS hosting with dedicated resources", "infrastructure", 19.99, 50),
-        ("ssl-cert", "SSL Certificate", "Annual SSL certificate", "communication", 21.99, 200),
-        ("support-hour", "Support Hour", "Specialized support hour", "service", 49.90, -1),
+        (
+            "hosting-basic",
+            "Hosting Basic",
+            "Shared web hosting plan",
+            "plan",
+            9.99,
+            100,
+        ),
+        (
+            "hosting-pro",
+            "Hosting Pro",
+            "VPS hosting with dedicated resources",
+            "infrastructure",
+            19.99,
+            50,
+        ),
+        (
+            "ssl-cert",
+            "SSL Certificate",
+            "Annual SSL certificate",
+            "communication",
+            21.99,
+            200,
+        ),
+        (
+            "support-hour",
+            "Support Hour",
+            "Specialized support hour",
+            "service",
+            49.90,
+            -1,
+        ),
     ];
     for (sku, name, desc, ptype, price, stock) in catalog {
         let n = count(
@@ -160,7 +195,11 @@ pub(super) fn seed_meet(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<(
         .execute(conn)
         .map_err(|e| e.to_string())?;
 
-        let rec_n = count(conn, "SELECT count(*) AS n FROM meeting_recordings WHERE room_id::text = $1", &[&room.to_string()])?;
+        let rec_n = count(
+            conn,
+            "SELECT count(*) AS n FROM meeting_recordings WHERE room_id::text = $1",
+            &[&room.to_string()],
+        )?;
         if rec_n == 0 {
             sql_query(
                 "INSERT INTO meeting_recordings (id, room_id, org_id, bot_id, branch_id, recording_type, file_url, file_size, duration_seconds, status, started_at, metadata, created_at, updated_at)
@@ -178,7 +217,11 @@ pub(super) fn seed_meet(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<(
     Ok(())
 }
 pub(super) fn seed_learn(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<(), String> {
-    let n = count(conn, "SELECT count(*) AS n FROM learn_courses WHERE title = 'Onboarding Fundamentals'", &[])?;
+    let n = count(
+        conn,
+        "SELECT count(*) AS n FROM learn_courses WHERE title = 'Onboarding Fundamentals'",
+        &[],
+    )?;
     if n == 0 {
         sql_query(
             "INSERT INTO learn_courses (id, organization_id, title, description, category, difficulty, duration_minutes, is_mandatory, due_days, is_published, created_by, created_at, updated_at)
@@ -193,7 +236,11 @@ pub(super) fn seed_learn(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<
     Ok(())
 }
 pub(super) fn seed_project(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<(), String> {
-    let n = count(conn, "SELECT count(*) AS n FROM projects WHERE name = 'Website Redesign'", &[])?;
+    let n = count(
+        conn,
+        "SELECT count(*) AS n FROM projects WHERE name = 'Website Redesign'",
+        &[],
+    )?;
     if n == 0 {
         let project_id = Uuid::new_v4();
         // Live schema: `projects.org` is varchar; project_type/deploy_target/
@@ -207,9 +254,16 @@ pub(super) fn seed_project(conn: &mut diesel::PgConnection, s: &Scopes) -> Resul
         .execute(conn)
         .map_err(|e| e.to_string())?;
 
-        let t = count(conn, "SELECT count(*) AS n FROM project_tasks WHERE project_id::text = $1", &[&project_id.to_string()])?;
+        let t = count(
+            conn,
+            "SELECT count(*) AS n FROM project_tasks WHERE project_id::text = $1",
+            &[&project_id.to_string()],
+        )?;
         if t == 0 {
-            for (idx, name) in ["Design mockups", "Content migration", "QA pass"].iter().enumerate() {
+            for (idx, name) in ["Design mockups", "Content migration", "QA pass"]
+                .iter()
+                .enumerate()
+            {
                 sql_query(
                     "INSERT INTO project_tasks (id, project_id, name, task_type, start_date, end_date, duration_days, percent_complete, status, priority, assigned_to, wbs, created_at, updated_at)
                      VALUES ($1, $2, $3, 'milestone', CURRENT_DATE, CURRENT_DATE + INTERVAL '7 days', 7, 0, 'not_started', 'medium', ARRAY[]::uuid[], $4, NOW(), NOW())",
@@ -282,7 +336,11 @@ pub(super) fn seed_okr(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<()
 }
 pub(super) fn seed_database(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<(), String> {
     let user = s.user_id;
-    let n = count(conn, "SELECT count(*) AS n FROM database_saved_queries WHERE name = 'Recent customers'", &[])?;
+    let n = count(
+        conn,
+        "SELECT count(*) AS n FROM database_saved_queries WHERE name = 'Recent customers'",
+        &[],
+    )?;
     if n == 0 {
         sql_query(
             "INSERT INTO database_saved_queries (id, bot_id, branch_id, user_id, name, query_text, description, is_shared, created_at, updated_at)

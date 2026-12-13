@@ -174,3 +174,4 @@ sheet-connect-source-range = Plage ou source mappée
 sheet-connect-source-none = Aucun sélectionné
 sheet-connect-snapshot-source = Source : { $source }
 sheet-connect-snapshot-provenance = Provenance : { $provenance }
+sheet-connect-source-timestamp = Horodatage de la source

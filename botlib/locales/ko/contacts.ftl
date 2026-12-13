@@ -448,3 +448,5 @@ people-merge-failed = 중복을 병합하지 못했습니다 ({ $reason }).
 people-saved = 연락처가 저장되었습니다.
 people-created = 연락처가 추가되었습니다.
 people-deleted = 연락처가 삭제되었습니다.
+people-activity = 활동
+people-email-disabled = 이메일 작업이 비활성화되었습니다

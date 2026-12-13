@@ -174,3 +174,4 @@ sheet-connect-source-range = Rango u origen asignados
 sheet-connect-source-none = Ninguno seleccionado
 sheet-connect-snapshot-source = Origen: { $source }
 sheet-connect-snapshot-provenance = Procedencia: { $provenance }
+sheet-connect-source-timestamp = Marca de tiempo de origen

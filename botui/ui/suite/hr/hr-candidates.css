@@ -1,0 +1,109 @@
+/* #3444 — actionable candidate review: a decision with a reason and an
+   optional vacancy link, never a silent reclassification. */
+.hr-queue-hint {
+  margin: -4px 0 12px;
+  color: var(--text-secondary);
+  font-size: var(--id-text-xs);
+}
+.hr-candidate-card {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+.hr-candidate-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.hr-candidate-head .btn-outline { flex: 0 0 auto; }
+.hr-review-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.hr-review-detail {
+  color: var(--text-secondary);
+  font-size: var(--id-text-xs);
+  overflow-wrap: anywhere;
+}
+.hr-review-denied {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--id-warn);
+  border-radius: var(--id-radius-sm);
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font-size: var(--id-text-sm);
+}
+.hr-review-panel {
+  border: 1px solid var(--border);
+  border-radius: var(--id-radius-sm);
+  background: var(--bg-primary);
+  padding: 4px 12px;
+}
+.hr-review-panel > summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-size: var(--id-text-sm);
+  font-weight: 500;
+  color: var(--id-accent-text);
+}
+.hr-review-panel > summary:focus-visible {
+  box-shadow: var(--id-focus);
+  border-radius: var(--id-radius-sm);
+  outline: none;
+}
+.hr-review-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  padding: 4px 0 12px;
+}
+.hr-review-field { display: flex; flex-direction: column; gap: 4px; }
+.hr-review-field > span {
+  font-size: var(--id-text-xs);
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+.hr-review-field select,
+.hr-review-field input {
+  width: 100%;
+  min-height: 44px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  font-size: var(--id-text-sm);
+  font-family: inherit;
+}
+.hr-review-field select:focus-visible,
+.hr-review-field input:focus-visible {
+  border-color: var(--id-accent);
+  box-shadow: var(--id-focus);
+  outline: none;
+}
+.hr-review-reason { grid-column: 1 / -1; }
+.hr-review-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.hr-review-actions .btn-primary,
+.hr-review-actions .btn-secondary { min-height: 44px; }
+
+@media (max-width: 480px) {
+  .hr-candidate-head { flex-direction: column; align-items: stretch; }
+  .hr-candidate-head .btn-outline { min-height: 44px; }
+  .hr-review-body { grid-template-columns: 1fr; }
+  .hr-review-actions { justify-content: stretch; }
+  .hr-review-actions .btn-primary,
+  .hr-review-actions .btn-secondary { flex: 1 1 auto; }
+}

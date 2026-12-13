@@ -53,6 +53,16 @@ pub fn ensure_schema_sync() -> Result<(), (StatusCode, String)> {
             duration TEXT NOT NULL DEFAULT '', assigned BIGINT NOT NULL DEFAULT 0,
             completed BIGINT NOT NULL DEFAULT 0, status VARCHAR(30) NOT NULL DEFAULT 'open',
             branch_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000')",
+        // #3444 — one explicit review per contact; no silent reclassification.
+        "CREATE TABLE IF NOT EXISTS hr_candidate_reviews (
+            id UUID PRIMARY KEY, contact_id UUID NOT NULL,
+            branch_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
+            disposition VARCHAR(20) NOT NULL, reason TEXT NOT NULL DEFAULT '',
+            vacancy_id UUID, actor_email TEXT NOT NULL DEFAULT '',
+            reviewed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            UNIQUE (branch_id, contact_id))",
+        "CREATE UNIQUE INDEX IF NOT EXISTS hr_candidate_reviews_branch_contact
+            ON hr_candidate_reviews (branch_id, contact_id)",
     ] {
         diesel::sql_query(sql).execute(&mut conn).map_err(db::map_diesel_err)?;
     }

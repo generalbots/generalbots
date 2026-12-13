@@ -74,10 +74,7 @@ fn declared_columns() -> HashMap<String, HashSet<String>> {
             current = None;
             continue;
         }
-        if let (Some(table), Some(column)) = (
-            current.as_ref(),
-            trimmed.split_whitespace().next(),
-        ) {
+        if let (Some(table), Some(column)) = (current.as_ref(), trimmed.split_whitespace().next()) {
             tables
                 .entry(table.clone())
                 .or_default()
@@ -169,8 +166,14 @@ fn the_seed_demo_rows_are_the_numbers_the_pack_announces() {
             at_reorder += 1;
         }
     }
-    assert_eq!((bought, sold, full_price, on_hand), (1_202.0, 505.0, 436.0, 697.0));
-    assert_eq!(at_reorder, 3, "three sizes sit at or below their reorder point");
+    assert_eq!(
+        (bought, sold, full_price, on_hand),
+        (1_202.0, 505.0, 436.0, 697.0)
+    );
+    assert_eq!(
+        at_reorder, 3,
+        "three sizes sit at or below their reorder point"
+    );
 
     let pack = clothing_retailer_pack();
     let sell_through = pack
@@ -220,16 +223,31 @@ fn the_programs_take_their_first_checkpoint_from_an_empty_season() {
         current(Focus::Restock, "Low-stock alerts resolved same day"),
         0.0
     );
-    assert_eq!(current(Focus::CampaignReach, "Approved campaign posts"), 0.0);
+    assert_eq!(
+        current(Focus::CampaignReach, "Approved campaign posts"),
+        0.0
+    );
 }
 
 #[test]
 fn every_save_and_update_column_is_declared_in_tables_bas() {
     let tables = declared_columns();
-    assert!(tables.contains_key("retail_season"), "tables.bas names retail_season");
-    assert!(tables.contains_key("retail_sku"), "tables.bas names retail_sku");
-    assert!(tables.contains_key("retail_post"), "tables.bas names retail_post");
-    assert!(tables.contains_key("retail_alert"), "tables.bas names retail_alert");
+    assert!(
+        tables.contains_key("retail_season"),
+        "tables.bas names retail_season"
+    );
+    assert!(
+        tables.contains_key("retail_sku"),
+        "tables.bas names retail_sku"
+    );
+    assert!(
+        tables.contains_key("retail_post"),
+        "tables.bas names retail_post"
+    );
+    assert!(
+        tables.contains_key("retail_alert"),
+        "tables.bas names retail_alert"
+    );
 
     for (stem, source) in program_sources() {
         for (index, line) in source.lines().enumerate() {
@@ -238,7 +256,10 @@ fn every_save_and_update_column_is_declared_in_tables_bas() {
                     continue;
                 };
                 let declared = tables.get(&table).unwrap_or_else(|| {
-                    panic!("{stem}.bas:{}: {keyword} writes undeclared table {table}", index + 1)
+                    panic!(
+                        "{stem}.bas:{}: {keyword} writes undeclared table {table}",
+                        index + 1
+                    )
                 });
                 for key in map_keys(line) {
                     assert!(
@@ -271,5 +292,8 @@ fn update_filters_pass_a_bare_value_the_engine_quotes_itself() {
             );
         }
     }
-    assert!(updates >= 3, "the pack updates a draft, a season and an alert");
+    assert!(
+        updates >= 3,
+        "the pack updates a draft, a season and an alert"
+    );
 }

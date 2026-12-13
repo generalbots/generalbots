@@ -4,8 +4,11 @@ pub(super) fn seed_calendar(conn: &mut diesel::PgConnection, s: &Scopes) -> Resu
     let org = s.org_id;
     let user = s.user_id;
 
-    
-    let n = count(conn, "SELECT count(*) AS n FROM calendars WHERE org_id::text = $1 AND owner_id::text = $2", &[&s.org_str, &s.user_str])?;
+    let n = count(
+        conn,
+        "SELECT count(*) AS n FROM calendars WHERE org_id::text = $1 AND owner_id::text = $2",
+        &[&s.org_str, &s.user_str],
+    )?;
     let cal_id = if n == 0 {
         sql_query(
             "INSERT INTO calendars (id, org_id, bot_id, owner_id, name, description, color, timezone, is_primary, is_visible, is_shared, created_at, branch_id)
@@ -28,7 +31,11 @@ pub(super) fn seed_calendar(conn: &mut diesel::PgConnection, s: &Scopes) -> Resu
 
     let events: &[&str] = &["Sprint Planning", "Product Review"];
     for title in events {
-        let n = count(conn, "SELECT count(*) AS n FROM calendar_events WHERE org_id::text = $1 AND title = $2", &[&s.org_str, title])?;
+        let n = count(
+            conn,
+            "SELECT count(*) AS n FROM calendar_events WHERE org_id::text = $1 AND title = $2",
+            &[&s.org_str, title],
+        )?;
         if n == 0 {
             sql_query(
                 "INSERT INTO calendar_events (id, org_id, bot_id, calendar_id, owner_id, title, description, location, start_time, end_time, status, visibility, busy_status, reminders, attendees, created_at, updated_at, branch_id)
@@ -49,8 +56,15 @@ pub(super) fn seed_research(conn: &mut diesel::PgConnection, s: &Scopes) -> Resu
     let bot = s.bot_id;
     let user = s.user_id;
 
-    for (name, folder, count_docs) in [("Market Research", "/kb/market", 12), ("Product Docs", "/kb/product", 24)] {
-        let n = count(conn, "SELECT count(*) AS n FROM kb_collections WHERE bot_id::text = $1 AND name = $2", &[&s.bot_str, name])?;
+    for (name, folder, count_docs) in [
+        ("Market Research", "/kb/market", 12),
+        ("Product Docs", "/kb/product", 24),
+    ] {
+        let n = count(
+            conn,
+            "SELECT count(*) AS n FROM kb_collections WHERE bot_id::text = $1 AND name = $2",
+            &[&s.bot_str, name],
+        )?;
         if n == 0 {
             sql_query(
                 "INSERT INTO kb_collections (id, bot_id, name, folder_path, qdrant_collection, document_count, created_at, updated_at)
@@ -69,12 +83,36 @@ pub(super) fn seed_research(conn: &mut diesel::PgConnection, s: &Scopes) -> Resu
     // Seed documents inside the collections so the universal search endpoint
     // has indexed knowledge-base content to return for the research app.
     let docs: &[(&str, &str, &str)] = &[
-        ("Market Research", "/kb/market/enterprise-rag-2025.md", "Enterprise RAG adoption trends and budgets for 2025"),
-        ("Market Research", "/kb/market/on-prem-gpu-inference.md", "Cost analysis of on-premises GPU inference clusters"),
-        ("Market Research", "/kb/market/competitor-analysis-q2.md", "Competitor feature comparison for conversational AI platforms"),
-        ("Product Docs", "/kb/product/api-reference.md", "Complete REST API reference for the General Bots platform"),
-        ("Product Docs", "/kb/product/getting-started.md", "Quick start guide covering installation and first bot creation"),
-        ("Product Docs", "/kb/product/whatsapp-integration.md", "Connecting WhatsApp Business API to a bot in five steps"),
+        (
+            "Market Research",
+            "/kb/market/enterprise-rag-2025.md",
+            "Enterprise RAG adoption trends and budgets for 2025",
+        ),
+        (
+            "Market Research",
+            "/kb/market/on-prem-gpu-inference.md",
+            "Cost analysis of on-premises GPU inference clusters",
+        ),
+        (
+            "Market Research",
+            "/kb/market/competitor-analysis-q2.md",
+            "Competitor feature comparison for conversational AI platforms",
+        ),
+        (
+            "Product Docs",
+            "/kb/product/api-reference.md",
+            "Complete REST API reference for the General Bots platform",
+        ),
+        (
+            "Product Docs",
+            "/kb/product/getting-started.md",
+            "Quick start guide covering installation and first bot creation",
+        ),
+        (
+            "Product Docs",
+            "/kb/product/whatsapp-integration.md",
+            "Connecting WhatsApp Business API to a bot in five steps",
+        ),
     ];
     for (collection, file_path, summary) in docs {
         let n = count(
@@ -98,7 +136,11 @@ pub(super) fn seed_research(conn: &mut diesel::PgConnection, s: &Scopes) -> Resu
     }
 
     for query in ["enterprise rag adoption 2025", "on-prem gpu inference"] {
-        let n = count(conn, "SELECT count(*) AS n FROM research_searches WHERE user_id::text = $1 AND query = $2", &[&s.user_str, query])?;
+        let n = count(
+            conn,
+            "SELECT count(*) AS n FROM research_searches WHERE user_id::text = $1 AND query = $2",
+            &[&s.user_str, query],
+        )?;
         if n == 0 {
             sql_query("INSERT INTO research_searches (id, user_id, query, created_at) VALUES ($1, $2, $3, NOW())")
                 .bind::<SqlUuid, _>(Uuid::new_v4())
@@ -115,10 +157,8 @@ pub(super) fn seed_compliance(conn: &mut diesel::PgConnection, s: &Scopes) -> Re
     let branch = s.branch_id;
     let user = s.user_id;
 
-    let checks: &[(&str, &str, i32)] = &[
-        ("SOC2", "compliant", 94),
-        ("ISO27001", "non_compliant", 40),
-    ];
+    let checks: &[(&str, &str, i32)] =
+        &[("SOC2", "compliant", 94), ("ISO27001", "non_compliant", 40)];
     for (framework, status, score) in checks {
         let n = count(conn, "SELECT count(*) AS n FROM compliance_checks WHERE branch_id::text = $1 AND check_type = $2", &[&s.branch_str, framework])?;
         if n == 0 {
@@ -142,8 +182,11 @@ pub(super) fn seed_goals(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<
     let org = s.org_id;
     let user = s.user_id;
 
-    
-    let n = count(conn, "SELECT count(*) AS n FROM okr_objectives WHERE org_id::text = $1 AND title = 'Ship v1.0'", &[&s.org_str])?;
+    let n = count(
+        conn,
+        "SELECT count(*) AS n FROM okr_objectives WHERE org_id::text = $1 AND title = 'Ship v1.0'",
+        &[&s.org_str],
+    )?;
     let obj_id = if n == 0 {
         sql_query(
             "INSERT INTO okr_objectives (id, org_id, bot_id, owner_id, title, description, period, period_start, period_end, status, progress, visibility, tags, created_at, updated_at, branch_id)
@@ -163,7 +206,10 @@ pub(super) fn seed_goals(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<
             .map_err(|e| e.to_string())?
     };
 
-    for (title, current) in [("Complete all 12 milestones", 5), ("Reach 95% test coverage", 72)] {
+    for (title, current) in [
+        ("Complete all 12 milestones", 5),
+        ("Reach 95% test coverage", 72),
+    ] {
         let n = count(conn, "SELECT count(*) AS n FROM okr_key_results WHERE org_id::text = $1 AND objective_id::text = $2 AND title = $3", &[&s.org_str, &obj_id.to_string(), title])?;
         if n == 0 {
             sql_query(
@@ -188,7 +234,6 @@ pub(super) fn seed_workspaces(conn: &mut diesel::PgConnection, s: &Scopes) -> Re
     let branch = s.branch_id;
     let user = s.user_id;
 
-    
     let n = count(conn, "SELECT count(*) AS n FROM aiworkspaces WHERE branch_id::text = $1 AND name = 'Product Workspace'", &[&s.branch_str])?;
     let ws_id = if n == 0 {
         sql_query(

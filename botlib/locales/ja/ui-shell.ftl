@@ -394,3 +394,5 @@ close-all-unsaved-message = これらのウィンドウに未保存の変更が�
 close-all-accept = 保存せずに閉じる
 close-all-cancel = 開いたままにする
 toast-repeated = { $count } 回繰り返し
+close-all-incomplete-title = 開いたままのウィンドウがあります
+close-all-incomplete-message = 次のウィンドウを閉じられませんでした: { $windows }

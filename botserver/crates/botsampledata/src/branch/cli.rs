@@ -1,0 +1,253 @@
+use super::*;
+use botcore::shared::utils::DbPool;
+use diesel::prelude::*;
+use uuid::Uuid;
+
+const USAGE: &str = "usage: botserver sampledata <preview|enable|disable|status> \
+[--branch <uuid>] [--actor <name>] [--yes] [--force]";
+
+struct Options {
+    command: String,
+    branch_id: Uuid,
+    actor: String,
+    yes: bool,
+    force: bool,
+}
+
+fn parse(args: &[String]) -> Result<Options, String> {
+    let mut options = Options {
+        command: "status".to_string(),
+        branch_id: SAMPLE_BRANCH_ID,
+        actor: "cli".to_string(),
+        yes: false,
+        force: false,
+    };
+    let mut index = 0;
+    while index < args.len() {
+        match args[index].as_str() {
+            "--branch" => {
+                let value = args
+                    .get(index + 1)
+                    .ok_or_else(|| "--branch needs a UUID".to_string())?;
+                options.branch_id = Uuid::parse_str(value)
+                    .map_err(|_| format!("invalid --branch UUID {value:?}"))?;
+                index += 2;
+            }
+            "--actor" => {
+                let value = args
+                    .get(index + 1)
+                    .ok_or_else(|| "--actor needs a value".to_string())?;
+                options.actor = value.clone();
+                index += 2;
+            }
+            "--yes" => {
+                options.yes = true;
+                index += 1;
+            }
+            "--force" => {
+                options.force = true;
+                index += 1;
+            }
+            other if other.starts_with('-') => {
+                return Err(format!("unknown option {other}\n{USAGE}"));
+            }
+            other => {
+                options.command = other.to_string();
+                index += 1;
+            }
+        }
+    }
+    Ok(options)
+}
+
+/// Entry point used by `main_body` after migrations and the DB pool exist.
+pub fn run(args: &[String], pool: &DbPool) -> i32 {
+    let options = match parse(args) {
+        Ok(options) => options,
+        Err(error) => {
+            eprintln!("{error}");
+            return 2;
+        }
+    };
+    let mut conn = match pool.get() {
+        Ok(conn) => conn,
+        Err(error) => {
+            eprintln!("sampledata: cannot acquire a DB connection: {error}");
+            return 2;
+        }
+    };
+
+    match options.command.as_str() {
+        "preview" => preview(&mut conn, &options),
+        "enable" => enable(&mut conn, &options),
+        "disable" => disable(&mut conn, &options),
+        "status" => status(&mut conn, &options),
+        "help" | "--help" | "-h" => {
+            println!("{USAGE}");
+            0
+        }
+        other => {
+            eprintln!("sampledata: unknown command {other}\n{USAGE}");
+            2
+        }
+    }
+}
+
+fn preview(conn: &mut PgConnection, options: &Options) -> i32 {
+    let scope = match preview_scope(conn, options.branch_id) {
+        Ok(scope) => scope,
+        Err(error) => {
+            eprintln!("sampledata: {error}");
+            return 1;
+        }
+    };
+    let report = match super::store::status(conn, scope.branch_id) {
+        Ok(report) => report,
+        Err(error) => {
+            eprintln!("sampledata: {error}");
+            return 1;
+        }
+    };
+    println!("{BANNER}");
+    println!("branch: {}", scope.branch_id);
+    println!();
+    println!(
+        "{:<12} {:>6} {:>8}  {}",
+        "module", "rows", "planned", "tables"
+    );
+    for module in MODULES {
+        let rows = report
+            .counts
+            .iter()
+            .find(|(name, _)| name == module.name)
+            .map(|(_, count)| *count)
+            .unwrap_or(0);
+        println!(
+            "{:<12} {:>6} {:>8}  {}",
+            module.name,
+            rows,
+            module.planned_rows,
+            module.tables.join(", ")
+        );
+    }
+    println!();
+    println!("Unsupported apps are listed, not silently ignored:");
+    for pack in APP_INVENTORY {
+        match pack.status {
+            PackStatus::Supported => {}
+            PackStatus::Blocked => println!(
+                "  blocked      {:<16} {} ({})",
+                pack.app, pack.reason, "no sample row is ever written"
+            ),
+            PackStatus::Unsupported => println!("  unsupported  {:<16} {}", pack.app, pack.reason),
+        }
+    }
+    println!();
+    println!(
+        "Enable with: botserver sampledata enable --branch {} --yes",
+        scope.branch_id
+    );
+    0
+}
+
+fn enable(conn: &mut PgConnection, options: &Options) -> i32 {
+    if !options.yes {
+        println!("{BANNER}");
+        println!(
+            "Refusing to seed branch {} without --yes. Run `botserver sampledata preview \
+             --branch {}` first.",
+            options.branch_id, options.branch_id
+        );
+        return 2;
+    }
+    let scope = match resolve_scope(conn, options.branch_id) {
+        Ok(scope) => scope,
+        Err(error) => {
+            eprintln!("sampledata: {error}");
+            return 1;
+        }
+    };
+    let report = match super::seed::enable(conn, &scope, &options.actor) {
+        Ok(report) => report,
+        Err(error) => {
+            eprintln!("sampledata: enable failed: {error}");
+            return 1;
+        }
+    };
+    println!("{BANNER}");
+    println!(
+        "enabled run {} on branch {} by {}",
+        report.run_id, scope.branch_id, options.actor
+    );
+    for (module, rows) in &report.enabled {
+        println!("  seeded {module:<12} {rows} rows");
+    }
+    for (module, reason) in &report.skipped {
+        println!("  skipped {module:<12} {reason}");
+    }
+    println!(
+        "Re-run is idempotent; disable with: botserver sampledata disable --branch {}",
+        scope.branch_id
+    );
+    if report.skipped.is_empty() {
+        0
+    } else {
+        1
+    }
+}
+
+fn disable(conn: &mut PgConnection, options: &Options) -> i32 {
+    let report = match super::store::purge(conn, options.branch_id, options.force, &options.actor) {
+        Ok(report) => report,
+        Err(error) => {
+            eprintln!("sampledata: disable failed: {error}");
+            return 1;
+        }
+    };
+    println!(
+        "disabled run {} on branch {}: removed {} sample row(s)",
+        report.run_id, options.branch_id, report.removed
+    );
+    if report.skipped.is_empty() {
+        println!("no edited or referenced rows were found");
+        0
+    } else {
+        println!("left {} row(s) in place:", report.skipped.len());
+        for item in &report.skipped {
+            println!("  {item}");
+        }
+        println!(
+            "Resolve the reference or pass --force to remove an edited row that is safe to drop."
+        );
+        1
+    }
+}
+
+fn status(conn: &mut PgConnection, options: &Options) -> i32 {
+    let report = match super::store::status(conn, options.branch_id) {
+        Ok(report) => report,
+        Err(error) => {
+            eprintln!("sampledata: {error}");
+            return 1;
+        }
+    };
+    match report.run {
+        Some(run) => {
+            println!("branch: {}", options.branch_id);
+            println!("run: {}", run.id);
+            println!("status: {}", run.status);
+            println!("enabled_by: {}", run.enabled_by);
+            if let Some(actor) = run.disabled_by {
+                println!("disabled_by: {actor}");
+            }
+            if !run.banner.is_empty() {
+                println!("banner: {}", run.banner);
+            }
+        }
+        None => println!("branch {} has no sample run", options.branch_id),
+    }
+    for (module, count) in report.counts {
+        println!("  {module:<12} {count} row(s)");
+    }
+    0
+}

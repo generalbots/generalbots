@@ -232,3 +232,159 @@
     white-space: pre-wrap;
 }
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* #3357 — 360–390px: the detail panel becomes the view, the tab strip and
+   alphabet strip scroll inside their own row, and every control keeps a
+   44px touch target. Touch has no hover, so the row actions stay visible. */
+@media (max-width: 480px) {
+    .people-header { padding: 12px 14px; }
+    .people-header h1 { font-size: 1.25rem; }
+    .header-actions { flex-direction: row; flex-wrap: wrap; gap: 8px; }
+    .header-actions .btn { flex: 1 1 auto; justify-content: center; }
+    .search-box { flex: 1 1 100%; }
+    .search-box input { width: 100%; min-height: 44px; }
+    .tab-nav {
+        padding: 8px 12px;
+        overflow-x: auto;
+        flex-wrap: nowrap;
+        -webkit-overflow-scrolling: touch;
+    }
+    .tab-btn {
+        flex: 0 0 auto;
+        min-height: 44px;
+        white-space: nowrap;
+    }
+    .alphabet-filter { padding: 8px 12px; gap: 2px; }
+    .contacts-list { padding: 12px 14px; }
+    .contact-actions { opacity: 1; }
+    .btn,
+    .tab-btn,
+    .icon-btn,
+    .close-btn,
+    .alpha-btn { min-height: 44px; min-width: 44px; }
+    .contact-panel {
+        width: 100%;
+        border-left: 0;
+        box-shadow: none;
+    }
+    .panel-header, .panel-content { padding: 12px 14px; }
+    .contact-avatar.large { width: 64px; height: 64px; font-size: 1.4rem; }
+    /* #3388 — on a phone the panel is the view: Back is the way out. */
+    .back-btn { display: inline-flex; }
+    .people-status { padding: 8px 14px 0; }
+    .contact-quick-actions .action-btn { min-height: 44px; }
+}
+
+/* #3388 — list → profile drill-down. The whole row is a real button so
+   Enter/Space open the profile; the hover-only actions stay separate. */
+.contact-open {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    border-radius: var(--id-radius-sm);
+}
+.contact-open:focus-visible {
+    box-shadow: var(--id-focus);
+    outline: none;
+}
+.contact-info { display: flex; flex-direction: column; min-width: 0; }
+.contact-sub {
+    font-size: 0.75rem;
+    color: var(--text-tertiary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 2px;
+}
+.duplicate-badge {
+    align-self: flex-start;
+    margin-top: 4px;
+    padding: 2px 8px;
+    border-radius: var(--id-radius-pill);
+    background: color-mix(in srgb, var(--id-warn) 15%, transparent);
+    color: var(--text-primary);
+    font-size: 0.6875rem;
+    font-weight: 600;
+}
+.contact-status-mini {
+    align-self: flex-start;
+    margin-top: 4px;
+    padding: 2px 8px;
+    border-radius: var(--id-radius-pill);
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+    font-size: 0.6875rem;
+    font-weight: 600;
+}
+.contact-card.selected {
+    background: var(--bg-secondary);
+    box-shadow: inset 3px 0 0 var(--id-accent);
+}
+.back-btn {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--id-radius-sm);
+    background: transparent;
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: 0.875rem;
+    cursor: pointer;
+}
+.back-btn:hover { background: var(--bg-tertiary); color: var(--text-primary); }
+.back-btn:focus-visible { box-shadow: var(--id-focus); outline: none; }
+.people-status {
+    margin: 0;
+    padding: 0 20px;
+    min-height: 1.25rem;
+    font-size: 0.8125rem;
+    color: var(--id-accent-text);
+}
+.people-status:empty { display: none; }
+.contact-status {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 2px 10px;
+    border-radius: var(--id-radius-pill);
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+.detail-duplicates {
+    margin-top: 16px;
+    padding: 12px;
+    border: 1px solid var(--border-color);
+    border-left: 3px solid var(--id-warn);
+    border-radius: var(--id-radius-sm);
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+    font-size: 0.8125rem;
+}
+.detail-duplicates[hidden] { display: none; }
+.detail-duplicates ul { margin: 6px 0 0; padding-left: 18px; }
+.contact-activity {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border-color);
+}
+.contact-activity h3 {
+    margin: 0 0 8px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-tertiary);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}

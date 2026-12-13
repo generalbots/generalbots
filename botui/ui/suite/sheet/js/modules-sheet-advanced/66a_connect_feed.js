@@ -1,8 +1,8 @@
 "use strict";
 
+/* #2492 — local-only data connectivity preview for Sheets. */
 (function () {
   var C = window.SheetConnectCore;
-  var t = C ? C.t : function (key, fallback) { return fallback; };
   var SOURCE_COLUMNS = ["date", "region", "amount", "category"];
   var SOURCE_ROWS = [
     { date: "2026-03-01", region: "north", amount: 120.5, category: "supplies" },
@@ -29,7 +29,7 @@
     })[0] || null;
   }
 
-  function simulatedFeed(connector) {
+  function sampleFeed(connector) {
     var label = connector ? connector.name || connector.type : "local";
     return {
       columns: SOURCE_COLUMNS.slice(),
@@ -42,6 +42,7 @@
         });
       }),
       sourceLabel: label,
+      sample: true,
     };
   }
 
@@ -91,7 +92,7 @@
         frequency: schedule.frequency, hour: schedule.hour,
         timezone: schedule.timezone, notifyOnFailure: Boolean(schedule.notifyOnFailure),
       },
-      note: "Local only - simulated feed; no network, Vault or server calls.",
+      note: "Local only - query definition preview; no network, Vault or server calls.",
     };
   }
 
@@ -150,8 +151,6 @@
 
   function refreshNow(target) {
     var connector = activeConnector(target);
-    var schedule = target.schedule;
-    var time = stamp(target);
     if (!connector) {
       return {
         ok: false,
@@ -159,51 +158,22 @@
         errorFallback: "Select an active connector before refreshing.",
       };
     }
-    if (target.simulateFailure) {
-      var error = t("sheet-connect-refresh-sim-error", "Simulated feed error (local).");
-      schedule.lastStatus = "failed";
-      schedule.lastError = error;
-      schedule.lastRefreshAt = time;
-      schedule.nextRefreshAt = nextRefresh(time, schedule);
-      target.audit.push({
-        id: "audit-" + target.audit.length, time: time, status: "failed",
-        rows: 0, error: error, connectorId: connector.id,
-      });
-      return { ok: false, error: error, time: time };
-    }
-    var result = window.SheetConnectSteps
-      ? window.SheetConnectSteps.applyAll(target, connector)
-      : { table: simulatedFeed(connector), applied: 0 };
-    var table = result.table;
-    target.snapshot = {
-      createdAt: time,
-      connectorId: connector.id,
-      sourceLabel: table.sourceLabel,
-      columns: table.columns.slice(),
-      rows: table.rows.map(function (row) { return row.slice(); }),
-      lineage: table.lineage.map(function (line) { return line.map(function (cell) { return Object.assign({}, cell); }); }),
-      rowCount: table.rows.length,
-      stepsApplied: result.applied,
-      stale: false,
-      simulated: true,
-      provenance: "local-preview",
+    /* No authenticated connector endpoint exists in this local preview. Never
+     * invent a snapshot: the refresh stays unavailable until a real source
+     * returns rows and provenance. */
+    return {
+      ok: false,
+      errorKey: "sheet-connect-refresh-unavailable",
+      errorFallback: "Authenticated connector refresh is not available in this local preview.",
     };
-    schedule.lastStatus = "success";
-    schedule.lastError = "";
-    schedule.lastRefreshAt = time;
-    schedule.nextRefreshAt = nextRefresh(time, schedule);
-    target.audit.push({
-      id: "audit-" + target.audit.length, time: time, status: "success",
-      rows: table.rows.length, error: "", connectorId: connector.id,
-    });
-    return { ok: true, rows: table.rows.length, time: time };
   }
 
   window.SheetConnectFeed = {
     SOURCE_COLUMNS: SOURCE_COLUMNS,
     hostOf: hostOf,
     activeConnector: activeConnector,
-    simulatedFeed: simulatedFeed,
+    sampleFeed: sampleFeed,
+    simulatedFeed: sampleFeed,
     paramValue: paramValue,
     applyParameters: applyParameters,
     sanitizeConfig: sanitizeConfig,

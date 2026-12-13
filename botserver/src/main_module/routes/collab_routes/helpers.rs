@@ -26,8 +26,12 @@ pub(crate) fn err_db<E: std::fmt::Display>(
 
 pub(crate) fn collab_user_id(user: &AuthenticatedUser) -> String {
     if let Some(ref email) = user.email {
+        let email = email.trim();
         if !email.is_empty() && email != "session-user" {
-            return email.clone();
+            // #3371 — the grant store keys people by address, and the same
+            // mailbox may arrive with any capitalization. Store and compare
+            // the canonical lowercase form so one account has one identity.
+            return email.to_ascii_lowercase();
         }
     }
     if user.user_id.is_nil() {

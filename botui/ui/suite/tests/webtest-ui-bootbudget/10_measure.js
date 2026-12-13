@@ -54,13 +54,13 @@ test("[BASELINE-OBSERVE] chat/projector.html: 2 script tags, 2 blocking, 3 style
   equal(p.stylesheet, 3, "stylesheet");
 });
 
-test("[BASELINE-OBSERVE] suite totals: 1477 scripts, 1419 src, 1393 blocking, 58 inline, 581 stylesheets, 26 defer/async", function () {
+test("[BASELINE-OBSERVE] suite totals: 1478 scripts, 1420 src, 1394 blocking, 58 inline, 582 stylesheets, 26 defer/async", function () {
   var t = all().total;
-  equal(t.scripts, 1477, "scripts");
-  equal(t.scriptSrc, 1419, "scriptSrc");
-  equal(t.blockingScriptSrc, 1393, "blockingScriptSrc");
+  equal(t.scripts, 1478, "scripts");
+  equal(t.scriptSrc, 1420, "scriptSrc");
+  equal(t.blockingScriptSrc, 1394, "blockingScriptSrc");
   equal(t.inlineScript, 58, "inlineScript");
-  equal(t.stylesheet, 581, "stylesheet");
+  equal(t.stylesheet, 582, "stylesheet");
   equal(t.deferAsync, 26, "deferAsync");
 });
 

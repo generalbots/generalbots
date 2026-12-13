@@ -1,0 +1,447 @@
+use super::*;
+use diesel::prelude::*;
+use diesel::sql_query;
+use diesel::sql_types::{BigInt, Double, Integer, Jsonb, Text, Uuid as SqlUuid};
+use serde_json::json;
+use uuid::Uuid;
+
+/// What `enable` did, per pack.
+pub struct EnableReport {
+    pub run_id: Uuid,
+    pub enabled: Vec<(String, usize)>,
+    pub skipped: Vec<(String, String)>,
+}
+
+/// Enable every pack whose tables exist. A pack with a missing table is
+/// skipped as a whole: partially seeding a module would leave a confusing
+/// half-state, and the operator sees the exact missing dependency.
+pub fn enable(
+    conn: &mut PgConnection,
+    scope: &PackScope,
+    actor: &str,
+) -> Result<EnableReport, String> {
+    let run = super::store::ensure_run(conn, scope.branch_id, actor)?;
+    let mut enabled = Vec::new();
+    let mut skipped = Vec::new();
+
+    for module in MODULES {
+        let missing: Vec<&str> = module
+            .tables
+            .iter()
+            .copied()
+            .filter(|table| !super::store::table_exists(conn, table))
+            .collect();
+        if !missing.is_empty() {
+            skipped.push((
+                module.name.to_string(),
+                format!("missing table(s): {}", missing.join(", ")),
+            ));
+            continue;
+        }
+        match seed_module(conn, scope, run, module.name) {
+            Ok(rows) => enabled.push((module.name.to_string(), rows)),
+            Err(error) => skipped.push((module.name.to_string(), error)),
+        }
+    }
+
+    Ok(EnableReport {
+        run_id: run,
+        enabled,
+        skipped,
+    })
+}
+
+fn seed_module(
+    conn: &mut PgConnection,
+    scope: &PackScope,
+    run: Uuid,
+    module: &str,
+) -> Result<usize, String> {
+    match module {
+        "pos" => seed_pos(conn, scope, run),
+        "products" => seed_products(conn, scope, run),
+        "people" => seed_people(conn, scope, run),
+        "calendar" => seed_calendar(conn, scope, run),
+        "tickets" => seed_tickets(conn, scope, run),
+        "billing" => seed_billing(conn, scope, run),
+        other => Err(format!("unknown sample module {other}")),
+    }
+}
+
+fn seed_pos(conn: &mut PgConnection, scope: &PackScope, run: Uuid) -> Result<usize, String> {
+    let branch = scope.branch_id;
+    let suffix = branch_suffix(branch);
+    let goods = [
+        ("latte", "LATTE", "Sample Latte", 4.50_f64, 40_i64),
+        (
+            "croissant",
+            "CROISSANT",
+            "Sample Croissant",
+            3.25_f64,
+            25_i64,
+        ),
+        (
+            "beans",
+            "BEANS",
+            "Sample Coffee Beans 1kg",
+            18.00_f64,
+            12_i64,
+        ),
+    ];
+
+    let mut product_ids = Vec::new();
+    for (key, code, name, price, stock) in goods {
+        let id = row_id(branch, "pos", key);
+        product_ids.push(id);
+        sql_query(
+            "INSERT INTO pos_products \
+             (id, sku, name, price, stock, category, active, created_at, branch_id) \
+             VALUES ($1, $2, $3, $4, $5, 'sample', true, NOW(), $6) \
+             ON CONFLICT (id) DO NOTHING",
+        )
+        .bind::<SqlUuid, _>(id)
+        .bind::<Text, _>(format!("{MARKER}-{suffix}-{code}"))
+        .bind::<Text, _>(name)
+        .bind::<Double, _>(price)
+        .bind::<BigInt, _>(stock)
+        .bind::<SqlUuid, _>(branch)
+        .execute(conn)
+        .map_err(|e| format!("pos product {key}: {e}"))?;
+        super::store::record_object(conn, run, branch, "pos", "pos_products", id)?;
+    }
+
+    let sale_id = row_id(branch, "pos", "order-1");
+    let sale_items = json!([
+        {"product_id": product_ids[0], "quantity": 2, "unit_price": "4.50"},
+        {"product_id": product_ids[1], "quantity": 1, "unit_price": "3.25"},
+    ]);
+    sql_query(
+        "INSERT INTO pos_orders \
+         (id, items, total, status, payment_method, created_at, branch_id) \
+         VALUES ($1, $2, 12.25, 'completed', 'sample-cash', NOW() - INTERVAL '2 hours', $3) \
+         ON CONFLICT (id) DO NOTHING",
+    )
+    .bind::<SqlUuid, _>(sale_id)
+    .bind::<Jsonb, _>(sale_items)
+    .bind::<SqlUuid, _>(branch)
+    .execute(conn)
+    .map_err(|e| format!("pos sale: {e}"))?;
+    super::store::record_object(conn, run, branch, "pos", "pos_orders", sale_id)?;
+
+    let returned_id = row_id(branch, "pos", "order-return-1");
+    let returned_items = json!([
+        {"product_id": product_ids[0], "quantity": 1, "unit_price": "4.50"},
+    ]);
+    sql_query(
+        "INSERT INTO pos_orders \
+         (id, items, total, status, payment_method, created_at, branch_id) \
+         VALUES ($1, $2, -4.50, 'returned', 'sample-return', NOW() - INTERVAL '1 hour', $3) \
+         ON CONFLICT (id) DO NOTHING",
+    )
+    .bind::<SqlUuid, _>(returned_id)
+    .bind::<Jsonb, _>(returned_items)
+    .bind::<SqlUuid, _>(branch)
+    .execute(conn)
+    .map_err(|e| format!("pos return: {e}"))?;
+    super::store::record_object(conn, run, branch, "pos", "pos_orders", returned_id)?;
+
+    Ok(6)
+}
+
+fn seed_products(conn: &mut PgConnection, scope: &PackScope, run: Uuid) -> Result<usize, String> {
+    let branch = scope.branch_id;
+    let suffix = branch_suffix(branch);
+    let catalog = [
+        ("catalog-latte", "LATTE", "Sample Latte", 4.50_f64, 40_i32),
+        (
+            "catalog-croissant",
+            "CROISSANT",
+            "Sample Croissant",
+            3.25_f64,
+            25_i32,
+        ),
+        (
+            "catalog-beans",
+            "BEANS",
+            "Sample Coffee Beans 1kg",
+            18.00_f64,
+            12_i32,
+        ),
+    ];
+
+    let mut product_ids = Vec::new();
+    for (key, code, name, price, stock) in catalog {
+        let id = row_id(branch, "products", key);
+        product_ids.push(id);
+        sql_query(
+            "INSERT INTO products \
+             (id, org_id, bot_id, sku, name, description, category, product_type, price, cost, \
+              currency, tax_rate, unit, stock_quantity, low_stock_threshold, is_active, \
+              images, attributes, created_at, updated_at, branch_id) \
+             VALUES ($1, $2, $3, $4, $5, 'Sample catalog item', 'sample', 'product', \
+                     $6, $6, 'BRL', 0, 'unit', $7, 5, true, \
+                     '{}'::jsonb, '{}'::jsonb, NOW(), NOW(), $8) \
+             ON CONFLICT (id) DO NOTHING",
+        )
+        .bind::<SqlUuid, _>(id)
+        .bind::<SqlUuid, _>(scope.org_id)
+        .bind::<SqlUuid, _>(scope.bot_id)
+        .bind::<Text, _>(format!("{MARKER}-{suffix}-{code}"))
+        .bind::<Text, _>(name)
+        .bind::<Double, _>(price)
+        .bind::<Integer, _>(stock)
+        .bind::<SqlUuid, _>(branch)
+        .execute(conn)
+        .map_err(|e| format!("product {key}: {e}"))?;
+        super::store::record_object(conn, run, branch, "products", "products", id)?;
+    }
+
+    let list_id = row_id(branch, "products", "price-list");
+    sql_query(
+        "INSERT INTO product_price_lists \
+         (id, bot_id, name, currency, is_default, valid_from, valid_until, created_at, branch_id) \
+         VALUES ($1, $2, 'Sample Retail', 'BRL', true, NULL, NULL, NOW(), $3) \
+         ON CONFLICT (id) DO NOTHING",
+    )
+    .bind::<SqlUuid, _>(list_id)
+    .bind::<SqlUuid, _>(scope.bot_id)
+    .bind::<SqlUuid, _>(branch)
+    .execute(conn)
+    .map_err(|e| format!("price list: {e}"))?;
+    super::store::record_object(
+        conn,
+        run,
+        branch,
+        "products",
+        "product_price_lists",
+        list_id,
+    )?;
+
+    let mut variation_ids = Vec::new();
+    for (index, product_id) in product_ids.iter().take(2).enumerate() {
+        let id = row_id(branch, "products", &format!("variation-{}", index + 1));
+        variation_ids.push(Some(id));
+        sql_query(
+            "INSERT INTO product_variations \
+             (id, bot_id, product_id, sku, name, attributes, price, cost_price, barcode, \
+              weight, is_active, created_at, branch_id) \
+             VALUES ($1, $2, $3, $4, $5, '{}'::jsonb, 0, 0, NULL, NULL, true, NOW(), $6) \
+             ON CONFLICT (id) DO NOTHING",
+        )
+        .bind::<SqlUuid, _>(id)
+        .bind::<SqlUuid, _>(scope.bot_id)
+        .bind::<SqlUuid, _>(*product_id)
+        .bind::<Text, _>(format!("{MARKER}-{suffix}-VAR{}", index + 1))
+        .bind::<Text, _>(format!("Sample variation {}", index + 1))
+        .bind::<SqlUuid, _>(branch)
+        .execute(conn)
+        .map_err(|e| format!("variation {index}: {e}"))?;
+        super::store::record_object(conn, run, branch, "products", "product_variations", id)?;
+    }
+    variation_ids.resize(product_ids.len(), None);
+
+    for (index, product_id) in product_ids.iter().enumerate() {
+        let stock_id = row_id(branch, "products", &format!("stock-{}", index + 1));
+        sql_query(
+            "INSERT INTO product_stock \
+             (id, bot_id, product_id, variation_id, branch_id, quantity, reserved, \
+              reorder_point, updated_at) \
+             VALUES ($1, $2, $3, $4, $5, 20, 0, 5, NOW()) \
+             ON CONFLICT (id) DO NOTHING",
+        )
+        .bind::<SqlUuid, _>(stock_id)
+        .bind::<SqlUuid, _>(scope.bot_id)
+        .bind::<SqlUuid, _>(*product_id)
+        .bind::<diesel::sql_types::Nullable<SqlUuid>, _>(variation_ids[index])
+        .bind::<SqlUuid, _>(branch)
+        .execute(conn)
+        .map_err(|e| format!("stock {index}: {e}"))?;
+        super::store::record_object(conn, run, branch, "products", "product_stock", stock_id)?;
+
+        let price_id = row_id(branch, "products", &format!("price-{}", index + 1));
+        sql_query(
+            "INSERT INTO product_prices \
+             (id, price_list_id, product_id, variation_id, price, min_quantity) \
+             VALUES ($1, $2, $3, $4, 4.50, 1) \
+             ON CONFLICT (id) DO NOTHING",
+        )
+        .bind::<SqlUuid, _>(price_id)
+        .bind::<SqlUuid, _>(list_id)
+        .bind::<SqlUuid, _>(*product_id)
+        .bind::<diesel::sql_types::Nullable<SqlUuid>, _>(variation_ids[index])
+        .execute(conn)
+        .map_err(|e| format!("price {index}: {e}"))?;
+        super::store::record_object(conn, run, branch, "products", "product_prices", price_id)?;
+    }
+
+    Ok(12)
+}
+
+fn seed_people(conn: &mut PgConnection, scope: &PackScope, run: Uuid) -> Result<usize, String> {
+    let branch = scope.branch_id;
+    let suffix = branch_suffix(branch);
+    let people = [
+        ("customer-1", "Ana", "Sample", "ana.sample@example.com"),
+        ("customer-2", "Bruno", "Sample", "bruno.sample@example.com"),
+        ("customer-3", "Carla", "Sample", "carla.sample@example.com"),
+    ];
+    for (key, first, last, email) in people {
+        let id = row_id(branch, "people", key);
+        sql_query(
+            "INSERT INTO xrm_contacts \
+             (id, org_id, bot_id, first_name, last_name, email, phone, company, status, \
+              tags, branch_id, created_at, updated_at) \
+             VALUES ($1, $2, $3, $4, $5, $6, NULL, $7, 'active', \
+                     ARRAY['gb-sample'], $8, NOW(), NOW()) \
+             ON CONFLICT (id) DO NOTHING",
+        )
+        .bind::<SqlUuid, _>(id)
+        .bind::<SqlUuid, _>(scope.org_id)
+        .bind::<SqlUuid, _>(scope.bot_id)
+        .bind::<Text, _>(first)
+        .bind::<Text, _>(last)
+        .bind::<Text, _>(email)
+        .bind::<Text, _>(format!("Sample Co {suffix}"))
+        .bind::<SqlUuid, _>(branch)
+        .execute(conn)
+        .map_err(|e| format!("contact {key}: {e}"))?;
+        super::store::record_object(conn, run, branch, "people", "xrm_contacts", id)?;
+    }
+    Ok(3)
+}
+
+fn seed_calendar(conn: &mut PgConnection, scope: &PackScope, run: Uuid) -> Result<usize, String> {
+    let branch = scope.branch_id;
+    let calendar_id = row_id(branch, "calendar", "primary");
+    sql_query(
+        "INSERT INTO calendars \
+         (id, org_id, bot_id, branch_id, owner_id, name, description, color, timezone, \
+          is_primary, is_visible, is_shared, created_at, updated_at) \
+         VALUES ($1, $2, $3, $4, $5, 'Sample Calendar', 'Demo events', NULL, 'UTC', \
+                 true, true, false, NOW(), NOW()) \
+         ON CONFLICT (id) DO NOTHING",
+    )
+    .bind::<SqlUuid, _>(calendar_id)
+    .bind::<SqlUuid, _>(scope.org_id)
+    .bind::<SqlUuid, _>(scope.bot_id)
+    .bind::<SqlUuid, _>(branch)
+    .bind::<SqlUuid, _>(scope.user_id)
+    .execute(conn)
+    .map_err(|e| format!("calendar: {e}"))?;
+    super::store::record_object(conn, run, branch, "calendar", "calendars", calendar_id)?;
+
+    let events = [
+        ("event-1", "Sample standup", 1_i32),
+        ("event-2", "Sample demo", 3_i32),
+    ];
+    for (key, title, days) in events {
+        let id = row_id(branch, "calendar", key);
+        sql_query(
+            "INSERT INTO calendar_events \
+             (id, org_id, bot_id, branch_id, calendar_id, owner_id, title, description, \
+              location, start_time, end_time, all_day, status, visibility, busy_status, \
+              reminders, attendees, metadata, created_at, updated_at) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, 'Sample event', NULL, \
+                     NOW() + ($8 || ' days')::interval, \
+                     NOW() + ($8 || ' days')::interval + INTERVAL '1 hour', \
+                     false, 'confirmed', 'private', 'busy', '[]'::jsonb, '[]'::jsonb, \
+                     '{}'::jsonb, NOW(), NOW()) \
+             ON CONFLICT (id) DO NOTHING",
+        )
+        .bind::<SqlUuid, _>(id)
+        .bind::<SqlUuid, _>(scope.org_id)
+        .bind::<SqlUuid, _>(scope.bot_id)
+        .bind::<SqlUuid, _>(branch)
+        .bind::<SqlUuid, _>(calendar_id)
+        .bind::<SqlUuid, _>(scope.user_id)
+        .bind::<Text, _>(title)
+        .bind::<Text, _>(days.to_string())
+        .execute(conn)
+        .map_err(|e| format!("event {key}: {e}"))?;
+        super::store::record_object(conn, run, branch, "calendar", "calendar_events", id)?;
+    }
+    Ok(3)
+}
+
+fn seed_tickets(conn: &mut PgConnection, scope: &PackScope, run: Uuid) -> Result<usize, String> {
+    let branch = scope.branch_id;
+    let suffix = branch_suffix(branch);
+    let tickets = [
+        ("ticket-1", "SAMPLE-1", "Sample password reset", "open"),
+        ("ticket-2", "SAMPLE-2", "Sample invoice question", "pending"),
+    ];
+    for (key, number, subject, status) in tickets {
+        let id = row_id(branch, "tickets", key);
+        sql_query(
+            "INSERT INTO support_tickets \
+             (id, org_id, bot_id, branch_id, ticket_number, subject, description, status, \
+              priority, category, source, requester_email, requester_name, tags, \
+              custom_fields, created_at, updated_at) \
+             VALUES ($1, $2, $3, $4, $5, $6, 'Sample support ticket', $7, \
+                     'normal', 'sample', 'sample', 'customer@example.com', 'Sample Customer', \
+                     ARRAY['gb-sample'], '{}'::jsonb, NOW(), NOW()) \
+             ON CONFLICT (id) DO NOTHING",
+        )
+        .bind::<SqlUuid, _>(id)
+        .bind::<SqlUuid, _>(scope.org_id)
+        .bind::<SqlUuid, _>(scope.bot_id)
+        .bind::<SqlUuid, _>(branch)
+        .bind::<Text, _>(format!("{number}-{suffix}"))
+        .bind::<Text, _>(subject)
+        .bind::<Text, _>(status)
+        .execute(conn)
+        .map_err(|e| format!("ticket {key}: {e}"))?;
+        super::store::record_object(conn, run, branch, "tickets", "support_tickets", id)?;
+    }
+    Ok(2)
+}
+
+fn seed_billing(conn: &mut PgConnection, scope: &PackScope, run: Uuid) -> Result<usize, String> {
+    let branch = scope.branch_id;
+    let suffix = branch_suffix(branch);
+    let invoice_id = row_id(branch, "billing", "invoice-1");
+    sql_query(
+        "INSERT INTO billing_invoices \
+         (id, org_id, branch_id, invoice_number, customer_id, customer_name, customer_email, \
+          status, issue_date, due_date, subtotal, tax_rate, tax_amount, discount_percent, \
+          discount_amount, total, amount_paid, amount_due, currency, notes, created_at, updated_at) \
+         VALUES ($1, $2, $3, $4, NULL, 'Sample Customer', 'customer@example.com', \
+                 'draft', CURRENT_DATE::text, (CURRENT_DATE + 30)::text, \
+                 12.25, 0, 0, 0, 0, 12.25, 0, 12.25, 'BRL', 'Sample invoice: no payment is recorded', \
+                 NOW(), NOW()) \
+         ON CONFLICT (id) DO NOTHING",
+    )
+    .bind::<SqlUuid, _>(invoice_id)
+    .bind::<SqlUuid, _>(scope.org_id)
+    .bind::<SqlUuid, _>(branch)
+    .bind::<Text, _>(format!("SAMPLE-INV-{suffix}"))
+    .execute(conn)
+    .map_err(|e| format!("invoice: {e}"))?;
+    super::store::record_object(conn, run, branch, "billing", "billing_invoices", invoice_id)?;
+
+    let lines = [
+        ("invoice-1-line-1", "Sample Latte", 2_i32, 4.50_f64),
+        ("invoice-1-line-2", "Sample Croissant", 1_i32, 3.25_f64),
+    ];
+    for (key, description, quantity, unit_price) in lines {
+        let id = row_id(branch, "billing", key);
+        sql_query(
+            "INSERT INTO billing_invoice_items \
+             (id, invoice_id, product_id, description, quantity, unit_price, discount_percent, \
+              tax_rate, amount, sort_order, created_at) \
+             VALUES ($1, $2, NULL, $3, $4, $5, 0, 0, $6, $7, NOW()) \
+             ON CONFLICT (id) DO NOTHING",
+        )
+        .bind::<SqlUuid, _>(id)
+        .bind::<SqlUuid, _>(invoice_id)
+        .bind::<Text, _>(description)
+        .bind::<Integer, _>(quantity)
+        .bind::<Double, _>(unit_price)
+        .bind::<Double, _>(unit_price * f64::from(quantity))
+        .bind::<Integer, _>(quantity - 1)
+        .execute(conn)
+        .map_err(|e| format!("invoice line {key}: {e}"))?;
+        super::store::record_object(conn, run, branch, "billing", "billing_invoice_items", id)?;
+    }
+    Ok(3)
+}

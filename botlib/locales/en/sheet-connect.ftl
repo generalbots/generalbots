@@ -174,3 +174,4 @@ sheet-connect-source-range = Mapped range or source
 sheet-connect-source-none = None selected
 sheet-connect-snapshot-source = Source: { $source }
 sheet-connect-snapshot-provenance = Provenance: { $provenance }
+sheet-connect-source-timestamp = Source timestamp

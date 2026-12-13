@@ -36,7 +36,16 @@
     }
   },
 
-  close(id) {
+  close(id, opts) {
+    // #3379 — every close goes through the shared guard (see
+    // 04b_close_all.js). `_closeNow` is the raw teardown and only runs once
+    // the guard allows it; without 04b loaded it keeps the old behaviour.
+    if (typeof this._requestClose === "function") return this._requestClose(id, opts);
+    this._closeNow(id, opts);
+  },
+
+  _closeNow(id, opts) {
+    opts = opts || {};
     if (id === "vibe" && this.getWindow(id)) {
       try {
         localStorage.setItem("gb.vibe.closed", "1");
@@ -46,7 +55,7 @@
     const children = this.openWindows
       .filter((w) => w.ownerId === id)
       .map((w) => w.id);
-    children.forEach((childId) => this.close(childId));
+    children.forEach((childId) => this._closeNow(childId, { force: true }));
 
     const el = document.getElementById(`window-${id}`);
     if (el && typeof this.exitFullscreen === "function" && this.isFullscreen(id)) {

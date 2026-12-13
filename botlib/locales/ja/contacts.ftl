@@ -448,3 +448,5 @@ people-merge-failed = 重複を統合できませんでした ({ $reason })。
 people-saved = 連絡先を保存しました。
 people-created = 連絡先を追加しました。
 people-deleted = 連絡先を削除しました。
+people-activity = アクティビティ
+people-email-disabled = メール操作は無効です

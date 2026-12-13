@@ -16,6 +16,8 @@
             bindAdvancedSearch();
             bindSearch();
             bindDirectoryKeyboard();
+            bindContactsKeyboard();
+            bindShortcuts();
             loadContacts();
             const params = window.__gbAppParams__ || {};
             if (params.person_id) {
@@ -109,10 +111,87 @@
         function filterByLetter(letter, btn) {
             document.querySelectorAll(".alpha-btn").forEach(function (b) {
                 b.classList.remove("active");
+                b.setAttribute("aria-pressed", "false");
             });
-            if (btn) btn.classList.add("active");
+            if (btn) {
+                btn.classList.add("active");
+                btn.setAttribute("aria-pressed", "true");
+            }
             state.activeLetter = letter;
             renderContacts(applyLetter(applyFilters(state.contacts)));
+        }
+
+        // #3388 — the list is a set of real buttons, so Enter/Space open the
+        // profile without a mouse. Focus returns to the list on Back.
+        function openContact(id) {
+            if (id && scope.showContact) scope.showContact(id);
+        }
+
+        function bindContactsKeyboard() {
+            var list = document.getElementById("contacts-list");
+            if (!list) return;
+            list.addEventListener("click", function (event) {
+                var button = event.target.closest("[data-open-contact]");
+                if (button) openContact(button.getAttribute("data-open-contact"));
+            });
+        }
+
+        function isTypingTarget(target) {
+            if (!target) return false;
+            var tag = String(target.tagName || "").toLowerCase();
+            return tag === "input" || tag === "textarea" || tag === "select" || !!target.isContentEditable;
+        }
+
+        function focusSearch() {
+            var input = document.getElementById("people-search");
+            if (!input) return;
+            input.focus();
+            if (input.select) input.select();
+        }
+
+        function clearSearch() {
+            var input = document.getElementById("people-search");
+            if (input) input.value = "";
+            Object.keys(state.filters || {}).forEach(function (key) {
+                state.filters[key] = "";
+            });
+            ["adv-search-name", "adv-search-email", "adv-search-company",
+                "adv-search-title", "adv-search-tags", "adv-search-source"].forEach(function (id) {
+                var node = document.getElementById(id);
+                if (node) node.value = "";
+            });
+            state.activeLetter = "all";
+            document.querySelectorAll(".alpha-btn").forEach(function (button) {
+                var isAll = (button.textContent || "").trim().toLowerCase() === "all";
+                button.classList.toggle("active", isAll);
+                button.setAttribute("aria-pressed", isAll ? "true" : "false");
+            });
+            loadContacts();
+        }
+
+        function bindShortcuts() {
+            document.addEventListener("keydown", function (event) {
+                if (event.key === "/" && !isTypingTarget(event.target)) {
+                    event.preventDefault();
+                    focusSearch();
+                    return;
+                }
+                if (event.key !== "Escape") return;
+                if (document.querySelector("dialog[open]")) return;
+                var panel = document.getElementById("contact-panel");
+                if (panel && panel.classList.contains("open")) {
+                    event.preventDefault();
+                    scope.closeContactPanel();
+                    var selected = state.lastContactId &&
+                        document.querySelector('[data-open-contact="' + state.lastContactId + '"]');
+                    if (selected) selected.focus();
+                    return;
+                }
+                if (document.activeElement === document.getElementById("people-search")) {
+                    event.preventDefault();
+                    clearSearch();
+                }
+            });
         }
 
         async function loadGroups() {
@@ -182,8 +261,13 @@
                 var people = await apiGetPeople("/directory?limit=500");
                 people = Array.isArray(people) ? people : (people && (people.items || people.contacts)) || [];
                 if (scope.normalizeContact) people = people.map(scope.normalizeContact);
-                state.directory = people;
-                renderDirectory(people);
+                // The Directory tab follows the same one-row-per-person rule
+                // as the Contacts list (#3388).
+                var deduped = typeof scope.dedupeContacts === "function"
+                    ? scope.dedupeContacts(people)
+                    : { items: people };
+                state.directory = deduped.items;
+                renderDirectory(deduped.items);
             } catch (e) {
                 el.innerHTML = '<div class="empty-state"><p>Unable to load directory</p></div>';
             }
@@ -263,6 +347,8 @@
         Object.assign(window.__peopleScope, {
             init: init, showTab: showTab, filterByLetter: filterByLetter,
             bindAdvancedSearch: bindAdvancedSearch, bindSearch: bindSearch,
+            bindContactsKeyboard: bindContactsKeyboard, bindShortcuts: bindShortcuts,
+            focusSearch: focusSearch, clearSearch: clearSearch,
             loadDirectory: loadDirectory, renderDirectory: renderDirectory,
         });
     })();

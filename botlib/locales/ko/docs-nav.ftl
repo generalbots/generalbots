@@ -70,3 +70,6 @@ docs-qp-new-content = 새 콘텐츠
 docs-qp-propagate-ask = 연결된 파트가 {$n}회 사용됩니다. 업데이트를 전파할까요?
 docs-dialog-ok = 확인
 docs-dialog-cancel = 취소
+
+# #3422 — shared GBModal prompt for inserting a link
+docs-link-url-prompt = 링크 주소(URL):

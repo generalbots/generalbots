@@ -1,28 +1,38 @@
 # Notifications API 🟡 PREVIEW
 
-General Bots has no notification resource. There is no endpoint that sends,
-lists, reads or deletes a notification, no broadcast, no template and no
-delivery webhook. What exists instead is three narrow mechanisms:
+General Bots has one in-app notification resource plus three narrow delivery
+mechanisms:
 
 | Mechanism | Transport | Route |
 |---|---|---|
+| In-app feed (bell) | JSON | `GET /api/notifications`, `POST /api/notifications/read` |
 | Web-push subscription store | none yet (see below) | `POST /api/notifications/push/register`, `/unregister` |
 | Per-user notification preferences | HTMX/JSON | `GET`/`PUT /api/user/notifications/preferences` |
 | Comment `@mention` and unread feed | JSON | `/api/collab/mentions/me`, `/api/collab/comments/unread`, `/api/collab/comments/read` |
 
-Delivery itself happens outside any HTTP request: `@mention` email and the
-weekly digest are background paths over SMTP, and SMS is a BASIC keyword. The
-earlier version of this page described a notification service object
+The feed is written by the collaboration share path: sharing a document,
+slide, note, task or sheet with a person through `POST /api/collab/permissions`
+creates one `user_notifications` row for the recipient (and sends the share
+email when a sender is configured). A repeat share of the same resource is a
+no-op — the unique index is `(user_id, kind, resource_type, resource_id)` — so a
+recipient is never notified twice. The desktop shell polls the unread feed and
+shows each row once through the bell, badge and notification center.
+
+The earlier version of this page described a notification service object
 (`ntf_…` ids, broadcasts, templates, delivery tracking, webhooks) that does not
-exist in the repository.
+exist in the repository. Delivery still happens outside the HTTP request: the
+share email and `@mention` email run on the blocking pool over SMTP, and SMS is
+a BASIC keyword.
 
 ## Where it runs
 
 | Surface | Mount | Source |
 |---|---|---|
+| In-app feed | cross-app collaboration router, merged in the base API router | `routes/collab_routes/mod.rs`, `routes/collab_routes/notifications.rs` |
+| Share notification dispatch + email | inside `POST /api/collab/permissions` | `routes/collab_routes/share_notify.rs`, `routes/collab_routes/share_email.rs` |
 | Push subscriptions | merged unconditionally into the platform channel router | `main_module/routes/feature_merge_platform/channels.rs:93-98`, `api/push/mod.rs:62-78` |
 | Notification preferences | `botsettings` Settings API router | `botsettings/src/settings_api/saas_jwt_secret.rs:214-217` |
-| Mentions / unread | cross-app collaboration router, merged in the base API router | `main_module/routes/api_setup.rs:361`, `routes/collab_routes/mod.rs:80-110` |
+| Mentions / unread | cross-app collaboration router, merged in the base API router | `main_module/routes/api_setup.rs:361`, `routes/collab_routes/mod.rs` |
 | Weekly digest job | background loop, `digest` feature | `main_module/background.rs:161-162`, `main_module/settings_digest.rs:36-52` |
 | Mention email | `mail` feature, inside `POST /api/collab/comments` | `routes/collab_routes/comments/handlers.rs:288-310` |
 
@@ -52,6 +62,37 @@ token, looks the session up and returns the user id
 produces an HTML 401 body, not JSON. Store scoping is by `user_id` alone —
 `user_preferences` is keyed `(user_id, preference_key)` and has no org or branch
 column (`botserver/migrations/6.5.15.1-consolidated/up.sql:2883-2890`).
+
+## In-app feed
+
+`user_notifications` is created by migration `6.9.44-user-notifications`:
+`(id, user_id, org_id, kind, resource_type, resource_id, title, body, deep_app,
+deep_params JSONB, actor_id, created_at, read_at, emailed_at, email_error)`.
+`title` and `body` are stored already localized for the recipient's stored
+locale, so the feed never has to translate at read time.
+
+`GET /api/notifications` returns the caller's newest rows together with the
+unread badge count:
+
+```json
+{ "unread": 2, "items": [ { "id": "…", "kind": "share", "title": "Shared with you",
+  "body": "alice shared an item with you (Editor access)", "resource_type": "docs",
+  "resource_id": "…", "deep_app": "docs", "deep_params": { "id": "…" },
+  "read": false, "created_at": "…" } ] }
+```
+
+`?unread=true` returns only unread rows; `?limit=` is clamped to 1–100 (default
+50). `POST /api/notifications/read` accepts `{ "ids": ["…"] }` or
+`{ "all": true }` and answers `{ "success": true, "marked": n, "unread": n }`.
+Both routes resolve the user from the verified session, so a row belonging to
+another account is never listed and never marked.
+
+Sharing through `POST /api/collab/permissions` answers the grant plus a
+`notification` object stating what actually happened:
+`in_app` is `created`, `duplicate`, `self` or `failed`; `email` is `sent`,
+`duplicate`, `self`, `disabled` (`email_shares=false`), `no-address`,
+`not-configured` or `failed`. The Share dialog shows a warning for `failed`
+instead of a green check. A failed email never rolls back the grant.
 
 ## Push subscriptions
 

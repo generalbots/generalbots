@@ -70,3 +70,6 @@ docs-qp-new-content = 新内容
 docs-qp-propagate-ask = 此链接部件被使用了 {$n} 次。是否传播更新？
 docs-dialog-ok = 确定
 docs-dialog-cancel = 取消
+
+# #3422 — shared GBModal prompt for inserting a link
+docs-link-url-prompt = 链接地址（URL）：

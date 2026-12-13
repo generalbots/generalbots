@@ -70,3 +70,6 @@ docs-qp-new-content = Новое содержание
 docs-qp-propagate-ask = Используется эта связующая часть{$n}Пропаганду новостей?
 docs-dialog-ok = Хорошо.
 docs-dialog-cancel = Отмена
+
+# #3422 — shared GBModal prompt for inserting a link
+docs-link-url-prompt = Адрес ссылки (URL):

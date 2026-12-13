@@ -174,3 +174,4 @@ sheet-connect-source-range = 매핑된 범위 또는 원본
 sheet-connect-source-none = 선택 없음
 sheet-connect-snapshot-source = 원본: { $source }
 sheet-connect-snapshot-provenance = 출처: { $provenance }
+sheet-connect-source-timestamp = 원본 타임스탬프

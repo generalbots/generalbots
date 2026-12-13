@@ -448,3 +448,5 @@ people-merge-failed = 无法合并重复项（{ $reason }）。
 people-saved = 联系人已保存。
 people-created = 联系人已添加。
 people-deleted = 联系人已删除。
+people-activity = 活动
+people-email-disabled = 邮件操作已禁用

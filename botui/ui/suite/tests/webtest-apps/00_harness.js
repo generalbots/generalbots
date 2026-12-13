@@ -141,7 +141,10 @@ function makeDocument(opts) {
     readyState: opts.readyState || "complete",
     body: body,
     documentElement: makeElement("html", "html", elements),
-    getElementById: function (id) { return ensure(id); },
+    getElementById: function (id) {
+      if (opts.missingIds && opts.missingIds.indexOf(id) !== -1 && !elements[id]) return null;
+      return ensure(id);
+    },
     querySelector: function (sel) {
       if (!sel) return null;
       if (sel[0] === "#") return ensure(sel.slice(1));

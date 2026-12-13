@@ -174,3 +174,4 @@ sheet-connect-source-range = Сопоставленный диапазон ил�
 sheet-connect-source-none = Ничего не выбрано
 sheet-connect-snapshot-source = Источник: { $source }
 sheet-connect-snapshot-provenance = Происхождение: { $provenance }
+sheet-connect-source-timestamp = Метка времени источника

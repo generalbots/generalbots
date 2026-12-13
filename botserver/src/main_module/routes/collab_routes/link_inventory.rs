@@ -29,7 +29,7 @@ const ORGANIZATION_LINKS_SQL: &str = "SELECT token, role, expires_at, created_at
 /// predicate here — a non-admin must never see another user's links, even when
 /// both users belong to the same organization.
 const OWN_LINKS_SQL: &str = "SELECT token, role, expires_at, created_at, allow_download FROM resource_links \
-     WHERE created_by = $1 ORDER BY created_at DESC";
+     WHERE lower(btrim(created_by)) = lower(btrim($1)) ORDER BY created_at DESC";
 
 /// The scope an inventory request is allowed to use. `None` means the caller
 /// has no usable scope and the handler must fail closed with 403.

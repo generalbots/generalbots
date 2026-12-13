@@ -18,7 +18,7 @@
         top: 60px;
         right: 1rem;
         display: flex;
-        gap: -0.5rem;
+        gap: 0;
     }
 
     .collaborators-list {
@@ -35,7 +35,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 0.75rem;
+        font-size: var(--id-text-xs);
         font-weight: 600;
         color: white;
     }
@@ -66,7 +66,7 @@
         border: none;
         background: transparent;
         color: var(--text-primary);
-        font-size: 0.875rem;
+        font-size: var(--id-text-base);
         text-align: left;
         cursor: pointer;
     }
@@ -87,7 +87,7 @@
         left: 0;
         width: 100%;
         height: 100%;
-        background: color-mix(in srgb, var(--id-paper) 50%, transparent);
+        background: var(--id-overlay);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -100,14 +100,16 @@
 
     .modal-content {
         background: var(--bg-secondary);
+        border: 1px solid var(--border-color);
         border-radius: var(--id-radius-control);
+        box-shadow: var(--id-shadow-float);
         padding: 1.5rem;
         min-width: 400px;
         max-width: 90%;
     }
 
     .modal-content h2 {
-        font-size: 1.25rem;
+        font-size: var(--id-text-2xl);
         font-weight: 600;
         margin: 0 0 1.5rem 0;
     }
@@ -169,7 +171,7 @@
         .tool-btn {
             width: 36px;
             height: 36px;
-            font-size: 1rem;
+            font-size: var(--id-text-lg);
         }
 
         .mini-map {
@@ -193,3 +195,23 @@
             margin-top: 0.5rem;
         }
     }
+
+/* #3425 — bounded boot failure state. The partial may fail before the canvas
+   mounts; show one explicit retry instead of an empty dead shell. */
+#canvas-app-root { position: relative; }
+#canvas-app-root #canvas-boot-error {
+    display: none;
+    position: absolute;
+    inset: 0;
+    z-index: var(--z-header);
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--id-space-3);
+    background: color-mix(in srgb, var(--id-paper) 92%, transparent);
+    color: var(--id-ink);
+    text-align: center;
+    padding: var(--id-space-5);
+}
+#canvas-app-root[data-gb-state="error"] #canvas-boot-error { display: flex; }
+#canvas-app-root #canvas-boot-error .gb-state-msg { max-width: 32ch; }

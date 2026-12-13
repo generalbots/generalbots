@@ -11,7 +11,7 @@ use crate::storage::ensure_schema_sync;
 /// (issue #734). Falls back to the global nil branch so anonymous/system
 /// callers keep working, but every query is still constrained by the resolved
 /// branch — a tenant can never see another tenant's rows.
-fn resolve_branch(headers: &HeaderMap) -> Uuid {
+pub(crate) fn resolve_branch(headers: &HeaderMap) -> Uuid {
     botcore::shared::tenant::branch_from_claims(headers).unwrap_or_else(Uuid::nil)
 }
 
