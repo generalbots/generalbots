@@ -109,8 +109,8 @@ h.staticTest("Every shipped office UI hook dispatches the correct app and stage"
   var hooks = [
     { path: DOCS_SAVE, label: "docs save",
       line: guard + ' window.gbPerfSignal("docs", "save");',
-      fn: "function scheduleSave(id, content) {", end: "/* Restore a local draft",
-      success: 'setSaveStatus("All changes saved", false);', failure: ".catch(function (err) {" },
+      fn: "function scheduleSave(id, content, title) {", end: "function bindDocsClose(article)",
+      success: 'saved.success !== true || saved.id !== docId', failure: ".catch(function (err) {" },
     { path: SHEET_SAVE, label: "sheet save",
       line: guard + ' window.gbPerfSignal("sheet", "save");',
       fn: "function saveSheet(arg) {", end: "document.addEventListener('keydown', function(e) {",

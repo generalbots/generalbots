@@ -180,15 +180,18 @@ function deleteCurrentSheet(arg) {
         done();
     }
 }
+if (!window.gbSheetSaveShortcutBound) {
+window.gbSheetSaveShortcutBound = true;
 document.addEventListener('keydown', function(e) {
     if ((e.ctrlKey || e.metaKey) && e.key === 's') {
         var t = e.target;
-        if (t && t.closest && t.closest('[id^="window-body-"]')) {
+        if (!e.defaultPrevented && t && t.closest && t.closest('[data-gb-app="sheets"]')) {
             e.preventDefault();
             saveSheet(t);
         }
     }
 });
+}
 if (typeof htmx === 'undefined') {
     var s = document.createElement('script');
     s.src = '/suite/js/vendor/htmx.min.js';

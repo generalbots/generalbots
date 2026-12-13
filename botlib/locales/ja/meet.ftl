@@ -225,3 +225,8 @@ meet-msg-mod-remove = 削除
 meet-msg-mod-remove-confirm = 全員から削除しますか?
 meet-msg-mod-removed-ok = メッセージを削除しました
 meet-error-mod-refused = ルームの所有者またはモデレーターのみが他人のメッセージを削除できます
+
+meet-invitation = 招待
+meet-link-copied = リンクをコピーしました
+meet-copy-manually = 選択したリンクを手動でコピーしてください。
+meet-msg-revoke = 取り消す

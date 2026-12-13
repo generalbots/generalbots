@@ -225,3 +225,8 @@ meet-msg-mod-remove = Rimuovi
 meet-msg-mod-remove-confirm = Rimuovere per tutti?
 meet-msg-mod-removed-ok = Messaggio rimosso
 meet-error-mod-refused = Solo il proprietario della stanza o un moderatore può rimuovere il messaggio di un'altra persona
+
+meet-invitation = Invito
+meet-link-copied = Link copiato
+meet-copy-manually = Copia manualmente il link selezionato.
+meet-msg-revoke = Revoca

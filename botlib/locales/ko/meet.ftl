@@ -225,3 +225,8 @@ meet-msg-mod-remove = 삭제
 meet-msg-mod-remove-confirm = 모든 사람에게서 삭제할까요?
 meet-msg-mod-removed-ok = 메시지가 삭제되었습니다
 meet-error-mod-refused = 방 소유자 또는 관리자만 다른 사람의 메시지를 삭제할 수 있습니다
+
+meet-invitation = 초대
+meet-link-copied = 링크가 복사되었습니다
+meet-copy-manually = 선택한 링크를 직접 복사하세요.
+meet-msg-revoke = 철회

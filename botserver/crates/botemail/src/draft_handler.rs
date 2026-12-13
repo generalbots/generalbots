@@ -61,7 +61,14 @@ where
             .pool
             .get()
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-        let branch = botsecurity_core::scope::branch_from_jwt(&headers, &mut db)
+        // Marketing contacts do not establish membership in a mail tenant.
+        let branch = botsecurity_core::scope::branch_from_claim(&headers)
+            .or_else(|| {
+                let email = botsecurity_core::scope::email_from_session(&headers)
+                    .or_else(|| botsecurity_core::scope::email_from_jwt(&headers))?;
+                botsecurity_core::tenant::branch_from_user_binding(&mut db, &email)
+            })
+            .filter(|id| !id.is_nil())
             .ok_or(StatusCode::FORBIDDEN)?;
         accounts::table
             .filter(accounts::id.eq(account))

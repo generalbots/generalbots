@@ -196,7 +196,7 @@ impl GamificationService {
     }
 
     pub fn get_leaderboard(&mut self, limit: usize) -> Vec<LeaderboardEntry> {
-        if !self.leaderboard_cache.is_empty() {
+        if self.leaderboard_cache.len() >= limit {
             return self.leaderboard_cache.iter().take(limit).cloned().collect();
         }
 
@@ -206,7 +206,7 @@ impl GamificationService {
         }
 
         let mut entries: Vec<(Uuid, i32)> = xp_by_user.into_iter().collect();
-        entries.sort_by_key(|a| std::cmp::Reverse(a.1));
+        entries.sort_by_key(|a| (std::cmp::Reverse(a.1), a.0));
 
         let leaderboard: Vec<LeaderboardEntry> = entries
             .into_iter()

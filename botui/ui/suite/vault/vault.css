@@ -294,7 +294,6 @@
   font-weight: 600;
 }
 .vault-app .vault-main { flex: 1 0 180px; min-height: 180px; grid-template-rows: minmax(0,1fr); }
-.vault-app .vault-table { min-width: 0; }
 .vault-table th { position: sticky; top: 0; z-index: 1; }
 .vault-table td { overflow-wrap: anywhere; }
 .vault-table td:first-child { min-width: 135px; }
@@ -313,22 +312,15 @@
 .vault-secret-value { white-space: pre-wrap; }
 .vault-app .vault-field :is(input,select) { width: 100%; min-width: 0; }
 .vault-app .vault-toolbar .vault-field:not(.vault-search) { flex: 1 1 136px; }
-.vault-main.has-drawer .vault-table :is(th,td):nth-child(n+7) { display: none; }
-@container vault (max-width: 1150px) {
-  .vault-table :is(th,td):nth-child(n+7) { display: none; }
-  .vault-main.has-drawer .vault-table :is(th,td):is(:nth-child(3),:nth-child(4),:nth-child(5)) { display: none; }
-}
 @container vault (max-width: 840px) {
   .vault-main.has-drawer { grid-template-columns: minmax(0,1fr); }
   .vault-main.has-drawer .vault-table-wrap { display: none; }
-  .vault-table :is(th,td):is(:nth-child(4),:nth-child(5)) { display: none; }
   .vault-app .vault-header { gap: 8px; }
   .vault-app .vault-toolbar { gap: 8px; }
   .vault-app .vault-toolbar .vault-search { flex-basis: 100%; }
   .vault-app .vault-subtitle, .vault-app .vault-eyebrow { display: none; }
 }
 @container vault (max-width: 550px) {
-  .vault-table :is(th,td):is(:nth-child(2),:nth-child(3)) { display: none; }
   .vault-dialog-grid { grid-template-columns: minmax(0,1fr); }
   .vault-app .vault-btn { padding: 8px; }
   .vault-app .vault-toolbar .vault-field { min-width: 90px; }

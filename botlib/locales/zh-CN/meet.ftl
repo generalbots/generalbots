@@ -225,3 +225,8 @@ meet-msg-mod-remove = 移除
 meet-msg-mod-remove-confirm = 对所有人移除？
 meet-msg-mod-removed-ok = 消息已移除
 meet-error-mod-refused = 只有房间所有者或管理员才能移除他人的消息
+
+meet-invitation = 邀请
+meet-link-copied = 链接已复制
+meet-copy-manually = 请手动复制所选链接。
+meet-msg-revoke = 撤销

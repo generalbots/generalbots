@@ -106,7 +106,7 @@ fn an_x_user_id_header_alone_is_not_an_identity() {
     let headers = headers_with("x-user-id", "00000000-0000-0000-0000-00000000002a");
     assert_eq!(
         extract_user_with_secret(&headers, SECRET),
-        Err("Missing Authorization header".to_string())
+        Err("Missing Authorization header or session cookie".to_string())
     );
 }
 
@@ -115,7 +115,7 @@ fn an_invalid_x_user_id_header_is_ignored() {
     let headers = headers_with("x-user-id", "not-a-uuid");
     assert_eq!(
         extract_user_with_secret(&headers, SECRET),
-        Err("Missing Authorization header".to_string())
+        Err("Missing Authorization header or session cookie".to_string())
     );
 }
 
@@ -123,13 +123,13 @@ fn an_invalid_x_user_id_header_is_ignored() {
 fn a_missing_or_non_bearer_authorization_header_is_rejected() {
     assert_eq!(
         extract_user_with_secret(&HeaderMap::new(), SECRET),
-        Err("Missing Authorization header".to_string())
+        Err("Missing Authorization header or session cookie".to_string())
     );
 
     let headers = headers_with("authorization", "Basic dXNlcjpwYXNz");
     assert_eq!(
         extract_user_with_secret(&headers, SECRET),
-        Err("Authorization header is not a Bearer token".to_string())
+        Err("Missing Authorization header or session cookie".to_string())
     );
 }
 
@@ -151,6 +151,17 @@ fn a_valid_token_resolves_to_the_expected_user() {
         extract_user_with_secret(&headers, SECRET),
         Ok(stable_user_uuid("123456789"))
     );
+}
+
+#[test]
+fn cookie_only_sessions_verify_the_signature() {
+    let payload = format!(r#"{{"sub":"123456789","email":"a@b.c","exp":{}}}"#, in_an_hour());
+    let cookie = |key| headers_with("cookie", &format!("theme=light; gb-access-token={}", token(&payload, key)));
+    assert_eq!(
+        extract_user_with_secret(&cookie(SECRET), SECRET),
+        Ok(stable_user_uuid("123456789"))
+    );
+    assert!(extract_user_with_secret(&cookie(OTHER_SECRET), SECRET).is_err());
 }
 
 #[test]
