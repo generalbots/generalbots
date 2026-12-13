@@ -16,7 +16,10 @@ async function memApi(endpoint, options = {}) {
     const headers = Object.assign({ "Content-Type": "application/json" }, options.headers || {});
     const token = memToken();
     if (token) headers["Authorization"] = "Bearer " + token;
-    const response = await fetch(endpoint, Object.assign({}, options, { headers }));
+    const request = (window.GBSession && typeof window.GBSession.fetch === "function")
+        ? window.GBSession.fetch(endpoint, Object.assign({}, options, { headers }))
+        : fetch(endpoint, Object.assign({ credentials: "same-origin" }, options, { headers }));
+    const response = await request;
     if (!response.ok) {
         const body = await response.json().catch(() => ({}));
         throw new Error(body.error || "Request failed (" + response.status + ")");

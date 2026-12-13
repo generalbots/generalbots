@@ -21,11 +21,12 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use axum::{
-    extract::{Path, Query, State},
+    extract::{Extension, Path, Query, State},
     http::{HeaderMap, StatusCode},
     routing::{get, post, put},
     Json, Router,
 };
+use botsecurity_auth::auth_api::types::AuthenticatedUser;
 use botsecurity_core::verified_jwt::{bearer_token, verify_saas_jwt};
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -52,7 +53,10 @@ fn stable_user_uuid(sub: &str) -> Uuid {
     let trimmed = sub.trim();
     match Uuid::parse_str(trimmed) {
         Ok(id) => id,
-        Err(_) => Uuid::new_v5(&Uuid::NAMESPACE_DNS, format!("zitadel:{trimmed}").as_bytes()),
+        Err(_) => Uuid::new_v5(
+            &Uuid::NAMESPACE_DNS,
+            format!("zitadel:{trimmed}").as_bytes(),
+        ),
     }
 }
 
@@ -70,20 +74,43 @@ fn caller_from_headers(headers: &HeaderMap) -> Option<Caller> {
     })
 }
 
-fn require_caller(headers: &HeaderMap) -> Result<Caller, (StatusCode, String)> {
-    caller_from_headers(headers)
-        .ok_or_else(|| (StatusCode::UNAUTHORIZED, "Authentication required".to_string()))
+/// Prefer the identity the auth middleware already verified (bearer, query or
+/// the HttpOnly `gb-access-token` cookie). Fall back to the legacy header-only
+/// path so native bearer clients keep working.
+fn require_caller(
+    headers: &HeaderMap,
+    user: &AuthenticatedUser,
+) -> Result<Caller, (StatusCode, String)> {
+    if user.is_authenticated() && user.user_id != Uuid::nil() {
+        return Ok(Caller {
+            user_id: user.user_id,
+            org_id: user.organization_id,
+            branch_id: None,
+        });
+    }
+    caller_from_headers(headers).ok_or_else(|| {
+        (
+            StatusCode::UNAUTHORIZED,
+            "Authentication required".to_string(),
+        )
+    })
 }
 
 fn internal(context: &str, err: impl std::fmt::Display) -> (StatusCode, String) {
     tracing::error!("memory {context} failed: {err}");
-    (StatusCode::INTERNAL_SERVER_ERROR, "Memory service error".to_string())
+    (
+        StatusCode::INTERNAL_SERVER_ERROR,
+        "Memory service error".to_string(),
+    )
 }
 
 pub fn configure_routes() -> Router<Arc<MemoryService>> {
     Router::new()
         .route("/api/memory/items", get(list_items).post(create_item))
-        .route("/api/memory/items/:id", put(update_item).delete(delete_item))
+        .route(
+            "/api/memory/items/:id",
+            put(update_item).delete(delete_item),
+        )
         .route("/api/memory/import", post(import_items))
         .route("/api/memory/export", get(export_items))
 }
@@ -91,45 +118,46 @@ pub fn configure_routes() -> Router<Arc<MemoryService>> {
 /// `GET /api/memory/items?kind=&q=&scope=&offset=`
 async fn list_items(
     State(service): State<Arc<MemoryService>>,
+    Extension(user): Extension<AuthenticatedUser>,
     headers: HeaderMap,
     Query(params): Query<HashMap<String, String>>,
 ) -> Result<Json<Value>, (StatusCode, String)> {
-    let caller = require_caller(&headers)?;
+    let caller = require_caller(&headers, &user)?;
     let filter = store::ListFilter {
         kind: params.get("kind").map(String::as_str),
         q: params.get("q").map(String::as_str),
         scope: params.get("scope").map(String::as_str),
     };
-    let offset = params.get("offset").and_then(|v| v.parse::<i64>().ok()).unwrap_or(0);
+    let offset = params
+        .get("offset")
+        .and_then(|v| v.parse::<i64>().ok())
+        .unwrap_or(0);
 
     let items = {
-        let mut conn = service
-            .pool
-            .get()
-            .map_err(|e| internal("db pool", e))?;
+        let mut conn = service.pool.get().map_err(|e| internal("db pool", e))?;
         store::list(&mut conn, caller.user_id, caller.branch_id, filter, offset)
             .map_err(|e| internal("list", e))?
     };
 
-    Ok(Json(json!({ "items": items, "limit": store::LIST_LIMIT, "offset": offset })))
+    Ok(Json(
+        json!({ "items": items, "limit": store::LIST_LIMIT, "offset": offset }),
+    ))
 }
 
 /// `POST /api/memory/items`
 async fn create_item(
     State(service): State<Arc<MemoryService>>,
+    Extension(user): Extension<AuthenticatedUser>,
     headers: HeaderMap,
     Json(body): Json<MemoryBody>,
 ) -> Result<Json<Value>, (StatusCode, String)> {
-    let caller = require_caller(&headers)?;
+    let caller = require_caller(&headers, &user)?;
     let scope = crate::models::ensure_scope(&body.scope).map_err(bad_request)?;
     let kind = crate::models::ensure_kind(&body.kind).map_err(bad_request)?;
     let content = crate::models::ensure_content(&body.content).map_err(bad_request)?;
 
     let outcome = {
-        let mut conn = service
-            .pool
-            .get()
-            .map_err(|e| internal("db pool", e))?;
+        let mut conn = service.pool.get().map_err(|e| internal("db pool", e))?;
         store::insert(
             &mut conn,
             store::NewMemory {
@@ -158,11 +186,12 @@ async fn create_item(
 /// `PUT /api/memory/items/{id}`
 async fn update_item(
     State(service): State<Arc<MemoryService>>,
+    Extension(user): Extension<AuthenticatedUser>,
     headers: HeaderMap,
     Path(memory_id): Path<Uuid>,
     Json(body): Json<UpdateMemoryBody>,
 ) -> Result<Json<Value>, (StatusCode, String)> {
-    let caller = require_caller(&headers)?;
+    let caller = require_caller(&headers, &user)?;
     let patch = store::MemoryPatch {
         scope: match body.scope.as_deref() {
             Some(raw) => Some(crate::models::ensure_scope(raw).map_err(bad_request)?),
@@ -180,10 +209,7 @@ async fn update_item(
     };
 
     let updated = {
-        let mut conn = service
-            .pool
-            .get()
-            .map_err(|e| internal("db pool", e))?;
+        let mut conn = service.pool.get().map_err(|e| internal("db pool", e))?;
         store::update(&mut conn, memory_id, caller.user_id, &patch)
             .map_err(|e| internal("update", e))?
     };
@@ -197,15 +223,13 @@ async fn update_item(
 /// `DELETE /api/memory/items/{id}`
 async fn delete_item(
     State(service): State<Arc<MemoryService>>,
+    Extension(user): Extension<AuthenticatedUser>,
     headers: HeaderMap,
     Path(memory_id): Path<Uuid>,
 ) -> Result<Json<Value>, (StatusCode, String)> {
-    let caller = require_caller(&headers)?;
+    let caller = require_caller(&headers, &user)?;
     let deleted = {
-        let mut conn = service
-            .pool
-            .get()
-            .map_err(|e| internal("db pool", e))?;
+        let mut conn = service.pool.get().map_err(|e| internal("db pool", e))?;
         store::delete(&mut conn, memory_id, caller.user_id).map_err(|e| internal("delete", e))?
     };
     if !deleted {
@@ -217,19 +241,20 @@ async fn delete_item(
 /// `POST /api/memory/import`
 async fn import_items(
     State(service): State<Arc<MemoryService>>,
+    Extension(user): Extension<AuthenticatedUser>,
     headers: HeaderMap,
     Json(body): Json<ImportBody>,
 ) -> Result<Json<Value>, (StatusCode, String)> {
-    let caller = require_caller(&headers)?;
+    let caller = require_caller(&headers, &user)?;
     if body.items.is_empty() {
-        return Err((StatusCode::BAD_REQUEST, "items must not be empty".to_string()));
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "items must not be empty".to_string(),
+        ));
     }
 
     let report = {
-        let mut conn = service
-            .pool
-            .get()
-            .map_err(|e| internal("db pool", e))?;
+        let mut conn = service.pool.get().map_err(|e| internal("db pool", e))?;
         crate::import::import(
             &mut conn,
             caller.user_id,
@@ -247,14 +272,12 @@ async fn import_items(
 /// `GET /api/memory/export`
 async fn export_items(
     State(service): State<Arc<MemoryService>>,
+    Extension(user): Extension<AuthenticatedUser>,
     headers: HeaderMap,
 ) -> Result<Json<Value>, (StatusCode, String)> {
-    let caller = require_caller(&headers)?;
+    let caller = require_caller(&headers, &user)?;
     let items = {
-        let mut conn = service
-            .pool
-            .get()
-            .map_err(|e| internal("db pool", e))?;
+        let mut conn = service.pool.get().map_err(|e| internal("db pool", e))?;
         store::export_all(&mut conn, caller.user_id).map_err(|e| internal("export", e))?
     };
 

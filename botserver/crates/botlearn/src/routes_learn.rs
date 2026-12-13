@@ -1,10 +1,11 @@
 use axum::{
-    extract::{Path, Query},
+    extract::{Extension, Path, Query},
     http::{HeaderMap, StatusCode},
     response::Json,
     routing::{get, post, put},
     Router,
 };
+use botsecurity_auth::auth_api::types::AuthenticatedUser;
 use botsecurity_core::verified_jwt::{bearer_token, verify_saas_jwt, VerifiedJwt};
 use serde::Deserialize;
 use std::sync::Arc;
@@ -18,20 +19,44 @@ use crate::types::*;
 
 pub fn configure_learn_api_routes() -> Router<Arc<GamificationService>> {
     Router::new()
-        .route("/api/learn/courses", get(list_courses_handler).post(create_course_handler))
-        .route("/api/learn/courses/:id/publish", post(publish_course_handler))
+        .route(
+            "/api/learn/courses",
+            get(list_courses_handler).post(create_course_handler),
+        )
+        .route(
+            "/api/learn/courses/:id/publish",
+            post(publish_course_handler),
+        )
         .route("/api/learn/courses/:id/enroll", post(enroll_course_handler))
         .route("/api/learn/enroll", post(enroll_handler))
         .route("/api/learn/progress", get(list_progress_handler))
-        .route("/api/learn/progress/:enrollment_id", put(update_progress_handler))
-        .route("/api/learn/complete/:enrollment_id", post(complete_course_handler))
-        .route("/api/learn/certifications", get(list_certifications_handler))
-        .route("/api/learn/certificates/issue", post(issue_certificate_handler))
-        .route("/api/learn/certificates/verify", get(verify_certificate_handler))
+        .route(
+            "/api/learn/progress/:enrollment_id",
+            put(update_progress_handler),
+        )
+        .route(
+            "/api/learn/complete/:enrollment_id",
+            post(complete_course_handler),
+        )
+        .route(
+            "/api/learn/certifications",
+            get(list_certifications_handler),
+        )
+        .route(
+            "/api/learn/certificates/issue",
+            post(issue_certificate_handler),
+        )
+        .route(
+            "/api/learn/certificates/verify",
+            get(verify_certificate_handler),
+        )
         .route("/api/learn/ai-assist", post(ai_assist_handler))
         .route("/api/learn/content", post(save_content_handler))
         .route("/api/learn/badges/award", post(award_badge_handler))
-        .route("/api/learn/achievements/:user_id", get(get_achievements_handler))
+        .route(
+            "/api/learn/achievements/:user_id",
+            get(get_achievements_handler),
+        )
         .route("/api/learn/leaderboard", get(get_leaderboard_handler))
         .route("/api/learn/xp/:user_id", get(get_user_xp_handler))
         .route("/api/learn/badges", get(get_badge_definitions_handler))
@@ -53,7 +78,10 @@ async fn create_course_handler(
 async fn publish_course_handler(
     Path(course_id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    Err((StatusCode::NOT_FOUND, format!("Course {} not found", course_id)))
+    Err((
+        StatusCode::NOT_FOUND,
+        format!("Course {} not found", course_id),
+    ))
 }
 
 async fn enroll_handler(
@@ -101,14 +129,28 @@ fn user_id_from_headers(headers: &HeaderMap) -> Uuid {
     Uuid::new_v5(&Uuid::NAMESPACE_OID, token.as_bytes())
 }
 
+/// Prefer the cookie session the auth middleware already verified; keep the
+/// bearer/opaque-token path for native clients.
+fn resolved_user_id(headers: &HeaderMap, user: &AuthenticatedUser) -> Uuid {
+    let from_headers = user_id_from_headers(headers);
+    if from_headers != Uuid::nil() {
+        return from_headers;
+    }
+    if user.is_authenticated() && user.user_id != Uuid::nil() {
+        return user.user_id;
+    }
+    Uuid::nil()
+}
+
 /// RESTful enroll: POST /api/learn/courses/:id/enroll. The frontend calls
 /// this path without a body, so the user id comes from the authenticated
 /// session token instead of the request payload (#911).
 async fn enroll_course_handler(
+    Extension(user): Extension<AuthenticatedUser>,
     headers: HeaderMap,
     Path(course_id): Path<Uuid>,
 ) -> Result<Json<Enrollment>, (StatusCode, String)> {
-    let user_id = user_id_from_headers(&headers);
+    let user_id = resolved_user_id(&headers, &user);
     if user_id == Uuid::nil() {
         return Err((
             StatusCode::UNAUTHORIZED,
@@ -126,9 +168,10 @@ async fn enroll_course_handler(
 /// endpoints consumed by learn-app.js); values are derived from the real
 /// registered course catalog, never fabricated.
 async fn list_progress_handler(
+    Extension(user): Extension<AuthenticatedUser>,
     headers: HeaderMap,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    let user_id = user_id_from_headers(&headers);
+    let user_id = resolved_user_id(&headers, &user);
     let courses = CourseService::list_courses();
     Ok(Json(serde_json::json!({
         "user_id": user_id,
@@ -205,13 +248,19 @@ async fn save_content_handler(
 async fn update_progress_handler(
     Path(enrollment_id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    Err((StatusCode::NOT_FOUND, format!("Enrollment {} not found", enrollment_id)))
+    Err((
+        StatusCode::NOT_FOUND,
+        format!("Enrollment {} not found", enrollment_id),
+    ))
 }
 
 async fn complete_course_handler(
     Path(enrollment_id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    Err((StatusCode::NOT_FOUND, format!("Enrollment {} not found", enrollment_id)))
+    Err((
+        StatusCode::NOT_FOUND,
+        format!("Enrollment {} not found", enrollment_id),
+    ))
 }
 
 #[derive(Deserialize)]
@@ -313,7 +362,10 @@ mod tests {
 
     fn headers(auth: &str) -> HeaderMap {
         let mut map = HeaderMap::new();
-        map.insert("authorization", HeaderValue::from_str(auth).expect("header"));
+        map.insert(
+            "authorization",
+            HeaderValue::from_str(auth).expect("header"),
+        );
         map
     }
 
@@ -338,10 +390,7 @@ mod tests {
         );
         assert_eq!(
             user_id_from_verified(&verified("123456789")),
-            Some(Uuid::new_v5(
-                &Uuid::NAMESPACE_DNS,
-                b"zitadel:123456789"
-            ))
+            Some(Uuid::new_v5(&Uuid::NAMESPACE_DNS, b"zitadel:123456789"))
         );
     }
 

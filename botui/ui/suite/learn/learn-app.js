@@ -27,7 +27,15 @@ function showFeedback(msg,type){
 }
 
 async function apiCall(url,options){
-    try{var r=await fetch(url,options);if(!r.ok)throw new Error('HTTP '+r.status);var t=await r.text();return t?JSON.parse(t):null}catch(e){showFeedback('API error: '+e.message,'error');return null}
+    try{
+        var request=(window.GBSession&&typeof window.GBSession.fetch==='function')
+            ? window.GBSession.fetch(url,options)
+            : fetch(url,options);
+        var r=await request;
+        if(!r.ok)throw new Error('HTTP '+r.status);
+        var t=await r.text();
+        return t?JSON.parse(t):null;
+    }catch(e){showFeedback('API error: '+e.message,'error');return null}
 }
 
 function switchTab(tab,btn){
