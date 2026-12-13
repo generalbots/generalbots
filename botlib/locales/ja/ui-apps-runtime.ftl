@@ -787,3 +787,22 @@ templates-channel-whatsapp = WhatsApp
 templates-channel-social = ソーシャル
 templates-empty-catalog = メッセージテンプレートはまだありません — 最初のテンプレートを作成してください。
 templates-unknown-variable = [変数]
+
+# #3614 — テンプレート変更が予定メッセージに届く前の影響プレビュー。
+templates-impact-title = 影響を受ける予定メッセージ
+templates-impact-summary = { $count } 件の予定メッセージがこのテンプレートを使用しています。保存すると送信内容が更新されます。
+templates-impact-checking = 影響を受ける予定メッセージを確認しています…
+templates-impact-failed = 影響を受ける予定メッセージを確認できませんでした: { $reason }
+templates-impact-confirm = 保存して { $count } 件のメッセージを更新
+templates-impact-cancel = 編集を続ける
+templates-impact-unscheduled = 送信日時が未設定
+templates-impact-status = ステータス
+templates-impact-channel = チャネル
+templates-impact-scheduled-for = 送信予定
+
+# #3593 — 表の名前、結果件数、並べ替えの方向
+table-result-count = { $count } 件の結果
+table-result-count-one = 1 件の結果
+table-no-results = 結果はありません
+table-sort-ascending = { $column } で昇順に並べ替えました
+table-sort-descending = { $column } で降順に並べ替えました

@@ -66,6 +66,26 @@ This document provides a comprehensive checklist for security and compliance req
 - 🔄 = Automated process
 - 📝 = Manual process required
 
+The status column records **implementation presence only**. It does not mean a
+control was independently tested or that it operated over a period. Use the
+assurance vocabulary below for every claim:
+
+### Assurance states
+
+| State | What the evidence proves | What it does not prove |
+|-------|--------------------------|------------------------|
+| **Documented** | An approved policy, procedure or standard defines the control | That the definition is followed |
+| **Implemented** | A code path, configuration or CI job exists at the cited revision | That it ran in production |
+| **Independently tested** | A named test method checked the control at a recorded revision | That later changes kept it working |
+| **Operating over time** | A current operating record covers the stated period, owner role and review window | That one sampled period is complete |
+| **Expired** | An artifact exists but is outside its validity window | Nothing current; an expired artifact never satisfies operating evidence |
+| **Unverified** | No acceptable evidence was supplied, or the test was skipped | Nothing; report it as a gap |
+
+An expired artifact, a skipped test or an artifact whose revision differs from
+the deployed revision **cannot** count as operating evidence. A code reference,
+a green CI result and an approved process are three separate claims; none of
+them promotes a control to operating over time.
+
 ---
 
 ## Network & Web Server (Caddy)
@@ -496,6 +516,49 @@ curl -X POST "http://localhost:6333/collections/{collection}/snapshots"
 
 ---
 
+## Sampled claims (redacted)
+
+Four claims are sampled to show the distinction the assurance states require.
+The table names the evidence type, not a customer or a private artifact. A real
+operator resolves each `restricted://` reference inside the private evidence
+index; this page publishes no names, customer data, raw logs or artifacts.
+
+| Claim | Code reference | CI result | Approved process | Operating record | Status in this repository | Owner role | Review period | Restricted reference |
+|-------|----------------|-----------|------------------|------------------|---------------------------|------------|---------------|----------------------|
+| Access control | `botserver/crates/botsecurity-auth/src/rbac_middleware/` | Unit tests for RBAC and tenant isolation | `09-security/security-policy-admin.md` access review | Quarterly access-review record | Implemented and independently tested; operating evidence not in this repository | Security lead | 2026-07-01..2026-09-30 | `restricted://assurance/AC-2026Q3` |
+| Release signing | `.github/workflows/release-provenance.yml` and `scripts/release_supply_chain.py` | Release-provenance workflow: manifest, SBOM, provenance and signatures | `09-security/signed-releases-provenance.md` release approval | Published release record with verified signatures | Implemented and independently tested; operating evidence not in this repository | Release manager | 2026-07-01..2026-09-30 | `restricted://assurance/REL-2026Q3` |
+| Backups | `scripts/restore_drill.sh` and `08-data/backup-restore` runbook | Static guard only; the restore drill is an explicit GAP in `check_data_protection_audit.py` | Backup and quarterly restore process | Completed restore drill for the period | Implemented; independently tested and operating evidence unverified here | Operations lead | 2026-07-01..2026-09-30 | `restricted://assurance/BAK-2026Q3` |
+| Monitoring | `scripts/check_metrics_wiring.py` and the `/metrics` route | Metrics-router and RBAC wiring checks | `09-security/security-policy-admin.md` monitoring review | SIEM or alert record for the period | Implemented and independently tested; operating evidence not in this repository | Operations lead | 2026-07-01..2026-09-30 | `restricted://assurance/MON-2026Q3` |
+
+A green CI result is not an operating record. The backups row is deliberately
+kept at **unverified** because a static source guard proves the script exists,
+not that a restore completed. An expired artifact or a skipped test must never
+be promoted to operating evidence.
+
+## Redacted assurance summary
+
+**Approved summary.** This is the public, redacted statement for the repository;
+the private evidence index remains restricted.
+
+- **Scope:** the Standard and Ops editions' software and CI evidence. Customer
+  environments and production operations are out of scope.
+- **Assessment date:** 2026-11-06 (one-time production verification); this
+  documentation review: 2026-12-13.
+- **Owner role:** Security lead. Evidence custodian: Operations lead. Release
+  evidence owner: Release manager.
+- **Review period:** 2026-07-01..2026-09-30. **Next review:** 2027-06-13.
+- **Restricted evidence reference:** `restricted://assurance/` (the index maps
+  each control to its period, revision, test method, result and artifact).
+- **Status:** documented, implemented and independently tested evidence exists
+  for access control, release signing and monitoring; the operating-over-time
+  state is **unverified** here for every sampled claim. Backups remain
+  unverified until a restore drill completes.
+- **What cannot be inferred:** this page is **not an ISO 27001 certification**,
+  **not a SOC 2 examination result** and **not production readiness**. Those are
+  three different claims; one does not imply another.
+
+---
+
 ## Implementation Priority
 
 ### High Priority (Critical for Production)
@@ -592,8 +655,8 @@ sudo crontab -e
 
 ## Document Control
 
-- **Version**: 1.0
-- **Last Updated**: 2024-01-15
-- **Next Review**: 2024-07-15
-- **Owner**: Security Team
-- **Approved By**: CTO
+- **Version**: 2.0
+- **Last Updated**: 2026-12-13
+- **Next Review**: 2027-06-13
+- **Owner**: Security lead
+- **Approved By**: CTO role

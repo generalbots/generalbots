@@ -18,10 +18,10 @@
 
 use crate::harness::cmd::{run, run_with_env};
 use crate::harness::ensure_workspace;
-use botlib::security::git_auth::{git_auth_env, plain_clone_url};
-use botlib::security::redact::{redact_alm_secret, redact_url_userinfo};
 use crate::projects::Project;
 use crate::vm_lifecycle::VmLifecycle;
+use botlib::security::git_auth::{git_auth_env, plain_clone_url};
+use botlib::security::redact::{redact_alm_secret, redact_url_userinfo};
 use log::{info, warn};
 use std::path::Path;
 
@@ -54,7 +54,11 @@ pub async fn ensure_git_repo(project: &Project) -> Result<(), String> {
     crate::harness::ensure_contained(&cwd, &root)?;
     let remote = match run(
         "git",
-        &["remote".to_string(), "get-url".to_string(), "origin".to_string()],
+        &[
+            "remote".to_string(),
+            "get-url".to_string(),
+            "origin".to_string(),
+        ],
         &cwd,
         15,
     ) {
@@ -64,7 +68,11 @@ pub async fn ensure_git_repo(project: &Project) -> Result<(), String> {
     if let Some(url) = remote {
         // #2860: the stored remote may still embed the ALM token in a legacy
         // workspace — redact before logging.
-        info!("Vibe git-mode {}: {}", project.name, origin_log_message(&url));
+        info!(
+            "Vibe git-mode {}: {}",
+            project.name,
+            origin_log_message(&url)
+        );
         return Ok(());
     }
 
@@ -83,7 +91,12 @@ pub async fn ensure_git_repo(project: &Project) -> Result<(), String> {
     // 1. Create (or fetch existing) repo in Forgejo.
     let client = botdeployment::ForgejoClient::new(alm_base.clone(), alm_token.clone());
     let forgejo_repo = match client
-        .create_repository(&org, &repo, &format!("Vibe project {}", project.name), false)
+        .create_repository(
+            &org,
+            &repo,
+            &format!("Vibe project {}", project.name),
+            false,
+        )
         .await
     {
         Ok(r) => r,
@@ -95,7 +108,9 @@ pub async fn ensure_git_repo(project: &Project) -> Result<(), String> {
     // the path (`/{org}/{repo}.git`).
     let fallback_path = format!("{org}/{repo}.git");
     let path = forgejo_repo
-        .clone_url.split_once("://").map(|x| x.1)
+        .clone_url
+        .split_once("://")
+        .map(|x| x.1)
         .and_then(|rest| rest.split_once('/').map(|x| x.1))
         .unwrap_or(&fallback_path)
         .trim_start_matches('/');
@@ -121,9 +136,13 @@ pub async fn ensure_git_repo(project: &Project) -> Result<(), String> {
     let commit = git(
         &cwd,
         &[
-            "-c", &format!("user.name={GIT_USER_NAME}"),
-            "-c", &format!("user.email={GIT_USER_EMAIL}"),
-            "commit", "-m", &format!("Initial commit: {}", project.name),
+            "-c",
+            &format!("user.name={GIT_USER_NAME}"),
+            "-c",
+            &format!("user.email={GIT_USER_EMAIL}"),
+            "commit",
+            "-m",
+            &format!("Initial commit: {}", project.name),
         ],
         "commit",
     );
@@ -132,7 +151,18 @@ pub async fn ensure_git_repo(project: &Project) -> Result<(), String> {
         Err(e) if e.contains("nothing to commit") => {}
         Err(e) => return Err(e),
     }
-    match run_with_env("git", &["push".to_string(), "-u".to_string(), "origin".to_string(), "main".to_string()], &cwd, 120, &auth_env) {
+    match run_with_env(
+        "git",
+        &[
+            "push".to_string(),
+            "-u".to_string(),
+            "origin".to_string(),
+            "main".to_string(),
+        ],
+        &cwd,
+        120,
+        &auth_env,
+    ) {
         Ok(out) if out.exit_code == Some(0) => {}
         Ok(out) => {
             // #2860: git stderr can echo a legacy token-bearing remote URL.
@@ -143,18 +173,35 @@ pub async fn ensure_git_repo(project: &Project) -> Result<(), String> {
             warn!("Vibe git-mode {}: {msg}", project.name);
             // A repo that was just created and force-pushed over may need
             // --force when the remote's auto-init README conflicts.
-            match run_with_env("git", &["push".to_string(), "--force".to_string(), "-u".to_string(), "origin".to_string(), "main".to_string()], &cwd, 120, &auth_env) {
+            match run_with_env(
+                "git",
+                &[
+                    "push".to_string(),
+                    "--force".to_string(),
+                    "-u".to_string(),
+                    "origin".to_string(),
+                    "main".to_string(),
+                ],
+                &cwd,
+                120,
+                &auth_env,
+            ) {
                 Ok(force) if force.exit_code == Some(0) => {}
-                Ok(force) => return Err(redact_alm_secret(
-                    &format!("git-mode push failed: {}", force.stderr.trim()),
-                    &alm_token,
-                )),
+                Ok(force) => {
+                    return Err(redact_alm_secret(
+                        &format!("git-mode push failed: {}", force.stderr.trim()),
+                        &alm_token,
+                    ))
+                }
                 Err(e) => return Err(redact_alm_secret(&e.to_string(), &alm_token)),
             }
         }
         Err(e) => return Err(redact_alm_secret(&e.to_string(), &alm_token)),
     }
-    info!("Vibe git-mode {}: pushed main to {org}/{repo}", project.name);
+    info!(
+        "Vibe git-mode {}: pushed main to {org}/{repo}",
+        project.name
+    );
     Ok(())
 }
 
@@ -178,7 +225,10 @@ pub async fn ensure_github_clone(project: &Project) -> Result<(), String> {
     let root = crate::harness::workspace_root();
     crate::harness::ensure_contained(&cwd, &root)?;
     if cwd.join(".git").exists() {
-        info!("Vibe github-mode {}: workspace already cloned", project.name);
+        info!(
+            "Vibe github-mode {}: workspace already cloned",
+            project.name
+        );
         return Ok(());
     }
     let clone_url = project
@@ -229,13 +279,23 @@ pub async fn ensure_github_clone(project: &Project) -> Result<(), String> {
         let from = entry.path();
         let to = cwd.join(entry.file_name());
         crate::harness::ensure_contained(&to, &cwd)?;
-        std::fs::rename(&from, &to).map_err(|e| format!("move {} into workspace: {e}", entry.file_name().to_string_lossy()))?;
+        std::fs::rename(&from, &to).map_err(|e| {
+            format!(
+                "move {} into workspace: {e}",
+                entry.file_name().to_string_lossy()
+            )
+        })?;
     }
     std::fs::remove_dir_all(&tmp).map_err(|e| format!("remove temp clone: {e}"))?;
     // Reset origin to the canonical (token-free) URL the caller supplied.
     match run(
         "git",
-        &["remote".to_string(), "set-url".to_string(), "origin".to_string(), clone_url.clone()],
+        &[
+            "remote".to_string(),
+            "set-url".to_string(),
+            "origin".to_string(),
+            clone_url.clone(),
+        ],
         &cwd,
         15,
     ) {
@@ -349,7 +409,10 @@ async fn import_into_internal(project: &Project, cwd: &Path) -> Result<(), Strin
             );
         }
     }
-    info!("Vibe import {}: pushed to internal {org}/{repo}", project.name);
+    info!(
+        "Vibe import {}: pushed to internal {org}/{repo}",
+        project.name
+    );
     Ok(())
 }
 
@@ -429,7 +492,10 @@ mod redaction_tests {
         const TOKEN: &str = "gb2860SENTINELtoken9f3a7b1c";
         let legacy_origin = format!("http://{TOKEN}@alm.internal/branch/repo.git");
         let logged = origin_log_message(&legacy_origin);
-        assert_eq!(logged, "origin already set (http://***@alm.internal/branch/repo.git)");
+        assert_eq!(
+            logged,
+            "origin already set (http://***@alm.internal/branch/repo.git)"
+        );
         assert!(!logged.contains(TOKEN));
         for n in 8..=TOKEN.len() {
             assert!(!logged.contains(&TOKEN[..n]), "prefix of len {n} leaked");

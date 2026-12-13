@@ -9,16 +9,59 @@ use serde_json::{json, Value};
 
 /// Positive/negative lexicon (EN + PT) for `analyze_sentiment`.
 const POSITIVE: &[&str] = &[
-    "bom", "boa", "ótimo", "otimo", "excelente", "cresceu", "crescer", "lucro", "ganho",
-    "recomendo", "confiável", "confiavel", "vantajoso", "alta", "ganhando",
-    "good", "great", "excellent", "profit", "gain", "grew", "growth", "recommend",
-    "reliable", "bullish", "up",
+    "bom",
+    "boa",
+    "ótimo",
+    "otimo",
+    "excelente",
+    "cresceu",
+    "crescer",
+    "lucro",
+    "ganho",
+    "recomendo",
+    "confiável",
+    "confiavel",
+    "vantajoso",
+    "alta",
+    "ganhando",
+    "good",
+    "great",
+    "excellent",
+    "profit",
+    "gain",
+    "grew",
+    "growth",
+    "recommend",
+    "reliable",
+    "bullish",
+    "up",
 ];
 const NEGATIVE: &[&str] = &[
-    "ruim", "péssimo", "pessimo", "queda", "perda", "perdas", "prejuízo", "prejuizo",
-    "fraco", "arriscado", "não recomendo", "nao recomendo", "falhou", "baixa",
-    "bad", "poor", "loss", "losses", "fell", "drop", "decline", "risky", "bearish",
-    "down", "worry",
+    "ruim",
+    "péssimo",
+    "pessimo",
+    "queda",
+    "perda",
+    "perdas",
+    "prejuízo",
+    "prejuizo",
+    "fraco",
+    "arriscado",
+    "não recomendo",
+    "nao recomendo",
+    "falhou",
+    "baixa",
+    "bad",
+    "poor",
+    "loss",
+    "losses",
+    "fell",
+    "drop",
+    "decline",
+    "risky",
+    "bearish",
+    "down",
+    "worry",
 ];
 
 /// Keyword sentiment score in [-1, 1] with a confidence based on hits.
@@ -66,7 +109,10 @@ fn render_report(title: &str, metrics: &Value, summary: &str) -> String {
         out.push_str("| Metric | Value |\n|---|---|\n");
         for row in rows {
             let label = row.get("label").and_then(|v| v.as_str()).unwrap_or("");
-            let value = row.get("value").map(|v| v.to_string()).unwrap_or_else(String::new);
+            let value = row
+                .get("value")
+                .map(|v| v.to_string())
+                .unwrap_or_else(String::new);
             out.push_str(&format!("| {label} | {value} |\n"));
         }
     }
@@ -190,7 +236,10 @@ fn detect_anomalies_tool() -> ToolHandler {
         if series.is_empty() {
             return err("series must not be empty".into());
         }
-        let threshold = args.get("threshold").and_then(|v| v.as_f64()).unwrap_or(2.0);
+        let threshold = args
+            .get("threshold")
+            .and_then(|v| v.as_f64())
+            .unwrap_or(2.0);
         let (mean, std, anomalies) = detect_anomalies(&series, threshold);
         ok(json!({
             "mean": (mean * 100.0).round() / 100.0,
@@ -285,7 +334,11 @@ mod tests {
 
     #[test]
     fn report_renders_markdown_table() {
-        let md = render_report("Q2", &json!([{"label": "Revenue", "value": 1000}]), "Solid quarter");
+        let md = render_report(
+            "Q2",
+            &json!([{"label": "Revenue", "value": 1000}]),
+            "Solid quarter",
+        );
         assert!(md.contains("# Q2"));
         assert!(md.contains("| Revenue | 1000 |"));
         assert!(md.contains("## Summary"));

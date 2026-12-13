@@ -1331,6 +1331,9 @@ jobs:
           # #3301 — a refused DOCX write-back is visible: the untouched file, the
           # reason and the paragraph that could not be preserved, never a raw code.
           node botui/ui/suite/tests/3301_docs_refusal_notice_test.js
+          # #3467 — Canvas .draw files keep every value while v3 stores short
+          # keys and numeric type codes (v2 loads and migrates on the next save).
+          node botui/ui/suite/tests/3467_canvas_storage_test.js
           node botui/ui/suite/mail/tests/3212_imip_invite_test.js
           node botui/ui/suite/calendar/tests/3212_calendar_rsvp_test.js
           # #3156 — the event form offers every real calendar, not three fake ones.

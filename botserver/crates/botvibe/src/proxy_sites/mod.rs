@@ -42,19 +42,31 @@ mod sites;
 #[cfg(test)]
 mod tests;
 
+use crate::site_env::{SiteEnv, SiteTarget};
 use std::collections::HashSet;
 use std::path::Path;
 use std::sync::LazyLock;
-use crate::site_env::{SiteEnv, SiteTarget};
 
+pub(crate) use caddy::{
+    check_python_runtime, check_serveability, dir_is_vibe_owned, must_run, proxy_exec,
+    python_port_for, rotate_release, stage_payload, tls_directive, tls_internal_from_env,
+    validate_project_site_name, PROXY_CADDY_CONFIG,
+};
 pub use caddy::{python_port, validate_slug};
-pub(crate) use caddy::{PROXY_CADDY_CONFIG, check_python_runtime, check_serveability, dir_is_vibe_owned, must_run, proxy_exec, python_port_for, rotate_release, stage_payload, tls_directive, tls_internal_from_env, validate_project_site_name};
 #[cfg(test)]
-pub(crate) use caddy::{PROXY_SITES_ROOT, site_block_with_mode};
+pub(crate) use caddy::{site_block_with_mode, PROXY_SITES_ROOT};
 pub(crate) use caddy_config::{remove_site_config, site_block_for_target, upsert_site_config};
-pub use caddy_deploy::{deploy_site_to_proxy_env};
-pub(crate) use caddy_deploy::{ensure_python_service_for, probe_python_service, verify_route_serving};
-pub use caddy_lifecycle::{looks_like_python, promote_site_test_to_prod, rollback_site, rollback_site_test, unpublish_site, unpublish_site_test};
-pub(crate) use release::{MARKER_FILE, RELEASE_RETENTION, lock_publish};
-pub use sites::{site_slug};
-pub(crate) use sites::{MAX_FILES, MAX_SINGLE_FILE_BYTES, SECTION_BEGIN, SECTION_END, extract_section, payload_bytes, site_unit_name};
+pub use caddy_deploy::deploy_site_to_proxy_env;
+pub(crate) use caddy_deploy::{
+    ensure_python_service_for, probe_python_service, verify_route_serving,
+};
+pub use caddy_lifecycle::{
+    looks_like_python, promote_site_test_to_prod, rollback_site, rollback_site_test,
+    unpublish_site, unpublish_site_test,
+};
+pub(crate) use release::{lock_publish, MARKER_FILE, RELEASE_RETENTION};
+pub use sites::site_slug;
+pub(crate) use sites::{
+    extract_section, payload_bytes, site_unit_name, MAX_FILES, MAX_SINGLE_FILE_BYTES,
+    SECTION_BEGIN, SECTION_END,
+};

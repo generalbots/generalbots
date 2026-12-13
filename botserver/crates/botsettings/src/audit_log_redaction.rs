@@ -96,7 +96,11 @@ fn origin(url: &str) -> String {
     let authority_end = after_scheme
         .find(|c: char| matches!(c, '/' | '?' | '#'))
         .unwrap_or(after_scheme.len());
-    format!("{}{}", &url[..scheme_end + 3], &after_scheme[..authority_end])
+    format!(
+        "{}{}",
+        &url[..scheme_end + 3],
+        &after_scheme[..authority_end]
+    )
 }
 
 /// Removes the value of `key=value`, `key: value` and `"key": "value"` for

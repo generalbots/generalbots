@@ -100,6 +100,7 @@
 
     function open() {
       lastFocus = document.activeElement;
+      if (typeof opts.onOpen === "function") opts.onOpen(api);
       panel.hidden = false;
       input.focus();
     }

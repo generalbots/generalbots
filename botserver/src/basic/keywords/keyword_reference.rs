@@ -59,6 +59,7 @@ const SIGNATURES: &[(&str, &str)] = &[
     ("SEND MAIL", r#"SEND MAIL "to@x.com", "subject", "body", "attachments""#),
     ("SEND SMS", r#"SEND SMS TO "+5511999999999" MESSAGE "text""#),
     ("SEND TO", r#"SEND TO "target" MESSAGE "text""#),
+    ("BROADCAST", r#"BROADCAST "message" TO recipients  ' recipients must be a list"#),
     ("SET BOT MEMORY", r#"SET BOT MEMORY "key" = value"#),
     ("GET BOT MEMORY", r#"value = GET BOT MEMORY "key""#),
     ("SET CONTEXT", r#"SET CONTEXT "key" = value"#),
@@ -75,11 +76,20 @@ const SIGNATURES: &[(&str, &str)] = &[
     ("DESCRIBE VIDEO", r#"text = DESCRIBE VIDEO "inbox/x.mp4""#),
     ("SPEECH TO TEXT", r#"text = SPEECH TO TEXT "inbox/x.ogg""#),
     ("LLM", r#"answer = LLM "prompt""#),
-    ("ON EVENT", r#"ON EVENT "media_uploaded""#),
     ("CREATE TASK", r#"CREATE TASK "title", "assignee", "due", project"#),
     ("TRANSFER TO HUMAN", "TRANSFER TO HUMAN"),
     ("RETURN", "RETURN  (stops the tool; optional value: RETURN expression)"),
-    ("SET SCHEDULE", r#"SET SCHEDULE "0 9 * * 1"  ' cron, set by the platform for scheduled intents"#),
+];
+
+/// File-level declarations consumed by the compiler, never executed by Rhai.
+/// They are deliberately outside `SIGNATURES` so the executable command list
+/// cannot teach a model to call them as runtime statements.
+const DIRECTIVES: &[(&str, &str)] = &[
+    ("SET SCHEDULE", r#"SET SCHEDULE "0 9 * * 1""#),
+    ("ON EVENT", r#"ON EVENT "media_uploaded""#),
+    ("ON UPDATE OF", r#"ON UPDATE OF "table""#),
+    ("WEBHOOK", r#"WEBHOOK "https://example.test/hook""#),
+    ("USE WEBSITE", r#"USE WEBSITE "https://example.test""#),
 ];
 
 /// Signature for a keyword, when one is known.
@@ -100,9 +110,17 @@ pub fn basic_keyword_reference() -> String {
     }
     out.push_str(
         "\nAnything not written above is unavailable: do not invent a keyword, an \
-         argument name or an argument order. There is no `EXIT`, no \
-         `SEND MAIL TO … SUBJECT …` form and no `ON CHANGE`. `ON EVENT` takes\n         only the event name — the tool being compiled is the tool that runs.\n",
+         argument name or an argument order. There is no `EXIT` and no \
+         `SEND MAIL TO … SUBJECT …` form.\n",
     );
+    out.push_str(
+        "\n### Compiler directives (file-level declarations, not runtime statements)\n\
+         These lines are consumed while the tool is compiled. Never treat them as \
+         executable calls:\n",
+    );
+    for (_, form) in DIRECTIVES {
+        out.push_str(&format!("- {form}\n"));
+    }
     out.push_str("\n### Full keyword catalog (closed set)\n");
     // Sorted and deduplicated: the list reaches the model verbatim, so a
     // duplicate entry is pure noise in the prompt.
@@ -167,6 +185,19 @@ mod tests {
     }
 
     #[test]
+    fn directives_are_not_executable_signatures() {
+        // `SET SCHEDULE`, `ON EVENT`, `WEBHOOK`, `ON UPDATE OF` and
+        // `USE WEBSITE` are consumed by the compiler; teaching them as runtime
+        // statements produced calls with no dispatch.
+        for (name, _) in DIRECTIVES {
+            assert!(signature_of(name).is_none(), "directive '{name}' has a signature");
+        }
+        let reference = basic_keyword_reference();
+        assert!(reference.contains("Compiler directives"));
+        assert!(reference.contains("Never treat them as executable calls"));
+    }
+
+    #[test]
     fn signature_lookup_is_case_insensitive() {
         assert!(signature_of("send mail").is_some());
         assert!(signature_of("Send Mail").is_some());
@@ -190,7 +221,10 @@ mod tests {
     fn unavailable_verbs_are_never_advertised() {
         // The catalog is the closed set the model may emit. A verb that has no
         // registration belongs in `get_unavailable_keywords()`, never here.
-        let catalog: Vec<String> = get_all_keywords().iter().map(|k| k.to_lowercase()).collect();
+        let catalog: Vec<String> = get_all_keywords()
+            .iter()
+            .map(|k| k.to_lowercase())
+            .collect();
         let reference = basic_keyword_reference();
         let mut seen = std::collections::HashSet::new();
         for (name, alternative) in get_unavailable_keywords() {

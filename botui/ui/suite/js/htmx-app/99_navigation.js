@@ -108,10 +108,19 @@
   }
 
   function initKeyboardShortcuts() {
+    function allowsCommand(e, options) {
+      const kb = window.GBKeyboard;
+      if (kb && typeof kb.commandAllowed === "function") {
+        return kb.commandAllowed(e, options);
+      }
+      return true;
+    }
+
     document.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.shiftKey) {
         const input = document.getElementById("messageInput");
         if (input && document.activeElement === input) {
+          if (!allowsCommand(e, { editor: true })) return;
           e.preventDefault();
           const form = input.closest("form");
           if (form) {
@@ -121,6 +130,7 @@
       }
 
       if (e.key === "/" && document.activeElement.tagName !== "INPUT") {
+        if (!allowsCommand(e, {})) return;
         e.preventDefault();
         const input = document.getElementById("messageInput");
         if (input) input.focus();
@@ -129,6 +139,7 @@
       if (e.key === "Escape") {
         const input = document.getElementById("messageInput");
         if (input && document.activeElement === input) {
+          if (!allowsCommand(e, { editor: true })) return;
           input.blur();
         }
       }

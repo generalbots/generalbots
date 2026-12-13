@@ -62,10 +62,11 @@ pub(super) async fn handle_products_items(
                 products::category,
                 products::price,
                 products::currency,
+                products::unit,
                 products::stock_quantity,
                 products::is_active,
             ))
-            .load::<(Uuid, Option<String>, String, Option<String>, Option<String>, BigDecimal, String, i32, bool)>(&mut conn)
+            .load::<(Uuid, Option<String>, String, Option<String>, Option<String>, BigDecimal, String, String, i32, bool)>(&mut conn)
             .ok()?;
 
         if items.is_empty() {
@@ -73,7 +74,7 @@ pub(super) async fn handle_products_items(
         }
 
         let mut html = String::new();
-        for (id, sku, name, desc, category, price, currency, stock, is_active) in items {
+        for (id, sku, name, desc, category, price, currency, unit, stock, is_active) in items {
             let sku_str = sku.as_deref().filter(|s| !s.is_empty()).unwrap_or("-").to_string();
             let desc_str = desc.unwrap_or_else(String::new);
             let cat_id = category.unwrap_or_else(String::new);
@@ -87,7 +88,7 @@ pub(super) async fn handle_products_items(
             let status_text = if is_active { "Active" } else { "Inactive" };
 
             html.push_str(&format!(
-                "<div class=\"product-card\" data-id=\"{id}\" data-name=\"{name_attr}\" data-sku=\"{sku_attr}\" data-price=\"{price_raw}\" data-currency=\"{currency_attr}\" data-unit=\"unit\" data-category=\"{cat_attr}\">\
+                "<div class=\"product-card\" data-id=\"{id}\" data-name=\"{name_attr}\" data-sku=\"{sku_attr}\" data-price=\"{price_raw}\" data-currency=\"{currency_attr}\" data-unit=\"{unit_attr}\" data-category=\"{cat_attr}\">\
                 <div class=\"product-header\">\
                 <span class=\"product-name\">{}</span>\
                 <span class=\"product-sku\">{}</span>\
@@ -118,6 +119,7 @@ pub(super) async fn handle_products_items(
                 name_attr = html_escape(&name),
                 sku_attr = html_escape(&sku_str),
                 currency_attr = html_escape(&currency),
+                unit_attr = html_escape(&unit),
                 cat_attr = html_escape(&cat_str)
             ));
         }

@@ -58,12 +58,8 @@ impl AgentLoop {
         // defaulting to the code constant when neither carries a value; a
         // `VIBE_RUN_TIMEOUT_SECS` left in a unit file has no effect.
         let policy = crate::policy::for_run(self.state.db_pool(), config.project_id.as_deref());
-        let timeout_duration = Duration::from_secs(
-            config
-                .timeout_seconds
-                .min(policy.run_timeout_secs)
-                .max(1),
-        );
+        let timeout_duration =
+            Duration::from_secs(config.timeout_seconds.min(policy.run_timeout_secs).max(1));
         // #1270 — shared with the LLM retry loop so it can stop retrying
         // when the remaining run time can no longer fit another attempt.
         let deadline = tokio::time::Instant::now() + timeout_duration;

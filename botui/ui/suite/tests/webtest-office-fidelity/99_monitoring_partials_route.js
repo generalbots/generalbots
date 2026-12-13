@@ -127,4 +127,60 @@ h.staticTest("#3385 live view has no decorative SMIL motion and exposes provenan
   contains(live, 'data-telemetry-retry', "a stopped feed must offer an explicit retry");
 });
 
+h.staticTest("#3551 every live tile opens a timestamped drilldown with history and actions", function () {
+  var live = h.readRepo(PARTIAL_DIR + "01_live_view.html");
+  contains(live, 'id="telemetry-drilldown"', "the drilldown panel must ship with the live partial");
+  contains(live, 'data-drilldown-readings', "the drilldown needs a readings list");
+  contains(live, 'data-drilldown-transitions', "the drilldown needs a status-change list");
+  contains(live, 'data-drilldown-trace', "the drilldown needs a source-trace list");
+  contains(live, 'data-drilldown-actions', "the drilldown needs an action row");
+  contains(live, 'aria-live="polite"', "drilldown status writes must be announced");
+  contains(live, "/suite/monitoring/telemetry-drilldown.css", "the drilldown stylesheet must ship");
+  contains(live, "/suite/monitoring/live-drilldown.js", "the drilldown script must ship");
+
+  var drill = h.readRepo(MON_DIR + "/live-drilldown.js");
+  contains(drill, '"/api/monitoring/live/tile/"', "the tile endpoint URL must be the committed one");
+  contains(drill, "data-drillable", "tiles and service nodes must be marked focusable");
+  contains(drill, 'setAttribute("role", "button")', "a tile must be reachable as a button");
+  contains(drill, "AbortController", "in-flight drilldown reads must be abortable");
+  contains(drill, 'event.key === "Escape"', "the drilldown must close with Escape");
+  h.assert(drill.split("\n").length < 450, "the drilldown script must stay under 450 lines");
+});
+
+h.staticTest("#3551 the tile endpoint and its bounded history are registered server-side", function () {
+  var lib = h.readRepo("botserver/crates/botmonitoring/src/lib.rs");
+  contains(lib, '"/api/monitoring/live/tile/:id"', "the drilldown route must be registered");
+  contains(lib, "tile_drilldown::tile::<S>", "the route must point at the drilldown handler");
+  contains(lib, "pub mod tile_history;", "the history store must be part of the crate");
+
+  var history = h.readRepo("botserver/crates/botmonitoring/src/tile_history.rs");
+  contains(history, "WINDOW_SECONDS", "history must declare its retention window");
+  contains(history, "SAMPLED_STATUS", "archived collector points must be labelled honestly");
+  contains(history, "pub(super) fn transitions", "history must expose status changes");
+
+  var drilldown = h.readRepo("botserver/crates/botmonitoring/src/tile_drilldown.rs");
+  contains(drilldown, 'stage: "observe"', "the trace must timestamp the observation");
+  contains(drilldown, 'stage: "classify"', "the trace must timestamp the freshness decision");
+  contains(drilldown, "available:", "an unprobed tile must report itself unavailable");
+  contains(drilldown, "monitoring-tile-action-retry", "the handler must offer a retry action");
+});
+
+h.staticTest("#3551 all ten locale catalogs translate the drilldown keys", function () {
+  var locales = ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
+  var keys = [
+    "monitoring-tile-title",
+    "monitoring-tile-readings",
+    "monitoring-tile-transitions",
+    "monitoring-tile-trace",
+    "monitoring-tile-action-retry",
+    "monitoring-tile-stage-observe"
+  ];
+  locales.forEach(function (locale) {
+    var catalog = h.readRepo("botlib/locales/" + locale + "/suite-system.ftl");
+    keys.forEach(function (key) {
+      contains(catalog, key + " =", locale + " must translate " + key);
+    });
+  });
+});
+
 h.note("#2961: static guard only — the 404'd partial ships and is locally served by current code; a stale deployed botui/static root is the host-side cause. No browser, server, cargo or host evidence asserted here. A host-reachable runner must confirm GET /suite/monitoring/partials/01_live_view.html is 200 after the current botui binary and suite tree are deployed.");

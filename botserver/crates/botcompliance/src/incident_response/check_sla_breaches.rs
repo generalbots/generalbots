@@ -6,7 +6,8 @@ impl IncidentResponseService {
         let mut incidents = self.incidents.write().await;
 
         for incident in incidents.values_mut() {
-            if incident.status.is_active() && !incident.sla_breach && now > incident.response_due_at {
+            if incident.status.is_active() && !incident.sla_breach && now > incident.response_due_at
+            {
                 incident.sla_breach = true;
                 incident.sla_breach_at = Some(now);
                 incident.updated_at = now;
@@ -73,9 +74,7 @@ impl IncidentResponseService {
         let total = filtered.len() as u64;
         let total_pages = total.div_ceil(u64::from(per_page)) as u32;
         let start = ((page - 1) as usize).saturating_mul(per_page as usize);
-        let end = start
-            .saturating_add(per_page as usize)
-            .min(filtered.len());
+        let end = start.saturating_add(per_page as usize).min(filtered.len());
 
         let summaries: Vec<IncidentSummary> = if start >= filtered.len() {
             Vec::new()
@@ -118,9 +117,15 @@ impl IncidentResponseService {
         let mut open_incidents: u64 = 0;
 
         for incident in incidents.values() {
-            *by_severity.entry(incident.severity.as_str().to_string()).or_insert(0) += 1;
-            *by_category.entry(incident.category.as_str().to_string()).or_insert(0) += 1;
-            *by_status.entry(incident.status.as_str().to_string()).or_insert(0) += 1;
+            *by_severity
+                .entry(incident.severity.as_str().to_string())
+                .or_insert(0) += 1;
+            *by_category
+                .entry(incident.category.as_str().to_string())
+                .or_insert(0) += 1;
+            *by_status
+                .entry(incident.status.as_str().to_string())
+                .or_insert(0) += 1;
 
             if incident.sla_breach {
                 sla_breaches += 1;

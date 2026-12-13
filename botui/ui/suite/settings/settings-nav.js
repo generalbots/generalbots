@@ -35,9 +35,13 @@
     var rail = sidebar();
     var shade = overlay();
     var toggle = toggleButton();
+    var compact = mediaCompact();
     if (rail) {
       rail.classList.toggle("open", open);
-      rail.setAttribute("aria-hidden", open || !mediaCompact() ? "false" : "true");
+      // Desktop keeps the rail in the accessibility tree; compact keeps it
+      // hidden from assistive tech until the drawer is opened.
+      if (!compact) rail.removeAttribute("aria-hidden");
+      else rail.setAttribute("aria-hidden", open ? "false" : "true");
     }
     if (shade) shade.classList.toggle("show", open);
     if (toggle) toggle.setAttribute("aria-expanded", open ? "true" : "false");
@@ -159,14 +163,28 @@
   if (window.matchMedia) {
     var query = window.matchMedia(COMPACT);
     var onChange = function () {
-      if (!mediaCompact()) {
-        setState(false);
-        var rail = sidebar();
-        if (rail) rail.removeAttribute("aria-hidden");
-      }
+      // Entering compact must start closed and hidden from assistive tech;
+      // leaving compact restores the rail with no aria-hidden attribute.
+      setState(false);
     };
     if (typeof query.addEventListener === "function") query.addEventListener("change", onChange);
     else if (typeof query.addListener === "function") query.addListener(onChange);
+  }
+
+  // The settings sidebar is swapped in by htmx after this module runs, so the
+  // compact aria-hidden/aria-expanded pair is applied when the rail appears.
+  function syncDrawerState() {
+    var rail = sidebar();
+    if (!rail || rail.dataset.gbDrawerReady === "1") return;
+    rail.dataset.gbDrawerReady = "1";
+    setState(false);
+  }
+
+  document.addEventListener("htmx:afterSwap", syncDrawerState);
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", syncDrawerState);
+  } else {
+    syncDrawerState();
   }
 
   function initFromHash() {

@@ -51,6 +51,9 @@
                     <p class="contact-title">${escapeHtml(contact.title || "")}</p>
                     <p class="contact-company">${escapeHtml(contact.company || "")}</p>
                     ${contact.status ? `<span class="badge contact-status">${escapeHtml(contact.status)}</span>` : ""}
+                    ${typeof scope.contactKindLabel === "function"
+                        ? `<span class="badge contact-kind-badge">${escapeHtml(scope.contactKindLabel(contact))}</span>`
+                        : ""}
                 </div>
                 <div class="contact-fields">
                     <div class="field"><label>${escapeHtml(peopleT("attendant-channel-email", "Email"))}</label><p>${escapeHtml(contact.email || "—")}</p></div>
@@ -69,8 +72,9 @@
                 <div class="contact-quick-actions">
                     <button type="button" class="action-btn" data-action="refer-hr">${escapeHtml(peopleT("people-refer-hr", "Refer to HR"))}</button>
                     <button type="button" class="action-btn" data-action="merge-duplicate" hidden>${escapeHtml(peopleT("people-merge-duplicate", "Merge duplicate"))}</button>
-                    <button type="button" class="action-btn" data-action="chat">${escapeHtml(peopleT("people-chat", "Chat"))}</button>
-                    <button type="button" class="action-btn" data-action="email">${escapeHtml(peopleT("people-email-action", "Email"))}</button>
+                    <button type="button" class="action-btn" data-action="chat">${escapeHtml(peopleT("people-message-contact", "Message contact"))}</button>
+                    <button type="button" class="action-btn" data-action="ask">${escapeHtml(peopleT("people-ask-profile", "Ask about profile"))}</button>
+                    <button type="button" class="action-btn" data-gb-send-email data-to="${escapeAttr(contact.email || "")}" data-app="people" data-entity="contact" data-record-id="${escapeAttr(contact.id)}" data-record-label="${escapeAttr(name)}" ${contact.email ? "" : "hidden"}>${escapeHtml(peopleT("people-email-action", "Email"))}</button>
                 </div>
                 ${contact.notes ? `<div class="detail-notes">${escapeHtml(contact.notes)}</div>` : ""}
                 ${tags ? `<div class="detail-tags">${tags}</div>` : ""}
@@ -278,7 +282,7 @@
                     label = person.email ? `${label} <${person.email}>` : `${label} [${String(person.id).slice(0, 8)}]`;
                 }
                 const draftKey = `gb-chat-draft:person:${contactId}`;
-                const draft = peopleT("people-chat-draft-prefix", "About {name}:", { name: label }) + " ";
+                const draft = peopleT("people-message-draft", "Draft a message to {name} for my review. Do not send it.", { name: label }) + " ";
 
                 function seedDraft() {
                     const input = document.getElementById("messageInput");
@@ -327,9 +331,26 @@
             });
         }
 
-        function sendEmail(email) {
-            if (!email) return;
-            showPeopleNotice(peopleT("people-email-disabled", "E-mail actions are disabled"), "info");
+        function sendEmail(email, contact) {
+            const address = String(email || "").trim();
+            if (!address) {
+                showPeopleNotice(peopleT("mail-record-no-recipient", "This record has no email address"), "info");
+                return;
+            }
+            if (!window.GBSendEmail || typeof window.GBSendEmail.compose !== "function") {
+                showPeopleNotice(peopleT("people-email-disabled", "E-mail actions are disabled"), "info");
+                return;
+            }
+            const person = contact || state.currentContact || {};
+            window.GBSendEmail.compose({
+                to: address,
+                record: {
+                    app: "people",
+                    entity: "contact",
+                    id: person.id || "",
+                    label: contactLabel(person) || address
+                }
+            });
         }
 
         function scheduleMeeting(contactId) {

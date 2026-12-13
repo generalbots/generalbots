@@ -10,7 +10,9 @@ use uuid::Uuid;
 
 use botsecurity_auth::auth_api::types::AuthenticatedUser;
 
-use crate::agents::{AgentDef, AgentRun, AgentUsage, AgentsRef, ExecAgentRequest, RegisterAgentRequest};
+use crate::agents::{
+    AgentDef, AgentRun, AgentUsage, AgentsRef, ExecAgentRequest, RegisterAgentRequest,
+};
 
 #[derive(Debug, Serialize)]
 pub struct AgentsResponse {
@@ -28,35 +30,75 @@ type ApiResult = (StatusCode, Json<AgentsResponse>);
 fn ok_agent(agent: AgentDef) -> ApiResult {
     (
         StatusCode::OK,
-        Json(AgentsResponse { success: true, agent: Some(agent), agents: None, run: None, runs: None, usage: None, error: None }),
+        Json(AgentsResponse {
+            success: true,
+            agent: Some(agent),
+            agents: None,
+            run: None,
+            runs: None,
+            usage: None,
+            error: None,
+        }),
     )
 }
 
 fn ok_agents(agents: Vec<AgentDef>) -> ApiResult {
     (
         StatusCode::OK,
-        Json(AgentsResponse { success: true, agent: None, agents: Some(agents), run: None, runs: None, usage: None, error: None }),
+        Json(AgentsResponse {
+            success: true,
+            agent: None,
+            agents: Some(agents),
+            run: None,
+            runs: None,
+            usage: None,
+            error: None,
+        }),
     )
 }
 
 fn ok_run(run: AgentRun) -> ApiResult {
     (
         StatusCode::OK,
-        Json(AgentsResponse { success: true, agent: None, agents: None, run: Some(run), runs: None, usage: None, error: None }),
+        Json(AgentsResponse {
+            success: true,
+            agent: None,
+            agents: None,
+            run: Some(run),
+            runs: None,
+            usage: None,
+            error: None,
+        }),
     )
 }
 
 fn ok_runs(runs: Vec<AgentRun>) -> ApiResult {
     (
         StatusCode::OK,
-        Json(AgentsResponse { success: true, agent: None, agents: None, run: None, runs: Some(runs), usage: None, error: None }),
+        Json(AgentsResponse {
+            success: true,
+            agent: None,
+            agents: None,
+            run: None,
+            runs: Some(runs),
+            usage: None,
+            error: None,
+        }),
     )
 }
 
 fn ok_usage(usage: AgentUsage) -> ApiResult {
     (
         StatusCode::OK,
-        Json(AgentsResponse { success: true, agent: None, agents: None, run: None, runs: None, usage: Some(usage), error: None }),
+        Json(AgentsResponse {
+            success: true,
+            agent: None,
+            agents: None,
+            run: None,
+            runs: None,
+            usage: Some(usage),
+            error: None,
+        }),
     )
 }
 
@@ -64,14 +106,25 @@ fn err(msg: String) -> ApiResult {
     log::error!("Vibe agents API error: {msg}");
     (
         StatusCode::OK,
-        Json(AgentsResponse { success: false, agent: None, agents: None, run: None, runs: None, usage: None, error: Some(msg) }),
+        Json(AgentsResponse {
+            success: false,
+            agent: None,
+            agents: None,
+            run: None,
+            runs: None,
+            usage: None,
+            error: Some(msg),
+        }),
     )
 }
 
 pub fn agents_router(agents: AgentsRef) -> Router {
     Router::new()
         .route("/api/vibe/agents", get(list_agents).post(register_agent))
-        .route("/api/vibe/agents/:agent_id", get(get_agent).delete(delete_agent))
+        .route(
+            "/api/vibe/agents/:agent_id",
+            get(get_agent).delete(delete_agent),
+        )
         .route("/api/vibe/agents/:agent_id/exec", post(exec_agent))
         .route("/api/vibe/agents/:agent_id/runs", get(list_runs))
         .route("/api/vibe/agents/:agent_id/usage", get(get_usage))
@@ -115,7 +168,15 @@ async fn delete_agent(
     if agents.delete(&agent_id).await {
         (
             StatusCode::OK,
-            Json(AgentsResponse { success: true, agent: None, agents: None, run: None, runs: None, usage: None, error: None }),
+            Json(AgentsResponse {
+                success: true,
+                agent: None,
+                agents: None,
+                run: None,
+                runs: None,
+                usage: None,
+                error: None,
+            }),
         )
     } else {
         err(format!("agent {agent_id} not found"))

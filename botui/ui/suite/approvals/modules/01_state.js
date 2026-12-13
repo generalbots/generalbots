@@ -105,7 +105,7 @@ window.GBApprovals = (function () {
     return text;
   }
 
-  var state = { records: [], selectedId: null, record: null };
+  var state = { records: [], selectedId: null, record: null, listState: "loading" };
 
   function setStatus(message, isError) {
     var el = document.getElementById("apprStatus");

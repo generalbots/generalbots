@@ -162,7 +162,7 @@ fn acl_from_permissions(state: &DocState, doc_id: &str, owner: &str, org: &str) 
         let Some(role) = policy_role(&row.role) else {
             continue;
         };
-        match row.grantee_type.as_str() {
+        match row.grantee_type.trim().to_ascii_lowercase().as_str() {
             "user" => acl.grant_user(row.grantee_id, role),
             // Group ids are recorded as written; `DocUser` carries no group
             // memberships, so a group grant cannot be matched here yet.

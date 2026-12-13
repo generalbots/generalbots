@@ -30,26 +30,81 @@ pub struct TableClass {
 
 /// Reviewed tables. The first column is the legacy name; the second the GB
 /// target entity; the third an optional natural key used for duplicates.
+///
+/// #3327 — the targets name the app that ships the capability today. Before
+/// the rename they pointed at crates that never existed (`people.companies`,
+/// `campaigns.leads`, `sales.price_books`), so a cutover manifest could claim
+/// a destination no screen served. `SHIPPED_TARGETS` below is the proof list
+/// and the module tests refuse a target that is neither shipped nor a declared
+/// gap.
 const REVIEWED: &[(&str, &str, Option<&str>)] = &[
-    ("contacts", "people.contacts", Some("email")),
-    ("accounts", "people.companies", Some("name")),
-    ("companies", "people.companies", Some("name")),
-    ("leads", "campaigns.leads", Some("email")),
-    ("deals", "sales.deals", Some("name")),
-    ("opportunities", "sales.deals", Some("name")),
-    ("pipeline_stages", "sales.pipeline_stages", Some("name")),
-    ("activities", "sales.activities", None),
+    ("contacts", "xrm.contacts", Some("email")),
+    ("accounts", "xrm.accounts", Some("name")),
+    ("companies", "xrm.accounts", Some("name")),
+    ("leads", "xrm.leads", Some("email")),
+    ("deals", "xrm.deals", Some("name")),
+    ("opportunities", "xrm.opportunities", Some("name")),
+    ("pipeline_stages", "xrm.pipeline_stages", Some("name")),
+    ("activities", "xrm.activities", None),
     ("notes", "workspace.notes", None),
     ("attachments", "drive.files", None),
     ("users", "directory.users", Some("email")),
-    ("teams", "directory.groups", Some("name")),
-    ("products", "inventory.products", Some("sku")),
-    ("price_books", "sales.price_books", Some("name")),
-    ("quotes", "sales.quotes", Some("number")),
-    ("orders", "sales.orders", Some("number")),
+    ("teams", "people.teams", Some("name")),
+    ("products", "products", Some("sku")),
+    ("price_books", "products.price_lists", Some("name")),
+    ("quotes", "xrm.quotes", Some("number")),
+    ("orders", "xrm.orders", Some("number")),
 ];
 
+/// #3327 — GB target → canonical route that proves the capability shipped.
+/// Mirrors `botxrm::compat::SHIPPED_ROUTES`; the rows no mapped table reaches
+/// belong to the offline importers (`scripts/xrm/import_*.py`).
+const SHIPPED_TARGETS: &[(&str, &str)] = &[
+    ("xrm.contacts", "/api/xrm/contacts"),
+    ("xrm.accounts", "/api/xrm/accounts"),
+    ("xrm.leads", "/api/xrm/leads"),
+    ("xrm.deals", "/api/xrm/deals"),
+    ("xrm.opportunities", "/api/xrm/opportunities"),
+    ("xrm.pipeline_stages", "/api/xrm/pipeline/stages"),
+    ("xrm.activities", "/api/xrm/activities"),
+    ("xrm.quotes", "/api/xrm/quotes"),
+    ("xrm.orders", "/api/xrm/orders"),
+    ("xrm.campaigns", "/api/xrm/campaigns"),
+    ("drive.files", "/api/files/list"),
+    ("directory.users", "/api/users"),
+    ("people.teams", "/api/people/teams"),
+    // `scripts/xrm/import_people.py` (#3322) — public people, private HR fields
+    // and recruitment postings.
+    ("people", "/api/people"),
+    ("people_private", "/api/people"),
+    ("people.jobs", "/api/people/skills"),
+    // `scripts/xrm/import_campaigns.py` (#3319).
+    ("xrm.campaign_templates", "/api/xrm/campaigns"),
+    ("xrm.campaign_targets", "/api/xrm/campaigns"),
+    ("xrm.campaign_messages", "/api/xrm/campaigns"),
+    ("xrm.campaign_suppressions", "/api/xrm/lists"),
+    // `scripts/xrm/import_finance.py` (#3323) — customers and ledger entries.
+    ("billing.customers", "/api/billing/invoices"),
+    ("billing.ledger", "/api/billing/invoices"),
+    // `scripts/xrm/import_okr.py` — OKR, knowledge, products and work items.
+    ("goals", "/api/goals"),
+    ("docs", "/api/docs"),
+    ("products", "/api/products"),
+    ("products.price_lists", "/api/products/price-lists"),
+    ("tasks", "/api/tasks"),
+    // `scripts/vault/import_credentials.py` (#3321).
+    ("vault", "/api/vault/items"),
+];
+
+/// #3327 — reviewed targets with no GB server surface. Kept explicit so the
+/// gap is a decision with a reason, never an unresolved target string.
+const KNOWN_GAPS: &[(&str, &str)] = &[(
+    "workspace.notes",
+    "the notes/notepad apps are client-local; XRM comments cover record notes",
+)];
+
 const ARCHIVE_REASON: &str = "retained for records; not imported";
+
 
 /// Classify one legacy table by name. Unknown tables are archive-only.
 pub fn classify(table: &str) -> TableClass {
@@ -85,14 +140,31 @@ pub fn classify(table: &str) -> TableClass {
 fn area_of(target: &str) -> &'static str {
     match target.split('.').next().unwrap_or("xrm") {
         "people" => "people",
-        "campaigns" => "campaigns",
-        "sales" => "sales",
+        "products" => "products",
         "workspace" => "workspace",
         "drive" => "drive",
         "directory" => "directory",
-        "inventory" => "inventory",
         _ => "xrm",
     }
+}
+
+/// The reviewed legacy tables, for the parity tests and the migration report.
+pub(crate) fn reviewed() -> &'static [(&'static str, &'static str, Option<&'static str>)] {
+    REVIEWED
+}
+
+/// The canonical route that proves a reviewed target shipped (`None` for a
+/// declared gap).
+pub(crate) fn shipped_route(target: &str) -> Option<&'static str> {
+    SHIPPED_TARGETS
+        .iter()
+        .find(|(candidate, _)| *candidate == target)
+        .map(|(_, route)| *route)
+}
+
+/// Declared gaps: reviewed targets with no GB server surface.
+pub(crate) fn known_gaps() -> &'static [(&'static str, &'static str)] {
+    KNOWN_GAPS
 }
 
 /// Decision for one table in the operator's map.
@@ -231,7 +303,7 @@ mod tests {
         let class = classify("contacts");
         assert!(!class.archive_only);
         assert_eq!(class.natural_key, Some("email"));
-        assert_eq!(class.target, Some("people.contacts"));
+        assert_eq!(class.target, Some("xrm.contacts"));
     }
 
     #[test]
@@ -239,6 +311,68 @@ mod tests {
         for (name, target, _) in REVIEWED {
             assert!(!name.starts_with("crm_"));
             assert!(!target.contains("crm_"));
+        }
+    }
+
+    #[test]
+    fn every_reviewed_target_is_shipped_or_a_declared_gap() {
+        for (legacy, target, _) in reviewed() {
+            let shipped = shipped_route(target).is_some();
+            let gap = known_gaps().iter().any(|(candidate, _)| *candidate == target);
+            assert!(
+                shipped || gap,
+                "legacy table {legacy} maps to {target}, which no app ships and no gap declares"
+            );
+            assert!(!(shipped && gap), "{target} cannot be shipped and a gap");
+            if let Some(route) = shipped_route(target) {
+                assert!(route.starts_with("/api/"), "{target} names {route}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_declared_gap_list_matches_the_unshipped_targets() {
+        let mut gaps: Vec<&str> = reviewed()
+            .iter()
+            .map(|(_, target, _)| *target)
+            .filter(|target| shipped_route(target).is_none())
+            .collect();
+        gaps.sort_unstable();
+        gaps.dedup();
+        let declared: Vec<&str> = known_gaps().iter().map(|(target, _)| *target).collect();
+        assert_eq!(gaps, declared);
+        assert_eq!(gaps, ["workspace.notes"]);
+        for (_, reason) in known_gaps() {
+            assert!(!reason.trim().is_empty());
+        }
+    }
+
+    #[test]
+    fn importer_areas_have_a_shipped_target() {
+        // The offline importers write areas the connector's REVIEWED list does
+        // not scan: people/jobs (#3322), campaigns (#3319), finance (#3323),
+        // OKR/knowledge/products/work items, and credentials (#3321).
+        for target in [
+            "people",
+            "people.jobs",
+            "xrm.campaigns",
+            "xrm.campaign_templates",
+            "xrm.campaign_targets",
+            "xrm.campaign_messages",
+            "xrm.campaign_suppressions",
+            "billing.customers",
+            "billing.ledger",
+            "goals",
+            "docs",
+            "products",
+            "products.price_lists",
+            "tasks",
+            "vault",
+        ] {
+            assert!(
+                shipped_route(target).is_some(),
+                "importer area {target} has no shipped route"
+            );
         }
     }
 }

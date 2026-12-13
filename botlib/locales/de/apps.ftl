@@ -1592,3 +1592,49 @@ clock-ask-question = Wie ändere ich die in der Uhr angezeigte Zeitzone und wie 
 clock-ask-context = Uhr · {mode}
 clock-chat-unavailable = Chat ist hier nicht verfügbar. Öffnen Sie Chat vom Desktop aus, um nach Zeitzonen zu fragen.
 clock-lap = Runde {n}
+
+# semantic i18n key (#3600)
+kyc-signature-purpose = Zweck: Unterschreiben Sie das hier angezeigte Dokument, um zu bestätigen, dass Sie es geprüft haben.
+kyc-signature-instructions = Zeichnen Sie Ihre Unterschrift im Feld oder verwenden Sie die Tastatur. Ihre Unterschrift wird nur an die im Prüfschritt angezeigte Dokumentrevision gebunden.
+kyc-signature-status-label = Signaturstatus
+kyc-signature-status-ready = Bereit — noch keine Unterschrift erfasst.
+kyc-signature-status-drawing = Entwurf in Arbeit — nichts übermittelt.
+kyc-signature-status-review = Prüfung erforderlich — bestätigen Sie vor dem Signieren die genaue Dokumentrevision.
+kyc-signature-status-submitting = Unterschrift wird übermittelt…
+kyc-signature-status-submitted = Unterschrift erfolgreich übermittelt.
+kyc-signature-status-error = Es wurde nichts übermittelt. Ihr Entwurf bleibt erhalten; prüfen Sie die Verbindung und versuchen Sie es erneut.
+kyc-signature-status-restored = Entwurf für dieses Dokument wiederhergestellt — nichts übermittelt.
+kyc-signature-keyboard-help = Tastatursignatur: Fokussieren Sie das Feld, bewegen Sie sich mit den Pfeiltasten, drücken Sie Leertaste oder Eingabe für einen Punkt, Escape zum Beenden eines Strichs und Rücktaste zum Rückgängigmachen.
+kyc-signature-alt-summary = Genehmigte Alternative oder unterstützte Signatur
+kyc-signature-alt-body = Wenn die Richtlinie eine genehmigte Alternative zulässt, verwenden Sie die von Ihrem Compliance-Team bereitgestellte Methode. Das Eingeben eines Namens ist keine Unterschrift und senkt niemals die Identitätssicherheit. Wenn Sie nicht zeichnen oder die Tastatur verwenden können, fordern Sie eine unterstützte Signatur an; das Dokument bleibt unsigniert, bis die genehmigte Methode abgeschlossen ist.
+kyc-signature-review-title = Vor dem Signieren prüfen
+kyc-signature-review-hint = Bestätigen Sie, dass dies die genaue Revision ist, die Sie signieren möchten. Beim Übermitteln wird Ihre Unterschrift dieser Revision zugeordnet.
+kyc-signature-review-document = Dokument
+kyc-signature-review-revision = Revision
+kyc-signature-review-signer = Unterzeichner
+kyc-signature-review-method = Methode
+kyc-signature-review-confirm = Ich habe diese genaue Dokumentrevision geprüft und bestätige meine Unterschrift.
+kyc-signature-review-back = Zurück zum Signieren
+kyc-signature-review-submit = Bestätigen und signieren
+kyc-signature-clear-confirm = Diesen Signaturntwurf verwerfen? Er wurde nicht übermittelt.
+kyc-signature-leave-confirm = Signaturfeld schließen? Ihr Entwurf bleibt erhalten und es wird nichts übermittelt.
+kyc-signature-draw-required = Fügen Sie Ihre Unterschrift hinzu, bevor Sie zur Prüfung wechseln.
+kyc-signature-no-document = Kein Dokument ausgewählt. Wählen Sie ein Dokument, das auf eine Unterschrift wartet.
+kyc-signature-method-draw = Gezeichnet
+kyc-signature-method-keyboard = Tastatur
+kyc-signature-method-mixed = Gezeichnet und Tastatur
+kyc-action-undo-signature = Rückgängig
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+calculator-history-empty = Noch keine Berechnungen.
+calculator-edit-expression = Diesen Ausdruck bearbeiten
+calculator-insert-result = Ergebnis an der Einfügemarke einfügen
+calculator-clear-entry = Eingabe löschen
+calculator-invalid = Dieser Ausdruck kann nicht berechnet werden. Bearbeiten Sie ihn und versuchen Sie es erneut.
+calculator-explain = Erklären
+calculator-explain-title = Diese Berechnung erklären
+calculator-explain-question = Können Sie erklären, wie diese Berechnung funktioniert?
+calculator-explain-context = Berechnung: {label}
+calculator-chat-unavailable = Chat ist hier nicht verfügbar. Öffnen Sie Chat vom Desktop aus, um eine Berechnung zu erklären.

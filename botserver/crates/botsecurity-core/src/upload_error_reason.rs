@@ -77,7 +77,10 @@ mod tests {
             phrase(&locale("en"), Reason::ScanFailed),
             "the malware scan could not be completed"
         );
-        assert_eq!(phrase(&locale("de"), Reason::MalwareDetected), "malware detected");
+        assert_eq!(
+            phrase(&locale("de"), Reason::MalwareDetected),
+            "malware detected"
+        );
     }
 
     #[test]

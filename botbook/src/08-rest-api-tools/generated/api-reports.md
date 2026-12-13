@@ -13,13 +13,13 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/reports/billing/monthly` | schema not modeled | no | `botserver/crates/botanalytics/src/reports/billing_payments.rs` |
 | GET | `/api/reports/billing/payments` | schema not modeled | no | `botserver/crates/botanalytics/src/reports/billing_payments.rs` |
 | GET | `/api/reports/billing/revenue` | schema not modeled | no | `botserver/crates/botanalytics/src/reports/billing_payments.rs` |
-| GET | `/api/reports/crm/conversion` | schema not modeled | no | `botserver/crates/botanalytics/src/reports/billing_payments.rs` |
-| GET | `/api/reports/crm/forecast` | schema not modeled | no | `botserver/crates/botanalytics/src/reports/billing_payments.rs` |
-| GET | `/api/reports/crm/pipeline` | schema not modeled | no | `botserver/crates/botanalytics/src/reports/billing_payments.rs` |
-| GET | `/api/reports/crm/won-lost` | schema not modeled | no | `botserver/crates/botanalytics/src/reports/billing_payments.rs` |
 | GET | `/api/reports/support/ai-rate` | schema not modeled | no | `botserver/crates/botanalytics/src/reports/billing_payments.rs` |
 | GET | `/api/reports/support/by-category` | schema not modeled | no | `botserver/crates/botanalytics/src/reports/billing_payments.rs` |
 | GET | `/api/reports/support/by-priority` | schema not modeled | no | `botserver/crates/botanalytics/src/reports/billing_payments.rs` |
 | GET | `/api/reports/support/resolution-time` | schema not modeled | no | `botserver/crates/botanalytics/src/reports/billing_payments.rs` |
+| GET | `/api/reports/xrm/conversion` | schema not modeled | no | `botserver/crates/botanalytics/src/reports/billing_payments.rs` |
+| GET | `/api/reports/xrm/forecast` | schema not modeled | no | `botserver/crates/botanalytics/src/reports/billing_payments.rs` |
+| GET | `/api/reports/xrm/pipeline` | schema not modeled | no | `botserver/crates/botanalytics/src/reports/billing_payments.rs` |
+| GET | `/api/reports/xrm/won-lost` | schema not modeled | no | `botserver/crates/botanalytics/src/reports/billing_payments.rs` |
 
 [All families](./README.md)

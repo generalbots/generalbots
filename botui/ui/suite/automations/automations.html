@@ -1,6 +1,8 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/automations/automations-board.css?v=1" />
 <link rel="stylesheet" href="/suite/automations/automations-run-steps.css?v=1" />
+<link rel="stylesheet" href="/suite/automations/automations-runs.css?v=1" />
+<link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" />
 
 <div class="gb-app auto-app" id="automations-app" data-gb-app="automations">
   <header class="auto-header">
@@ -18,6 +20,9 @@
   <div class="auto-state" id="auto-state" role="status"></div>
 
   <div class="auto-board" id="auto-board"></div>
+
+  <aside class="auto-run-inspector" id="auto-run-inspector" hidden role="dialog"
+         aria-modal="false" aria-labelledby="auto-run-inspector-title"></aside>
 
   <section class="auto-section" aria-label="Conversation jobs" data-i18n-aria-label="automations-conversation-jobs">
     <div class="auto-section-head">
@@ -130,3 +135,5 @@
 
 <script src="/suite/automations/automations-state.js?v=1"></script>
 <script src="/suite/automations/automations-render.js?v=1"></script>
+<script src="/suite/js/entity-chat.js?v=1"></script>
+<script src="/suite/automations/automations-runs.js?v=1"></script>

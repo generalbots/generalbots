@@ -129,6 +129,25 @@
     window.toggleFullscreen = function() {
         var room = document.getElementById('meeting-room');
         if (!room) return;
+        if (window.GBInputMode) {
+            if (window.GBInputMode.isActive('meet-fullscreen')) {
+                window.GBInputMode.exit('meet-fullscreen', { reason: 'button' });
+                return;
+            }
+            window.GBInputMode.enter({
+                name: 'meet-fullscreen',
+                labelKey: 'input-mode-destination-meeting',
+                labelFallback: 'Meeting',
+                destination: meetT('meet-input-destination', 'the meeting'),
+                keyboard: false,
+                fullscreen: true,
+                fullscreenElement: room,
+                exitOnFullscreenLoss: true,
+                exitLabelKey: 'window-exit-fullscreen',
+                exitFallback: 'Exit fullscreen'
+            });
+            return;
+        }
         if (document.fullscreenElement) {
             document.exitFullscreen();
         } else if (room.requestFullscreen) {

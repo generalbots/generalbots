@@ -538,3 +538,12 @@ chat-drive-parity-copy-link = Copier le lien
 chat-oauth-connected = Fournisseur connecté avec succès.
 chat-oauth-not-completed = La connexion au fournisseur n'a pas été terminée.
 chat-oauth-retry = Réessayer
+
+# #3465 — sélection active transmise au chat sans envoi ni perte du brouillon
+selection-context-label = { $app } · { $type } · { $title }
+selection-context-remove = Retirer le contexte
+selection-context-announce = Contexte ajouté : { $title }. Votre brouillon est conservé.
+selection-context-cleared = Contexte retiré.
+selection-prefill-line = [Contexte : { $app } · { $type } · { $title } · #{ $id }]
+selection-type-text = texte
+selection-type-item = élément

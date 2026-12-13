@@ -982,3 +982,22 @@ templates-channel-whatsapp = WhatsApp
 templates-channel-social = 소셜
 templates-empty-catalog = 아직 메시지 템플릿이 없습니다 — 첫 템플릿을 만드세요.
 templates-unknown-variable = [변수]
+
+# #3614 — 템플릿 변경이 예약 메시지에 적용되기 전 영향 미리보기.
+templates-impact-title = 영향을 받는 예약 메시지
+templates-impact-summary = 예약 메시지 { $count }개가 아직 이 템플릿을 사용합니다. 저장하면 전송 내용이 업데이트됩니다.
+templates-impact-checking = 영향을 받는 예약 메시지를 확인하는 중…
+templates-impact-failed = 영향을 받는 예약 메시지를 확인할 수 없습니다: { $reason }
+templates-impact-confirm = 저장하고 메시지 { $count }개 업데이트
+templates-impact-cancel = 계속 편집
+templates-impact-unscheduled = 전송 날짜 없음
+templates-impact-status = 상태
+templates-impact-channel = 채널
+templates-impact-scheduled-for = 예약 시간
+
+# #3593 — 표 이름, 결과 수, 정렬 방향
+table-result-count = 결과 { $count }개
+table-result-count-one = 결과 1개
+table-no-results = 결과 없음
+table-sort-ascending = { $column } 기준 오름차순 정렬
+table-sort-descending = { $column } 기준 내림차순 정렬

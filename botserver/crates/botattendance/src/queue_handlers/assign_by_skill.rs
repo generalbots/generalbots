@@ -102,7 +102,11 @@ pub async fn assign_by_skill(
             if e.contains("not transferred") {
                 api_error(&locale, StatusCode::CONFLICT, "error-attendance-not-queued")
             } else {
-                api_error(&locale, StatusCode::INTERNAL_SERVER_ERROR, "error-db-unavailable")
+                api_error(
+                    &locale,
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "error-db-unavailable",
+                )
             }
         }
         Err(e) => {

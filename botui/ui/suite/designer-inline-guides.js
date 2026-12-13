@@ -167,8 +167,10 @@
       var node = S.nodes.get(id);
       var el = nodeEl(id);
       if (!node || !el) return;
-      el.style.left = map[id].x + "px";
-      el.style.top = map[id].y + "px";
+      node.x = map[id].x;
+      node.y = map[id].y;
+      el.style.left = node.x + "px";
+      el.style.top = node.y + "px";
     });
     updateConnections();
   }

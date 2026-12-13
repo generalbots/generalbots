@@ -101,7 +101,7 @@ pub async fn bulk_leads(
                     },
                 );
             }
-            LeadBulkActionResult { updated, deleted: 0, failed }
+            LeadBulkActionResult { updated, deleted: 0, failed, skipped: Vec::new() }
         }
         "owner" => {
             let owner = crate::value_or_default(req.owner_id);
@@ -131,21 +131,33 @@ pub async fn bulk_leads(
                     },
                 );
             }
-            LeadBulkActionResult { updated, deleted: 0, failed }
+            LeadBulkActionResult { updated, deleted: 0, failed, skipped: Vec::new() }
         }
         _ => {
-            // #1441 C5 — bulk delete honours the same owner/admin rule.
+            // #1441 C5 — bulk delete honours the same owner/admin rule. A
+            // denied row is reported as skipped (#3604) instead of failing the
+            // whole request: eligible rows still delete, and the UI can show
+            // succeeded/skipped/failed totals without retrying denied rows.
+            let mut eligible: Vec<Uuid> = Vec::new();
+            let mut skipped: Vec<Uuid> = Vec::new();
             for row in &before_rows {
-                crate::authz::ensure_can_modify(&mut conn, &headers, row.owner_id)?;
+                match crate::authz::ensure_can_modify(&mut conn, &headers, row.owner_id) {
+                    Ok(()) => eligible.push(row.id),
+                    Err(_) => skipped.push(row.id),
+                }
             }
-            let deleted = diesel::delete(
-                xrm_deals::table
-                    .filter(xrm_deals::branch_id.eq(branch_id))
-                    .filter(xrm_deals::id.eq_any(&req.ids)),
-            )
-            .execute(&mut conn)
-            .map_err(db_err)? as u64;
-            for row in &before_rows {
+            let deleted = if eligible.is_empty() {
+                0
+            } else {
+                diesel::delete(
+                    xrm_deals::table
+                        .filter(xrm_deals::branch_id.eq(branch_id))
+                        .filter(xrm_deals::id.eq_any(&eligible)),
+                )
+                .execute(&mut conn)
+                .map_err(db_err)? as u64
+            };
+            for row in before_rows.iter().filter(|row| eligible.contains(&row.id)) {
                 audit::record(
                     &state,
                     audit::AuditRecord {
@@ -160,7 +172,7 @@ pub async fn bulk_leads(
                     },
                 );
             }
-            LeadBulkActionResult { updated: 0, deleted, failed }
+            LeadBulkActionResult { updated: 0, deleted, failed, skipped }
         }
     };
 
@@ -230,21 +242,32 @@ pub async fn bulk_contacts(
                     },
                 );
             }
-            LeadBulkActionResult { updated, deleted: 0, failed }
+            LeadBulkActionResult { updated, deleted: 0, failed, skipped: Vec::new() }
         }
         _ => {
-            // #1441 C5 — bulk delete honours the same owner/admin rule.
+            // #1441 C5 — bulk delete honours the same owner/admin rule; denied
+            // rows are skipped and reported (#3604) instead of aborting the
+            // eligible part of the selection.
+            let mut eligible: Vec<Uuid> = Vec::new();
+            let mut skipped: Vec<Uuid> = Vec::new();
             for row in &before_rows {
-                crate::authz::ensure_can_modify(&mut conn, &headers, row.owner_id)?;
+                match crate::authz::ensure_can_modify(&mut conn, &headers, row.owner_id) {
+                    Ok(()) => eligible.push(row.id),
+                    Err(_) => skipped.push(row.id),
+                }
             }
-            let deleted = diesel::delete(
-                xrm_contacts::table
-                    .filter(xrm_contacts::branch_id.eq(branch_id))
-                    .filter(xrm_contacts::id.eq_any(&req.ids)),
-            )
-            .execute(&mut conn)
-            .map_err(db_err)? as u64;
-            for row in &before_rows {
+            let deleted = if eligible.is_empty() {
+                0
+            } else {
+                diesel::delete(
+                    xrm_contacts::table
+                        .filter(xrm_contacts::branch_id.eq(branch_id))
+                        .filter(xrm_contacts::id.eq_any(&eligible)),
+                )
+                .execute(&mut conn)
+                .map_err(db_err)? as u64
+            };
+            for row in before_rows.iter().filter(|row| eligible.contains(&row.id)) {
                 audit::record(
                     &state,
                     audit::AuditRecord {
@@ -259,7 +282,7 @@ pub async fn bulk_contacts(
                     },
                 );
             }
-            LeadBulkActionResult { updated: 0, deleted, failed }
+            LeadBulkActionResult { updated: 0, deleted, failed, skipped }
         }
     };
 

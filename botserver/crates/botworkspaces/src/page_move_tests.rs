@@ -136,10 +136,7 @@ fn a_vanished_destination_is_a_conflict() {
 
 #[test]
 fn a_corrupt_parent_cycle_terminates() {
-    let parents = HashMap::from([
-        (id(1), Some(id(2))),
-        (id(2), Some(id(1))),
-    ]);
+    let parents = HashMap::from([(id(1), Some(id(2))), (id(2), Some(id(1)))]);
 
     assert!(!is_descendant_in_tree(id(1), id(8), &parents));
     assert!(can_move_page_in_tree(id(1), Some(id(3)), &parents).is_err());

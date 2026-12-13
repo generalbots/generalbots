@@ -58,6 +58,23 @@
     body.appendChild(row);
   }
 
+  // #3363 — a denied account is not a dead service: 401/403 gets its own
+  // permission surface so the user is not told to retry something only an
+  // administrator can fix.
+  function failure(error) {
+    var status = error && error.status;
+    if (status === 401 || status === 403) {
+      return {
+        state: "permission",
+        text: t("error-permission-denied", "You don't have permission to perform this action.")
+      };
+    }
+    return {
+      state: "error",
+      text: t("campaigns-service-unavailable", "Campaigns are unavailable right now. Nothing was sent.")
+    };
+  }
+
   function install(studio) {
     if (!studio.monitor || studio.monitor.__gbRecovery) return;
     if (!studio.api || typeof studio.api.list !== "function") return;
@@ -86,9 +103,9 @@
         .then(function () {
           api.list = originalList;
           if (listFailure) {
-            setState("error");
-            messageRow(t("campaigns-service-unavailable",
-              "Campaigns are unavailable right now. Nothing was sent."), true);
+            var denied = failure(listFailure);
+            setState(denied.state);
+            messageRow(denied.text, true);
           } else {
             setState(null);
           }
@@ -100,9 +117,9 @@
           api.list = originalList;
           if (typeof studio.monitor.render === "function") studio.monitor.render();
           if (listFailure) {
-            setState("error");
-            messageRow(t("campaigns-service-unavailable",
-              "Campaigns are unavailable right now. Nothing was sent."), true);
+            var denied = failure(listFailure);
+            setState(denied.state);
+            messageRow(denied.text, true);
           } else {
             setState(null);
             console.warn("Campaigns: Instagram feed unavailable", error);

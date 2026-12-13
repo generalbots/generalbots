@@ -6,9 +6,11 @@
 # 2026-11-23. The osv job feeds the npm scan report to the same gate, so any
 # advisory reported from either lockfile is NEW and fails CI.
 #
-# To accept one, add its advisory ID here with the date and a written
-# reachability argument — the same rule as scripts/osv_allowlist.txt for Rust.
+# To accept one, add its advisory ID here with an accountable owner, an ISO
+# expiry and a written reachability argument — the same rule as
+# scripts/osv_allowlist.txt for Rust. `scripts/check_security_exceptions.py`
+# refuses an entry without either field or with a past expiry (#3579).
 # For example:
-#   GHSA-xxxx-xxxx-xxxx  # dev-only monaco-editor 0.45.0, not shipped 2026-11-24
+#   GHSA-xxxx-xxxx-xxxx owner=@security-team expires=2027-11-19  # dev-only monaco-editor, not shipped
 #
-# Format: one advisory ID per line; everything after `#` is a comment.
+# Format: `ID owner=<alias> expires=YYYY-MM-DD  # comment`.

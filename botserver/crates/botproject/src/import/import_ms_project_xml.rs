@@ -11,6 +11,12 @@ impl ProjectImportService {
             .read_to_string(&mut xml_content)
             .map_err(|e| format!("Failed to read XML content: {e}"))?;
 
+        // #3576 — refuse an oversized task list before `quick_xml` allocates
+        // the document tree, not just after the parse.
+        if let Err(error) = super::preflight_ms_project_xml(&xml_content) {
+            return Err(error.message());
+        }
+
         let ms_project: MsProjectXml = quick_xml::de::from_str(&xml_content)
             .map_err(|e| format!("Failed to parse MS Project XML: {e}"))?;
 

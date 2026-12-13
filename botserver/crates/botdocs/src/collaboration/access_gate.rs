@@ -65,11 +65,11 @@ pub(crate) fn may_apply_edit(doc_id: &str, user_id: &str) -> bool {
     }
     let listed = diesel::sql_query(
         "SELECT p.role FROM resource_permissions p \
-         LEFT JOIN users u ON p.grantee_type = 'user' \
+         LEFT JOIN users u ON lower(p.grantee_type) = 'user' \
            AND lower(u.email) = lower(p.grantee_id) \
            AND u.is_active = true \
          WHERE p.resource_type = 'docs' AND p.resource_id = $1 \
-           AND (p.grantee_id = $2 OR u.id::text = $2) \
+           AND (lower(btrim(p.grantee_id)) = lower(btrim($2)) OR u.id::text = $2) \
          ORDER BY CASE lower(p.role) WHEN 'owner' THEN 0 WHEN 'editor' THEN 1 \
            WHEN 'commenter' THEN 2 ELSE 3 END \
          LIMIT 1",

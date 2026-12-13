@@ -229,22 +229,34 @@
         var state = namespace.getState(root);
         var tabs = Array.from(root.querySelectorAll("[data-tab]"));
         var panels = Array.from(root.querySelectorAll("[data-panel]"));
+        var target = tabs.find(function (tab) { return tab.dataset.tab === name; });
+        if (!target || !panels.some(function (panel) { return panel.dataset.panel === name; })) {
+            return;
+        }
+        var shell = root.querySelector(".integrations-shell");
+        if (shell && state.activeTab && state.activeTab !== name) {
+            state.tabScroll[state.activeTab] = shell.scrollTop || 0;
+        }
         state.activeTab = name;
         tabs.forEach(function (tab) {
-            var selected = tab.dataset.tab === name;
+            var selected = tab === target;
             tab.setAttribute("aria-selected", String(selected));
             tab.tabIndex = selected ? 0 : -1;
-            if (selected && focusTab) {
-                tab.focus();
-            }
         });
         panels.forEach(function (panel) { panel.hidden = panel.dataset.panel !== name; });
+        if (shell && Object.prototype.hasOwnProperty.call(state.tabScroll, name)) {
+            shell.scrollTop = state.tabScroll[name];
+        }
+        if (target && (focusTab === true || (focusTab && focusTab.focus === true))) {
+            target.focus();
+        }
         if (name === "connected" && state.connectedStatus === "idle") {
             namespace.loadConnected(root);
         }
         if (name === "sources" && state.sourcesStatus === "idle") {
-            if (!root.querySelector("[data-source-filters]").childElementCount) {
-                root.querySelector("[data-source-filters]").innerHTML = namespace.sourceChips(state.activeSource);
+            var sourceFilters = root.querySelector("[data-source-filters]");
+            if (sourceFilters && !sourceFilters.childElementCount) {
+                sourceFilters.innerHTML = namespace.sourceChips(state.activeSource);
             }
             namespace.loadSources(root);
         }
@@ -259,5 +271,12 @@
             namespace.jobsActivate(root);
         }
     }
+
+    // Async responses can finish after the user has moved to another tab. A
+    // late handler must render its own (hidden) panel, never activate that tab.
+    namespace.activeTabIs = function (root, name) {
+        var state = namespace.getState(root);
+        return !!state && state.activeTab === name;
+    };
 
 })(window.GBIntegrationsCatalog = window.GBIntegrationsCatalog || {});

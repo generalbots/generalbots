@@ -16,6 +16,13 @@ player-next = Следующий
 player-volume = Объем
 settings-shared-links = Общие ссылки
 workspace-members = Члены
+workspace-members-loading = Загрузка участников...
+workspace-members-empty-title = Пока нет участников
+workspace-members-empty-desc = Пригласите людей для совместной работы в этом рабочем пространстве.
+workspace-members-restricted-title = Доступ к участникам ограничен
+workspace-members-restricted-desc = Ваша роль не позволяет видеть участников этого рабочего пространства.
+workspace-members-unavailable-title = Участники недоступны
+workspace-members-unavailable-desc = Не удалось загрузить список участников.
 
 # ---- #2303: app logic i18n (tax/fraud/vision/minutes/brazil/timeclock/plan/docs) ----
 tax-empty-nfe = NF-e не найден

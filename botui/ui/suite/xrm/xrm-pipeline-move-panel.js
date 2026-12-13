@@ -63,6 +63,7 @@
         panel.addEventListener('click', function(event) {
             if (event.target.closest('[data-stage-close]')) { closePanel(true); return; }
             if (event.target.closest('#xrm-stage-confirm')) confirmMove();
+            if (event.target.closest('#xrm-stage-ask')) askInChat();
         });
         panel.addEventListener('keydown', function(event) {
             if (event.key === 'Escape') {
@@ -129,6 +130,7 @@
     function closePanel(restoreFocus) {
         var card = activeCard;
         var panel = document.getElementById('xrm-stage-panel');
+        var inside = panel && focusBefore && panel.contains(focusBefore);
         if (panel) {
             panel.classList.remove('open');
             panel.hidden = true;
@@ -136,7 +138,7 @@
         activeCard = null;
         preview = null;
         var target = restoreFocus
-            ? (focusBefore && focusBefore !== document.body && focusBefore.isConnected ? focusBefore : card)
+            ? (focusBefore && focusBefore !== document.body && focusBefore.isConnected && !inside ? focusBefore : card)
             : null;
         focusBefore = null;
         if (target && target.isConnected && typeof target.focus === 'function') target.focus();
@@ -254,7 +256,39 @@
                 '<span>' + esc(t('xrm-move-email', 'Email')) + '</span></a>' +
                 '<span class="xrm-stage-panel-hint-inline">' + esc(data.contact.email) + '</span></div>';
         }
+        if (window.GBEntityChat && typeof window.GBEntityChat.mount === 'function') {
+            rows += '<div class="xrm-stage-context-row"><button type="button" class="btn-sm xrm-stage-ask" id="xrm-stage-ask">' +
+                (window.GBIcons ? window.GBIcons.html('chat', 14) : '') +
+                '<span>' + esc(t('xrm-move-chat', 'Summarize recent activity and suggest the next follow-up.')) + '</span>' +
+                '</button></div>';
+        }
         node.innerHTML = rows;
+    }
+
+    function askInChat() {
+        var card = activeCard;
+        var data = preview;
+        var id = X.dealId(card);
+        var helper = window.GBEntityChat;
+        if (!card || !data || !id || !helper || typeof helper.mount !== 'function') return;
+        var context = [
+            X.stageLabel(data.from_stage) + ' → ' + X.stageLabel(data.to_stage),
+            data.account ? t('xrm-account', 'Account') + ': ' + data.account : '',
+            X.money(data.value, data.currency) + ' · ' + (Number(data.probability_after) || 0) + '%',
+            data.expected_close ? t('xrm-move-expected-close', 'Expected close') + ': ' + X.dateLabel(data.expected_close) : ''
+        ].filter(Boolean).join(' · ');
+        helper.mount({
+            title: t('xrm-move-chat', 'Summarize recent activity and suggest the next follow-up.'),
+            entity: { type: 'deal', id: id, name: data.title },
+            context: context,
+            question: t('xrm-move-chat', 'Summarize recent activity and suggest the next follow-up.'),
+            recheck: function() {
+                return {
+                    allowed: Boolean(preview && preview.deal_id === id && card.isConnected),
+                    message: t('xrm-move-failed', 'The move was not saved. Check your access and try again.')
+                };
+            }
+        });
     }
 
     function performMove(card, stage) {

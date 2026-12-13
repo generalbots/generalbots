@@ -5,7 +5,8 @@ const API_BASE = '/api/tax';
 const state = {
   nfe: [],
   nfse: [],
-  cte: []
+  cte: [],
+  drafts: {}
 };
 
 document.getElementById('currentDate').textContent = gbFormatDate(new Date(), { locale: 'pt-BR',
@@ -15,11 +16,21 @@ document.getElementById('currentDate').textContent = gbFormatDate(new Date(), { 
 function activateTab(name) {
   const tab = document.querySelector(`.tab[data-tab="${name}"]`);
   if (!tab) return false;
+  const previousPanel = document.querySelector('.tab-panel.active');
+  const previous = previousPanel ? previousPanel.id.replace('panel-', '') : null;
+  if (previous && window.GBTaxValidation) {
+    state.drafts[previous] = window.GBTaxValidation.snapshot(previous);
+  }
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
   tab.classList.add('active');
   const panel = document.getElementById(`panel-${name}`);
   if (panel) panel.classList.add('active');
+  if (window.GBTaxValidation) {
+    if (state.drafts[name]) window.GBTaxValidation.restore(name, state.drafts[name]);
+    window.GBTaxValidation.activate(name);
+    window.GBTaxValidation.clearErrors();
+  }
   return true;
 }
 
@@ -289,6 +300,23 @@ async function loadSpedStatus() {
   }
 }
 
+function validateBeforeSubmit(tab) {
+  if (!window.GBTaxValidation) return true;
+  const errors = window.GBTaxValidation.validate(tab);
+  if (!errors.length) {
+    window.GBTaxValidation.clearErrors();
+    return true;
+  }
+  window.GBTaxValidation.showErrors(errors);
+  setSubmitState('');
+  return false;
+}
+
+function setSubmitState(state, detail) {
+  if (!window.GBTaxValidation) return;
+  window.GBTaxValidation.setState(state, detail || '');
+}
+
 async function postNfe() {
   const produtos = [];
   document.querySelectorAll('#nfeProdutos .form-row').forEach(row => {
@@ -309,17 +337,23 @@ async function postNfe() {
     }
   };
 
+  if (!validateBeforeSubmit('nfe')) return;
   try {
+    setSubmitState('checking');
+    setSubmitState('submitting');
     const resp = await fetch(`${API_BASE}/nfe`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    setSubmitState('accepted', t('tax-nfe-issued', 'NF-e issued successfully'));
     showToast(t('tax-nfe-issued', 'NF-e issued successfully'));
     document.getElementById('nfeModal').classList.remove('active');
     loadAll();
   } catch (err) {
+    setSubmitState('rejected');
+    if (window.GBTaxValidation) window.GBTaxValidation.offerStatusCheck(loadAll);
     showToast(t('tax-error-emit-nfe', 'Error issuing NF-e') + ': ' + err.message, 'error');
   }
 }
@@ -334,16 +368,22 @@ async function postNfse() {
   };
 
   try {
+    if (!validateBeforeSubmit('nfse')) return;
+    setSubmitState('checking');
+    setSubmitState('submitting');
     const resp = await fetch(`${API_BASE}/nfse`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    setSubmitState('accepted', t('tax-nfse-issued', 'NFS-e issued successfully'));
     showToast(t('tax-nfse-issued', 'NFS-e issued successfully'));
     document.getElementById('nfseModal').classList.remove('active');
     loadAll();
   } catch (err) {
+    setSubmitState('rejected');
+    if (window.GBTaxValidation) window.GBTaxValidation.offerStatusCheck(loadAll);
     showToast(t('tax-error-emit-nfse', 'Error issuing NFS-e') + ': ' + err.message, 'error');
   }
 }
@@ -360,16 +400,22 @@ async function postCte() {
   };
 
   try {
+    if (!validateBeforeSubmit('cte')) return;
+    setSubmitState('checking');
+    setSubmitState('submitting');
     const resp = await fetch(`${API_BASE}/cte`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    setSubmitState('accepted', t('tax-cte-issued', 'CT-e issued successfully'));
     showToast(t('tax-cte-issued', 'CT-e issued successfully'));
     document.getElementById('cteModal').classList.remove('active');
     loadAll();
   } catch (err) {
+    setSubmitState('rejected');
+    if (window.GBTaxValidation) window.GBTaxValidation.offerStatusCheck(loadAll);
     showToast(t('tax-error-emit-cte', 'Error issuing CT-e') + ': ' + err.message, 'error');
   }
 }
@@ -396,10 +442,18 @@ document.getElementById('btnAddProduto').addEventListener('click', () => {
   row.className = 'form-row';
   row.style.marginBottom = '8px';
   row.innerHTML = `
-    <input type="text" placeholder="Descrição" class="produto-desc">
-    <input type="number" placeholder="Valor (R$)" class="produto-valor">
+    <div class="form-group">
+      <label data-i18n="tax-placeholder-description"></label>
+      <input type="text" data-i18n-placeholder="tax-placeholder-description" class="produto-desc">
+    </div>
+    <div class="form-group">
+      <label data-i18n="tax-placeholder-value-brl"></label>
+      <input type="number" data-i18n-placeholder="tax-placeholder-value-brl" class="produto-valor">
+    </div>
   `;
   container.appendChild(row);
+  if (window.i18n && window.i18n.translatePage) window.i18n.translatePage(row);
+  if (window.GBFormFields) window.GBFormFields.scan(row);
 });
 
 loadAll();
@@ -416,4 +470,9 @@ window.GBTax = {
 
 const deepTab = tabFromDeepLink();
 if (deepTab) activateTab(deepTab);
+else if (window.GBTaxValidation) window.GBTaxValidation.activate('nfe');
+
+if (window.GBTaxValidation) {
+  window.__taxAssistant = window.GBTaxValidation.mountAssistant(document.getElementById('taxAssistant'));
+}
 })();

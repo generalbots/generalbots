@@ -4,7 +4,9 @@ use super::*;
 
 /// Upserts a canvas row (JSONB content).
 pub fn save_canvas(pool: &DbPool, canvas: &VibeCanvas) -> Result<(), String> {
-    let mut conn = pool.get().map_err(|e| format!("canvas persist: pool get: {e}"))?;
+    let mut conn = pool
+        .get()
+        .map_err(|e| format!("canvas persist: pool get: {e}"))?;
     diesel::sql_query(
         "INSERT INTO vibe_canvases \
          (canvas_id, title, project, content, share_token, created_at, updated_at) \
@@ -27,7 +29,9 @@ pub fn save_canvas(pool: &DbPool, canvas: &VibeCanvas) -> Result<(), String> {
 }
 
 pub fn delete_canvas(pool: &DbPool, canvas_id: uuid::Uuid) -> Result<(), String> {
-    let mut conn = pool.get().map_err(|e| format!("canvas delete: pool get: {e}"))?;
+    let mut conn = pool
+        .get()
+        .map_err(|e| format!("canvas delete: pool get: {e}"))?;
     diesel::sql_query("DELETE FROM vibe_canvases WHERE canvas_id = $1")
         .bind::<diesel::sql_types::Uuid, _>(canvas_id)
         .execute(&mut conn)
@@ -37,7 +41,9 @@ pub fn delete_canvas(pool: &DbPool, canvas_id: uuid::Uuid) -> Result<(), String>
 
 /// Upserts an issue row (JSONB labels).
 pub fn save_issue(pool: &DbPool, issue: &VibeIssue) -> Result<(), String> {
-    let mut conn = pool.get().map_err(|e| format!("issue persist: pool get: {e}"))?;
+    let mut conn = pool
+        .get()
+        .map_err(|e| format!("issue persist: pool get: {e}"))?;
     let labels = serde_json::to_value(&issue.labels)
         .map_err(|e| format!("issue persist: labels serialize: {e}"))?;
     diesel::sql_query(
@@ -64,7 +70,9 @@ pub fn save_issue(pool: &DbPool, issue: &VibeIssue) -> Result<(), String> {
 
 /// Upserts a session row (JSONB run snapshot).
 pub fn save_session(pool: &DbPool, session: &VibeSession) -> Result<(), String> {
-    let mut conn = pool.get().map_err(|e| format!("session persist: pool get: {e}"))?;
+    let mut conn = pool
+        .get()
+        .map_err(|e| format!("session persist: pool get: {e}"))?;
     let run_json = session
         .run
         .as_ref()
@@ -99,7 +107,9 @@ pub fn save_session(pool: &DbPool, session: &VibeSession) -> Result<(), String> 
 
 /// Upserts a team row (JSONB members + shared tasks).
 pub fn save_team(pool: &DbPool, team: &VibeTeam) -> Result<(), String> {
-    let mut conn = pool.get().map_err(|e| format!("team persist: pool get: {e}"))?;
+    let mut conn = pool
+        .get()
+        .map_err(|e| format!("team persist: pool get: {e}"))?;
     let members = serde_json::to_value(&team.members)
         .map_err(|e| format!("team persist: members serialize: {e}"))?;
     let shared_tasks = serde_json::to_value(&team.shared_tasks)

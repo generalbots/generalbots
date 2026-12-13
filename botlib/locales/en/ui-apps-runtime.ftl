@@ -1007,3 +1007,22 @@ templates-channel-whatsapp = WhatsApp
 templates-channel-social = Social
 templates-empty-catalog = No message templates yet — create your first one.
 templates-unknown-variable = [variable]
+
+# #3614 — impact preview before a template edit reaches scheduled messages.
+templates-impact-title = Scheduled messages affected
+templates-impact-summary = { $count } scheduled message(s) still use this template. Saving the change updates what they will send.
+templates-impact-checking = Checking affected scheduled messages…
+templates-impact-failed = Could not check affected scheduled messages: { $reason }
+templates-impact-confirm = Save and update { $count } message(s)
+templates-impact-cancel = Keep editing
+templates-impact-unscheduled = No send date set
+templates-impact-status = Status
+templates-impact-channel = Channel
+templates-impact-scheduled-for = Scheduled for
+
+# #3593 — data table names, result count and sort direction
+table-result-count = { $count } results
+table-result-count-one = 1 result
+table-no-results = No results
+table-sort-ascending = Sorted by { $column }, ascending
+table-sort-descending = Sorted by { $column }, descending

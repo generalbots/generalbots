@@ -36,3 +36,23 @@ designer-node-parallel = Parallèle
 
 # semantic i18n key (#2542)
 designer-node-knowledge-base = Base de connaissances
+
+designer-align-title = Aligner
+designer-align-left = Aligner à gauche
+designer-align-center = Centrer
+designer-align-right = Aligner à droite
+designer-align-top = Aligner en haut
+designer-align-middle = Aligner au milieu
+designer-align-bottom = Aligner en bas
+designer-hierarchy-title = Composants sur le canevas
+designer-hierarchy-empty = Aucun composant pour l’instant
+designer-locked = Les éléments verrouillés ne peuvent pas être déplacés
+designer-align-needs-selection = Sélectionnez au moins deux composants à aligner
+designer-select-first = Sélectionnez d’abord un composant.
+designer-no-better-alignment = Ce composant est déjà aligné avec ses voisins.
+designer-align-x = Déplacer en X de
+designer-align-y = Déplacer en Y de
+designer-align-preview = L’aperçu ne s’applique que si vous choisissez Appliquer.
+designer-suggest-alignment = Suggérer un meilleur alignement
+designer-geometry = Géométrie
+designer-lock = Verrouiller la position

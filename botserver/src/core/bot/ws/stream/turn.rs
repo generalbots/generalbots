@@ -112,8 +112,8 @@ pub(super) async fn run(
     let llm_key_clone = llm_key.clone();
     let llm_model_clone = llm_model.clone();
     let tenant = crate::core::bot::pipeline::llm::admission_tenant(state, bot_uuid).await;
-    let call = botllm::admission::CallContext::interactive(tenant.clone())
-        .with_notices(queue_tx.clone());
+    let call =
+        botllm::admission::CallContext::interactive(tenant.clone()).with_notices(queue_tx.clone());
     let mut stream_handle = tokio::spawn(call.scope(async move {
         botlog::safe_info!("LLM spawn task starting: model={}", llm_model_clone);
         let tools_arg = if session_tools.is_empty() {

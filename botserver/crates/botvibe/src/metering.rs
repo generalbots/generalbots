@@ -2,10 +2,10 @@ use chrono::{DateTime, Utc};
 use diesel::prelude::*;
 use uuid::Uuid;
 
-pub use crate::schema::ensure_schema_sql;
 pub use crate::metering_schema::{
     EnforceResult, LimitRow, MeterKind, MeterPlan, UsageRow, UsageSummary, METERING_SCHEMA,
 };
+pub use crate::schema::ensure_schema_sql;
 use crate::types::DbPool;
 
 pub type VMeteringRef = std::sync::Arc<VMetering>;
@@ -98,12 +98,10 @@ impl VMetering {
             #[diesel(sql_type = diesel::sql_types::Uuid)]
             branch_id: Uuid,
         }
-        let row = diesel::sql_query(
-            "SELECT org_id, branch_id FROM vibe_projects WHERE id = $1",
-        )
-        .bind::<diesel::sql_types::Uuid, _>(project_id)
-        .get_result::<Row>(conn)
-        .map_err(|e| format!("project lookup: {e}"))?;
+        let row = diesel::sql_query("SELECT org_id, branch_id FROM vibe_projects WHERE id = $1")
+            .bind::<diesel::sql_types::Uuid, _>(project_id)
+            .get_result::<Row>(conn)
+            .map_err(|e| format!("project lookup: {e}"))?;
         Ok((row.org_id, row.branch_id))
     }
 
@@ -128,7 +126,11 @@ impl VMetering {
         .get_result::<Row>(conn)
         .optional()
         .map_err(|e| format!("plan lookup: {e}"))?;
-        Ok(plan.map(|r| r.plan_name).as_deref().map(MeterPlan::parse).unwrap_or(MeterPlan::Free))
+        Ok(plan
+            .map(|r| r.plan_name)
+            .as_deref()
+            .map(MeterPlan::parse)
+            .unwrap_or(MeterPlan::Free))
     }
 
     pub(crate) fn window_seconds() -> i64 {
@@ -242,7 +244,12 @@ impl VMetering {
         Ok(())
     }
 
-    pub fn enforce_cap(&self, org_id: Uuid, branch_id: Uuid, meter: MeterKind) -> Result<EnforceResult, String> {
+    pub fn enforce_cap(
+        &self,
+        org_id: Uuid,
+        branch_id: Uuid,
+        meter: MeterKind,
+    ) -> Result<EnforceResult, String> {
         let mut conn = self.conn()?;
         let plan = self.plan_for(&mut conn, branch_id)?;
         let cap: Option<F64Cell> = diesel::sql_query(

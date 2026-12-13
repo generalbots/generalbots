@@ -1,4 +1,8 @@
-pub(crate) use axum::{ http::StatusCode, response::{IntoResponse, Response}, Json, };
+pub(crate) use axum::{
+    http::StatusCode,
+    response::{IntoResponse, Response},
+    Json,
+};
 pub(crate) use serde::Serialize;
 pub(crate) use std::collections::HashMap;
 pub(crate) use tracing::{error, warn};
@@ -25,8 +29,8 @@ pub struct ErrorSanitizer {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::production::*;
+    use super::*;
 
     #[derive(Debug)]
     struct TestError(String);
@@ -170,18 +174,32 @@ mod tests {
 
     #[test]
     fn test_looks_like_connection_string() {
-        assert!(looks_like_connection_string("host=localhost dbname=test user=admin"));
+        assert!(looks_like_connection_string(
+            "host=localhost dbname=test user=admin"
+        ));
         assert!(looks_like_connection_string("postgres://localhost/db"));
         assert!(!looks_like_connection_string("Simple message"));
     }
 
     #[test]
     fn test_redact_around_pattern_redacts_the_token_after_the_match() {
-        assert_eq!(redact_around_pattern("password=hunter2 rest", "password"), "[REDACTED] rest");
-        assert_eq!(redact_around_pattern("value is secret", "secret"), "value is [REDACTED]");
-        assert_eq!(redact_around_pattern("api_key=abc,next=1", "api_key"), "[REDACTED],next=1");
+        assert_eq!(
+            redact_around_pattern("password=hunter2 rest", "password"),
+            "[REDACTED] rest"
+        );
+        assert_eq!(
+            redact_around_pattern("value is secret", "secret"),
+            "value is [REDACTED]"
+        );
+        assert_eq!(
+            redact_around_pattern("api_key=abc,next=1", "api_key"),
+            "[REDACTED],next=1"
+        );
         assert_eq!(redact_around_pattern("token", "token"), "[REDACTED]");
-        assert_eq!(redact_around_pattern("PASSWORD=x", "password"), "[REDACTED]");
+        assert_eq!(
+            redact_around_pattern("PASSWORD=x", "password"),
+            "[REDACTED]"
+        );
     }
 
     #[test]
@@ -247,7 +265,9 @@ mod tests {
         assert!(!sanitizer.hide_internal_errors);
         assert!(!sanitizer.log_internal_errors);
         assert!(!sanitizer.include_request_id);
-        assert!(sanitizer.sensitive_patterns.contains(&"custom_secret".to_string()));
+        assert!(sanitizer
+            .sensitive_patterns
+            .contains(&"custom_secret".to_string()));
     }
 
     #[test]
@@ -302,11 +322,8 @@ mod tests {
 
     #[test]
     fn the_json_helper_never_leaks_the_message() {
-        let value = log_and_sanitize_json(
-            &"postgres://admin:secret@db/app",
-            "handler",
-            Some("req-1"),
-        );
+        let value =
+            log_and_sanitize_json(&"postgres://admin:secret@db/app", "handler", Some("req-1"));
         let text = value.to_string();
         assert!(!text.contains("secret"));
         assert!(!text.contains("postgres://"));
@@ -324,8 +341,8 @@ mod tests {
     }
 }
 
-mod with_code;
-mod production;
 mod looks_like_connection_string;
+mod production;
+mod with_code;
 
 pub use looks_like_connection_string::*;

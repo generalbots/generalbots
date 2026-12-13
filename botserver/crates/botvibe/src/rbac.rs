@@ -100,7 +100,12 @@ impl ProjectRbac {
         Self { pool }
     }
 
-    fn conn(&self) -> Result<diesel::r2d2::PooledConnection<diesel::r2d2::ConnectionManager<diesel::PgConnection>>, String> {
+    fn conn(
+        &self,
+    ) -> Result<
+        diesel::r2d2::PooledConnection<diesel::r2d2::ConnectionManager<diesel::PgConnection>>,
+        String,
+    > {
         self.pool.get().map_err(|e| format!("db pool: {e}"))
     }
 
@@ -110,7 +115,13 @@ impl ProjectRbac {
         Ok(())
     }
 
-    fn user_group_names(&self, conn: &mut diesel::r2d2::PooledConnection<diesel::r2d2::ConnectionManager<diesel::PgConnection>>, user_id: Uuid) -> Result<Vec<String>, String> {
+    fn user_group_names(
+        &self,
+        conn: &mut diesel::r2d2::PooledConnection<
+            diesel::r2d2::ConnectionManager<diesel::PgConnection>,
+        >,
+        user_id: Uuid,
+    ) -> Result<Vec<String>, String> {
         if user_id == Uuid::nil() {
             return Ok(Vec::new());
         }
@@ -165,7 +176,12 @@ impl ProjectRbac {
         Ok(best)
     }
 
-    pub fn require_role(&self, user_id: Uuid, project_id: Uuid, min: ProjectRole) -> Result<ProjectRole, String> {
+    pub fn require_role(
+        &self,
+        user_id: Uuid,
+        project_id: Uuid,
+        min: ProjectRole,
+    ) -> Result<ProjectRole, String> {
         let role = self.resolve_role(user_id, project_id)?;
         if role < min {
             return Err(format!(
@@ -175,7 +191,12 @@ impl ProjectRbac {
         Ok(role)
     }
 
-    pub fn set_user_role(&self, project_id: Uuid, user_id: Uuid, role: ProjectRole) -> Result<(), String> {
+    pub fn set_user_role(
+        &self,
+        project_id: Uuid,
+        user_id: Uuid,
+        role: ProjectRole,
+    ) -> Result<(), String> {
         if user_id == Uuid::nil() {
             return Err("cannot grant membership to the anonymous user".to_string());
         }
@@ -207,7 +228,12 @@ impl ProjectRbac {
         Ok(deleted > 0)
     }
 
-    pub fn set_group_role(&self, project_id: Uuid, group_name: &str, role: ProjectRole) -> Result<(), String> {
+    pub fn set_group_role(
+        &self,
+        project_id: Uuid,
+        group_name: &str,
+        role: ProjectRole,
+    ) -> Result<(), String> {
         let name = group_name.trim();
         if name.is_empty() {
             return Err("group name must not be empty".to_string());
@@ -322,13 +348,21 @@ mod tests {
     #[test]
     fn project_role_parse_and_round_trip() {
         assert_eq!(ProjectRole::parse("viewer"), Some(ProjectRole::Viewer));
-        assert_eq!(ProjectRole::parse("developer"), Some(ProjectRole::Developer));
+        assert_eq!(
+            ProjectRole::parse("developer"),
+            Some(ProjectRole::Developer)
+        );
         assert_eq!(ProjectRole::parse("admin"), Some(ProjectRole::Admin));
         assert_eq!(ProjectRole::parse("owner"), Some(ProjectRole::Owner));
         assert_eq!(ProjectRole::parse("ADMIN"), Some(ProjectRole::Admin));
         assert_eq!(ProjectRole::parse("superuser"), None);
         assert_eq!(ProjectRole::parse(""), None);
-        for role in [ProjectRole::Viewer, ProjectRole::Developer, ProjectRole::Admin, ProjectRole::Owner] {
+        for role in [
+            ProjectRole::Viewer,
+            ProjectRole::Developer,
+            ProjectRole::Admin,
+            ProjectRole::Owner,
+        ] {
             assert_eq!(ProjectRole::parse(role.as_str()), Some(role));
             assert_eq!(format!("{role}"), role.as_str());
         }
@@ -339,8 +373,14 @@ mod tests {
         assert!(ProjectRole::Viewer < ProjectRole::Developer);
         assert!(ProjectRole::Developer < ProjectRole::Admin);
         assert!(ProjectRole::Admin < ProjectRole::Owner);
-        assert_eq!(ProjectRole::Owner.max(ProjectRole::Viewer), ProjectRole::Owner);
-        assert_eq!(ProjectRole::Viewer.max(ProjectRole::Admin), ProjectRole::Admin);
+        assert_eq!(
+            ProjectRole::Owner.max(ProjectRole::Viewer),
+            ProjectRole::Owner
+        );
+        assert_eq!(
+            ProjectRole::Viewer.max(ProjectRole::Admin),
+            ProjectRole::Admin
+        );
     }
 
     #[test]
@@ -352,6 +392,8 @@ mod tests {
     #[test]
     fn member_schema_constraints_present() {
         assert!(PROJECT_MEMBERS_SCHEMA.contains("project_members"));
-        assert!(PROJECT_MEMBERS_SCHEMA.contains("role IN ('owner', 'admin', 'developer', 'viewer')"));
+        assert!(
+            PROJECT_MEMBERS_SCHEMA.contains("role IN ('owner', 'admin', 'developer', 'viewer')")
+        );
     }
 }

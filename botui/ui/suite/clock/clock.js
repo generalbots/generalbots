@@ -25,7 +25,36 @@ window.GBClockApp = window.GBClockApp || {};
     tTimer: null,
     audioCtx: null,
     visibilityBound: false,
+    windowId: "",
+    closeBound: false,
   };
+
+  // #3426 — the app window and the desktop widget share this implementation,
+  // so both detach paths have to release the shared timers. `GBAppLifecycle`
+  // clears the interval bucket when the window id closes; the explicit
+  // `gb-window-close` listener below also covers hosts that load this module
+  // without the lifecycle helper.
+  if (window.GBAppLifecycle) {
+    window.GBAppLifecycle.begin("clock");
+    if (typeof window.GBAppLifecycle.onCleanup === "function") {
+      window.GBAppLifecycle.onCleanup("clock", function () { app.destroy(); });
+    }
+  }
+
+  function windowIdOf(box) {
+    var host = box && box.closest ? box.closest(".window-element, .window-element-glass, .window") : null;
+    return host && host.id ? String(host.id).replace(/^window-/, "") : "";
+  }
+
+  function bindWindowDetach() {
+    if (state.closeBound) return;
+    state.closeBound = true;
+    document.addEventListener("gb-window-close", function (event) {
+      var id = event && event.detail && event.detail.id;
+      if (!id || !state.windowId || id !== state.windowId) return;
+      app.destroy();
+    });
+  }
 
   var TAB_KEY = "gb-clock-tab";
 
@@ -143,9 +172,18 @@ window.GBClockApp = window.GBClockApp || {};
     return offsetLabel(zoneMin) + " \u00b7 " + text + " vs local";
   }
 
+  function stopClock() {
+    if (state.clockTimer) {
+      clearInterval(state.clockTimer);
+      state.clockTimer = null;
+    }
+  }
+
   function tickClock() {
     var box = root();
-    if (!box) return;
+    // #3361 — a widget host can be removed (close/re-render) while the interval
+    // is running; stop the timer instead of ticking a detached host forever.
+    if (!box) { stopClock(); return; }
     var digital = box.querySelector("#gb-clock-digital");
     var dateEl = box.querySelector("#gb-clock-date");
     var diffEl = box.querySelector("#gb-clock-diff");
@@ -176,14 +214,14 @@ window.GBClockApp = window.GBClockApp || {};
 
   function startClock() {
     if (state.clockTimer || document.hidden) return;
+    if (!root()) return;
     tickClock();
     state.clockTimer = setInterval(tickClock, 1000);
     if (!state.visibilityBound) {
       state.visibilityBound = true;
       document.addEventListener("visibilitychange", function () {
         if (document.hidden) {
-          clearInterval(state.clockTimer);
-          state.clockTimer = null;
+          stopClock();
         } else {
           startClock();
         }
@@ -192,8 +230,7 @@ window.GBClockApp = window.GBClockApp || {};
   }
 
   app.destroy = function () {
-    clearInterval(state.clockTimer);
-    state.clockTimer = null;
+    stopClock();
     if (state.swRunning) {
       state.swAccumulated += Date.now() - state.swStartTs;
       state.swRunning = false;
@@ -470,7 +507,12 @@ window.GBClockApp = window.GBClockApp || {};
       });
     });
 
+    state.windowId = windowIdOf(box);
+    bindWindowDetach();
     startClock();
+    // The desktop widget removes its host through `gb-widget-remove`; stop the
+    // shared clock/stopwatch/timer intervals instead of leaving them detached.
+    box.addEventListener("gb-widget-remove", function () { app.destroy(); });
     renderStopwatch();
     resetTimer();
   };

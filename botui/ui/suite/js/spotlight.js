@@ -37,6 +37,7 @@ const Spotlight = (() => {
       setTimeout(() => input.focus(), 30);
       input.addEventListener("input", () => search(input.value));
       input.addEventListener("keydown", (e) => {
+        if (window.GBKeyboard && !window.GBKeyboard.commandAllowed(e, { dialog: true, editor: true })) return;
         if (e.key === "ArrowDown") { e.preventDefault(); move(1); }
         else if (e.key === "ArrowUp") { e.preventDefault(); move(-1); }
         else if (e.key === "Enter") { e.preventDefault(); run(); }

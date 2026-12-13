@@ -102,7 +102,11 @@ impl VmLifecycle {
                 .map(|url| format!("\nEnvironment=DATABASE_URL={url}"))
                 .unwrap_or_else(String::new);
             let exec_start = exec_start_line(
-                if is_python { "/usr/bin/python3" } else { "/usr/bin/node" },
+                if is_python {
+                    "/usr/bin/python3"
+                } else {
+                    "/usr/bin/node"
+                },
                 &entry,
             )?;
             let unit = format!(

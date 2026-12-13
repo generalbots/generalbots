@@ -1,0 +1,122 @@
+/* #3513 — pinned evidence and citation focus states. Tokens only. */
+@import url("/suite/css/entity-chat.css");
+@import url("/suite/js/entity-chat.css");
+.sources-pinned {
+    margin: 0 12px 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    background: var(--id-fill);
+}
+
+.sources-pinned-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.sources-pinned-head h4 {
+    flex: 1;
+    margin: 0;
+    font-size: var(--id-text-xs);
+    font-weight: 600;
+}
+
+.sources-pinned-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.research-pinned-item {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 6px;
+    border-radius: var(--id-radius-sm);
+    background: var(--surface, var(--id-surface-solid));
+    font-size: var(--id-text-xs);
+}
+
+.research-pinned-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.research-pinned-meta {
+    color: var(--id-muted);
+    font-size: var(--text-2xs);
+}
+
+.research-pinned-remove {
+    border: 0;
+    background: transparent;
+    color: var(--id-muted);
+    border-radius: var(--id-radius-pill);
+    padding: 0 5px;
+    cursor: pointer;
+}
+
+.research-pinned-remove:hover,
+.research-pinned-remove:focus-visible {
+    background: var(--id-hover-bg);
+    color: var(--id-ink);
+    box-shadow: var(--id-focus);
+    outline: none;
+}
+
+.research-pin-btn {
+    margin-top: 6px;
+    padding: 3px 8px;
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-pill);
+    background: transparent;
+    color: var(--id-muted);
+    font: inherit;
+    font-size: var(--text-2xs);
+    cursor: pointer;
+}
+
+.research-pin-btn[aria-pressed="true"] {
+    border-color: var(--id-accent);
+    background: var(--id-accent-soft);
+    color: var(--id-accent-text);
+}
+
+.research-pin-btn:focus-visible {
+    box-shadow: var(--id-focus);
+    outline: none;
+}
+
+.source-detail-snippet.is-highlighted {
+    border-radius: var(--id-radius-sm);
+    background: var(--id-accent-soft);
+    color: var(--id-accent-text);
+}
+
+.research-source-status {
+    min-height: 1.3em;
+    margin: 8px 12px;
+    font-size: var(--id-text-xs);
+    color: var(--id-muted);
+}
+
+.research-source-status[data-tone="warn"] { color: var(--id-warn-text); }
+.research-source-status[data-tone="error"] { color: var(--id-danger-text); }
+
+.citation:focus-visible {
+    box-shadow: var(--id-focus);
+    outline: none;
+}
+
+@media (max-width: 767px) {
+    .sources-pinned { margin: 0 8px 8px; }
+    .research-pinned-item { grid-template-columns: 1fr auto; }
+    .research-pinned-meta { display: none; }
+}

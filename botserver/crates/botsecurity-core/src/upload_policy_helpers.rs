@@ -67,8 +67,7 @@ pub(super) fn magic_matches(extension: &str, expected: &str, detected: &str, dat
         return contains_svg(data);
     }
     // ISO base media: MP4/MOV/M4A share the `ftyp` box.
-    if matches!(expected, "video/mp4" | "video/quicktime" | "audio/mp4")
-        && detected == "video/mp4"
+    if matches!(expected, "video/mp4" | "video/quicktime" | "audio/mp4") && detected == "video/mp4"
     {
         return true;
     }

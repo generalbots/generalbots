@@ -21,7 +21,13 @@ impl Validator {
         self
     }
 
-    pub fn length(mut self, value: &str, field_name: &str, min: Option<usize>, max: Option<usize>) -> Self {
+    pub fn length(
+        mut self,
+        value: &str,
+        field_name: &str,
+        min: Option<usize>,
+        max: Option<usize>,
+    ) -> Self {
         if let Err(e) = validate_length(value, field_name, min, max) {
             self.result.add_error(e);
         }

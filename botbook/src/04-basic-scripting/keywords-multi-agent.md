@@ -17,8 +17,8 @@ Multi-agent orchestration enables:
 |---------|--------|-------------|
 | `ADD BOT` | `ADD BOT "name" TRIGGER ON "keywords"` | Add bot to session with triggers |
 | `DELEGATE TO BOT` | `result = DELEGATE "msg" TO BOT "name"` | Send task to another bot |
-| `BROADCAST TO BOTS` | `BROADCAST "message" TO BOTS` | Send message to all bots |
-| `TRANSFER CONVERSATION` | `TRANSFER CONVERSATION TO "botname"` | Hand off conversation |
+| `BROADCAST` | `BROADCAST "message" TO recipients` | Send to an explicit recipient list; `TO BOTS` is not registered |
+| `TRANSFER TO HUMAN` | `TRANSFER TO HUMAN` | Hand the conversation to a person; `TRANSFER CONVERSATION` is not registered |
 | `BOT REFLECTION` | `BOT REFLECTION true` | Enable agent self-analysis |
 | `BOT REFLECTION INSIGHTS` | `insights = BOT REFLECTION INSIGHTS()` | Get reflection results |
 
@@ -72,42 +72,34 @@ result = DELEGATE "Analyze report" TO BOT "analyst-bot" TIMEOUT 60
 | `botname` | String | Target bot name |
 | `TIMEOUT` | Number | Optional timeout in seconds (default: 30) |
 
-## BROADCAST TO BOTS
+## BROADCAST
 
-Sends a message to all bots in the current session.
+The registered form is `BROADCAST "message" TO recipients`, where `recipients`
+is a list. The adapter sends one message per entry and returns one result per
+entry.
 
 ```basic
-' Notify all bots of an event
-BROADCAST "New customer signup: " + customerid TO BOTS
-
-' Emergency signal
-BROADCAST "MAINTENANCE_MODE" TO BOTS
-
-' Data update notification
-BROADCAST "PRICE_UPDATE:" + JSON(prices) TO BOTS
+recipients = ["+5511999999999", "web:session-42"]
+BROADCAST "PRICE_UPDATE: " + JSON(prices) TO recipients
 ```
 
-## TRANSFER CONVERSATION
+`BROADCAST "message" TO BOTS` is not registered. `BOTS` is not a recipient
+collection, so the compiler rejects the statement (E-BAS-0002) instead of
+delivering anything or treating a single recipient as a broadcast.
 
-Hands off the entire conversation to another bot. The current bot exits.
+## TRANSFER TO HUMAN
+
+`TRANSFER TO HUMAN` hands the conversation to the human service desk. It is the
+only transfer registered; there is no bot-to-bot ownership transfer.
 
 ```basic
-' Simple transfer
 TALK "Let me connect you with our billing specialist."
-TRANSFER CONVERSATION TO "billing-bot"
-
-' Transfer with context
-SET CONTEXT "issue" AS "refund request"
-SET CONTEXT "amount" AS "$150"
-TRANSFER CONVERSATION TO "refunds-bot"
-
-' Conditional transfer
-IF issueType = "technical" THEN
-    TRANSFER CONVERSATION TO "tech-support-bot"
-ELSE
-    TRANSFER CONVERSATION TO "general-support-bot"
-END IF
+TRANSFER TO HUMAN
 ```
+
+`TRANSFER CONVERSATION TO "botname"` is not registered. The compiler rejects it
+(E-BAS-0002) and no handoff occurs. Route another bot with `CALL`, `ADD BOT` or
+`DELEGATE … TO BOT` when the work stays inside the bot fleet.
 
 ## BOT REFLECTION
 
@@ -226,7 +218,7 @@ confidence = LLM "Rate confidence (0-100) for: " + userquery
 IF confidence < 50 THEN
     TALK "Let me connect you with a specialist."
     SET CONTEXT "escalation_reason" AS "low_confidence"
-    TRANSFER CONVERSATION TO "senior-support-bot"
+    TRANSFER TO HUMAN
 ELSE
     response = LLM userquery
     TALK response

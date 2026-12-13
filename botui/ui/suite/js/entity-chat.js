@@ -4,7 +4,8 @@
 (function () {
     "use strict";
     const types = new Set(["app", "account", "contact", "lead", "deal", "opportunity",
-        "person", "employee", "quote", "order", "campaign", "event", "approval"]);
+        "person", "employee", "quote", "order", "campaign", "event", "approval",
+        "invoice", "product", "price_list", "source"]);
     const excluded = new Set(["chat", "vault", "login", "auth", "terminal", "browser"]);
     const t = (key, fallback, params) => {
         const text = window.gbT?.(key, fallback, params) || fallback;
@@ -85,8 +86,19 @@
         if (chat?.isMinimized) wm.toggleMinimize("chat");
         else if (chat) wm.focus("chat");
         else wm.openDeepLink("chat", {});
-        const input = document.querySelector("#window-body-chat #messageInput");
-        if (input?.dataset.entityChatReady) ready(input);
+        let tries = 0;
+        const wait = function () {
+            const input = document.querySelector("#window-body-chat #messageInput");
+            if (input) {
+                input.dataset.entityChatReady = "true";
+                ready(input);
+                return;
+            }
+            tries += 1;
+            if (tries < 60) setTimeout(wait, 250);
+            else unavailable();
+        };
+        wait();
     }
 
     // A removable context chip plus an editable question. Nothing is sent and
@@ -161,6 +173,14 @@
                 question.focus();
                 return;
             }
+            if (typeof config.recheck === "function") {
+                const verdict = config.recheck();
+                if (verdict && verdict.allowed === false) {
+                    status.textContent = verdict.message ||
+                        t("entity-chat-access-lost", "You no longer have access to this record.");
+                    return;
+                }
+            }
             open({
                 type: entity.type || "app", id: entity.id, name: entity.name,
                 question: draft, context: config.context || ""
@@ -201,11 +221,63 @@
             '<path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2ZM8 9h8m-8 4h5"/></svg></button>';
     }
 
+    /* Floating mount for apps whose contextual help is one button in a toolbar:
+       the same removable chip + editable question, docked above the app. */
+    function mount(config) {
+        if (!config) return null;
+        closeMount();
+        const popover = document.createElement("div");
+        popover.className = "gb-entity-chat-popover";
+        popover.id = "gb-entity-chat-popover";
+        popover.setAttribute("role", "dialog");
+        popover.setAttribute("aria-modal", "false");
+
+        const head = document.createElement("div");
+        head.className = "gb-entity-chat-popover-head";
+        const title = document.createElement("h3");
+        title.className = "gb-entity-chat-popover-title";
+        title.textContent = config.title || t("entity-chat-open", "Open in Chat");
+        const closeButton = document.createElement("button");
+        closeButton.type = "button";
+        closeButton.className = "gb-entity-chat-popover-close";
+        closeButton.textContent = "×";
+        closeButton.setAttribute("aria-label", t("action-close", "Close"));
+        head.append(title, closeButton);
+
+        const body = document.createElement("div");
+        popover.append(head, body);
+        document.body.appendChild(popover);
+        const handle = attach(body, config);
+        const previousFocus = document.activeElement;
+
+        function close() {
+            popover.remove();
+            if (previousFocus && typeof previousFocus.focus === "function") {
+                try { previousFocus.focus(); } catch (error) { void error; }
+            }
+        }
+        closeButton.addEventListener("click", close);
+        popover.addEventListener("keydown", function (event) {
+            if (event.key === "Escape") {
+                event.stopPropagation();
+                close();
+            }
+        });
+        const question = body.querySelector(".gb-entity-question");
+        if (question) question.focus();
+        return { close, update: handle && handle.update, element: popover };
+    }
+
+    function closeMount() {
+        const existing = document.getElementById("gb-entity-chat-popover");
+        if (existing) existing.remove();
+    }
+
     document.addEventListener("click", event => {
         const button = event.target.closest?.("button[data-chat-app]");
         if (!button) return;
         const app = window.APPS_REGISTRY?.find(a => a.id === button.dataset.chatApp);
         if (app) open({ type: "app", id: app.id, name: window.gbAppTitle?.(app) || app.title });
     });
-    window.GBEntityChat = { open, header, ready, attach };
+    window.GBEntityChat = { open, header, ready, attach, mount, closeMount };
 })();

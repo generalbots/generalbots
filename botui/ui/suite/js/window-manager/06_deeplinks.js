@@ -6,6 +6,23 @@
   var APPS_REGISTRY = WM.APPS_REGISTRY;
   var isPreviewId = WM.isPreviewId;
 
+  // #3378 — Preview is internal and contextual: the caller hands it the
+  // conversation and the file path it must render. The context aliases are
+  // normalized here so every caller (chat link, server command, stored pin
+  // migration or another app's file association) reaches the same window.
+  function isInternalSurface(appId) {
+    return !!(WM.isInternalAppId && WM.isInternalAppId(appId));
+  }
+  function normalizeContextParams(appId, params) {
+    if (appId !== "preview") return params || {};
+    var next = Object.assign({}, params || {});
+    if (!next.path && next.file) next.path = next.file;
+    if (!next.conversation && next.conversation_id) {
+      next.conversation = next.conversation_id;
+    }
+    return next;
+  }
+
   WM.defineMethods(WindowManager.prototype, {
   openDeepLink(appId, params, opts) {
     opts = opts || {};
@@ -31,6 +48,7 @@
       params = Object.assign({}, aliasParams || {}, params || {});
       appId = alias;
     }
+    params = normalizeContextParams(appId, params);
     // #3436 — administrator-only surfaces never open for another account.
     if (typeof WM.isAdminAppId === "function" && WM.isAdminAppId(appId) &&
         !(typeof WM.canSeeAdminApps === "function" && WM.canSeeAdminApps())) {
@@ -110,6 +128,13 @@
   },
 
   offerPreviewApp(appId, params, opts) {
+    // #3378 — an internal surface (Preview) is contextual, never a
+    // Preview-mode discovery: a stale catalog entry must not turn its deep
+    // link into a modal that asks the user to enable Preview mode.
+    if (isInternalSurface(appId)) {
+      this.openDeepLink(appId, params, opts);
+      return;
+    }
     const openIt = () => {
       window.GBPreviewMode.set(true);
       if (window.WindowManager && typeof window.WindowManager.refreshAppsCatalog === "function") {
@@ -185,10 +210,9 @@
         onNo: onNo,
       });
     }
-    const ok = globalThis.confirm(String(message == null ? "" : message));
-    if (ok && onYes) onYes();
-    else if (!ok && onNo) onNo();
-    return Promise.resolve(ok);
+    window.gbLogError ? window.gbLogError(new Error("GBModal unavailable"), "deeplinks:confirm") : null;
+    if (onNo) onNo();
+    return Promise.resolve(false);
   },
 
   promptFloating(title, message, defaultValue, onOk) {
@@ -198,9 +222,9 @@
         onOk: onOk,
       });
     }
-    const value = globalThis.prompt(String(message || ""), String(defaultValue == null ? "" : defaultValue));
-    if (onOk) onOk(value == null ? null : String(value).trim());
-    return Promise.resolve(value);
+    window.gbLogError ? window.gbLogError(new Error("GBModal unavailable"), "deeplinks:prompt") : null;
+    if (onOk) onOk(null);
+    return Promise.resolve(null);
   },
 
   openIsolated(appId, params) {

@@ -6,6 +6,7 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 
 ## Table of Contents
 
+- [`models`](#models)
 - [`msteams`](#msteams)
 - [`news`](#news)
 - [`notes`](#notes)
@@ -60,6 +61,12 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 - [`whiteboard`](#whiteboard)
 - [`who`](#who)
 
+## `models`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| GET | `/models` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
+
 ## `msteams`
 
 | Method | Path | Summary | Inventory | Registered in |
@@ -87,8 +94,13 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
+| GET | `/api/notifications` | schema not modeled | no | `botserver/src/main_module/routes/collab_routes/mod.rs` |
+| POST | `/api/notifications/acted` | schema not modeled | no | `botserver/src/main_module/routes/collab_routes/mod.rs` |
+| POST | `/api/notifications/clear` | schema not modeled | no | `botserver/src/main_module/routes/collab_routes/mod.rs` |
 | POST | `/api/notifications/push/register` | schema not modeled | no | `botserver/src/api/push/mod.rs` |
 | POST | `/api/notifications/push/unregister` | schema not modeled | no | `botserver/src/api/push/mod.rs` |
+| POST | `/api/notifications/read` | schema not modeled | no | `botserver/src/main_module/routes/collab_routes/mod.rs` |
+| POST | `/api/notifications/unread` | schema not modeled | no | `botserver/src/main_module/routes/collab_routes/mod.rs` |
 
 ## `oauth`
 
@@ -112,8 +124,6 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 | DELETE | `/api/pages/:param` | schema not modeled | no | `botserver/crates/botworkspaces/src/lib.rs` |
 | GET | `/api/pages/:param` | schema not modeled | no | `botserver/crates/botworkspaces/src/lib.rs` |
 | PUT | `/api/pages/:param` | schema not modeled | no | `botserver/crates/botworkspaces/src/lib.rs` |
-| GET | `/api/pages/current` | schema not modeled | no | `botserver/crates/botworkspaces/src/ui_current.rs` |
-| PUT | `/api/pages/current` | schema not modeled | no | `botserver/crates/botworkspaces/src/ui_current.rs` |
 
 ## `password`
 

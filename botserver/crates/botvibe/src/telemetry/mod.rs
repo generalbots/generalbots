@@ -17,6 +17,6 @@ use std::collections::HashMap;
 use tokio::sync::RwLock;
 use uuid::Uuid;
 
-pub(crate) use core::{MAX_EVENTS};
-pub use emit::{ToolCallRecord};
+pub(crate) use core::MAX_EVENTS;
+pub use emit::ToolCallRecord;
 pub use query::{UseCaseMetrics, VibeGlobalMetrics, VibeRunMetricsSummary, VibeTelemetry};

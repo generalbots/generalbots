@@ -1,8 +1,8 @@
 //! #771/#772/#773 — Ops tools: health probes (`vm/probe`, `vm/restart`),
 //! deploy history + rollback (`publish/history`, `publish/rollback`), and
-//! backups (`backup/snapshot`, `backup/export`, `backup/list`,
-//! `backup/restore`). All follow the `Box::pin` with an owned `DbPool`
-//! pattern so the returned future is `'static` (no borrowed state).
+//! backups (`backup/*`, in [`backup_tools`]). All follow the `Box::pin` with an
+//! owned `DbPool` pattern so the returned future is `'static` (no borrowed
+//! state).
 
 use std::sync::Arc;
 
@@ -16,9 +16,19 @@ use crate::projects::ProjectRegistry;
 use crate::tool_executor::{ToolHandler, ToolSchema, ToolSchemaExt};
 use crate::types::{DbPool, VibeState, VibeToolResult, VibeUseCase};
 
+mod backup_tools;
+
+use backup_tools::{
+    do_backup_export, do_backup_list, do_backup_restore, do_backup_snapshot, id_params,
+};
+
 fn handler<F>(f: F) -> ToolHandler
 where
-    F: Fn(DbPool, Value) -> futures::future::BoxFuture<'static, Result<Value, String>> + Send + Sync + Clone + 'static,
+    F: Fn(DbPool, Value) -> futures::future::BoxFuture<'static, Result<Value, String>>
+        + Send
+        + Sync
+        + Clone
+        + 'static,
 {
     Arc::new(move |args: Value, state: &dyn VibeState| {
         let pool = state.db_pool().clone();
@@ -27,8 +37,18 @@ where
         Box::pin(async move {
             let started = std::time::Instant::now();
             match f(pool, args).await {
-                Ok(data) => VibeToolResult { success: true, data, error: None, latency_ms: started.elapsed().as_millis() as u64 },
-                Err(e) => VibeToolResult { success: false, data: Value::Null, error: Some(e), latency_ms: started.elapsed().as_millis() as u64 },
+                Ok(data) => VibeToolResult {
+                    success: true,
+                    data,
+                    error: None,
+                    latency_ms: started.elapsed().as_millis() as u64,
+                },
+                Err(e) => VibeToolResult {
+                    success: false,
+                    data: Value::Null,
+                    error: Some(e),
+                    latency_ms: started.elapsed().as_millis() as u64,
+                },
             }
         })
     })
@@ -42,14 +62,16 @@ fn str_arg(args: &Value, key: &str) -> Result<String, String> {
 }
 
 async fn do_probe(pool: DbPool, args: Value) -> Result<Value, String> {
-    let pid = Uuid::parse_str(&str_arg(&args, "project_id")?).map_err(|e| format!("invalid project_id: {e}"))?;
+    let pid = Uuid::parse_str(&str_arg(&args, "project_id")?)
+        .map_err(|e| format!("invalid project_id: {e}"))?;
     let env = str_arg(&args, "env").unwrap_or_else(|_| "production".to_string());
     let report = VmOps::new(pool).probe_and_recover(pid, &env, false).await?;
     Ok(json!({ "probe": report }))
 }
 
 async fn do_restart(pool: DbPool, args: Value) -> Result<Value, String> {
-    let pid = Uuid::parse_str(&str_arg(&args, "project_id")?).map_err(|e| format!("invalid project_id: {e}"))?;
+    let pid = Uuid::parse_str(&str_arg(&args, "project_id")?)
+        .map_err(|e| format!("invalid project_id: {e}"))?;
     let env = str_arg(&args, "env").unwrap_or_else(|_| "production".to_string());
     let report = VmOps::new(pool).probe_and_recover(pid, &env, true).await?;
     if !report.ok {
@@ -59,7 +81,8 @@ async fn do_restart(pool: DbPool, args: Value) -> Result<Value, String> {
 }
 
 async fn do_history(pool: DbPool, args: Value) -> Result<Value, String> {
-    let pid = Uuid::parse_str(&str_arg(&args, "project_id")?).map_err(|e| format!("invalid project_id: {e}"))?;
+    let pid = Uuid::parse_str(&str_arg(&args, "project_id")?)
+        .map_err(|e| format!("invalid project_id: {e}"))?;
     let env = args.get("env").and_then(|v| v.as_str());
     let rows = ProjectRegistry::new(pool).list_deployments(pid, env)?;
     // #3588 — the request→deploy→rollback trace is validated offline against
@@ -70,7 +93,8 @@ async fn do_history(pool: DbPool, args: Value) -> Result<Value, String> {
 }
 
 async fn do_rollback(pool: DbPool, args: Value) -> Result<Value, String> {
-    let pid = Uuid::parse_str(&str_arg(&args, "project_id")?).map_err(|e| format!("invalid project_id: {e}"))?;
+    let pid = Uuid::parse_str(&str_arg(&args, "project_id")?)
+        .map_err(|e| format!("invalid project_id: {e}"))?;
     let env = str_arg(&args, "env").unwrap_or_else(|_| "production".to_string());
     let index = args.get("index").and_then(|v| v.as_u64()).unwrap_or(1) as usize;
     let registry = ProjectRegistry::new(pool.clone());
@@ -81,14 +105,27 @@ async fn do_rollback(pool: DbPool, args: Value) -> Result<Value, String> {
     // #3588 — only a recorded deploy can be restored; a rollback record names
     // an unknown revision and would break the provenance chain.
     crate::change_trace::validate_rollback_target(target, &env)?;
-    let domain = target.get("domain").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let domain = target
+        .get("domain")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
     let _redeploy = crate::publish::do_publish(
-        json!({ "project_id": pid.to_string(), "env": env.clone(), "domain": domain }),
+        json!({
+            "project_id": pid.to_string(),
+            "env": env.clone(),
+            "domain": domain,
+            // #3588 — roll back to the exact revision the deploy record
+            // names, not to whatever the checkout happens to point at now.
+            "deploy_rev": target.get("deploy_rev").and_then(Value::as_str).unwrap_or(""),
+        }),
         pool.clone(),
     )
     .await?;
     let note = crate::change_trace::rollback_record(&env, target, index);
-    registry.append_deployment(pid, &note).map_err(|e| format!("record rollback: {e}"))?;
+    registry
+        .append_deployment(pid, &note)
+        .map_err(|e| format!("record rollback: {e}"))?;
     Ok(json!({
         "rolled_back": true,
         "to_index": index,
@@ -96,66 +133,6 @@ async fn do_rollback(pool: DbPool, args: Value) -> Result<Value, String> {
         "redeployed": true,
         "rollback": note,
     }))
-}
-
-async fn do_backup_snapshot(pool: DbPool, args: Value) -> Result<Value, String> {
-    let pid = Uuid::parse_str(&str_arg(&args, "project_id")?).map_err(|e| format!("invalid project_id: {e}"))?;
-    let env = str_arg(&args, "env").unwrap_or_else(|_| "production".to_string());
-    let rec = crate::backups::Backups::new(pool).create_snapshot(pid, &env)?;
-    Ok(json!({ "backup": rec }))
-}
-
-/// #2680 — fail-closed tenant check shared by `backup/export` and
-/// `backup/restore`. A backup may only be exported or restored by the project
-/// that owns it. The HTTP path enforces the same rule at `ops_api.rs:335`;
-/// the tool path previously accepted a bare `backup_id` with no ownership
-/// check, letting any caller read or overwrite another tenant's VM backup.
-fn backup_access_allowed(backup_project_id: Uuid, caller_project_id: Uuid) -> bool {
-    backup_project_id == caller_project_id
-}
-
-/// Fetch `backup_id` and deny access unless it belongs to `caller_project_id`.
-/// Returns the record so both tools can carry an already-authorized backup.
-fn scoped_backup(
-    backups: &crate::backups::Backups,
-    backup_id: Uuid,
-    caller_project_id: Uuid,
-) -> Result<crate::backups::BackupRecord, String> {
-    let record = backups.get(backup_id)?;
-    if backup_access_allowed(record.project_id, caller_project_id) {
-        Ok(record)
-    } else {
-        Err(format!(
-            "backup {backup_id} does not belong to project {caller_project_id}"
-        ))
-    }
-}
-
-async fn do_backup_export(pool: DbPool, args: Value) -> Result<Value, String> {
-    let pid = Uuid::parse_str(&str_arg(&args, "project_id")?).map_err(|e| format!("invalid project_id: {e}"))?;
-    let bid = Uuid::parse_str(&str_arg(&args, "backup_id")?).map_err(|e| format!("invalid backup_id: {e}"))?;
-    let backups = crate::backups::Backups::new(pool);
-    // #2680 — authorize before any export/copy happens; fail closed.
-    scoped_backup(&backups, bid, pid)?;
-    let rec = backups.export_snapshot(bid)?;
-    Ok(json!({ "backup": rec, "exported": true }))
-}
-
-async fn do_backup_list(pool: DbPool, args: Value) -> Result<Value, String> {
-    let pid = Uuid::parse_str(&str_arg(&args, "project_id")?).map_err(|e| format!("invalid project_id: {e}"))?;
-    let rows = crate::backups::Backups::new(pool).list(pid)?;
-    Ok(json!({ "backups": rows }))
-}
-
-async fn do_backup_restore(pool: DbPool, args: Value) -> Result<Value, String> {
-    let pid = Uuid::parse_str(&str_arg(&args, "project_id")?).map_err(|e| format!("invalid project_id: {e}"))?;
-    let bid = Uuid::parse_str(&str_arg(&args, "backup_id")?).map_err(|e| format!("invalid backup_id: {e}"))?;
-    let backups = crate::backups::Backups::new(pool.clone());
-    // #2680 — authorize before any restore/mutation happens; fail closed.
-    scoped_backup(&backups, bid, pid)?;
-    let ops = VmOps::new(pool);
-    let (rec, probe) = backups.restore(bid, &ops).await?;
-    Ok(json!({ "backup": rec, "probe_after_restore": probe }))
 }
 
 fn params(props: Value, required: &[&str]) -> Value {
@@ -169,19 +146,6 @@ fn project_env_params() -> Value {
             "env": { "type": "string", "enum": ["development", "staging", "production"], "default": "production" }
         }),
         &["project_id"],
-    )
-}
-
-/// #2680 — `backup_id` alone is not enough: `project_id` is required so the
-/// handler can verify the backup belongs to the caller's tenant before it
-/// exports or restores anything (missing key → schema validation fails closed).
-fn id_params() -> Value {
-    params(
-        json!({
-            "project_id": { "type": "string" },
-            "backup_id": { "type": "string" }
-        }),
-        &["project_id", "backup_id"],
     )
 }
 
@@ -230,17 +194,23 @@ pub fn ops_tools() -> Vec<(&'static str, ToolSchema, ToolHandler)> {
     let mut out: Vec<(&'static str, ToolSchema, ToolHandler)> = Vec::new();
     out.push((
         "vm/probe",
-        ToolSchema::new("vm/probe", "Probe the health of a project env VM (liveness + HTTP check)")
-            .with_parameters(project_env_params())
-            .with_use_cases(vec![VibeUseCase::SoftwareDevelopment]),
+        ToolSchema::new(
+            "vm/probe",
+            "Probe the health of a project env VM (liveness + HTTP check)",
+        )
+        .with_parameters(project_env_params())
+        .with_use_cases(vec![VibeUseCase::SoftwareDevelopment]),
         handler(|pool, args| Box::pin(do_probe(pool, args))),
     ));
     out.push((
         "vm/restart",
-        ToolSchema::new("vm/restart", "Restart a project env VM after a failed probe and re-probe")
-            .with_parameters(project_env_params())
-            .with_approval_if(true)
-            .with_use_cases(vec![VibeUseCase::SoftwareDevelopment]),
+        ToolSchema::new(
+            "vm/restart",
+            "Restart a project env VM after a failed probe and re-probe",
+        )
+        .with_parameters(project_env_params())
+        .with_approval_if(true)
+        .with_use_cases(vec![VibeUseCase::SoftwareDevelopment]),
         handler(|pool, args| Box::pin(do_restart(pool, args))),
     ));
     out.push((
@@ -266,48 +236,66 @@ pub fn ops_tools() -> Vec<(&'static str, ToolSchema, ToolHandler)> {
     ));
     out.push((
         "publish/history",
-        ToolSchema::new("publish/history", "List the deployment history of a project env")
-            .with_parameters(history_params())
-            .with_use_cases(vec![VibeUseCase::SoftwareDevelopment]),
+        ToolSchema::new(
+            "publish/history",
+            "List the deployment history of a project env",
+        )
+        .with_parameters(history_params())
+        .with_use_cases(vec![VibeUseCase::SoftwareDevelopment]),
         handler(|pool, args| Box::pin(do_history(pool, args))),
     ));
     out.push((
         "publish/rollback",
-        ToolSchema::new("publish/rollback", "Roll back a project env to a previous deployment")
-            .with_parameters(rollback_params())
-            .with_approval_if(true)
-            .with_use_cases(vec![VibeUseCase::SoftwareDevelopment]),
+        ToolSchema::new(
+            "publish/rollback",
+            "Roll back a project env to a previous deployment",
+        )
+        .with_parameters(rollback_params())
+        .with_approval_if(true)
+        .with_use_cases(vec![VibeUseCase::SoftwareDevelopment]),
         handler(|pool, args| Box::pin(do_rollback(pool, args))),
     ));
     out.push((
         "backup/snapshot",
-        ToolSchema::new("backup/snapshot", "Create an Incus snapshot backup of the project env VM")
-            .with_parameters(project_env_params())
-            .with_approval_if(true)
-            .with_use_cases(vec![VibeUseCase::SoftwareDevelopment]),
+        ToolSchema::new(
+            "backup/snapshot",
+            "Create an Incus snapshot backup of the project env VM",
+        )
+        .with_parameters(project_env_params())
+        .with_approval_if(true)
+        .with_use_cases(vec![VibeUseCase::SoftwareDevelopment]),
         handler(|pool, args| Box::pin(do_backup_snapshot(pool, args))),
     ));
     out.push((
         "backup/export",
-        ToolSchema::new("backup/export", "Export a snapshot off-machine into the stack backup directory")
-            .with_parameters(id_params())
-            .with_approval_if(true)
-            .with_use_cases(vec![VibeUseCase::SoftwareDevelopment]),
+        ToolSchema::new(
+            "backup/export",
+            "Export a snapshot off-machine into the stack backup directory",
+        )
+        .with_parameters(id_params())
+        .with_approval_if(true)
+        .with_use_cases(vec![VibeUseCase::SoftwareDevelopment]),
         handler(|pool, args| Box::pin(do_backup_export(pool, args))),
     ));
     out.push((
         "backup/list",
         ToolSchema::new("backup/list", "List backups of a project")
-            .with_parameters(params(json!({ "project_id": { "type": "string" } }), &["project_id"]))
+            .with_parameters(params(
+                json!({ "project_id": { "type": "string" } }),
+                &["project_id"],
+            ))
             .with_use_cases(vec![VibeUseCase::SoftwareDevelopment]),
         handler(|pool, args| Box::pin(do_backup_list(pool, args))),
     ));
     out.push((
         "backup/restore",
-        ToolSchema::new("backup/restore", "Restore a snapshot onto the VM and verify via health probe")
-            .with_parameters(id_params())
-            .with_approval_if(true)
-            .with_use_cases(vec![VibeUseCase::SoftwareDevelopment]),
+        ToolSchema::new(
+            "backup/restore",
+            "Restore a snapshot onto the VM and verify via health probe",
+        )
+        .with_parameters(id_params())
+        .with_approval_if(true)
+        .with_use_cases(vec![VibeUseCase::SoftwareDevelopment]),
         handler(|pool, args| Box::pin(do_backup_restore(pool, args))),
     ));
     out.push((
@@ -326,15 +314,22 @@ pub fn ops_tools() -> Vec<(&'static str, ToolSchema, ToolHandler)> {
 /// production database is only ever READ. Runs on the main PostgreSQL
 /// instance through `psql` with the same credentials as botserver.
 async fn do_refresh_dev(pool: DbPool, args: Value) -> Result<Value, String> {
-    let pid = Uuid::parse_str(&str_arg(&args, "project_id")?).map_err(|e| format!("invalid project_id: {e}"))?;
+    let pid = Uuid::parse_str(&str_arg(&args, "project_id")?)
+        .map_err(|e| format!("invalid project_id: {e}"))?;
     let registry = ProjectRegistry::new(pool.clone());
     let project = registry
         .get(pid)?
         .ok_or_else(|| format!("project {pid} not found"))?;
-    let prod_db = crate::project_db::project_database_name(project.branch_id, &project.name, "production");
+    let prod_db =
+        crate::project_db::project_database_name(project.branch_id, &project.name, "production");
     let dev_db = crate::project_db::project_database_name(project.branch_id, &project.name, "test");
     // Ensure both exist before dumping.
-    crate::project_db::ensure_project_database(&pool, project.branch_id, &project.name, "production")?;
+    crate::project_db::ensure_project_database(
+        &pool,
+        project.branch_id,
+        &project.name,
+        "production",
+    )?;
     crate::project_db::ensure_project_database(&pool, project.branch_id, &project.name, "test")?;
 
     // Connection URLs built via `database_url_for` (rfind('/') segment
@@ -350,7 +345,8 @@ async fn do_refresh_dev(pool: DbPool, args: Value) -> Result<Value, String> {
         // `base.replace("botserver", db)` would corrupt a password that
         // contains "botserver". The dump file is pre-created 0600 — a
         // world-readable /tmp dump on a shared host leaks data.
-        let dump_file = std::env::temp_dir().join(format!("gb-refresh-dev-{}.sql", uuid::Uuid::new_v4()));
+        let dump_file =
+            std::env::temp_dir().join(format!("gb-refresh-dev-{}.sql", uuid::Uuid::new_v4()));
         {
             #[cfg(unix)]
             {
@@ -389,7 +385,10 @@ async fn do_refresh_dev(pool: DbPool, args: Value) -> Result<Value, String> {
             if let Err(e) = std::fs::remove_file(&dump_file) {
                 log::warn!("Vibe db/refresh-dev: remove failed dump file: {e}");
             }
-            return Err(format!("pg_dump failed: {}", String::from_utf8_lossy(&dump.stderr)));
+            return Err(format!(
+                "pg_dump failed: {}",
+                String::from_utf8_lossy(&dump.stderr)
+            ));
         }
         let restore = SafeCommand::new("psql")
             .and_then(|c| c.arg("--dbname"))
@@ -403,8 +402,7 @@ async fn do_refresh_dev(pool: DbPool, args: Value) -> Result<Value, String> {
                 CommandGuardError::ExecutionFailed(message)
                     if message.contains("No such file") || message.contains("not found") =>
                 {
-                    "psql not found on this host — install the PostgreSQL client tools"
-                        .to_string()
+                    "psql not found on this host — install the PostgreSQL client tools".to_string()
                 }
                 other => format!("psql spawn: {other}"),
             })?;
@@ -426,25 +424,4 @@ async fn do_refresh_dev(pool: DbPool, args: Value) -> Result<Value, String> {
     })
     .await
     .map_err(|e| format!("refresh task: {e}"))?
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn backup_access_same_tenant_allowed() {
-        let tenant = Uuid::new_v4();
-        assert!(backup_access_allowed(tenant, tenant));
-    }
-
-    #[test]
-    fn backup_access_denies_cross_tenant_for_export_and_restore() {
-        let tenant_a = Uuid::new_v4();
-        let tenant_b = Uuid::new_v4();
-        // export: tenant B must not export tenant A's backup (read/copy out).
-        assert!(!backup_access_allowed(tenant_a, tenant_b));
-        // restore: tenant A must not restore over tenant B's VM (mutation).
-        assert!(!backup_access_allowed(tenant_b, tenant_a));
-    }
 }

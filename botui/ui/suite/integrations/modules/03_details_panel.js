@@ -299,12 +299,18 @@
         var layer = root.querySelector("[data-detail-layer]");
         var panel = root.querySelector("[data-detail-panel]");
         if (layer.hidden) {
-            state.lastFocus = root.contains(document.activeElement) ? document.activeElement : null;
+            var trigger = root.contains(document.activeElement) ? document.activeElement : null;
+            state.lastFocus = trigger;
+            state.lastFocusProviderId = trigger && trigger.closest && trigger.closest("[data-provider-id]")
+                ? trigger.closest("[data-provider-id]").dataset.providerId : providerId;
         }
         layer.hidden = false;
         layer.setAttribute("aria-hidden", "false");
+        panel.setAttribute("aria-modal", "true");
         namespace.renderDetails(root);
-        window.requestAnimationFrame(function () { panel.focus(); });
+        window.requestAnimationFrame(function () {
+            if (!layer.hidden && typeof panel.focus === "function") panel.focus();
+        });
         namespace.fetchJson(namespace.catalogUrl + "/" + encodeURIComponent(providerId)).then(function (payload) {
             if (requestId !== state.detailRequest || state.selectedProviderId !== providerId) {
                 return;
@@ -330,14 +336,33 @@
     namespace.closeDetails = function (root) {
         var state = namespace.getState(root);
         var layer = root.querySelector("[data-detail-layer]");
+        var panel = root.querySelector("[data-detail-panel]");
+        var lastFocus = state.lastFocus;
+        var lastProviderId = state.lastFocusProviderId;
         state.detailRequest += 1;
         state.selectedProviderId = "";
         state.detailStatus = "idle";
         state.rotateTarget = null;
+        state.lastFocus = null;
+        state.lastFocusProviderId = "";
         layer.hidden = true;
         layer.setAttribute("aria-hidden", "true");
-        if (state.lastFocus && state.lastFocus.isConnected) {
-            state.lastFocus.focus();
+        if (panel) panel.removeAttribute("aria-modal");
+        var restore = lastFocus && lastFocus.isConnected ? lastFocus : null;
+        if (!restore && lastProviderId) {
+            restore = Array.from(root.querySelectorAll("[data-provider-id]")).find(function (card) {
+                return card.dataset && card.dataset.providerId === lastProviderId;
+            }) || null;
+        }
+        if (!restore) {
+            restore = root.querySelector('[data-tab][aria-selected="true"]');
+        }
+        if (!restore) {
+            var activePanel = root.querySelector('[data-panel]:not([hidden])');
+            restore = activePanel && activePanel.querySelector("button, a[href], input, select, textarea, [tabindex]");
+        }
+        if (restore && typeof restore.focus === "function") {
+            restore.focus();
         }
     };
 
@@ -365,7 +390,9 @@
 
     namespace.trapDetailFocus = function (root, event) {
         var layer = root.querySelector("[data-detail-layer]");
-        if (layer.hidden) {
+        var panel = root.querySelector("[data-detail-panel]");
+        var modal = panel && typeof panel.getAttribute === "function" && panel.getAttribute("aria-modal") === "true";
+        if (!layer || !panel || layer.hidden || !modal) {
             return;
         }
         if (event.key === "Escape") {
@@ -376,14 +403,20 @@
         if (event.key !== "Tab") {
             return;
         }
-        var focusable = Array.from(root.querySelectorAll("[data-detail-panel] button:not([disabled]), [data-detail-panel] a[href], [data-detail-panel] summary, [data-detail-panel] input:not([disabled]), [data-detail-panel][tabindex]"));
+        var focusable = Array.from(panel.querySelectorAll(
+            'button:not([disabled]), a[href], summary, input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        ));
         if (!focusable.length) {
             event.preventDefault();
+            panel.focus();
             return;
         }
         var first = focusable[0];
         var last = focusable[focusable.length - 1];
-        if (event.shiftKey && document.activeElement === first) {
+        if (document.activeElement === panel) {
+            event.preventDefault();
+            (event.shiftKey ? last : first).focus();
+        } else if (event.shiftKey && document.activeElement === first) {
             event.preventDefault();
             last.focus();
         } else if (!event.shiftKey && document.activeElement === last) {

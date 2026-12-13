@@ -538,3 +538,12 @@ chat-drive-parity-copy-link = 复制链接
 chat-oauth-connected = 提供商已成功连接。
 chat-oauth-not-completed = 提供商连接未完成。
 chat-oauth-retry = 重试
+
+# #3465 — 将当前选择交给聊天，不自动发送，也不丢失草稿
+selection-context-label = { $app } · { $type } · { $title }
+selection-context-remove = 移除上下文
+selection-context-announce = 已添加上下文：{ $title }。你的草稿已保留。
+selection-context-cleared = 已移除上下文。
+selection-prefill-line = [上下文：{ $app } · { $type } · { $title } · #{ $id }]
+selection-type-text = 文本
+selection-type-item = 项目

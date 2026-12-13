@@ -17,10 +17,7 @@ const TICK_SECS: u64 = 30;
 /// A `None` result (unknown bot, pool error) is a refusal: delayed work must
 /// fail closed rather than run against a bot that no longer exists or whose
 /// tenant changed after the schedule was created.
-fn bot_scope_for_schedule(
-    state: &AutomationService,
-    bot_id: Uuid,
-) -> Option<(Uuid, Uuid)> {
+fn bot_scope_for_schedule(state: &AutomationService, bot_id: Uuid) -> Option<(Uuid, Uuid)> {
     let mut conn = state.pool().get().ok()?;
     use botschema::bots::dsl as b;
     b::bots
@@ -45,10 +42,7 @@ fn disable_schedule(conn: &mut diesel::PgConnection, schedule_id: Uuid) {
 }
 
 fn due_schedules(state: &AutomationService) -> Result<Vec<AgentSchedule>, String> {
-    let mut conn = state
-        .pool()
-        .get()
-        .map_err(|e| format!("DB pool: {e}"))?;
+    let mut conn = state.pool().get().map_err(|e| format!("DB pool: {e}"))?;
     let now = chrono::Utc::now();
     agent_schedules::dsl::agent_schedules
         .filter(agent_schedules::dsl::enabled.eq(true))
@@ -68,11 +62,7 @@ fn fire_schedule(state: &Arc<AutomationService>, schedule: &AgentSchedule) {
     };
     // #3573 — re-authorize at execution time. The row was authorized when it
     // was created; the owner/org/bot may have changed since then.
-    let scope = DelayedWorkScope::new(
-        schedule.owner_user_id,
-        schedule.org_id,
-        schedule.branch_id,
-    );
+    let scope = DelayedWorkScope::new(schedule.owner_user_id, schedule.org_id, schedule.branch_id);
     let bot_scope = bot_scope_for_schedule(state, schedule.bot_id);
     if let Err(refusal) = delayed_work_is_authorized(schedule.enabled, scope, bot_scope) {
         tracing::warn!(
@@ -101,10 +91,9 @@ fn fire_schedule(state: &Arc<AutomationService>, schedule: &AgentSchedule) {
     let next = CronExpr::parse(&schedule.cron_expr)
         .ok()
         .and_then(|c| c.next_after(chrono::Utc::now()));
-    if let Err(e) =
-        diesel::update(agent_schedules::dsl::agent_schedules.find(schedule.id))
-            .set(agent_schedules::dsl::next_run_at.eq(next))
-            .execute(&mut conn)
+    if let Err(e) = diesel::update(agent_schedules::dsl::agent_schedules.find(schedule.id))
+        .set(agent_schedules::dsl::next_run_at.eq(next))
+        .execute(&mut conn)
     {
         error!("[automation] advance next_run_at {}: {e}", schedule.id);
     }

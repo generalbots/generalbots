@@ -3,7 +3,11 @@ use botschema::attendant_agent_status;
 
 const STATUSES: [&str; 4] = ["online", "busy", "away", "offline"];
 
-fn api_fail(status: StatusCode, code: &str, message: &str) -> (StatusCode, Json<serde_json::Value>) {
+fn api_fail(
+    status: StatusCode,
+    code: &str,
+    message: &str,
+) -> (StatusCode, Json<serde_json::Value>) {
     (
         status,
         Json(serde_json::json!({ "error": message, "code": code })),
@@ -96,11 +100,7 @@ fn display_name(conn: &mut diesel::PgConnection, agent_id: Uuid, fallback: Optio
 /// `(status, status_message, last_activity_at)` for one joined agent.
 type AgentRow = (String, Option<String>, chrono::DateTime<Utc>);
 
-fn agent_row(
-    conn: &mut diesel::PgConnection,
-    branch: Uuid,
-    agent_id: Uuid,
-) -> Option<AgentRow> {
+fn agent_row(conn: &mut diesel::PgConnection, branch: Uuid, agent_id: Uuid) -> Option<AgentRow> {
     attendant_agent_status::table
         .filter(attendant_agent_status::branch_id.eq(Some(branch)))
         .filter(attendant_agent_status::agent_id.eq(agent_id))
@@ -130,17 +130,14 @@ fn to_agent(conn: &mut diesel::PgConnection, agent_id: Uuid, row: AgentRow) -> A
 pub fn load_agents_inner(
     config: &Arc<AttendanceConfig>,
 ) -> Result<Vec<AttendantAgent>, (StatusCode, Json<serde_json::Value>)> {
-    let mut conn = config
-        .pool
-        .get()
-        .map_err(|e| {
-            log::error!("attendance agents: connection pool unavailable: {e}");
-            api_fail(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "DB_UNAVAILABLE",
-                "The attendant database is unavailable.",
-            )
-        })?;
+    let mut conn = config.pool.get().map_err(|e| {
+        log::error!("attendance agents: connection pool unavailable: {e}");
+        api_fail(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "DB_UNAVAILABLE",
+            "The attendant database is unavailable.",
+        )
+    })?;
     let branch = (config.get_default_bot)(&mut conn);
     let rows = attendant_agent_status::table
         .filter(attendant_agent_status::branch_id.eq(Some(branch)))

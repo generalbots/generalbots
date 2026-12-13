@@ -32,6 +32,7 @@ BACKUP_RETENTION = f"{VIBE}/backups/retention.rs"
 BACKUP_PERMISSIONS = f"{VIBE}/backups/permissions.rs"
 RETENTION = f"{VIBE}/retention.rs"
 REGISTRY = f"{VIBE}/projects/registry.rs"
+DEPLOYMENTS = f"{VIBE}/projects/deployments.rs"
 EVICTION = f"{VIBE}/eviction.rs"
 RUN_STORE = f"{VIBE}/run_store.rs"
 MAIN_BODY = "botserver/src/main_body.rs"
@@ -150,7 +151,7 @@ def check_derived_history_cap() -> str:
     retention = source(RETENTION)
     declared = line_of(retention, r"pub const MAX_DEPLOYMENT_RECORDS: usize = (\d+);")
     require(declared > 0, assertion, "MAX_DEPLOYMENT_RECORDS is not declared")
-    registry = source(REGISTRY)
+    registry = source(DEPLOYMENTS)
     append = line_of(registry, r"pub fn append_deployment\(")
     limit = line_of(registry, r"LIMIT \$3")
     bind = line_of(registry, r"crate::retention::MAX_DEPLOYMENT_RECORDS as i64")
@@ -163,7 +164,7 @@ def check_derived_history_cap() -> str:
         f"(append={append}, ordinal={ordinal}, newest={newest}, limit={limit}, bind={bind})",
     )
     return (
-        f"retention.rs:{declared} cap; registry.rs:{append} append, :{ordinal} ordinality -> "
+        f"retention.rs:{declared} cap; projects/deployments.rs:{append} append, :{ordinal} ordinality -> "
         f":{newest} newest -> :{limit} limit (bound at :{bind})"
     )
 

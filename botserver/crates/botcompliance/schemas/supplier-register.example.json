@@ -1,0 +1,217 @@
+{
+  "organization": "Example Org",
+  "framework": "ISO/IEC 27001:2022",
+  "owner_role": "compliance-owner",
+  "review_period_days": 180,
+  "restricted_evidence_ref": "restricted/supplier-register/2026",
+  "status": "in_review",
+  "last_reviewed_on": "2026-12-01",
+  "suppliers": [
+    {
+      "id": "identity-a",
+      "category": "identity",
+      "purpose": "Workforce single sign-on",
+      "classification": "restricted",
+      "allowed_data": ["workforce identity", "authentication events"],
+      "processing_location": "EU",
+      "subprocessor_review": {
+        "reviewed": true,
+        "reviewed_on": "2026-11-30",
+        "evidence_ref": "restricted/supplier-reviews/identity-a"
+      },
+      "assurance": {
+        "assured_on": "2026-11-30",
+        "expires_on": "2027-11-30",
+        "reviewer_role": "security-reviewer",
+        "evidence_ref": "restricted/supplier-assurance/identity-a"
+      },
+      "contract_owner_role": "procurement-owner",
+      "accountable_reviewer_role": "security-reviewer",
+      "exit_process": "Revoke the tenant, export directory metadata, and delete credentials within 30 days",
+      "permission": {
+        "permission_requested": "directory.read",
+        "business_purpose": "Authenticate staff and synchronise display names"
+      },
+      "commitments": {
+        "retention": "Authentication events retained for 90 days",
+        "deletion": "Directory metadata deleted within 30 days of termination",
+        "incident_notice": "Notify within 24 hours of a confirmed incident",
+        "service_continuity": "Documented recovery time objective of four hours"
+      },
+      "status": "active"
+    },
+    {
+      "id": "model-a",
+      "category": "model",
+      "purpose": "Approved model inference for assistant replies",
+      "classification": "confidential",
+      "allowed_data": ["prompt text without identifiers", "usage totals"],
+      "processing_location": "EU",
+      "subprocessor_review": {
+        "reviewed": true,
+        "reviewed_on": "2026-11-28",
+        "evidence_ref": "restricted/supplier-reviews/model-a"
+      },
+      "assurance": {
+        "assured_on": "2026-11-28",
+        "expires_on": "2027-05-28",
+        "reviewer_role": "security-reviewer",
+        "evidence_ref": "restricted/supplier-assurance/model-a"
+      },
+      "contract_owner_role": "procurement-owner",
+      "accountable_reviewer_role": "data-protection-owner",
+      "exit_process": "Disable the API key and delete prompt logs within the agreed retention window",
+      "permission": {
+        "permission_requested": "inference.create",
+        "business_purpose": "Generate assistant replies for the workspace"
+      },
+      "commitments": {
+        "retention": "Prompt logs retained for 30 days",
+        "deletion": "Deletion request completed within 30 days",
+        "incident_notice": "Notify within 24 hours of a confirmed incident",
+        "service_continuity": "Fallback provider available when the primary is unavailable"
+      },
+      "status": "active"
+    },
+    {
+      "id": "mail-a",
+      "category": "mail",
+      "purpose": "Transactional and mailbox delivery",
+      "classification": "confidential",
+      "allowed_data": ["message metadata", "message bodies"],
+      "processing_location": "EU",
+      "subprocessor_review": {
+        "reviewed": true,
+        "reviewed_on": "2026-11-25",
+        "evidence_ref": "restricted/supplier-reviews/mail-a"
+      },
+      "assurance": {
+        "assured_on": "2026-11-25",
+        "expires_on": "2027-11-25",
+        "reviewer_role": "security-reviewer",
+        "evidence_ref": "restricted/supplier-assurance/mail-a"
+      },
+      "contract_owner_role": "procurement-owner",
+      "accountable_reviewer_role": "security-reviewer",
+      "exit_process": "Disable relay credentials, export required mailboxes, and delete the tenant",
+      "permission": {
+        "permission_requested": "mail.send",
+        "business_purpose": "Deliver notifications and workspace mail"
+      },
+      "commitments": {
+        "retention": "Message metadata retained for 90 days",
+        "deletion": "Mailbox content deleted within 30 days of termination",
+        "incident_notice": "Notify within 24 hours of unauthorised access",
+        "service_continuity": "Queued delivery for up to 24 hours during an outage"
+      },
+      "status": "active"
+    },
+    {
+      "id": "storage-a",
+      "category": "storage",
+      "purpose": "Object storage for bot files and evidence",
+      "classification": "restricted",
+      "allowed_data": ["workspace files", "approved evidence"],
+      "processing_location": "EU",
+      "subprocessor_review": {
+        "reviewed": true,
+        "reviewed_on": "2026-11-27",
+        "evidence_ref": "restricted/supplier-reviews/storage-a"
+      },
+      "assurance": {
+        "assured_on": "2026-11-27",
+        "expires_on": "2027-11-27",
+        "reviewer_role": "security-reviewer",
+        "evidence_ref": "restricted/supplier-assurance/storage-a"
+      },
+      "contract_owner_role": "procurement-owner",
+      "accountable_reviewer_role": "security-reviewer",
+      "exit_process": "Revoke access keys, export retained objects, and expire the bucket",
+      "permission": {
+        "permission_requested": "object.read_write",
+        "business_purpose": "Store workspace documents and approved audit evidence"
+      },
+      "commitments": {
+        "retention": "Objects retained until the workspace retention period ends",
+        "deletion": "Deletion completed within 30 days of a verified request",
+        "incident_notice": "Notify within 24 hours of a confirmed breach",
+        "service_continuity": "Read access restored within four hours of an outage"
+      },
+      "status": "active"
+    },
+    {
+      "id": "payment-a",
+      "category": "payment",
+      "purpose": "Subscription billing and payment status",
+      "classification": "restricted",
+      "allowed_data": ["billing totals", "payment status"],
+      "processing_location": "US",
+      "subprocessor_review": {
+        "reviewed": true,
+        "reviewed_on": "2026-11-26",
+        "evidence_ref": "restricted/supplier-reviews/payment-a"
+      },
+      "assurance": {
+        "assured_on": "2026-11-26",
+        "expires_on": "2027-11-26",
+        "reviewer_role": "security-reviewer",
+        "evidence_ref": "restricted/supplier-assurance/payment-a"
+      },
+      "contract_owner_role": "finance-owner",
+      "accountable_reviewer_role": "security-reviewer",
+      "exit_process": "Disable the merchant account, export invoices, and delete stored payment tokens",
+      "permission": {
+        "permission_requested": "payment.status.read",
+        "business_purpose": "Reconcile subscriptions without storing card data"
+      },
+      "commitments": {
+        "retention": "Invoice totals retained for seven years where required",
+        "deletion": "Payment tokens deleted within seven days of termination",
+        "incident_notice": "Notify within 24 hours of a confirmed incident",
+        "service_continuity": "Billing retries continue for 72 hours during an outage"
+      },
+      "status": "active"
+    },
+    {
+      "id": "telemetry-a",
+      "category": "telemetry",
+      "purpose": "Operational metrics and error reporting",
+      "classification": "internal",
+      "allowed_data": ["aggregate metrics", "sanitised error events"],
+      "subprocessor_review": {
+        "reviewed": true,
+        "reviewed_on": "2026-11-24",
+        "evidence_ref": "restricted/supplier-reviews/telemetry-a"
+      },
+      "assurance": {
+        "assured_on": "2026-11-24",
+        "expires_on": "2027-02-24",
+        "reviewer_role": "security-reviewer",
+        "evidence_ref": "restricted/supplier-assurance/telemetry-a"
+      },
+      "contract_owner_role": "platform-owner",
+      "accountable_reviewer_role": "security-reviewer",
+      "exit_process": "Disable the ingestion key and delete retained telemetry",
+      "permission": {
+        "permission_requested": "events.write",
+        "business_purpose": "Detect service failures without collecting customer content"
+      },
+      "commitments": {
+        "retention": "Sanitised error events retained for 30 days",
+        "deletion": "Retained telemetry deleted within 30 days of termination",
+        "incident_notice": "Notify within 24 hours of a confirmed incident",
+        "service_continuity": "Local buffering covers up to six hours of ingestion downtime"
+      },
+      "status": "restricted"
+    }
+  ],
+  "offboarding": {
+    "supplier_id": "telemetry-a",
+    "synthetic": true,
+    "decided_on": "2026-12-05",
+    "decision": "restrict",
+    "retained_copies_plan": "Keep aggregate metric snapshots for 30 days, then delete; no raw events are retained",
+    "provider_review_evidence_ref": "restricted/supplier-offboarding/telemetry-a",
+    "reviewer_role": "security-reviewer"
+  }
+}

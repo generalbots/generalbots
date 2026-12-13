@@ -52,7 +52,7 @@ pub fn table_exists_in_database(conn: &mut diesel::PgConnection, table_name: &st
             SELECT FROM information_schema.tables
             WHERE table_schema = 'public'
             AND table_name = $1
-        ) as exists"
+        ) as exists",
     )
     .bind::<Text, _>(table_name)
     .get_result(conn);
@@ -98,7 +98,9 @@ impl std::fmt::Display for SqlGuardError {
             Self::InvalidColumnName(name) => write!(f, "Invalid column name: {name}"),
             Self::InvalidOrderDirection(dir) => write!(f, "Invalid order direction: {dir}"),
             Self::InvalidIdentifier(id) => write!(f, "Invalid identifier: {id}"),
-            Self::PotentialInjection(input) => write!(f, "Potential SQL injection detected: {input}"),
+            Self::PotentialInjection(input) => {
+                write!(f, "Potential SQL injection detected: {input}")
+            }
         }
     }
 }
@@ -235,11 +237,20 @@ pub fn validate_identifier(name: &str) -> Result<String, SqlGuardError> {
     }
 
     if sanitized.len() > 64 {
-        return Err(SqlGuardError::InvalidIdentifier("Identifier too long".to_string()));
+        return Err(SqlGuardError::InvalidIdentifier(
+            "Identifier too long".to_string(),
+        ));
     }
 
-    if sanitized.chars().next().map(|c| c.is_ascii_digit()).unwrap_or(false) {
-        return Err(SqlGuardError::InvalidIdentifier("Identifier cannot start with digit".to_string()));
+    if sanitized
+        .chars()
+        .next()
+        .map(|c| c.is_ascii_digit())
+        .unwrap_or(false)
+    {
+        return Err(SqlGuardError::InvalidIdentifier(
+            "Identifier cannot start with digit".to_string(),
+        ));
     }
 
     Ok(sanitized)
@@ -301,7 +312,13 @@ pub fn build_safe_select_query(
     limit: i32,
     offset: i32,
 ) -> Result<String, SqlGuardError> {
-    build_select_query_for(validate_table_name(table)?, order_by, order_dir, limit, offset)
+    build_select_query_for(
+        validate_table_name(table)?,
+        order_by,
+        order_dir,
+        limit,
+        offset,
+    )
 }
 
 /// Same as [`build_safe_select_query`] for a table that exists in the database
@@ -330,7 +347,6 @@ fn build_select_query_for(
     limit: i32,
     offset: i32,
 ) -> Result<String, SqlGuardError> {
-
     let safe_limit = limit.clamp(1, 1000);
     let safe_offset = offset.max(0);
 

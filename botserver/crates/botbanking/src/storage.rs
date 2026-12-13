@@ -46,6 +46,19 @@ pub fn ensure_schema_sync() -> Result<(), (StatusCode, String)> {
     .execute(&mut conn)
     .map_err(crate::db::map_diesel_err)?;
     diesel::sql_query(
+        "CREATE TABLE IF NOT EXISTS banking_reconcile_matches (
+            id UUID PRIMARY KEY,
+            bank_id UUID NOT NULL,
+            platform_id UUID NOT NULL,
+            matched_by UUID,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            branch_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
+            UNIQUE (branch_id, bank_id, platform_id)
+        )",
+    )
+    .execute(&mut conn)
+    .map_err(crate::db::map_diesel_err)?;
+    diesel::sql_query(
         "CREATE TABLE IF NOT EXISTS banking_reports (
             id UUID PRIMARY KEY,
             name TEXT NOT NULL,

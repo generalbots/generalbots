@@ -63,12 +63,9 @@ impl SitePublish<'_> {
                 deploy_rev.clone(),
             )
             .await?;
-            let promoted = crate::proxy_sites::promote_site_test_to_prod(
-                project,
-                is_python_project,
-                &pool,
-            )
-            .await?;
+            let promoted =
+                crate::proxy_sites::promote_site_test_to_prod(project, is_python_project, &pool)
+                    .await?;
             (promoted, "promoted-from-test-twin".to_string())
         } else {
             crate::proxy_sites::deploy_site_to_proxy_env(
@@ -99,70 +96,72 @@ impl SitePublish<'_> {
             "requested_production": requested_production,
             "approved": approved,
         });
-    registry
-        .append_deployment(project_id, &deployment)
-        .map_err(|e| format!("record deployment: {e}"))?;
-    let launch_info = if launcher_requested || widget_requested {
-        let launch = serde_json::json!({
-            "enabled": true,
-            "kind": if widget_requested { "widget" } else { "app" },
-            "at": chrono::Utc::now().to_rfc3339(),
-            "env": site_env_name,
-        });
         registry
-            .set_launcher(project_id, &launch)
-            .map_err(|e| format!("record launcher flag: {e}"))?;
-        Some(launch)
-    } else {
-        None
-    };
-    let binding = match &domain {
-        Some(d) => {
-            let bind_req = BindDomainRequest {
-                domain: d.clone(),
-                env: site_env_name.to_string(),
-                access: None,
-                allowed_emails: None,
-            };
-            match ProjectDomains::new(pool).bind(project_id, &bind_req).await {
-                Ok(b) => serde_json::json!({ "bound": true, "id": b.id, "domain": b.domain, "env": b.env, "container": b.container, "verified": b.verified, "tls_status": b.tls_status }),
-                Err(e) => serde_json::json!({ "bound": false, "error": e }),
+            .append_deployment(project_id, &deployment)
+            .map_err(|e| format!("record deployment: {e}"))?;
+        let launch_info = if launcher_requested || widget_requested {
+            let launch = serde_json::json!({
+                "enabled": true,
+                "kind": if widget_requested { "widget" } else { "app" },
+                "at": chrono::Utc::now().to_rfc3339(),
+                "env": site_env_name,
+            });
+            registry
+                .set_launcher(project_id, &launch)
+                .map_err(|e| format!("record launcher flag: {e}"))?;
+            Some(launch)
+        } else {
+            None
+        };
+        let binding = match &domain {
+            Some(d) => {
+                let bind_req = BindDomainRequest {
+                    domain: d.clone(),
+                    env: site_env_name.to_string(),
+                    access: None,
+                    allowed_emails: None,
+                };
+                match ProjectDomains::new(pool).bind(project_id, &bind_req).await {
+                    Ok(b) => {
+                        serde_json::json!({ "bound": true, "id": b.id, "domain": b.domain, "env": b.env, "container": b.container, "verified": b.verified, "tls_status": b.tls_status })
+                    }
+                    Err(e) => serde_json::json!({ "bound": false, "error": e }),
+                }
             }
-        }
-        None => serde_json::json!({ "bound": false, "error": "no domain provided" }),
-    };
-    // A production request that was not sanctioned by the deploy pipeline
-    // is served by the test twin; report where the release actually went
-    // so the agent (and the user) never assume the live page changed.
-    let public_url = format!(
-        "https://{}.{}",
-        crate::proxy_sites::site_slug(&project.name, project.branch_id),
-        crate::publish::published_domain()
-    );
-    let note = if requested_production && !approved {
-        format!(
+            None => serde_json::json!({ "bound": false, "error": "no domain provided" }),
+        };
+        // A production request that was not sanctioned by the deploy pipeline
+        // is served by the test twin; report where the release actually went
+        // so the agent (and the user) never assume the live page changed.
+        let public_url = format!(
+            "https://{}.{}",
+            crate::proxy_sites::site_slug(&project.name, project.branch_id),
+            crate::publish::published_domain()
+        );
+        let note = if requested_production && !approved {
+            format!(
             "release published to the test site ({}) — the public site ({}) is only updated by the Deploy action",
             deployment["url"].as_str().unwrap_or(""),
             public_url,
         )
-    } else {
-        String::new()
-    };
-    Ok(serde_json::json!({
-        "published": true,
-        "project": project.name,
-        "env": site_env_name,
-        "requested_env": env,
-        "note": note,
-        "container": "proxy",
-        "deploy_target": "proxy-websites",
-        "url": proxy_url,
-        "domain": domain,
-        "domain_bind": binding,
-        "deployment": deployment,
-        "launcher": launch_info,
-        "history_key": "deployments",
-    }))
+        } else {
+            String::new()
+        };
+        Ok(serde_json::json!({
+            "published": true,
+            "project": project.name,
+            "env": site_env_name,
+            "requested_env": env,
+            "note": note,
+            "container": "proxy",
+            "deploy_target": "proxy-websites",
+            "url": proxy_url,
+            "domain": domain,
+            "domain_bind": binding,
+            "deployment": deployment,
+            "launcher": launch_info,
+            "history_key": "deployments",
+        }))
     }
 }
 

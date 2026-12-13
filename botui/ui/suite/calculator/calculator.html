@@ -12,6 +12,7 @@
             <div class="gb-calc-tools">
                 <button type="button" class="gb-calc-tool" id="gb-calc-angle" data-i18n-title="calculator-title-angle-unit">DEG</button>
                 <button type="button" class="gb-calc-tool" id="gb-calc-memory-indicator" data-i18n-title="calculator-title-memory">M</button>
+                <button type="button" class="gb-calc-tool" id="gb-calc-clear-entry" data-i18n-title="calculator-clear-entry" data-i18n="calculator-clear-entry">Clear entry</button>
                 <button type="button" class="gb-calc-tool" id="gb-calc-copy" data-i18n-title="action-copy" data-i18n="action-copy">Copy</button>
                 <button type="button" class="gb-calc-tool" id="gb-calc-history-btn" data-i18n-title="attendant-history" data-i18n="attendant-history">History</button>
             </div>
@@ -21,6 +22,10 @@
             <input id="gb-calc-expr" class="gb-calc-expr" type="text" autocomplete="off"
                    spellcheck="false" data-i18n-aria-label="calculator-aria-expression" data-i18n-placeholder="calculator-placeholder-expression" />
             <div id="gb-calc-preview" class="gb-calc-preview">&nbsp;</div>
+            <div class="gb-calc-inputmeta">
+                <span id="gb-calc-modehint" class="gb-calc-modehint"></span>
+                <span id="gb-calc-status" class="gb-calc-status" role="status" aria-live="polite"></span>
+            </div>
         </div>
 
         <div id="gb-calc-sci" class="gb-calc-pad gb-calc-sci" role="tabpanel" aria-labelledby="gb-tab-scientific" hidden></div>
@@ -44,7 +49,10 @@
     <aside id="gb-calc-history" class="gb-calc-history" hidden>
         <div class="gb-calc-history-head">
             <span data-i18n="attendant-history">History</span>
-            <button type="button" class="gb-calc-tool" id="gb-calc-history-clear" data-i18n="action-clear">Clear</button>
+            <span class="gb-calc-history-actions">
+                <button type="button" class="gb-calc-tool" id="gb-calc-history-ask" data-i18n="calculator-explain" disabled>Explain</button>
+                <button type="button" class="gb-calc-tool" id="gb-calc-history-clear" data-i18n="action-clear">Clear</button>
+            </span>
         </div>
         <ul id="gb-calc-history-list" class="gb-calc-history-list"></ul>
     </aside>

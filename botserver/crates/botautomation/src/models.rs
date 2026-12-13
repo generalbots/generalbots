@@ -45,9 +45,9 @@ impl AgentSchedule {
 
     /// Returns the tool allowlist as string names; `None` means unrestricted.
     pub fn allowlisted_tools(&self) -> Option<Vec<String>> {
-        self.tool_allowlist.as_ref().and_then(|v| {
-            serde_json::from_value::<Vec<String>>(v.clone()).ok()
-        })
+        self.tool_allowlist
+            .as_ref()
+            .and_then(|v| serde_json::from_value::<Vec<String>>(v.clone()).ok())
     }
 }
 
@@ -230,10 +230,9 @@ mod tests {
 
     #[test]
     fn schedule_create_body_all_optional_fields_default() {
-        let body: ScheduleCreateBody = serde_json::from_str(
-            r#"{"title":"t","goal":"g","cron_expr":"* * * * *"}"#,
-        )
-        .expect("parse minimal body");
+        let body: ScheduleCreateBody =
+            serde_json::from_str(r#"{"title":"t","goal":"g","cron_expr":"* * * * *"}"#)
+                .expect("parse minimal body");
         assert!(body.timezone.is_none());
         assert!(body.delivery.is_none());
         assert!(body.max_runtime_secs.is_none());

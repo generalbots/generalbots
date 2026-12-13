@@ -209,7 +209,13 @@ struct MsProjectAssignment {
 pub struct ProjectImportService;
 
 mod import_options;
+mod limits;
 mod parse_ms_date;
+
+pub use limits::{
+    enforce_import_limits, preflight_ms_project_xml, ImportLimitError, MAX_IMPORT_ASSIGNMENTS,
+    MAX_IMPORT_RESOURCES, MAX_IMPORT_TASKS, MAX_IMPORT_WARNINGS,
+};
 mod import;
 mod import_ms_project_xml;
 mod import_ms_project_mpp;

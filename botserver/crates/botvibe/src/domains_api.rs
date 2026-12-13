@@ -51,7 +51,11 @@ fn err(msg: String) -> ApiResult {
     (StatusCode::OK, Json(DomainResult::err(msg)))
 }
 
-pub fn domains_router(domains: ProjectDomainsRef, rbac: ProjectRbac, metering: VMeteringRef) -> Router {
+pub fn domains_router(
+    domains: ProjectDomainsRef,
+    rbac: ProjectRbac,
+    metering: VMeteringRef,
+) -> Router {
     Router::new()
         .route(
             "/api/vibe/projects/:project_id/domains",
@@ -84,13 +88,22 @@ async fn bind_domain(
         Ok(_) => {}
         Err(e) => return forbidden(e),
     }
-    if let Err(e) = metering.enforce_for_project(project_id, crate::metering::MeterKind::DomainBindings) {
+    if let Err(e) =
+        metering.enforce_for_project(project_id, crate::metering::MeterKind::DomainBindings)
+    {
         return forbidden(e);
     }
     match domains.bind(project_id, &req).await {
         Ok(bind) => {
-            if let Err(e) = metering.add_for_project(project_id, &bind.env, crate::metering::MeterKind::DomainBindings, 1.0) {
-                log::warn!("Vibe domains_api: metering domain binding for {project_id} failed: {e}");
+            if let Err(e) = metering.add_for_project(
+                project_id,
+                &bind.env,
+                crate::metering::MeterKind::DomainBindings,
+                1.0,
+            ) {
+                log::warn!(
+                    "Vibe domains_api: metering domain binding for {project_id} failed: {e}"
+                );
             }
             ok(bind)
         }
@@ -198,7 +211,10 @@ async fn issue_tls(
     Path(domain): Path<String>,
     Query(params): Query<std::collections::HashMap<String, String>>,
 ) -> ApiResult {
-    let env = params.get("env").cloned().unwrap_or_else(|| "production".to_string());
+    let env = params
+        .get("env")
+        .cloned()
+        .unwrap_or_else(|| "production".to_string());
     let bind = match domain_to_bind(&domains, &domain, &env) {
         Ok(b) => b,
         Err(e) => return err(e),

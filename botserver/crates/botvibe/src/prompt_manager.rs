@@ -75,7 +75,9 @@ pub fn load_builtin_templates() -> Vec<(VibeUseCase, LoadedTemplate)> {
                 version: "v2".into(),
                 lang: "en".into(),
                 system_prompt: body(include_str!("../prompts/software_development/en/system.md")),
-                tool_instructions: body(include_str!("../prompts/software_development/en/tools.md")),
+                tool_instructions: body(include_str!(
+                    "../prompts/software_development/en/tools.md"
+                )),
                 output_format: body(include_str!("../prompts/software_development/en/output.md")),
             },
         ),
@@ -84,9 +86,15 @@ pub fn load_builtin_templates() -> Vec<(VibeUseCase, LoadedTemplate)> {
             LoadedTemplate {
                 version: "v2".into(),
                 lang: "pt-BR".into(),
-                system_prompt: body(include_str!("../prompts/software_development/pt-BR/system.md")),
-                tool_instructions: body(include_str!("../prompts/software_development/pt-BR/tools.md")),
-                output_format: body(include_str!("../prompts/software_development/pt-BR/output.md")),
+                system_prompt: body(include_str!(
+                    "../prompts/software_development/pt-BR/system.md"
+                )),
+                tool_instructions: body(include_str!(
+                    "../prompts/software_development/pt-BR/tools.md"
+                )),
+                output_format: body(include_str!(
+                    "../prompts/software_development/pt-BR/output.md"
+                )),
             },
         ),
         (
@@ -124,9 +132,15 @@ pub fn load_builtin_templates() -> Vec<(VibeUseCase, LoadedTemplate)> {
             LoadedTemplate {
                 version: "v2".into(),
                 lang: "pt-BR".into(),
-                system_prompt: body(include_str!("../prompts/financial_analysis/pt-BR/system.md")),
-                tool_instructions: body(include_str!("../prompts/financial_analysis/pt-BR/tools.md")),
-                output_format: body(include_str!("../prompts/financial_analysis/pt-BR/output.md")),
+                system_prompt: body(include_str!(
+                    "../prompts/financial_analysis/pt-BR/system.md"
+                )),
+                tool_instructions: body(include_str!(
+                    "../prompts/financial_analysis/pt-BR/tools.md"
+                )),
+                output_format: body(include_str!(
+                    "../prompts/financial_analysis/pt-BR/output.md"
+                )),
             },
         ),
     ]
@@ -134,7 +148,11 @@ pub fn load_builtin_templates() -> Vec<(VibeUseCase, LoadedTemplate)> {
 
 /// Strip the YAML frontmatter block (`---\n...\n---\n`) from an asset file.
 fn body(asset: &str) -> String {
-    asset.split_once("---\n").and_then(|(_, rest)| rest.split_once("---\n")).map(|(_, b)| b.trim().to_string()).unwrap_or_else(|| asset.trim().to_string())
+    asset
+        .split_once("---\n")
+        .and_then(|(_, rest)| rest.split_once("---\n"))
+        .map(|(_, b)| b.trim().to_string())
+        .unwrap_or_else(|| asset.trim().to_string())
 }
 
 pub struct VibePromptManager {
@@ -153,9 +171,7 @@ impl VibePromptManager {
     fn template(&self, use_case: VibeUseCase, lang: &str) -> Option<&LoadedTemplate> {
         let canonical = normalize_lang(lang);
         let requested = canonical.unwrap_or_else(|| {
-            log::warn!(
-                "Vibe: unsupported language '{lang}' — falling back to {FALLBACK_LANG}"
-            );
+            log::warn!("Vibe: unsupported language '{lang}' — falling back to {FALLBACK_LANG}");
             FALLBACK_LANG.to_string()
         });
         if let Some(t) = self.templates.get(&(use_case, requested.clone())) {
@@ -228,12 +244,17 @@ fn render_grounding(references: &[String]) -> String {
         if trimmed.is_empty() || !seen.insert(trimmed.to_string()) {
             continue;
         }
-        lines.push(format!("[{}] {}", lines.len() + 1, truncate_chars(trimmed, MAX_GROUNDING_REF_CHARS)));
+        lines.push(format!(
+            "[{}] {}",
+            lines.len() + 1,
+            truncate_chars(trimmed, MAX_GROUNDING_REF_CHARS)
+        ));
     }
     if lines.is_empty() {
         return String::new();
     }
-    let mut section = String::from("Grounding context (answer factual questions using only these sources):\n");
+    let mut section =
+        String::from("Grounding context (answer factual questions using only these sources):\n");
     section.push_str(&lines.join("\n"));
     section.push_str("\nIf the grounding context does not contain the answer, say so explicitly; never invent sources.");
     section
@@ -271,10 +292,16 @@ mod tests {
             VibeUseCase::FinancialAnalysis,
         ] {
             let en = pm.system_prompt_for(use_case, "en");
-            assert!(en.contains("Expected output format"), "en prompt for {use_case}: {en}");
+            assert!(
+                en.contains("Expected output format"),
+                "en prompt for {use_case}: {en}"
+            );
             assert!(en.contains("tool_name"));
             let pt = pm.system_prompt_for(use_case, "pt-BR");
-            assert!(pt.contains("Formato de saída esperado"), "pt prompt for {use_case}");
+            assert!(
+                pt.contains("Formato de saída esperado"),
+                "pt prompt for {use_case}"
+            );
             assert!(pt.contains("tool_name"));
         }
     }
@@ -310,15 +337,20 @@ mod tests {
     #[test]
     fn build_context_sets_prompt_and_history() {
         let pm = VibePromptManager::new();
-        let history = vec![
-            crate::types::ContextMessage { role: "assistant".into(), content: "hi".into(), timestamp: chrono::Utc::now() },
-        ];
+        let history = vec![crate::types::ContextMessage {
+            role: "assistant".into(),
+            content: "hi".into(),
+            timestamp: chrono::Utc::now(),
+        }];
         let ctx = pm.build_context(VibeUseCase::CustomerSupport, "pt-BR", "need help", &history);
         assert!(ctx.system_prompt.contains("atendimento"));
         assert!(ctx.system_prompt.contains("Formato de saída esperado"));
         assert_eq!(ctx.conversation_history.len(), 2);
         assert_eq!(ctx.conversation_history.last().unwrap().role, "user");
-        assert_eq!(ctx.conversation_history.last().unwrap().content, "need help");
+        assert_eq!(
+            ctx.conversation_history.last().unwrap().content,
+            "need help"
+        );
         assert_eq!(ctx.run_id, uuid::Uuid::nil());
     }
 
@@ -346,14 +378,21 @@ mod tests {
         assert!(section.contains("[2] doc-B: second snippet"));
         assert!(!section.contains("[3]"));
         assert!(section.contains("never invent sources"));
-        assert_eq!(section.matches("doc-A: first snippet").count(), 1, "duplicates removed");
+        assert_eq!(
+            section.matches("doc-A: first snippet").count(),
+            1,
+            "duplicates removed"
+        );
     }
 
     #[test]
     fn grounding_caps_count_and_length() {
         let many: Vec<String> = (0..30).map(|i| format!("ref-{i}: data")).collect();
         let section = render_grounding(&many);
-        assert!(section.matches('[').count() <= MAX_GROUNDING_REFS + 1, "numbered refs capped");
+        assert!(
+            section.matches('[').count() <= MAX_GROUNDING_REFS + 1,
+            "numbered refs capped"
+        );
 
         let long = vec![format!("snippet {}", "x".repeat(3000))];
         let section = render_grounding(&long);

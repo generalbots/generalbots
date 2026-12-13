@@ -16,6 +16,13 @@ player-next = 下一个
 player-volume = 音量
 settings-shared-links = 共享链接
 workspace-members = 成员
+workspace-members-loading = 正在加载成员...
+workspace-members-empty-title = 暂无成员
+workspace-members-empty-desc = 邀请他人协作此工作区。
+workspace-members-restricted-title = 成员访问受限
+workspace-members-restricted-desc = 你的角色无法查看此工作区的成员。
+workspace-members-unavailable-title = 成员不可用
+workspace-members-unavailable-desc = 无法加载成员列表。
 
 # ---- #2303: app logic i18n (tax/fraud/vision/minutes/brazil/timeclock/plan/docs) ----
 tax-empty-nfe = 未找到NF-e

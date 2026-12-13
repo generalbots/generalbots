@@ -1,5 +1,6 @@
 use super::*;
 
+#[derive(Debug, Clone)]
 pub struct RoleCompetenceService {
     roles: HashMap<String, RoleProfile>,
     assessments: Vec<CompetenceAssessment>,
@@ -25,6 +26,16 @@ impl RoleCompetenceService {
 
     pub fn review_metadata(&self) -> &ReviewMetadata {
         &self.review
+    }
+
+    /// Identifiers only: callers review one action without receiving the
+    /// subject-level ledger.
+    pub fn open_action_ids(&self) -> Vec<Uuid> {
+        self.actions
+            .iter()
+            .filter(|action| action.status == ActionStatus::Open)
+            .map(|action| action.id)
+            .collect()
     }
 
     pub fn register_role(&mut self, role: RoleProfile) -> Result<()> {
@@ -65,7 +76,9 @@ impl RoleCompetenceService {
                 ));
             }
             if capability.validity_days <= 0 || capability.review_period_days <= 0 {
-                return Err(anyhow!("capability validity and review period must be positive"));
+                return Err(anyhow!(
+                    "capability validity and review period must be positive"
+                ));
             }
             let mut evidence = HashSet::new();
             for kind in &capability.required_evidence {
@@ -104,8 +117,7 @@ impl RoleCompetenceService {
                 assignment.responsibility.label()
             ));
         }
-        self.coverage
-            .insert(assignment.responsibility, assignment);
+        self.coverage.insert(assignment.responsibility, assignment);
         Ok(())
     }
 

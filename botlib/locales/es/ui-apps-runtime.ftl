@@ -1000,3 +1000,22 @@ templates-channel-whatsapp = WhatsApp
 templates-channel-social = Social
 templates-empty-catalog = Aún no hay plantillas de mensajes: crea la primera.
 templates-unknown-variable = [variable]
+
+# #3614 — vista previa del impacto antes de que un cambio de plantilla llegue a los mensajes programados.
+templates-impact-title = Mensajes programados afectados
+templates-impact-summary = { $count } mensaje(s) programado(s) todavía usa(n) esta plantilla. Guardar el cambio actualizará lo que enviarán.
+templates-impact-checking = Comprobando los mensajes programados afectados…
+templates-impact-failed = No se pudieron comprobar los mensajes programados afectados: { $reason }
+templates-impact-confirm = Guardar y actualizar { $count } mensaje(s)
+templates-impact-cancel = Seguir editando
+templates-impact-unscheduled = Sin fecha de envío
+templates-impact-status = Estado
+templates-impact-channel = Canal
+templates-impact-scheduled-for = Programado para
+
+# #3593 — nombres de tabla, recuento de resultados y dirección de orden
+table-result-count = { $count } resultados
+table-result-count-one = 1 resultado
+table-no-results = Sin resultados
+table-sort-ascending = Ordenado por { $column }, ascendente
+table-sort-descending = Ordenado por { $column }, descendente

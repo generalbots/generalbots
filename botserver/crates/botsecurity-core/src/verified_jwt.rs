@@ -115,9 +115,7 @@ pub fn bearer_token(headers: &HeaderMap) -> Option<&str> {
 }
 
 fn decode_segment(segment: &str) -> Option<Vec<u8>> {
-    URL_SAFE_NO_PAD
-        .decode(segment.trim_end_matches('='))
-        .ok()
+    URL_SAFE_NO_PAD.decode(segment.trim_end_matches('=')).ok()
 }
 
 /// Verifies an HS256 JWT against an explicit secret and returns its claims.
@@ -147,8 +145,8 @@ pub fn verify_hs256_jwt(token: &str, secret: &str) -> Result<VerifiedJwt, JwtVer
 
     let signature = decode_segment(signature_b64).ok_or(JwtVerifyError::InvalidSignature)?;
     let signing_input = format!("{header_b64}.{payload_b64}");
-    let mut mac = HmacSha256::new_from_slice(secret.as_bytes())
-        .map_err(|_| JwtVerifyError::MissingSecret)?;
+    let mut mac =
+        HmacSha256::new_from_slice(secret.as_bytes()).map_err(|_| JwtVerifyError::MissingSecret)?;
     mac.update(signing_input.as_bytes());
     // `verify_slice` compares in constant time.
     mac.verify_slice(&signature)
@@ -189,8 +187,7 @@ pub fn verify_hs256_jwt(token: &str, secret: &str) -> Result<VerifiedJwt, JwtVer
         email: string_claim(&payload, "email"),
         // The legacy `organization_id` alias is honoured for the same claim;
         // both spellings name the `.gborg` tenant.
-        org_id: uuid_claim(&payload, "org_id")
-            .or_else(|| uuid_claim(&payload, "organization_id")),
+        org_id: uuid_claim(&payload, "org_id").or_else(|| uuid_claim(&payload, "organization_id")),
         branch_id: uuid_claim(&payload, "branch_id"),
         roles: role_claims(&payload),
         exp,
@@ -241,9 +238,7 @@ fn uuid_claim(payload: &serde_json::Value, name: &str) -> Option<Uuid> {
 /// implementation lives in [`crate::jwt_secret`] so every crate — minter and
 /// verifier alike — resolves the same value and a public fallback cannot be
 /// reintroduced by a copy.
-pub use crate::jwt_secret::{
-    resolve_saas_jwt_secret, JwtSecret, JwtSecretError, JwtSecretSource,
-};
+pub use crate::jwt_secret::{resolve_saas_jwt_secret, JwtSecret, JwtSecretError, JwtSecretSource};
 
 /// Verifies a token against the server's SaaS JWT secret.
 ///
@@ -253,8 +248,8 @@ pub use crate::jwt_secret::{
 /// obtain a secret fails closed with [`JwtVerifyError::MissingSecret`] instead
 /// of accepting a token signed with a public default.
 pub fn verify_saas_jwt(token: &str) -> Result<VerifiedJwt, JwtVerifyError> {
-    let secret = crate::jwt_secret::process_saas_jwt_secret()
-        .map_err(|_| JwtVerifyError::MissingSecret)?;
+    let secret =
+        crate::jwt_secret::process_saas_jwt_secret().map_err(|_| JwtVerifyError::MissingSecret)?;
     verify_hs256_jwt(token, secret)
 }
 
@@ -311,4 +306,3 @@ pub(crate) mod test_support {
         })
     }
 }
-

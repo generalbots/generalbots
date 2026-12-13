@@ -85,7 +85,9 @@ pub(crate) async fn cancel_run(
     }
 }
 
-pub(crate) async fn get_global_metrics(Extension(api): Extension<Arc<VibeApiInner>>) -> impl IntoResponse {
+pub(crate) async fn get_global_metrics(
+    Extension(api): Extension<Arc<VibeApiInner>>,
+) -> impl IntoResponse {
     let mut metrics = api.telemetry.get_global_metrics().await;
 
     let mut runs: Vec<VibeRun> = api.runs_store.list_runs(1000);
@@ -184,11 +186,10 @@ pub(crate) fn guard_site_admin(
             )
         })?;
     if !user.is_admin() {
-        if let Err(e) = api.project_rbac.require_role(
-            user.user_id,
-            project_id,
-            crate::rbac::ProjectRole::Admin,
-        ) {
+        if let Err(e) =
+            api.project_rbac
+                .require_role(user.user_id, project_id, crate::rbac::ProjectRole::Admin)
+        {
             return Err((axum::http::StatusCode::FORBIDDEN, e));
         }
     }

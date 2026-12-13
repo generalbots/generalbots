@@ -8,6 +8,14 @@
     </div>
   </header>
 
+  <div class="tax-context" id="taxContext" role="status" aria-live="polite">
+    <span class="tax-context-item"><span data-i18n="tax-document-type">Document type</span>: <strong id="taxDocType">NFe</strong></span>
+    <span class="tax-context-item"><span data-i18n="tax-reporting-period">Reporting period</span>: <strong id="taxPeriod">-</strong></span>
+  </div>
+
+  <div id="taxErrorSummary" class="tax-error-summary" role="alert" hidden></div>
+  <div id="taxSubmitStatus" class="tax-submit-status" role="status" aria-live="polite" hidden></div>
+
   <div class="stats-grid" id="statsGrid">
     <div class="stat-card">
       <span class="label">NFe Emitidas Hoje</span>
@@ -113,8 +121,14 @@
           <label data-i18n="tax-products-label">Produtos</label>
           <div id="nfeProdutos">
             <div class="form-row" style="margin-bottom:8px;">
-              <input type="text" data-i18n-placeholder="tax-placeholder-description" class="produto-desc">
-              <input type="number" data-i18n-placeholder="tax-placeholder-value-brl" class="produto-valor">
+              <div class="form-group">
+                <label data-i18n="tax-placeholder-description"></label>
+                <input type="text" data-i18n-placeholder="tax-placeholder-description" class="produto-desc">
+              </div>
+              <div class="form-group">
+                <label data-i18n="tax-placeholder-value-brl"></label>
+                <input type="number" data-i18n-placeholder="tax-placeholder-value-brl" class="produto-valor">
+              </div>
             </div>
           </div>
           <button class="btn btn-secondary btn-sm" id="btnAddProduto">+ Adicionar Produto</button>
@@ -237,11 +251,16 @@
     </div>
   </div>
 
+  <div id="taxAssistant"></div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 </div>
 
   <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
+<link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" />
+<script src="/suite/js/entity-chat.js?v=1"></script>
+<script src="/suite/tax/tax-validation.js?v=1"></script>
 <script src="/suite/tax/tax.js"></script>
 

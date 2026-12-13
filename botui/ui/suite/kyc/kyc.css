@@ -60,6 +60,35 @@
 .kyc-score-fill.high{background:var(--id-success)}
 .kyc-score-fill.medium{background:var(--id-warn)}
 .kyc-score-fill.low{background:var(--id-danger-icon)}
+.kyc-signature-area-wrap{margin-top:16px}
+.kyc-signature-shell{overflow:hidden}
+.kyc-signature-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:1px solid var(--id-line)}
+.kyc-signature-head h3{font-size:var(--id-text-sm);font-weight:600;margin:0}
+.kyc-signature-actions{display:flex;flex-wrap:wrap;gap:8px}
+.kyc-signature-body{display:flex;flex-direction:column;gap:10px;padding:16px;min-width:0}
+.kyc-signature-meta,.kyc-signature-copy,.kyc-signature-help,.kyc-signature-status-line{margin:0;font-size:var(--id-text-xs);line-height:1.5;overflow-wrap:anywhere}
+.kyc-signature-meta{color:var(--id-ink)}
+.kyc-signature-copy{color:var(--id-muted)}
+.kyc-signature-help{color:var(--id-muted);font-size:var(--text-2xs);border-left:2px solid var(--id-line);padding-left:10px}
+.kyc-signature-status-line{color:var(--id-ink)}
+.kyc-signature-status-line [data-state="error"]{color:var(--id-danger-text);font-weight:600}
+.kyc-signature-status-line [data-state="submitted"]{color:var(--id-success-text);font-weight:600}
+.kyc-signature-status-line [data-state="review"]{color:var(--id-warn-text);font-weight:600}
+.kyc-signature-canvas-frame{width:100%;max-width:100%;min-width:0;overflow:hidden;border:1px solid var(--id-line);border-radius:var(--id-radius-sm);background:var(--id-paper)}
+#kyc-signature-canvas{display:block;width:100%;max-width:100%;height:auto;aspect-ratio:5 / 2;background:var(--id-paper);color:var(--id-ink);border-radius:var(--id-radius-sm);touch-action:none;cursor:crosshair}
+#kyc-signature-canvas:focus-visible{outline:none;box-shadow:var(--id-focus)}
+#kyc-signature-canvas[aria-disabled="true"]{cursor:default;opacity:var(--id-disabled-opacity)}
+.kyc-signature-alt>summary{cursor:pointer;color:var(--id-accent-text);font-size:var(--id-text-xs);font-weight:600}
+.kyc-signature-alt p{margin:8px 0 0;color:var(--id-muted);font-size:var(--id-text-xs);line-height:1.5}
+.kyc-signature-review{border-top:1px solid var(--id-line);padding-top:14px;display:flex;flex-direction:column;gap:10px}
+.kyc-signature-review h4{margin:0;font-size:var(--id-text-sm);font-weight:600;color:var(--id-ink)}
+.kyc-signature-review p{margin:0;font-size:var(--id-text-xs);line-height:1.5;color:var(--id-muted)}
+.kyc-signature-review-facts{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 12px;margin:0;font-size:var(--id-text-xs)}
+.kyc-signature-review-facts dt{color:var(--id-muted);font-weight:600}
+.kyc-signature-review-facts dd{margin:0;color:var(--id-ink);overflow-wrap:anywhere}
+.kyc-signature-review-confirm{display:flex;align-items:flex-start;gap:8px;font-size:var(--id-text-xs);color:var(--id-ink);cursor:pointer}
+.kyc-signature-review-confirm input{margin-top:2px;accent-color:var(--id-accent)}
+.kyc-signature-review-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
 .kyc-modal-overlay{position:fixed;inset:0;background:var(--id-overlay);display:none;align-items:center;justify-content:center;z-index:var(--z-modal)}
 .kyc-modal-overlay.visible{display:flex}
 .kyc-modal{background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-card);width:90%;max-width:500px;max-height:80vh;overflow:hidden;box-shadow:var(--id-shadow-float)}
@@ -74,7 +103,7 @@
 .kyc-form-group input:focus,.kyc-form-group select:focus,.kyc-form-group textarea:focus{border-color:var(--id-accent);box-shadow:0 0 0 3px var(--id-accent-soft)}
 .kyc-form-actions{display:flex;justify-content:flex-end;gap:8px;padding-top:12px;border-top:1px solid var(--id-line-soft);margin-top:12px}
 @media(max-width:768px){.kyc-stats{grid-template-columns:1fr 1fr}.kyc-grid{grid-template-columns:1fr}}
-@media(max-width:480px){.kyc-stats{grid-template-columns:1fr}}
+@media(max-width:480px){.kyc-stats{grid-template-columns:1fr}.kyc-signature-head{flex-wrap:wrap;align-items:flex-start}.kyc-signature-actions{width:100%}.kyc-signature-actions .kyc-btn{flex:1 1 auto;justify-content:center}.kyc-signature-body{padding:12px}.kyc-signature-review-actions .kyc-btn{flex:1 1 auto;justify-content:center}}
 @media (prefers-reduced-motion: reduce) {
   .kyc-container *, .kyc-container *::before, .kyc-container *::after,
   .kyc-modal-overlay *, .kyc-modal-overlay *::before, .kyc-modal-overlay *::after {

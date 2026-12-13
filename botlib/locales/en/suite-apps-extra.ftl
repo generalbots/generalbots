@@ -16,6 +16,13 @@ player-next = Next
 player-volume = Volume
 settings-shared-links = Shared Links
 workspace-members = Members
+workspace-members-loading = Loading members...
+workspace-members-empty-title = No members yet
+workspace-members-empty-desc = Invite people to collaborate in this workspace.
+workspace-members-restricted-title = Membership is restricted
+workspace-members-restricted-desc = Your role cannot view the members of this workspace.
+workspace-members-unavailable-title = Members are unavailable
+workspace-members-unavailable-desc = The member list could not be loaded.
 
 # ---- #2303: app logic i18n (tax/fraud/vision/minutes/brazil/timeclock/plan/docs) ----
 tax-empty-nfe = No NF-e found

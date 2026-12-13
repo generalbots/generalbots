@@ -1,0 +1,174 @@
+/* #3512 — split catalog price comparison; identity tokens only. */
+.products-compare {
+    margin: 16px 24px 24px;
+    padding: 16px;
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-panel);
+    background: var(--surface, var(--id-surface-solid));
+    color: var(--id-ink);
+}
+
+.products-compare-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.products-compare-head h2 {
+    margin: 0;
+    font-size: var(--id-text-lg);
+    font-weight: 600;
+}
+
+.products-compare-item {
+    margin: 2px 0 0;
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+.products-compare-close {
+    width: 32px;
+    height: 32px;
+    border: 0;
+    border-radius: var(--id-radius-control);
+    background: transparent;
+    color: var(--id-muted);
+    font-size: var(--id-text-lg);
+    cursor: pointer;
+}
+
+.products-compare-close:hover,
+.products-compare-close:focus-visible {
+    background: var(--id-fill);
+    color: var(--id-ink);
+    box-shadow: var(--id-focus);
+    outline: none;
+}
+
+.products-compare-facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 6px 16px;
+    padding: 10px 12px;
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    background: var(--id-fill);
+}
+
+.products-compare-fact {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: var(--id-text-xs);
+}
+
+.products-compare-fact-label { color: var(--id-muted); }
+.products-compare-fact-value { font-weight: 600; text-align: right; }
+
+.products-compare-controls {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 10px 16px;
+    margin-top: 12px;
+}
+
+.products-compare-controls label,
+.products-compare-override label {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+.products-compare-controls input,
+.products-compare-controls select { width: 100%; }
+
+.products-compare-result {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    font-size: var(--id-text-xs);
+}
+
+.products-compare-result-rows {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.products-compare-result-row {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 10px;
+    border-radius: var(--id-radius-sm);
+    background: var(--id-fill);
+}
+
+.products-compare-result-label { color: var(--id-muted); }
+.products-compare-result-price { font-weight: 600; font-size: var(--id-text-sm); font-variant-numeric: tabular-nums; }
+.products-compare-result-source,
+.products-compare-result-range { color: var(--id-muted); }
+
+.products-compare-difference {
+    margin: 10px 0 0;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.products-compare-overlap {
+    margin: 4px 0 0;
+    color: var(--id-warn-text);
+}
+
+.products-compare-inactive-note { margin: 10px 0 0; color: var(--id-muted); }
+
+.products-compare-override {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border, var(--id-line));
+}
+
+.products-compare-override-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+}
+
+.products-compare-override-row input {
+    flex: 1 1 160px;
+    min-width: 120px;
+}
+
+.products-compare-preview {
+    min-height: 1.3em;
+    margin: 8px 0 0;
+    font-size: var(--id-text-xs);
+    font-variant-numeric: tabular-nums;
+    color: var(--id-muted);
+}
+
+.products-compare-actions {
+    margin-top: 12px;
+}
+
+.products-compare-status {
+    min-height: 1.3em;
+    margin: 10px 0 0;
+    font-size: var(--id-text-xs);
+    color: var(--id-muted);
+}
+
+.products-compare-status[data-tone="success"] { color: var(--id-success-text); }
+.products-compare-status[data-tone="warn"] { color: var(--id-warn-text); }
+.products-compare-status[data-tone="error"] { color: var(--id-danger-text); }
+
+@media (max-width: 767px) {
+    .products-compare { margin: 12px; }
+    .products-compare-result-rows { grid-template-columns: 1fr; }
+    .products-compare-override-row { align-items: stretch; }
+}

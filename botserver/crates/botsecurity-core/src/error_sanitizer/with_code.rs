@@ -45,7 +45,10 @@ impl SafeErrorResponse {
     }
 
     pub fn forbidden() -> Self {
-        Self::new("forbidden", "You don't have permission to access this resource")
+        Self::new(
+            "forbidden",
+            "You don't have permission to access this resource",
+        )
     }
 
     pub fn rate_limited(retry_after: Option<u64>) -> Self {
@@ -81,16 +84,16 @@ impl SafeErrorResponse {
     }
 
     pub fn unsupported_media_type(supported: &[&str]) -> Self {
-        Self::new(
-            "unsupported_media_type",
-            "The media type is not supported",
-        )
-        .with_detail("supported_types", supported.join(", "))
+        Self::new("unsupported_media_type", "The media type is not supported")
+            .with_detail("supported_types", supported.join(", "))
     }
 
     pub fn method_not_allowed(allowed: &[&str]) -> Self {
-        Self::new("method_not_allowed", "HTTP method not allowed for this endpoint")
-            .with_detail("allowed_methods", allowed.join(", "))
+        Self::new(
+            "method_not_allowed",
+            "HTTP method not allowed for this endpoint",
+        )
+        .with_detail("allowed_methods", allowed.join(", "))
     }
 
     pub fn timeout() -> Self {

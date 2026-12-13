@@ -110,14 +110,21 @@ impl MoaEngine {
         let settings = req.llm.settings();
         let run_id = Uuid::new_v4();
         let roles: Vec<String> = if req.roles.is_empty() {
-            DEFAULT_ROLES.iter().map(|(name, _)| name.to_string()).collect()
+            DEFAULT_ROLES
+                .iter()
+                .map(|(name, _)| name.to_string())
+                .collect()
         } else {
             req.roles.clone()
         };
         // Hard cap: the role list is request-controlled and must never drive
         // unbounded parallel LLM fan-out.
         const MAX_ROLES: usize = 12;
-        let roles = if roles.len() > MAX_ROLES { roles[..MAX_ROLES].to_vec() } else { roles };
+        let roles = if roles.len() > MAX_ROLES {
+            roles[..MAX_ROLES].to_vec()
+        } else {
+            roles
+        };
         let seed = MoaRun {
             run_id,
             prompt: req.prompt.clone(),
@@ -176,7 +183,8 @@ impl MoaEngine {
         }
 
         // Synthesis — aggregate only successful answers.
-        let succeeded: Vec<&MoaAnswer> = answers.iter().filter(|a| a.status == "complete").collect();
+        let succeeded: Vec<&MoaAnswer> =
+            answers.iter().filter(|a| a.status == "complete").collect();
         let deliverable = if succeeded.is_empty() {
             None
         } else {

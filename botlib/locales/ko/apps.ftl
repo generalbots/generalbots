@@ -1595,3 +1595,49 @@ clock-ask-question = 시계에 표시되는 시간대를 어떻게 변경하며,
 clock-ask-context = 시계 · {mode}
 clock-chat-unavailable = 여기서는 채팅을 사용할 수 없습니다. 데스크톱에서 채팅을 열어 시간대에 대해 문의하세요.
 clock-lap = 랩 {n}
+
+# semantic i18n key (#3600)
+kyc-signature-purpose = 목적: 여기에 표시된 문서에 서명하여 검토했음을 확인합니다.
+kyc-signature-instructions = 상자 안에 서명을 그리거나 키보드를 사용하세요. 서명은 검토 단계에 표시된 문서 버전에만 연결됩니다.
+kyc-signature-status-label = 서명 상태
+kyc-signature-status-ready = 준비됨 — 아직 서명이 기록되지 않았습니다.
+kyc-signature-status-drawing = 초안 작성 중 — 제출되지 않았습니다.
+kyc-signature-status-review = 검토 필요 — 서명 전에 정확한 문서 버전을 확인하세요.
+kyc-signature-status-submitting = 서명 제출 중…
+kyc-signature-status-submitted = 서명이 성공적으로 제출되었습니다.
+kyc-signature-status-error = 아무것도 제출되지 않았습니다. 초안은 보존됩니다. 연결을 확인하고 다시 시도하세요.
+kyc-signature-status-restored = 이 문서의 초안이 복원되었습니다 — 제출되지 않았습니다.
+kyc-signature-keyboard-help = 키보드 서명: 패드에 포커스하고 화살표 키로 이동하며, Space 또는 Enter로 점을 추가하고, Escape로 획을 끝내고, Backspace로 실행 취소합니다.
+kyc-signature-alt-summary = 승인된 대체 방법 또는 지원 서명
+kyc-signature-alt-body = 정책이 승인된 대체 방법을 허용하는 경우 규정 준수 팀이 제공하는 방법을 사용하세요. 여기에 이름을 입력하는 것은 서명이 아니며 신원 보증을 낮추지 않습니다. 그리거나 키보드를 사용할 수 없으면 지원 서명을 요청하세요. 승인된 방법이 완료될 때까지 문서는 서명되지 않은 상태로 유지됩니다.
+kyc-signature-review-title = 서명 전 검토
+kyc-signature-review-hint = 서명하려는 정확한 버전인지 확인하세요. 제출하면 이 버전에 서명이 기록됩니다.
+kyc-signature-review-document = 문서
+kyc-signature-review-revision = 버전
+kyc-signature-review-signer = 서명자
+kyc-signature-review-method = 방법
+kyc-signature-review-confirm = 이 정확한 문서 버전을 검토했으며 서명을 확인합니다.
+kyc-signature-review-back = 서명으로 돌아가기
+kyc-signature-review-submit = 확인 및 서명
+kyc-signature-clear-confirm = 이 서명 초안을 삭제할까요? 제출되지 않았습니다.
+kyc-signature-leave-confirm = 서명 패드를 닫을까요? 초안은 유지되며 아무것도 제출되지 않습니다.
+kyc-signature-draw-required = 검토로 이동하기 전에 서명을 추가하세요.
+kyc-signature-no-document = 선택된 문서가 없습니다. 서명 대기 중인 문서를 선택하세요.
+kyc-signature-method-draw = 그리기
+kyc-signature-method-keyboard = 키보드
+kyc-signature-method-mixed = 그리기 및 키보드
+kyc-action-undo-signature = 실행 취소
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+calculator-history-empty = 아직 계산 기록이 없습니다.
+calculator-edit-expression = 이 수식 편집
+calculator-insert-result = 커서 위치에 결과 삽입
+calculator-clear-entry = 입력 지우기
+calculator-invalid = 이 수식을 계산할 수 없습니다. 수정한 후 다시 시도하세요.
+calculator-explain = 설명
+calculator-explain-title = 이 계산 설명
+calculator-explain-question = 이 계산이 어떻게 이루어지는지 설명해 주시겠어요?
+calculator-explain-context = 계산: {label}
+calculator-chat-unavailable = 여기서는 채팅을 사용할 수 없습니다. 데스크톱에서 채팅을 열어 계산을 설명하세요.

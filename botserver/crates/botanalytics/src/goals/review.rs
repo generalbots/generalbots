@@ -159,9 +159,9 @@ fn row_categories(row: &ReviewRow, today: NaiveDate) -> Vec<&'static str> {
         categories.push("pending_approval");
     }
     let overdue = row.due_date.is_some_and(|due| due < today);
-    let stale = row
-        .last_evidence_at
-        .map_or(true, |at| at < Utc::now() - Duration::days(WEEKLY_WINDOW_DAYS));
+    let stale = row.last_evidence_at.map_or(true, |at| {
+        at < Utc::now() - Duration::days(WEEKLY_WINDOW_DAYS)
+    });
     if overdue && stale {
         categories.push("overdue_check_in");
     }
@@ -215,7 +215,12 @@ pub async fn get_weekly_review(
     let viewer_ids = viewer_ids(&pool, &user);
     let viewer_id = user.user_id;
     let is_admin = user.is_admin();
-    let period = query.period.as_deref().map(str::trim).filter(|v| !v.is_empty()).map(str::to_string);
+    let period = query
+        .period
+        .as_deref()
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .map(str::to_string);
     let owner = query.owner;
     let team = query.team;
 

@@ -234,7 +234,7 @@
 }
 .import-review h3 { margin: 0 0 4px; font-size: 0.9375rem; }
 .import-review p { margin: 0 0 8px; color: var(--text-secondary); }
-.import-review ul { margin: 0 0 10px; padding-left: 18px; color: var(--text-secondary); }
+.import-review ul { margin: 0 0 10px; padding-left: 18px; color: var(--text-secondary); max-height: 40vh; overflow-y: auto; }
 .import-review li { margin-bottom: 4px; word-break: break-word; }
 .import-review[hidden] { display: none; }
 

@@ -9,6 +9,8 @@
 <link rel="stylesheet" href="/suite/tasks/tasks-scoped-log-detail.css?v=1" />
 <link rel="stylesheet" href="/suite/tasks/tasks-scoped-detail-layout.css?v=1" />
 <link rel="stylesheet" href="/suite/tasks/tasks-panes-contract.css?v=1" />
+<link rel="stylesheet" href="/suite/tasks/tasks-step-timeline.css?v=1" />
+<link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" />
 <link rel="stylesheet" href="/suite/css/gb-panes.css?v=1" />
 <script src="/suite/js/panes/01_contract.js?v=1"></script>
 <div class="gb-state gb-state-loading" role="status" aria-live="polite" aria-atomic="true"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
@@ -376,6 +378,7 @@ Confirm Decision
 <div class="form-group">
 <label for="task-edit-due" data-i18n="tasks-due-date">Due date</label>
 <input id="task-edit-due" name="due_date" type="datetime-local" />
+<label class="task-all-day-toggle"><input type="checkbox" id="task-edit-all-day" /> <span data-i18n="calendar-all-day">All day</span></label>
 </div>
 </div>
 <div class="form-group">
@@ -440,3 +443,5 @@ Cancel
      was removed (#1347) — re-running the scripts re-registered handlers
      and re-evaluated the same CSS for no benefit. -->
 <script src="/suite/tasks/tasks-collab.js"></script>
+<script src="/suite/js/entity-chat.js?v=1"></script>
+<script src="/suite/tasks/tasks-step-timeline.js?v=1"></script>

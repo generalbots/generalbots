@@ -35,6 +35,11 @@ pub const UNAVAILABLE_STATEMENTS: &[(&str, &str)] = &[
          statement with this name",
     ),
     (
+        "ON CHANGE",
+        "folder and record monitoring is configured in the app/API; no Rhai \
+         statement or compiler directive with this name exists",
+    ),
+    (
         "REQUIRE APPROVAL",
         "approval is requested through the human-approval tool and its \
          `approval_*` functions; a comment or this phrase is not an approval",
@@ -215,6 +220,7 @@ mod tests {
         for phrase in [
             "AUDIT LOG \"user.login\"",
             "CHECK CONSTRAINTS",
+            "ON CHANGE \"inbox\"",
             "REQUIRE APPROVAL",
             "SIMULATE IMPACT",
         ] {

@@ -1592,3 +1592,49 @@ clock-ask-question = 如何更改时钟显示的时区，以及如何查看与�
 clock-ask-context = 时钟 · {mode}
 clock-chat-unavailable = 此处无法使用聊天。请从桌面打开聊天，咨询时区问题。
 clock-lap = 第 {n} 圈
+
+# semantic i18n key (#3600)
+kyc-signature-purpose = 用途：签署此处显示的文件，以确认您已审阅。
+kyc-signature-instructions = 在框内绘制签名，或使用键盘。签名仅绑定到审核步骤中显示的文件版本。
+kyc-signature-status-label = 签署状态
+kyc-signature-status-ready = 就绪 — 尚未记录签名。
+kyc-signature-status-drawing = 草稿进行中 — 未提交。
+kyc-signature-status-review = 需要审核 — 签署前请确认确切的文件版本。
+kyc-signature-status-submitting = 正在提交签名…
+kyc-signature-status-submitted = 签名提交成功。
+kyc-signature-status-error = 未提交任何内容。草稿已保留；请检查连接后重试。
+kyc-signature-status-restored = 已恢复此文件的草稿 — 未提交。
+kyc-signature-keyboard-help = 键盘签名：聚焦签名区，用方向键移动，按空格或 Enter 添加点，按 Escape 结束笔画，按 Backspace 撤销。
+kyc-signature-alt-summary = 经批准的替代方式或协助签名
+kyc-signature-alt-body = 如果政策允许经批准的替代方式，请使用合规团队提供的方法。在此输入姓名不构成签名，也绝不会降低身份保证。如果您无法绘制或使用键盘，请申请协助签名；在完成经批准的方法之前，文件保持未签署状态。
+kyc-signature-review-title = 签署前审核
+kyc-signature-review-hint = 请确认这是您要签署的确切版本。提交后，签名将记录在此版本上。
+kyc-signature-review-document = 文件
+kyc-signature-review-revision = 版本
+kyc-signature-review-signer = 签署人
+kyc-signature-review-method = 方式
+kyc-signature-review-confirm = 我已审核此文件的确切版本并确认我的签名。
+kyc-signature-review-back = 返回签署
+kyc-signature-review-submit = 确认并签署
+kyc-signature-clear-confirm = 丢弃此签名草稿？尚未提交。
+kyc-signature-leave-confirm = 关闭签名区？草稿将保留，不会提交任何内容。
+kyc-signature-draw-required = 请先添加签名，再继续审核。
+kyc-signature-no-document = 未选择文件。请选择等待签署的文件。
+kyc-signature-method-draw = 绘制
+kyc-signature-method-keyboard = 键盘
+kyc-signature-method-mixed = 绘制和键盘
+kyc-action-undo-signature = 撤销
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+calculator-history-empty = 还没有计算记录。
+calculator-edit-expression = 编辑此表达式
+calculator-insert-result = 在光标处插入结果
+calculator-clear-entry = 清除输入
+calculator-invalid = 无法计算该表达式。请修改后重试。
+calculator-explain = 解释
+calculator-explain-title = 解释此计算
+calculator-explain-question = 你能解释一下这个计算是如何进行的吗？
+calculator-explain-context = 计算：{label}
+calculator-chat-unavailable = 此处无法使用聊天。请从桌面打开聊天来解释计算。

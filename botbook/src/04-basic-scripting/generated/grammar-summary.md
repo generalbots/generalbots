@@ -51,7 +51,6 @@ and `$block$` are the only argument forms the registrations use.
 | `ASSESS` | `ASSESS IMAGE $expr$` |
 | `ASSIGN` | `ASSIGN AGENT $expr$ TO $expr$`<br>`ASSIGN CONVERSATION $expr$ TO $expr$` |
 | `ASSIGN_SMART` | `ASSIGN_SMART $expr$ , $expr$ , $expr$` |
-| `Agenda` | `Agenda execução do script por cron` |
 | `BANCO` | `BANCO HORAS REPORT $expr$ , $expr$` |
 | `BOOK` | `BOOK $expr$ , $expr$ , $expr$ , $expr$ , $expr$` |
 | `BOOK_MEETING` | `BOOK_MEETING $expr$ , $expr$` |
@@ -96,7 +95,6 @@ and `$block$` are the only argument forms the registrations use.
 | `FLASHCARD` | `FLASHCARD $expr$ = $expr$` |
 | `FOR` | `FOR EACH $ident$ IN $expr$ $block$ NEXT $ident$` |
 | `FORECAST` | `FORECAST $expr$ , $expr$` |
-| `Faz` | `Faz scraping de site para contexto` |
 | `GENERATE` | `GENERATE IMAGE $expr$`<br>`GENERATE PDF $expr$ , $expr$ , $expr$`<br>`GENERATE VIDEO $expr$` |
 | `GET` | `GET $expr$`<br>`GET $ident$ POSTS`<br>`GET ATTENDANT STATS $expr$`<br>`GET ATTENDANTS`<br>`GET ATTENDANTS WITH STATUS $expr$`<br>`GET BANCO HORAS $expr$`<br>`GET CUSTOMER HISTORY $expr$`<br>`GET FACEBOOK METRICS $expr$`<br>`GET FROM $expr$ WHERE $expr$`<br>`GET INSTAGRAM METRICS $expr$`<br>`GET LINKEDIN METRICS $expr$`<br>`GET QUEUE`<br>`GET QUEUE $expr$`<br>`GET SHAREPOINT LISTS $expr$`<br>`GET SMART REPLIES $expr$`<br>`GET STOCK $expr$`<br>`GET SUMMARY $expr$`<br>`GET TIPS $expr$ $expr$`<br>`GET TWITTER METRICS $expr$`<br>`GET UNMATCHED DELIVERIES $expr$` |
 | `GRAPHQL` | `GRAPHQL $expr$ , $expr$ , $expr$` |
@@ -117,7 +115,7 @@ and `$block$` are the only argument forms the registrations use.
 | `MOVE` | `MOVE $expr$ , $expr$` |
 | `NEXT` | `NEXT IN QUEUE` |
 | `OCR` | `OCR $expr$` |
-| `ON` | `ON $ident$ OF $string$`<br>`ON CHANGE`<br>`ON EMAIL $string$`<br>`ON EMAIL $string$ FROM $string$`<br>`ON EMAIL $string$ SUBJECT $string$`<br>`ON EMAIL FROM`<br>`ON ERROR $block$`<br>`ON ERROR CALL $expr$`<br>`ON ERROR GOTO $ident$`<br>`ON ERROR RESUME NEXT`<br>`ON EVENT`<br>`ON UPDATE OF` |
+| `ON` | `ON $ident$ OF $string$`<br>`ON EMAIL $string$`<br>`ON EMAIL $string$ FROM $string$`<br>`ON EMAIL $string$ SUBJECT $string$`<br>`ON ERROR $block$`<br>`ON ERROR CALL $expr$`<br>`ON ERROR GOTO $ident$`<br>`ON ERROR RESUME NEXT`<br>`ON EVENT`<br>`ON UPDATE OF` |
 | `OPEN` | `OPEN POS SESSION $expr$ , $expr$` |
 | `ORCHESTRATE` | `ORCHESTRATE WORKFLOW $string$` |
 | `PARALLEL` | `PARALLEL $block$ AND $block$ END PARALLEL`<br>`PARALLEL $expr$ WITH $expr$ AND $expr$` |
@@ -148,7 +146,6 @@ and `$block$` are the only argument forms the registrations use.
 | `RETURN` | `RETURN`<br>`RETURN $expr$` |
 | `RSS` | `RSS $expr$`<br>`RSS $expr$ , $expr$` |
 | `RUN` | `RUN BASH $expr$`<br>`RUN JAVASCRIPT $expr$`<br>`RUN JAVASCRIPT WITH FILE $expr$`<br>`RUN JS $expr$`<br>`RUN PYTHON $expr$`<br>`RUN PYTHON WITH FILE $expr$` |
-| `Registra` | `Registra gatilho de email recebido`<br>`Registra gatilho de evento de canal (media_uploaded, message_received)`<br>`Registra gatilho de mudança em tabela`<br>`Registra gatilho de tabela no banco de dados`<br>`Registra webhook HTTP` |
 | `SAVE` | `SAVE $expr$ , $expr$` |
 | `SCAN` | `SCAN BARCODE $expr$` |
 | `SCRAPE` | `SCRAPE $expr$ , $expr$` |
@@ -221,7 +218,7 @@ the ones that must be checked against `convert_multiword_keywords.rs`.
 | `LIST` | `LIST $expr$`<br>`LIST BOTS` |
 | `LLM` | `LLM $expr$`<br>`LLM $string$` |
 | `MERGE` | `MERGE $expr$`<br>`MERGE $expr$ , $expr$ , $expr$`<br>`MERGE PDF $expr$ , $expr$` |
-| `ON` | `ON $ident$ OF $string$`<br>`ON CHANGE`<br>`ON EMAIL $string$`<br>`ON EMAIL $string$ FROM $string$`<br>`ON EMAIL $string$ SUBJECT $string$`<br>`ON EMAIL FROM`<br>`ON ERROR $block$`<br>`ON ERROR CALL $expr$`<br>`ON ERROR GOTO $ident$`<br>`ON ERROR RESUME NEXT`<br>`ON EVENT`<br>`ON UPDATE OF` |
+| `ON` | `ON $ident$ OF $string$`<br>`ON EMAIL $string$`<br>`ON EMAIL $string$ FROM $string$`<br>`ON EMAIL $string$ SUBJECT $string$`<br>`ON ERROR $block$`<br>`ON ERROR CALL $expr$`<br>`ON ERROR GOTO $ident$`<br>`ON ERROR RESUME NEXT`<br>`ON EVENT`<br>`ON UPDATE OF` |
 | `PARALLEL` | `PARALLEL $block$ AND $block$ END PARALLEL`<br>`PARALLEL $expr$ WITH $expr$ AND $expr$` |
 | `PLAY` | `PLAY $expr$`<br>`PLAY $expr$ WITH OPTIONS $expr$` |
 | `POLISH` | `POLISH MESSAGE $expr$`<br>`POLISH MESSAGE $expr$ $expr$` |
@@ -233,7 +230,6 @@ the ones that must be checked against `convert_multiword_keywords.rs`.
 | `RETURN` | `RETURN`<br>`RETURN $expr$` |
 | `RSS` | `RSS $expr$`<br>`RSS $expr$ , $expr$` |
 | `RUN` | `RUN BASH $expr$`<br>`RUN JAVASCRIPT $expr$`<br>`RUN JAVASCRIPT WITH FILE $expr$`<br>`RUN JS $expr$`<br>`RUN PYTHON $expr$`<br>`RUN PYTHON WITH FILE $expr$` |
-| `Registra` | `Registra gatilho de email recebido`<br>`Registra gatilho de evento de canal (media_uploaded, message_received)`<br>`Registra gatilho de mudança em tabela`<br>`Registra gatilho de tabela no banco de dados`<br>`Registra webhook HTTP` |
 | `SCAN` | `SCAN BARCODE $expr$`<br>`SCAN BARCODE $expr$` |
 | `SEARCH` | `SEARCH $expr$ , $expr$`<br>`SEARCH PRODUCTS $expr$`<br>`SEARCH PRODUCTS $expr$ , $expr$` |
 | `SEND` | `SEND FILE TO $expr$ , $expr$`<br>`SEND FILE TO $expr$ , $expr$ , $expr$`<br>`SEND MAIL $expr$ , $expr$ , $expr$ , $expr$`<br>`SEND MAIL $expr$ , $expr$ , $expr$ USING $expr$`<br>`SEND TO $expr$ , $expr$` |
@@ -251,24 +247,17 @@ the ones that must be checked against `convert_multiword_keywords.rs`.
 ## Compiler directives
 
 Directives are consumed by `preprocess_basic.rs`, not by the Rhai engine, and
-are validated for conflicts in `directive_conflicts.rs`.
+are validated for conflicts in `basic_errors.rs`. Only variants the
+preprocessor actually handles are listed; the enum's help strings are not
+runtime syntax.
 
 | Directive | Source |
 |---|---|
-| `Agenda execução do script por cron` | `botserver/crates/botbasic_compiler/src/basic_errors.rs` |
-| `Faz scraping de site para contexto` | `botserver/crates/botbasic_compiler/src/basic_errors.rs` |
-| `ON CHANGE` | `botserver/crates/botbasic_compiler/src/basic_errors.rs` |
-| `ON EMAIL FROM` | `botserver/crates/botbasic_compiler/src/basic_errors.rs` |
-| `ON EVENT` | `botserver/crates/botbasic_compiler/src/basic_errors.rs` |
-| `ON UPDATE OF` | `botserver/crates/botbasic_compiler/src/basic_errors.rs` |
-| `Registra gatilho de email recebido` | `botserver/crates/botbasic_compiler/src/basic_errors.rs` |
-| `Registra gatilho de evento de canal (media_uploaded, message_received)` | `botserver/crates/botbasic_compiler/src/basic_errors.rs` |
-| `Registra gatilho de mudança em tabela` | `botserver/crates/botbasic_compiler/src/basic_errors.rs` |
-| `Registra gatilho de tabela no banco de dados` | `botserver/crates/botbasic_compiler/src/basic_errors.rs` |
-| `Registra webhook HTTP` | `botserver/crates/botbasic_compiler/src/basic_errors.rs` |
-| `SET SCHEDULE` | `botserver/crates/botbasic_compiler/src/basic_errors.rs` |
-| `USE WEBSITE` | `botserver/crates/botbasic_compiler/src/basic_errors.rs` |
-| `WEBHOOK` | `botserver/crates/botbasic_compiler/src/basic_errors.rs` |
+| `ON EVENT` | `botserver/crates/botbasic_compiler/src/preprocess_basic.rs` |
+| `ON UPDATE OF` | `botserver/crates/botbasic_compiler/src/preprocess_basic.rs` |
+| `SET SCHEDULE` | `botserver/crates/botbasic_compiler/src/preprocess_basic.rs` |
+| `USE WEBSITE` | `botserver/crates/botbasic_compiler/src/preprocess_basic.rs` |
+| `WEBHOOK` | `botserver/crates/botbasic_compiler/src/preprocess_basic.rs` |
 
 ## Rewrite aliases
 
@@ -301,7 +290,9 @@ before evaluation, which is why a form can be usable without a runtime syntax.
 | `ON EVENT` | `on_event(…)` | event |
 | `ON FORM SUBMIT` | `on_form_submit(…)` | form |
 | `READ TEXT` | `read_text(…)` | source |
+| `SAVE FROM UNSTRUCTURED` | `save_from_unstructured(…)` | table, text |
 | `SEND MAIL` | `send_mail(…)` | to, subject, body, attachments |
+| `SEND SMS` | `send_sms(…)` | phone, message, provider, priority |
 | `SEND TEAMS MESSAGE` | `send_teams_message(…)` | chat_id, message |
 | `SEND TO` | `send_to(…)` | target, message |
 | `SET BOT MEMORY` | `set_bot_memory(…)` | key, value |

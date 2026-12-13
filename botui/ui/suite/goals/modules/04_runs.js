@@ -66,9 +66,15 @@
         };
       }
       const payload = await response.json().catch(() => null);
-      if (!payload) return { ok: false, status: response.status, kind: "invalid" };
-      const runs = Array.isArray(payload) ? payload : payload.runs || [];
-      return { ok: true, runs: Array.isArray(runs) ? runs : [] };
+      // #3373 — only the documented shapes are a successful read. A 200 that
+      // carries an error body (or a non-array `runs`) is a failed history
+      // load, not an empty history; otherwise a proxy/error page would look
+      // exactly like "no runs yet".
+      if (Array.isArray(payload)) return { ok: true, runs: payload };
+      if (!payload || !Array.isArray(payload.runs)) {
+        return { ok: false, status: response.status, kind: "invalid" };
+      }
+      return { ok: true, runs: payload.runs };
     } catch (error) {
       return { ok: false, status: 0, kind: "network" };
     }
@@ -110,8 +116,17 @@
     if (state.objectives.length) return state.objectives;
     const response = await fetch("/api/goals/objectives");
     if (!response.ok) throw new Error("HTTP " + response.status);
-    const payload = await response.json();
-    state.objectives = Array.isArray(payload) ? payload : payload.objectives || [];
+    const payload = await response.json().catch(() => null);
+    // #3373 — a 200 with an error body must fail the load; falling back to an
+    // empty array would render the empty-runs state and hide the failure.
+    if (Array.isArray(payload)) {
+      state.objectives = payload;
+      return state.objectives;
+    }
+    if (!payload || !Array.isArray(payload.objectives)) {
+      throw new Error("Unexpected objectives payload");
+    }
+    state.objectives = payload.objectives;
     return state.objectives;
   }
 
@@ -193,6 +208,11 @@
     }
     if (entry.errorKind === "network") {
       return t("goals-runs-network", "The request did not reach the server.");
+    }
+    // #3373 — an unreadable 2xx body is unavailable, never "HTTP 200" (which
+    // reads like a successful load) and never the empty-runs message.
+    if (entry.errorKind === "invalid") {
+      return t("goals-runs-unavailable", "Run history is unavailable.");
     }
     if (entry.httpStatus) {
       return t("goals-runs-http", "The server answered HTTP { $status }.", {

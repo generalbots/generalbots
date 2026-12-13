@@ -275,6 +275,18 @@
     height: 14px;
 }
 
+.xrm-stage-ask {
+    text-align: left;
+    white-space: normal;
+    line-height: 1.35;
+}
+
+.xrm-stage-ask svg {
+    flex: 0 0 auto;
+    width: 14px;
+    height: 14px;
+}
+
 .pipeline-cards.drag-over {
     background: color-mix(in srgb, var(--id-accent) 8%, transparent);
     outline: 1px dashed var(--id-accent);

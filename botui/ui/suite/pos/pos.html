@@ -1,4 +1,5 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
+<link rel="stylesheet" href="/suite/css/entity-chat.css" />
 <link rel="stylesheet" href="/suite/pos/pos.css?v=3">
 <link rel="stylesheet" href="/suite/goals/goal-picker.css?v=1" />
 <script src="/suite/goals/modules/10_goal_picker_model.js?v=1"></script>
@@ -7,12 +8,22 @@
 <div class="pos-container gb-app" data-gb-app="pos">
     <div class="pos-products">
         <div class="pos-header">
-            <h1 data-i18n="pos-title">Point of Sale</h1>
-            <div class="pos-search">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-                <input type="text" id="posSearch" data-i18n-placeholder="pos-placeholder-search-products">
+            <div>
+                <h1 data-i18n="pos-title">Point of Sale</h1>
+                <p class="pos-scan-hint" id="pos-scan-hint" data-i18n="pos-scan-hint">Search, scan a barcode or press Enter to add the first match.</p>
+            </div>
+            <div class="pos-header-tools">
+                <div class="pos-search">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+                    <input type="search" id="posSearch" autocomplete="off" aria-label="Search products" data-i18n-aria-label="pos-placeholder-search-products" data-i18n-placeholder="pos-placeholder-search-products">
+                </div>
+                <button type="button" class="gb-entity-chat-trigger" id="pos-ask-chat" data-i18n="pos-ask-chat" data-i18n-aria-label="pos-ask-chat">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2Z"/></svg>
+                    <span data-i18n="pos-ask-chat">How do I correct this cart?</span>
+                </button>
             </div>
         </div>
+        <div class="pos-sample-banner" id="pos-sample-banner" role="status" aria-live="polite" hidden data-i18n="pos-sample-banner">Sample mode is on: these products are synthetic and no sale is recorded.</div>
         <div class="pos-categories" id="pos-categories"></div>
         <div class="pos-grid" id="pos-grid" role="status" aria-live="polite">
             <div class="loading-row"><div class="spinner"></div> Loading products...</div>
@@ -21,7 +32,7 @@
     <div class="pos-cart">
         <div class="pos-cart-header">
             <h2 data-i18n="pos-cart">Cart</h2>
-            <span class="pos-cart-count" id="cart-count" role="status" aria-live="polite" aria-atomic="true">0 items</span>
+            <span class="pos-cart-count" id="cart-count" role="status" aria-live="polite" aria-atomic="true" data-i18n="pos-count">0 items</span>
         </div>
         <div class="pos-cart-items" id="cart-items" role="status" aria-live="polite" aria-atomic="false">
             <div class="pos-cart-empty">
@@ -31,31 +42,36 @@
         </div>
         <div class="pos-cart-footer">
             <div class="pos-cart-totals" id="cart-totals">
-                <div class="pos-cart-total-row"><span>Subtotal</span><span id="cart-subtotal" role="status" aria-live="polite" aria-atomic="true">$0.00</span></div>
-                <div class="pos-cart-total-row"><span data-i18n="pos-tax">Tax</span><span id="cart-tax" role="status" aria-live="polite" aria-atomic="true">$0.00</span></div>
+                <div class="pos-cart-total-row"><span data-i18n="pos-subtotal">Subtotal</span><span id="cart-subtotal" role="status" aria-live="polite" aria-atomic="true">$0.00</span></div>
+                <div class="pos-cart-total-row"><span class="pos-tax-label" data-i18n="pos-tax">Tax</span><span id="cart-tax" role="status" aria-live="polite" aria-atomic="true">$0.00</span></div>
                 <div class="pos-tax-config">
                     <label for="posTaxRate" data-i18n="pos-tax-rate">Tax rate (%)</label>
                     <input id="posTaxRate" type="number" min="0" max="100" step="0.1" value="0" inputmode="decimal" />
                 </div>
-                <div class="pos-cart-total-row grand"><span>Total</span><span id="cart-total" role="status" aria-live="polite" aria-atomic="true">$0.00</span></div>
+                <div class="pos-cart-total-row grand"><span data-i18n="pos-total">Total</span><span id="cart-total" role="status" aria-live="polite" aria-atomic="true">$0.00</span></div>
             </div>
             <div class="pos-payment-methods">
-                <button class="pos-pay-btn active" data-method="cash" onclick="PosApp.setPayment('cash',this)">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 10h20"/></svg>
-                    Cash
+                <button class="pos-pay-btn active" data-method="cash" type="button" onclick="PosApp.setPayment('cash',this)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 10h20"/></svg>
+                    <span data-i18n="pos-cash">Cash</span>
                 </button>
-                <button class="pos-pay-btn" data-method="card" onclick="PosApp.setPayment('card',this)">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
-                    Card
+                <button class="pos-pay-btn" data-method="card" type="button" onclick="PosApp.setPayment('card',this)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+                    <span data-i18n="pos-card">Card</span>
                 </button>
-                <button class="pos-pay-btn" data-method="pix" onclick="PosApp.setPayment('pix',this)">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
-                    Pix
+                <button class="pos-pay-btn" data-method="pix" type="button" onclick="PosApp.setPayment('pix',this)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+                    <span data-i18n="pos-pix">Pix</span>
                 </button>
             </div>
-            <button class="pos-confirm-btn" id="pos-confirm" onclick="PosApp.confirmOrder()" disabled>Confirm Order</button>
-            <button class="pos-clear-btn" onclick="PosApp.clearCart()">Clear Cart</button>
-            <div id="pos-live-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+            <div class="pos-sample-controls">
+                <button class="pos-clear-btn" type="button" id="pos-sample-toggle" onclick="PosApp.toggleSampleMode()" data-i18n="pos-sample-on">Load sample products</button>
+                <span class="pos-sample-state" id="pos-sample-state" role="status" aria-live="polite"></span>
+            </div>
+            <button class="pos-confirm-btn" id="pos-confirm" onclick="PosApp.confirmOrder()" disabled data-i18n="pos-confirm-order">Confirm order</button>
+            <button class="pos-clear-btn" type="button" onclick="PosApp.clearCart()" data-i18n="pos-clear-cart">Clear cart</button>
+            <p id="pos-live-status" class="pos-guidance" role="status" aria-live="polite" aria-atomic="true"></p>
+            <div id="pos-receipt" class="pos-receipt" role="status" aria-live="polite" hidden></div>
         </div>
     </div>
 </div>
@@ -63,4 +79,6 @@
 <div class="gb-state gb-state-loading" role="status" aria-live="polite"><span class="gb-state-msg" data-i18n="status-loading">Loading…</span></div>
 <div class="gb-state gb-state-error" role="alert" aria-live="assertive"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/gb-app-kit.js?v=1"></script>
+<script src="/suite/js/entity-chat.js"></script>
 <script src="/suite/pos/pos.js"></script>
+<div id="pos-chat-host" class="pos-chat-host" aria-live="polite"></div>

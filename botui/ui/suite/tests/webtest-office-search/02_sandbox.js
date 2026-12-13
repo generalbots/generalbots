@@ -97,7 +97,9 @@ function registryFromCatalog(catalog) {
     return {
       id: app.id, title: app.title, category: app.category, icon: app.icon,
       color: app.color, keywords: app.keywords, description: app.description,
-      hxGet: app.hxGet,
+      hxGet: app.hxGet, aliases: app.aliases,
+      internal: app.internal, enabled: app.enabled, compiled: app.compiled,
+      hidden: app.hidden, admin: app.admin, launcher_visibility: app.launcher_visibility,
       toolwindow: app.toolwindow,
     };
   });

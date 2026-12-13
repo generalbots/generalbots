@@ -199,6 +199,12 @@ action-register = Registrieren
 notifications-title = Benachrichtigungen
 notifications-clear = Alles löschen
 notifications-empty = Keine Benachrichtigungen
+notifications-clear-read = Gelesene löschen
+notifications-clear-item = Löschen
+notifications-state-delivered = Neu
+notifications-state-seen = Gesehen
+notifications-state-acted = Erledigt
+notifications-mark-unread = Als ungelesen markieren
 
 # #1853 — desktop chrome, launchers and notification settings.
 window-ready = Bereit

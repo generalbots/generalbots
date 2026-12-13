@@ -61,11 +61,21 @@ fn is_eval_method(method: &str) -> bool {
 }
 
 fn ok(data: Value) -> VibeToolResult {
-    VibeToolResult { success: true, data, error: None, latency_ms: 0 }
+    VibeToolResult {
+        success: true,
+        data,
+        error: None,
+        latency_ms: 0,
+    }
 }
 
 fn err(msg: String) -> VibeToolResult {
-    VibeToolResult { success: false, data: Value::Null, error: Some(msg), latency_ms: 0 }
+    VibeToolResult {
+        success: false,
+        data: Value::Null,
+        error: Some(msg),
+        latency_ms: 0,
+    }
 }
 
 /// Resolves the tab's `webSocketDebuggerUrl` from the CDP HTTP endpoint so the
@@ -81,7 +91,10 @@ async fn tab_ws_url(tab_id: &str) -> Result<String, String> {
     if !resp.status().is_success() {
         return Err(format!("CDP list returned status {}", resp.status()));
     }
-    let tabs: Value = resp.json().await.map_err(|e| format!("CDP parse error: {e}"))?;
+    let tabs: Value = resp
+        .json()
+        .await
+        .map_err(|e| format!("CDP parse error: {e}"))?;
     for tab in tabs.as_array().cloned().unwrap_or_else(Vec::new) {
         if tab.get("id").and_then(|v| v.as_str()) == Some(tab_id) {
             return tab
@@ -199,7 +212,11 @@ fn browser_navigate() -> ToolHandler {
     Arc::new(move |args: Value, _state: &dyn VibeState| {
         let args = args.clone();
         Box::pin(async move {
-            let url = args.get("url").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let url = args
+                .get("url")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
             if let Err(e) = validate_navigation_target(&url) {
                 return err(e);
             }
@@ -236,12 +253,14 @@ fn browser_list() -> ToolHandler {
                             .cloned()
                             .unwrap_or_else(Vec::new)
                             .into_iter()
-                            .map(|t| json!({
-                                "tab_id": t.get("id").cloned().unwrap_or(Value::Null),
-                                "title": t.get("title").cloned().unwrap_or(Value::Null),
-                                "url": t.get("url").cloned().unwrap_or(Value::Null),
-                                "type": t.get("type").cloned().unwrap_or(Value::Null),
-                            }))
+                            .map(|t| {
+                                json!({
+                                    "tab_id": t.get("id").cloned().unwrap_or(Value::Null),
+                                    "title": t.get("title").cloned().unwrap_or(Value::Null),
+                                    "url": t.get("url").cloned().unwrap_or(Value::Null),
+                                    "type": t.get("type").cloned().unwrap_or(Value::Null),
+                                })
+                            })
                             .collect::<Vec<_>>();
                         ok(json!({ "tabs": tabs }))
                     }
@@ -258,13 +277,21 @@ fn browser_close() -> ToolHandler {
     Arc::new(move |args: Value, _state: &dyn VibeState| {
         let args = args.clone();
         Box::pin(async move {
-            let tab_id = args.get("tab_id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let tab_id = args
+                .get("tab_id")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
             if tab_id.is_empty() {
                 return err("tab_id is required".into());
             }
             let client = reqwest::Client::new();
             let base = cdp_base();
-            match client.get(format!("{base}/json/close/{tab_id}")).send().await {
+            match client
+                .get(format!("{base}/json/close/{tab_id}"))
+                .send()
+                .await
+            {
                 Ok(resp) if resp.status().is_success() => ok(json!({ "closed": tab_id })),
                 Ok(resp) => err(format!("CDP returned status {}", resp.status())),
                 Err(e) => err(format!("CDP request failed: {e}")),
@@ -277,7 +304,11 @@ fn browser_screenshot() -> ToolHandler {
     Arc::new(move |args: Value, _state: &dyn VibeState| {
         let args = args.clone();
         Box::pin(async move {
-            let tab_id = args.get("tab_id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let tab_id = args
+                .get("tab_id")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
             if tab_id.is_empty() {
                 return err("tab_id is required".into());
             }
@@ -318,8 +349,16 @@ fn browser_eval() -> ToolHandler {
     Arc::new(move |args: Value, _state: &dyn VibeState| {
         let args = args.clone();
         Box::pin(async move {
-            let tab_id = args.get("tab_id").and_then(|v| v.as_str()).unwrap_or("").to_string();
-            let expression = args.get("expression").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let tab_id = args
+                .get("tab_id")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let expression = args
+                .get("expression")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
             if tab_id.is_empty() || expression.is_empty() {
                 return err("tab_id and expression are required".into());
             }
@@ -354,15 +393,28 @@ fn browser_fill() -> ToolHandler {
     Arc::new(move |args: Value, _state: &dyn VibeState| {
         let args = args.clone();
         Box::pin(async move {
-            let tab_id = args.get("tab_id").and_then(|v| v.as_str()).unwrap_or("").to_string();
-            let selector = args.get("selector").and_then(|v| v.as_str()).unwrap_or("").to_string();
-            let value = args.get("value").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let tab_id = args
+                .get("tab_id")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let selector = args
+                .get("selector")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let value = args
+                .get("value")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
             if tab_id.is_empty() || selector.is_empty() {
                 return err("tab_id and selector are required".into());
             }
             // Escape for a JS string literal inside the expression.
             let value_js = serde_json::to_string(&value).unwrap_or_else(|_| "\"\"".to_string());
-            let selector_js = serde_json::to_string(&selector).unwrap_or_else(|_| "\"\"".to_string());
+            let selector_js =
+                serde_json::to_string(&selector).unwrap_or_else(|_| "\"\"".to_string());
             let expression = format!(
                 "(() => {{ const el = document.querySelector({selector_js}); if (!el) return {{ found: false }}; \
                  el.value = {value_js}; el.dispatchEvent(new Event('input', {{ bubbles: true }})); \
@@ -399,12 +451,21 @@ fn browser_click() -> ToolHandler {
     Arc::new(move |args: Value, _state: &dyn VibeState| {
         let args = args.clone();
         Box::pin(async move {
-            let tab_id = args.get("tab_id").and_then(|v| v.as_str()).unwrap_or("").to_string();
-            let selector = args.get("selector").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let tab_id = args
+                .get("tab_id")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let selector = args
+                .get("selector")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
             if tab_id.is_empty() || selector.is_empty() {
                 return err("tab_id and selector are required".into());
             }
-            let selector_js = serde_json::to_string(&selector).unwrap_or_else(|_| "\"\"".to_string());
+            let selector_js =
+                serde_json::to_string(&selector).unwrap_or_else(|_| "\"\"".to_string());
             let expression = format!(
                 "(() => {{ const el = document.querySelector({selector_js}); if (!el) return {{ found: false }}; \
                  el.click(); return {{ found: true, tag: el.tagName, text: (el.innerText || '').slice(0, 120) }}; }})()"

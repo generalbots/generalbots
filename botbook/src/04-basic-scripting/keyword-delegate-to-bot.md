@@ -178,8 +178,8 @@ END IF
 | Keyword | Description |
 |---------|-------------|
 | [`ADD BOT`](./keyword-add-bot.md) | Add a bot to the current session |
-| `BROADCAST TO BOTS` | Send message to all bots |
-| `TRANSFER CONVERSATION` | Hand off conversation to another bot |
+| `BROADCAST` | Send to an explicit recipient list; `BROADCAST TO BOTS` is not registered |
+| `TRANSFER TO HUMAN` | Hand off the conversation to a person; `TRANSFER CONVERSATION` is not registered |
 
 ## Config.csv Options
 

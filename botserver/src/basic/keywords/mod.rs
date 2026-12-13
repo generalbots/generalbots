@@ -162,9 +162,7 @@ pub fn get_all_keywords() -> Vec<String> {
         // The bare `BOT REFLECTION` form is not registered. The implemented
         // surface is `SET BOT REFLECTION`, `REFLECT ON` and
         // `GET REFLECTION INSIGHTS()`; see `get_unavailable_keywords`.
-        "BROADCAST TO BOTS".to_string(),
         "DELEGATE TO BOT".to_string(),
-        "TRANSFER CONVERSATION".to_string(),
         "ADD MEMBER".to_string(),
         "CREATE DRAFT".to_string(),
         "SEND MAIL".to_string(),
@@ -253,7 +251,8 @@ pub fn get_all_keywords() -> Vec<String> {
         "TALK".to_string(),
         "ON".to_string(),
         "ON EMAIL".to_string(),
-        "ON CHANGE".to_string(),
+        // `ON CHANGE` names a folder-monitor configuration, not a statement the
+        // Rhai engine or the preprocessor consumes. See `get_unavailable_keywords`.
         "SET ANSWER MODE".to_string(),
         "SET SCHEDULE".to_string(),
         "WEBHOOK".to_string(),
@@ -264,10 +263,6 @@ pub fn get_all_keywords() -> Vec<String> {
         "FORMAT".to_string(),
         "INSTR".to_string(),
         "IS NUMERIC".to_string(),
-        "REQUIRE APPROVAL".to_string(),
-        "SIMULATE IMPACT".to_string(),
-        "CHECK CONSTRAINTS".to_string(),
-        "AUDIT LOG".to_string(),
         // `PLAN START` / `PLAN END` / `AUTO TASK` / `OPTION A OR B` / `DECIDE`
         // name no registration. Durable plans are `ORCHESTRATE WORKFLOW` +
         // `STEP … BOT …`; decisions belong to the AutoTask API. See
@@ -289,7 +284,9 @@ pub fn get_all_keywords() -> Vec<String> {
         "POST HTTP".to_string(),
         "PUT HTTP".to_string(),
         "WEBHOOK".to_string(),
-        // Messaging.
+        // Messaging. `BROADCAST` is registered as
+        // `BROADCAST message TO recipients`; `BROADCAST TO BOTS` is not.
+        "BROADCAST".to_string(),
         "SEND SMS".to_string(),
         "SEND TO".to_string(),
         // Session memory.
@@ -346,22 +343,63 @@ pub fn get_unavailable_keywords() -> Vec<(&'static str, &'static str)> {
         ("MCP INVOKE", "USE TOOL with a {tool}.mcp.json manifest"),
         ("PLAN START", "ORCHESTRATE WORKFLOW + STEP … BOT …"),
         ("PLAN END", "ORCHESTRATE WORKFLOW + STEP … BOT …"),
-        ("AUTO TASK", "no BASIC form; automations run through the AutoTask API"),
-        ("OPTION A OR B", "HEAR menu + IF, or the AutoTask decide API"),
-        ("DECIDE", "no BASIC form; decisions run through the AutoTask decide API"),
-        ("SECURITY TOOL STATUS", "no BASIC form; helper-only in botbasic_system"),
-        ("SECURITY RUN SCAN", "no BASIC form; helper-only in botbasic_system"),
-        ("SECURITY GET REPORT", "no BASIC form; helper-only in botbasic_system"),
+        (
+            "AUTO TASK",
+            "no BASIC form; automations run through the AutoTask API",
+        ),
+        (
+            "OPTION A OR B",
+            "HEAR menu + IF, or the AutoTask decide API",
+        ),
+        (
+            "DECIDE",
+            "no BASIC form; decisions run through the AutoTask decide API",
+        ),
+        (
+            "SECURITY TOOL STATUS",
+            "no BASIC form; helper-only in botbasic_system",
+        ),
+        (
+            "SECURITY RUN SCAN",
+            "no BASIC form; helper-only in botbasic_system",
+        ),
+        (
+            "SECURITY GET REPORT",
+            "no BASIC form; helper-only in botbasic_system",
+        ),
         (
             "SECURITY UPDATE DEFINITIONS",
             "no BASIC form; helper-only in botbasic_system",
         ),
-        ("SECURITY START SERVICE", "no BASIC form; helper-only in botbasic_system"),
-        ("SECURITY STOP SERVICE", "no BASIC form; helper-only in botbasic_system"),
-        ("SECURITY INSTALL TOOL", "no BASIC form; helper-only in botbasic_system"),
+        (
+            "SECURITY START SERVICE",
+            "no BASIC form; helper-only in botbasic_system",
+        ),
+        (
+            "SECURITY STOP SERVICE",
+            "no BASIC form; helper-only in botbasic_system",
+        ),
+        (
+            "SECURITY INSTALL TOOL",
+            "no BASIC form; helper-only in botbasic_system",
+        ),
         (
             "SECURITY HARDENING SCORE",
             "no BASIC form; helper-only in botbasic_system",
         ),
+        // Governance and multi-bot phrases the compiler rejects explicitly;
+        // the diagnostic text lives next to the scanner in
+        // `botbasic_compiler::unsupported_syntax`.
+        (
+            "ON CHANGE",
+            "no BASIC form; folder monitoring is configured in the app/API",
+        ),
     ]
+    .into_iter()
+    .chain(
+        botbasic_compiler::unsupported_syntax::UNAVAILABLE_STATEMENTS
+            .iter()
+            .copied(),
+    )
+    .collect()
 }

@@ -88,8 +88,7 @@
     render();
     var status = document.getElementById("events-replay-status");
     if (status) {
-      if (state === "denied" || state === "unavailable") status.textContent = stateMessage;
-      else if (state === "ready") status.textContent = "";
+      status.textContent = state === "denied" || state === "unavailable" ? stateMessage : "";
     }
   }
 

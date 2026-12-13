@@ -1007,3 +1007,22 @@ templates-channel-whatsapp = WhatsApp
 templates-channel-social = Соцсети
 templates-empty-catalog = Шаблонов сообщений пока нет — создайте первый.
 templates-unknown-variable = [переменная]
+
+# #3614 — предварительный просмотр влияния до применения изменения шаблона к запланированным сообщениям.
+templates-impact-title = Затронутые запланированные сообщения
+templates-impact-summary = Этот шаблон всё ещё используют запланированные сообщения: { $count }. После сохранения изменится их содержимое.
+templates-impact-checking = Проверка затронутых запланированных сообщений…
+templates-impact-failed = Не удалось проверить затронутые запланированные сообщения: { $reason }
+templates-impact-confirm = Сохранить и обновить сообщений: { $count }
+templates-impact-cancel = Продолжить редактирование
+templates-impact-unscheduled = Дата отправки не задана
+templates-impact-status = Статус
+templates-impact-channel = Канал
+templates-impact-scheduled-for = Запланировано на
+
+# #3593 — имена таблиц, число результатов и направление сортировки
+table-result-count = { $count } результатов
+table-result-count-one = 1 результат
+table-no-results = Нет результатов
+table-sort-ascending = Сортировка по { $column }, по возрастанию
+table-sort-descending = Сортировка по { $column }, по убыванию

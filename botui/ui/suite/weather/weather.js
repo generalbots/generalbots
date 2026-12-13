@@ -224,7 +224,7 @@
     const generation = ++discoverGeneration;
     GBWeatherRender.setStatus(t("weather-searching", "Searching…"), null, false);
 
-    fetchForecastProxy({ city: label })
+    return fetchForecastProxy({ city: label })
       .catch(function () {
         const geoUrl = "https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(label) + "&count=1&language=en&format=json";
         return fetch(geoUrl)

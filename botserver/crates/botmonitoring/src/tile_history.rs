@@ -71,14 +71,14 @@ pub(super) fn record(id: &'static str, reading: Reading) {
     match store().lock() {
         Ok(mut map) => {
             let entry = map.entry(id).or_default();
-            let duplicate = match entry.back() {
-                Some(last) => {
-                    last.observed_at == reading.observed_at && last.status == reading.status
+            match entry.back_mut() {
+                Some(last) if last.observed_at == reading.observed_at => {
+                    // Same observation re-read later: keep the newest
+                    // classification instead of stacking a duplicate moment.
+                    *last = reading;
+                    return;
                 }
-                None => false,
-            };
-            if duplicate {
-                return;
+                _ => {}
             }
             entry.push_back(reading);
             while entry.len() > MAX_READINGS_PER_TILE {
@@ -248,6 +248,19 @@ mod tests {
             merged.last().map(|item| item.value),
             Some(Some((MAX_READINGS_PER_TILE + 19) as f64))
         );
+    }
+
+    #[test]
+    fn a_reread_moment_replaces_its_classification_instead_of_duplicating() {
+        let now = Utc::now();
+        let first = reading(now, "live", 10.0);
+        record("test_replace", first.clone());
+        let mut second = first;
+        second.status = "stale".to_string();
+        record("test_replace", second);
+        let stored = recent("test_replace");
+        assert_eq!(stored.len(), 1);
+        assert_eq!(stored[0].status, "stale");
     }
 
     #[test]

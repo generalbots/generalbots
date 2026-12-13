@@ -235,11 +235,7 @@
         entries.push(currentEntry);
         return;
       }
-      if (!currentEntry) {
-        if (!line.trim()) return;
-        currentEntry = { title: t("about-licenses-other", "Other notices"), body: [] };
-        entries.push(currentEntry);
-      }
+      if (!currentEntry) return;
       currentEntry.body.push(line);
     });
     if (!entries.length && String(record || "").trim()) {

@@ -38,7 +38,7 @@ import sys
 from pathlib import Path
 
 from recovery_exercise_eval import evaluate, render_report
-from recovery_objectives import (
+from recovery_exercise_schema import (
     DEPENDENCIES,
     exercise_template,
     objective_findings,

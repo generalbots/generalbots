@@ -74,8 +74,11 @@ Object.assign(app, {
             const el = document.getElementById(containerId);
             if (!el) return;
             if (!items.length) { el.innerHTML = '<div class="empty-state"><p>All matched!</p></div>'; return; }
+            const isBank = containerId === 'bank-list';
+            const selected = isBank ? this.state.selectedBank : this.state.selectedPlat;
+            const type = isBank ? 'bank' : 'plat';
             el.innerHTML = items.map(i => `
-                <div class="reconcile-item${String(this.state.selectedBank) === String(i.id) && containerId === 'bank-list' ? ' selected' : ''}" data-id="${i.id}" onclick="BankingApp.selectItem('bank','${i.id}',this)">
+                <div class="reconcile-item${String(selected) === String(i.id) ? ' selected' : ''}" data-id="${i.id}" onclick="BankingApp.selectItem('${type}','${i.id}',this)">
                     <div class="reconcile-item-top">
                         <span class="reconcile-item-desc">${this.esc(i.description || i.order_id || '-')}</span>
                         <span class="reconcile-item-amount">${this.fmtBRL(parseFloat(i.amount)||0)}</span>

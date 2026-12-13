@@ -32,7 +32,10 @@ mod tests {
     #[test]
     fn strips_quote_backslash_and_control_payloads() {
         assert_eq!(sanitize_filename("a\"b\\c.txt"), "abc.txt");
-        assert_eq!(sanitize_filename("evil\r\nX-Injected: 1.txt"), "evilX-Injected: 1.txt");
+        assert_eq!(
+            sanitize_filename("evil\r\nX-Injected: 1.txt"),
+            "evilX-Injected: 1.txt"
+        );
         assert_eq!(sanitize_filename("a\0b\x01c\x7fd.txt"), "abcd.txt");
         assert_eq!(sanitize_filename("..\\..\\etc/passwd"), "....etcpasswd");
     }
@@ -50,7 +53,9 @@ mod tests {
         );
         assert!(value.starts_with("attachment; filename=\""));
         assert_eq!(value.matches('"').count(), 2);
-        assert!(value.chars().all(|c| !matches!(c, '\r' | '\n' | '\0' | '\\')));
+        assert!(value
+            .chars()
+            .all(|c| !matches!(c, '\r' | '\n' | '\0' | '\\')));
         assert!(axum::http::HeaderValue::from_str(&value).is_ok());
 
         let inline = inline_disposition(hostile);

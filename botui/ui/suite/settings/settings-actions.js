@@ -67,8 +67,13 @@
         });
         element.classList.add('active');
 
+        // #3363 — settings-nav.js already closes the drawer from its capture
+        // listener and moves focus to the section heading. Toggling here ran
+        // after that and reopened the drawer, covering the panel the user had
+        // just chosen. On compact layouts ask the owner module to close.
         if (window.innerWidth <= 768) {
-            toggleSettingsSidebar();
+            if (window.GBSettingsDrawer) window.GBSettingsDrawer.close(false);
+            else toggleSettingsSidebar();
         }
 
         return false;

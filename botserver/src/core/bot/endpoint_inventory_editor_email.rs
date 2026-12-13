@@ -81,6 +81,7 @@ pub(crate) const ALL_ROUTES: &[ApiEndpoint] = &[
     ApiEndpoint { method: "GET", path: "/api/files/shared", summary: "registered in src/main_module/routes/api_setup.rs" },
     ApiEndpoint { method: "GET", path: "/api/files/trash", summary: "registered in src/main_module/routes/api_setup.rs" },
     ApiEndpoint { method: "POST", path: "/api/files/trash/empty", summary: "registered in src/main_module/routes/api_setup.rs" },
+    ApiEndpoint { method: "POST", path: "/api/files/trash/preview", summary: "preview restore destinations — registered in src/main_module/routes/api_setup.rs" },
     ApiEndpoint { method: "POST", path: "/api/files/trash/move", summary: "registered in src/main_module/routes/api_setup.rs" },
     ApiEndpoint { method: "POST", path: "/api/files/trash/restore", summary: "registered in src/main_module/routes/api_setup.rs" },
     ApiEndpoint { method: "POST", path: "/api/files/upload-binary", summary: "registered in src/main_module/routes/api_setup.rs" },

@@ -388,3 +388,43 @@
     text-transform: uppercase;
     letter-spacing: 0.05em;
 }
+
+/* #3514 — directory contact vs candidate/employee, and the profile Chat handoff. */
+.contact-kind-badge {
+    display: inline-block;
+    margin: 4px 6px 0 0;
+    padding: 2px 8px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--id-radius-pill);
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.contact-card .contact-kind-badge {
+    margin-top: 2px;
+    font-size: 0.625rem;
+}
+.people-missing-email {
+    margin: 8px 0 0;
+    color: var(--text-secondary);
+    font-size: 0.8125rem;
+}
+.people-missing-email .btn-text {
+    padding: 0 4px;
+    border: 0;
+    background: transparent;
+    color: var(--id-accent-text);
+    font: inherit;
+    cursor: pointer;
+    text-decoration: underline;
+}
+.people-chat-destination {
+    margin: 10px 0 0;
+    color: var(--text-secondary);
+    font-size: 0.8125rem;
+}
+.people-chat-host[hidden] { display: none; }
+.people-chat-host { margin-top: 8px; }
+

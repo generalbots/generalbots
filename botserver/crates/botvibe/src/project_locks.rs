@@ -54,8 +54,16 @@ impl ProjectLockRegistry {
         Self::default()
     }
 
-    fn lock_for(&self, locks: &mut HashMap<String, Arc<ProjectLock>>, project_id: &str) -> Arc<ProjectLock> {
-        Arc::clone(locks.entry(project_id.to_string()).or_insert_with(|| Arc::new(ProjectLock::new())))
+    fn lock_for(
+        &self,
+        locks: &mut HashMap<String, Arc<ProjectLock>>,
+        project_id: &str,
+    ) -> Arc<ProjectLock> {
+        Arc::clone(
+            locks
+                .entry(project_id.to_string())
+                .or_insert_with(|| Arc::new(ProjectLock::new())),
+        )
     }
 
     /// Wait (FIFO, bounded) for the project's exclusive write slot.
@@ -188,10 +196,15 @@ mod tests {
     #[tokio::test]
     async fn second_writer_queues_until_first_releases() {
         let reg = Arc::new(ProjectLockRegistry::new());
-        let g1 = reg.acquire("proj", Uuid::new_v4()).await.expect("first hold");
+        let g1 = reg
+            .acquire("proj", Uuid::new_v4())
+            .await
+            .expect("first hold");
         let reg2 = Arc::clone(&reg);
         let handle = tokio::spawn(async move {
-            reg2.acquire("proj", Uuid::new_v4()).await.expect("second hold")
+            reg2.acquire("proj", Uuid::new_v4())
+                .await
+                .expect("second hold")
         });
         // Second is queued — give it a moment to block on the slot.
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;

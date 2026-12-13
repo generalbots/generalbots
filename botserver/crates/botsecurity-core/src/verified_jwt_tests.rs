@@ -93,7 +93,12 @@ fn a_tampered_payload_is_rejected() {
     let valid = token(&payload, SECRET);
     let parts: Vec<&str> = valid.split('.').collect();
     let forged_payload = format!(r#"{{"sub":"admin","exp":{}}}"#, in_an_hour());
-    let tampered = format!("{}.{}.{}", parts[0], b64(forged_payload.as_bytes()), parts[2]);
+    let tampered = format!(
+        "{}.{}.{}",
+        parts[0],
+        b64(forged_payload.as_bytes()),
+        parts[2]
+    );
     assert_eq!(
         verify_hs256_jwt(&tampered, SECRET),
         Err(JwtVerifyError::InvalidSignature)
@@ -121,7 +126,11 @@ fn a_token_without_an_expiry_is_rejected() {
 #[test]
 fn a_token_that_is_not_valid_yet_is_rejected() {
     let now = chrono::Utc::now().timestamp();
-    let payload = format!(r#"{{"sub":"user-1","exp":{},"nbf":{}}}"#, now + 7200, now + 3600);
+    let payload = format!(
+        r#"{{"sub":"user-1","exp":{},"nbf":{}}}"#,
+        now + 7200,
+        now + 3600
+    );
     assert_eq!(
         verify_hs256_jwt(&token(&payload, SECRET), SECRET),
         Err(JwtVerifyError::NotYetValid)
@@ -131,7 +140,11 @@ fn a_token_that_is_not_valid_yet_is_rejected() {
 #[test]
 fn a_not_before_claim_within_the_leeway_is_accepted() {
     let now = chrono::Utc::now().timestamp();
-    let payload = format!(r#"{{"sub":"user-1","exp":{},"nbf":{}}}"#, now + 3600, now + 5);
+    let payload = format!(
+        r#"{{"sub":"user-1","exp":{},"nbf":{}}}"#,
+        now + 3600,
+        now + 5
+    );
     assert!(verify_hs256_jwt(&token(&payload, SECRET), SECRET).is_ok());
 }
 
@@ -169,7 +182,10 @@ fn role_claims_are_normalized_from_both_spellings() {
 
 #[test]
 fn a_signed_jti_claim_is_exposed_for_revocation() {
-    let payload = format!(r#"{{"sub":"user-1","jti":"jti-abc","exp":{}}}"#, in_an_hour());
+    let payload = format!(
+        r#"{{"sub":"user-1","jti":"jti-abc","exp":{}}}"#,
+        in_an_hour()
+    );
     let claims = verify_hs256_jwt(&token(&payload, SECRET), SECRET).expect("valid token");
     assert_eq!(claims.jti.as_deref(), Some("jti-abc"));
 
@@ -226,6 +242,9 @@ fn the_bearer_token_ignores_a_trailing_credential() {
     assert_eq!(bearer_token(&headers), Some("abc.def.ghi"));
 
     let mut basic = HeaderMap::new();
-    basic.insert("authorization", "Basic dXNlcjpwYXNz".parse().expect("header"));
+    basic.insert(
+        "authorization",
+        "Basic dXNlcjpwYXNz".parse().expect("header"),
+    );
     assert_eq!(bearer_token(&basic), None);
 }

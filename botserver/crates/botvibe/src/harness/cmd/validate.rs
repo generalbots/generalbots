@@ -50,7 +50,10 @@ pub(super) fn validate_program(program: &str) -> Result<(), GuardError> {
     if program.is_empty() {
         return Err(GuardError::InvalidArgument("empty program".into()));
     }
-    if program.chars().any(|ch| FORBIDDEN_SHELL_CHARS.contains(&ch)) {
+    if program
+        .chars()
+        .any(|ch| FORBIDDEN_SHELL_CHARS.contains(&ch))
+    {
         return Err(GuardError::ShellInjection(format!(
             "forbidden character in program name '{program}'"
         )));

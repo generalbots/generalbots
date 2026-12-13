@@ -412,6 +412,8 @@ error-collab-recipient-outside-workspace = That account belongs to another works
 # --- #3427 attendant flow errors ---
 error-attendance-not-queued = This conversation is not waiting for an attendant.
 error-attendance-already-claimed = Another attendant already claimed this conversation.
+error-attendance-queue-empty = No conversations are waiting in the queue.
+error-attendance-unavailable = The attendant queue is unavailable right now. Try again.
 error-attendance-join-required = Join as an attendant before claiming this conversation.
 error-attendance-not-owner = This conversation belongs to another attendant.
 error-attendance-agent-not-found = That attendant has not joined the console.

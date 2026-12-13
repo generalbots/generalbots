@@ -17,10 +17,13 @@ use uuid::Uuid;
 use crate::CrateState;
 
 use super::api_autopilot::{loop_tasks, step_task, tick_task};
-use super::api_fill::fill_plan;
+use super::api_fill::{execute_run, fill_plan};
 use super::api_forms::{confirm_run, handoff_form, map_form, scan_form};
 use super::api_harvest::harvest_page;
-use super::api_hunt::{active_prompt, hunt_apply, hunt_dry_run, save_prompt};
+use super::api_hunt::{
+    active_prompt, get_harvest_run, hunt_apply, hunt_dry_run, list_harvest_runs, prompt_versions,
+    save_prompt,
+};
 use super::api_profile::{get_profile, put_profile};
 use super::api_tasks::{block_task, claim_task, done_task, list_tasks};
 use super::api_tricks::list_tricks;
@@ -32,6 +35,7 @@ pub fn routes() -> Router<Arc<CrateState>> {
         .route("/api/xrm/forms/handoff", post(handoff_form))
         .route("/api/xrm/forms/runs/:id/confirm", post(confirm_run))
         .route("/api/xrm/forms/runs/:id/fill-plan", get(fill_plan))
+        .route("/api/xrm/forms/runs/:id/execute", post(execute_run))
         .route("/api/xrm/forms/tricks", get(list_tricks))
         .route("/api/xrm/tasks", get(list_tasks))
         .route("/api/xrm/tasks/:id/claim", post(claim_task))
@@ -42,9 +46,12 @@ pub fn routes() -> Router<Arc<CrateState>> {
         .route("/api/xrm/autopilot/step", post(step_task))
         .route("/api/xrm/autopilot/loop", post(loop_tasks))
         .route("/api/xrm/harvest", post(harvest_page))
+        .route("/api/xrm/harvest/runs", get(list_harvest_runs))
+        .route("/api/xrm/harvest/runs/:id", get(get_harvest_run))
         .route("/api/xrm/hunt/dry-run", post(hunt_dry_run))
         .route("/api/xrm/hunt/apply", post(hunt_apply))
         .route("/api/xrm/prompts/:slug", get(active_prompt).put(save_prompt))
+        .route("/api/xrm/prompts/:slug/versions", get(prompt_versions))
 }
 
 pub(super) fn db_err<E: std::fmt::Display>(error: E) -> (StatusCode, String) {
@@ -63,7 +70,7 @@ pub(super) fn bad_request(message: &str) -> (StatusCode, String) {
     (StatusCode::BAD_REQUEST, message.to_string())
 }
 
-fn org_for_branch(conn: &mut PgConnection, branch_id: Uuid) -> Uuid {
+pub(super) fn org_for_branch(conn: &mut PgConnection, branch_id: Uuid) -> Uuid {
     #[derive(diesel::QueryableByName)]
     struct Row {
         #[diesel(sql_type = diesel::sql_types::Uuid)]

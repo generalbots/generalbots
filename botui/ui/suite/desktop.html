@@ -69,15 +69,18 @@
 <link rel="stylesheet" href="/suite/css/desktop/taskbar.css?v=5" /> <link rel="stylesheet" href="/suite/css/desktop/taskbar-close-all.css?v=1" /> <link rel="stylesheet" href="/suite/css/desktop/taskbar-os-tray.css?v=2" /> <link rel="stylesheet" href="/suite/css/desktop/sidebar.css?v=6" />
 <link rel="stylesheet" href="/suite/css/desktop/start-menu.css?v=2" /> <link rel="stylesheet" href="/suite/css/desktop/widgets.css?v=1" />
 <link rel="stylesheet" href="/suite/css/desktop/widgets-content.css?v=1" /> <link rel="stylesheet" href="/suite/css/desktop/context-menu.css?v=1" />
+<link rel="stylesheet" href="/suite/css/selection-context.css?v=1" />
 <link rel="stylesheet" href="/suite/css/desktop/desktop-icons.css?v=1" /> <link rel="stylesheet" href="/suite/css/screensaver.css?v=2" media="(min-width: 768px)" />
 <link rel="stylesheet" href="/suite/css/desktop/sidebar-enhance.css?v=8" /> <link rel="stylesheet" href="/suite/js/multitasking.css?v=2" />
 <link rel="stylesheet" href="/suite/css/assistant-skin.css?v=3" /> <!-- #3364 load the assistant skin after the shell so app defaults cannot win on a tie -->
-<link rel="stylesheet" href="/suite/css/desktop/shell-skin.css" /> <!-- #3366 the desktop chrome (canvas, window frame, title row) inherits /assistant -->
+<link rel="stylesheet" href="/suite/css/desktop/shell-skin.css" /> <link rel="stylesheet" href="/suite/css/desktop/activity-panel.css?v=1" /> <!-- #3366 the desktop chrome (canvas, window frame, title row) inherits /assistant -->
 <link rel="stylesheet" href="/suite/js/chrome.css?v=2" /> <!-- Local JS requirements per AGENTS.md / UI.md -->
 <script src="/suite/js/boot-budget.js?v=2"></script> <script>window.GBBootBudget && window.GBBootBudget.init("desktop");</script>
 <script src="/suite/js/office-perf-marks.js?v=1"></script> <!-- #2459 first-party office perf marks (no PII) -->
-<script src="/suite/js/vendor/htmx.min.js"></script> <script src="/suite/js/gb-shared_a.js"></script> <script src="/suite/js/gb-shared_b.js"></script> <script src="/suite/js/gestures.js?v=1"></script> <script src="/suite/js/error-reporter.js?v=2"></script> <script src="/suite/js/gb-icons.js?v=2"></script>
-<script src="/suite/js/i18n.js?v=9"></script> <script src="/suite/js/i18n-elements.js?v=1"></script> <script src="/suite/js/app-i18n.js?v=1"></script> <script src="/suite/js/i18n-format.js?v=1"></script> <link rel="stylesheet" href="/suite/css/tour.css?v=2" /> <script src="/suite/js/tour.js?v=3"></script> <script src="/suite/js/security-bootstrap/01_tokens.js?v=9"></script>
+<script src="/suite/js/vendor/htmx.min.js"></script> <script src="/suite/js/gb-shared_a.js"></script> <script src="/suite/js/gb-shared_b.js"></script> <script src="/suite/js/gb-send-email.js?v=1"></script> <script src="/suite/js/gestures.js?v=1"></script> <script src="/suite/js/error-reporter.js?v=2"></script> <script src="/suite/js/gb-icons.js?v=2"></script>
+<script src="/suite/js/i18n.js?v=9"></script> <script src="/suite/js/i18n-elements.js?v=1"></script> <script src="/suite/js/app-i18n.js?v=1"></script> <script src="/suite/js/i18n-format.js?v=1"></script> <script src="/suite/js/form-field-identity.js?v=1"></script>
+<script src="/suite/js/gb-keyboard.js?v=1"></script> <!-- #3610 one composition/dialog/editor/shortcut precedence --> <script src="/suite/js/input-mode.js?v=1"></script> <!-- #3611 visible exit/keyboard-release bar and nested input-mode stack --> <link rel="stylesheet" href="/suite/css/tour.css?v=2" /> <script src="/suite/js/tour.js?v=3"></script> <script src="/suite/js/session-isolation.js?v=1"></script>
+<script src="/suite/js/security-bootstrap/01_tokens.js?v=9"></script>
 <script src="/suite/js/security-bootstrap/02_interceptors.js?v=8"></script> <script src="/suite/js/security-bootstrap/99_init.js?v=8"></script>
 <script src="/suite/js/htmx-auth.js?v=1"></script>
 <script src="/suite/js/vendor/marked.min.js"></script> <script src="/suite/js/window-manager/01_registry.js?v=132"></script>
@@ -109,7 +112,7 @@
 <script src="/suite/js/pinned-launcher.js?v=3"></script> <script src="/suite/js/sidebar-enhance.js?v=5"></script>
 <script src="/suite/js/sidebar-sections.js?v=5"></script> <script src="/suite/js/sidebar-history.js?v=7"></script> <script src="/suite/js/sidebar-feedback.js?v=1"></script>
 <script src="/suite/js/mission-control.js?v=1"></script> <script src="/suite/js/alt-tab.js?v=1"></script>
-<script src="/suite/js/taskbar-previews.js?v=1"></script> <script src="/suite/js/gb-toasts.js?v=4"></script> <script src="/suite/js/gb-notifications-sync.js?v=1"></script> <script src="/suite/js/gb-alerts.js?v=1"></script> <script src="/suite/js/base/03_htmx_errors.js?v=3"></script> <script src="/suite/js/gb-modal.js?v=2"></script>
+<script src="/suite/js/taskbar-previews.js?v=1"></script> <script src="/suite/js/gb-toasts.js?v=5"></script> <script src="/suite/js/gb-notification-center.js?v=1"></script> <script src="/suite/js/gb-notifications-sync.js?v=2"></script> <script src="/suite/js/activity/01_data.js?v=1"></script> <script src="/suite/js/activity/02_render.js?v=1"></script> <script src="/suite/js/activity/03_actions.js?v=1"></script> <script src="/suite/js/activity/99_init.js?v=1"></script> <script src="/suite/js/gb-alerts.js?v=1"></script> <script src="/suite/js/base/03_htmx_errors.js?v=3"></script> <script src="/suite/js/gb-modal.js?v=2"></script>
 <script src="/suite/js/gb-datetime.js?v=3"></script>
 <!-- #2516/#2416 — tiny, phone-critical, must not wait for the deferred batch -->
 <script src="/suite/js/app-transport.js?v=1"></script> <script src="/suite/js/shell-mode.js?v=1"></script> <script src="/suite/js/mobile-viewport.js?v=1"></script> <script src="/suite/js/mobile-nav.js?v=1"></script>
@@ -211,7 +214,7 @@
         <span id="osTrayLiveStatus" class="os-tray-live-status" role="status" aria-live="polite" aria-atomic="true"></span></span>
 <!-- #1648 — the usage panel finally has a caller. -->
 <button class="tray-btn" id="trayUsage" title="Usage &amp; cost" data-i18n-title="taskbar-usage" aria-label="Usage and cost" data-i18n-aria-label="taskbar-usage" onclick="window.GBUsageStats &amp;&amp; window.GBUsageStats.showPanel()"> <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/></svg>
-</button> <span class="tray-btn-wrap"> <button class="tray-btn" id="trayNotifications" title="Notifications" data-i18n-title="taskbar-notifications" aria-label="Notifications" data-i18n-aria-label="taskbar-notifications" onclick="window.GBToasts && window.GBToasts.toggleCenter()">
+</button> <span class="tray-btn-wrap"> <button class="tray-btn" id="trayActivity" title="Activity" data-i18n-title="taskbar-activity" aria-label="Activity" data-i18n-aria-label="taskbar-activity" onclick="window.GBDesktopActivity && window.GBDesktopActivity.toggle()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></button> <span class="tray-badge" id="trayActivityBadge" style="display:none" aria-hidden="true"></span> </span> <span class="tray-btn-wrap"> <button class="tray-btn" id="trayNotifications" title="Notifications" data-i18n-title="taskbar-notifications" aria-label="Notifications" data-i18n-aria-label="taskbar-notifications" onclick="window.GBToasts && window.GBToasts.toggleCenter()">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
 </button> <span class="tray-badge" id="trayNotificationsBadge" style="display:none" aria-hidden="true"></span> </span> <!-- #1617 — Control Center, Mission Control and Virtual
                                  Desktops are not part of the current desktop scope.
@@ -366,5 +369,6 @@
 <script src="/suite/js/ui-orchestrator/99_execute.js?v=6"></script> <script src="/suite/js/external-save.js?v=1"></script>
 <script src="/suite/js/gb-search.js"></script>
 <script src="/suite/desktop-inline/06_taskbar_search.js"></script> <script src="/suite/desktop-inline/07_new_project_modal.js"></script> <script src="/suite/desktop-inline/08_os_tray.js?v=1"></script> <script src="/suite/desktop-inline/08b_os_tray_media.js?v=1"></script> <script src="/suite/desktop-inline/08c_os_lock.js?v=1"></script>
-<script src="/suite/js/simple-context-menu.js?v=1"></script>
+<script src="/suite/js/selection-context.js?v=1"></script>
+<script src="/suite/js/simple-context-menu.js?v=2"></script>
 </body> </html>

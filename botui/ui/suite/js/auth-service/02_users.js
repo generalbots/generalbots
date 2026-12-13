@@ -61,6 +61,12 @@
         }
 
         const userData = await response.json();
+        // #3572 — switching account or workspace must not leave the previous
+        // identity's caches/tokens readable to the new one.
+        if (window.GBSessionIsolation &&
+            typeof window.GBSessionIsolation.applyIdentity === "function") {
+          window.GBSessionIsolation.applyIdentity(userData);
+        }
         this.currentUser = userData;
         localStorage.setItem(
           AUTH_STORAGE_KEYS.USER_DATA,
@@ -154,6 +160,10 @@
         localStorage.removeItem(key);
         sessionStorage.removeItem(key);
       });
+      if (window.GBSessionIsolation &&
+          typeof window.GBSessionIsolation.clearAll === "function") {
+        window.GBSessionIsolation.clearAll();
+      }
 
       this.currentUser = null;
       // A cookie-only session has no token in storage; the in-memory boot

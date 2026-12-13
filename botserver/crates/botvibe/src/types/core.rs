@@ -6,7 +6,8 @@ pub use botlib::db_pool::DbPool;
 
 pub(crate) type BoxError = Box<dyn std::error::Error + Send + Sync>;
 
-pub(crate) type BoxFuture<T> = std::pin::Pin<Box<dyn std::future::Future<Output = Result<T, BoxError>> + Send>>;
+pub(crate) type BoxFuture<T> =
+    std::pin::Pin<Box<dyn std::future::Future<Output = Result<T, BoxError>> + Send>>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -71,10 +72,5 @@ pub trait VibeConfigOps: Send + Sync {
         default: Option<&str>,
     ) -> Result<String, BoxError>;
 
-    fn set_config(
-        &self,
-        bot_id: &Uuid,
-        key: &str,
-        value: &str,
-    ) -> Result<(), BoxError>;
+    fn set_config(&self, bot_id: &Uuid, key: &str, value: &str) -> Result<(), BoxError>;
 }

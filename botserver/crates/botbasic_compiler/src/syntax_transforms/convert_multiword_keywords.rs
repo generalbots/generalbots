@@ -33,6 +33,11 @@ pub fn convert_multiword_keywords(script: &str) -> String {
         (r#"CREATE\s+TASK"#, 1, 1, vec!["task"]),
         (r#"CREATE\s+DRAFT"#, 4, 4, vec!["to", "subject", "body", "attachments"]),
         (r#"CREATE\s+SITE"#, 1, 1, vec!["site"]),
+        // `SAVE FROM UNSTRUCTURED` shares the SAVE first token with the plain
+        // row upsert, so the engine keeps only one of them. Rewrite it to a
+        // function call before the SAVE statement converter sees it; the
+        // converter also skips this form explicitly.
+        (r#"SAVE\s+FROM\s+UNSTRUCTURED"#, 2, 2, vec!["table", "text"]),
 
         (r#"ON\s+FORM\s+SUBMIT"#, 1, 1, vec!["form"]),
         (r#"ON\s+EMAIL"#, 1, 1, vec!["filter"]),
@@ -61,6 +66,8 @@ pub fn convert_multiword_keywords(script: &str) -> String {
 
         (r#"SEND\s+MAIL"#, 4, 4, vec!["to", "subject", "body", "attachments"]),
         (r#"SEND\s+TEAMS\s+MESSAGE"#, 2, 2, vec!["chat_id", "message"]),
+        (r#"SEND\s+SMS"#, 2, 4, vec!["phone", "message", "provider", "priority"]),
+        (r#"SEND_SMS"#, 2, 4, vec!["phone", "message", "provider", "priority"]),
         (r#"SEND\s+TO"#, 2, 2, vec!["target", "message"]),
 
         (r#"HAS\s+ROLE"#, 1, 1, vec!["role"]),

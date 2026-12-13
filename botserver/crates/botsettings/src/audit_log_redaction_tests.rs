@@ -4,7 +4,10 @@ use super::{redact_details, MAX_DETAILS_LEN};
 fn webhook_url_keeps_the_host_and_drops_the_delivery_secret() {
     let details = "registered webhook for https://hooks.example.com/services/T000/B000/SUPERSECRET";
     let redacted = redact_details(details);
-    assert!(redacted.contains("https://hooks.example.com/[redacted]"), "{redacted}");
+    assert!(
+        redacted.contains("https://hooks.example.com/[redacted]"),
+        "{redacted}"
+    );
     assert!(!redacted.contains("SUPERSECRET"), "{redacted}");
     assert!(!redacted.contains("/services/"), "{redacted}");
 }
@@ -14,9 +17,15 @@ fn callback_url_drops_query_and_fragment_tokens() {
     let redacted = redact_details(
         "oauth callback https://id.example.com/cb?code=abc123&state=deadbeef#access_token=xyz",
     );
-    assert!(redacted.contains("https://id.example.com/[redacted]"), "{redacted}");
+    assert!(
+        redacted.contains("https://id.example.com/[redacted]"),
+        "{redacted}"
+    );
     for secret in ["abc123", "deadbeef", "access_token", "xyz"] {
-        assert!(!redacted.contains(secret), "{secret} survived in {redacted}");
+        assert!(
+            !redacted.contains(secret),
+            "{secret} survived in {redacted}"
+        );
     }
 }
 
@@ -28,7 +37,10 @@ fn credential_assignments_are_redacted_with_their_key_kept() {
     assert!(redacted.contains("password: [redacted]"), "{redacted}");
     assert!(redacted.contains("api_key=\"[redacted]\""), "{redacted}");
     for secret in ["ghp_123456789", "hunter2", "sk-live-999"] {
-        assert!(!redacted.contains(secret), "{secret} survived in {redacted}");
+        assert!(
+            !redacted.contains(secret),
+            "{secret} survived in {redacted}"
+        );
     }
 }
 
@@ -52,14 +64,21 @@ fn ordinary_audit_prose_is_preserved() {
 fn a_keyword_is_not_redacted_when_it_is_not_an_assignment() {
     let details = "the api_key setting was reviewed; no secret value is stored here";
     let redacted = redact_details(details);
-    assert!(redacted.contains("api_key setting was reviewed"), "{redacted}");
+    assert!(
+        redacted.contains("api_key setting was reviewed"),
+        "{redacted}"
+    );
 }
 
 #[test]
 fn details_are_capped_and_control_characters_are_removed() {
     let long = "x".repeat(MAX_DETAILS_LEN * 2);
     let redacted = redact_details(&format!("note\nlong\u{0}{long}"));
-    assert!(redacted.chars().count() <= MAX_DETAILS_LEN, "{}", redacted.len());
+    assert!(
+        redacted.chars().count() <= MAX_DETAILS_LEN,
+        "{}",
+        redacted.len()
+    );
     assert!(!redacted.contains('\n'));
     assert!(!redacted.contains('\u{0}'));
 }

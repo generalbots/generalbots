@@ -112,9 +112,11 @@ function renderBoard() {
         autoT("ann-count", "{count} schedules", { count: AutoState.schedules.length });
     if (!AutoState.schedules.length) {
         board.innerHTML = '<div class="auto-empty">' + autoT("ann-empty-schedules", "No schedules yet. Create one with the New Schedule button.") + "</div>";
+        if (window.GBAutoRuns && typeof window.GBAutoRuns.refresh === "function") window.GBAutoRuns.refresh();
         return;
     }
     board.innerHTML = AutoState.schedules.map(autoLaneHtml).join("");
+    if (window.GBAutoRuns && typeof window.GBAutoRuns.refresh === "function") window.GBAutoRuns.refresh();
 }
 
 function autoRunCardHtml(run) {
@@ -135,6 +137,7 @@ function autoRunCardHtml(run) {
     } else {
         html += '<button type="button" class="auto-link-btn" data-auto-expand="' + autoEsc(run.id) + '">' + autoT("ann-steps", "Steps") + "</button>";
     }
+    html += '<button type="button" class="auto-link-btn" data-auto-inspect="' + autoEsc(run.id) + '">' + autoT("automations-inspect-run", "Inspect") + "</button>";
     html += "</div>";
     html += '<div class="auto-steps hidden" data-steps-for="' + autoEsc(run.id) + '"></div>';
     html += "</div>";

@@ -53,8 +53,9 @@ where
 /// bare hostnames, so validate them as `https://` URLs.
 fn validate_tool_domain(domain: &str) -> Result<String, String> {
     let host = ProjectDomains::validate_domain(domain)?;
-    validate_url_ssrf_strict(&format!("https://{host}"))
-        .map_err(|_| format!("invalid domain '{host}': private or metadata target is not allowed"))?;
+    validate_url_ssrf_strict(&format!("https://{host}")).map_err(|_| {
+        format!("invalid domain '{host}': private or metadata target is not allowed")
+    })?;
     Ok(host)
 }
 
@@ -155,8 +156,18 @@ pub fn domain_verify_tool() -> ToolHandler {
         Box::pin(async {
             let started = std::time::Instant::now();
             match do_domain_verify(args, pool).await {
-                Ok(v) => VibeToolResult { success: true, data: v, error: None, latency_ms: started.elapsed().as_millis() as u64 },
-                Err(e) => VibeToolResult { success: false, data: Value::Null, error: Some(e), latency_ms: started.elapsed().as_millis() as u64 },
+                Ok(v) => VibeToolResult {
+                    success: true,
+                    data: v,
+                    error: None,
+                    latency_ms: started.elapsed().as_millis() as u64,
+                },
+                Err(e) => VibeToolResult {
+                    success: false,
+                    data: Value::Null,
+                    error: Some(e),
+                    latency_ms: started.elapsed().as_millis() as u64,
+                },
             }
         })
     })
@@ -172,8 +183,18 @@ pub fn domain_tls_tool() -> ToolHandler {
 async fn domain_bind(args: Value, pool: crate::types::DbPool) -> VibeToolResult {
     let started = std::time::Instant::now();
     match do_domain_bind(args, pool).await {
-        Ok(data) => VibeToolResult { success: true, data, error: None, latency_ms: started.elapsed().as_millis() as u64 },
-        Err(e) => VibeToolResult { success: false, data: Value::Null, error: Some(e), latency_ms: started.elapsed().as_millis() as u64 },
+        Ok(data) => VibeToolResult {
+            success: true,
+            data,
+            error: None,
+            latency_ms: started.elapsed().as_millis() as u64,
+        },
+        Err(e) => VibeToolResult {
+            success: false,
+            data: Value::Null,
+            error: Some(e),
+            latency_ms: started.elapsed().as_millis() as u64,
+        },
     }
 }
 
@@ -193,7 +214,10 @@ async fn do_domain_bind(args: Value, pool: crate::types::DbPool) -> Result<Value
         .and_then(|v| v.as_str())
         .unwrap_or("production")
         .to_lowercase();
-    let access = args.get("access").and_then(|v| v.as_str()).map(String::from);
+    let access = args
+        .get("access")
+        .and_then(|v| v.as_str())
+        .map(String::from);
     let allowed_emails = args
         .get("allowed_emails")
         .and_then(|v| v.as_str())
@@ -203,7 +227,9 @@ async fn do_domain_bind(args: Value, pool: crate::types::DbPool) -> Result<Value
     // #2751 — the REST equivalent gates with Admin + metering; the tool path
     // must enforce the same policy before touching the binding table.
     let rbac = ProjectRbac::new(pool.clone());
-    require_domain_admin(&args, project_id, |user, project| rbac.resolve_role(user, project))?;
+    require_domain_admin(&args, project_id, |user, project| {
+        rbac.resolve_role(user, project)
+    })?;
     let metering = crate::metering::VMetering::new(pool.clone());
     metering.enforce_for_project(project_id, crate::metering::MeterKind::DomainBindings)?;
 
@@ -272,7 +298,11 @@ async fn do_domain_security(args: Value, pool: crate::types::DbPool) -> Result<V
         .filter(|s| !s.is_empty())
         .map(String::from);
     let d = validate_tool_domain(domain)?;
-    let env = args.get("env").and_then(|v| v.as_str()).unwrap_or("production").to_string();
+    let env = args
+        .get("env")
+        .and_then(|v| v.as_str())
+        .unwrap_or("production")
+        .to_string();
     let rbac = ProjectRbac::new(pool.clone());
     let domains = ProjectDomains::new(pool);
     let bind = domains.get_by_domain_env(&d, &env)?;
@@ -280,7 +310,9 @@ async fn do_domain_security(args: Value, pool: crate::types::DbPool) -> Result<V
     require_domain_admin(&args, bind.project_id, |user, project| {
         rbac.resolve_role(user, project)
     })?;
-    let updated = domains.update_access(bind.id, access, allowed_emails).await?;
+    let updated = domains
+        .update_access(bind.id, access, allowed_emails)
+        .await?;
     Ok(serde_json::json!({
         "updated": true,
         "id": updated.id,
@@ -295,7 +327,11 @@ async fn do_domain_verify(args: Value, pool: crate::types::DbPool) -> Result<Val
         .get("domain")
         .and_then(|v| v.as_str())
         .ok_or_else(|| "domain/verify requires 'domain'".to_string())?;
-    let env = args.get("env").and_then(|v| v.as_str()).unwrap_or("production").to_string();
+    let env = args
+        .get("env")
+        .and_then(|v| v.as_str())
+        .unwrap_or("production")
+        .to_string();
     let domain = validate_tool_domain(domain)?;
     ProjectDomains::new(pool).verify_dns(&domain, &env)
 }
@@ -303,8 +339,18 @@ async fn do_domain_verify(args: Value, pool: crate::types::DbPool) -> Result<Val
 async fn domain_tls(args: Value, pool: crate::types::DbPool) -> VibeToolResult {
     let started = std::time::Instant::now();
     match do_domain_tls(args, pool).await {
-        Ok(data) => VibeToolResult { success: true, data, error: None, latency_ms: started.elapsed().as_millis() as u64 },
-        Err(e) => VibeToolResult { success: false, data: Value::Null, error: Some(e), latency_ms: started.elapsed().as_millis() as u64 },
+        Ok(data) => VibeToolResult {
+            success: true,
+            data,
+            error: None,
+            latency_ms: started.elapsed().as_millis() as u64,
+        },
+        Err(e) => VibeToolResult {
+            success: false,
+            data: Value::Null,
+            error: Some(e),
+            latency_ms: started.elapsed().as_millis() as u64,
+        },
     }
 }
 
@@ -314,10 +360,15 @@ async fn do_domain_tls(args: Value, pool: crate::types::DbPool) -> Result<Value,
         .and_then(|v| v.as_str())
         .ok_or_else(|| "domain/tls requires 'domain'".to_string())?;
     let d = validate_tool_domain(domain)?;
-    let env = args.get("env").and_then(|v| v.as_str()).unwrap_or("production").to_string();
+    let env = args
+        .get("env")
+        .and_then(|v| v.as_str())
+        .unwrap_or("production")
+        .to_string();
     let rbac = ProjectRbac::new(pool.clone());
     let domains = ProjectDomains::new(pool);
-    let bind = domains.get_by_domain_env(&d, &env)
+    let bind = domains
+        .get_by_domain_env(&d, &env)
         .map_err(|_| format!("no binding for {d}/{env}; bind it first with domain/bind"))?;
     // #2751 — authorize against the binding's real project, never a caller id.
     require_domain_admin(&args, bind.project_id, |user, project| {
@@ -399,7 +450,11 @@ mod tests {
                 "{hostile} should be rejected"
             );
         }
-        for safe in ["shop.example.com", "app.example.co.uk", "GB-Shop.Example.COM"] {
+        for safe in [
+            "shop.example.com",
+            "app.example.co.uk",
+            "GB-Shop.Example.COM",
+        ] {
             assert!(
                 validate_tool_domain(safe).is_ok(),
                 "{safe} should be accepted"

@@ -180,6 +180,7 @@ var GBModal = window.GBModal || (function () {
     if (dialog.cancelBtn) dialog.cancelBtn.addEventListener("click", function () { cancel(dialog); });
     if (dialog.input) {
       dialog.input.addEventListener("keydown", function (event) {
+        if (window.GBKeyboard && !window.GBKeyboard.commandAllowed(event, { dialog: true, editor: true })) return;
         if (event.key === "Enter") { event.preventDefault(); accept(dialog); }
       });
     }
@@ -188,6 +189,7 @@ var GBModal = window.GBModal || (function () {
     });
     var onKeydown = function (event) {
       if (activeDialog !== dialog) return;
+      if (window.GBKeyboard && !window.GBKeyboard.commandAllowed(event, { dialog: true })) return;
       if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();

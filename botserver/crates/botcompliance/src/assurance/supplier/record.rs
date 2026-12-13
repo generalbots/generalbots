@@ -3,7 +3,7 @@
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 
-use super::defect::{has_text, require_text, SupplierDefect};
+use super::defect::{SupplierDefect, has_text, require_text};
 
 /// External service categories that must have a representative in the register.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -222,6 +222,18 @@ impl SupplierRecord {
         let mut defects = Vec::new();
 
         require_text(&mut defects, &self.id, "id", &self.id);
+        if !self.id.trim().is_empty()
+            && !self
+                .id
+                .chars()
+                .all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '-' || ch == '_')
+        {
+            defects.push(SupplierDefect::field(
+                &self.id,
+                "id",
+                "supplier id must be a lower-case internal alias, not a provider name",
+            ));
+        }
         require_text(&mut defects, &self.id, "purpose", &self.purpose);
         require_text(
             &mut defects,
@@ -280,11 +292,7 @@ impl SupplierRecord {
                 "at least one allowed data category must be recorded",
             ));
         }
-        if self
-            .allowed_data
-            .iter()
-            .any(|item| item.trim().is_empty())
-        {
+        if self.allowed_data.iter().any(|item| item.trim().is_empty()) {
             defects.push(SupplierDefect::field(
                 &self.id,
                 "allowed_data",

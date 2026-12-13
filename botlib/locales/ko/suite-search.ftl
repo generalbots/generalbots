@@ -1,0 +1,26 @@
+# 전역 검색 (#3602) — 유사한 결과를 비교하고 동일한 검색으로 돌아갑니다.
+search-results-label = 검색 결과
+search-result-meta = {app} · {type}
+search-no-results = "{query}"에 대한 결과가 없습니다
+search-preview = 미리보기
+search-preview-label = 전체 제목 및 세부 정보 미리보기
+search-sign-in = 모든 앱을 검색하려면 로그인하세요
+search-unavailable = 검색 서비스를 사용할 수 없습니다
+search-cannot-open = 이 결과를 열 수 없습니다
+search-open-failed = 선택한 결과를 열 수 없습니다
+search-app-people = 사용자
+search-app-xrm = XRM
+search-app-products = 제품
+search-app-tickets = 티켓
+search-app-research = 리서치
+search-app-drive = Drive
+search-app-admin = 관리자
+search-app-integrations = 통합
+search-type-person = 사용자
+search-type-contact = 연락처
+search-type-product = 제품
+search-type-ticket = 티켓
+search-type-document = 문서
+search-type-file = 파일
+search-type-bot = 봇
+search-type-connector = 커넥터

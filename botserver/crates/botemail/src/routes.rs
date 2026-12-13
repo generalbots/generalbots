@@ -30,10 +30,26 @@ pub fn configure(state: Arc<crate::models::AppState>) -> Router {
         .route("/api/email/queue", get(messages::queue_status))
         .route("/api/email/draft", post(messages::save_draft))
         .route("/api/email/bulk/archive", post(messages::archive_emails_bulk))
+        // #3481 — Undo puts each archived message back in its original folder
+        // and read state; the client holds the snapshot it was given.
+        .route("/api/email/bulk/restore", post(messages::restore_emails_bulk))
         .route("/api/email/bulk/mark-read", post(messages::mark_emails_read_bulk))
         .route("/api/email/bulk/delete", post(messages::delete_emails_bulk))
+        // #3482 — move mail between folders without archiving or deleting it.
+        .route("/api/email/bulk/move", post(messages::move_emails_bulk))
         .route("/api/email/labels", post(messages::create_label))
+        .route("/api/email/labels/rename", post(messages::rename_label))
+        .route("/api/email/labels/delete", post(messages::delete_label))
         .route("/api/email/bulk/add-label", post(messages::add_label_to_emails_bulk))
+        .route(
+            "/api/email/bulk/remove-label",
+            post(messages::remove_label_from_emails_bulk),
+        )
+        // #3482 — Create / Rename / Remove a local folder. The answer states
+        // that the change is local to this mailbox cache, not provider-side.
+        .route("/api/email/folders", post(messages::create_folder))
+        .route("/api/email/folders/rename", post(messages::rename_folder))
+        .route("/api/email/folders/delete", post(messages::delete_folder))
         .route("/api/email/rules", post(htmx::create_rule))
         .route("/api/email/templates", post(htmx::create_template))
         .route("/api/email/folders/:account_id", get(messages::list_folders))
@@ -48,10 +64,43 @@ pub fn configure(state: Arc<crate::models::AppState>) -> Router {
         // privacy controls: revoke a token or delete the retained metadata.
         .route("/api/email/tracking/preview", get(tracking::preview_tracking))
         .route(
-            "/api/email/tracking/:tracking_id/revoke",
+            "/api/email/tracking/revoke/:tracking_id",
             post(tracking::revoke_tracking),
         )
-        .route("/api/email/tracking/:tracking_id", delete(tracking::delete_tracking))
+        .route(
+            "/api/email/tracking/record/:tracking_id",
+            delete(tracking::delete_tracking),
+        )
+        .route("/api/ui/email/tracking", get(tracking_views::tracking_list_view))
+        .route(
+            "/api/ui/email/tracking/:tracking_id",
+            get(tracking_views::tracking_detail_view),
+        )
+        // #3486 — the related-record panel and the contextual assistant.
+        .route(
+            "/api/ui/email/thread/:thread_id/context",
+            get(mail_context::thread_context),
+        )
+        .route(
+            "/api/ui/email/thread/:thread_id/records",
+            get(mail_context::thread_records),
+        )
+        .route(
+            "/api/email/thread/:thread_id/link",
+            post(mail_context::link_thread_record),
+        )
+        .route(
+            "/api/email/thread/:thread_id/unlink",
+            post(mail_context::unlink_thread_record),
+        )
+        .route(
+            "/api/email/thread/:thread_id/assist",
+            post(thread_assist_api::thread_assist),
+        )
+        .route(
+            "/api/email/thread/:thread_id/follow-up",
+            post(thread_followup::prepare_follow_up),
+        )
         .route("/api/ui/email/accounts", get(accounts::list_email_accounts_htmx))
         .route("/api/ui/email/list", get(htmx::list_emails_htmx))
         .route("/api/ui/email/folders", get(htmx::list_folders_htmx))
@@ -87,8 +136,11 @@ pub fn configure(state: Arc<crate::models::AppState>) -> Router {
             post(thread_actions::archive_thread),
         )
         .route("/api/email/draft/auto", post(draft_handler::upsert_draft))
-        // #3483 — reopen a saved draft instead of losing it on close.
-        .route("/api/email/draft/:id", get(draft_handler::get_draft))
+        // #3483 — reopen or discard a saved draft instead of losing it on close.
+        .route(
+            "/api/email/draft/:id",
+            get(draft_handler::get_draft).delete(draft_handler::delete_draft),
+        )
         .route("/api/ui/email/auto-responder", post(htmx::save_auto_responder))
         .route("/api/features/:org_id/enabled", get(integration::get_feature_flags))
         .route("/api/ai/extract-lead", post(integration::extract_lead_from_email))
@@ -97,6 +149,7 @@ pub fn configure(state: Arc<crate::models::AppState>) -> Router {
         .route("/api/ai/categorize-email", post(integration::categorize_email))
         .route("/api/ai/generate-reply", post(integration::generate_smart_reply))
         .route("/api/email/refine-draft", post(integration::handle_refine_draft))
+        .route("/api/email/compose/capabilities", get(tone_api::compose_capabilities))
         .route("/api/email/meeting/resolve", post(integration::handle_resolve_meeting))
         .route("/api/email/snooze", post(snooze::snooze_emails))
         .route("/api/email/snoozed", get(snooze::get_snoozed_emails))

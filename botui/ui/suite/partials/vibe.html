@@ -89,6 +89,7 @@
   <!-- Slim toolbar (no title/✕ — the tool window chrome carries them). -->
   <div style="display: flex; align-items: center; justify-content: flex-end; padding: 6px 14px; border-bottom: 1px solid var(--border, var(--id-ink)); font-size: var(--text-2xs); color: var(--text-muted, var(--id-muted));">
     <span style="margin-right: auto"><span id="vibeGraphUseCaseLabel">software_development</span></span>
+    <button id="vibeGraphOutlineToggle" type="button" aria-pressed="true" aria-controls="vibeGraphOutline" title="Show or hide the outline" data-i18n-title="vibe-graph-outline-toggle" onclick="VibeGraph &amp;&amp; VibeGraph.outline &amp;&amp; document.getElementById('vibeGraphOutlineToggle').click()" style="background: transparent; border: 1px solid var(--border, var(--id-ink)); color: var(--text, var(--id-gray-100)); border-radius: 4px; padding: 1px 8px; cursor: pointer;"><span data-i18n="vibe-graph-outline-title">Outline</span></button>
     <button onclick="VibeGraph && VibeGraph.togglePanel(true)" style="background: transparent; border: 1px solid var(--border, var(--id-ink)); color: var(--text, var(--id-gray-100)); border-radius: 4px; padding: 1px 8px; cursor: pointer;">⟳</button>
   </div>
   <div style="padding: 8px 14px; border-bottom: 1px solid var(--border, var(--id-gray-200)); color: var(--text-muted, var(--id-muted)); font-size: var(--text-2xs); line-height: 1.45;">

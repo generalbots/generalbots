@@ -277,6 +277,12 @@
                 (person.email ? '<span>' + app.esc(person.email) + '</span>' : '') + '</div>' +
                 '<div class="hr-review-line">' + stateBadge(person) + reviewDetail(person) + '</div>' +
                 '</div>' +
+                (person.email
+                    ? '<button type="button" class="btn-outline btn-email" data-gb-send-email data-to="' +
+                      app.escAttr(person.email) + '" data-app="hr" data-entity="candidate" data-record-id="' +
+                      app.escAttr(id) + '" data-record-label="' + app.escAttr(displayName(person)) + '">' +
+                      app.esc(t('contacts-action-send-email', 'Send Email')) + '</button>'
+                    : '') +
                 '<button type="button" class="btn-outline btn-view" data-profile="' +
                 app.escAttr(id) + '">' + app.esc(t('hr-open-profile', 'Open profile')) + '</button>' +
                 '</div>' +

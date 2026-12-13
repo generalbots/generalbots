@@ -3,7 +3,6 @@
 //! Split out of `sql_guard.rs` to keep that file inside the project size
 //! limit; the guards themselves stay beside their implementation.
 
-
 use super::*;
 
 #[test]
@@ -169,9 +168,7 @@ fn escape_string_literal_doubles_quotes() {
 
 #[test]
 fn select_builders_refuse_an_invalid_table() {
-    assert!(
-        build_safe_select_query("users; DROP TABLE users", None, None, 10, 0).is_err()
-    );
+    assert!(build_safe_select_query("users; DROP TABLE users", None, None, 10, 0).is_err());
     assert!(build_safe_count_query("users; DROP TABLE users").is_err());
     assert!(build_safe_delete_query("users; DROP TABLE users").is_err());
     assert!(build_safe_select_by_id_query("users; DROP TABLE users").is_err());
@@ -188,7 +185,14 @@ fn system_tables_are_recognised() {
 
 #[test]
 fn injection_scanner_flags_every_documented_pattern() {
-    for pattern in ["--", "/*", "*/", "xp_cmdshell", "waitfor delay", "union select"] {
+    for pattern in [
+        "--",
+        "/*",
+        "*/",
+        "xp_cmdshell",
+        "waitfor delay",
+        "union select",
+    ] {
         assert!(
             check_for_injection_patterns(pattern).is_err(),
             "{pattern} must be flagged"

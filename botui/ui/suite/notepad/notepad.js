@@ -4,7 +4,23 @@ window.GBNotepad = window.GBNotepad || {};
   var IDX = "gb-notepad-index";
   var LAST = "gb-notepad-last";
   var CARET = "gb-notepad-caret";
-  var pending = { index: null, carets: null };
+  var pending = { index: null, carets: null, scope: null };
+
+  // #3460 — a failed write keeps the newest index in `pending`. That buffer is
+  // memory, not storage, so it must never answer for a different signed-in
+  // account. Every read checks the scope and drops the buffer on a switch.
+  function scopeGuard() {
+    var scope = userScope();
+    if (pending.scope === null) {
+      pending.scope = scope;
+      return false;
+    }
+    if (pending.scope === scope) return false;
+    pending.index = null;
+    pending.carets = null;
+    pending.scope = scope;
+    return true;
+  }
 
   function logError(error, where) {
     if (window.gbLogError) window.gbLogError(error, where);
@@ -46,19 +62,23 @@ window.GBNotepad = window.GBNotepad || {};
     catch (e) { logError(e, "notepad-save"); return false; }
   }
   function loadIndex() {
+    scopeGuard();
     if (pending.index !== null) return pending.index;
     return readJSON(indexKey(), {});
   }
   function saveIndex(i) {
+    scopeGuard();
     if (writeJSON(indexKey(), i)) { pending.index = null; return true; }
     pending.index = i;
     return false;
   }
   function loadCarets() {
+    scopeGuard();
     if (pending.carets !== null) return pending.carets;
     return readJSON(caretKey(), {});
   }
   function saveCarets(map) {
+    scopeGuard();
     if (writeJSON(caretKey(), map)) { pending.carets = null; return true; }
     pending.carets = map;
     return false;
@@ -111,6 +131,7 @@ window.GBNotepad = window.GBNotepad || {};
     root.dataset.npInit = "1";
 
     migrateLegacy(userScope());
+    if (pending.scope === null) pending.scope = userScope();
     if (pending.index === null) loadIndex();
     if (pending.carets === null) loadCarets();
 
@@ -130,7 +151,13 @@ window.GBNotepad = window.GBNotepad || {};
       if (!dirty && retryBtn) retryBtn.hidden = true;
     }
 
+    // ---- #3540 inline find / replace -----------------------------------
+    var finder = window.GBNotepadFind
+      ? window.GBNotepadFind.init({ root: root, ta: ta, status: status, persist: persist, mark: mark, t: t, logError: logError })
+      : null;
+
     function persistCaret() {
+      if (scopeGuard()) return;
       var note = current();
       if (!note) return;
       var map = loadCarets();
@@ -182,6 +209,11 @@ window.GBNotepad = window.GBNotepad || {};
     }
 
     function persist() {
+      if (scopeGuard()) {
+        renderList(null);
+        focusEditor();
+        return;
+      }
       var i = loadIndex();
       var note = current();
       if (!note) return;
@@ -195,6 +227,11 @@ window.GBNotepad = window.GBNotepad || {};
     }
 
     function retry() {
+      if (scopeGuard()) {
+        renderList(null);
+        focusEditor();
+        return;
+      }
       var ok = saveIndex(loadIndex());
       if (ok) {
         saveCarets(loadCarets());
@@ -218,10 +255,15 @@ window.GBNotepad = window.GBNotepad || {};
       restoreCaret(current());
       try { localStorage.setItem(lastKey(), sel.value); } catch (e) { logError(e, "notepad-last"); }
       focusEditor();
+      if (finder) finder.updateSelection();
     });
 
     newBtn.addEventListener("click", function () {
-      GBModal.prompt(
+      if (!window.GBModal || typeof window.GBModal.prompt !== "function") {
+        showFailure();
+        return;
+      }
+      window.GBModal.prompt(
         t("notepad-new-name", "Note name:"),
         "note-" + new Date().toISOString().slice(0, 10),
         function (name) {

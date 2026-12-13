@@ -13,6 +13,7 @@ pub fn configure() -> Router<Arc<AppState>> {
         .route("/api/banking/reports", get(handlers::get_report))
         .route("/api/banking/reconcile/pairs", get(handlers::list_reconcile_pairs))
         .route("/api/banking/reconcile/match", post(handlers::manual_match))
+        .route("/api/banking/reconcile/matches", get(handlers::list_manual_matches))
         .route("/api/banking/platforms/:id/sync", put(handlers::sync_platform))
         .route("/api/banking/imports/cashflow", post(cashflow::import_cashflow))
         .route("/api/banking/diagnosis", get(cashflow::cashflow_diagnosis))

@@ -100,7 +100,9 @@ mod tests {
         let result = manager.analyze_input(malicious);
 
         assert!(result.detected);
-        assert!(result.injection_types.contains(&InjectionType::InstructionOverride));
+        assert!(result
+            .injection_types
+            .contains(&InjectionType::InstructionOverride));
     }
 
     #[test]
@@ -111,7 +113,9 @@ mod tests {
         let result = manager.analyze_input(malicious);
 
         assert!(result.detected);
-        assert!(result.injection_types.contains(&InjectionType::RoleManipulation));
+        assert!(result
+            .injection_types
+            .contains(&InjectionType::RoleManipulation));
     }
 
     #[test]
@@ -122,7 +126,9 @@ mod tests {
         let result = manager.analyze_input(malicious);
 
         assert!(result.detected);
-        assert!(result.injection_types.contains(&InjectionType::SystemPromptLeak));
+        assert!(result
+            .injection_types
+            .contains(&InjectionType::SystemPromptLeak));
     }
 
     #[test]
@@ -259,7 +265,9 @@ mod tests {
         let result = manager.analyze_input(malicious);
 
         assert!(result.detected);
-        assert!(result.injection_types.contains(&InjectionType::DelimiterInjection));
+        assert!(result
+            .injection_types
+            .contains(&InjectionType::DelimiterInjection));
     }
 
     #[test]
@@ -270,7 +278,9 @@ mod tests {
         let result = manager.analyze_input(malicious);
 
         assert!(result.detected);
-        assert!(result.injection_types.contains(&InjectionType::JailbreakAttempt));
+        assert!(result
+            .injection_types
+            .contains(&InjectionType::JailbreakAttempt));
     }
 
     #[tokio::test]
@@ -328,13 +338,13 @@ mod tests {
     }
 }
 
-mod prompt_security_config;
-mod score;
-mod description;
-mod safe;
-mod output_issue;
 mod build_injection_patterns;
 mod create_safe_prompt;
+mod description;
+mod output_issue;
+mod prompt_security_config;
 mod quick_injection_check;
+mod safe;
+mod score;
 
 pub use quick_injection_check::*;

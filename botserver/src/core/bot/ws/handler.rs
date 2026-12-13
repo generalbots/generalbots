@@ -216,11 +216,10 @@ async fn authorize_ws_session(
         #[diesel(sql_type = diesel::sql_types::Uuid)]
         bot_id: Uuid,
     }
-    let stored = diesel::sql_query(
-        "SELECT user_id, bot_id FROM user_sessions WHERE id = $1 LIMIT 1",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(session_id)
-    .get_result::<SessionRow>(&mut conn);
+    let stored =
+        diesel::sql_query("SELECT user_id, bot_id FROM user_sessions WHERE id = $1 LIMIT 1")
+            .bind::<diesel::sql_types::Uuid, _>(session_id)
+            .get_result::<SessionRow>(&mut conn);
 
     let stored = match stored {
         Ok(row) => row,
@@ -266,17 +265,14 @@ async fn authorize_ws_session(
         Some(email) => email.to_ascii_lowercase().ends_with("@anonymous.local"),
     };
     if !anonymous_owner {
-        botlog::safe_warn!(
-            "WS: session {session_id} is owned by another user — refusing takeover"
-        );
+        botlog::safe_warn!("WS: session {session_id} is owned by another user — refusing takeover");
         return false;
     }
-    if let Err(error) = diesel::sql_query(
-        "UPDATE user_sessions SET user_id = $1, updated_at = NOW() WHERE id = $2",
-    )
-    .bind::<diesel::sql_types::Text, _>(user_id.to_string())
-    .bind::<diesel::sql_types::Uuid, _>(session_id)
-    .execute(&mut conn)
+    if let Err(error) =
+        diesel::sql_query("UPDATE user_sessions SET user_id = $1, updated_at = NOW() WHERE id = $2")
+            .bind::<diesel::sql_types::Text, _>(user_id.to_string())
+            .bind::<diesel::sql_types::Uuid, _>(session_id)
+            .execute(&mut conn)
     {
         log::warn!("WS: could not adopt anonymous session {session_id}: {error}");
         return false;
@@ -390,10 +386,12 @@ async fn websocket_handler_inner(
     // The session UUID is a capability: bind it to the caller and the bot before
     // upgrading, so another user cannot join, replay or take over the run and a
     // tool association made on one bot cannot be replayed on another (#GHSA-g7r5).
-    if !desktop_no_security()
-        && !authorize_ws_session(&state, session_id, user_id, bot_uuid).await
+    if !desktop_no_security() && !authorize_ws_session(&state, session_id, user_id, bot_uuid).await
     {
-        return (axum::http::StatusCode::FORBIDDEN, "Session does not belong to this caller")
+        return (
+            axum::http::StatusCode::FORBIDDEN,
+            "Session does not belong to this caller",
+        )
             .into_response();
     }
     botlog::safe_info!(

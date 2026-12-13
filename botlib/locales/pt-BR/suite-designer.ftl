@@ -36,3 +36,23 @@ designer-node-parallel = Paralelo
 
 # semantic i18n key (#2542)
 designer-node-knowledge-base = Base de conhecimento
+
+designer-align-title = Alinhar
+designer-align-left = Alinhar à esquerda
+designer-align-center = Centralizar
+designer-align-right = Alinhar à direita
+designer-align-top = Alinhar ao topo
+designer-align-middle = Alinhar ao meio
+designer-align-bottom = Alinhar embaixo
+designer-hierarchy-title = Componentes na tela
+designer-hierarchy-empty = Nenhum componente ainda
+designer-locked = Elementos bloqueados não podem ser movidos
+designer-align-needs-selection = Selecione pelo menos dois componentes para alinhar
+designer-select-first = Selecione um componente primeiro.
+designer-no-better-alignment = Este componente já está alinhado com os vizinhos.
+designer-align-x = Mover em X em
+designer-align-y = Mover em Y em
+designer-align-preview = A prévia só é aplicada quando você escolhe Aplicar.
+designer-suggest-alignment = Sugerir um melhor alinhamento
+designer-geometry = Geometria
+designer-lock = Bloquear posição

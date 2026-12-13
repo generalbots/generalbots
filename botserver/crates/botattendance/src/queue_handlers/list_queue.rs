@@ -45,9 +45,8 @@ fn wait_seconds(context: &serde_json::Value, fallback: chrono::DateTime<Utc>) ->
 }
 
 fn session_user_uuid(raw: &str) -> Uuid {
-    Uuid::parse_str(raw).unwrap_or_else(|_| {
-        Uuid::new_v5(&Uuid::NAMESPACE_DNS, format!("zitadel:{raw}").as_bytes())
-    })
+    Uuid::parse_str(raw)
+        .unwrap_or_else(|_| Uuid::new_v5(&Uuid::NAMESPACE_DNS, format!("zitadel:{raw}").as_bytes()))
 }
 
 fn user_identity(
@@ -90,7 +89,9 @@ pub async fn list_queue(
                 .map_err(|e| format!("Failed to get database connection: {e}"))?;
             let branch = get_default_bot(&mut db_conn);
             let mut query = user_sessions::table
-                .filter(user_sessions::context_data.contains(serde_json::json!({"needs_human": true})))
+                .filter(
+                    user_sessions::context_data.contains(serde_json::json!({"needs_human": true})),
+                )
                 .into_boxed();
             if branch != Uuid::nil() {
                 query = query.filter(user_sessions::branch_id.eq(branch));
@@ -244,7 +245,9 @@ pub async fn assign_conversation(
                 if current != attendant_id
                     && super::joined_agent(&mut db_conn, branch, current).is_some()
                 {
-                    return Err("this conversation is already assigned to another attendant".to_string());
+                    return Err(
+                        "this conversation is already assigned to another attendant".to_string()
+                    );
                 }
             }
             let agent = super::joined_agent(&mut db_conn, branch, attendant_id)
@@ -294,11 +297,23 @@ pub async fn assign_conversation(
             if e.contains("not transferred") {
                 api_error(&locale, StatusCode::CONFLICT, "error-attendance-not-queued")
             } else if e.contains("another attendant") {
-                api_error(&locale, StatusCode::CONFLICT, "error-attendance-already-claimed")
+                api_error(
+                    &locale,
+                    StatusCode::CONFLICT,
+                    "error-attendance-already-claimed",
+                )
             } else if e.contains("join as an attendant") {
-                api_error(&locale, StatusCode::FORBIDDEN, "error-attendance-join-required")
+                api_error(
+                    &locale,
+                    StatusCode::FORBIDDEN,
+                    "error-attendance-join-required",
+                )
             } else {
-                api_error(&locale, StatusCode::INTERNAL_SERVER_ERROR, "error-db-unavailable")
+                api_error(
+                    &locale,
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "error-db-unavailable",
+                )
             }
         }
         Err(e) => {
@@ -403,9 +418,17 @@ pub async fn transfer_conversation(
             } else if e.contains("belongs to another") {
                 api_error(&locale, StatusCode::FORBIDDEN, "error-attendance-not-owner")
             } else if e.contains("has not joined") {
-                api_error(&locale, StatusCode::NOT_FOUND, "error-attendance-agent-not-found")
+                api_error(
+                    &locale,
+                    StatusCode::NOT_FOUND,
+                    "error-attendance-agent-not-found",
+                )
             } else {
-                api_error(&locale, StatusCode::INTERNAL_SERVER_ERROR, "error-db-unavailable")
+                api_error(
+                    &locale,
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "error-db-unavailable",
+                )
             }
         }
         Err(e) => {

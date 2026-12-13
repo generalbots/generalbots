@@ -26,10 +26,10 @@ use std::time::Instant;
 use uuid::Uuid;
 
 use super::super::super::types::SessionIdentity;
+use super::super::{run_and_record, StepRef};
 use super::gate;
 use super::plan::{iterations, plan_from, MAX_CALL_MS, MODEL_OUTPUT_CHARS, PROGRAM_BUDGET_MS};
 use super::report::{CallReport, ProgramReport};
-use super::super::{run_and_record, StepRef};
 use crate::core::bot::runs::code_exec::{dispatch, program};
 
 /// The tool name a model calls to run a program in a sandbox.

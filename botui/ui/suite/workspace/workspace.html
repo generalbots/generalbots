@@ -189,19 +189,40 @@
     </main>
 
     <!-- Members Panel (collapsible) -->
-    <aside class="members-panel collapsed" id="members-panel">
-        <button class="panel-toggle" onclick="toggleMembersPanel()">
+    <aside class="members-panel collapsed" id="members-panel" aria-labelledby="members-panel-title">
+        <button
+            class="panel-toggle"
+            id="members-panel-toggle"
+            type="button"
+            aria-controls="members-panel-content"
+            aria-expanded="false"
+            aria-label="Members"
+            title="Members"
+            data-i18n-aria-label="workspace-members"
+            data-i18n-title="workspace-members"
+        >
             <span data-icon="users" aria-hidden="true"></span>
+            <span class="panel-toggle-label" aria-hidden="true" data-i18n="workspace-members">Members</span>
         </button>
-        <div class="panel-content">
-            <h3 data-i18n="workspace-members">Members</h3>
-            <div
-                id="members-list"
-                hx-get="/api/ui/workspaces/current/members"
-                hx-trigger="load"
-                hx-swap="innerHTML"
-            >
-                <div class="loading-placeholder" data-i18n="label-loading">Loading...</div>
+        <div class="panel-content" id="members-panel-content" inert aria-hidden="true">
+            <div class="panel-content-header">
+                <h3 id="members-panel-title" tabindex="-1" data-i18n="workspace-members">Members</h3>
+                <button
+                    class="panel-close btn-icon"
+                    id="members-panel-close"
+                    type="button"
+                    aria-label="Close"
+                    title="Close"
+                    data-i18n-aria-label="action-close"
+                    data-i18n-title="action-close"
+                >
+                    <span aria-hidden="true">&#215;</span>
+                </button>
+            </div>
+            <div id="members-list" class="members-list" role="region" aria-live="polite" aria-busy="false">
+                <div class="members-state members-state-loading" role="status">
+                    <span class="loading-placeholder" data-i18n="workspace-members-loading">Loading members...</span>
+                </div>
             </div>
             <button
                 class="btn-secondary btn-sm"
@@ -225,4 +246,5 @@
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/vendor/htmx-json-enc.js"></script>
 <script src="/suite/workspace/workspace-inline.js"></script>
+<script src="/suite/workspace/workspace-members.js"></script>
 <script src="/suite/workspace/workspace-move.js"></script>

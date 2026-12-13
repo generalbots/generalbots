@@ -42,6 +42,7 @@ Campaigns is the marketing campaign manager in General Bots Suite. Create, sched
 | Design | Visual drag-and-drop editor |
 | Preview | Desktop and mobile preview |
 | Variables | Dynamic content placeholders |
+| Impact preview | Before a content change is saved, lists the scheduled campaigns that still send with the template and requires explicit confirmation |
 | Import | Upload HTML template |
 | Gallery | Browse template library |
 | Save | Save as reusable template |

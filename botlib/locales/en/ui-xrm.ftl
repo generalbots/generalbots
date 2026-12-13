@@ -369,6 +369,13 @@ xrm-task-open-failed = Could not open the Browser
 xrm-task-no-url = This task has no URL
 xrm-task-no-run = This task has no fill run
 xrm-task-record-failed = Could not record the outcome
+xrm-task-fill-submit = Fill and submit
+xrm-task-submit-confirm = Fill the page and submit it in the Browser? Check consent first.
+xrm-task-submit-blocked = This form is not ready to submit
+xrm-task-no-submit-control = Could not find the submit button
+xrm-task-fill-failed = Could not fill the form
+xrm-task-submit-failed = Could not submit the form
+xrm-task-no-session = Open the form in the Browser first
 
 # #3473 — pipeline move with forecast preview
 xrm-move-stage = Move to stage
@@ -389,3 +396,16 @@ xrm-move-required = Required fields
 xrm-move-missing = Missing required fields: {$fields}
 xrm-move-preview-failed = Preview unavailable. Try again.
 xrm-move-same-stage = Already in this stage
+
+# #3604 — explicit bulk selection scope
+bulk-select-page = Select this page
+bulk-clear-selection = Clear selection
+bulk-scope-none = No rows selected
+bulk-scope-page = {$count} selected on this page
+bulk-scope-mixed = {$count} selected, {$offPage} outside this page
+bulk-selected-page = Selected {$count} rows on this page
+bulk-cleared = Selection cleared
+bulk-scope-filter-cleared = Filters changed. Selection cleared — review the new rows before acting.
+bulk-preview-delete = Delete {$count} selected records? {$offPage} are outside the current page. This cannot be undone.
+bulk-result-summary = Succeeded {$succeeded}, skipped {$skipped}, failed {$failed}.
+bulk-retry-failed = Retry {$count} failed

@@ -204,6 +204,34 @@ pub async fn get_draft(
     })))
 }
 
+/// Discards a saved draft. Sending a draft calls this after the message is
+/// accepted, so the Drafts view never keeps a sent copy.
+pub async fn delete_draft(
+    State(state): State<Arc<AppState>>,
+    headers: axum::http::HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<Value>, DraftError> {
+    let user_id = extract_user_from_session(&headers)
+        .map_err(|_| DraftError("Authentication required".into()))?;
+    let draft_id = Uuid::parse_str(&id).map_err(|_| DraftError("Invalid draft ID".into()))?;
+    let pool = state.pool.clone();
+    let removed = tokio::task::spawn_blocking(move || {
+        let mut db = pool.get().map_err(|e| format!("DB pool error: {e}"))?;
+        diesel::sql_query("DELETE FROM email_drafts WHERE id = $1 AND user_id = $2")
+            .bind::<diesel::sql_types::Uuid, _>(draft_id)
+            .bind::<diesel::sql_types::Uuid, _>(user_id)
+            .execute(&mut db)
+            .map_err(|e| format!("Draft delete failed: {e}"))
+    })
+    .await
+    .map_err(|e| DraftError(format!("Task error: {e}")))?
+    .map_err(DraftError)?;
+    if removed == 0 {
+        return Err(DraftError("Draft not found".to_string()));
+    }
+    Ok(Json(json!({ "success": true, "id": draft_id })))
+}
+
 pub struct DraftError(pub String);
 
 impl axum::response::IntoResponse for DraftError {

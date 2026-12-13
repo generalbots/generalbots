@@ -1595,3 +1595,49 @@ clock-ask-question = How do I change the time zone shown in Clock, and how do I 
 clock-ask-context = Clock · {mode}
 clock-chat-unavailable = Chat is not available here. Open Chat from the desktop to ask about time zones.
 clock-lap = Lap {n}
+
+# semantic i18n key (#3600)
+kyc-signature-purpose = Purpose: sign the document shown here to confirm you have reviewed it.
+kyc-signature-instructions = Draw your signature inside the box or use the keyboard. Your signature is attached only to the document revision shown in the review step.
+kyc-signature-status-label = Signing status
+kyc-signature-status-ready = Ready — no signature recorded yet.
+kyc-signature-status-drawing = Draft in progress — nothing submitted.
+kyc-signature-status-review = Review required — confirm the exact document revision before signing.
+kyc-signature-status-submitting = Submitting signature…
+kyc-signature-status-submitted = Signature submitted successfully.
+kyc-signature-status-error = Nothing was submitted. Your draft is preserved; check the connection and try again.
+kyc-signature-status-restored = Draft restored for this document — nothing submitted.
+kyc-signature-keyboard-help = Keyboard signing: focus the pad, move with the arrow keys, press Space or Enter to add a point, Escape to end a stroke, and Backspace to undo.
+kyc-signature-alt-summary = Approved alternative or assisted signing
+kyc-signature-alt-body = If policy permits an approved alternative, use the method your compliance team provides. Typing a name here is not a signature and never lowers identity assurance. If you cannot draw or use the keyboard, request assisted signing; the document stays unsigned until the approved method is completed.
+kyc-signature-review-title = Review before signing
+kyc-signature-review-hint = Confirm that this is the exact revision you intend to sign. Submitting records your signature against this revision.
+kyc-signature-review-document = Document
+kyc-signature-review-revision = Revision
+kyc-signature-review-signer = Signer
+kyc-signature-review-method = Method
+kyc-signature-review-confirm = I reviewed this exact document revision and confirm my signature.
+kyc-signature-review-back = Back to signing
+kyc-signature-review-submit = Confirm and sign
+kyc-signature-clear-confirm = Discard this signature draft? It has not been submitted.
+kyc-signature-leave-confirm = Close the signature pad? Your draft is kept and nothing is submitted.
+kyc-signature-draw-required = Add your signature before continuing to review.
+kyc-signature-no-document = No document is selected. Choose a document awaiting signature.
+kyc-signature-method-draw = Drawn
+kyc-signature-method-keyboard = Keyboard
+kyc-signature-method-mixed = Drawn and keyboard
+kyc-action-undo-signature = Undo
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+calculator-history-empty = No calculations yet.
+calculator-edit-expression = Edit this expression
+calculator-insert-result = Insert result at the caret
+calculator-clear-entry = Clear entry
+calculator-invalid = That expression cannot be evaluated. Edit it and try again.
+calculator-explain = Explain
+calculator-explain-title = Explain this calculation
+calculator-explain-question = Can you explain how this calculation works?
+calculator-explain-context = Calculation: {label}
+calculator-chat-unavailable = Chat is not available here. Open Chat from the desktop to explain a calculation.

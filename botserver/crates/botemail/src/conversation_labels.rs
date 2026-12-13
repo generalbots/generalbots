@@ -75,16 +75,28 @@ pub(crate) fn for_messages(
     chips(&hits)
 }
 
-/// True when the conversation carries a category whose name matches `filter`
-/// (case-insensitive). An empty filter matches everything.
-pub(crate) fn matches_filter(conversation: &Conversation, assignments: &[LabelAssignment], filter: &str) -> bool {
-    let wanted = filter.trim();
+/// True when the conversation carries any of the requested categories
+/// (case-insensitive). An empty list matches everything; two names mean
+/// "either category" so several chips can narrow a view together.
+pub(crate) fn matches_filter(
+    conversation: &Conversation,
+    assignments: &[LabelAssignment],
+    filters: &[String],
+) -> bool {
+    let wanted: Vec<&str> = filters
+        .iter()
+        .map(|filter| filter.trim())
+        .filter(|filter| !filter.is_empty())
+        .collect();
     if wanted.is_empty() {
         return true;
     }
     let ids: HashSet<Uuid> = conversation.message_ids.iter().copied().collect();
     assignments.iter().any(|assignment| {
-        ids.contains(&assignment.message_id) && assignment.name.eq_ignore_ascii_case(wanted)
+        ids.contains(&assignment.message_id)
+            && wanted
+                .iter()
+                .any(|filter| assignment.name.eq_ignore_ascii_case(filter))
     })
 }
 
@@ -146,9 +158,14 @@ mod tests {
     fn a_filter_matches_one_category_case_insensitively() {
         let conversation = conversation();
         let labels = [assignment("projects")];
-        assert!(matches_filter(&conversation, &labels, "Projects"));
-        assert!(!matches_filter(&conversation, &labels, "Invoices"));
-        assert!(matches_filter(&conversation, &labels, "  "));
+        assert!(matches_filter(&conversation, &labels, &["Projects".to_string()]));
+        assert!(!matches_filter(&conversation, &labels, &["Invoices".to_string()]));
+        assert!(matches_filter(&conversation, &labels, &[]));
+        assert!(matches_filter(
+            &conversation,
+            &labels,
+            &["Invoices".to_string(), "projects".to_string()]
+        ));
     }
 
     #[test]

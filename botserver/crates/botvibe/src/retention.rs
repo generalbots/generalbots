@@ -29,8 +29,14 @@ mod tests {
 
     #[test]
     fn the_deployment_cap_keeps_a_rollback_target() {
-        assert!(MAX_DEPLOYMENT_RECORDS > 1, "rollback needs the previous entry");
-        assert!(MAX_DEPLOYMENT_RECORDS >= 30, "a month of daily deploys must fit");
+        assert!(
+            MAX_DEPLOYMENT_RECORDS > 1,
+            "rollback needs the previous entry"
+        );
+        assert!(
+            MAX_DEPLOYMENT_RECORDS >= 30,
+            "a month of daily deploys must fit"
+        );
     }
 
     #[test]

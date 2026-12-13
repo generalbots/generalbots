@@ -2,7 +2,7 @@
 //! No server, database, browser or network is needed.
 
 use chrono::{DateTime, TimeZone, Utc};
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use uuid::Uuid;
 
 use super::{
@@ -206,19 +206,15 @@ fn destructive_marker_carries_only_an_explicit_batch_id() {
     assert_eq!(payload["batch_id"], json!("batch-9"));
 
     request.action_class = "read".to_string();
-    assert!(
-        decode(&super::super::marker_content(&request))
-            .get("batch_id")
-            .is_none()
-    );
+    assert!(decode(&super::super::marker_content(&request))
+        .get("batch_id")
+        .is_none());
 
     request.action_class = "delete".to_string();
     request.detail = json!({ "command": "docs.rows.delete", "params": { "ids": [1] } });
-    assert!(
-        decode(&super::super::marker_content(&request))
-            .get("batch_id")
-            .is_none()
-    );
+    assert!(decode(&super::super::marker_content(&request))
+        .get("batch_id")
+        .is_none());
 }
 
 #[test]

@@ -148,7 +148,10 @@ mod tests {
         assert_eq!(MeterPlan::Free.as_str(), "free");
         assert_eq!(MeterPlan::Shared.as_str(), "shared");
         assert_eq!(MeterPlan::PrivateCloud.as_str(), "private-cloud");
-        assert_eq!(MeterPlan::parse(MeterPlan::PrivateCloud.as_str()), MeterPlan::PrivateCloud);
+        assert_eq!(
+            MeterPlan::parse(MeterPlan::PrivateCloud.as_str()),
+            MeterPlan::PrivateCloud
+        );
     }
 
     #[test]

@@ -38,7 +38,9 @@ impl PanicHandlerConfig {
         Self {
             log_panics: true,
             include_backtrace: false,
-            custom_message: Some("An unexpected error occurred. Please try again later.".to_string()),
+            custom_message: Some(
+                "An unexpected error occurred. Please try again later.".to_string(),
+            ),
             notify_on_panic: true,
         }
     }

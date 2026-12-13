@@ -5,6 +5,12 @@ modules that collect evidence, and the reports those modules can produce. It is
 a software description, not an audit report: General Bots does not hold a SOC 2
 attestation in this repository, and nothing here should be read as one.
 
+**Assessment state: no assessment.** **Owner role:** Security lead.
+**Review period:** 2026-12-13. **Next review:** 2027-06-13.
+No restricted evidence reference exists in this repository because no operating
+examination was performed. This page is not an attestation. A SOC 2 control
+catalog is not a certification, and it does not establish ISO 27001 certification. It does not establish production readiness either.
+
 ## Overview
 
 SOC 2 Type II is a security framework developed by the American Institute of CPAs (AICPA) that evaluates how organizations manage customer data based on five Trust Service Criteria:
@@ -316,11 +322,14 @@ All vendors handling customer data undergo:
 
 ### Recovery Objectives
 
-| Metric | Target | Current |
-|--------|--------|---------|
-| RTO (Recovery Time Objective) | 4 hours | 2 hours |
-| RPO (Recovery Point Objective) | 1 hour | 15 minutes |
-| MTTR (Mean Time to Recovery) | 2 hours | 45 minutes |
+| Metric | Target | Measured current value |
+|--------|--------|------------------------|
+| RTO (Recovery Time Objective) | 4 hours | Not recorded in this repository |
+| RPO (Recovery Point Objective) | 1 hour | Not recorded in this repository |
+| MTTR (Mean Time to Recovery) | 2 hours | Not recorded in this repository |
+
+The targets are objectives, not measured results. A restore drill must produce
+the current value; until then the operating state is unverified.
 
 ### Backup Strategy
 
@@ -375,19 +384,19 @@ GET /api/compliance/status
 Authorization: Bearer <token>
 ```
 
-Response:
+Response shape (illustrative response shape only — not an assessment result):
 
 ```json
 {
-  "overall_status": "compliant",
-  "last_assessment": "2025-01-15T00:00:00Z",
+  "overall_status": "not_assessed",
+  "last_assessment": null,
   "criteria": {
-    "security": {"status": "compliant", "controls_passed": 45, "controls_total": 45},
-    "availability": {"status": "compliant", "controls_passed": 12, "controls_total": 12},
-    "confidentiality": {"status": "compliant", "controls_passed": 8, "controls_total": 8}
+    "security": {"status": "not_assessed", "controls_passed": 0, "controls_total": 45},
+    "availability": {"status": "not_assessed", "controls_passed": 0, "controls_total": 12},
+    "confidentiality": {"status": "not_assessed", "controls_passed": 0, "controls_total": 8}
   },
   "open_findings": 0,
-  "next_audit": "2025-04-01"
+  "next_audit": null
 }
 ```
 

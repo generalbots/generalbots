@@ -34,9 +34,19 @@ function showDenied(status) {
   showNotification(deniedMessage(status), "error");
 }
 
+// A successful call means the missing permission was granted (or the session
+// was renewed), so the stale denial must not stay on screen.
+function clearDenied() {
+  var box = document.getElementById("rbac-denied");
+  if (!box || box.hidden) return;
+  box.textContent = "";
+  box.hidden = true;
+}
+
 function requestJson(url, options) {
   return fetch(url, options).then(function (response) {
     if (response.ok) {
+      clearDenied();
       return response.json().catch(function () { return {}; });
     }
     return response.text().catch(function () { return ""; }).then(function (text) {
@@ -404,6 +414,14 @@ document.body.addEventListener("htmx:responseError", function (event) {
   if (list) {
     list.innerHTML = '<div class="empty-state">' + deniedMessage(xhr.status) + "</div>";
   }
+});
+
+document.body.addEventListener("htmx:afterRequest", function (event) {
+  var detail = event && event.detail;
+  var xhr = detail && detail.xhr;
+  if (!xhr || xhr.status < 200 || xhr.status >= 300) return;
+  var target = detail.target;
+  if (target && target.closest && target.closest(".roles-view")) clearDenied();
 });
 
   A.showDenied = showDenied;

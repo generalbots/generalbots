@@ -13,13 +13,23 @@
         var state = byId("sharedState");
         var deck = byId("sharedDeck");
         var badge = byId("sharedBadge");
-        if (deck) deck.hidden = true;
+        // #3571 — clearing the deck is part of revocation: a failed
+        // revalidation must not leave the previously rendered copy visible.
+        if (deck) { deck.innerHTML = ""; deck.hidden = true; }
         if (badge) { badge.hidden = true; badge.textContent = ""; badge.style.display = "none"; }
         if (state) {
             state.hidden = false;
             state.classList.add("slides-shared-state-error");
             state.textContent = message;
         }
+    }
+
+    function showGone() {
+        showError(tr("docs-share-unavailable", "This shared link is no longer available."));
+    }
+
+    function showUnavailable() {
+        showError(tr("docs-share-open-failed", "The shared presentation could not be opened. Try again later."));
     }
 
     function tr(key, fallback) {
@@ -85,14 +95,35 @@
     function start() {
         var link = token();
         if (!link) { showError(tr("docs-share-missing-token", "This link is missing its share token.")); return; }
-        fetch(ENDPOINT + encodeURIComponent(link), { headers: { Accept: "application/json" } })
+        fetch(ENDPOINT + encodeURIComponent(link), {
+            headers: { Accept: "application/json" },
+            credentials: "omit",
+            cache: "no-store",
+        })
             .then(function (response) {
+                if (response.status === 404 || response.status === 410 || response.status === 403) {
+                    throw new Error("gone");
+                }
                 if (!response.ok) throw new Error(String(response.status));
                 return response.json();
             })
-            .then(render)
-            .catch(function () {
-                showError(tr("docs-share-unavailable", "This shared link is no longer available."));
+            .then(function (deck) {
+                render(deck);
+                if (window.GBSharedLink) {
+                    // #3571 — revalidate on return; a revoked link clears the
+                    // deck instead of keeping the cached presentation visible.
+                    window.GBSharedLink.watch({
+                        endpoint: ENDPOINT,
+                        token: link,
+                        onDocument: render,
+                        onRevoked: showGone,
+                        onError: showUnavailable,
+                    });
+                }
+            })
+            .catch(function (error) {
+                if (error && error.message === "gone") { showGone(); return; }
+                showUnavailable();
             });
     }
 

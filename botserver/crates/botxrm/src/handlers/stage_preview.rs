@@ -112,7 +112,7 @@ fn is_default_stage(stage: &str) -> bool {
         .any(|(name, _, _)| name.eq_ignore_ascii_case(stage))
 }
 
-fn required_fields_for(
+pub(crate) fn required_fields_for(
     conn: &mut diesel::PgConnection,
     branch_id: Uuid,
     stage: &str,

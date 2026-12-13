@@ -9,6 +9,7 @@ use std::sync::Arc;
 pub mod access_review;
 pub mod assurance;
 pub mod audit;
+pub mod audit_boundary;
 pub mod backup_verification;
 pub mod code_scanner;
 pub mod dashboard;
@@ -16,9 +17,14 @@ pub mod evidence_collection;
 pub mod framework_handlers;
 pub mod handlers;
 pub mod incident_response;
+pub mod internal_audit;
+pub mod iso;
 pub mod kyc_controls;
+pub mod lifecycle_evidence;
 pub mod policy_checker;
 pub mod risk_assessment;
+pub mod retention;
+pub mod role_competence;
 pub mod schema;
 pub mod soc2;
 mod soc2_controls;
@@ -91,10 +97,22 @@ pub fn configure_compliance_routes() -> Router<AppState> {
         .route("/api/compliance/checks/:check_id/run", post(handlers::handle_run_check_by_id))
         .route("/api/compliance/issues", get(handlers::handle_list_issues).post(handlers::handle_create_issue))
         .route("/api/compliance/issues/:issue_id", put(handlers::handle_update_issue))
+        .route(
+            "/api/compliance/audit-boundary",
+            get(audit_boundary::handle_audit_boundary),
+        )
         .route("/api/compliance/audit", get(handlers::handle_list_audit_logs).post(handlers::handle_create_audit_log))
         .route("/api/compliance/audit-log", get(handlers::handle_list_audit_logs).post(handlers::handle_create_audit_log))
         .route("/api/compliance/training", get(handlers::handle_list_training).post(handlers::handle_create_training))
+        .route("/api/compliance/iso/audits", get(handlers::iso::handle_list_audits).post(handlers::iso::handle_create_audit))
+        .route("/api/compliance/iso/audits/:audit_id/complete", post(handlers::iso::handle_complete_audit))
+        .route("/api/compliance/iso/reviews", get(handlers::iso::handle_list_reviews).post(handlers::iso::handle_create_review))
+        .route("/api/compliance/iso/reviews/:review_id/complete", post(handlers::iso::handle_complete_review))
+        .route("/api/compliance/iso/readiness", get(handlers::iso::handle_iso_readiness))
+        .route("/api/compliance/iso/competence/:user_id", get(handlers::iso::handle_user_competence))
+        .route("/api/compliance/iso/handover/check", post(handlers::iso::handle_handover_check))
         .route("/api/compliance/risks", get(handlers::handle_list_risks))
+        .route("/api/compliance/risks/register", get(framework_handlers::handle_get_risk_register))
         .route("/api/compliance/report", get(handlers::handle_get_report))
         .route(
             "/api/compliance/evidence",
@@ -107,6 +125,8 @@ pub fn configure_compliance_routes() -> Router<AppState> {
         .route("/api/compliance/frameworks/:framework_id", get(framework_handlers::handle_get_framework).put(framework_handlers::handle_update_framework))
         .route("/api/compliance/frameworks/:framework_id/archive", post(framework_handlers::handle_archive_framework))
         .route("/api/compliance/frameworks/:framework_id/export.csv", get(framework_handlers::handle_export_framework_csv))
+        .route("/api/compliance/frameworks/:framework_id/soa", get(framework_handlers::handle_get_soa))
+        .route("/api/compliance/frameworks/:framework_id/soa.csv", get(framework_handlers::handle_export_soa_csv))
         .route("/api/compliance/controls", post(framework_handlers::handle_create_control))
         .route("/api/compliance/controls/:control_id", put(framework_handlers::handle_update_control))
         .route("/api/compliance/evidence/attach", post(framework_handlers::handle_attach_evidence))

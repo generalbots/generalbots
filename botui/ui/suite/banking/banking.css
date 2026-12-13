@@ -133,3 +133,21 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* #3527 — reconciliation comparison is a panel, not a blocking toast. */
+.reconcile-compare{margin:16px 24px;padding:16px;border:1px solid var(--id-line);border-radius:var(--id-radius-control);background:var(--id-surface-solid);box-shadow:var(--id-shadow-card)}
+.reconcile-compare-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.reconcile-compare-head h3{margin:0;flex:1 1 220px;font-size:var(--id-text-sm);font-weight:600;color:var(--id-ink)}
+.reconcile-compare-empty{margin:0;color:var(--id-muted);font-size:var(--id-text-xs)}
+.reconcile-compare-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0}
+.reconcile-compare-grid dt{font-size:var(--text-2xs);color:var(--id-muted);text-transform:uppercase;letter-spacing:.4px}
+.reconcile-compare-grid dd{margin:2px 0 0;font-size:var(--id-text-xs);color:var(--id-ink);overflow-wrap:anywhere}
+.reconcile-compare-status{margin:10px 0 0;min-height:1.2em;font-size:var(--text-2xs);color:var(--id-muted)}
+.reconcile-compare-status[data-kind="warning"]{color:var(--id-warn-text)}
+.reconcile-compare-status[data-kind="error"]{color:var(--id-danger-text)}
+.reconcile-compare-status[data-kind="success"]{color:var(--id-success-text)}
+.banking-platform-orders{margin-top:12px;padding-top:12px;border-top:1px solid var(--id-line-soft)}
+.banking-platform-orders h4{margin:0 0 6px;font-size:var(--id-text-xs);font-weight:600}
+.banking-chat-host{margin:0 24px 16px}
+.reconcile-item[data-matched="true"]{opacity:.7}
+@media (max-width:640px){.reconcile-compare{margin:12px}.reconcile-compare-head .btn-accent,.reconcile-compare-head .btn-secondary{flex:1 1 auto}.banking-chat-host{margin:0 12px 12px}}

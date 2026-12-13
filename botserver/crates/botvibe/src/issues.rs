@@ -67,7 +67,13 @@ impl IssueStore {
         }
     }
 
-    pub async fn create(&self, title: String, body: String, labels: Vec<String>, assignee: Option<String>) -> VibeIssue {
+    pub async fn create(
+        &self,
+        title: String,
+        body: String,
+        labels: Vec<String>,
+        assignee: Option<String>,
+    ) -> VibeIssue {
         let issue = VibeIssue {
             issue_id: Uuid::new_v4(),
             title,
@@ -138,11 +144,21 @@ impl Default for IssueStore {
 }
 
 fn ok(data: Value) -> VibeToolResult {
-    VibeToolResult { success: true, data, error: None, latency_ms: 0 }
+    VibeToolResult {
+        success: true,
+        data,
+        error: None,
+        latency_ms: 0,
+    }
 }
 
 fn err(msg: String) -> VibeToolResult {
-    VibeToolResult { success: false, data: Value::Null, error: Some(msg), latency_ms: 0 }
+    VibeToolResult {
+        success: false,
+        data: Value::Null,
+        error: Some(msg),
+        latency_ms: 0,
+    }
 }
 
 pub fn issue_tools(store: Arc<IssueStore>) -> Vec<(String, ToolSchema, ToolHandler)> {
@@ -153,14 +169,29 @@ pub fn issue_tools(store: Arc<IssueStore>) -> Vec<(String, ToolSchema, ToolHandl
     let create_handler: ToolHandler = Arc::new(move |args: Value, _state: &dyn VibeState| {
         let store = Arc::clone(&create);
         Box::pin(async move {
-            let title = args.get("title").and_then(|v| v.as_str()).unwrap_or("").to_string();
-            let body = args.get("body").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let title = args
+                .get("title")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let body = args
+                .get("body")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
             let labels: Vec<String> = args
                 .get("labels")
                 .and_then(|v| v.as_array())
-                .map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|v| v.as_str().map(String::from))
+                        .collect()
+                })
                 .unwrap_or_else(Vec::new);
-            let assignee = args.get("assignee").and_then(|v| v.as_str()).map(String::from);
+            let assignee = args
+                .get("assignee")
+                .and_then(|v| v.as_str())
+                .map(String::from);
             if title.is_empty() {
                 return err("title is required".into());
             }
@@ -206,45 +237,66 @@ pub fn issue_tools(store: Arc<IssueStore>) -> Vec<(String, ToolSchema, ToolHandl
                 Some("open") => Some(IssueState::Open),
                 _ => None,
             };
-            let assignee = args.get("assignee").and_then(|v| v.as_str()).map(String::from);
-            let labels: Option<Vec<String>> = args
-                .get("labels")
-                .and_then(|v| v.as_array())
-                .map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect());
+            let assignee = args
+                .get("assignee")
+                .and_then(|v| v.as_str())
+                .map(String::from);
+            let labels: Option<Vec<String>> =
+                args.get("labels").and_then(|v| v.as_array()).map(|a| {
+                    a.iter()
+                        .filter_map(|v| v.as_str().map(String::from))
+                        .collect()
+                });
             match store.update(issue_id, state, assignee, labels).await {
-                Some(issue) => ok(json!({ "issue_id": issue.issue_id, "state": issue.state.as_str() })),
+                Some(issue) => {
+                    ok(json!({ "issue_id": issue.issue_id, "state": issue.state.as_str() }))
+                }
                 None => err("issue not found".into()),
             }
         })
     });
 
     vec![
-        ("issue/create".into(), ToolSchema::new("issue/create", "Create an issue").with_parameters(json!({
-            "type": "object",
-            "properties": {
-                "title": {"type": "string"},
-                "body": {"type": "string"},
-                "labels": {"type": "array", "items": {"type": "string"}},
-                "assignee": {"type": "string"}
-            },
-            "required": ["title"]
-        })), create_handler),
-        ("issue/list".into(), ToolSchema::new("issue/list", "List issues, optionally filtered by state").with_parameters(json!({
-            "type": "object",
-            "properties": {
-                "state": {"type": "string", "enum": ["open", "closed"]}
-            }
-        })), list_handler),
-        ("issue/update".into(), ToolSchema::new("issue/update", "Update issue state, assignee or labels").with_parameters(json!({
-            "type": "object",
-            "properties": {
-                "issue_id": {"type": "string"},
-                "state": {"type": "string", "enum": ["open", "closed"]},
-                "assignee": {"type": "string"},
-                "labels": {"type": "array", "items": {"type": "string"}}
-            },
-            "required": ["issue_id"]
-        })), update_handler),
+        (
+            "issue/create".into(),
+            ToolSchema::new("issue/create", "Create an issue").with_parameters(json!({
+                "type": "object",
+                "properties": {
+                    "title": {"type": "string"},
+                    "body": {"type": "string"},
+                    "labels": {"type": "array", "items": {"type": "string"}},
+                    "assignee": {"type": "string"}
+                },
+                "required": ["title"]
+            })),
+            create_handler,
+        ),
+        (
+            "issue/list".into(),
+            ToolSchema::new("issue/list", "List issues, optionally filtered by state")
+                .with_parameters(json!({
+                    "type": "object",
+                    "properties": {
+                        "state": {"type": "string", "enum": ["open", "closed"]}
+                    }
+                })),
+            list_handler,
+        ),
+        (
+            "issue/update".into(),
+            ToolSchema::new("issue/update", "Update issue state, assignee or labels")
+                .with_parameters(json!({
+                    "type": "object",
+                    "properties": {
+                        "issue_id": {"type": "string"},
+                        "state": {"type": "string", "enum": ["open", "closed"]},
+                        "assignee": {"type": "string"},
+                        "labels": {"type": "array", "items": {"type": "string"}}
+                    },
+                    "required": ["issue_id"]
+                })),
+            update_handler,
+        ),
     ]
 }
 
@@ -281,7 +333,10 @@ pub fn issues_router(store: Arc<IssueStore>) -> Router {
         .route("/api/vibe/issues", axum::routing::get(list_issues))
         .route("/api/vibe/issues", axum::routing::post(create_issue))
         .route("/api/vibe/issues/:issue_id", axum::routing::get(get_issue))
-        .route("/api/vibe/issues/:issue_id", axum::routing::patch(update_issue))
+        .route(
+            "/api/vibe/issues/:issue_id",
+            axum::routing::patch(update_issue),
+        )
         // #1190 — public task API: the same issue store exposed as plain
         // tasks (id/title/state/labels) for chat/WhatsApp consumption.
         .route("/api/vibe/tasks", axum::routing::get(list_tasks))
@@ -316,7 +371,11 @@ async fn list_tasks(Extension(store): Extension<Arc<IssueStore>>) -> Json<TasksR
             labels: i.labels,
         })
         .collect();
-    Json(TasksResponse { success: true, tasks, error: None })
+    Json(TasksResponse {
+        success: true,
+        tasks,
+        error: None,
+    })
 }
 
 async fn create_task(
@@ -344,7 +403,10 @@ async fn create_task(
 }
 
 async fn list_issues(Extension(store): Extension<Arc<IssueStore>>) -> Json<IssuesResponse> {
-    Json(IssuesResponse { success: true, issues: store.list(None).await })
+    Json(IssuesResponse {
+        success: true,
+        issues: store.list(None).await,
+    })
 }
 
 async fn create_issue(
@@ -359,7 +421,11 @@ async fn create_issue(
             req.assignee,
         )
         .await;
-    Json(IssueResponse { success: true, issue: Some(issue), error: None })
+    Json(IssueResponse {
+        success: true,
+        issue: Some(issue),
+        error: None,
+    })
 }
 
 async fn get_issue(
@@ -367,8 +433,16 @@ async fn get_issue(
     axum::extract::Path(issue_id): axum::extract::Path<Uuid>,
 ) -> Json<IssueResponse> {
     match store.get(issue_id).await {
-        Some(issue) => Json(IssueResponse { success: true, issue: Some(issue), error: None }),
-        None => Json(IssueResponse { success: false, issue: None, error: Some("Issue not found".into()) }),
+        Some(issue) => Json(IssueResponse {
+            success: true,
+            issue: Some(issue),
+            error: None,
+        }),
+        None => Json(IssueResponse {
+            success: false,
+            issue: None,
+            error: Some("Issue not found".into()),
+        }),
     }
 }
 
@@ -382,9 +456,20 @@ async fn update_issue(
         Some("open") => Some(IssueState::Open),
         _ => None,
     };
-    match store.update(issue_id, state, req.assignee, req.labels).await {
-        Some(issue) => Json(IssueResponse { success: true, issue: Some(issue), error: None }),
-        None => Json(IssueResponse { success: false, issue: None, error: Some("Issue not found".into()) }),
+    match store
+        .update(issue_id, state, req.assignee, req.labels)
+        .await
+    {
+        Some(issue) => Json(IssueResponse {
+            success: true,
+            issue: Some(issue),
+            error: None,
+        }),
+        None => Json(IssueResponse {
+            success: false,
+            issue: None,
+            error: Some("Issue not found".into()),
+        }),
     }
 }
 
@@ -404,9 +489,20 @@ mod tests {
     #[tokio::test]
     async fn create_list_filter_by_state() {
         let store = IssueStore::new();
-        let open = store.create("bug".into(), "crashes".into(), vec!["bug".into()], Some("ana".into())).await;
-        store.create("closed one".into(), "b".into(), Vec::new(), None).await;
-        store.update(open.issue_id, Some(IssueState::Closed), None, None).await;
+        let open = store
+            .create(
+                "bug".into(),
+                "crashes".into(),
+                vec!["bug".into()],
+                Some("ana".into()),
+            )
+            .await;
+        store
+            .create("closed one".into(), "b".into(), Vec::new(), None)
+            .await;
+        store
+            .update(open.issue_id, Some(IssueState::Closed), None, None)
+            .await;
         assert_eq!(store.list(None).await.len(), 2);
         assert_eq!(store.list(Some(IssueState::Closed)).await.len(), 1);
         assert_eq!(store.list(Some(IssueState::Open)).await.len(), 1);
@@ -417,7 +513,12 @@ mod tests {
         let store = IssueStore::new();
         let issue = store.create("t".into(), "b".into(), Vec::new(), None).await;
         let updated = store
-            .update(issue.issue_id, None, Some("bob".into()), Some(vec!["urgent".into()]))
+            .update(
+                issue.issue_id,
+                None,
+                Some("bob".into()),
+                Some(vec!["urgent".into()]),
+            )
             .await
             .unwrap();
         assert_eq!(updated.assignee.as_deref(), Some("bob"));
@@ -427,6 +528,9 @@ mod tests {
     #[tokio::test]
     async fn update_missing_returns_none() {
         let store = IssueStore::new();
-        assert!(store.update(Uuid::new_v4(), None, None, None).await.is_none());
+        assert!(store
+            .update(Uuid::new_v4(), None, None, None)
+            .await
+            .is_none());
     }
 }

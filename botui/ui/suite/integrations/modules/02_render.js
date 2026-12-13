@@ -186,7 +186,12 @@
         var activeCategory = selectedCategory(state);
         categoryList.innerHTML = categoryButtons(state);
         categoryList.setAttribute("aria-busy", "false");
-        categoryPanel.setAttribute("aria-labelledby", query(root, '[data-category][aria-selected="true"]').id);
+        var selectedCategoryTab = query(root, '[data-category][aria-selected="true"]');
+        if (selectedCategoryTab && categoryPanel) {
+            categoryPanel.setAttribute("aria-labelledby", selectedCategoryTab.id);
+        } else if (categoryPanel) {
+            categoryPanel.removeAttribute("aria-labelledby");
+        }
         query(root, "[data-explore-notice]").innerHTML = firstUseNotice(state);
         query(root, "[data-result-status]").textContent = filtered.length + " of " + state.providers.length +
             " providers · " + activeCategory.label + " · " + statusFilterLabel(state.statusFilter);

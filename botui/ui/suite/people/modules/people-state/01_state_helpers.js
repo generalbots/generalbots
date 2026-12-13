@@ -199,6 +199,25 @@
             return colors[Math.abs(hash) % colors.length];
         }
 
+        function contactKind(contact) {
+            if (!contact) return "directory";
+            const raw = String(contact.kind || contact.recordType || contact.record_type || "").toLowerCase();
+            if (raw.includes("employee") || contact.employeeId || contact.employee_id) return "employee";
+            if (raw.includes("candidate") || contact.candidateId || contact.candidate_id) return "candidate";
+            return "directory";
+        }
+
+        function contactKindLabel(contact) {
+            const kind = contactKind(contact);
+            if (kind === "employee") return peopleTLocal("people-kind-employee", "Employee");
+            if (kind === "candidate") return peopleTLocal("people-kind-candidate", "Candidate");
+            return peopleTLocal("people-kind-directory", "Directory contact");
+        }
+
+        function peopleTLocal(key, fallback) {
+            return window.gbT ? window.gbT(key, fallback) : fallback;
+        }
+
         window.__peopleScope = {
             state: state, API_BASE: API_BASE, apiFetch: apiFetch, authHeaders: authHeaders,
             toSnakeBody: toSnakeBody, normalizeContact: normalizeContact,
@@ -206,7 +225,8 @@
             contactsQuery: contactsQuery,
             escapeHtml: escapeHtml, escapeAttr: escapeAttr,
             groupByLetter: groupByLetter, getInitials: getInitials,
-            getAvatarColor: getAvatarColor,
+            getAvatarColor: getAvatarColor, contactKind: contactKind,
+            contactKindLabel: contactKindLabel,
             openDeepLinkedContact: openDeepLinkedContact,
         };
     })();

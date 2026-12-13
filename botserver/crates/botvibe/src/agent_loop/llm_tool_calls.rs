@@ -114,126 +114,126 @@ impl AgentLoop {
                 .execute(&mut tool_call, use_case, self.state.as_ref())
                 .await
             {
-            Ok(()) => {
-                {
-                    let mut attempts: u32 = 1;
-                    while attempts < MAX_TOOL_RETRIES
-                        && tool_call
-                            .result
-                            .as_ref()
-                            .map(|r| !r.success)
-                            .unwrap_or(false)
+                Ok(()) => {
                     {
-                        attempts += 1;
-                        context.add_assistant_message(format!(
-                            "Tool {} reported failure; retry attempt {attempts}.",
-                            tool_call.tool_name
-                        ));
-                        // vibe33 #815 — capture the retry outcome instead of
-                        // dropping it: the result/telemetry must reflect the
-                        // actual last attempt.
-                        if let Err(e) = self
-                            .tool_executor
-                            .execute(&mut tool_call, use_case, self.state.as_ref())
-                            .await
+                        let mut attempts: u32 = 1;
+                        while attempts < MAX_TOOL_RETRIES
+                            && tool_call
+                                .result
+                                .as_ref()
+                                .map(|r| !r.success)
+                                .unwrap_or(false)
                         {
-                            warn!(
-                                "Vibe run {} tool {} retry {attempts} failed: {e}",
-                                run_id, tool_call.tool_name
-                            );
+                            attempts += 1;
+                            context.add_assistant_message(format!(
+                                "Tool {} reported failure; retry attempt {attempts}.",
+                                tool_call.tool_name
+                            ));
+                            // vibe33 #815 — capture the retry outcome instead of
+                            // dropping it: the result/telemetry must reflect the
+                            // actual last attempt.
+                            if let Err(e) = self
+                                .tool_executor
+                                .execute(&mut tool_call, use_case, self.state.as_ref())
+                                .await
+                            {
+                                warn!(
+                                    "Vibe run {} tool {} retry {attempts} failed: {e}",
+                                    run_id, tool_call.tool_name
+                                );
+                            }
                         }
                     }
-                }
 
-                let latency = start.elapsed().as_millis() as u64;
-                let success = tool_call
-                    .result
-                    .as_ref()
-                    .map(|r| r.success)
-                    .unwrap_or(false);
+                    let latency = start.elapsed().as_millis() as u64;
+                    let success = tool_call
+                        .result
+                        .as_ref()
+                        .map(|r| r.success)
+                        .unwrap_or(false);
 
-                self.telemetry
-                    .record_tool_call(ToolCallRecord {
-                        run_id,
-                        use_case,
-                        tool_name: tool_call.tool_name.clone(),
-                        latency_ms: latency,
-                        tokens: None,
-                        cost: 0.0,
-                        success,
-                        error: tool_call.result.as_ref().and_then(|r| r.error.clone()),
-                        metadata: std::collections::HashMap::new(),
-                    })
-                    .await;
+                    self.telemetry
+                        .record_tool_call(ToolCallRecord {
+                            run_id,
+                            use_case,
+                            tool_name: tool_call.tool_name.clone(),
+                            latency_ms: latency,
+                            tokens: None,
+                            cost: 0.0,
+                            success,
+                            error: tool_call.result.as_ref().and_then(|r| r.error.clone()),
+                            metadata: std::collections::HashMap::new(),
+                        })
+                        .await;
 
-                let result_summary = tool_call
-                    .result
-                    .as_ref()
-                    .map(|r| {
-                        if r.success {
-                            let data = if r.data.is_null()
-                                || r.data.as_object().is_some_and(|m| m.is_empty())
-                            {
-                                "no data returned".to_string()
+                    let result_summary = tool_call
+                        .result
+                        .as_ref()
+                        .map(|r| {
+                            if r.success {
+                                let data = if r.data.is_null()
+                                    || r.data.as_object().is_some_and(|m| m.is_empty())
+                                {
+                                    "no data returned".to_string()
+                                } else {
+                                    r.data.to_string()
+                                };
+                                format!("Success: {data}")
                             } else {
-                                r.data.to_string()
-                            };
-                            format!("Success: {data}")
-                        } else {
-                            format!("Failed: {}", r.error.as_deref().unwrap_or("unknown"))
-                        }
-                    })
-                    .unwrap_or_else(|| "No result".to_string());
+                                format!("Failed: {}", r.error.as_deref().unwrap_or("unknown"))
+                            }
+                        })
+                        .unwrap_or_else(|| "No result".to_string());
 
-                context.add_assistant_message(format!(
-                    "Tool {} result: {}",
-                    tool_call.tool_name,
-                    truncate(&result_summary, MAX_TOOL_RESULT_CHARS)
-                ));
-                log::info!(
-                    "agent_loop: run {} tool {} completed success={} summary={}",
-                    run_id,
-                    tool_call.tool_name,
-                    success,
-                    truncate(&result_summary, 160)
-                );
-                success
-            }
-            Err(e) => {
-                let latency = start.elapsed().as_millis() as u64;
-                self.telemetry
-                    .record_tool_call(ToolCallRecord {
-                        run_id: run.run_id,
-                        use_case: run.use_case,
-                        tool_name: tool_call.tool_name.clone(),
-                        latency_ms: latency,
-                        tokens: None,
-                        cost: 0.0,
+                    context.add_assistant_message(format!(
+                        "Tool {} result: {}",
+                        tool_call.tool_name,
+                        truncate(&result_summary, MAX_TOOL_RESULT_CHARS)
+                    ));
+                    log::info!(
+                        "agent_loop: run {} tool {} completed success={} summary={}",
+                        run_id,
+                        tool_call.tool_name,
+                        success,
+                        truncate(&result_summary, 160)
+                    );
+                    success
+                }
+                Err(e) => {
+                    let latency = start.elapsed().as_millis() as u64;
+                    self.telemetry
+                        .record_tool_call(ToolCallRecord {
+                            run_id: run.run_id,
+                            use_case: run.use_case,
+                            tool_name: tool_call.tool_name.clone(),
+                            latency_ms: latency,
+                            tokens: None,
+                            cost: 0.0,
+                            success: false,
+                            error: Some(e.clone()),
+                            metadata: std::collections::HashMap::new(),
+                        })
+                        .await;
+
+                    tool_call.result = Some(crate::types::VibeToolResult {
                         success: false,
+                        data: serde_json::json!({"error": e}),
                         error: Some(e.clone()),
-                        metadata: std::collections::HashMap::new(),
-                    })
-                    .await;
+                        latency_ms: latency,
+                    });
 
-                tool_call.result = Some(crate::types::VibeToolResult {
-                    success: false,
-                    data: serde_json::json!({"error": e}),
-                    error: Some(e.clone()),
-                    latency_ms: latency,
-                });
-
-                context.add_assistant_message(format!(
-                    "Tool {} failed: {e}. Continuing with next step.",
-                    tool_call.tool_name
-                ));
-                log::info!(
-                    "agent_loop: run {} tool {} execute-ERR: {}",
-                    run_id,
-                    tool_call.tool_name,
-                    e
-                );
-                false
-            }
+                    context.add_assistant_message(format!(
+                        "Tool {} failed: {e}. Continuing with next step.",
+                        tool_call.tool_name
+                    ));
+                    log::info!(
+                        "agent_loop: run {} tool {} execute-ERR: {}",
+                        run_id,
+                        tool_call.tool_name,
+                        e
+                    );
+                    false
+                }
             }
         })
         .await
@@ -301,11 +301,18 @@ impl AgentLoop {
 /// The browser-selected project is authoritative. LLMs sometimes omit the
 /// project argument or repeat a display label; allowing that value through
 /// would make an "edit calculator" request write to another workspace.
-pub(crate) fn project_scoped_arguments(run: &VibeRun, extracted: &ExtractedToolCall) -> serde_json::Value {
+pub(crate) fn project_scoped_arguments(
+    run: &VibeRun,
+    extracted: &ExtractedToolCall,
+) -> serde_json::Value {
     let Some(project) = run.config.project_name.as_deref() else {
         return extracted.arguments.clone();
     };
-    let mut args = extracted.arguments.as_object().cloned().unwrap_or_else(serde_json::Map::new);
+    let mut args = extracted
+        .arguments
+        .as_object()
+        .cloned()
+        .unwrap_or_else(serde_json::Map::new);
     let tool = extracted.tool_name.as_str();
     if tool.starts_with("file/")
         || tool.starts_with("shell/")

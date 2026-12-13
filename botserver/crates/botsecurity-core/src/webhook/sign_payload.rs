@@ -34,20 +34,12 @@ impl WebhookSecurityManager {
         format!("{}={}", SIGNATURE_VERSION, signature)
     }
 
-    pub fn create_signature_header(
-        &self,
-        payload: &str,
-        secret: &str,
-    ) -> (String, String, String) {
+    pub fn create_signature_header(&self, payload: &str, secret: &str) -> (String, String, String) {
         let timestamp = Utc::now();
         let timestamp_str = timestamp.timestamp().to_string();
         let signature = self.sign_payload(payload, secret, timestamp);
 
-        (
-            SIGNATURE_HEADER.to_string(),
-            signature,
-            timestamp_str,
-        )
+        (SIGNATURE_HEADER.to_string(), signature, timestamp_str)
     }
 
     pub async fn verify_signature(

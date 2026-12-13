@@ -2,7 +2,7 @@
 
 # API / email
 
-42 routes in the `email` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+60 routes in the `email` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -18,15 +18,24 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/email/bulk/archive` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
 | POST | `/api/email/bulk/delete` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
 | POST | `/api/email/bulk/mark-read` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
+| POST | `/api/email/bulk/move` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
+| POST | `/api/email/bulk/remove-label` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
+| POST | `/api/email/bulk/restore` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
 | GET | `/api/email/campaign/:param` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
 | POST | `/api/email/campaign/:param/:param` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
-| POST | `/api/email/crm/link` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
+| GET | `/api/email/compose/capabilities` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
 | POST | `/api/email/draft` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
+| GET | `/api/email/draft/:param` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
 | POST | `/api/email/draft/auto` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
 | POST | `/api/email/flag` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
 | POST | `/api/email/flag/clear` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
+| POST | `/api/email/folders` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
 | GET | `/api/email/folders/:param` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
+| POST | `/api/email/folders/delete` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
+| POST | `/api/email/folders/rename` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
 | POST | `/api/email/labels` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
+| POST | `/api/email/labels/delete` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
+| POST | `/api/email/labels/rename` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
 | GET | `/api/email/latest` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
 | POST | `/api/email/list` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
 | POST | `/api/email/meeting/resolve` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
@@ -44,12 +53,21 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/email/signatures/:param` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
 | PUT | `/api/email/signatures/:param` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
 | GET | `/api/email/signatures/default` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
+| POST | `/api/email/signatures/render` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
 | POST | `/api/email/snooze` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
 | GET | `/api/email/snoozed` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
 | POST | `/api/email/templates` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
+| POST | `/api/email/thread/:param/assist` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
+| POST | `/api/email/thread/:param/follow-up` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
+| POST | `/api/email/thread/:param/link` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
+| POST | `/api/email/thread/:param/unlink` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
 | GET | `/api/email/tracking/list` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
 | GET | `/api/email/tracking/pixel/:param` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
+| GET | `/api/email/tracking/preview` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
+| DELETE | `/api/email/tracking/record/:param` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
+| POST | `/api/email/tracking/revoke/:param` | schema not modeled | no | `botserver/crates/botemail/src/routes.rs` |
 | GET | `/api/email/tracking/stats` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
 | GET | `/api/email/tracking/status/:param` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
+| POST | `/api/email/xrm/link` | registered in crates/botemail/src/routes.rs | yes | `botserver/crates/botemail/src/routes.rs` |
 
 [All families](./README.md)

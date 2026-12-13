@@ -1,44 +1,53 @@
 "use strict";
-// #3370 — server-backed in-app notifications.
+// #3370 / #3603 — server-backed in-app notifications.
 //
-// The bell in the desktop shell used to read only localStorage, so a share
-// created on another machine never reached the recipient. This module polls the
-// authenticated feed, shows each unseen row once through GBToasts (which owns
-// the toast, the badge and the notification center) and acknowledges it so the
-// same row is not replayed. No user-facing literal lives here: the server
-// returns title/body already localized for the recipient.
+// The bell used to read only localStorage, so a share created on another
+// machine never reached the recipient. This module polls the authenticated
+// feed and hands it to GBToasts, which owns the toast, the badge and the
+// notification center.
+//
+// A transient toast is presentation, not evidence of review:
+//   delivered -> shown once (deduplicated by row id in localStorage)
+//   seen      -> explicit mark-read from the center
+//   acted     -> the recipient followed the item's deep link/action
+// Dismissing a toast never calls the server, so an important unreviewed row
+// stays in the center and in the badge count. The server keeps one row per
+// (kind, resource), so grouped repeated activity renders once with its latest
+// state. No user-facing literal lives here: GBToasts translates labels.
 (function (window) {
   if (!window || window.GBNotificationsSync) return;
-  var STORAGE_KEY = "gb-notifications-shown";
+  var STORAGE_KEY = "gb-notifications-delivered";
   var POLL_MS = 60000;
   var FIRST_DELAY_MS = 4000;
-  var seen = {};
+  var MAX_REMEMBERED = 300;
+  var delivered = {};
   var running = false;
+  var refreshTimer = null;
 
   function logError(err, where) {
     if (window.gbLogError) window.gbLogError(err, where);
     else if (window.console) console.error(where, err);
   }
 
-  function loadSeen() {
+  function loadDelivered() {
     try {
       var raw = localStorage.getItem(STORAGE_KEY);
       var parsed = raw ? JSON.parse(raw) : {};
-      if (parsed && typeof parsed === "object") seen = parsed;
+      if (parsed && typeof parsed === "object") delivered = parsed;
     } catch (e) {
-      seen = {};
+      delivered = {};
       logError(e, "gb-notifications-sync:load");
     }
   }
 
-  function saveSeen() {
+  function saveDelivered() {
     try {
-      var keys = Object.keys(seen);
-      if (keys.length > 200) {
-        keys.sort(function (a, b) { return (seen[a] || 0) - (seen[b] || 0); });
-        keys.slice(0, keys.length - 200).forEach(function (key) { delete seen[key]; });
+      var keys = Object.keys(delivered);
+      if (keys.length > MAX_REMEMBERED) {
+        keys.sort(function (a, b) { return (delivered[a] || 0) - (delivered[b] || 0); });
+        keys.slice(0, keys.length - MAX_REMEMBERED).forEach(function (key) { delete delivered[key]; });
       }
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(seen));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(delivered));
     } catch (e) {
       logError(e, "gb-notifications-sync:save");
     }
@@ -50,59 +59,195 @@
       : null;
   }
 
-  function acknowledge(ids) {
-    if (!ids.length) return;
-    fetch("/api/notifications/read", {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ids: ids })
-    }).catch(function (e) { logError(e, "gb-notifications-sync:read"); });
+  function api(path, options) {
+    var fetchImpl = window.GBSession && typeof window.GBSession.fetch === "function"
+      ? window.GBSession.fetch.bind(window.GBSession)
+      : window.fetch;
+    if (typeof fetchImpl !== "function") return Promise.reject(new Error("fetch unavailable"));
+    return fetchImpl(path, options);
   }
 
-  function offer(items) {
+  function json(path, body) {
+    var options = {
+      method: body === null ? "GET" : "POST",
+      credentials: "same-origin",
+      headers: { "Accept": "application/json" }
+    };
+    if (body !== null) {
+      options.headers["Content-Type"] = "application/json";
+      options.body = JSON.stringify(body);
+    }
+    return api(path, options).then(function (res) {
+      if (!res.ok) throw new Error("notification request failed: " + res.status);
+      return res.json();
+    });
+  }
+
+  function isDelivered(item) {
+    return !!item && item.state === "delivered" && !item.seen && !item.acted;
+  }
+
+  function idsOf(value) {
+    if (Array.isArray(value)) return value.filter(Boolean).map(String);
+    return value ? [String(value)] : [];
+  }
+
+  function applyState(ids, state) {
     var hub = toasts();
-    if (!hub) return [];
-    var acknowledged = [];
-    items.forEach(function (item) {
-      if (!item || !item.id || seen[item.id]) return;
-      seen[item.id] = Date.now();
-      acknowledged.push(item.id);
+    if (hub && typeof hub.applyServerState === "function") hub.applyServerState(ids, state);
+  }
+
+  function removeItems(ids) {
+    var hub = toasts();
+    if (hub && typeof hub.removeServerItems === "function") hub.removeServerItems(ids);
+  }
+
+  function afterChange(data) {
+    var hub = toasts();
+    if (hub && typeof hub.setUnread === "function" && data && typeof data.unread === "number") {
+      hub.setUnread(data.unread);
+    }
+  }
+
+  // Optimistic: the center updates immediately, then the server answer is the
+  // authority on the badge and on what was actually changed.
+  function markState(path, value, state) {
+    var ids = idsOf(value);
+    if (!ids.length) return Promise.resolve(null);
+    applyState(ids, state);
+    return json(path, { ids: ids }).then(function (data) {
+      afterChange(data);
+      scheduleRefresh(600);
+      return data;
+    }).catch(function (e) {
+      logError(e, "gb-notifications-sync:" + state);
+      scheduleRefresh(600);
+      return null;
+    });
+  }
+
+  function markRead(value) {
+    return markState("/api/notifications/read", value, "seen");
+  }
+
+  function markUnread(value) {
+    return markState("/api/notifications/unread", value, "delivered");
+  }
+
+  function markActed(value) {
+    return markState("/api/notifications/acted", value, "acted");
+  }
+
+  function clear(value) {
+    var ids = idsOf(value);
+    if (!ids.length) return Promise.resolve(null);
+    removeItems(ids);
+    return json("/api/notifications/clear", { ids: ids }).then(function (data) {
+      afterChange(data);
+      scheduleRefresh(600);
+      return data;
+    }).catch(function (e) {
+      logError(e, "gb-notifications-sync:clear");
+      scheduleRefresh(600);
+      return null;
+    });
+  }
+
+  function clearRead() {
+    var hub = toasts();
+    if (hub && typeof hub.clearReadServerItems === "function") hub.clearReadServerItems();
+    return json("/api/notifications/clear", { all: true }).then(function (data) {
+      afterChange(data);
+      scheduleRefresh(600);
+      return data;
+    }).catch(function (e) {
+      logError(e, "gb-notifications-sync:clear-all");
+      scheduleRefresh(600);
+      return null;
+    });
+  }
+
+  function actions() {
+    return {
+      markRead: markRead,
+      markUnread: markUnread,
+      markActed: markActed,
+      clear: clear,
+      clearRead: clearRead,
+      refresh: poll
+    };
+  }
+
+  function announce(items) {
+    var hub = toasts();
+    if (!hub) return;
+    var fresh = items.filter(function (item) {
+      return item && item.id && isDelivered(item) && !delivered[item.id];
+    });
+    if (!fresh.length) return;
+    fresh.forEach(function (item) { delivered[item.id] = Date.now(); });
+    saveDelivered();
+    fresh.forEach(function (item) {
       hub.show(item.title || "", item.body || "", "info", {
         appId: item.deep_app || null,
-        params: item.deep_params || {}
+        params: item.deep_params || {},
+        ephemeral: true,
+        serverId: item.id,
+        onAction: function () { markActed(item.id); }
       });
     });
-    if (acknowledged.length) saveSeen();
-    return acknowledged;
+  }
+
+  function scheduleRefresh(delay) {
+    if (refreshTimer) return;
+    refreshTimer = window.setTimeout(function () {
+      refreshTimer = null;
+      poll();
+    }, delay || 300);
   }
 
   function poll() {
-    if (running) return;
+    if (running) return Promise.resolve(null);
     running = true;
-    fetch("/api/notifications?unread=true&limit=20", {
-      credentials: "same-origin",
-      headers: { "Accept": "application/json" }
-    })
-      .then(function (res) { return res.ok ? res.json() : null; })
+    return json("/api/notifications?limit=50", null)
       .then(function (data) {
-        if (!data || !Array.isArray(data.items) || !data.items.length) return;
-        acknowledge(offer(data.items));
+        if (!data || !Array.isArray(data.items)) return null;
+        var hub = toasts();
+        if (hub && typeof hub.setFeed === "function") {
+          hub.setFeed(data.items, actions(), typeof data.unread === "number" ? data.unread : 0);
+        }
+        announce(data.items);
+        return data;
       })
-      .catch(function (e) { logError(e, "gb-notifications-sync:poll"); })
-      .then(function () { running = false; });
+      .catch(function (e) {
+        logError(e, "gb-notifications-sync:poll");
+        return null;
+      })
+      .then(function (data) {
+        running = false;
+        return data;
+      });
   }
 
   function start() {
-    loadSeen();
-    setTimeout(poll, FIRST_DELAY_MS);
-    setInterval(poll, POLL_MS);
+    loadDelivered();
+    window.setTimeout(poll, FIRST_DELAY_MS);
+    window.setInterval(poll, POLL_MS);
     document.addEventListener("visibilitychange", function () {
       if (!document.hidden) poll();
     });
   }
 
-  window.GBNotificationsSync = { poll: poll, start: start };
+  window.GBNotificationsSync = {
+    poll: poll,
+    refresh: poll,
+    start: start,
+    markRead: markRead,
+    markUnread: markUnread,
+    markActed: markActed,
+    clear: clear,
+    clearRead: clearRead
+  };
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", start);
   } else {

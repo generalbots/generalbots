@@ -94,11 +94,13 @@
 <!-- Central helpers used by the parity modules: formatters, storage reader and the gbLog the security bootstrap logs through. -->
 <script src="/suite/js/gb-shared_a.js"></script>
 <script src="/suite/js/gb-shared_b.js"></script>
+<script src="/suite/js/gb-keyboard.js?v=1"></script> <!-- #3610 composition/dialog precedence for the assistant shell -->
 
 <!-- Security bootstrap: only the token module is needed; the fetch
      interceptor is omitted because it redirects on 401 from endpoints
      that do not accept session tokens (e.g. i18n/preference).
      The assistant shell manages auth headers in 02_api.js instead. -->
+<script src="/suite/js/session-isolation.js"></script>
 <script src="/suite/js/security-bootstrap/01_tokens.js"></script>
 
 <!-- Assistant i18n dictionaries ship with the shell for first paint and

@@ -6,6 +6,10 @@ var GANTT_ROW_HEIGHT = 36;
 
 function ganttDayNum(dateStr) {
   if (!dateStr) return NaN;
+  if (window.GBDateTime && window.GBDateTime.dayNumber) {
+    var day = window.GBDateTime.dayNumber(dateStr);
+    if (!isNaN(day)) return day;
+  }
   return Math.round(Date.parse(dateStr) / 86400000);
 }
 
@@ -31,7 +35,9 @@ function ganttDateRange(tasks) {
     if (e > max) max = e;
   });
   if (min === Infinity || max === -Infinity) {
-    min = ganttDayNum(new Date().toISOString().slice(0, 10));
+    min = ganttDayNum(window.GBDateTime && window.GBDateTime.dateOnly
+      ? window.GBDateTime.dateOnly(new Date())
+      : new Date().toISOString().slice(0, 10));
     max = min + 30;
   }
   return { start: min - 1, end: max + 1, days: (max + 1) - (min - 1) + 1 };

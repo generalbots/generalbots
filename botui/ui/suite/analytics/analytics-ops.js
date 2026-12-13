@@ -61,7 +61,10 @@
         list.addEventListener("keydown", function (event) {
             var tabs = Array.prototype.slice.call(list.querySelectorAll(".analytics-tab"));
             if (!tabs.length) return;
-            var index = tabs.indexOf(event.target.closest(".analytics-tab"));
+            var origin = event.target && typeof event.target.closest === "function"
+                ? event.target.closest(".analytics-tab")
+                : null;
+            var index = tabs.indexOf(origin);
             if (index === -1) return;
             var next = null;
             if (event.key === "ArrowRight") next = tabs[(index + 1) % tabs.length];
@@ -124,5 +127,14 @@
     if (window.__analyticsOpsTimer) {
         window.clearInterval(window.__analyticsOpsTimer);
         window.__analyticsOpsTimer = null;
+    }
+
+    // #3363 — bind the tablist before the first click. Roving tabindex leaves
+    // only the active tab in the tab order; without this listener the first
+    // ArrowRight/Home/End press did nothing until a tab was clicked.
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", tabList);
+    } else {
+        tabList();
     }
 })();

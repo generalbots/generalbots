@@ -144,7 +144,10 @@ mod tests {
     #[test]
     fn zero_count_prunes_all_and_empty_is_noop() {
         let candidates = vec![(id(1), now()), (id(2), now())];
-        assert_eq!(select_prunable(&candidates, now(), 0, 0), vec![id(1), id(2)]);
+        assert_eq!(
+            select_prunable(&candidates, now(), 0, 0),
+            vec![id(1), id(2)]
+        );
         assert!(select_prunable(&[], now(), 5, 30).is_empty());
     }
 

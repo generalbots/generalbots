@@ -3,7 +3,8 @@
 use super::*;
 use uuid::Uuid;
 
-pub(crate) const SECTION_BEGIN: &str = "# BEGIN GB VIBE SITES (auto-managed by botserver — do not edit)";
+pub(crate) const SECTION_BEGIN: &str =
+    "# BEGIN GB VIBE SITES (auto-managed by botserver — do not edit)";
 
 pub(crate) const SECTION_END: &str = "# END GB VIBE SITES";
 

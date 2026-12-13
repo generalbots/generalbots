@@ -2232,6 +2232,23 @@ jobs:
           # Fail closed before publishing if any listed asset drifted.
           (cd dist && sha256sum -c SHA256SUMS --ignore-missing)
 
+      - name: Verify the exact artifact before promoting (#3578)
+        # Existence is not provenance: a stale `dist/` copied from an older run
+        # still satisfies `fail_on_unmatched_files`. This gate binds the bytes
+        # to this tag and commit, and proves MANIFEST.json and SHA256SUMS agree
+        # before anything is uploaded.
+        env:
+          RELEASE_TAG: ${{ needs.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          python3 scripts/verify_release_artifact.py \
+            --dist dist \
+            --manifest dist/MANIFEST.json \
+            --tag "$RELEASE_TAG" \
+            --commit "$(git rev-parse HEAD)" \
+            --allow-unlisted sbom.cyclonedx.json \
+            --allow-unlisted provenance.json
+
       - name: Publish the product release
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:

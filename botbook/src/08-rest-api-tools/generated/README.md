@@ -33,12 +33,12 @@ request/response fields are invented here.
 
 ## Counts
 
-- method/path pairs parsed from route literals: **2814**
-- catalog entries: **837**
-- merged routes: **2869**
-- catalog-only (no route literal found): **55**
-- route-only (no catalog summary): **2032**
-- families: **202**
+- method/path pairs parsed from route literals: **3009**
+- catalog entries: **842**
+- merged routes: **3065**
+- catalog-only (no route literal found): **56**
+- route-only (no catalog summary): **2223**
+- families: **205**
 - `.nest(` calls (mount prefixes, unresolved): **14**
 
 A catalog-only entry is usually a route mounted inside a nested router;
@@ -48,17 +48,17 @@ A catalog-only entry is usually a route mounted inside a nested router;
 
 | Family | Routes | Pages |
 |---|---:|---|
-| `admin` | 31 | [api-admin](./api-admin.md) |
+| `admin` | 35 | [api-admin](./api-admin.md) |
 | `agent` | 17 | [api-agent](./api-agent.md) |
 | `ai-accounts` | 12 | [api-ai-accounts](./api-ai-accounts.md) |
 | `analytics` | 18 | [api-analytics](./api-analytics.md) |
 | `approvals` | 12 | [api-approvals](./api-approvals.md) |
 | `apps` | 31 | [api-apps](./api-apps.md) |
-| `attendance` | 30 | [api-attendance](./api-attendance.md) |
+| `attendance` | 35 | [api-attendance](./api-attendance.md) |
 | `attendant` | 23 | [api-attendant](./api-attendant.md) |
-| `automations` | 8 | [api-automations](./api-automations.md) |
+| `automations` | 9 | [api-automations](./api-automations.md) |
 | `autotask` | 15 | [api-autotask](./api-autotask.md) |
-| `banking` | 26 | [api-banking](./api-banking.md) |
+| `banking` | 27 | [api-banking](./api-banking.md) |
 | `billing` | 34 | [api-billing](./api-billing.md) |
 | `bots` | 22 | [api-bots](./api-bots.md) |
 | `browser` | 33 | [api-browser](./api-browser.md) |
@@ -68,35 +68,35 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `chat` | 15 | [api-chat](./api-chat.md) |
 | `cloud` | 58 | [api-cloud](./api-cloud.md) |
 | `collab` | 32 | [api-collab](./api-collab.md) |
-| `compliance` | 34 | [api-compliance](./api-compliance.md) |
+| `compliance` | 47 | [api-compliance](./api-compliance.md) |
 | `connectors` | 12 | [api-connectors](./api-connectors.md) |
 | `conversations` | 24 | [api-conversations](./api-conversations.md) |
-| `crm` | 102 | [api-crm](./api-crm.md) |
 | `dashboards` | 18 | [api-dashboards](./api-dashboards.md) |
 | `database` | 15 | [api-database](./api-database.md) |
 | `directory` | 40 | [api-directory](./api-directory.md) |
 | `docs` | 73 | [api-docs](./api-docs.md) |
 | `editor` | 9 | [api-editor](./api-editor.md) |
-| `email` | 42 | [api-email](./api-email.md) |
+| `email` | 60 | [api-email](./api-email.md) |
 | `erp` | 20 | [api-erp](./api-erp.md) |
 | `events` | 11 | [api-events](./api-events.md) |
 | `external-drives` | 37 | [api-external-drives](./api-external-drives.md) |
-| `files` | 65 | [api-files](./api-files.md) |
+| `files` | 67 | [api-files](./api-files.md) |
 | `fraud` | 11 | [api-fraud](./api-fraud.md) |
 | `git` | 9 | [api-git](./api-git.md) |
-| `goals` | 75 | [api-goals](./api-goals.md) |
+| `goals` | 81 | [api-goals](./api-goals.md) |
 | `groups` | 31 | [api-groups](./api-groups.md) |
-| `handoff` | 10 | [api-handoff](./api-handoff.md) |
-| `hr` | 14 | [api-hr](./api-hr.md) |
+| `handoff` | 17 | [api-handoff](./api-handoff.md) |
+| `hr` | 16 | [api-hr](./api-hr.md) |
 | `insights` | 9 | [api-insights](./api-insights.md) |
 | `kyc` | 11 | [api-kyc](./api-kyc.md) |
-| `learn` | 18 | [api-learn](./api-learn.md) |
+| `learn` | 19 | [api-learn](./api-learn.md) |
 | `legal` | 15 | [api-legal](./api-legal.md) |
 | `llm` | 23 | [api-llm](./api-llm.md) |
 | `m365` | 16 | [api-m365](./api-m365.md) |
 | `meet` | 31 | [api-meet](./api-meet.md) |
+| `migrations` | 19 | [api-migrations](./api-migrations.md) |
 | `minutes` | 17 | [api-minutes](./api-minutes.md) |
-| `monitoring` | 45 | [api-monitoring](./api-monitoring.md) |
+| `monitoring` | 47 | [api-monitoring](./api-monitoring.md) |
 | `o365` | 10 | [api-o365](./api-o365.md) |
 | `ops` | 8 | [api-ops](./api-ops.md) |
 | `organizations` | 20 | [api-organizations](./api-organizations.md) |
@@ -118,7 +118,7 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `sheet` | 85 | [api-sheet](./api-sheet.md) |
 | `slides` | 47 | [api-slides](./api-slides.md) |
 | `social` | 21 | [api-social](./api-social.md) |
-| `suite` | 185 | [api-suite](./api-suite.md) |
+| `suite` | 186 | [api-suite](./api-suite.md) |
 | `sync` | 8 | [api-sync](./api-sync.md) |
 | `system` | 10 | [api-system](./api-system.md) |
 | `tasks` | 18 | [api-tasks](./api-tasks.md) |
@@ -126,11 +126,13 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `tickets` | 35 | [api-tickets](./api-tickets.md) |
 | `timeclock` | 12 | [api-timeclock](./api-timeclock.md) |
 | `translation` | 19 | [api-translation](./api-translation.md) |
-| `ui` | 220 | [api-ui](./api-ui.md) |
+| `ui` | 229 | [api-ui](./api-ui.md) |
 | `user` | 32 | [api-user](./api-user.md) |
 | `users` | 30 | [api-users](./api-users.md) |
+| `vault` | 11 | [api-vault](./api-vault.md) |
 | `vibe` | 133 | [api-vibe](./api-vibe.md) |
 | `video` | 48 | [api-video](./api-video.md) |
 | `workspaces` | 11 | [api-workspaces](./api-workspaces.md) |
 | `ws` | 11 | [api-ws](./api-ws.md) |
-| `misc (7 routes or fewer, grouped)` | 299 | [api-misc](./api-misc.md), [api-misc-2](./api-misc-2.md), [api-misc-3](./api-misc-3.md) |
+| `xrm` | 190 | [api-xrm](./api-xrm.md) |
+| `misc (7 routes or fewer, grouped)` | 305 | [api-misc](./api-misc.md), [api-misc-2](./api-misc-2.md), [api-misc-3](./api-misc-3.md) |

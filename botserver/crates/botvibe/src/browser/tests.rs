@@ -20,7 +20,10 @@ fn navigation_allows_public_targets() {
         "http://chat.example.com:8080/",
         "https://example.com/path?q=1#frag",
     ] {
-        assert!(validate_navigation_target(good).is_ok(), "should allow {good}");
+        assert!(
+            validate_navigation_target(good).is_ok(),
+            "should allow {good}"
+        );
     }
 }
 
@@ -61,7 +64,10 @@ fn navigation_rejects_malicious_and_internal_targets() {
         // The shared SSRF error is generic: it must not reflect the rejected
         // host back to a prompt-injected caller.
         let message = result.expect_err("checked above").to_string();
-        assert!(!message.contains("127.0.0.1"), "host leaked in error: {message}");
+        assert!(
+            !message.contains("127.0.0.1"),
+            "host leaked in error: {message}"
+        );
     }
 }
 
@@ -115,7 +121,10 @@ fn eval_methods_are_recognized() {
         "Runtime.enable",
         "",
     ] {
-        assert!(!is_eval_method(method), "should not classify {method} as eval");
+        assert!(
+            !is_eval_method(method),
+            "should not classify {method} as eval"
+        );
     }
 }
 

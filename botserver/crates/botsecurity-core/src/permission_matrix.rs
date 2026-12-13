@@ -159,7 +159,11 @@ mod tests {
 
     #[test]
     fn a_wrong_expectation_reports_principal_action_and_observation() {
-        let cases = [PermissionCase::allow("stranger", "stranger", TestAction::View)];
+        let cases = [PermissionCase::allow(
+            "stranger",
+            "stranger",
+            TestAction::View,
+        )];
         let failures = check_matrix(&cases, |_, _| false);
         assert_eq!(failures.len(), 1);
         assert!(failures[0].contains("stranger"));
@@ -181,6 +185,9 @@ mod tests {
     fn missing_principals_are_named() {
         let all = ["owner".to_string(), "guest".to_string()];
         let covered = ["owner".to_string()];
-        assert_eq!(uncovered_principals(&all, &covered), vec!["guest".to_string()]);
+        assert_eq!(
+            uncovered_principals(&all, &covered),
+            vec!["guest".to_string()]
+        );
     }
 }

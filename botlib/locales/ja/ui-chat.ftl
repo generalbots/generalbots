@@ -538,3 +538,12 @@ chat-drive-parity-copy-link = リンクをコピー
 chat-oauth-connected = プロバイダーへの接続に成功しました。
 chat-oauth-not-completed = プロバイダーへの接続が完了しませんでした。
 chat-oauth-retry = 再試行
+
+# #3465 — 送信も下書きの消失もせずに選択内容をチャットへ引き継ぐ
+selection-context-label = { $app } · { $type } · { $title }
+selection-context-remove = コンテキストを削除
+selection-context-announce = コンテキストを追加しました: { $title }。下書きは保持されています。
+selection-context-cleared = コンテキストを削除しました。
+selection-prefill-line = [コンテキスト: { $app } · { $type } · { $title } · #{ $id }]
+selection-type-text = テキスト
+selection-type-item = 項目

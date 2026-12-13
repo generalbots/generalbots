@@ -154,6 +154,10 @@
         toggleBtn.click();
       }
     }
+    if (e.key === "p" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      var pauseBtn = document.getElementById("monitoring-pause-updates");
+      if (pauseBtn) pauseBtn.click();
+    }
   }
 
   var keyboardBound = false;

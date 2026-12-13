@@ -76,6 +76,8 @@ const SYSTEM: [SystemFolder; 7] = [
 ];
 
 struct FolderCount {
+    /// The spelling the mailbox itself uses, so a custom folder keeps its case.
+    name: String,
     total: i64,
     unread: i64,
 }
@@ -100,7 +102,6 @@ struct CatalogueRow {
 fn folder_counts(
     pool: &crate::models::DbPool,
     user_id: Uuid,
-    current: &str,
 ) -> Result<(HashMap<String, FolderCount>, Vec<String>), String> {
     let mut conn = pool.get().map_err(|e| format!("DB connection error: {e}"))?;
     let rows: Vec<CountRow> = diesel::sql_query(
@@ -119,10 +120,39 @@ fn folder_counts(
         counts.insert(
             row.folder.to_ascii_lowercase(),
             FolderCount {
+                name: row.folder,
                 total: row.total,
                 unread: row.unread,
             },
         );
+    }
+    // Locally composed drafts live in `email_drafts`; count them with the
+    // synced Drafts mail so the badge matches the Drafts view.
+    #[derive(diesel::QueryableByName)]
+    struct DraftCount {
+        #[diesel(sql_type = diesel::sql_types::BigInt)]
+        count: i64,
+    }
+    let local_drafts: DraftCount = diesel::sql_query(
+        "SELECT COUNT(*) AS count FROM email_drafts WHERE user_id = $1",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(user_id)
+    .get_result(&mut conn)
+    .map_err(|e| format!("Draft count query failed: {e}"))?;
+    if local_drafts.count > 0 {
+        match counts.get_mut("drafts") {
+            Some(existing) => existing.total += local_drafts.count,
+            None => {
+                counts.insert(
+                    "drafts".to_string(),
+                    FolderCount {
+                        name: "Drafts".to_string(),
+                        total: local_drafts.count,
+                        unread: 0,
+                    },
+                );
+            }
+        }
     }
     let catalogue: Vec<CatalogueRow> = diesel::sql_query(
         "SELECT f.folder_name FROM email_folders f \
@@ -143,14 +173,14 @@ fn folder_counts(
             custom.push(row.folder_name);
         }
     }
-    for key in counts.keys() {
+    for (key, count) in &counts {
         if system.contains(key) {
             continue;
         }
         if custom.iter().any(|known| known.eq_ignore_ascii_case(key)) {
             continue;
         }
-        custom.push(key.clone());
+        custom.push(count.name.clone());
     }
     custom.sort_by_key(|name| name.to_ascii_lowercase());
     Ok((counts, custom))
@@ -183,8 +213,8 @@ fn escape(raw: &str) -> String {
 fn count_chips(count: Option<&FolderCount>) -> String {
     match count {
         Some(count) if count.unread > 0 => format!(
-            r##"<span class="folder-badge unread" aria-label="{} unread">{}</span>"##,
-            count.unread, count.unread
+            r##"<span class="folder-badge unread" data-i18n-aria-label="mail-folder-unread-count" data-i18n-params='{{"count":{}}}' aria-label="{} unread">{}</span>"##,
+            count.unread, count.unread, count.unread
         ),
         Some(count) if count.total > 0 => {
             format!(r#"<span class="folder-badge">{}</span>"#, count.total)
@@ -290,7 +320,7 @@ pub async fn list_folders_htmx(
         .unwrap_or_else(|| "inbox".to_string());
     let pool = state.pool.clone();
     let rendered = tokio::task::spawn_blocking(move || {
-        let (counts, custom) = folder_counts(&pool, user_id, &current)?;
+        let (counts, custom) = folder_counts(&pool, user_id)?;
         Ok::<_, String>(folder_nav_html(&counts, &custom, &current))
     })
     .await;
@@ -324,6 +354,7 @@ mod tests {
         counts.insert(
             "inbox".to_string(),
             FolderCount {
+                name: "INBOX".to_string(),
                 total: 4,
                 unread: 2,
             },

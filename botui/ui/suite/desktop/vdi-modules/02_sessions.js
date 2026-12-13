@@ -8,6 +8,11 @@ var activeSessions = new Map();
 var MAX_SESSIONS = 3;
 var RECONNECT_LIMIT = 5;
 var RECONNECT_BASE_MS = 1000;
+var currentSession = null;
+
+function inputMode() {
+    return window.GBInputMode;
+}
 
 function t(key, fallback, params) {
     return typeof window.gbT === "function"
@@ -301,8 +306,13 @@ function connectRawProxy(session, wsUrl) {
 }
 
 function bindToolbar(session) {
+    currentSession = session;
+    VDI.currentSession = session;
     var full = document.getElementById("btn-fullscreen");
-    if (full) full.onclick = function () { toggleFullscreen(); };
+    if (full) {
+        full.onclick = function () { toggleFullscreen(); };
+        syncFullscreenButton(inputMode() ? inputMode().isActive("vdi-input") : !!document.fullscreenElement);
+    }
     var clipboard = document.getElementById("btn-clipboard");
     if (clipboard) clipboard.onclick = function () { toggleClipboard(session, clipboard); };
     var release = document.getElementById("btn-keyboard-release");
@@ -324,21 +334,72 @@ function bindToolbar(session) {
     if (help) help.onclick = function () { askAboutSession(session); };
 }
 
+function syncFullscreenButton(active) {
+    var button = document.getElementById("btn-fullscreen");
+    if (!button) return;
+    var key = active ? "window-exit-fullscreen" : "player-fullscreen";
+    var fallback = active ? "Exit fullscreen" : "Fullscreen";
+    var label = t(key, fallback);
+    button.setAttribute("data-i18n-title", key);
+    button.setAttribute("data-i18n-aria-label", key);
+    button.setAttribute("title", label);
+    button.setAttribute("aria-label", label);
+    button.setAttribute("aria-pressed", active ? "true" : "false");
+}
+
 function toggleFullscreen() {
+    var session = currentSession || VDI.currentSession;
+    var IM = inputMode();
     var section = document.getElementById("vdi-canvas");
     var container = document.getElementById("vnc-container");
-    if (document.fullscreenElement) {
-        document.exitFullscreen().catch(function () { /* already left */ });
+    var target = section || container;
+    if (IM) {
+        if (IM.isActive("vdi-input")) {
+            IM.exit("vdi-input", { reason: "button" });
+            return;
+        }
+        if (!session) {
+            toast(t("vdi-needs-connection", "This needs an active connection"), "info");
+            return;
+        }
+        if (!target || typeof target.requestFullscreen !== "function") {
+            toast(t("vdi-fullscreen-unavailable", "Fullscreen is not available in this window"), "error");
+            return;
+        }
+        IM.enter({
+            name: "vdi-input",
+            labelKey: "vdi-input-surface",
+            labelFallback: "Remote desktop",
+            destination: t("vdi-input-destination", "the remote desktop"),
+            keyboard: true,
+            escape: false,
+            fullscreen: true,
+            fullscreenElement: target,
+            exitOnFullscreenLoss: true,
+            exitLabelKey: "window-exit-fullscreen",
+            exitFallback: "Exit fullscreen",
+            onReleaseKeyboard: function () { doReleaseKeyboard(session, true); },
+            onFullscreenChange: function (isFullscreen) {
+                syncFullscreenButton(isFullscreen);
+                if (!isFullscreen) doReleaseKeyboard(session, true);
+            },
+            onExit: function () { syncFullscreenButton(false); }
+        });
+        syncFullscreenButton(true);
         return;
     }
-    var target = section || container;
+    if (document.fullscreenElement) {
+        document.exitFullscreen().catch(function () { /* already left */ });
+        syncFullscreenButton(false);
+        return;
+    }
     if (!target || typeof target.requestFullscreen !== "function") {
         toast(t("vdi-fullscreen-unavailable", "Fullscreen is not available in this window"), "error");
         return;
     }
     var attempt = target.requestFullscreen();
-    if (attempt && typeof attempt.catch === "function") {
-        attempt.catch(function () {
+    if (attempt && typeof attempt.then === "function") {
+        attempt.then(function () { syncFullscreenButton(true); }).catch(function () {
             toast(t("vdi-fullscreen-unavailable", "Fullscreen is not available in this window"), "error");
         });
     }
@@ -376,7 +437,7 @@ function toggleClipboard(session, button) {
     });
 }
 
-function releaseKeyboard(session) {
+function doReleaseKeyboard(session, quiet) {
     var released = false;
     if (session && session.adapter && typeof session.adapter.releaseKeyboard === "function") {
         session.adapter.releaseKeyboard();
@@ -385,12 +446,27 @@ function releaseKeyboard(session) {
     if (document.exitPointerLock) {
         try { document.exitPointerLock(); } catch (e) { /* not locked */ }
     }
+    var IM = inputMode();
     var release = document.getElementById("btn-keyboard-release");
-    if (release && typeof release.focus === "function") release.focus();
+    if (release && typeof release.focus === "function" && !(IM && IM.isActive("vdi-input"))) {
+        release.focus();
+    }
     if (session) session.keyboardReleased = true;
-    toast(released
-        ? t("vdi-keyboard-released", "Keyboard released. Click the desktop to send input again.")
-        : t("vdi-keyboard-nothing", "No keyboard capture to release"), "info");
+    if (!quiet) {
+        toast(released
+            ? t("vdi-keyboard-released", "Keyboard released. Click the desktop to send input again.")
+            : t("vdi-keyboard-nothing", "No keyboard capture to release"), "info");
+    }
+    return released;
+}
+
+function releaseKeyboard(session) {
+    var IM = inputMode();
+    if (IM && IM.isActive("vdi-input")) {
+        IM.releaseKeyboard();
+        return;
+    }
+    doReleaseKeyboard(session || currentSession, false);
 }
 
 function disconnectSession(sessionId) {
@@ -415,7 +491,7 @@ function confirmEnd(session) {
         window.GBModal.confirm(question, function () { endSession(session.id); }, function () {});
         return;
     }
-    if (window.confirm(question)) endSession(session.id);
+    window.gbLogError ? window.gbLogError(new Error("GBModal unavailable"), "vdi:end-confirm") : null;
 }
 
 async function endSession(sessionId) {
@@ -451,25 +527,30 @@ function resumeSession(sessionId) {
 }
 
 function askAboutSession(session) {
-    if (!window.GBEntityChat || !session) return;
-    window.GBEntityChat.open({
-        app: "vdi",
+    if (!window.GBEntityChat || !session || typeof window.GBEntityChat.mount !== "function") return;
+    window.GBEntityChat.mount({
+        id: "vdi-session",
         title: t("vdi-help-title", "Help with this desktop"),
-        context: {
-            label: t("vdi-help-context", "Desktop session: {name}", { name: sessionName(session) })
+        entity: {
+            type: "app",
+            id: "vdi",
+            name: sessionName(session)
         },
+        context: t("vdi-help-context", "Selected desktop session"),
         question: t("vdi-help-question", "How do I release the keyboard or reconnect to this desktop?"),
-        resolve: function () {
-            return fetch("/api/desktop/connections/" + encodeURIComponent(session.id), {
-                credentials: "same-origin"
-            }).then(function (response) {
-                return response.ok
-                    ? { allowed: true }
-                    : { allowed: false, message: t("vdi-help-denied", "You no longer have access to this session.") };
-            }).catch(function () { return { allowed: true }; });
+        recheck: function () {
+            return activeSessions.has(session.id)
+                ? { allowed: true }
+                : { allowed: false, message: t("vdi-help-denied", "You no longer have access to this session.") };
         }
     });
 }
+
+document.addEventListener("fullscreenchange", function () {
+    var IM = inputMode();
+    if (IM && IM.isActive("vdi-input")) return;
+    syncFullscreenButton(!!document.fullscreenElement);
+});
 
 VDI.startSession = startSession;
 VDI.startSessionWithId = startSessionWithId;

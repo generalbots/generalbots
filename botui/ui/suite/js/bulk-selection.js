@@ -146,7 +146,8 @@
 
     function onBodyChange(event) {
       var cb = event.target;
-      if (!cb || cb.type !== "checkbox" || !cb.matches(cfg.checkbox || "input.opp-select")) return;
+      if (!cb || cb.type !== "checkbox" || typeof cb.matches !== "function") return;
+      if (!cb.matches(cfg.checkbox || "input.opp-select")) return;
       var id = idFor(cb);
       if (!id) return;
       if (cb.checked) selected.add(id);
@@ -220,6 +221,7 @@
       return next().then(function (finalResult) {
         retryIds = finalResult.failedIds.slice();
         updateRetry();
+        if (typeof cfg.onResult === "function") cfg.onResult(finalResult);
         return finalResult;
       });
     }

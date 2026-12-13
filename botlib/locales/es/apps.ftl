@@ -1590,3 +1590,49 @@ clock-ask-question = ¿Cómo cambio la zona horaria que muestra el Reloj y cómo
 clock-ask-context = Reloj · {mode}
 clock-chat-unavailable = El Chat no está disponible aquí. Abre Chat desde el escritorio para preguntar sobre zonas horarias.
 clock-lap = Vuelta {n}
+
+# semantic i18n key (#3600)
+kyc-signature-purpose = Propósito: firma el documento que se muestra aquí para confirmar que lo has revisado.
+kyc-signature-instructions = Dibuja tu firma dentro del recuadro o usa el teclado. Tu firma se vincula únicamente a la revisión del documento que se muestra en el paso de revisión.
+kyc-signature-status-label = Estado de la firma
+kyc-signature-status-ready = Listo — aún no hay ninguna firma registrada.
+kyc-signature-status-drawing = Borrador en curso — nada enviado.
+kyc-signature-status-review = Revisión necesaria — confirma la revisión exacta del documento antes de firmar.
+kyc-signature-status-submitting = Enviando firma…
+kyc-signature-status-submitted = Firma enviada correctamente.
+kyc-signature-status-error = No se envió nada. Tu borrador se conserva; comprueba la conexión e inténtalo de nuevo.
+kyc-signature-status-restored = Borrador restaurado para este documento — nada enviado.
+kyc-signature-keyboard-help = Firma con teclado: enfoca el área, muévete con las flechas, pulsa Espacio o Enter para añadir un punto, Escape para terminar un trazo y Retroceso para deshacer.
+kyc-signature-alt-summary = Alternativa aprobada o firma asistida
+kyc-signature-alt-body = Si la política permite una alternativa aprobada, usa el método que proporciona tu equipo de cumplimiento. Escribir un nombre aquí no es una firma y nunca reduce la garantía de identidad. Si no puedes dibujar ni usar el teclado, solicita firma asistida; el documento permanece sin firmar hasta que se complete el método aprobado.
+kyc-signature-review-title = Revisar antes de firmar
+kyc-signature-review-hint = Confirma que esta es la revisión exacta que deseas firmar. El envío registra tu firma en esta revisión.
+kyc-signature-review-document = Documento
+kyc-signature-review-revision = Revisión
+kyc-signature-review-signer = Firmante
+kyc-signature-review-method = Método
+kyc-signature-review-confirm = He revisado esta revisión exacta del documento y confirmo mi firma.
+kyc-signature-review-back = Volver a firmar
+kyc-signature-review-submit = Confirmar y firmar
+kyc-signature-clear-confirm = ¿Descartar este borrador de firma? No se ha enviado.
+kyc-signature-leave-confirm = ¿Cerrar el área de firma? Tu borrador se conserva y no se envía nada.
+kyc-signature-draw-required = Añade tu firma antes de continuar a la revisión.
+kyc-signature-no-document = No hay ningún documento seleccionado. Elige un documento pendiente de firma.
+kyc-signature-method-draw = Dibujada
+kyc-signature-method-keyboard = Teclado
+kyc-signature-method-mixed = Dibujada y teclado
+kyc-action-undo-signature = Deshacer
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+calculator-history-empty = Aún no hay cálculos.
+calculator-edit-expression = Editar esta expresión
+calculator-insert-result = Insertar el resultado en el cursor
+calculator-clear-entry = Borrar entrada
+calculator-invalid = No se puede evaluar esa expresión. Edítala e inténtalo de nuevo.
+calculator-explain = Explicar
+calculator-explain-title = Explicar este cálculo
+calculator-explain-question = ¿Puedes explicar cómo funciona este cálculo?
+calculator-explain-context = Cálculo: {label}
+calculator-chat-unavailable = El Chat no está disponible aquí. Abre Chat desde el escritorio para explicar un cálculo.

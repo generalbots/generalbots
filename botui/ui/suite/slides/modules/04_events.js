@@ -54,7 +54,17 @@ document.addEventListener("htmx:afterRequest", function (event) {
   if (target) target.textContent = text;
 });
 
+function releaseSlidesPresenter() {
+  if (window.SlidesPresenter && window.SlidesPresenter.releasePresenter) {
+    window.SlidesPresenter.releasePresenter();
+  }
+}
+
 window.GBSlidesEndPresent = function () {
+  if (window.GBInputMode && window.GBInputMode.isActive("slides-present")) {
+    window.GBInputMode.exit("slides-present", { reason: "api" });
+    return;
+  }
   try {
     if (document.fullscreenElement && document.exitFullscreen) {
       document.exitFullscreen().catch(function (err) {
@@ -62,19 +72,35 @@ window.GBSlidesEndPresent = function () {
       });
     }
   } catch (error) { window.gbLogError ? gbLogError(error, "GBSlidesEndPresent") : console.error("GBSlidesEndPresent", error); }
-  if (window.SlidesPresenter && window.SlidesPresenter.releasePresenter) {
-    window.SlidesPresenter.releasePresenter();
-  }
+  releaseSlidesPresenter();
 };
 
 window.GBSlidesStartPresent = function () {
-  try {
-    if (document.documentElement.requestFullscreen) {
-      document.documentElement.requestFullscreen().catch(function (err) {
-        console.debug("[gb-slides] Fullscreen request failed:", err);
-      });
-    }
-  } catch (error) { window.gbLogError ? gbLogError(error, "GBSlidesStartPresent") : console.error("GBSlidesStartPresent", error); }
+  if (window.GBInputMode) {
+    window.GBInputMode.enter({
+      name: "slides-present",
+      labelKey: "docs-presenting",
+      labelFallback: "Presenting",
+      destination: window.gbT ? window.gbT("slides-input-destination", "the slide presentation")
+        : "the slide presentation",
+      keyboard: true,
+      escape: true,
+      fullscreen: true,
+      fullscreenElement: document.documentElement,
+      exitOnFullscreenLoss: true,
+      exitLabelKey: "slides-present-exit",
+      exitFallback: "Exit presentation",
+      onExit: function () { releaseSlidesPresenter(); }
+    });
+  } else {
+    try {
+      if (document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().catch(function (err) {
+          console.debug("[gb-slides] Fullscreen request failed:", err);
+        });
+      }
+    } catch (error) { window.gbLogError ? gbLogError(error, "GBSlidesStartPresent") : console.error("GBSlidesStartPresent", error); }
+  }
   if (window.SlidesPresenter && window.SlidesPresenter.takePresenter) {
     window.SlidesPresenter.takePresenter();
   }
@@ -150,7 +176,7 @@ function deletePresentation(id) {
   var question = window.gbT ? window.gbT("slides-delete-confirm", "Delete this presentation?") : "Delete this presentation?";
   var asked = (window.GBModal && typeof window.GBModal.confirm === "function")
     ? window.GBModal.confirm(question, { destructive: true })
-    : Promise.resolve(window.confirm(question));
+    : Promise.resolve(false);
   asked.then(function (confirmed) {
     if (confirmed) deletePresentationConfirmed(id);
   });

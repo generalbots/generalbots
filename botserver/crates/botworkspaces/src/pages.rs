@@ -241,9 +241,7 @@ pub enum PageMoveError {
 /// deserialize and clone every block body just to validate a drag, so the move
 /// path only ever touches ids and parent ids (#3550).
 pub fn parent_index(rows: &[DbWorkspacePage]) -> HashMap<Uuid, Option<Uuid>> {
-    rows.iter()
-        .map(|row| (row.id, row.parent_id))
-        .collect()
+    rows.iter().map(|row| (row.id, row.parent_id)).collect()
 }
 
 pub fn is_descendant_in_tree(

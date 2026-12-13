@@ -787,3 +787,22 @@ templates-channel-whatsapp = WhatsApp
 templates-channel-social = Social
 templates-empty-catalog = Noch keine Nachrichtenvorlagen — erstellen Sie Ihre erste.
 templates-unknown-variable = [Variable]
+
+# #3614 — Auswirkungsvorschau, bevor eine Vorlagenänderung geplante Nachrichten erreicht.
+templates-impact-title = Betroffene geplante Nachrichten
+templates-impact-summary = { $count } geplante Nachricht(en) verwenden diese Vorlage noch. Beim Speichern ändert sich, was sie senden.
+templates-impact-checking = Betroffene geplante Nachrichten werden geprüft…
+templates-impact-failed = Betroffene geplante Nachrichten konnten nicht geprüft werden: { $reason }
+templates-impact-confirm = Speichern und { $count } Nachricht(en) aktualisieren
+templates-impact-cancel = Weiter bearbeiten
+templates-impact-unscheduled = Kein Sendedatum festgelegt
+templates-impact-status = Status
+templates-impact-channel = Kanal
+templates-impact-scheduled-for = Geplant für
+
+# #3593 — Tabellennamen, Ergebnisanzahl und Sortierrichtung
+table-result-count = { $count } Ergebnisse
+table-result-count-one = 1 Ergebnis
+table-no-results = Keine Ergebnisse
+table-sort-ascending = Sortiert nach { $column }, aufsteigend
+table-sort-descending = Sortiert nach { $column }, absteigend

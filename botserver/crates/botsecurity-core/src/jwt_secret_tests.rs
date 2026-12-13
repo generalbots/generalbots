@@ -348,5 +348,8 @@ fn an_existing_persisted_secret_is_kept_on_a_fresh_boot() {
     })
     .expect("resolves");
     assert_eq!(resolved.secret, CONFIGURED);
-    assert_eq!(read_secret_at(&path, CONFIG_KEY).as_deref(), Some(CONFIGURED));
+    assert_eq!(
+        read_secret_at(&path, CONFIG_KEY).as_deref(),
+        Some(CONFIGURED)
+    );
 }

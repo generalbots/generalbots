@@ -106,7 +106,11 @@ mod tests {
         // typed decision and never stores the raw payload.
         assert!(matches!(
             decision.threat_level,
-            ThreatLevel::None | ThreatLevel::Low | ThreatLevel::Medium | ThreatLevel::High | ThreatLevel::Critical
+            ThreatLevel::None
+                | ThreatLevel::Low
+                | ThreatLevel::Medium
+                | ThreatLevel::High
+                | ThreatLevel::Critical
         ));
     }
 }

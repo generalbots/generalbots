@@ -48,7 +48,15 @@ pub async fn scaffold_project_workspace(
     description: Option<&str>,
 ) -> Result<ScaffoldSource, String> {
     let settings = crate::llm_client::resolve_llm(None, None, None);
-    scaffold_with_settings(key, project_name, project_type, framework, description, &settings).await
+    scaffold_with_settings(
+        key,
+        project_name,
+        project_type,
+        framework,
+        description,
+        &settings,
+    )
+    .await
 }
 
 /// Same scaffold with the LLM choice supplied by the caller. #3243 — the
@@ -110,7 +118,10 @@ fn workspace_has_files(key: &str) -> Result<bool, String> {
     let key = crate::harness::sanitize_project_id(key)?;
     let dir = crate::harness::workspace_root().join(&key);
     if !dir.is_dir() {
-        log::info!("Vibe scaffold: workspace dir missing for {key} at {}", dir.display());
+        log::info!(
+            "Vibe scaffold: workspace dir missing for {key} at {}",
+            dir.display()
+        );
         return Ok(false);
     }
     let mut entries = std::fs::read_dir(&dir).map_err(|e| format!("read workspace {key}: {e}"))?;
@@ -163,7 +174,9 @@ async fn llm_scaffold(
             return None;
         }
         Err(_) => {
-            warn!("Vibe scaffold: LLM call timed out after {SCAFFOLD_TIMEOUT_SECS}s, using template");
+            warn!(
+                "Vibe scaffold: LLM call timed out after {SCAFFOLD_TIMEOUT_SECS}s, using template"
+            );
             return None;
         }
     };
@@ -241,7 +254,11 @@ fn write_files(
         crate::harness::write_rel_file(key, path, text.as_bytes())?;
     }
     if !files.keys().any(|p| p.trim() == "README.md") {
-        crate::harness::write_rel_file(key, "README.md", b"# Project\n\nScaffolded from your description by Vibe's AI.\n")?;
+        crate::harness::write_rel_file(
+            key,
+            "README.md",
+            b"# Project\n\nScaffolded from your description by Vibe's AI.\n",
+        )?;
     }
     Ok(())
 }
@@ -251,8 +268,8 @@ fn write_files(
 /// `src`/`href` point at `http(s)://` are dropped; the surrounding inline
 /// code is preserved.
 fn strip_remote_resources(text: &str) -> String {
-    use std::sync::OnceLock;
     use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::OnceLock;
     static STRIPPED: OnceLock<AtomicBool> = OnceLock::new();
 
     // <script src="http…">…</script> (self-closing or paired)
@@ -264,19 +281,27 @@ fn strip_remote_resources(text: &str) -> String {
         r#"(?is)<link\b[^>]*\shref\s*=\s*["']https?://[^"']*["'][^>]*/?>"#
     );
     // CSS @import url(http…);
-    let css_import = crate::re_cache::cached_re!(
-        r#"(?i)@import\s+url\(\s*["']?https?://[^)]*\)?\s*;?"#
-    );
+    let css_import =
+        crate::re_cache::cached_re!(r#"(?i)@import\s+url\(\s*["']?https?://[^)]*\)?\s*;?"#);
 
     let mut out = text.to_string();
     if let Some(re) = script.as_ref() {
-        out = re.replace_all(&out, "<!-- remote script removed (local assets only) -->").into_owned();
+        out = re
+            .replace_all(&out, "<!-- remote script removed (local assets only) -->")
+            .into_owned();
     }
     if let Some(re) = link.as_ref() {
-        out = re.replace_all(&out, "<!-- remote stylesheet removed (local assets only) -->").into_owned();
+        out = re
+            .replace_all(
+                &out,
+                "<!-- remote stylesheet removed (local assets only) -->",
+            )
+            .into_owned();
     }
     if let Some(re) = css_import.as_ref() {
-        out = re.replace_all(&out, "/* remote import removed (local assets only) */").into_owned();
+        out = re
+            .replace_all(&out, "/* remote import removed (local assets only) */")
+            .into_owned();
     }
     if out != text {
         let flag = STRIPPED.get_or_init(|| AtomicBool::new(false));
@@ -294,8 +319,7 @@ mod tests {
     #[tokio::test]
     async fn falls_back_to_template_without_llm() {
         let _guard = crate::harness::WORKSPACE_ENV_LOCK.lock().await;
-        let tmp =
-            std::env::temp_dir().join(format!("vibe-scaffold-test-{}", uuid::Uuid::new_v4()));
+        let tmp = std::env::temp_dir().join(format!("vibe-scaffold-test-{}", uuid::Uuid::new_v4()));
         let previous = crate::harness::set_workspace_root(&tmp);
         // #3243 — the LLM choice comes from Settings → Model, so the test pins
         // an unreachable endpoint through the settings parameter instead of
@@ -307,16 +331,10 @@ mod tests {
         };
 
         let key = "calc";
-        let source = scaffold_with_settings(
-            key,
-            "Calculator",
-            "apps",
-            Some("node"),
-            None,
-            &settings,
-        )
-        .await
-        .expect("scaffold");
+        let source =
+            scaffold_with_settings(key, "Calculator", "apps", Some("node"), None, &settings)
+                .await
+                .expect("scaffold");
         assert_eq!(source, ScaffoldSource::Template);
         let entries = crate::harness::list_rel(key, "", 0).expect("list");
         assert!(
@@ -325,16 +343,10 @@ mod tests {
         );
 
         // Second call is a no-op (workspace populated).
-        let source = scaffold_with_settings(
-            key,
-            "Calculator",
-            "apps",
-            Some("node"),
-            None,
-            &settings,
-        )
-        .await
-        .expect("re-scaffold");
+        let source =
+            scaffold_with_settings(key, "Calculator", "apps", Some("node"), None, &settings)
+                .await
+                .expect("re-scaffold");
         assert_eq!(source, ScaffoldSource::Existing);
 
         let _ = std::fs::remove_dir_all(&tmp);

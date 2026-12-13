@@ -70,7 +70,7 @@
             <button class="btn-secondary" onclick="HandoffApp.exportAgents()" data-i18n="handoff-agents-export">Export CSV</button>
         </div>
         <div class="handoff-table-wrap" style="padding:24px">
-            <table class="sales-table">
+            <table class="sales-table" data-gb-table data-i18n-aria-label="handoff-tab-agents">
                 <thead><tr>
                     <th data-i18n="handoff-col-agent">Agent</th>
                     <th data-i18n="handoff-col-status">Status</th>
@@ -92,8 +92,8 @@
         </div>
         <div class="analytics-charts" id="analytics-charts"></div>
         <div class="handoff-table-wrap" style="padding:24px">
-            <h3 class="handoff-section-title" data-i18n="handoff-deflection-title">Top deflection reasons</h3>
-            <table class="sales-table">
+            <h3 class="handoff-section-title" id="handoff-deflection-heading" data-i18n="handoff-deflection-title">Top deflection reasons</h3>
+            <table class="sales-table" data-gb-table aria-labelledby="handoff-deflection-heading">
                 <thead><tr>
                     <th data-i18n="handoff-col-reason">Reason</th>
                     <th data-i18n="handoff-col-count">Count</th>
@@ -115,8 +115,8 @@
             <div class="loading-row"><div class="spinner"></div> <span data-i18n="xrm-loading">Loading…</span></div>
         </div>
         <div class="handoff-table-wrap" style="padding:24px">
-            <h3 class="handoff-section-title" data-i18n="handoff-recent-csat">Recent CSAT responses</h3>
-            <table class="sales-table">
+            <h3 class="handoff-section-title" id="handoff-csat-heading" data-i18n="handoff-recent-csat">Recent CSAT responses</h3>
+            <table class="sales-table" data-gb-table aria-labelledby="handoff-csat-heading">
                 <thead><tr>
                     <th data-i18n="handoff-col-date">Date</th>
                     <th data-i18n="handoff-col-customer">Customer</th>
@@ -135,7 +135,7 @@
             <input type="text" id="transcriptSearch" data-i18n-placeholder="handoff-placeholder-search-transcripts">
         </div>
         <div class="handoff-table-wrap" style="padding:24px">
-            <table class="sales-table">
+            <table class="sales-table" data-gb-table data-i18n-aria-label="handoff-tab-transcripts">
                 <thead><tr>
                     <th data-i18n="handoff-col-date">Date</th>
                     <th data-i18n="handoff-col-customer">Customer</th>
@@ -156,8 +156,8 @@
             <div class="loading-row"><div class="spinner"></div> <span data-i18n="xrm-loading">Loading…</span></div>
         </section>
         <div class="handoff-table-wrap" style="padding:24px;margin-top:16px">
-            <h3 class="handoff-section-title" data-i18n="handoff-sla-breaches-title">Active SLA breaches</h3>
-            <table class="sales-table">
+            <h3 class="handoff-section-title" id="handoff-sla-heading" data-i18n="handoff-sla-breaches-title">Active SLA breaches</h3>
+            <table class="sales-table" data-gb-table aria-labelledby="handoff-sla-heading">
                 <thead><tr>
                     <th data-i18n="handoff-col-conversation">Conversation</th>
                     <th data-i18n="handoff-col-customer">Customer</th>
@@ -251,6 +251,7 @@
 
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
+<script src="/suite/js/data-table.js?v=1"></script>
 <script src="/suite/handoff/modules/01_core.js?v=2"></script>
 <script src="/suite/handoff/modules/02_queue_agents.js?v=3"></script>
 <script src="/suite/handoff/modules/03_sla_transcripts.js?v=3"></script>

@@ -560,3 +560,12 @@ chat-drive-parity-copy-link = 링크 복사
 chat-oauth-connected = 공급자가 성공적으로 연결되었습니다.
 chat-oauth-not-completed = 공급자 연결이 완료되지 않았습니다.
 chat-oauth-retry = 다시 시도
+
+# #3465 — 전송하거나 초안을 잃지 않고 선택 항목을 채팅으로 인계
+selection-context-label = { $app } · { $type } · { $title }
+selection-context-remove = 컨텍스트 제거
+selection-context-announce = 컨텍스트 추가됨: { $title }. 초안은 유지되었습니다.
+selection-context-cleared = 컨텍스트가 제거되었습니다.
+selection-prefill-line = [컨텍스트: { $app } · { $type } · { $title } · #{ $id }]
+selection-type-text = 텍스트
+selection-type-item = 항목

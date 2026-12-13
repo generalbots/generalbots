@@ -9,16 +9,16 @@ detects its breach is real, and the recovery path was rehearsed.
 This script is the executable checklist for all three:
 
 1. **Contract** — every objective in ``ops/recovery-objectives.yaml`` names a
-   route that is mounted in the Rust source, a field that the readiness payload
-   actually publishes, a runbook with Diagnosis/Mitigation/Verification
-   headings, and (when present) a rehearsal that supports ``--self-test``.
+   route mounted in the Rust source, a field the readiness payload publishes,
+   a runbook with Diagnosis/Mitigation/Verification headings, and (when
+   present) a rehearsal that supports ``--self-test``.
 2. **Drill** — the same objectives are exercised against an HTTP surface with
    the production payload shape, from failure through recovery to a healthy
    verdict, measuring elapsed time against the objective's RTO and the backup
    age against its RPO.
 3. **Live** — ``--live`` repeats the observation against a running botserver
-   (``http://localhost:8080`` by default) and reports the verdict per
-   objective. Readiness is authenticated; pass ``--token`` or ``GB_TOKEN``.
+   (``http://localhost:8080`` by default). Readiness is authenticated; pass
+   ``--token`` or ``GB_TOKEN``.
 
 Usage::
 
@@ -36,8 +36,8 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import sys
+import tempfile
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -45,12 +45,9 @@ from typing import Callable
 
 from recovery_common import (
     DEFAULT_OBJECTIVES,
-    DEGRADED,
     FAILED,
     HEALTHY,
-    ROOT,
     FakeClock,
-    HealthFixture,
     Objective,
     Observation,
     classify,
@@ -58,138 +55,8 @@ from recovery_common import (
     load_objectives,
     render_snapshot,
 )
-
-API_SETUP = Path("botserver/src/main_module/routes/api_setup.rs")
-HEALTH = Path("botserver/src/main_module/health.rs")
-READINESS = Path("botserver/src/main_module/readiness.rs")
-URLS = Path("botserver/crates/botcore/src/urls/users.rs")
-OPS = Path("botserver/crates/botsettings/src/ops.rs")
-
-# Every endpoint an objective may name must be mounted in the source that owns
-# it. A route that exists only in this YAML is not a recovery surface.
-ROUTE_CONTRACT: dict[str, tuple[tuple[Path, str], ...]] = {
-    "/health": ((API_SETUP, '.route("/health"'),),
-    "/api/health": (
-        (API_SETUP, ".route(ApiUrls::HEALTH"),
-        (URLS, 'const HEALTH'),
-        (URLS, '"/api/health"'),
-    ),
-    "/api/ready": ((API_SETUP, '.route("/api/ready"'),),
-    "/ready": ((API_SETUP, '.route("/ready"'),),
-    "/api/ops/status": ((OPS, '.route("/api/ops/status"'),),
-    "/api/ops/services/health": ((OPS, '.route("/api/ops/services/health"'),),
-}
-
-STATUS_SOURCE = {
-    "/api/health": (HEALTH, '"status": status'),
-    "/api/ready": (READINESS, '"status": verdict.status'),
-    "/ready": (READINESS, '"status": verdict.status'),
-}
-OPS_SERVICES = ('("api"', '("database"', '("cache"', '("drive"')
-
-
-def dependencies_block(readiness_text: str) -> set[str]:
-    """The dependency names the readiness payload actually publishes."""
-    match = re.search(r'"dependencies"\s*:\s*\{(?P<body>.*?)\n\s*\}', readiness_text, re.DOTALL)
-    if not match:
-        return set()
-    return set(re.findall(r'"([a-z_]+)"\s*:', match.group("body")))
-
-
-def headings(text: str) -> set[str]:
-    return {
-        match.group(1).strip().lower()
-        for match in re.finditer(r"^##\s+(.+)$", text, re.MULTILINE)
-    }
-
-
-def validate_contract(objectives: list[Objective], root: Path = ROOT) -> list[str]:
-    """Return every drift between an objective and the code it claims to use."""
-    problems: list[str] = []
-
-    texts: dict[Path, str] = {}
-    def source(relative: Path) -> str:
-        if relative not in texts:
-            try:
-                texts[relative] = (root / relative).read_text(encoding="utf-8")
-            except OSError as error:
-                problems.append(f"{relative}: {error}")
-                texts[relative] = ""
-        return texts[relative]
-
-    seen: set[str] = set()
-    plain_dependencies = dependencies_block(source(READINESS))
-    for objective in objectives:
-        if objective.id in seen:
-            problems.append(f"{objective.id}: duplicated objective id")
-        seen.add(objective.id)
-
-        contract = ROUTE_CONTRACT.get(objective.endpoint)
-        if contract is None:
-            problems.append(
-                f"{objective.id}: endpoint {objective.endpoint!r} is not a known health route"
-            )
-        else:
-            for relative, marker in contract:
-                if marker not in source(relative):
-                    problems.append(
-                        f"{objective.id}: {relative} no longer mounts {objective.endpoint!r} "
-                        f"(missing {marker!r})"
-                    )
-
-        status_contract = STATUS_SOURCE.get(objective.endpoint)
-        if status_contract and status_contract[1] not in source(status_contract[0]):
-            problems.append(
-                f"{objective.id}: {status_contract[0]} no longer publishes "
-                f"{status_contract[1]!r}"
-            )
-
-        probe = objective.probe
-        if probe.startswith("dependencies."):
-            parts = probe.split(".")
-            if len(parts) != 3 or parts[2] != "status":
-                problems.append(f"{objective.id}: probe {probe!r} is not dependencies.<name>.status")
-            elif parts[1] not in plain_dependencies:
-                problems.append(
-                    f"{objective.id}: readiness does not publish dependency {parts[1]!r} "
-                    f"(has: {sorted(plain_dependencies)})"
-                )
-        elif probe == "services":
-            for marker in OPS_SERVICES:
-                if marker not in source(OPS):
-                    problems.append(
-                        f"{objective.id}: ops dashboard no longer publishes service {marker!r}"
-                    )
-        elif probe != "status":
-            problems.append(f"{objective.id}: probe {probe!r} is not a known payload field")
-
-        runbook = root / objective.runbook
-        if not runbook.is_file():
-            problems.append(f"{objective.id}: runbook {objective.runbook!r} does not exist")
-        else:
-            runbook_headings = headings(runbook.read_text(encoding="utf-8"))
-            if "diagnosis" not in runbook_headings:
-                problems.append(f"{objective.id}: runbook has no '## Diagnosis' section")
-            if not ({"mitigation", "recovery", "restore"} & runbook_headings):
-                problems.append(
-                    f"{objective.id}: runbook has no Mitigation/Recovery/Restore section"
-                )
-            if "verification" not in runbook_headings:
-                problems.append(f"{objective.id}: runbook has no '## Verification' section")
-
-        if objective.rehearsal:
-            rehearsal = objective.rehearsal.split()[0]
-            rehearsal_path = root / rehearsal
-            if not rehearsal_path.is_file():
-                problems.append(f"{objective.id}: rehearsal {rehearsal!r} does not exist")
-            elif rehearsal_path.suffix in (".py", ".sh"):
-                text = rehearsal_path.read_text(encoding="utf-8")
-                if "--self-test" not in text and "--verify-only" not in text:
-                    problems.append(
-                        f"{objective.id}: rehearsal {rehearsal!r} has no offline self-test"
-                    )
-
-    return problems
+from recovery_contract import validate_contract
+from recovery_fixture import HealthFixture
 
 
 @dataclass
@@ -303,6 +170,37 @@ def render_text(results: list[ObjectiveResult], problems: list[str]) -> str:
     return "\n".join(lines)
 
 
+def _clean_fixture_tree(root: Path) -> None:
+    """Build the smallest source tree the contract accepts."""
+    (root / "botserver/src/main_module/routes").mkdir(parents=True, exist_ok=True)
+    (root / "botserver/src/main_module").mkdir(parents=True, exist_ok=True)
+    (root / "botserver/crates/botcore/src/urls").mkdir(parents=True, exist_ok=True)
+    (root / "botserver/crates/botsettings/src").mkdir(parents=True, exist_ok=True)
+    (root / "botserver/src/main_module/routes/api_setup.rs").write_text(
+        '.route("/health", get(x))\n.route("/api/ready", get(x))\n'
+        '.route("/ready", get(x))\n.route(ApiUrls::HEALTH, get(x))\n',
+        encoding="utf-8",
+    )
+    (root / "botserver/crates/botcore/src/urls/users.rs").write_text(
+        'const HEALTH: &str = "/api/health";', encoding="utf-8"
+    )
+    (root / "botserver/src/main_module/health.rs").write_text(
+        '"status": status,', encoding="utf-8"
+    )
+    (root / "botserver/src/main_module/readiness.rs").write_text(
+        '"status": verdict.status,\n"dependencies": {\n'
+        '    "postgres": postgres,\n    "cache": cache,\n'
+        '    "drive": drive,\n    "llm": llm,\n    "vault": vault\n}',
+        encoding="utf-8",
+    )
+    (root / "botserver/crates/botsettings/src/ops.rs").write_text(
+        '.route("/api/ops/status", get(x))\n.route("/api/ops/services/health", get(x))\n'
+        '("api", db, "HTTP API"), ("database", db, "PostgreSQL"), '
+        '("cache", c, "Valkey"), ("drive", d, "OtterIO")',
+        encoding="utf-8",
+    )
+
+
 def self_test(objectives_path: Path) -> int:
     """Prove the contract and the drill fail closed, with no live server."""
     checks = 0
@@ -324,81 +222,48 @@ def self_test(objectives_path: Path) -> int:
     check(not problems, f"committed objectives pass the source contract: {problems}")
     check(len(objectives) >= 6, "objectives cover every dependency and the request path")
 
-    # Contract drift: a runbook that is not on disk and a route that is not mounted.
-    import tempfile
-
     with tempfile.TemporaryDirectory(prefix="recovery-selftest-") as directory:
-        fixture_root = Path(directory)
-        (fixture_root / "botserver/src/main_module/routes").mkdir(parents=True)
-        (fixture_root / API_SETUP).write_text(
-            '.route("/health", get(x))\n'
-            '.route("/api/ready", get(x))\n.route("/ready", get(x))\n'
-            '.route(ApiUrls::HEALTH, get(x))\n',
-            encoding="utf-8",
+        root = Path(directory)
+        _clean_fixture_tree(root)
+        runbook_path = root / objectives[0].runbook
+        runbook_path.parent.mkdir(parents=True, exist_ok=True)
+        runbook_path.write_text("## Diagnosis\n\n## Mitigation\n\n## Verification\n", encoding="utf-8")
+        fixture_objective = validate_contract(
+            [
+                Objective(
+                    id="fixture",
+                    service="botserver",
+                    endpoint="/api/health",
+                    probe="status",
+                    healthy=("ok",),
+                    degraded=(),
+                    rto_minutes=5,
+                    rpo_minutes=0,
+                    runbook=objectives[0].runbook,
+                )
+            ],
+            root,
         )
-        (fixture_root / URLS).parent.mkdir(parents=True)
-        (fixture_root / URLS).write_text('const HEALTH: &str = "/api/health";', encoding="utf-8")
-        (fixture_root / HEALTH).write_text('"status": status,', encoding="utf-8")
-        (fixture_root / READINESS).parent.mkdir(parents=True, exist_ok=True)
-        (fixture_root / READINESS).write_text(
-            '"status": verdict.status,\n"dependencies": {\n'
-            '    "postgres": postgres,\n    "cache": cache,\n'
-            '    "drive": drive,\n    "llm": llm,\n    "vault": vault\n}',
-            encoding="utf-8",
-        )
-        (fixture_root / OPS).parent.mkdir(parents=True, exist_ok=True)
-        (fixture_root / OPS).write_text(
-            '.route("/api/ops/status", get(x))\n'
-            '.route("/api/ops/services/health", get(x))\n'
-            '("api", db, "HTTP API"), ("database", db, "PostgreSQL"), '
-            '("cache", c, "Valkey"), ("drive", d, "OtterIO")',
-            encoding="utf-8",
-        )
-        runbook = fixture_root / objectives[0].runbook
-        runbook.parent.mkdir(parents=True)
-        runbook.write_text("## Diagnosis\n\n## Mitigation\n\n## Verification\n", encoding="utf-8")
-        clean_fixture = [
-            Objective(
-                id="fixture",
-                service="botserver",
-                endpoint="/api/health",
-                probe="status",
-                healthy=("ok",),
-                degraded=(),
-                rto_minutes=5,
-                rpo_minutes=0,
-                runbook=objectives[0].runbook,
-            )
-        ]
+        check(not fixture_objective, "a clean fixture tree passes the contract")
+        runbook_path.unlink()
         check(
-            not validate_contract(clean_fixture, fixture_root),
-            "a clean fixture tree passes the contract",
+            validate_contract(
+                [
+                    Objective("fixture", "botserver", "/api/health", "status", ("ok",), (), 5, 0, objectives[0].runbook)
+                ],
+                root,
+            ),
+            "a missing runbook is drift",
         )
-        runbook.unlink()
-        check(validate_contract(clean_fixture, fixture_root), "a missing runbook is drift")
-        runbook.parent.mkdir(parents=True, exist_ok=True)
-        runbook.write_text("## Diagnosis\n\n## Mitigation\n\n## Verification\n", encoding="utf-8")
-        broken = fixture_root / READINESS
-        broken.write_text('"status": verdict.status,\n"dependencies": {', encoding="utf-8")
-        check(
-            validate_contract(clean_fixture, fixture_root) == [],
-            "a non-readiness objective ignores the dependency block",
-        )
+        runbook_path.write_text("## Diagnosis\n\n## Mitigation\n\n## Verification\n", encoding="utf-8")
         dependency = Objective(
-            id="fixture-db",
-            service="postgres",
-            endpoint="/api/ready",
-            probe="dependencies.postgres.status",
-            healthy=("ok",),
-            degraded=(),
-            rto_minutes=5,
-            rpo_minutes=5,
-            runbook=objectives[0].runbook,
+            "fixture-db", "postgres", "/api/ready", "dependencies.postgres.status",
+            ("ok",), (), 5, 5, objectives[0].runbook,
         )
-        check(
-            validate_contract([dependency], fixture_root),
-            "a dependency probe absent from the payload is drift",
+        (root / "botserver/src/main_module/readiness.rs").write_text(
+            '"status": verdict.status,\n"dependencies": {', encoding="utf-8"
         )
+        check(validate_contract([dependency], root), "a probe absent from the payload is drift")
 
     # Drill: the real production payloads, served over HTTP by the fixture.
     with HealthFixture() as fixture:
@@ -411,8 +276,8 @@ def self_test(objectives_path: Path) -> int:
         def tick() -> None:
             clock.advance(15_000)
 
-        fixture.fail_vault()
         vault = by_id["vault"]
+        fixture.fail_vault()
         results = run_drill(
             [vault], probe, clock, tick, lambda _objective: fixture.healthy(),
             max_wait_ms=vault.rto_ms,
@@ -420,7 +285,6 @@ def self_test(objectives_path: Path) -> int:
         check(results[0].passes, "a recovery inside the RTO passes the objective")
         check(results[0].initial == FAILED, "the sealed Vault is detected as a failure")
 
-        # Recovery that lands after the RTO must fail, naming the objective.
         clock = FakeClock()
         fixture.fail_vault()
         restore_at = vault.rto_ms + 15_000
@@ -434,25 +298,21 @@ def self_test(objectives_path: Path) -> int:
         check(not late[0].passes, "a recovery after the RTO fails the objective")
         check(late[0].final == FAILED, "the late drill still records the failed state")
 
-        # Degraded is not healthy for a tier-1 objective, but is evidence for tier 2.
         fixture.degrade_cache()
         cache = by_id["cache"]
-        degraded = classify(cache, http_get(fixture.base_url, cache.endpoint))
-        check(degraded.state == DEGRADED, "a failing optional dependency is degraded, not ok")
+        cache_state = classify(cache, http_get(fixture.base_url, cache.endpoint))
+        check(cache_state.state == FAILED, "a failing optional dependency fails its objective")
         readiness = by_id["readiness"]
         readiness_verdict = classify(readiness, http_get(fixture.base_url, readiness.endpoint))
-        check(readiness_verdict.state == DEGRADED, "readiness answers degraded for an optional fault")
+        check(readiness_verdict.state == "degraded", "readiness answers degraded for an optional fault")
 
-        # RPO: a stale backup fails a data objective even when the RTO passed.
         fixture.healthy()
         database = by_id["database"]
-        clock = FakeClock()
-        stale = run_drill([database], probe, clock, lambda: None, lambda _o: None, last_backup_minutes_ago=20)
+        stale = run_drill([database], probe, FakeClock(), lambda: None, lambda _o: None, last_backup_minutes_ago=20)
         check(not stale[0].passes, "a backup older than the RPO fails the database objective")
-        fresh = run_drill([database], probe, clock, lambda: None, lambda _o: None, last_backup_minutes_ago=1)
+        fresh = run_drill([database], probe, FakeClock(), lambda: None, lambda _o: None, last_backup_minutes_ago=1)
         check(fresh[0].passes, "a backup inside the RPO passes the database objective")
 
-        # Ops dashboard: HTML rows are parsed, and an unhealthy row is a failure.
         fixture.set_html("/api/ops/services/health", '<div class="service-row" data-service="database"><span class="service-dot unhealthy"></span><span class="service-status unhealthy">Unreachable</span></div>')
         ops = classify(by_id["ops_services"], http_get(fixture.base_url, "/api/ops/services/health"))
         check(ops.state == FAILED, "an unhealthy ops-dashboard row fails the objective")

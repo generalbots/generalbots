@@ -412,6 +412,8 @@ error-collab-recipient-outside-workspace = Этот аккаунт принад�
 # --- #3427 attendant flow errors ---
 error-attendance-not-queued = Этот разговор не ожидает оператора.
 error-attendance-already-claimed = Этот разговор уже взял другой оператор.
+error-attendance-queue-empty = В очереди нет ожидающих обращений.
+error-attendance-unavailable = Очередь обслуживания сейчас недоступна. Повторите попытку.
 error-attendance-join-required = Станьте оператором, чтобы взять этот разговор.
 error-attendance-not-owner = Этот разговор принадлежит другому оператору.
 error-attendance-agent-not-found = Этот оператор не подключился к консоли.

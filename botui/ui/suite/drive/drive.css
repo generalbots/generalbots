@@ -20,3 +20,89 @@
 }
 .drive-removable-device small { opacity: 0.7; font-size: var(--text-2xs); }
 .drive-removable-device button { min-height: 44px; padding: 0 12px; }
+
+/* #3494 — drag-to-folder, destination preview and undo. */
+.drive-file-item.move-dragging { opacity: .45; }
+.drive-file-item.move-drop-target,
+.file-card.move-drop-target {
+  outline: 2px solid var(--id-accent);
+  outline-offset: -2px;
+  background: var(--id-accent-soft);
+}
+
+.drive-undo-move {
+  position: fixed;
+  inset-inline-start: var(--id-space-4);
+  inset-block-end: var(--id-space-4);
+  z-index: var(--z-overlay, 1600);
+  min-height: 34px;
+  padding: 0 var(--id-space-3);
+  border: 1px solid var(--id-accent);
+  border-radius: var(--id-radius-pill);
+  background: var(--id-surface-solid);
+  color: var(--id-accent-text);
+  font: inherit;
+  font-size: var(--id-text-xs);
+  font-weight: 600;
+  box-shadow: var(--id-shadow-float);
+  cursor: pointer;
+}
+.drive-undo-move[hidden] { display: none; }
+.drive-undo-move:hover { background: var(--id-accent-soft); }
+.drive-undo-move:focus-visible { outline: none; box-shadow: var(--id-focus); }
+
+.drive-move-modal {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-overlay, 1600);
+  display: grid;
+  place-items: center;
+  padding: var(--id-space-3);
+  background: var(--id-overlay);
+}
+.drive-move-box {
+  width: min(460px, 100%);
+  max-height: 86vh;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-2);
+  padding: var(--id-space-4);
+  background: var(--id-surface-solid);
+  color: var(--id-ink);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-panel);
+  box-shadow: var(--id-shadow-float);
+}
+.drive-move-head { display: flex; align-items: center; justify-content: space-between; gap: var(--id-space-2); }
+.drive-move-head h3 { margin: 0; font-size: var(--id-text-md); }
+.drive-move-close { border: 0; background: transparent; color: var(--id-muted); font: inherit; font-size: var(--id-text-lg); cursor: pointer; }
+.drive-move-close:hover { color: var(--id-ink); }
+.drive-move-count { margin: 0; color: var(--id-muted); font-size: var(--id-text-xs); }
+.drive-move-field { display: flex; flex-direction: column; gap: 4px; font-size: var(--id-text-xs); color: var(--id-muted); }
+.drive-move-field input {
+  width: 100%;
+  min-height: 32px;
+  padding: 0 var(--id-space-2);
+  font: inherit;
+  font-size: var(--id-text-sm);
+  color: var(--id-ink);
+  background: var(--id-paper);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+}
+.drive-move-field input:focus-visible { outline: none; box-shadow: var(--id-focus); }
+.drive-move-preview { margin: 0; min-height: 1.2em; font-size: var(--id-text-xs); color: var(--id-muted); }
+.drive-move-preview[data-state="error"] { color: var(--id-danger-text); }
+.drive-move-report { font-size: var(--id-text-xs); }
+.drive-move-report[hidden] { display: none; }
+.drive-move-summary { margin: 0 0 var(--id-space-2); color: var(--id-success-text); }
+.drive-move-failures { margin: 0; color: var(--id-danger-text); }
+.drive-move-report ul { margin: 4px 0 0; padding-inline-start: var(--id-space-4); color: var(--id-danger-text); }
+.drive-move-actions { display: flex; justify-content: flex-end; gap: var(--id-space-2); }
+
+@media (max-width: 520px) {
+  .drive-undo-move { inset-inline-start: var(--id-space-2); inset-block-end: var(--id-space-2); }
+  .drive-move-actions .btn-secondary,
+  .drive-move-actions .btn-primary { flex: 1 1 auto; }
+}

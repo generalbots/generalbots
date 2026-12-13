@@ -2,33 +2,21 @@
 """Shared pieces of the recovery and incident checklists (#3586, #3587).
 
 Both executable checklists read the same declarative objectives and probe the
-same real health surfaces, so the parsing, the HTTP fixture and the status
+same real health surfaces, so the parsing, the payload shapes and the status
 classification live here instead of being copied twice.
 
-The fixture is deliberately shaped like the production payloads:
-
-* ``GET /health`` and ``GET /api/health`` — public liveness, ``200`` or ``503``
-  with ``status``, ``service``, ``version``, ``tls`` and, when the process
-  cannot serve, one coarse ``reason`` (``vault: sealed``).
-* ``GET /api/ready`` and ``GET /ready`` — authenticated dependency readiness
-  with ``status``, ``failing[]``, ``reasons[]`` and one probe per dependency.
-* ``GET /api/ops/status`` and ``GET /api/ops/services/health`` — the operator
-  dashboard JSON/HTML used by the on-call rotation.
-
-Every path and field is asserted against the Rust source by
-``scripts/recovery_objectives.py``, so a fixture that drifts is caught offline.
+The fixture HTTP server lives in ``recovery_fixture.py``; this module stays
+import-light so a contract check needs neither a socket nor a thread.
 """
 
 from __future__ import annotations
 
 import json
 import re
-import threading
 import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Callable
 
@@ -228,98 +216,8 @@ def ops_services_html(failing: list[str] | None = None) -> str:
 
 
 # ---------------------------------------------------------------------------
-# In-process HTTP fixture: real routes, real status codes, no network.
+# HTTP reads and classification.
 # ---------------------------------------------------------------------------
-class _Handler(BaseHTTPRequestHandler):
-    server: "HealthFixture"
-
-    def do_GET(self) -> None:  # noqa: N802 — http.server API
-        path = self.path.split("?", 1)[0]
-        self.server.requests.append(path)
-        status, content_type, body = self.server.responses.get(
-            path, (404, "application/json", '{"error":"not found"}')
-        )
-        payload = body.encode("utf-8")
-        self.send_response(status)
-        self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(payload)))
-        self.send_header("Cache-Control", "no-store")
-        self.end_headers()
-        self.wfile.write(payload)
-
-    def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
-        return
-
-
-class HealthFixture:
-    """A local botserver surface with the production payload contract."""
-
-    def __init__(self) -> None:
-        self.responses: dict[str, tuple[int, str, str]] = {}
-        self.requests: list[str] = []
-        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
-        self.httpd.daemon_threads = True
-        self.httpd.requests = self.requests
-        self.httpd.responses = self.responses
-        self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
-        self._serve()
-
-    def _serve(self) -> None:
-        for path in ("/health", "/api/health"):
-            self.set_json(path, 200, liveness_body())
-        for path in ("/api/ready", "/ready"):
-            self.set_json(path, 200, readiness_body())
-        self.set_json("/api/ops/status", 200, ops_status_body())
-        self.set_html("/api/ops/services/health", ops_services_html())
-
-    @property
-    def base_url(self) -> str:
-        host, port = self.httpd.server_address[:2]
-        return f"http://{host}:{port}"
-
-    def set_json(self, path: str, status: int, body: dict[str, Any]) -> None:
-        self.responses[path] = (status, "application/json", json.dumps(body))
-
-    def set_html(self, path: str, body: str, status: int = 200) -> None:
-        self.responses[path] = (status, "text/html; charset=utf-8", body)
-
-    def healthy(self) -> None:
-        self._serve()
-
-    def fail_vault(self, state: str = "sealed") -> None:
-        for path in ("/health", "/api/health"):
-            self.set_json(path, 503, liveness_body("unavailable", f"vault: {state}"))
-        for path in ("/api/ready", "/ready"):
-            self.set_json(path, 503, readiness_body(["vault"], vault=state))
-        self.set_json("/api/ops/status", 200, ops_status_body(cache=True))
-        self.set_html("/api/ops/services/health", ops_services_html(["cache"]))
-
-    def fail_database(self) -> None:
-        for path in ("/health", "/api/health"):
-            self.set_json(path, 503, liveness_body("unavailable", "postgres: probe failed"))
-        for path in ("/api/ready", "/ready"):
-            self.set_json(path, 503, readiness_body(["postgres"]))
-        self.set_json("/api/ops/status", 200, ops_status_body(database=False))
-        self.set_html("/api/ops/services/health", ops_services_html(["database"]))
-
-    def degrade_cache(self) -> None:
-        for path in ("/api/ready", "/ready"):
-            self.set_json(path, 200, readiness_body(["cache"]))
-        self.set_html("/api/ops/services/health", ops_services_html(["cache"]))
-
-    def close(self) -> None:
-        if self.thread.is_alive():
-            self.httpd.shutdown()
-            self.thread.join(timeout=5)
-        self.httpd.server_close()
-
-    def __enter__(self) -> "HealthFixture":
-        return self
-
-    def __exit__(self, *_exc: object) -> None:
-        self.close()
-
-
 def http_get(base_url: str, path: str, token: str | None = None, timeout: float = 2.0) -> Observation:
     """Read one real health path; HTTP errors are observations, not exceptions."""
     started = time.monotonic()
@@ -334,6 +232,7 @@ def http_get(base_url: str, path: str, token: str | None = None, timeout: float 
     except urllib.error.HTTPError as error:
         raw = error.read().decode("utf-8", "replace")
         status = error.code
+        error.close()
     except (urllib.error.URLError, TimeoutError, OSError) as error:
         elapsed = (time.monotonic() - started) * 1000.0
         return Observation(path, 0, "", elapsed, str(error))
@@ -404,6 +303,18 @@ def render_snapshot(objective: Objective, observation: Observation) -> str:
         f"{objective.id}: {observation.path} HTTP {observation.status or 'ERR'} "
         f"in {observation.elapsed_ms:.1f}ms"
     )
+
+
+def headings(text: str) -> set[str]:
+    """Heading titles plus their first word, so `## Mitigation — disk` is Mitigation."""
+    titles: set[str] = set()
+    for match in re.finditer(r"^##\s+(.+)$", text, re.MULTILINE):
+        title = match.group(1).strip().lower()
+        titles.add(title)
+        first = re.split(r"[\s—–\-]", title, maxsplit=1)[0].strip(" ,:.")
+        if first:
+            titles.add(first)
+    return titles
 
 
 Clock = Callable[[], int]

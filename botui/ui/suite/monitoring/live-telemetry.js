@@ -28,6 +28,8 @@
         return window.gbT ? window.gbT(key, fallback) : fallback;
     }
 
+    var live = null;
+
     function formatTime(value) {
         if (!value) return "";
         var parsed = new Date(value);
@@ -65,6 +67,8 @@
     function setStatus(stateName, text, stamp) {
         var strip = document.querySelector("#telemetry-status");
         if (!strip) return;
+        var previous = strip.getAttribute("data-telemetry-state");
+        var changed = previous !== stateName;
         strip.setAttribute("data-telemetry-state", stateName);
         var dot = strip.querySelector(".telemetry-dot");
         if (dot) dot.setAttribute("data-telemetry-state", stateName);
@@ -84,6 +88,16 @@
         }
         var retry = strip.querySelector("[data-telemetry-retry]");
         if (retry) retry.hidden = stateName === "live";
+        // The visible stamp changes every poll; only a state transition is a
+        // meaningful announcement. Stale/offline are service warnings and keep
+        // their severity and time in the assertive announcement.
+        if (changed && window.GBLiveUpdates) {
+            var urgent = stateName === "stale" || stateName === "offline";
+            window.GBLiveUpdates.announce(
+                text + (stamp ? " — " + t("monitoring-telemetry-updated", "Updated") + " " + stamp : ""),
+                urgent ? "critical" : "normal"
+            );
+        }
     }
 
     function renderMetric(sample) {
@@ -236,7 +250,8 @@
                     throw new Error("telemetry disconnected");
                 }
                 state.lastOk = snapshot.generated_at;
-                evaluate(snapshot);
+                if (live) live.offer(snapshot);
+                else evaluate(snapshot);
                 var core = state.root ? state.root.querySelector("[data-telemetry-core-status]") : null;
                 if (core) core.textContent = t("monitoring-telemetry-live", "Live telemetry");
             })
@@ -266,6 +281,20 @@
     stop();
     state.root = root;
     state.attached = true;
+    if (live) {
+        live.destroy();
+        live = null;
+    }
+    if (window.GBLiveUpdates) {
+        live = window.GBLiveUpdates.create({
+            root: root,
+            pause: "#monitoring-pause-updates",
+            pending: "#monitoring-pending",
+            onApply: evaluate,
+            onPause: function () { setRootState("paused"); },
+            onResume: function () { poll(); }
+        });
+    }
     setRootState("unknown");
     bindRetry();
     state.poll = poll;

@@ -13,7 +13,7 @@ mod types;
 pub use service::IncidentExerciseService;
 pub use types::*;
 
-use super::IncidentSeverity;
+pub(crate) use super::IncidentSeverity;
 
 /// Failure modes of the tabletop state machine.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -28,11 +28,8 @@ pub enum ExerciseError {
         action: &'static str,
     },
     #[error("role '{actor}' is not the owner of '{action}'")]
-    UnauthorizedActor {
-        actor: String,
-        action: &'static str,
-    },
-    #[error("synthetic event is classified as {} and cannot be escalated as a security incident", .classification.as_str())]
+    UnauthorizedActor { actor: String, action: &'static str },
+    #[error("synthetic event is not a security incident")]
     NotSecurityIncident { classification: EventClassification },
     #[error("communication review must be approved before recovery authorization")]
     CommunicationNotApproved,

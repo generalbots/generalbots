@@ -20,6 +20,7 @@ use super::*;
 use diesel::dsl::sql;
 use diesel::sql_types::Bool;
 use diesel::Connection;
+use serde::Deserialize;
 
 /// Body of `POST /api/attendance/claim-next`.
 #[derive(Debug, Clone, Deserialize)]
@@ -106,10 +107,7 @@ fn is_claimable(context: &serde_json::Value) -> bool {
 
 /// Queue order, identical to the console: higher priority first, then the
 /// longest wait, then a stable tie-breaker so two readers never disagree.
-fn older_first(
-    left: &UserSession,
-    right: &UserSession,
-) -> std::cmp::Ordering {
+fn older_first(left: &UserSession, right: &UserSession) -> std::cmp::Ordering {
     priority_of(&right.context_data)
         .cmp(&priority_of(&left.context_data))
         .then_with(|| {
@@ -134,7 +132,6 @@ fn claim_in_transaction(
             .filter(user_sessions::branch_id.eq(branch))
             .order(user_sessions::updated_at.desc())
             .then_order_by(user_sessions::id.asc())
-            .limit(500)
             .for_update()
             .load(tx)?;
 
@@ -194,7 +191,7 @@ pub async fn claim_next_conversation(
 ) -> impl IntoResponse {
     let locale = locale_from_headers(&headers);
 
-    let Some(agent_id) = super::normalize_agent_id(&request.attendant_id) else {
+    let Some(agent_id) = super::agents::normalize_agent_id(&request.attendant_id) else {
         return (
             StatusCode::BAD_REQUEST,
             Json(serde_json::json!({
@@ -208,11 +205,12 @@ pub async fn claim_next_conversation(
         let pool = config.pool.clone();
         let get_default_bot = config.get_default_bot.clone();
         move || {
-            let mut conn = pool
-                .get()
-                .map_err(|e| ClaimError::Unavailable(format!("connection pool unavailable: {e}")))?;
+            let mut conn = pool.get().map_err(|e| {
+                ClaimError::Unavailable(format!("connection pool unavailable: {e}"))
+            })?;
             let branch = get_default_bot(&mut conn);
-            let agent = super::joined_agent(&mut conn, branch, agent_id).ok_or(ClaimError::Denied)?;
+            let agent =
+                super::joined_agent(&mut conn, branch, agent_id).ok_or(ClaimError::Denied)?;
             let outcome = claim_in_transaction(&mut conn, branch, &agent)?;
             if let ClaimOutcome::Claimed {
                 bot_id,
@@ -274,11 +272,17 @@ pub async fn claim_next_conversation(
                 "reason": "claim_conflict",
                 "timestamp": Utc::now().to_rfc3339(),
             }));
-            api_error(&locale, StatusCode::CONFLICT, "error-attendance-already-claimed")
+            api_error(
+                &locale,
+                StatusCode::CONFLICT,
+                "error-attendance-already-claimed",
+            )
         }
-        Ok(Err(ClaimError::Denied)) => {
-            api_error(&locale, StatusCode::FORBIDDEN, "error-attendance-join-required")
-        }
+        Ok(Err(ClaimError::Denied)) => api_error(
+            &locale,
+            StatusCode::FORBIDDEN,
+            "error-attendance-join-required",
+        ),
         Ok(Err(ClaimError::Unavailable(e))) => {
             log::warn!("claim_next unavailable: {e}");
             api_error(
@@ -378,7 +382,9 @@ mod tests {
         let mut context = waiting(9, "2026-01-01T00:00:00Z");
         assert_eq!(priority_of(&context), 3);
         context["priority"] = serde_json::json!(-2);
-        context.as_object_mut().map(|map| map.remove("transfer_priority"));
+        if let Some(map) = context.as_object_mut() {
+            map.remove("transfer_priority");
+        }
         assert_eq!(priority_of(&context), 0);
     }
 

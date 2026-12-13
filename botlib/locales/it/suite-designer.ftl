@@ -36,3 +36,23 @@ designer-node-parallel = Parallelo
 
 # semantic i18n key (#2542)
 designer-node-knowledge-base = Base di conoscenza
+
+designer-align-title = Allinea
+designer-align-left = Allinea a sinistra
+designer-align-center = Centra
+designer-align-right = Allinea a destra
+designer-align-top = Allinea in alto
+designer-align-middle = Allinea al centro
+designer-align-bottom = Allinea in basso
+designer-hierarchy-title = Componenti sulla tela
+designer-hierarchy-empty = Nessun componente ancora
+designer-locked = Gli elementi bloccati non possono essere spostati
+designer-align-needs-selection = Seleziona almeno due componenti da allineare
+designer-select-first = Seleziona prima un componente.
+designer-no-better-alignment = Questo componente è già allineato con i vicini.
+designer-align-x = Sposta su X di
+designer-align-y = Sposta su Y di
+designer-align-preview = L’anteprima si applica solo scegliendo Applica.
+designer-suggest-alignment = Suggerisci un allineamento migliore
+designer-geometry = Geometria
+designer-lock = Blocca posizione

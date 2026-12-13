@@ -180,20 +180,48 @@
     }
 
     function configureAria(root, state) {
-        root.querySelectorAll("[data-tab]").forEach(function (tab) {
+        var tabs = Array.from(root.querySelectorAll("[data-tab]"));
+        var selected = tabs.find(function (tab) { return tab.dataset.tab === state.activeTab; }) || tabs[0];
+        tabs.forEach(function (tab) {
             var name = tab.dataset.tab;
             var panel = root.querySelector('[data-panel="' + name + '"]');
             tab.id = state.uid + "-tab-" + name;
+            tab.setAttribute("aria-selected", String(tab === selected));
+            tab.tabIndex = tab === selected ? 0 : -1;
+            if (!panel) {
+                tab.removeAttribute("aria-controls");
+                return;
+            }
             panel.id = state.uid + "-panel-" + name;
-            tab.setAttribute("aria-controls", panel.id);
+            panel.setAttribute("role", "tabpanel");
             panel.setAttribute("aria-labelledby", tab.id);
+            if (typeof panel.hasAttribute !== "function" || !panel.hasAttribute("tabindex")) {
+                panel.setAttribute("tabindex", "0");
+            }
+            tab.setAttribute("aria-controls", panel.id);
         });
+        var panelNames = Array.from(root.querySelectorAll("[data-panel]")).map(function (panel) {
+            return panel.dataset.panel;
+        });
+        if (panelNames.indexOf(state.activeTab) === -1 && selected) {
+            state.activeTab = selected.dataset.tab;
+        }
+        var categoryPanel = root.querySelector("[data-category-panel]");
+        if (categoryPanel) {
+            categoryPanel.id = state.uid + "-category-panel";
+            categoryPanel.setAttribute("role", "tabpanel");
+            if (typeof categoryPanel.hasAttribute !== "function" || !categoryPanel.hasAttribute("tabindex")) {
+                categoryPanel.setAttribute("tabindex", "0");
+            }
+        }
         var title = root.querySelector("[data-detail-title]");
         var detail = root.querySelector("[data-detail-panel]");
-        root.querySelector("[data-category-panel]").id = state.uid + "-category-panel";
-        title.id = state.uid + "-detail-title";
-        detail.setAttribute("aria-labelledby", title.id);
+        if (title && detail) {
+            title.id = state.uid + "-detail-title";
+            detail.setAttribute("aria-labelledby", title.id);
+        }
     }
+    namespace.configureAria = configureAria;
 
     namespace.initializeRoot = function (root) {
         if (root.dataset.integrationsReady === "true") {

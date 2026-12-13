@@ -14,3 +14,41 @@
 .gb-notepad-foot { display: flex; align-items: center; gap: var(--id-space-2); min-height: 24px; font-size: var(--text-2xs); color: var(--id-muted); }
 .gb-notepad-foot #gb-notepad-retry { margin-left: auto; }
 .gb-notepad-foot #gb-notepad-retry[hidden] { display: none !important; }
+
+/* #3540 — inline find/replace strip above the writing surface. */
+.gb-notepad-find {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--id-space-1);
+  padding: var(--id-space-2);
+  border-bottom: 1px solid var(--id-line);
+  background: var(--id-surface-2);
+}
+
+.gb-notepad-find[hidden] {
+  display: none;
+}
+
+.gb-notepad-find-input {
+  min-width: 8ch;
+  flex: 1 1 10ch;
+  padding: 4px 8px;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface-solid);
+  color: var(--id-ink);
+  font-size: var(--id-text-sm);
+}
+
+.gb-notepad-find-count {
+  min-width: 6ch;
+  font-size: var(--text-2xs);
+  color: var(--id-muted);
+  text-align: center;
+}
+
+.gb-notepad-find-input:focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
+}

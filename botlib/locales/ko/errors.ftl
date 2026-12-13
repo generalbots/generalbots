@@ -383,6 +383,8 @@ error-collab-recipient-outside-workspace = 해당 계정은 다른 작업 공간
 # --- #3427 attendant flow errors ---
 error-attendance-not-queued = 이 대화는 상담원을 기다리고 있지 않습니다.
 error-attendance-already-claimed = 다른 상담원이 이미 이 대화를 맡았습니다.
+error-attendance-queue-empty = 대기열에 대기 중인 대화가 없습니다.
+error-attendance-unavailable = 상담 대기열을 현재 사용할 수 없습니다. 다시 시도하세요.
 error-attendance-join-required = 이 대화를 맡기 전에 상담원으로 참여하세요.
 error-attendance-not-owner = 이 대화는 다른 상담원의 것입니다.
 error-attendance-agent-not-found = 해당 상담원은 콘솔에 참여하지 않았습니다.

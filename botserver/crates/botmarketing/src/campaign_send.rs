@@ -75,14 +75,9 @@ pub async fn send_campaign(
     }
 
     // #3073 — a draft must be explicitly approved before any send path runs.
-    let approval_state = campaign
-        .metrics
-        .as_ref()
-        .and_then(|m| m.get("approval"))
-        .and_then(|a| a.get("state"))
-        .and_then(|s| s.as_str())
-        .unwrap_or("none");
-    if approval_state != "approved" {
+    // The record must be a real decision (named requester + reviewer + time),
+    // not a client-supplied `{"state":"approved"}` payload.
+    if !crate::campaign_approval::approval_is_backed(campaign.metrics.as_ref()) {
         return Err((
             StatusCode::FORBIDDEN,
             "campaign approval required".to_string(),
@@ -114,11 +109,13 @@ pub async fn send_campaign(
     // not to xrm_contacts. Keep the recipient row id separate from the XRM
     // contact id so tracking inserts cannot violate that constraint.
     let contacts: Vec<(Uuid, String, String)> = if category_campaign {
-        let metrics = campaign.metrics.as_ref().ok_or_else(conflict)?;
         let audience = resolve(&mut conn, &campaign)?;
         if req.list_id.is_some() || req.contact_ids.is_some() || req.template_id.is_some()
             || req.fingerprint.as_ref() != Some(&audience.fingerprint)
-            || metrics["approval"]["fingerprint"] != audience.fingerprint
+            || !crate::campaign_approval::approved_for(
+                campaign.metrics.as_ref(),
+                &audience.fingerprint,
+            )
             || audience.contacts.is_empty() {
             return Err(conflict());
         }

@@ -367,6 +367,13 @@ xrm-task-open-failed = Não foi possível abrir o Navegador
 xrm-task-no-url = Esta tarefa não tem URL
 xrm-task-no-run = Esta tarefa não tem execução de preenchimento
 xrm-task-record-failed = Não foi possível registrar o resultado
+xrm-task-fill-submit = Preencher e enviar
+xrm-task-submit-confirm = Preencher a página e enviá-la no Navegador? Confirme o consentimento primeiro.
+xrm-task-submit-blocked = Este formulário ainda não está pronto para envio
+xrm-task-no-submit-control = Não foi possível localizar o botão de envio
+xrm-task-fill-failed = Não foi possível preencher o formulário
+xrm-task-submit-failed = Não foi possível enviar o formulário
+xrm-task-no-session = Abra o formulário no Navegador primeiro
 
 # #3473 — pipeline move with forecast preview
 xrm-move-stage = Mover para etapa
@@ -387,3 +394,16 @@ xrm-move-required = Campos obrigatórios
 xrm-move-missing = Campos obrigatórios ausentes: {$fields}
 xrm-move-preview-failed = Prévia indisponível. Tente novamente.
 xrm-move-same-stage = Já está nesta etapa
+
+# #3604 — escopo explícito de seleção em massa
+bulk-select-page = Selecionar esta página
+bulk-clear-selection = Limpar seleção
+bulk-scope-none = Nenhuma linha selecionada
+bulk-scope-page = {$count} selecionados nesta página
+bulk-scope-mixed = {$count} selecionados, {$offPage} fora desta página
+bulk-selected-page = {$count} linhas selecionadas nesta página
+bulk-cleared = Seleção limpa
+bulk-scope-filter-cleared = Os filtros mudaram. Seleção limpa — revise as novas linhas antes de agir.
+bulk-preview-delete = Excluir {$count} registros selecionados? {$offPage} estão fora da página atual. Isto não pode ser desfeito.
+bulk-result-summary = {$succeeded} concluídos, {$skipped} ignorados, {$failed} falharam.
+bulk-retry-failed = Tentar novamente {$count} com falha

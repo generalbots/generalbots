@@ -12,13 +12,13 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/events/dead-letters` | schema not modeled | no | `botserver/src/main_module/routes/feature_merge_platform/commerce.rs` |
 | POST | `/api/events/publish` | schema not modeled | no | `botserver/src/main_module/routes/feature_merge_platform/commerce.rs` |
 | POST | `/api/events/replay` | schema not modeled | no | `botserver/src/main_module/routes/feature_merge_platform/commerce.rs` |
-| GET | `/events/:param/contacts` | schema not modeled | no | `botserver/crates/botcontacts/src/calendar_routes.rs` |
-| POST | `/events/:param/contacts` | schema not modeled | no | `botserver/crates/botcontacts/src/calendar_routes.rs` |
-| DELETE | `/events/:param/contacts/:param` | schema not modeled | no | `botserver/crates/botcontacts/src/calendar_routes.rs` |
-| POST | `/events/:param/contacts/:param` | schema not modeled | no | `botserver/crates/botcontacts/src/calendar_routes.rs` |
-| POST | `/events/:param/contacts/bulk` | schema not modeled | no | `botserver/crates/botcontacts/src/calendar_routes.rs` |
-| GET | `/events/:param/contacts/suggestions` | schema not modeled | no | `botserver/crates/botcontacts/src/calendar_routes.rs` |
-| POST | `/events/:param/create-contacts` | schema not modeled | no | `botserver/crates/botcontacts/src/calendar_routes.rs` |
-| POST | `/events/:param/find-contacts` | schema not modeled | no | `botserver/crates/botcontacts/src/calendar_routes.rs` |
+| GET | `/events/:param/contacts` | schema not modeled | no | `botserver/crates/botxrm/src/calendar_routes.rs` |
+| POST | `/events/:param/contacts` | schema not modeled | no | `botserver/crates/botxrm/src/calendar_routes.rs` |
+| DELETE | `/events/:param/contacts/:param` | schema not modeled | no | `botserver/crates/botxrm/src/calendar_routes.rs` |
+| POST | `/events/:param/contacts/:param` | schema not modeled | no | `botserver/crates/botxrm/src/calendar_routes.rs` |
+| POST | `/events/:param/contacts/bulk` | schema not modeled | no | `botserver/crates/botxrm/src/calendar_routes.rs` |
+| GET | `/events/:param/contacts/suggestions` | schema not modeled | no | `botserver/crates/botxrm/src/calendar_routes.rs` |
+| POST | `/events/:param/create-contacts` | schema not modeled | no | `botserver/crates/botxrm/src/calendar_routes.rs` |
+| POST | `/events/:param/find-contacts` | schema not modeled | no | `botserver/crates/botxrm/src/calendar_routes.rs` |
 
 [All families](./README.md)

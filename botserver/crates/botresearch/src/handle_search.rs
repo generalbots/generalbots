@@ -116,7 +116,7 @@ pub async fn handle_search<S: ResearchState>(
                 html.push_str("<div class=\"answer-citations\" aria-label=\"Sources\">");
                 for index in 1..=results.len().min(9) {
                     html.push_str(&format!(
-                        "<button type=\"button\" class=\"citation\" data-source=\"{index}\">[{index}]</button>"
+                        "<button type=\"button\" class=\"citation\" data-source=\"{index}\" aria-controls=\"sources-list\" aria-label=\"Source {index}\" data-i18n-aria-label=\"research-citation-open\">[{index}]</button>"
                     ));
                 }
                 html.push_str("</div>");
@@ -182,7 +182,9 @@ pub(super) fn format_source_item(doc: &KbDocumentRow, index: usize) -> String {
         .metadata
         .as_ref()
         .and_then(|m| m.get("summary").and_then(|s| s.as_str()))
-        .unwrap_or("Knowledge base document");
+        .filter(|s| !s.trim().is_empty());
+    let has_passage = if snippet.is_some() { "true" } else { "false" };
+    let snippet = snippet.unwrap_or("Knowledge base document");
     let url = doc
         .metadata
         .as_ref()
@@ -212,7 +214,7 @@ pub(super) fn format_source_item(doc: &KbDocumentRow, index: usize) -> String {
     };
 
     format!(
-        r#"<div class="source-detail-card" data-source="{index}" data-id="{id}"><div class="source-detail-header"><span class="source-detail-number">{index}</span><div><div class="source-detail-title">{title}</div><span class="source-detail-url">{collection}</span></div></div><p class="source-detail-snippet">{snippet}</p>{open_action}<pre class="source-document">{document}</pre></div>"#,
+        r#"<div class="source-detail-card" data-source="{index}" data-id="{id}" data-has-passage="{has_passage}"><div class="source-detail-header"><span class="source-detail-number">{index}</span><div><div class="source-detail-title">{title}</div><span class="source-detail-url">{collection}</span></div></div><p class="source-detail-snippet">{snippet}</p>{open_action}<pre class="source-document">{document}</pre></div>"#,
         id = html_escape(&doc.id),
         title = html_escape(title),
         collection = html_escape(&doc.collection_name),

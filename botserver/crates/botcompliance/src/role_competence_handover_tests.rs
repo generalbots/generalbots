@@ -41,7 +41,7 @@ fn handover_is_blocked_until_the_incoming_holder_is_competent() {
         outgoing_subject_ref: "subject-outgoing".to_string(),
         incoming_subject_ref: "subject-incoming".to_string(),
         effective_at: Utc::now(),
-        trigger: AppointmentKind::Handover,
+        trigger: AppointmentKind::Departure,
         evidence_ref: "restricted://evidence/handover/9".to_string(),
     };
 
@@ -88,10 +88,7 @@ fn handover_is_blocked_until_the_incoming_holder_is_competent() {
 fn a_handover_needs_two_different_subject_references() {
     let mut service = service();
     service
-        .register_role(role(
-            "operator",
-            &[SecurityResponsibility::ReleaseApproval],
-        ))
+        .register_role(role("operator", &[SecurityResponsibility::ReleaseApproval]))
         .expect("role is registered");
 
     let request = HandoverRequest {
@@ -106,7 +103,9 @@ fn a_handover_needs_two_different_subject_references() {
     let error = service
         .check_handover(&request)
         .expect_err("the same person cannot hand over to themselves");
-    assert!(error.to_string().contains("two different subject references"));
+    assert!(error
+        .to_string()
+        .contains("two different subject references"));
 }
 
 #[test]
@@ -135,13 +134,9 @@ fn expired_evidence_raises_one_reviewed_action() {
     assert_eq!(report.expired_evidence, 1);
     assert_eq!(report.open_actions, 1);
 
-    let action_id = service.actions[0].id;
+    let action_id = service.open_action_ids()[0];
     let reviewed = service
-        .review_action(
-            action_id,
-            "security-lead",
-            ActionStatus::Reviewed,
-        )
+        .review_action(action_id, "security-lead", ActionStatus::Reviewed)
         .expect("an open action can be reviewed");
     assert_eq!(reviewed.status, ActionStatus::Reviewed);
     assert_eq!(reviewed.reviewed_by_role.as_deref(), Some("security-lead"));

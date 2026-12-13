@@ -116,15 +116,21 @@
         return r.json();
       })
       .then(function (sig) {
-        if (sig.content_html) {
-          var body = document.getElementById("compose-body");
-          if (body) {
-            var clean = window.GBMailSanitize
-              ? window.GBMailSanitize.html(sig.content_html)
-              : "";
-            body.innerHTML += "<br><br>" + clean;
-          }
-        }
+        if (!sig || !sig.content_html) return;
+        var body = document.getElementById("compose-body");
+        if (!body) return;
+        // #3484 — a reopened draft or a second click must not stack a copy.
+        var existing = body.querySelector("[data-gb-signature]");
+        if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+        var clean = window.GBMailSanitize
+          ? window.GBMailSanitize.html(sig.content_html)
+          : "";
+        var holder = document.createElement("div");
+        holder.setAttribute("data-gb-signature", "1");
+        holder.innerHTML = clean;
+        body.appendChild(document.createElement("br"));
+        body.appendChild(holder);
+        body.focus();
       })
       .catch(function (e) {
         console.warn("Failed to load signature:", e);
@@ -142,38 +148,91 @@
     return window.__mailPendingAttachments;
   }
 
+  function inlineId() {
+    return "inline-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+  }
+
+  function toggleInline(file, chip) {
+    var body = document.getElementById("compose-body");
+    if (!file || !body) return;
+    if (file.__inlineCid) {
+      var node = body.querySelector('img[data-inline-cid="' + file.__inlineCid + '"]');
+      if (node && node.parentNode) node.parentNode.removeChild(node);
+      delete file.__inlineCid;
+      chip.classList.remove("is-inline");
+      return;
+    }
+    var cid = inlineId();
+    file.__inlineCid = cid;
+    var image = document.createElement("img");
+    image.setAttribute("src", "cid:" + cid);
+    image.setAttribute("data-inline-cid", cid);
+    image.setAttribute("alt", file.name);
+    image.style.maxWidth = "100%";
+    body.appendChild(image);
+    chip.classList.add("is-inline");
+    body.focus();
+  }
+
+  // Shared with the draft restore path, so a reopened attachment appears with
+  // the same controls (remove, and inline for an image).
+  function addAttachmentChip(file) {
+    var container = document.getElementById("compose-attachments");
+    if (!container || !file) return;
+    var chip = document.createElement("div");
+    chip.className = "attachment-chip";
+    var name = document.createElement("span");
+    name.textContent = file.name;
+    var remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "\u00d7";
+    remove.setAttribute(
+      "aria-label",
+      typeof window.gbT === "function"
+        ? window.gbT("mail-remove-attachment", "Remove attachment")
+        : "Remove attachment"
+    );
+    remove.onclick = function () {
+      var pending = pendingAttachments();
+      var index = pending.indexOf(file);
+      if (index >= 0) pending.splice(index, 1);
+      if (file.__inlineCid) {
+        var image = document.querySelector('#compose-body img[data-inline-cid="' + file.__inlineCid + '"]');
+        if (image && image.parentNode) image.parentNode.removeChild(image);
+      }
+      chip.remove();
+    };
+    chip.appendChild(name);
+    if (file.type && file.type.indexOf("image/") === 0) {
+      var inline = document.createElement("button");
+      inline.type = "button";
+      inline.className = "attachment-inline";
+      inline.textContent = typeof window.gbT === "function"
+        ? window.gbT("mail-attachment-inline", "Inline")
+        : "Inline";
+      inline.setAttribute("aria-pressed", "false");
+      inline.onclick = function () {
+        toggleInline(file, chip);
+        inline.setAttribute("aria-pressed", file.__inlineCid ? "true" : "false");
+      };
+      chip.appendChild(inline);
+    }
+    chip.appendChild(remove);
+    container.appendChild(chip);
+  }
+
+  window.mailAddAttachmentChip = addAttachmentChip;
+
   function attachFile() {
     var input = document.createElement("input");
     input.type = "file";
     input.multiple = true;
     input.onchange = function (e) {
       var files = Array.from(e.target.files || []);
-      var container = document.getElementById("compose-attachments");
       var pending = pendingAttachments();
       files.forEach(function (file) {
         pending.push(file);
-        if (!container) return;
-        var chip = document.createElement("div");
-        chip.className = "attachment-chip";
-        var name = document.createElement("span");
-        name.textContent = file.name;
-        var remove = document.createElement("button");
-        remove.type = "button";
-        remove.textContent = "\u00d7";
-        remove.setAttribute(
-          "aria-label",
-          typeof window.gbT === "function"
-            ? window.gbT("mail-remove-attachment", "Remove attachment")
-            : "Remove attachment"
-        );
-        remove.onclick = function () {
-          var index = pending.indexOf(file);
-          if (index >= 0) pending.splice(index, 1);
-          chip.remove();
-        };
-        chip.appendChild(name);
-        chip.appendChild(remove);
-        container.appendChild(chip);
+        addAttachmentChip(file);
       });
     };
     input.click();
@@ -258,81 +317,10 @@
   }
 
   function saveDraft() {
-    prepareSubmit();
-    var form = document.getElementById("compose-form");
-    if (!form) return;
-    var field = function (name) {
-      var input = form.querySelector('[name="' + name + '"]');
-      return input ? String(input.value || "") : "";
-    };
-    var hiddenBody = document.getElementById("compose-body-hidden");
-    var accountId = field("account_id") ||
-      (typeof currentAccountId === "function" ? currentAccountId() : "");
-    if (!accountId) {
-      if (typeof mailStatus === "function") {
-        mailStatus(mailT("mail-ui-no-account", "No mail account is selected."), "error");
-      }
-      return;
+    if (window.GBMailDrafts && typeof window.GBMailDrafts.save === "function") {
+      return window.GBMailDrafts.save(true);
     }
-    var payload = {
-      account_id: accountId,
-      to: field("to"),
-      cc: field("cc"),
-      bcc: field("bcc"),
-      subject: field("subject"),
-      body_html: hiddenBody ? String(hiddenBody.value || "") : "",
-    };
-    var draftId = form.getAttribute("data-draft-id");
-    if (draftId) payload.draft_id = draftId;
-
-    function post(data) {
-      var headers = { "Content-Type": "application/json" };
-      if (typeof mailAuthHeaders === "function" && typeof mailSuiteToken === "function") {
-        Object.assign(headers, mailAuthHeaders(mailSuiteToken()));
-      }
-      return fetch("/api/email/draft", {
-        method: "POST",
-        headers: headers,
-        credentials: "same-origin",
-        body: JSON.stringify(data),
-      });
-    }
-    function announce(message, kind) {
-      if (typeof mailStatus === "function") mailStatus(message, kind);
-    }
-    // #3362 — a version conflict is not a connectivity failure. Keep the text
-    // in the composer and retry the same body as a new copy.
-    function asCopy() {
-      var copy = Object.assign({}, payload);
-      delete copy.draft_id;
-      return post(copy).then(function (resp) {
-        if (!resp.ok) throw { status: resp.status };
-        return resp.json().catch(function () { return {}; });
-      }).then(function (row) {
-        if (row && row.draft_id) form.setAttribute("data-draft-id", row.draft_id);
-        announce(mailT("mail-draft-saved-copy", "Draft saved as a copy."), "success");
-        return { copied: true };
-      });
-    }
-
-    return post(payload).then(function (resp) {
-      if (resp.status === 409) return asCopy();
-      if (!resp.ok) throw { status: resp.status };
-      return resp.json().catch(function () { return {}; });
-    }).then(function (row) {
-      if (row && row.copied) return;
-      if (row && row.draft_id) form.setAttribute("data-draft-id", row.draft_id);
-      announce(mailT("mail-draft-saved", "Draft saved"), "success");
-    }).catch(function (error) {
-      var status = error && error.status;
-      if (status === 409) {
-        announce(mailT("mail-draft-conflict", "This draft changed elsewhere. Your text is kept; save it as a copy."), "error");
-      } else if (!status) {
-        announce(mailT("mail-draft-offline", "Could not reach the server. Your text is kept; try again."), "error");
-      } else {
-        announce(mailT("mail-draft-not-saved", "The draft was not saved ({error}). Your text is kept.", { error: status }), "error");
-      }
-    });
+    return Promise.resolve(false);
   }
 
   function createNewTemplate() {
@@ -343,6 +331,10 @@
   }
 
   function createNewSignature() {
+    if (window.GBSignatureEditor && typeof window.GBSignatureEditor.open === "function") {
+      window.GBSignatureEditor.open();
+      return;
+    }
     var modal = document.getElementById("new-signature-modal");
     if (modal && modal.showModal) {
       modal.showModal();

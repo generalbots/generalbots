@@ -57,7 +57,8 @@ function showContextMenu(x, y, path, type, bucket) {
     html += '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.copyToClipboard(\'' + ep + '\', \'' + (eb || currentBucket) + '\')">' + icons.copy + '<span>Copy</span></div>'
         + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.cutToClipboard(\'' + ep + '\', \'' + (eb || currentBucket) + '\')">' + icons.cut + '<span>Cut</span></div>'
         + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.copyPathToClipboard(\'' + ep + '\')">' + icons.copyPath + '<span>Copy path</span></div>'
-        + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.renameItem(\'' + ep + '\', \'' + (eb || currentBucket) + '\')">' + icons.rename + '<span>Rename</span></div>';
+        + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.renameItem(\'' + ep + '\', \'' + (eb || currentBucket) + '\')">' + icons.rename + '<span>Rename</span></div>'
+        + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.moveItem(\'' + ep + '\')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:8px;"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><path d="M9 13h6m-3-3v6"></path></svg><span>' + (window.gbT ? window.gbT("drive-move-action", "Move to…") : "Move to…") + '</span></div>';
     if (hasClipboard) {
         html += isFolder
             ? '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.pasteInto(\'' + ep + '\')">' + icons.paste + '<span>Paste into folder</span></div>'

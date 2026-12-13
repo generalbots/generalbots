@@ -26,6 +26,7 @@ Templates is a content management system within General Bots Suite that enables 
 |--------|-------------|
 | **Create** | Build new templates from scratch or presets |
 | **Edit** | Modify existing template content |
+| **Impact preview** | Before a content change is saved, lists the scheduled campaigns that still send with the template and requires explicit confirmation |
 | **Clone** | Duplicate templates for variations |
 | **Delete** | Remove unused templates |
 | **Organize** | Categorize by type or purpose |

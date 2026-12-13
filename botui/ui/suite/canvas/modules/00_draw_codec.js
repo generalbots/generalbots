@@ -174,7 +174,7 @@
     if (source.img && source.img.src && target.m === undefined) target.m = source.img.src;
     var extras = {};
     Object.keys(source).forEach(function (key) {
-      if (handled[key] || key === "img") return;
+      if (handled[key] || key === "img" || key === "$x") return;
       extras[key] = source[key];
     });
     if (Object.keys(extras).length) target.$x = extras;
@@ -239,7 +239,7 @@
     if (source.generated !== undefined) out.generated = source.generated;
     var extras = {};
     Object.keys(source).forEach(function (key) {
-      if (DOCUMENT_KEYS.indexOf(key) !== -1) return;
+      if (DOCUMENT_KEYS.indexOf(key) !== -1 || key === "$x") return;
       extras[key] = source[key];
     });
     if (Object.keys(extras).length) out.$x = extras;
@@ -259,6 +259,10 @@
     if (parsed.title !== undefined) out.title = parsed.title;
     if (parsed.connectors !== undefined) out.connectors = parsed.connectors;
     if (parsed.generated !== undefined) out.generated = parsed.generated;
+    Object.keys(parsed).forEach(function (key) {
+      if (DOCUMENT_KEYS.indexOf(key) !== -1 || key === "$x") return;
+      out[key] = parsed[key];
+    });
     if (isPlainObject(parsed.$x)) {
       Object.keys(parsed.$x).forEach(function (key) {
         if (DOCUMENT_KEYS.indexOf(key) !== -1) return;

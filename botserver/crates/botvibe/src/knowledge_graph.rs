@@ -102,8 +102,7 @@ pub struct RunNodeInfo {
 
 /// Future alias used by [`GraphDataSource::snapshot_runs`] so the trait
 /// stays dyn-compatible without an async-fn-in-trait lint.
-pub type GraphFuture<T> =
-    std::pin::Pin<Box<dyn std::future::Future<Output = T> + Send + 'static>>;
+pub type GraphFuture<T> = std::pin::Pin<Box<dyn std::future::Future<Output = T> + Send + 'static>>;
 
 /// Supplies run snapshots to the graph builders. Implemented against the live
 /// in-memory run store in the API layer; mocked in tests.

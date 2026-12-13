@@ -152,7 +152,10 @@ pub(crate) fn estimate_llm_cost(
 /// `/` is the only character used by internal names; `__` cannot collide
 /// because no internal name contains a literal `__`.
 pub(crate) fn sanitize_tool_name_for_llm(name: &str) -> String {
-    if name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-') {
+    if name
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+    {
         return name.to_string();
     }
     name.replace('/', "__")
@@ -168,7 +171,9 @@ pub(crate) fn restore_tool_name_from_llm(name: &str) -> String {
 
 /// Extracts native OpenAI-format tool calls (`message.tool_calls[].function`)
 /// from a completion payload, if present.
-pub(crate) fn native_tool_calls_from_value(payload: &serde_json::Value) -> Option<Vec<ExtractedToolCall>> {
+pub(crate) fn native_tool_calls_from_value(
+    payload: &serde_json::Value,
+) -> Option<Vec<ExtractedToolCall>> {
     let calls = payload["choices"][0]["message"]["tool_calls"].as_array()?;
     let parsed: Vec<ExtractedToolCall> = calls
         .iter()
@@ -214,10 +219,9 @@ pub(crate) mod tool_name_encoding_tests {
 
     #[test]
     fn bare_array_of_calls_parses() {
-        let response =
-            "[{\"tool_name\":\"file/list\",\"arguments\":{\"project\":\"p\"}}]";
-        let calls = super::AgentLoop::parse_embedded_tool_calls(response)
-            .expect("bare array should parse");
+        let response = "[{\"tool_name\":\"file/list\",\"arguments\":{\"project\":\"p\"}}]";
+        let calls =
+            super::AgentLoop::parse_embedded_tool_calls(response).expect("bare array should parse");
         assert_eq!(calls.len(), 1);
         assert_eq!(calls[0].tool_name, "file/list");
     }
@@ -225,18 +229,18 @@ pub(crate) mod tool_name_encoding_tests {
     #[test]
     fn plain_name_without_arguments_is_not_a_call() {
         // Arbitrary `{"name": ...}` JSON must not be mistaken for a call.
-        assert!(super::AgentLoop::parse_embedded_tool_calls(
-            "{\"name\": \"John\", \"age\": 30}"
-        )
-        .is_none());
+        assert!(
+            super::AgentLoop::parse_embedded_tool_calls("{\"name\": \"John\", \"age\": 30}")
+                .is_none()
+        );
     }
 
     #[test]
     fn prose_without_json_is_not_a_call() {
-        assert!(super::AgentLoop::parse_embedded_tool_calls(
-            "I will now write the file for you."
-        )
-        .is_none());
+        assert!(
+            super::AgentLoop::parse_embedded_tool_calls("I will now write the file for you.")
+                .is_none()
+        );
     }
 
     #[test]
@@ -271,7 +275,10 @@ pub(crate) mod tool_name_encoding_tests {
     fn slashes_are_encoded_for_the_wire() {
         assert_eq!(sanitize_tool_name_for_llm("file/write"), "file__write");
         assert_eq!(sanitize_tool_name_for_llm("backup/list"), "backup__list");
-        assert_eq!(sanitize_tool_name_for_llm("publish/project"), "publish__project");
+        assert_eq!(
+            sanitize_tool_name_for_llm("publish/project"),
+            "publish__project"
+        );
     }
 
     #[test]
@@ -284,7 +291,9 @@ pub(crate) mod tool_name_encoding_tests {
     fn round_trip_restores_canonical_name() {
         for canonical in ["file/write", "file/replace", "backup/list", "domain/bind"] {
             let wire = sanitize_tool_name_for_llm(canonical);
-            assert!(wire.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-'));
+            assert!(wire
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-'));
             assert_eq!(restore_tool_name_from_llm(&wire), canonical);
         }
     }

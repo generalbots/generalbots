@@ -25,6 +25,54 @@ pub fn is_valid_bot_name(name: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_' || b == b'.')
 }
 
+/// #3376 — the standalone Message Templates app is retired into the Campaigns
+/// Templates tab. A saved `/templates` link must land on that tab with the
+/// template id (and preview mode) it carried, so the redirect target is built
+/// from the old query instead of dropping it.
+pub fn templates_redirect_target(query: Option<&str>) -> String {
+    let mut target = String::from("/campaigns?tab=templates");
+    let mut seen_template = false;
+    for pair in query.unwrap_or("").split('&') {
+        let (key, value) = match pair.split_once('=') {
+            Some((key, value)) if !value.is_empty() => (key, value),
+            _ => continue,
+        };
+        // The value goes into a Location header: keep percent-encoded id
+        // characters and the mode token only, never echo arbitrary input.
+        let safe = value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~' | b'%' | b'+'));
+        if !safe {
+            continue;
+        }
+        let canonical = match key {
+            "template" | "template_id" | "id" => {
+                if seen_template {
+                    continue;
+                }
+                seen_template = true;
+                "template"
+            }
+            "mode" => "mode",
+            _ => continue,
+        };
+        target.push('&');
+        target.push_str(canonical);
+        target.push('=');
+        target.push_str(value);
+    }
+    target
+}
+
+/// #3376 — `GET /templates` (and the alternate `templates-app` spelling) is a
+/// legacy entry point. Redirect before the desktop shell boots so old links do
+/// not flash a retired app window.
+pub async fn legacy_templates_redirect(
+    axum::extract::RawQuery(query): axum::extract::RawQuery,
+) -> Redirect {
+    Redirect::temporary(&templates_redirect_target(query.as_deref()))
+}
+
 #[derive(Deserialize)]
 pub struct SuiteQueryParams {
     pub bot_name: Option<String>,
@@ -830,6 +878,40 @@ pub async fn index(
         bot_name, path
     );
     serve_suite_impl(&state, bot_name, headers.clone()).await
+}
+
+#[cfg(test)]
+mod templates_redirect_tests {
+    use super::templates_redirect_target;
+
+    #[test]
+    fn a_saved_template_link_keeps_the_template_and_mode() {
+        assert_eq!(
+            templates_redirect_target(Some("template=tpl-4&mode=preview")),
+            "/campaigns?tab=templates&template=tpl-4&mode=preview"
+        );
+        assert_eq!(
+            templates_redirect_target(Some("template_id=abc")),
+            "/campaigns?tab=templates&template=abc"
+        );
+    }
+
+    #[test]
+    fn the_redirect_drops_unrelated_and_unsafe_values() {
+        assert_eq!(templates_redirect_target(None), "/campaigns?tab=templates");
+        assert_eq!(
+            templates_redirect_target(Some("utm=x&template=<script>")),
+            "/campaigns?tab=templates"
+        );
+    }
+
+    #[test]
+    fn a_percent_encoded_id_survives_the_redirect() {
+        assert_eq!(
+            templates_redirect_target(Some("id=a%20b&template=later")),
+            "/campaigns?tab=templates&template=a%20b"
+        );
+    }
 }
 
 mod serve_suite;

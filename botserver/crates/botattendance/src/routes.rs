@@ -1,12 +1,16 @@
 use crate::errors::{api_error, locale_from_headers};
 use crate::AttendanceConfig;
 use axum::{
-    extract::{ws::{Message, WebSocket, WebSocketUpgrade}, Query, State},
+    extract::{
+        ws::{Message, WebSocket, WebSocketUpgrade},
+        Query, State,
+    },
     http::{HeaderMap, StatusCode},
     response::IntoResponse,
     routing::{get, post, put},
     Json, Router,
 };
+use botsecurity_crypto::encryption::{derive_scope_key, encrypt_field};
 use chrono::Utc;
 use diesel::prelude::*;
 use futures::{SinkExt, StreamExt};
@@ -17,7 +21,6 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::broadcast::error::RecvError;
 use uuid::Uuid;
-use botsecurity_crypto::encryption::{encrypt_field, derive_scope_key};
 
 /// Route prefixes of the attendant LLM assist.
 ///
@@ -67,10 +70,22 @@ pub fn llm_assist_route_paths() -> &'static [&'static str] {
 
 pub fn configure_attendance_routes() -> Router<Arc<AttendanceConfig>> {
     let router = Router::new()
-        .route("/api/attendance/queue", get(crate::queue_handlers::list_queue))
-        .route("/api/attendance/attendants", get(crate::queue_handlers::list_attendants))
-        .route("/api/attendance/join", post(crate::queue_handlers::join_attendant))
-        .route("/api/attendance/agents", get(crate::queue_handlers::list_agents))
+        .route(
+            "/api/attendance/queue",
+            get(crate::queue_handlers::list_queue),
+        )
+        .route(
+            "/api/attendance/attendants",
+            get(crate::queue_handlers::list_attendants),
+        )
+        .route(
+            "/api/attendance/join",
+            post(crate::queue_handlers::join_attendant),
+        )
+        .route(
+            "/api/attendance/agents",
+            get(crate::queue_handlers::list_agents),
+        )
         .route(
             "/api/attendance/agents/:id/status",
             put(crate::queue_handlers::update_agent_status),
@@ -79,21 +94,50 @@ pub fn configure_attendance_routes() -> Router<Arc<AttendanceConfig>> {
             "/api/attendance/sessions/:id/messages",
             get(crate::queue_handlers::session_messages),
         )
-        .route("/api/attendance/assign", post(crate::queue_handlers::assign_conversation))
+        .route(
+            "/api/attendance/assign",
+            post(crate::queue_handlers::assign_conversation),
+        )
         .route(
             "/api/attendance/claim-next",
             post(crate::queue_handlers::claim_next_conversation),
         )
-        .route("/api/attendance/assign-by-skill", post(crate::queue_handlers::assign_by_skill))
-        .route("/api/attendance/transfer", post(crate::queue_handlers::transfer_conversation))
-        .route("/api/attendance/resolve", post(crate::queue_handlers::resolve_conversation))
-        .route("/api/attendance/insights/:session_id", get(crate::queue_handlers::get_insights))
-        .route("/api/attendance/kanban", get(crate::queue_handlers::get_kanban))
+        .route(
+            "/api/attendance/assign-by-skill",
+            post(crate::queue_handlers::assign_by_skill),
+        )
+        .route(
+            "/api/attendance/transfer",
+            post(crate::queue_handlers::transfer_conversation),
+        )
+        .route(
+            "/api/attendance/resolve",
+            post(crate::queue_handlers::resolve_conversation),
+        )
+        .route(
+            "/api/attendance/insights/:session_id",
+            get(crate::queue_handlers::get_insights),
+        )
+        .route(
+            "/api/attendance/kanban",
+            get(crate::queue_handlers::get_kanban),
+        )
         .route("/api/attendance/respond", post(attendant_respond))
         .route("/api/attendance/ws", get(attendant_websocket_handler))
-        .route("/api/attendance/webhooks", get(crate::webhooks::list_webhooks).post(crate::webhooks::create_webhook))
-        .route("/api/attendance/webhooks/:id", get(crate::webhooks::get_webhook).put(crate::webhooks::update_webhook).delete(crate::webhooks::delete_webhook))
-        .route("/api/attendance/webhooks/:id/test", post(crate::webhooks::test_webhook));
+        .route(
+            "/api/attendance/webhooks",
+            get(crate::webhooks::list_webhooks).post(crate::webhooks::create_webhook),
+        )
+        .route(
+            "/api/attendance/webhooks/:id",
+            get(crate::webhooks::get_webhook)
+                .put(crate::webhooks::update_webhook)
+                .delete(crate::webhooks::delete_webhook),
+        )
+        .route(
+            "/api/attendance/webhooks/:id/test",
+            post(crate::webhooks::test_webhook),
+        );
 
     #[cfg(feature = "llm")]
     let router = {
@@ -103,16 +147,46 @@ pub fn configure_attendance_routes() -> Router<Arc<AttendanceConfig>> {
         router
             .route("/api/attendance/llm/tips", post(assist::generate_tips))
             .route("/api/attendance/llm/polish", post(assist::polish_message))
-            .route("/api/attendance/llm/smart-replies", post(assist::generate_smart_replies))
-            .route("/api/attendance/llm/summary/:session_id", get(assist::generate_summary))
-            .route("/api/attendance/llm/sentiment", post(assist::analyze_sentiment))
-            .route("/api/attendance/llm/config/:bot_id", get(assist::get_llm_config).put(write::put_llm_config))
-            .route("/api/attendance/llm-assist/tips", post(assist::generate_tips))
-            .route("/api/attendance/llm-assist/polish", post(assist::polish_message))
-            .route("/api/attendance/llm-assist/replies", post(assist::generate_smart_replies))
-            .route("/api/attendance/llm-assist/summary/:session_id", get(assist::generate_summary))
-            .route("/api/attendance/llm-assist/sentiment", post(assist::analyze_sentiment))
-            .route("/api/attendance/llm-assist/config/:bot_id", get(assist::get_llm_config).put(write::put_llm_config))
+            .route(
+                "/api/attendance/llm/smart-replies",
+                post(assist::generate_smart_replies),
+            )
+            .route(
+                "/api/attendance/llm/summary/:session_id",
+                get(assist::generate_summary),
+            )
+            .route(
+                "/api/attendance/llm/sentiment",
+                post(assist::analyze_sentiment),
+            )
+            .route(
+                "/api/attendance/llm/config/:bot_id",
+                get(assist::get_llm_config).put(write::put_llm_config),
+            )
+            .route(
+                "/api/attendance/llm-assist/tips",
+                post(assist::generate_tips),
+            )
+            .route(
+                "/api/attendance/llm-assist/polish",
+                post(assist::polish_message),
+            )
+            .route(
+                "/api/attendance/llm-assist/replies",
+                post(assist::generate_smart_replies),
+            )
+            .route(
+                "/api/attendance/llm-assist/summary/:session_id",
+                get(assist::generate_summary),
+            )
+            .route(
+                "/api/attendance/llm-assist/sentiment",
+                post(assist::analyze_sentiment),
+            )
+            .route(
+                "/api/attendance/llm-assist/config/:bot_id",
+                get(assist::get_llm_config).put(write::put_llm_config),
+            )
     };
 
     router
@@ -139,7 +213,10 @@ pub async fn attendant_respond(
     Json(request): Json<AttendantRespondRequest>,
 ) -> impl IntoResponse {
     let locale = locale_from_headers(&headers);
-    info!("Attendant {} responding to session {}", request.attendant_id, request.session_id);
+    info!(
+        "Attendant {} responding to session {}",
+        request.attendant_id, request.session_id
+    );
 
     let Ok(session_id) = Uuid::parse_str(&request.session_id) else {
         let message = botlib::i18n::get(&locale, "error-attendance-session-id-invalid");
@@ -217,7 +294,8 @@ pub async fn attendant_respond(
         }
     }
 
-    if let Err(e) = save_attendance_message(&config, &session, &request.message, "attendant").await {
+    if let Err(e) = save_attendance_message(&config, &session, &request.message, "attendant").await
+    {
         log::error!("Failed to save attendant message: {}", e);
     }
 
@@ -251,7 +329,12 @@ pub async fn attendant_respond(
             bot_id: session.bot_id.to_string(),
             session_id: session.id.to_string(),
             user_id: session.user_id.clone(),
-            channel: session.context_data.get("channel").and_then(|v| v.as_str()).unwrap_or("web").to_string(),
+            channel: session
+                .context_data
+                .get("channel")
+                .and_then(|v| v.as_str())
+                .unwrap_or("web")
+                .to_string(),
             content: request.message.clone(),
             ..Default::default()
         };
@@ -265,9 +348,22 @@ pub async fn attendant_respond(
             notification_type: "attendant_response".to_string(),
             session_id: session.id.to_string(),
             user_id: session.user_id.clone(),
-            user_name: session.context_data.get("name").and_then(|v| v.as_str()).map(String::from),
-            user_phone: session.context_data.get("phone").and_then(|v| v.as_str()).map(String::from),
-            channel: session.context_data.get("channel").and_then(|v| v.as_str()).unwrap_or("web").to_string(),
+            user_name: session
+                .context_data
+                .get("name")
+                .and_then(|v| v.as_str())
+                .map(String::from),
+            user_phone: session
+                .context_data
+                .get("phone")
+                .and_then(|v| v.as_str())
+                .map(String::from),
+            channel: session
+                .context_data
+                .get("channel")
+                .and_then(|v| v.as_str())
+                .unwrap_or("web")
+                .to_string(),
             content: request.message.clone(),
             timestamp: Utc::now().to_rfc3339(),
             assigned_to: Some(request.attendant_id.clone()),
@@ -293,7 +389,12 @@ pub async fn save_attendance_message(
     sender: &str,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     if let Some(ref save_fn) = config.save_message {
-        save_fn(session.id, content, sender, if sender == "user" { 0 } else { 2 })?;
+        save_fn(
+            session.id,
+            content,
+            sender,
+            if sender == "user" { 0 } else { 2 },
+        )?;
         return Ok(());
     }
     let pool = config.pool.clone();
@@ -335,10 +436,19 @@ pub async fn attendant_websocket_handler(
     let Some(attendant_id) = attendant_id else {
         let locale = locale_from_headers(&headers);
 
-        return api_error(&locale, StatusCode::BAD_REQUEST, "error-attendance-attendant-id-required").into_response();
+        return api_error(
+            &locale,
+            StatusCode::BAD_REQUEST,
+            "error-attendance-attendant-id-required",
+        )
+        .into_response();
     };
-    info!("Attendant WebSocket connection request from: {}", attendant_id);
-    ws.on_upgrade(move |socket| handle_attendant_websocket(socket, attendant_id)).into_response()
+    info!(
+        "Attendant WebSocket connection request from: {}",
+        attendant_id
+    );
+    ws.on_upgrade(move |socket| handle_attendant_websocket(socket, attendant_id))
+        .into_response()
 }
 
 async fn handle_attendant_websocket(socket: WebSocket, attendant_id: String) {
@@ -348,7 +458,11 @@ async fn handle_attendant_websocket(socket: WebSocket, attendant_id: String) {
         "type": "connected", "attendant_id": attendant_id.clone(),
         "message": "Connected to attendant notification service", "timestamp": Utc::now().to_rfc3339()
     });
-    if sender.send(Message::Text(welcome.to_string())).await.is_err() {
+    if sender
+        .send(Message::Text(welcome.to_string()))
+        .await
+        .is_err()
+    {
         log::error!("Failed to send welcome message to attendant");
         return;
     }

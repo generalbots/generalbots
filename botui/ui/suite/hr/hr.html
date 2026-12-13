@@ -197,35 +197,35 @@
 </section>
 <section class="tab-panel" id="panel-payroll">
 <div class="section-header">
-<h2 data-i18n="hr-payroll-runs">Payroll runs</h2>
+<h2 id="hr-payroll-heading" data-i18n="hr-payroll-runs">Payroll runs</h2>
 <button class="btn-primary" id="runPayrollBtn" data-i18n="hr-run-payroll">Run payroll</button>
 </div>
 <div class="banking-table-wrap" style="padding:24px">
-<table class="data-table">
-<thead><tr><th data-i18n="hr-col-period">Period</th><th data-i18n="xrm-account-employees">Employees</th><th data-i18n="hr-col-gross">Gross</th><th>Net</th><th data-i18n="hr-col-taxes">Taxes</th><th data-i18n="label-status">Status</th><th data-i18n="billing-col-actions">Actions</th></tr></thead>
+<table class="data-table" data-gb-table aria-labelledby="hr-payroll-heading">
+<thead><tr><th data-i18n="hr-col-period">Period</th><th data-i18n="xrm-account-employees">Employees</th><th data-i18n="hr-col-gross" data-unit="BRL">Gross</th><th data-unit="BRL">Net</th><th data-i18n="hr-col-taxes" data-unit="BRL">Taxes</th><th data-i18n="label-status">Status</th><th data-i18n="billing-col-actions">Actions</th></tr></thead>
 <tbody id="payrollBody"></tbody>
 </table>
 </div>
 </section>
 <section class="tab-panel" id="panel-benefits">
 <div class="section-header">
-<h2 data-i18n="hr-benefits-enrollment">Benefits enrollment</h2>
+<h2 id="hr-benefits-heading" data-i18n="hr-benefits-enrollment">Benefits enrollment</h2>
 </div>
 <div class="banking-table-wrap" style="padding:24px">
-<table class="data-table">
-<thead><tr><th data-i18n="hr-col-plan">Plan</th><th data-i18n="sources-model-provider">Provider</th><th data-i18n="label-type">Type</th><th data-i18n="hr-col-enrolled">Enrolled</th><th data-i18n="hr-col-monthly-cost">Monthly cost</th><th data-i18n="label-status">Status</th></tr></thead>
+<table class="data-table" data-gb-table aria-labelledby="hr-benefits-heading">
+<thead><tr><th data-i18n="hr-col-plan">Plan</th><th data-i18n="sources-model-provider">Provider</th><th data-i18n="label-type">Type</th><th data-i18n="hr-col-enrolled">Enrolled</th><th data-i18n="hr-col-monthly-cost" data-unit="BRL">Monthly cost</th><th data-i18n="label-status">Status</th></tr></thead>
 <tbody id="benefitsBody"></tbody>
 </table>
 </div>
 </section>
 <section class="tab-panel" id="panel-training">
 <div class="section-header">
-<h2 data-i18n="hr-training-certifications">Training & certifications</h2>
+<h2 id="hr-training-heading" data-i18n="hr-training-certifications">Training & certifications</h2>
 <button class="btn-primary" id="addCourseBtn" data-i18n="hr-add-course">+ Add course</button>
 </div>
 <div class="banking-table-wrap" style="padding:24px">
-<table class="data-table">
-<thead><tr><th data-i18n="hr-col-course">Course</th><th data-i18n="sources-model-provider">Provider</th><th data-i18n="hr-col-duration">Duration</th><th data-i18n="hr-col-assigned">Assigned</th><th data-i18n="learn-completed">Completed</th><th data-i18n="label-status">Status</th></tr></thead>
+<table class="data-table" data-gb-table aria-labelledby="hr-training-heading">
+<thead><tr><th data-i18n="hr-col-course">Course</th><th data-i18n="sources-model-provider">Provider</th><th data-i18n="hr-col-duration" data-unit="hours">Duration</th><th data-i18n="hr-col-assigned">Assigned</th><th data-i18n="learn-completed">Completed</th><th data-i18n="label-status">Status</th></tr></thead>
 <tbody id="trainingBody"></tbody>
 </table>
 </div>
@@ -245,6 +245,7 @@
 </div>
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
+<script src="/suite/js/data-table.js?v=1"></script>
 <script src="/suite/hr/modules/01_state_utils.js?v=3"></script>
 <script src="/suite/hr/modules/02_employees_shell.js"></script>
 <script src="/suite/hr/modules/03_tables.js"></script>

@@ -2,7 +2,7 @@
 
 # API / files
 
-65 routes in the `files` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+67 routes in the `files` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -66,6 +66,8 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/files/trash/empty` | registered in src/main_module/routes/api_setup.rs | yes | `botserver/src/core/bot/endpoint_inventory_editor_email.rs` |
 | ANY | `/api/files/trash/move` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
 | POST | `/api/files/trash/move` | registered in src/main_module/routes/api_setup.rs | yes | `botserver/src/core/bot/endpoint_inventory_editor_email.rs` |
+| ANY | `/api/files/trash/preview` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
+| POST | `/api/files/trash/preview` | preview restore destinations — registered in src/main_module/routes/api_setup.rs | yes | `botserver/src/core/bot/endpoint_inventory_editor_email.rs` |
 | ANY | `/api/files/trash/restore` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
 | POST | `/api/files/trash/restore` | registered in src/main_module/routes/api_setup.rs | yes | `botserver/src/core/bot/endpoint_inventory_editor_email.rs` |
 | ANY | `/api/files/upload-binary` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |

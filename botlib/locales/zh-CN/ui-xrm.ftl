@@ -365,6 +365,13 @@ xrm-task-open-failed = 无法打开浏览器
 xrm-task-no-url = 此任务没有 URL
 xrm-task-no-run = 此任务没有填写运行记录
 xrm-task-record-failed = 无法记录结果
+xrm-task-fill-submit = 填写并提交
+xrm-task-submit-confirm = 在浏览器中填写页面并提交？请先确认同意。
+xrm-task-submit-blocked = 此表单尚未准备好提交
+xrm-task-no-submit-control = 找不到提交按钮
+xrm-task-fill-failed = 无法填写表单
+xrm-task-submit-failed = 无法提交表单
+xrm-task-no-session = 请先在浏览器中打开表单
 
 # #3473 — pipeline move with forecast preview
 xrm-move-stage = 移动到阶段
@@ -385,3 +392,16 @@ xrm-move-required = 必填字段
 xrm-move-missing = 缺少必填字段：{$fields}
 xrm-move-preview-failed = 预览不可用。请重试。
 xrm-move-same-stage = 已在该阶段
+
+# #3604 — 明确批量选择范围
+bulk-select-page = 选择此页
+bulk-clear-selection = 清除选择
+bulk-scope-none = 未选择任何行
+bulk-scope-page = 此页已选择 {$count} 项
+bulk-scope-mixed = 已选择 {$count} 项，此页之外 {$offPage} 项
+bulk-selected-page = 已在此页选择 {$count} 行
+bulk-cleared = 已清除选择
+bulk-scope-filter-cleared = 筛选条件已更改。已清除选择 — 操作前请查看新行。
+bulk-preview-delete = 删除所选的 {$count} 条记录？其中 {$offPage} 条在当前页之外。此操作无法撤销。
+bulk-result-summary = 成功 {$succeeded}，跳过 {$skipped}，失败 {$failed}。
+bulk-retry-failed = 重试 {$count} 个失败项

@@ -2,13 +2,14 @@
 
 # API / automations
 
-8 routes in the `automations` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+9 routes in the `automations` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
 
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
+| POST | `/api/automations/preview` | schema not modeled | no | `botserver/crates/botautomation/src/api.rs` |
 | GET | `/api/automations/runs` | schema not modeled | no | `botserver/crates/botautomation/src/api.rs` |
 | POST | `/api/automations/runs/:param/cancel` | schema not modeled | no | `botserver/crates/botautomation/src/api.rs` |
 | GET | `/api/automations/runs/:param/events` | schema not modeled | no | `botserver/crates/botautomation/src/api.rs` |

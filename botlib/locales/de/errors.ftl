@@ -351,6 +351,8 @@ error-collab-recipient-outside-workspace = Dieses Konto gehört zu einem anderen
 # --- #3427 attendant flow errors ---
 error-attendance-not-queued = Dieses Gespräch wartet nicht auf einen Mitarbeiter.
 error-attendance-already-claimed = Ein anderer Mitarbeiter hat dieses Gespräch bereits übernommen.
+error-attendance-queue-empty = Keine Unterhaltungen warten in der Warteschlange.
+error-attendance-unavailable = Die Warteschlange ist derzeit nicht verfügbar. Versuchen Sie es erneut.
 error-attendance-join-required = Treten Sie als Mitarbeiter bei, bevor Sie dieses Gespräch übernehmen.
 error-attendance-not-owner = Dieses Gespräch gehört einem anderen Mitarbeiter.
 error-attendance-agent-not-found = Dieser Mitarbeiter ist der Konsole nicht beigetreten.

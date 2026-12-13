@@ -282,7 +282,21 @@
                 try {
                     const result = await request(route(c) + (sending ? "/send" : "/approval"), "POST",
                         {action, note: note?.value, fingerprint: audience.fingerprint});
-                    notice.textContent = sending ? [t.result, t.sent + " " + result.sent, t.failed + " " + result.failed].join(" · ") : t[result.approval.state];
+                    if (sending) {
+                        if (!result || result.status !== "completed") {
+                            throw Object.assign(new Error(), { status: 409 });
+                        }
+                        notice.textContent = [t.result, t.sent + " " + result.sent, t.failed + " " + result.failed].join(" · ");
+                    } else {
+                        const expected = action === "approve" ? "approved"
+                            : action === "reject" ? "rejected" : "pending";
+                        if (!result?.approval || result.approval.state !== expected
+                            || (action !== "request" && (!result.approval.decided_by
+                                || !result.approval.decided_at))) {
+                            throw Object.assign(new Error(), { status: 409 });
+                        }
+                        notice.textContent = t[result.approval.state];
+                    }
                     reload();
                     if (panel.isConnected) review(c);
                 } catch (error) {

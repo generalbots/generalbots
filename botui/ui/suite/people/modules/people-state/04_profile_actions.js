@@ -328,8 +328,6 @@
                 mergeDuplicate();
             } else if (name === "chat" && contact) {
                 if (typeof scope.startChat === "function") scope.startChat(contact.id);
-            } else if (name === "email" && contact) {
-                if (typeof scope.sendEmail === "function") scope.sendEmail(contact.email || "");
             }
         });
     }
@@ -362,4 +360,23 @@
         mergeContacts: mergeContacts,
         openReferDialog: openReferDialog,
     });
+
+    // #3514 — load the profile Chat handoff as its own module so this file and
+    // people.html stay inside the size budget. The CSS comes from the shared
+    // contextual-Chat component.
+    (function loadProfileHandoff() {
+        function addOnce(tag, attrs) {
+            if (document.querySelector(attrs.selector)) return;
+            const node = document.createElement(tag);
+            if (tag === "script") node.async = false;
+            Object.keys(attrs).forEach(function (key) {
+                if (key !== "selector") node.setAttribute(key, attrs[key]);
+            });
+            document.head.append(node);
+        }
+        addOnce("link", { selector: 'link[data-people-entity-chat]', rel: "stylesheet", href: "/suite/css/entity-chat.css", "data-people-entity-chat": "1" });
+        addOnce("link", { selector: 'link[data-people-entity-panel]', rel: "stylesheet", href: "/suite/js/entity-chat.css", "data-people-entity-panel": "1" });
+        addOnce("script", { selector: 'script[data-people-entity-chat]', src: "/suite/js/entity-chat.js?v=1", "data-people-entity-chat": "1" });
+        addOnce("script", { selector: 'script[data-people-handoff]', src: "/suite/people/modules/people-state/05_profile_handoff.js?v=1", "data-people-handoff": "1" });
+    })();
 })();

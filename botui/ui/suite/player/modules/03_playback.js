@@ -75,6 +75,8 @@ function plStopPlayback() {
     if (image) image.removeAttribute("src");
     plRevokeBlob();
     PL.player = null;
+    PL.seekable = null;
+    PL.positionSavedAt = 0;
     plResetStage();
     plResetProgress();
     plSyncControls();
@@ -192,6 +194,17 @@ function plRenderNext() {
         " · " + plTr("player-playable", "Playable");
 }
 
+function plUpdateSeekAvailability(media) {
+    const track = plElement("progressTrack");
+    if (!track) return;
+    const duration = media && isFinite(media.duration) ? media.duration : 0;
+    const seekable = duration > 0 && (!media.seekable || media.seekable.length > 0);
+    track.setAttribute("aria-disabled", seekable ? "false" : "true");
+    track.classList.toggle("not-seekable", !seekable);
+    const preview = plElement("seek-preview");
+    if (preview && !seekable) preview.hidden = true;
+}
+
 function plBindMedia(media) {
     media.onloadedmetadata = () => {
         const total = plElement("total-time");
@@ -202,6 +215,8 @@ function plBindMedia(media) {
         if (track) track.setAttribute("aria-valuemax", "100");
         plRestorePosition(media);
         plUpdateCaptionsButton();
+        PL.seekable = isFinite(media.duration) && media.duration > 0 && (!media.seekable || media.seekable.length > 0);
+        plUpdateSeekAvailability(media);
     };
     media.ontimeupdate = () => {
         plUpdateProgress(media);
@@ -475,12 +490,21 @@ function plTogglePlayPause() {
 
 function plSeekBy(seconds) {
     if (!PL.player) return;
+    if (PL.seekable === false) {
+        plAnnounce(plTr("player-seek-unavailable", "This source cannot be seeked."));
+        return;
+    }
     const duration = isFinite(PL.player.duration) ? PL.player.duration : 0;
     PL.player.currentTime = Math.min(duration, Math.max(0, PL.player.currentTime + seconds));
 }
 
 function plSeekToRatio(ratio) {
-    if (!PL.player || !isFinite(PL.player.duration) || PL.player.duration <= 0) return;
+    if (!PL.player) return;
+    if (PL.seekable === false) {
+        plAnnounce(plTr("player-seek-unavailable", "This source cannot be seeked."));
+        return;
+    }
+    if (!isFinite(PL.player.duration) || PL.player.duration <= 0) return;
     const clamped = Math.min(1, Math.max(0, ratio));
     PL.player.currentTime = clamped * PL.player.duration;
 }
@@ -509,6 +533,25 @@ function plSetSpeed(value) {
 function plToggleFullscreen() {
     const container = plElement("player-container");
     if (!container) return;
+    if (window.GBInputMode) {
+        if (window.GBInputMode.isActive("player-fullscreen")) {
+            window.GBInputMode.exit("player-fullscreen", { reason: "button" });
+            return;
+        }
+        window.GBInputMode.enter({
+            name: "player-fullscreen",
+            labelKey: "input-mode-destination-media",
+            labelFallback: "Media playback",
+            destination: plTr("player-input-destination", "the media player"),
+            keyboard: false,
+            exitOnFullscreenLoss: true,
+            fullscreen: true,
+            fullscreenElement: container,
+            exitLabelKey: "window-exit-fullscreen",
+            exitFallback: "Exit fullscreen"
+        });
+        return;
+    }
     if (document.fullscreenElement) {
         document.exitFullscreen().catch(() => {});
         return;

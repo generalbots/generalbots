@@ -285,6 +285,45 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
             return id;
         }
 
+        function localDraftKey() {
+            return "gb-paper-local:" + documentId();
+        }
+
+        function persistLocalDraft() {
+            try {
+                localStorage.setItem(localDraftKey(), JSON.stringify({
+                    content: editor.innerHTML,
+                    title: (title && title.innerText ? title.innerText : "").trim(),
+                    at: Date.now(),
+                }));
+                return true;
+            } catch (error) {
+                return false;
+            }
+        }
+
+        function restoreLocalDraft() {
+            try {
+                const raw = localStorage.getItem(localDraftKey());
+                if (!raw) return false;
+                const draft = JSON.parse(raw);
+                if (!draft || !draft.content) return false;
+                if (title && draft.title) title.innerText = draft.title;
+                editor.innerHTML = draft.content;
+                editor.dispatchEvent(new Event("input", { bubbles: true }));
+                const status = document.getElementById("save-status");
+                if (status) {
+                    status.textContent = paperText("paper-local-restored", "Local draft restored — not yet saved");
+                    status.className = "status-item save-status error";
+                    status.setAttribute("data-state", "error");
+                    status.onclick = saveDocument;
+                }
+                return true;
+            } catch (error) {
+                return false;
+            }
+        }
+
         function saveDocument() {
             const status = document.getElementById("save-status");
             if (!status) return;
@@ -307,6 +346,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
                 }),
             }).then(function (resp) {
                 if (!resp.ok) throw new Error("HTTP " + resp.status);
+                try { localStorage.removeItem(localDraftKey()); } catch (error) { /* storage disabled */ }
                 status.textContent = paperText("paper-saved", "Saved");
                 status.className = "status-item save-status saved";
                 status.setAttribute("data-state", "saved");
@@ -314,7 +354,12 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
                 status.onclick = null;
             }).catch(function (error) {
                 console.warn("[paper] save failed:", error);
-                status.textContent = paperText("paper-save-failed", "Not saved — retry");
+                // #3506 — a failed write keeps the note and the selection and is
+                // labelled as a local copy; the retry reads the same editor DOM.
+                var local = persistLocalDraft();
+                status.textContent = local
+                    ? paperText("paper-save-offline", "Saved locally — retry when online")
+                    : paperText("paper-save-failed", "Not saved — retry");
                 status.className = "status-item save-status error";
                 status.setAttribute("data-state", "error");
                 status.onclick = saveDocument;
@@ -334,8 +379,10 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
             insertImage: insertImage,
         });
 
+        restoreLocalDraft();
         updateWordCount();
         app.saveDocument = saveDocument;
+        app.persistLocalDraft = persistLocalDraft;
     }
 
     Object.assign(app, { boot: boot, init: init });

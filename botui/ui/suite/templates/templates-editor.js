@@ -17,6 +17,7 @@
         var prefix = deps.prefix;
         var modal = null;
         var previewModal = null;
+        var current = null;
 
         function el(tag, className, text) {
             var node = document.createElement(tag);
@@ -107,6 +108,7 @@
 
         function open(row) {
             if (!modal) buildModal();
+            current = row || null;
             state.editingId = row ? (row.id || row.template_id) : null;
             field("name").value = row ? (row.name || "") : "";
             field("channel").value = row ? (row.channel || "email") : "email";
@@ -184,6 +186,36 @@
             if (previewModal) previewModal.style.display = "none";
         }
 
+        function contentChanged(data) {
+            if (!current) return true;
+            return String(data.channel || "") !== String(current.channel || "email") ||
+                String(data.subject || "") !== String(current.subject || "") ||
+                String(data.body || "") !== String(current.body || "") ||
+                String(data.ai_prompt || "") !== String(current.ai_prompt || "");
+        }
+
+        function commitSave(data, acknowledged) {
+            var id = state.editingId;
+            var submit = modal.querySelector('[data-role="submit"]');
+            submit.disabled = true;
+            showStatus(t("templates-saving", "Saving…"));
+            var payload = Object.assign({}, data);
+            if (acknowledged) payload.acknowledge_impact = true;
+            deps.request("/api/xrm/templates" + (id ? "/" + encodeURIComponent(id) : ""), {
+                method: id ? "PUT" : "POST",
+                body: JSON.stringify(payload),
+            }).then(function () {
+                submit.disabled = false;
+                close();
+                return reload();
+            }).catch(function (error) {
+                submit.disabled = false;
+                showStatus(t("templates-save-failed", "Could not save the template: {reason}", {
+                    reason: error && error.message ? error.message : String(error),
+                }), true);
+            });
+        }
+
         function save() {
             var data = {
                 name: field("name").value.trim(),
@@ -198,19 +230,41 @@
                 return;
             }
             var id = state.editingId;
+            // #3614 — a new template cannot affect anything yet; a content
+            // change to an existing one must list the scheduled messages that
+            // still send with it and wait for an explicit confirmation.
+            if (!id || !contentChanged(data)) {
+                commitSave(data, false);
+                return;
+            }
             var submit = modal.querySelector('[data-role="submit"]');
             submit.disabled = true;
-            showStatus(t("templates-saving", "Saving…"));
-            deps.request("/api/xrm/templates" + (id ? "/" + encodeURIComponent(id) : ""), {
-                method: id ? "PUT" : "POST",
-                body: JSON.stringify(data),
-            }).then(function () {
+            showStatus(t("templates-impact-checking", "Checking affected scheduled messages…"));
+            deps.request("/api/xrm/templates/" + encodeURIComponent(id) + "/impact").then(function (result) {
+                var affected = result && Array.isArray(result.affected) ? result.affected : [];
+                if (!affected.length) {
+                    commitSave(data, false);
+                    return;
+                }
+                showStatus("");
                 submit.disabled = false;
-                close();
-                return reload();
+                if (!window.GBTemplatesImpact || typeof window.GBTemplatesImpact.open !== "function") {
+                    showStatus(t("templates-impact-failed", "Could not check affected scheduled messages: {reason}", {
+                        reason: "confirmation unavailable",
+                    }), true);
+                    return;
+                }
+                window.GBTemplatesImpact.open({
+                    root: root,
+                    t: t,
+                    esc: esc,
+                    affected: affected,
+                }).then(function (confirmed) {
+                    if (confirmed) commitSave(data, true);
+                });
             }).catch(function (error) {
                 submit.disabled = false;
-                showStatus(t("templates-save-failed", "Could not save the template: {reason}", {
+                showStatus(t("templates-impact-failed", "Could not check affected scheduled messages: {reason}", {
                     reason: error && error.message ? error.message : String(error),
                 }), true);
             });
@@ -230,8 +284,8 @@
             };
             if (window.GBModal && typeof window.GBModal.confirm === "function") {
                 window.GBModal.confirm(t("templates-delete-confirm", "Delete this template?"), go);
-            } else if (window.confirm(t("templates-delete-confirm", "Delete this template?"))) {
-                go();
+            } else {
+                window.gbLogError ? window.gbLogError(new Error("GBModal unavailable"), "templates:delete") : null;
             }
         }
 
@@ -275,7 +329,11 @@
                         rows = JSON.parse(event.target.result);
                         if (!Array.isArray(rows)) throw new Error("not an array");
                     } catch (error) {
-                        window.alert(t("templates-invalid-json", "Invalid JSON file"));
+                        if (window.GBToasts && typeof window.GBToasts.show === "function") {
+                            window.GBToasts.show(t("templates-import-title", "Import"), t("templates-invalid-json", "Invalid JSON file"), "error");
+                        } else {
+                            window.gbLogError ? window.gbLogError(error, "templates:import") : null;
+                        }
                         return;
                     }
                     Promise.all(rows.map(function (row) {

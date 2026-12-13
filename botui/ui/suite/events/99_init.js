@@ -56,6 +56,7 @@
   function bindApp() {
     if (NS.admin) { NS.admin.bind(); }
     if (NS.automation) NS.automation.init();
+    if (NS.stream) NS.stream.init();
     renderCatalog();
     renderVersion();
     renderCounts();
@@ -102,6 +103,7 @@
     }
     NS.admin.setState("ready", "", init);
     renderCounts();
+    if (NS.stream) NS.stream.render();
   }
 
   function loadLetters() {

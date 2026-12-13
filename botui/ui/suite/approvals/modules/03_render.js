@@ -15,9 +15,34 @@
     request_changes: "approvals-decision-request-changes"
   };
 
+  function listStateText(state) {
+    if (state === "denied") {
+      return t("error-permission-denied", "You don't have permission to perform this action.");
+    }
+    if (state === "unavailable") {
+      return t("app-service-unavailable", "Service unavailable");
+    }
+    return t("status-loading", "Loading");
+  }
+
+  function renderListState(host, state) {
+    var text = listStateText(state);
+    var retry = state === "unavailable" || state === "denied"
+      ? '<button type="button" class="gb-appr-btn" data-action="retry">' +
+        esc(t("action-retry", "Retry")) + '</button>'
+      : "";
+    host.innerHTML = '<p class="gb-appr-empty" role="status" aria-live="polite">' +
+      esc(text) + "</p>" + retry;
+  }
+
   function renderList(records) {
     var host = document.getElementById("apprList");
     if (!host) return;
+    var listState = A.state.listState || "ready";
+    if (listState === "loading" || listState === "denied" || listState === "unavailable") {
+      renderListState(host, listState);
+      return;
+    }
     if (!records.length) {
       host.innerHTML = '<p class="gb-appr-empty">' + esc(t("approvals-empty-list")) + "</p>";
       return;
@@ -46,7 +71,11 @@
     var host = document.getElementById("apprDetail");
     if (!host) return;
     if (!record) {
-      host.innerHTML = '<p class="gb-appr-empty">' + esc(t("approvals-no-selection")) + "</p>";
+      var listState = A.state.listState || "ready";
+      var message = listState === "ready"
+        ? t("approvals-no-selection")
+        : listStateText(listState);
+      host.innerHTML = '<p class="gb-appr-empty" role="status" aria-live="polite">' + esc(message) + "</p>";
       return;
     }
     var step = record.route[record.current_step];

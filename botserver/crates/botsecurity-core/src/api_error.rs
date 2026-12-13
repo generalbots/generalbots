@@ -38,7 +38,11 @@ impl ApiError {
 
     /// Builds an envelope for a caller-controlled failure (validation, 404).
     #[must_use]
-    pub fn message(status: StatusCode, code: impl Into<String>, message: impl Into<String>) -> Self {
+    pub fn message(
+        status: StatusCode,
+        code: impl Into<String>,
+        message: impl Into<String>,
+    ) -> Self {
         let mut body = SafeErrorResponse {
             error: "request_failed".to_string(),
             message: message.into(),

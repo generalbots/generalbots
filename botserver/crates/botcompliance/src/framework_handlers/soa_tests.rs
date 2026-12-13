@@ -29,6 +29,16 @@ fn control_ids_are_read_from_an_array_and_trimmed() {
 }
 
 #[test]
+fn control_ids_are_read_from_objects_when_the_ui_saved_them() {
+    let ids = control_ids_from_json(&serde_json::json!([
+        { "control_id": "A.5.15" },
+        { "id": " A.8.2 " },
+        { "label": "ignored" }
+    ]));
+    assert_eq!(ids, vec!["A.5.15".to_string(), "A.8.2".to_string()]);
+}
+
+#[test]
 fn a_single_control_id_string_is_accepted() {
     let ids = control_ids_from_json(&serde_json::json!("A.8.15"));
     assert_eq!(ids, vec!["A.8.15".to_string()]);

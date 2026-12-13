@@ -1,0 +1,52 @@
+/* #3508 — compact check-in history and AutoTask proposal beside a key result. */
+.kr-facts-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--id-space-2);
+  margin: var(--id-space-1) 0;
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+}
+.key-result-item.is-selected {
+  border-color: var(--id-accent);
+  box-shadow: var(--id-focus);
+}
+.key-result-item:focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
+}
+.goals-kr-side-panel {
+  margin-top: var(--id-space-2);
+  padding: var(--id-space-2);
+  background: var(--id-surface-solid);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  font-size: var(--id-text-xs);
+}
+.kr-side-head { margin-bottom: var(--id-space-1); color: var(--id-ink); }
+.kr-facts,
+.kr-proposal-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+  gap: var(--id-space-1) var(--id-space-2);
+  margin: 0 0 var(--id-space-2);
+}
+.kr-facts dt,
+.kr-proposal-facts dt { color: var(--id-muted); }
+.kr-facts dd,
+.kr-proposal-facts dd { margin: 0; color: var(--id-ink); }
+.kr-side-block { margin-top: var(--id-space-2); }
+.kr-side-block h4 { margin: 0 0 var(--id-space-1); font-size: var(--id-text-xs); color: var(--id-muted); }
+.kr-history-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.kr-history-item { display: flex; flex-wrap: wrap; gap: var(--id-space-1); }
+.kr-history-when { color: var(--id-muted); }
+.kr-history-value { color: var(--id-ink); }
+.kr-history-source {
+  padding: 0 var(--id-space-1);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-fill);
+  color: var(--id-muted);
+}
+.kr-history-note { flex-basis: 100%; color: var(--id-muted); }
+.kr-side-status { margin: var(--id-space-1) 0 0; color: var(--id-danger); }
+.kr-suggest { margin-left: var(--id-space-1); }

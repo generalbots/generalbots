@@ -1,5 +1,5 @@
-use crate::types::VibeState;
 use crate::tool_executor::{ToolHandler, ToolSchema};
+use crate::types::VibeState;
 use axum::{Extension, Json, Router};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -45,7 +45,13 @@ impl SkillStore {
         }
     }
 
-    pub async fn register(&self, name: String, description: String, content: String, triggers: Vec<String>) -> VibeSkill {
+    pub async fn register(
+        &self,
+        name: String,
+        description: String,
+        content: String,
+        triggers: Vec<String>,
+    ) -> VibeSkill {
         let skill = VibeSkill {
             skill_id: Uuid::new_v4(),
             name,
@@ -86,7 +92,9 @@ impl SkillStore {
 
     pub async fn seed_bootstrap(&self) -> Result<usize, String> {
         let mut seeded = 0usize;
-        for (name, description, content, triggers) in crate::skill_loader::bootstrap_skill_definitions() {
+        for (name, description, content, triggers) in
+            crate::skill_loader::bootstrap_skill_definitions()
+        {
             let installed = self.register(name, description, content, triggers).await;
             if installed.enabled {
                 seeded += 1;
@@ -161,7 +169,11 @@ pub fn skill_tools(store: Arc<SkillStore>) -> Vec<(String, ToolSchema, ToolHandl
             let names: Vec<String> = args
                 .get("skills")
                 .and_then(|v| v.as_array())
-                .map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|v| v.as_str().map(String::from))
+                        .collect()
+                })
                 .unwrap_or_else(Vec::new);
             let stacked = store.apply(&names).await;
             if stacked.is_empty() {
@@ -175,13 +187,29 @@ pub fn skill_tools(store: Arc<SkillStore>) -> Vec<(String, ToolSchema, ToolHandl
     let create_handler: ToolHandler = Arc::new(move |args: Value, _state: &dyn VibeState| {
         let store = Arc::clone(&create);
         Box::pin(async move {
-            let name = args.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
-            let description = args.get("description").and_then(|v| v.as_str()).unwrap_or("").to_string();
-            let content = args.get("content").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let name = args
+                .get("name")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let description = args
+                .get("description")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let content = args
+                .get("content")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
             let triggers: Vec<String> = args
                 .get("triggers")
                 .and_then(|v| v.as_array())
-                .map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|v| v.as_str().map(String::from))
+                        .collect()
+                })
                 .unwrap_or_else(Vec::new);
             if name.is_empty() || content.is_empty() {
                 return VibeToolResultOk::err("name and content are required".into());
@@ -262,7 +290,10 @@ pub fn skills_router(store: Arc<SkillStore>) -> Router {
     Router::new()
         .route("/api/vibe/skills", axum::routing::get(list_skills))
         .route("/api/vibe/skills", axum::routing::post(create_skill))
-        .route("/api/vibe/skills/:name", axum::routing::delete(delete_skill))
+        .route(
+            "/api/vibe/skills/:name",
+            axum::routing::delete(delete_skill),
+        )
         .route(
             "/api/vibe/skills/marketplace",
             axum::routing::get(crate::skills_marketplace::list_marketplace),
@@ -308,7 +339,11 @@ async fn delete_skill(
     Json(SkillResponse {
         success: removed,
         skill: None,
-        error: if removed { None } else { Some("Skill not found".into()) },
+        error: if removed {
+            None
+        } else {
+            Some("Skill not found".into())
+        },
     })
 }
 
@@ -319,8 +354,22 @@ mod tests {
     #[tokio::test]
     async fn register_dedupes_by_name_and_enables_by_default() {
         let store = SkillStore::new();
-        let first = store.register("sql".into(), "SQL expert".into(), "write sql".into(), vec!["sql".into()]).await;
-        let second = store.register("sql".into(), "New desc".into(), "write better sql".into(), Vec::new()).await;
+        let first = store
+            .register(
+                "sql".into(),
+                "SQL expert".into(),
+                "write sql".into(),
+                vec!["sql".into()],
+            )
+            .await;
+        let second = store
+            .register(
+                "sql".into(),
+                "New desc".into(),
+                "write better sql".into(),
+                Vec::new(),
+            )
+            .await;
         assert_ne!(first.skill_id, second.skill_id);
         let skills = store.list().await;
         assert_eq!(skills.len(), 1);
@@ -331,8 +380,12 @@ mod tests {
     #[tokio::test]
     async fn apply_stacks_only_enabled_matches() {
         let store = SkillStore::new();
-        store.register("a".into(), "A".into(), "content-a".into(), Vec::new()).await;
-        store.register("b".into(), "B".into(), "content-b".into(), Vec::new()).await;
+        store
+            .register("a".into(), "A".into(), "content-a".into(), Vec::new())
+            .await;
+        store
+            .register("b".into(), "B".into(), "content-b".into(), Vec::new())
+            .await;
         let stacked = store.apply(&["a".into(), "b".into(), "nope".into()]).await;
         assert!(stacked.contains("content-a"));
         assert!(stacked.contains("content-b"));
@@ -344,7 +397,14 @@ mod tests {
     async fn apply_caps_at_five_skills() {
         let store = SkillStore::new();
         for i in 0..7 {
-            store.register(format!("s{i}"), format!("S{i}"), format!("content-{i}"), vec![]).await;
+            store
+                .register(
+                    format!("s{i}"),
+                    format!("S{i}"),
+                    format!("content-{i}"),
+                    vec![],
+                )
+                .await;
         }
         let names: Vec<String> = (0..7).map(|i| format!("s{i}")).collect();
         let stacked = store.apply(&names).await;
@@ -357,7 +417,10 @@ mod tests {
     #[tokio::test]
     async fn seed_bootstrap_registers_all_skills() {
         let store = SkillStore::new();
-        let seeded = store.seed_bootstrap().await.expect("bootstrap must seed skills");
+        let seeded = store
+            .seed_bootstrap()
+            .await
+            .expect("bootstrap must seed skills");
         assert_eq!(seeded, 6);
         let skills = store.list().await;
         assert_eq!(skills.len(), 6);
@@ -367,7 +430,9 @@ mod tests {
     #[tokio::test]
     async fn delete_removes_and_reports() {
         let store = SkillStore::new();
-        store.register("x".into(), "X".into(), "c".into(), Vec::new()).await;
+        store
+            .register("x".into(), "X".into(), "c".into(), Vec::new())
+            .await;
         assert!(store.delete("x").await);
         assert!(!store.delete("x").await);
         assert!(store.list().await.is_empty());
@@ -376,8 +441,22 @@ mod tests {
     #[tokio::test]
     async fn auto_trigger_matches_case_insensitively() {
         let store = SkillStore::new();
-        store.register("email".into(), "Email".into(), "mail body".into(), vec!["send email".into()]).await;
-        store.register("disabled".into(), "D".into(), "no".into(), vec!["send email".into()]).await;
+        store
+            .register(
+                "email".into(),
+                "Email".into(),
+                "mail body".into(),
+                vec!["send email".into()],
+            )
+            .await;
+        store
+            .register(
+                "disabled".into(),
+                "D".into(),
+                "no".into(),
+                vec!["send email".into()],
+            )
+            .await;
         let mut skills = store.list().await;
         skills[1].enabled = false;
         {
@@ -392,7 +471,9 @@ mod tests {
     #[tokio::test]
     async fn auto_trigger_ignores_empty_triggers() {
         let store = SkillStore::new();
-        store.register("no-trigger".into(), "N".into(), "c".into(), Vec::new()).await;
+        store
+            .register("no-trigger".into(), "N".into(), "c".into(), Vec::new())
+            .await;
         assert!(store.auto_trigger("anything").await.is_empty());
     }
 

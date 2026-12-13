@@ -6,6 +6,7 @@ var kit = window.GBAppKit;
 function escapeHtml(value){ return kit.escapeHtml(value); }
 function showFeedback(msg,type){ return kit.showFeedback('o365', msg, type); }
 function apiCall(url,options){ return kit.apiCall('o365', url, options); }
+function t(key,fallback,params){ return typeof window.gbT === 'function' ? window.gbT(key, fallback, params) : fallback; }
 
 function switchTab(tab,btn){
     state.currentTab=tab;
@@ -208,16 +209,47 @@ async function updateSync(type,frequency){
 }
 
 async function connectAccount(){
-    showFeedback('Connecting to o365...','success');
-    var data=await apiCall('/api/o365/connect',{method:'POST'});
-    if(!data) return;
+    showFeedback(t('o365-connecting', 'Connecting to o365...'),'success');
+    var data = null;
+    try {
+        if (kit && typeof kit.apiRaw === 'function') {
+            var response = await kit.apiRaw('/api/o365/connect',{method:'POST'});
+            data = await response.json();
+        } else {
+            data = await apiCall('/api/o365/connect',{method:'POST'});
+            if (!data) {
+                showFeedback(t('o365-not-configured',
+                    'Microsoft 365 is not configured for this deployment yet.'),'error');
+                return;
+            }
+        }
+    } catch (error) {
+        // apiRaw only reports the HTTP status. A 501 is the deployment saying
+        // it has no Microsoft OAuth client; any other status is a real failure.
+        var status = /HTTP\s+(\d+)/.exec(error && error.message ? error.message : '');
+        if (status && status[1] === '501') {
+            showFeedback(t('o365-not-configured',
+                'Microsoft 365 is not configured for this deployment yet.'),'error');
+        } else {
+            showFeedback(t('app-kit-api-error', 'API error') + ': ' +
+                ((error && error.message) || 'HTTP'),'error');
+        }
+        return;
+    }
+    if(!data) {
+        showFeedback(t('o365-not-configured',
+            'Microsoft 365 is not configured for this deployment yet.'),'error');
+        return;
+    }
     if(data.authorize_url){
-        showFeedback('Redirecting to Microsoft to authorize…','success');
+        showFeedback(t('o365-redirecting',
+            'Redirecting to Microsoft to authorize…'),'success');
         window.location.assign(data.authorize_url);
         return;
     }
     if(data.connected){ loadAll(); return; }
-    showFeedback('Microsoft 365 is not configured for this deployment yet.','error');
+    showFeedback(t('o365-not-configured',
+        'Microsoft 365 is not configured for this deployment yet.'),'error');
 }
 
 function disconnectAccount(){

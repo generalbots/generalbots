@@ -44,9 +44,7 @@ pub(crate) async fn create_project(
     if req.project_type.as_deref().unwrap_or("bot") == "bot"
         && botcore::bot_database::BotDatabaseManager::is_reserved_dev_bot_name(req.name.trim())
     {
-        return forbidden(
-            "project names ending in '-dev' are reserved for dev-twin bots".into(),
-        );
+        return forbidden("project names ending in '-dev' are reserved for dev-twin bots".into());
     }
     // Disk guard: a branch keeps at most settings::MAX_PROJECTS_PER_KIND (
     // 2) projects of each kind. #2570 — reaching the cap is a refusal, not a
@@ -171,7 +169,11 @@ pub(crate) async fn update_project(
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateProjectRequest>,
 ) -> ApiResult {
-    let required_role = if req.limits.is_some() { ProjectRole::Owner } else { ProjectRole::Developer };
+    let required_role = if req.limits.is_some() {
+        ProjectRole::Owner
+    } else {
+        ProjectRole::Developer
+    };
     match rbac.require_role(user.user_id, id, required_role) {
         Ok(_) => {}
         Err(e) => return forbidden(e),
@@ -214,7 +216,10 @@ pub(crate) async fn bot_run_test(
     Path(project_id): Path<Uuid>,
 ) -> (StatusCode, Json<serde_json::Value>) {
     if let Err(e) = rbac.require_role(user.user_id, project_id, ProjectRole::Developer) {
-        return (StatusCode::FORBIDDEN, Json(serde_json::json!({ "success": false, "error": e })));
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({ "success": false, "error": e })),
+        );
     }
     match botcoresecrets::hooks::call_bot_project_ops("run-test", project_id) {
         Ok(()) => (
@@ -237,7 +242,10 @@ pub(crate) async fn bot_deploy_prod(
     Path(project_id): Path<Uuid>,
 ) -> (StatusCode, Json<serde_json::Value>) {
     if let Err(e) = rbac.require_role(user.user_id, project_id, ProjectRole::Developer) {
-        return (StatusCode::FORBIDDEN, Json(serde_json::json!({ "success": false, "error": e })));
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({ "success": false, "error": e })),
+        );
     }
     match botcoresecrets::hooks::call_bot_project_ops("deploy-prod", project_id) {
         Ok(()) => (
@@ -264,17 +272,32 @@ pub fn projects_router(
         .route("/api/vibe/projects/:project_id", get(get_project))
         .route("/api/vibe/projects/:project_id", put(update_project))
         .route("/api/vibe/projects/:project_id", delete(delete_project))
-        .route("/api/vibe/projects/:project_id/files", get(list_project_files))
-        .route("/api/vibe/projects/:project_id/files/content", get(read_project_file))
-        .route("/api/vibe/projects/:project_id/files", post(write_project_file))
+        .route(
+            "/api/vibe/projects/:project_id/files",
+            get(list_project_files),
+        )
+        .route(
+            "/api/vibe/projects/:project_id/files/content",
+            get(read_project_file),
+        )
+        .route(
+            "/api/vibe/projects/:project_id/files",
+            post(write_project_file),
+        )
         .route("/api/vibe/projects/:project_id/export", get(export_project))
-        .route("/api/vibe/projects/:project_id/git/pr", post(create_project_pr))
+        .route(
+            "/api/vibe/projects/:project_id/git/pr",
+            post(create_project_pr),
+        )
         // #1192 — run the project's own custom app: stream the workspace
         // files (the LLM-generated source) so Play/Preview opens the real app
         // instead of a bundled template. Same per-project RBAC as the other
         // workspace endpoints; `?token=` is honored like the WS routes so the
         // embedded Browser iframe can load it directly.
-        .route("/api/vibe/projects/:project_id/serve/*path", get(serve_project_file))
+        .route(
+            "/api/vibe/projects/:project_id/serve/*path",
+            get(serve_project_file),
+        )
         // #1271 — Run actually starts the app as a process in the dev VM
         // (node visible in the project terminal's `ps`), exposed through a
         // host proxy device; the browser opens the returned URL instead of a
@@ -296,11 +319,17 @@ pub fn projects_router(
         // fetch of the host proxy port, see `preview_vm_app`). Any method is
         // forwarded (a dev app with POST/DELETE endpoints is usable in the
         // embedded Browser); a GET-only route answered 405.
-        .route("/api/vibe/projects/:project_id/vm-preview", any(preview_vm_app))
+        .route(
+            "/api/vibe/projects/:project_id/vm-preview",
+            any(preview_vm_app),
+        )
         // Branch combo over the real workspace repo (the old /api/git/*
         // endpoints resolve any non-/tmp repo to a fixed stub repo, so the
         // combo never showed the project's branches).
-        .route("/api/vibe/projects/:project_id/branches", get(list_project_branches))
+        .route(
+            "/api/vibe/projects/:project_id/branches",
+            get(list_project_branches),
+        )
         .route(
             "/api/vibe/projects/:project_id/branches/:name",
             post(switch_project_branch),

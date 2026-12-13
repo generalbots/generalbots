@@ -23,6 +23,21 @@
         }).then(function (r) { return r.json(); });
     }
 
+    function toProjectElement(el) {
+        if (!el) return null;
+        var copy = Object.assign({}, el);
+        if (copy.width === undefined && copy.w !== undefined) {
+            copy.width = copy.w;
+            copy.height = copy.h;
+        }
+        if (copy.imgSrc && !copy.img) {
+            copy.img = new Image();
+            copy.img.src = copy.imgSrc;
+        }
+        if (copy.id === undefined) copy.id = Date.now() + Math.floor(Math.random() * 10000);
+        return copy;
+    }
+
     function loadProjectDraw() {
         var pid = currentProjectId();
         if (!pid || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pid)) return;
@@ -31,7 +46,11 @@
             .then(function (d) {
                 if (!d || !d.content) return;
                 var parsed;
-                try { parsed = JSON.parse(d.content); } catch (e) { return; }
+                try {
+                    parsed = window.GBCanvasDrawCodec
+                        ? window.GBCanvasDrawCodec.decodeDocument(d.content)
+                        : JSON.parse(d.content);
+                } catch (e) { return; }
                 var bg = document.getElementById("canvas-bg-svg");
                 if (parsed.generated && parsed.generated.svg) {
                     if (bg) bg.innerHTML = parsed.generated.svg;
@@ -47,7 +66,7 @@
                 if (!items.length) return;
                 var app = window._canvasApp;
                 if (app && typeof app.appendCanvasElements === "function") {
-                    app.appendCanvasElements(items.map(toCanvasElement).filter(Boolean));
+                    app.appendCanvasElements(items.map(toProjectElement).filter(Boolean));
                 }
             })
             .catch(function () {   });

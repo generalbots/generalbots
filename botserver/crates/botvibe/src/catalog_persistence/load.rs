@@ -4,7 +4,9 @@ use super::*;
 
 /// Hydrates every persisted canvas (#921).
 pub fn load_canvases(pool: &DbPool) -> Result<Vec<VibeCanvas>, String> {
-    let mut conn = pool.get().map_err(|e| format!("canvas hydrate: pool get: {e}"))?;
+    let mut conn = pool
+        .get()
+        .map_err(|e| format!("canvas hydrate: pool get: {e}"))?;
     #[derive(QueryableByName)]
     struct Row {
         #[diesel(sql_type = diesel::sql_types::Uuid)]
@@ -44,7 +46,9 @@ pub fn load_canvases(pool: &DbPool) -> Result<Vec<VibeCanvas>, String> {
 
 /// Hydrates every persisted issue (#921).
 pub fn load_issues(pool: &DbPool) -> Result<Vec<VibeIssue>, String> {
-    let mut conn = pool.get().map_err(|e| format!("issue hydrate: pool get: {e}"))?;
+    let mut conn = pool
+        .get()
+        .map_err(|e| format!("issue hydrate: pool get: {e}"))?;
     #[derive(QueryableByName)]
     struct Row {
         #[diesel(sql_type = diesel::sql_types::Uuid)]
@@ -76,11 +80,10 @@ pub fn load_issues(pool: &DbPool) -> Result<Vec<VibeIssue>, String> {
             issue_id: r.issue_id,
             title: r.title,
             body: r.body,
-            labels: serde_json::from_value(r.labels)
-                .unwrap_or_else(|e| {
-                    log::warn!("issue labels decode failed: {e}");
-                    Vec::new()
-                }),
+            labels: serde_json::from_value(r.labels).unwrap_or_else(|e| {
+                log::warn!("issue labels decode failed: {e}");
+                Vec::new()
+            }),
             state: match r.state.as_str() {
                 "closed" => IssueState::Closed,
                 _ => IssueState::Open,
@@ -94,7 +97,9 @@ pub fn load_issues(pool: &DbPool) -> Result<Vec<VibeIssue>, String> {
 
 /// Hydrates every persisted session (#921).
 pub fn load_sessions(pool: &DbPool) -> Result<Vec<VibeSession>, String> {
-    let mut conn = pool.get().map_err(|e| format!("session hydrate: pool get: {e}"))?;
+    let mut conn = pool
+        .get()
+        .map_err(|e| format!("session hydrate: pool get: {e}"))?;
     #[derive(QueryableByName)]
     struct Row {
         #[diesel(sql_type = diesel::sql_types::Uuid)]
@@ -135,7 +140,9 @@ pub fn load_sessions(pool: &DbPool) -> Result<Vec<VibeSession>, String> {
             intent: r.intent,
             use_case: parse_use_case(&r.use_case),
             budget_cents: r.budget_cents.max(0) as u64,
-            run: r.run.and_then(|v| serde_json::from_value::<VibeRun>(v).ok()),
+            run: r
+                .run
+                .and_then(|v| serde_json::from_value::<VibeRun>(v).ok()),
             created_at: r.created_at,
             updated_at: r.updated_at,
         })
@@ -144,7 +151,9 @@ pub fn load_sessions(pool: &DbPool) -> Result<Vec<VibeSession>, String> {
 
 /// Hydrates every persisted team (#921).
 pub fn load_teams(pool: &DbPool) -> Result<Vec<VibeTeam>, String> {
-    let mut conn = pool.get().map_err(|e| format!("team hydrate: pool get: {e}"))?;
+    let mut conn = pool
+        .get()
+        .map_err(|e| format!("team hydrate: pool get: {e}"))?;
     #[derive(QueryableByName)]
     struct Row {
         #[diesel(sql_type = diesel::sql_types::Uuid)]
@@ -176,16 +185,16 @@ pub fn load_teams(pool: &DbPool) -> Result<Vec<VibeTeam>, String> {
             team_id: r.team_id,
             name: r.name,
             objective: r.objective,
-            members: serde_json::from_value::<Vec<TeamMember>>(r.members)
-                .unwrap_or_else(|e| {
-                    log::warn!("team members decode failed: {e}");
-                    Vec::new()
-                }),
-            shared_tasks: serde_json::from_value::<Vec<String>>(r.shared_tasks)
-                .unwrap_or_else(|e| {
+            members: serde_json::from_value::<Vec<TeamMember>>(r.members).unwrap_or_else(|e| {
+                log::warn!("team members decode failed: {e}");
+                Vec::new()
+            }),
+            shared_tasks: serde_json::from_value::<Vec<String>>(r.shared_tasks).unwrap_or_else(
+                |e| {
                     log::warn!("shared tasks decode failed: {e}");
                     Vec::new()
-                }),
+                },
+            ),
             status: r.status,
             created_at: r.created_at,
             completed_at: r.completed_at,
@@ -236,7 +245,9 @@ pub(crate) fn parse_telemetry_event_type(s: &str) -> VibeTelemetryEventType {
 /// the caller treats a failed insert as a no-op rather than propagating the
 /// error into the agent loop.
 pub fn save_telemetry_event(pool: &DbPool, event: &VibeTelemetryEvent) -> Result<(), String> {
-    let mut conn = pool.get().map_err(|e| format!("telemetry persist: pool get: {e}"))?;
+    let mut conn = pool
+        .get()
+        .map_err(|e| format!("telemetry persist: pool get: {e}"))?;
     let metadata = serde_json::to_value(&event.metadata)
         .map_err(|e| format!("telemetry persist: metadata serialize: {e}"))?;
     let tokens = event.tokens_used.map(|t| t.min(i32::MAX as u32) as i32);
@@ -270,7 +281,9 @@ pub fn save_telemetry_event(pool: &DbPool, event: &VibeTelemetryEvent) -> Result
 /// in-memory `record()` append order, bounded to `limit` rows so a large
 /// archive cannot exhaust memory on startup.
 pub fn load_telemetry_events(pool: &DbPool, limit: i64) -> Result<Vec<VibeTelemetryEvent>, String> {
-    let mut conn = pool.get().map_err(|e| format!("telemetry hydrate: pool get: {e}"))?;
+    let mut conn = pool
+        .get()
+        .map_err(|e| format!("telemetry hydrate: pool get: {e}"))?;
     #[derive(QueryableByName)]
     struct Row {
         #[diesel(sql_type = diesel::sql_types::Uuid)]
@@ -321,11 +334,10 @@ pub fn load_telemetry_events(pool: &DbPool, limit: i64) -> Result<Vec<VibeTeleme
             success: r.success,
             error: r.error,
             timestamp: r.timestamp,
-            metadata: serde_json::from_value(r.metadata)
-                .unwrap_or_else(|e| {
-                    log::warn!("telemetry metadata decode failed: {e}");
-                    std::collections::HashMap::new()
-                }),
+            metadata: serde_json::from_value(r.metadata).unwrap_or_else(|e| {
+                log::warn!("telemetry metadata decode failed: {e}");
+                std::collections::HashMap::new()
+            }),
         })
         .collect())
 }

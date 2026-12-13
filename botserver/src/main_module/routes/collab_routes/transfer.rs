@@ -244,7 +244,8 @@ pub async fn transfer_ownership(
         diesel::sql_query(
             "DELETE FROM resource_permissions \
              WHERE resource_type = $1 AND resource_id = $2 \
-               AND grantee_type = 'user' AND role = 'owner'",
+               AND lower(btrim(grantee_type)) = 'user' \
+               AND lower(btrim(role)) = 'owner'",
         )
         .bind::<Text, _>(&req.resource_type)
         .bind::<Text, _>(&req.resource_id)

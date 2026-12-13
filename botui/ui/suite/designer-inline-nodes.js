@@ -219,7 +219,7 @@
         }
 
         function updateConnections() {
-            const svg = document.getElementById('connections-svg');
+            const svg = document.getElementById('connections-svg') || document.getElementById('connections-layer');
             let paths = '';
 
             GBDesignerState.connections.forEach((conn, index) => {

@@ -64,13 +64,21 @@ pub struct LinkRow {
     pub state: String,
 }
 
+/// One selectable message in the assistant's scope list.
+pub struct ScopeMessage {
+    pub id: Uuid,
+    pub label: String,
+} 
+
 pub struct ContextData {
     pub thread_id: Uuid,
     pub account_id: Uuid,
     pub subject: String,
     pub participants: Vec<String>,
-    /// Only the messages the reader selected; empty means the whole thread.
+    pub participants: Vec<String>,
     pub message_count: usize,
+    /// Newest first, so the newest message is the default scope.
+    pub messages: Vec<ScopeMessage>,
     pub linked: Vec<LinkRow>,
     pub contact_matches: Vec<RecordRow>,
 }
@@ -97,12 +105,25 @@ pub fn resolve_thread(
     let (summary, messages) = conversation_messages(pool, user_id, thread_id)?
         .ok_or_else(|| "conversation not found".to_string())?;
     let participants = summary.senders.clone();
+    let scope_messages = messages
+        .iter()
+        .rev()
+        .map(|message| ScopeMessage {
+            id: message.id,
+            label: format!(
+                "{} · {}",
+                message.received_at.format("%Y-%m-%d %H:%M"),
+                message.from_address
+            ),
+        })
+        .collect();
     Ok(ContextData {
         thread_id,
         account_id: summary.account_id,
         subject: summary.subject,
         participants,
         message_count: messages.len(),
+        messages: scope_messages,
         linked: Vec::new(),
         contact_matches: Vec::new(),
     })

@@ -61,7 +61,13 @@ impl IncidentResponseService {
             .incident_counter
             .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let now = Utc::now();
-        format!("INC-{}{:02}{:02}-{:04}", now.format("%Y"), now.format("%m"), now.format("%d"), num)
+        format!(
+            "INC-{}{:02}{:02}-{:04}",
+            now.format("%Y"),
+            now.format("%m"),
+            now.format("%d"),
+            num
+        )
     }
 
     pub async fn create_incident(&self, new_incident: NewIncident) -> Incident {
@@ -127,7 +133,8 @@ impl IncidentResponseService {
             incidents.insert(incident_id, incident.clone());
         }
 
-        self.trigger_hooks(HookTrigger::IncidentCreated, &incident).await;
+        self.trigger_hooks(HookTrigger::IncidentCreated, &incident)
+            .await;
 
         log::info!(
             "Created incident {}: {} (severity: {:?})",
@@ -164,7 +171,11 @@ impl IncidentResponseService {
             id: Uuid::new_v4(),
             timestamp: Utc::now(),
             event_type: TimelineEventType::StatusChanged,
-            description: format!("Status changed from {} to {}", old_status.as_str(), new_status.as_str()),
+            description: format!(
+                "Status changed from {} to {}",
+                old_status.as_str(),
+                new_status.as_str()
+            ),
             user: Some(user.to_string()),
             automated: false,
             metadata: HashMap::new(),
@@ -173,7 +184,8 @@ impl IncidentResponseService {
         let incident_clone = incident.clone();
         drop(incidents);
 
-        self.trigger_hooks(HookTrigger::StatusChanged, &incident_clone).await;
+        self.trigger_hooks(HookTrigger::StatusChanged, &incident_clone)
+            .await;
 
         Ok(incident_clone)
     }
@@ -192,13 +204,18 @@ impl IncidentResponseService {
         let old_severity = incident.severity.clone();
         incident.severity = new_severity.clone();
         incident.updated_at = Utc::now();
-        incident.response_due_at = incident.created_at + Duration::minutes(new_severity.response_time_minutes());
+        incident.response_due_at =
+            incident.created_at + Duration::minutes(new_severity.response_time_minutes());
 
         incident.timeline.push(TimelineEntry {
             id: Uuid::new_v4(),
             timestamp: Utc::now(),
             event_type: TimelineEventType::SeverityChanged,
-            description: format!("Severity changed from {} to {}", old_severity.as_str(), new_severity.as_str()),
+            description: format!(
+                "Severity changed from {} to {}",
+                old_severity.as_str(),
+                new_severity.as_str()
+            ),
             user: Some(user.to_string()),
             automated: false,
             metadata: HashMap::new(),
@@ -207,7 +224,8 @@ impl IncidentResponseService {
         let incident_clone = incident.clone();
         drop(incidents);
 
-        self.trigger_hooks(HookTrigger::SeverityChanged, &incident_clone).await;
+        self.trigger_hooks(HookTrigger::SeverityChanged, &incident_clone)
+            .await;
 
         Ok(incident_clone)
     }

@@ -436,4 +436,6 @@ mod tests {
         assert_eq!(sha256_hex("abc"), sha256_hex("abc"));
         assert_ne!(sha256_hex("abc"), sha256_hex("abd"));
     }
+
+    include!("api_scope_tests.rs");
 }

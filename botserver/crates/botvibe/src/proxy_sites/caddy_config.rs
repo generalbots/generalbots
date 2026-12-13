@@ -4,7 +4,12 @@ use super::*;
 
 /// Render the block for an arbitrary target (production or test). The test
 /// python port differs from production's so both services can run at once.
-pub(crate) fn site_block_for_target(target: &SiteTarget, slug: &str, python: bool, tls_internal: bool) -> String {
+pub(crate) fn site_block_for_target(
+    target: &SiteTarget,
+    slug: &str,
+    python: bool,
+    tls_internal: bool,
+) -> String {
     let site_host = target.host.clone();
     let tls = tls_directive(tls_internal);
     if python {
@@ -257,8 +262,8 @@ pub(crate) fn drop_foreign_domain_blocks(section: &str) -> String {
 pub(crate) fn upsert_site_config(site_host: &str, block: &str) -> Result<(), String> {
     let tmp_pull = pull_proxy_config()?;
     let result = (|| -> Result<(), String> {
-        let original = std::fs::read_to_string(&tmp_pull)
-            .map_err(|e| format!("read pulled config: {e}"))?;
+        let original =
+            std::fs::read_to_string(&tmp_pull).map_err(|e| format!("read pulled config: {e}"))?;
         let existing_section = extract_section(&original);
         let kept = drop_foreign_domain_blocks(&drop_site_block(&existing_section, site_host));
         let blocks = format!("{kept}{block}");
@@ -324,8 +329,8 @@ pub(crate) fn upsert_site_config(site_host: &str, block: &str) -> Result<(), Str
 pub(crate) fn remove_site_config(site_host: &str) -> Result<(), String> {
     let tmp_pull = pull_proxy_config()?;
     let result = (|| -> Result<(), String> {
-        let original = std::fs::read_to_string(&tmp_pull)
-            .map_err(|e| format!("read pulled config: {e}"))?;
+        let original =
+            std::fs::read_to_string(&tmp_pull).map_err(|e| format!("read pulled config: {e}"))?;
         let existing_section = extract_section(&original);
         let kept = drop_foreign_domain_blocks(&drop_site_block(&existing_section, site_host));
         let managed = format!("{SECTION_BEGIN}\n{kept}{SECTION_END}\n");

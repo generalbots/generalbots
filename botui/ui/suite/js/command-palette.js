@@ -71,17 +71,21 @@
   /** Authorized apps only: internal, admin-gated, disabled and compiled-out rows stay out. */
   function authorizedApps() {
     var WM = window.__GBWindowManager || {};
+    var flags = {};
+    (state.catalog || []).forEach(function (entry) { flags[entry.id] = entry; });
     var apps = (window.APPS_REGISTRY || []).filter(function (a) {
-      if (a.internal === true || a.launcher_visibility === "internal") return false;
-      if (a.admin === true || a.launcher_visibility === "admin") {
+      var meta = flags[a.id] || a;
+      if (meta.internal === true || meta.hidden === true || meta.launcher_visibility === "internal") return false;
+      if (meta.admin === true || meta.launcher_visibility === "admin") {
         return !!(WM.canSeeAdminApps && WM.canSeeAdminApps());
       }
-      return a.enabled !== false && a.compiled !== false && !a.toolwindow && String(a.id).indexOf("vibe-") !== 0;
+      if (meta.enabled === false || meta.compiled === false || a.compiled === false) return false;
+      return !a.toolwindow && String(a.id).indexOf("vibe-") !== 0;
     });
     if (!apps.length) {
       apps = state.catalog.filter(function (a) {
-        if (a.internal === true) return false;
-        return a.enabled !== false && a.compiled !== false && a.hidden !== true;
+        if (a.internal === true || a.hidden === true) return false;
+        return a.enabled !== false && a.compiled !== false;
       });
     }
     return apps;
@@ -102,6 +106,8 @@
       return {
         id: id,
         title: tr("palette-show-tour", "Show tour: {app}", { app: app.title || id }),
+        appTitle: app.title || id,
+        summary: tr("palette-show-tour-hint", "Replay the guided tour"),
       };
     });
   }
@@ -127,8 +133,15 @@
     return tr("palette-group-actions", "Actions");
   }
 
-  function appFilterOptions() {
-    var apps = authorizedApps().slice().sort(function (a, b) {
+  function appFilterOptions(results) {
+    // The filter only offers apps that currently have a result: choosing one
+    // narrows the list without leaving dead options behind.
+    var present = {};
+    (results || []).forEach(function (row) { present[row.appId] = true; });
+    var apps = authorizedApps().filter(function (app) {
+      if (state.appFilter) return app.id === state.appFilter;
+      return present[app.id];
+    }).sort(function (a, b) {
       return compareText(a.title || a.id, b.title || b.id);
     });
     var html = '<option value="">' + escapeHtml(tr("palette-filter-all-apps", "All apps")) + "</option>";
@@ -142,8 +155,14 @@
 
   function rowHtml(r, index) {
     var active = index === state.selected ? " gb-palette-item-active" : "";
-    var described = r.title + (r.destination && r.type !== "app" ? " — " + r.destination : "");
+    var destination = r.type === "app"
+      ? tr("palette-open-app", "Open {app}", { app: r.title })
+      : (r.destination || "");
+    var described = r.title + (destination ? " — " + destination : "");
     if (r.summary) described += " — " + r.summary;
+    if (r.needs && r.needs.length) {
+      described += " — " + tr("palette-needs", "Needs: {fields}", { fields: r.needs.join(", ") });
+    }
     var html = '<div class="gb-palette-item' + active + '" role="option" id="gb-palette-option-' + index +
       '" data-index="' + index + '" aria-selected="' + (index === state.selected ? "true" : "false") +
       '" aria-label="' + escapeHtml(described) + '" title="' + escapeHtml(described) + '">';
@@ -153,7 +172,8 @@
       html += '<span class="gb-palette-label">' + escapeHtml(r.title) + "</span>";
       html += '<span class="gb-palette-kind">' + tr("palette-kind-app", "App") + "</span>";
     } else if (r.type === "tour") {
-      html += '<span class="gb-palette-label"><b>' + escapeHtml(r.title) + "</b></span>";
+      html += '<span class="gb-palette-label"><b>' + escapeHtml(r.title) + "</b>" +
+        '<span class="gb-palette-app">' + escapeHtml(r.destination) + "</span></span>";
       html += '<span class="gb-palette-kind">' + tr("palette-kind-tour", "Tour") + "</span>";
     } else {
       html += '<span class="gb-palette-label"><b>' + escapeHtml(r.title) + "</b>" +
@@ -189,7 +209,7 @@
       'aria-label="' + escapeHtml(tr("palette-aria-label", "Search apps, commands and tours")) + '" ' +
       'placeholder="' + escapeHtml(tr("palette-placeholder", "Search apps and commands. Or type @ <command> to send to the assistant...")) + '" autocomplete="off"/>';
     html += '<select id="gb-palette-app-filter" class="gb-palette-filter" aria-label="' +
-      escapeHtml(tr("palette-filter-label", "Filter by app")) + '">' + appFilterOptions() + "</select>";
+      escapeHtml(tr("palette-filter-label", "Filter by app")) + '">' + appFilterOptions(results) + "</select>";
     html += "</div>";
     html += '<div class="gb-palette-body" id="gb-palette-body" role="listbox" aria-label="' +
       escapeHtml(tr("palette-results-label", "Results")) + '">';
@@ -353,7 +373,13 @@
     overlay.addEventListener("pointerdown", function (e) { if (e.target === overlay) closePalette(); });
     document.body.appendChild(overlay);
     window.GBCommandPalette.overlay = overlay;
-    loadCatalog().then(function () { renderPalette(overlay); });
+    if (state.catalog.length) {
+      renderPalette(overlay);
+      return;
+    }
+    loadCatalog().then(function () {
+      if (window.GBCommandPalette.overlay === overlay) renderPalette(overlay);
+    });
   }
 
   function closePalette() {
@@ -372,6 +398,7 @@
   }
 
   function onKey(e, overlay) {
+    if (window.GBKeyboard && !window.GBKeyboard.commandAllowed(e, { dialog: true })) return;
     if (e.key === "Escape") { e.preventDefault(); closePalette(); }
     else if (e.key === "ArrowDown") { e.preventDefault(); move(1, overlay); }
     else if (e.key === "ArrowUp") { e.preventDefault(); move(-1, overlay); }
@@ -404,6 +431,9 @@
 
   document.addEventListener("keydown", function (e) {
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "k") {
+      var kb = window.GBKeyboard;
+      var paletteOpen = !!(window.GBCommandPalette && window.GBCommandPalette.overlay);
+      if (kb && !kb.commandAllowed(e, { dialog: paletteOpen })) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       toggle();

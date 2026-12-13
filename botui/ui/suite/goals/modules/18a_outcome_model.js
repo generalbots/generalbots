@@ -22,9 +22,10 @@
 
   function isApplied(notes, runId, slot) {
     const wanted = marker(runId, slot);
-    return (Array.isArray(notes) ? notes : []).some(
-      (note) => typeof note === "string" && note.indexOf(wanted) !== -1,
-    );
+    return (Array.isArray(notes) ? notes : []).some((note) => {
+      if (typeof note !== "string") return false;
+      return note.trim().split(/\s+/)[0] === wanted;
+    });
   }
 
   function selectProposal(checkpoints, runId, notes) {

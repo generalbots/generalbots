@@ -12,13 +12,14 @@ Recycle Bin holds deleted files so a mistake can be undone. Deleting in [Explore
 | Capability | Detail |
 |---|---|
 | **List deleted items** | Everything removed from Drive, in one place |
-| **Restore** | Put a file back where it came from |
+| **Preview the destination** | Each row names the folder it returns to; a warning marks items whose current location is occupied |
+| **Restore** | Put a file back where it came from, after confirming the destination |
 | **Permanent delete** | Destroy a single item |
-| **Empty the bin** | Permanently remove everything, with a confirmation step |
+| **Empty the bin** | Permanently remove everything after a confirmation and a five-second cancel window |
 
 ## Before you empty it
 
-Emptying is **irreversible** and is not covered by the restore path — once the bin is emptied, recovery depends on your own backups. Confirm that backups are running before using it in production, and prefer restoring an individual file over emptying the whole bin.
+Nothing is destroyed while the five-second countdown runs: **Cancel** leaves every item in the bin. Once the countdown ends, deletion is **irreversible** and is not covered by the restore path — recovery then depends on your own backups. The empty operation stops between items, so the same button also cancels a run in progress; items that could not be deleted stay in the bin and can be retried. Confirm that backups are running before using it in production, and prefer restoring an individual file over emptying the whole bin.
 
 ## Opening it
 

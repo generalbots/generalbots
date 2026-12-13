@@ -68,7 +68,11 @@ pub struct LlmOverride {
 
 impl LlmOverride {
     pub fn settings(&self) -> LlmSettings {
-        resolve_llm(self.llm_url.as_deref(), self.llm_model.as_deref(), self.llm_key.as_deref())
+        resolve_llm(
+            self.llm_url.as_deref(),
+            self.llm_model.as_deref(),
+            self.llm_key.as_deref(),
+        )
     }
 }
 
@@ -87,7 +91,9 @@ fn default_forks() -> u32 {
 
 impl PlannerExecutor {
     pub fn new() -> Self {
-        Self { runs: Arc::new(RwLock::new(HashMap::new())) }
+        Self {
+            runs: Arc::new(RwLock::new(HashMap::new())),
+        }
     }
 
     pub async fn list(&self) -> Vec<PlannerRun> {
@@ -127,7 +133,8 @@ impl PlannerExecutor {
             }
         }
         if plan.is_empty() {
-            self.fail(&run_id, "planner produced an empty step list".to_string()).await;
+            self.fail(&run_id, "planner produced an empty step list".to_string())
+                .await;
             return Err("planner produced an empty step list".to_string());
         }
 
@@ -135,9 +142,7 @@ impl PlannerExecutor {
         // Hard caps: both values are request/LLM-influenced, so they must never
         // drive unbounded task fan-out.
         const MAX_FORKS: usize = 16;
-        let fork_count = (req.forks.max(1) as usize)
-            .min(plan.len())
-            .min(MAX_FORKS);
+        let fork_count = (req.forks.max(1) as usize).min(plan.len()).min(MAX_FORKS);
         let mut handles = Vec::with_capacity(fork_count);
         for i in 0..fork_count {
             let settings = settings.clone();
@@ -178,7 +183,8 @@ impl PlannerExecutor {
             let output = match output {
                 Ok(out) => out,
                 Err(e) => {
-                    self.fail(&run_id, format!("fork {step} ({label}) failed: {e}")).await;
+                    self.fail(&run_id, format!("fork {step} ({label}) failed: {e}"))
+                        .await;
                     return Err(format!("fork {step} ({label}) failed: {e}"));
                 }
             };
@@ -269,7 +275,11 @@ impl PlannerExecutor {
         forks: &[PlannerFork],
     ) -> Option<String> {
         let mut passed: Vec<&PlannerFork> = forks.iter().filter(|f| f.score >= 0.5).collect();
-        passed.sort_by(|a, b| b.score.partial_cmp(&a.score).unwrap_or(std::cmp::Ordering::Equal));
+        passed.sort_by(|a, b| {
+            b.score
+                .partial_cmp(&a.score)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
         if passed.is_empty() {
             return None;
         }

@@ -27,11 +27,36 @@
 
     function getWeekStart(date) {
         var base = window.CalendarModule || {};
-        return base.getWeekStart ? base.getWeekStart(date) : (function () {
-            var d = new Date(date);
-            d.setDate(d.getDate() - d.getDay());
-            return d;
-        })();
+        if (base.getWeekStart) return base.getWeekStart(date);
+        var d = new Date(date);
+        var first = window.GBDateTime && typeof window.GBDateTime.weekStartDay === 'function'
+            ? window.GBDateTime.weekStartDay()
+            : 0;
+        d.setDate(d.getDate() - ((d.getDay() - first + 7) % 7));
+        d.setHours(0, 0, 0, 0);
+        return d;
+    }
+
+    // All-day events store a civil day (UTC midnight of the selected date).
+    // Converting that instant to local time would paint the event on the
+    // previous day west of UTC; anchor it at local noon of the stored date.
+    function eventStart(evt) {
+        if (evt && evt.all_day) {
+            var day = String(evt.start_time || '').slice(0, 10);
+            var parts = day.split('-');
+            if (parts.length === 3) {
+                var local = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 12, 0, 0, 0);
+                if (!isNaN(local.getTime())) return local;
+            }
+        }
+        return new Date(evt.start_time);
+    }
+
+    function eventDuration(evt) {
+        if (evt && evt.all_day) return 24 * 60;
+        var start = eventStart(evt);
+        var end = new Date(evt.end_time);
+        return (end.getTime() - start.getTime()) / (1000 * 60);
     }
 
     function drawEventsMonth() {
@@ -45,7 +70,7 @@
             var cellDay = parseInt(parts[2], 10);
 
             var dayEvents = events().filter(function (evt) {
-                var d = new Date(evt.start_time);
+                var d = eventStart(evt);
                 return d.getFullYear() === cellYear && d.getMonth() === cellMonth && d.getDate() === cellDay;
             });
 
@@ -67,16 +92,16 @@
 
         var weekStart = getWeekStart(CS.selectedDate);
         events().forEach(function (evt) {
-            var start = new Date(evt.start_time);
-            var end = new Date(evt.end_time);
+            var start = eventStart(evt);
+            var isAllDay = evt.all_day === true;
             var diffDays = Math.floor((start.getTime() - weekStart.getTime()) / (1000 * 60 * 60 * 24));
             if (diffDays >= 0 && diffDays < 7) {
                 var col = columns[diffDays];
                 if (col) {
-                    var startMinutes = start.getHours() * 60 + start.getMinutes();
-                    var durationMinutes = (end.getTime() - start.getTime()) / (1000 * 60);
+                    var startMinutes = isAllDay ? 0 : start.getHours() * 60 + start.getMinutes();
+                    var durationMinutes = eventDuration(evt);
                     var top = (startMinutes / 60) * 48;
-                    var height = (durationMinutes / 60) * 48;
+                    var height = isAllDay ? 48 : (durationMinutes / 60) * 48;
                     var color = evt.color || 'var(--id-accent)';
                     var chip = document.createElement('div');
                     chip.className = 'event-chip-week';
@@ -103,17 +128,17 @@
         var cellDay = CS.selectedDate.getDate();
 
         var dayEvents = events().filter(function (evt) {
-            var d = new Date(evt.start_time);
+            var d = eventStart(evt);
             return d.getFullYear() === cellYear && d.getMonth() === cellMonth && d.getDate() === cellDay;
         });
 
         dayEvents.forEach(function (evt) {
-            var start = new Date(evt.start_time);
-            var end = new Date(evt.end_time);
-            var startMinutes = start.getHours() * 60 + start.getMinutes();
-            var durationMinutes = (end.getTime() - start.getTime()) / (1000 * 60);
+            var start = eventStart(evt);
+            var isAllDay = evt.all_day === true;
+            var startMinutes = isAllDay ? 0 : start.getHours() * 60 + start.getMinutes();
+            var durationMinutes = eventDuration(evt);
             var top = (startMinutes / 60) * 48;
-            var height = (durationMinutes / 60) * 48;
+            var height = isAllDay ? 48 : (durationMinutes / 60) * 48;
             var color = evt.color || 'var(--id-accent)';
             var chip = document.createElement('div');
             chip.className = 'event-chip-day';
@@ -140,8 +165,8 @@
         var s = new Date(start).getTime();
         var e = new Date(end).getTime();
         return events().some(function (evt) {
-            var evtS = new Date(evt.start_time).getTime();
-            var evtE = new Date(evt.end_time).getTime();
+            var evtS = eventStart(evt).getTime();
+            var evtE = evtS + eventDuration(evt) * 60000;
             return (s < evtE && e > evtS);
         });
     }
@@ -194,9 +219,16 @@
         // "00:00 - 00:00" made it look like it shifted across timezones.
         if (timeEl) {
             if (evt.all_day) {
-                timeEl.textContent = fmtDate(start);
+                // The stored date part is the civil day; a local conversion
+                // of the UTC instant would render the previous day west of UTC.
+                var civil = String(evt.start_time || "").slice(0, 10);
+                timeEl.textContent = /^\d{4}-\d{2}-\d{2}$/.test(civil) ? fmtDate(civil) : fmtDate(start);
             } else {
-                timeEl.textContent = fmtDate(start) + ' ' + fmtTime(start) + ' - ' + fmtTime(end);
+                var zone = typeof window.GBDateTime !== "undefined" && window.GBDateTime.timeZoneName
+                    ? window.GBDateTime.timeZoneName(start)
+                    : "";
+                timeEl.textContent = fmtDate(start) + ' ' + fmtTime(start) + ' - ' + fmtTime(end) +
+                    (zone ? ' (' + zone + ')' : '');
             }
         }
 

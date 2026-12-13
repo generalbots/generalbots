@@ -103,9 +103,8 @@ static SECURITY_AUDIT_WRITE: OnceLock<tokio::sync::Mutex<()>> = OnceLock::new();
 /// Process-wide audit sink for security decisions. Installed lazily so a
 /// library-only caller (or a test) still gets a chain without server setup.
 pub fn security_audit_logger() -> &'static AuditLogger<InMemoryAuditStore> {
-    SECURITY_AUDIT.get_or_init(|| {
-        AuditLogger::new(security_decision_config(), InMemoryAuditStore::default())
-    })
+    SECURITY_AUDIT
+        .get_or_init(|| AuditLogger::new(security_decision_config(), InMemoryAuditStore::default()))
 }
 
 /// Let the server install a configured sink once at boot. Replacements are
@@ -191,11 +190,7 @@ mod tests {
 
     #[test]
     fn empty_action_or_reason_code_is_never_emitted() {
-        let mut candidate = decision(
-            AuditEventType::PermissionDenied,
-            AuditOutcome::Failure,
-            "x",
-        );
+        let mut candidate = decision(AuditEventType::PermissionDenied, AuditOutcome::Failure, "x");
         candidate.action = "";
         assert!(!should_emit_security_decision(&candidate));
         candidate.action = "rbac.deny";
@@ -236,13 +231,21 @@ mod tests {
         let logger = AuditLogger::new(security_decision_config(), InMemoryAuditStore::new(16));
         audit_security_decision(
             &logger,
-            &decision(AuditEventType::PermissionDenied, AuditOutcome::Failure, "first payload"),
+            &decision(
+                AuditEventType::PermissionDenied,
+                AuditOutcome::Failure,
+                "first payload",
+            ),
         )
         .await
         .expect("first audit write");
         audit_security_decision(
             &logger,
-            &decision(AuditEventType::PermissionDenied, AuditOutcome::Failure, "second payload"),
+            &decision(
+                AuditEventType::PermissionDenied,
+                AuditOutcome::Failure,
+                "second payload",
+            ),
         )
         .await
         .expect("second audit write");

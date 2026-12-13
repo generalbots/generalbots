@@ -182,15 +182,23 @@
 
   function fromElement(element) {
     if (!element || typeof element.closest !== "function") return null;
-    var node = element.closest("[data-gb-sel-id], [data-gb-sel-title]");
+    var node = element.closest("[data-gb-sel-id], [data-gb-sel-title], [data-entity-id], [data-entity-type]");
+    if (!node) {
+      node = element.closest('tr[data-id], li[data-id], [role="row"][data-id], article[data-id]');
+    }
     if (!node) return null;
     var app = node.getAttribute("data-gb-sel-app") || appOf(node) || "desktop";
-    return normalize({
-      app: app,
-      id: node.getAttribute("data-gb-sel-id") || "",
-      type: node.getAttribute("data-gb-sel-type") || "item",
-      title: node.getAttribute("data-gb-sel-title") || ""
-    });
+    var id = node.getAttribute("data-gb-sel-id") || node.getAttribute("data-entity-id") ||
+      node.getAttribute("data-id") || "";
+    var type = node.getAttribute("data-gb-sel-type") || node.getAttribute("data-entity-type") ||
+      node.getAttribute("data-type") || "item";
+    var title = node.getAttribute("data-gb-sel-title") || node.getAttribute("data-name") ||
+      node.getAttribute("data-title") || "";
+    if (!title) {
+      var row = node.querySelector ? node.querySelector(".title, .name, h1, h2, h3, h4, strong, td") : null;
+      title = row && row.textContent ? row.textContent : node.textContent;
+    }
+    return normalize({ app: app, id: id, type: type, title: title });
   }
 
   function inputSelection() {

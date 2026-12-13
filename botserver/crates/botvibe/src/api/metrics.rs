@@ -81,7 +81,10 @@ pub(crate) async fn create_run(
                 // on a run that auto-creates it.
                 "github" | "import" => {
                     if let Err(e) = crate::git_mode::ensure_github_clone(&p).await {
-                        error!("Vibe: {}-mode wiring for project {pid} failed: {e}", p.source_control);
+                        error!(
+                            "Vibe: {}-mode wiring for project {pid} failed: {e}",
+                            p.source_control
+                        );
                     }
                 }
                 _ => {}
@@ -98,15 +101,30 @@ pub(crate) async fn create_run(
         auto_approve: req.auto_approve.unwrap_or(true),
         max_tool_calls: req.max_tool_calls.unwrap_or(50).min(MAX_TOOL_CALLS),
         timeout_seconds: {
-            let configured = project_id.as_deref().and_then(|id| Uuid::parse_str(id).ok())
+            let configured = project_id
+                .as_deref()
+                .and_then(|id| Uuid::parse_str(id).ok())
                 .and_then(|id| api.project_registry.get(id).ok().flatten())
-                .and_then(|p| p.limits.get("run_timeout_secs").and_then(serde_json::Value::as_u64))
+                .and_then(|p| {
+                    p.limits
+                        .get("run_timeout_secs")
+                        .and_then(serde_json::Value::as_u64)
+                })
                 .unwrap_or(crate::settings::RUN_TIMEOUT_SECS);
-            req.timeout_seconds.unwrap_or(configured).min(configured).min(MAX_TIMEOUT_SECONDS)
+            req.timeout_seconds
+                .unwrap_or(configured)
+                .min(configured)
+                .min(MAX_TIMEOUT_SECONDS)
         },
-        llm_cost_per_1m_tokens: project_id.as_deref().and_then(|id| Uuid::parse_str(id).ok())
+        llm_cost_per_1m_tokens: project_id
+            .as_deref()
+            .and_then(|id| Uuid::parse_str(id).ok())
             .and_then(|id| api.project_registry.get(id).ok().flatten())
-            .and_then(|p| p.limits.get("llm_cost_per_1m_tokens").and_then(serde_json::Value::as_f64))
+            .and_then(|p| {
+                p.limits
+                    .get("llm_cost_per_1m_tokens")
+                    .and_then(serde_json::Value::as_f64)
+            })
             .unwrap_or(crate::settings::LLM_COST_PER_1M_TOKENS),
         model: req.model,
         llm_key: None,
@@ -119,7 +137,9 @@ pub(crate) async fn create_run(
     };
 
     let intent = match (project_name.as_deref(), req.intent.as_str()) {
-        (Some(name), raw) if !name.is_empty() && !raw.to_lowercase().contains(name.to_lowercase().as_str()) => {
+        (Some(name), raw)
+            if !name.is_empty() && !raw.to_lowercase().contains(name.to_lowercase().as_str()) =>
+        {
             format!("In project {name}: {raw}")
         }
         _ => req.intent,
@@ -132,7 +152,11 @@ pub(crate) async fn create_run(
     // to the session's effective bot instead of rejecting — the run still
     // executes, scoped to the caller's own domain bot.
     let bot_id = match req.bot_id {
-        Some(bid) if !bid.is_nil() && !user.is_admin() && !bot_accessible_to_user(api.state.db_pool(), &user, &bid) => {
+        Some(bid)
+            if !bid.is_nil()
+                && !user.is_admin()
+                && !bot_accessible_to_user(api.state.db_pool(), &user, &bid) =>
+        {
             let fallback = resolve_effective_bot_id(api.state.db_pool(), &user);
             botlog::safe_info!(
                 "Vibe create run: bot {bid} not granted to user {}, falling back to effective bot {fallback}",
@@ -158,14 +182,11 @@ pub(crate) async fn create_run(
     // chat tab bound to the same project queues FIFO instead of racing.
     // Read-only queries and other projects are untouched: parallelism
     // across tabs/projects is the feature's core value.
-    let needs_edit_lock =
-        is_modifying_intent(&run.intent) && run.config.project_id.is_some();
+    let needs_edit_lock = is_modifying_intent(&run.intent) && run.config.project_id.is_some();
     if needs_edit_lock {
         if let Some(pid) = run.config.project_id.as_deref() {
             if !api.project_locks.is_free(pid).await {
-                info!(
-                    "Vibe run {run_id} queued: another session is modifying project {pid}"
-                );
+                info!("Vibe run {run_id} queued: another session is modifying project {pid}");
             }
         }
     }
@@ -178,12 +199,9 @@ pub(crate) async fn create_run(
         error!("Vibe: persist run {run_id} failed: {e}");
     }
 
-    let ctx = api.prompt_manager.build_context(
-        run.use_case,
-        &run.config.lang,
-        &run.intent,
-        &[],
-    );
+    let ctx = api
+        .prompt_manager
+        .build_context(run.use_case, &run.config.lang, &run.intent, &[]);
     let system_prompt = ctx.system_prompt.clone();
 
     api.telemetry.record_run_start(&run).await;
@@ -195,10 +213,7 @@ pub(crate) async fn create_run(
             api.telemetry.clone(),
             api.state.clone(),
         )
-        .with_security(
-            api.permissions.clone(),
-            api.skills.clone(),
-        ),
+        .with_security(api.permissions.clone(), api.skills.clone()),
     );
 
     {
@@ -210,9 +225,11 @@ pub(crate) async fn create_run(
         runs.insert(run_id, run.clone());
     }
 
-    api.state.broadcast_progress(
-        VibeProgressEvent::started(run_id.to_string(), "Vibe run created", 3),
-    );
+    api.state.broadcast_progress(VibeProgressEvent::started(
+        run_id.to_string(),
+        "Vibe run created",
+        3,
+    ));
 
     let pipeline_mode = req.pipeline_mode.clone();
     let api_clone = api.clone();

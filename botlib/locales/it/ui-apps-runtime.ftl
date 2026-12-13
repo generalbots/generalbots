@@ -1007,3 +1007,22 @@ templates-channel-whatsapp = WhatsApp
 templates-channel-social = Social
 templates-empty-catalog = Nessun modello di messaggio — crea il primo.
 templates-unknown-variable = [variabile]
+
+# #3614 — anteprima dell'impatto prima che una modifica al modello raggiunga i messaggi programmati.
+templates-impact-title = Messaggi programmati interessati
+templates-impact-summary = { $count } messaggio/i programmato/i usa ancora questo modello. Salvando la modifica si aggiorna ciò che invieranno.
+templates-impact-checking = Verifica dei messaggi programmati interessati…
+templates-impact-failed = Impossibile verificare i messaggi programmati interessati: { $reason }
+templates-impact-confirm = Salva e aggiorna { $count } messaggio/i
+templates-impact-cancel = Continua a modificare
+templates-impact-unscheduled = Nessuna data di invio
+templates-impact-status = Stato
+templates-impact-channel = Canale
+templates-impact-scheduled-for = Programmato per
+
+# #3593 — nomi delle tabelle, conteggio risultati e direzione di ordinamento
+table-result-count = { $count } risultati
+table-result-count-one = 1 risultato
+table-no-results = Nessun risultato
+table-sort-ascending = Ordinato per { $column }, crescente
+table-sort-descending = Ordinato per { $column }, decrescente

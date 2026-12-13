@@ -30,3 +30,13 @@ pub fn load_active(conn: &mut PgConnection, slug: &str) -> QueryResult<Option<Xr
         .first::<XrmPrompt>(conn)
         .optional()
 }
+
+/// Every retained version for one storage key, newest first. Old versions stay
+/// in the table (only `is_active` changes), so this is the publication audit
+/// trail an administrator can verify.
+pub fn list_versions(conn: &mut PgConnection, slug: &str) -> QueryResult<Vec<XrmPrompt>> {
+    xrm_prompts::table
+        .filter(xrm_prompts::slug.eq(slug))
+        .order(xrm_prompts::version.desc())
+        .load::<XrmPrompt>(conn)
+}

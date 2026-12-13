@@ -1,0 +1,346 @@
+"use strict";
+// #3507 — one selected task across board, Gantt and list. A drop or date edit
+// is only a preview until the user applies it; affected dependencies are named
+// before anything is written and the timeline keeps its horizontal position.
+(function (app) {
+  var state = { selectedId: null, preview: null, scrollLeft: 0 };
+  var BAR_ID = "plan-move-preview-bar";
+
+  function t(key, fallback, params) {
+    return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+  }
+
+  function tasks() {
+    return (app.Store && app.Store.data && app.Store.data.tasks) || [];
+  }
+
+  function taskById(id) {
+    return tasks().find(function (task) { return task.id === id; }) || null;
+  }
+
+  function dependencyIds(task) {
+    var list = (task && task.depends) || [];
+    return list.map(function (entry) {
+      if (typeof entry === "string") return entry;
+      return entry && (entry.id || entry.task_id || entry.predecessor_id || entry.depends_on) || "";
+    }).filter(Boolean);
+  }
+
+  function dependents(id) {
+    return tasks().filter(function (task) {
+      return dependencyIds(task).indexOf(id) >= 0;
+    });
+  }
+
+  function blockers(id) {
+    return dependencyIds(taskById(id)).map(taskById).filter(Boolean).filter(function (task) {
+      return task.status !== "done";
+    });
+  }
+
+  function statusLabel(id) {
+    var found = (app.STATUSES || []).find(function (status) { return status.id === id; });
+    return found ? found.label : id;
+  }
+
+  function paint() {
+    var selected = state.selectedId;
+    document.querySelectorAll("#plan-content .plan-card").forEach(function (card) {
+      card.classList.toggle("is-selected", card.dataset.id === selected);
+      card.setAttribute("aria-selected", card.dataset.id === selected ? "true" : "false");
+    });
+    document.querySelectorAll("#plan-content .plan-gantt-bar, #plan-content .plan-list-table tr[data-id]").forEach(function (node) {
+      node.classList.toggle("is-selected", node.dataset.id === selected);
+    });
+    document.querySelectorAll("#plan-content [data-gb-task-id]").forEach(function (node) {
+      node.classList.toggle("is-selected", node.getAttribute("data-gb-task-id") === selected);
+    });
+  }
+
+  function select(id) {
+    if (!id) return;
+    state.selectedId = id;
+    paint();
+  }
+
+  function hideBar() {
+    var bar = document.getElementById(BAR_ID);
+    if (bar && bar.parentNode) bar.parentNode.removeChild(bar);
+    state.preview = null;
+  }
+
+  function ensureBar() {
+    var host = document.getElementById("plan-content");
+    if (!host) return null;
+    var bar = document.getElementById(BAR_ID);
+    if (bar) return bar;
+    bar = document.createElement("section");
+    bar.id = BAR_ID;
+    bar.className = "plan-move-preview";
+    bar.setAttribute("role", "region");
+    bar.setAttribute("aria-live", "polite");
+    bar.innerHTML =
+      '<p class="plan-move-title"></p>' +
+      '<p class="plan-move-detail"></p>' +
+      '<p class="plan-move-deps"></p>' +
+      '<div class="plan-move-actions">' +
+      '<button type="button" class="plan-btn plan-btn-primary" data-plan-apply></button>' +
+      '<button type="button" class="plan-btn plan-btn-secondary" data-plan-cancel></button>' +
+      '</div>' +
+      '<p class="plan-move-status" role="status" aria-live="polite"></p>';
+    host.parentElement.insertBefore(bar, host);
+    bar.querySelector("[data-plan-apply]").addEventListener("click", applyPreview);
+    bar.querySelector("[data-plan-cancel]").addEventListener("click", function () {
+      hideBar();
+      if (state.selectedId) select(state.selectedId);
+      focusSelected();
+    });
+    return bar;
+  }
+
+  function describe(patch) {
+    if (patch.status) {
+      return t("plan-move-status-detail", "Move to {status}", { status: statusLabel(patch.status) });
+    }
+    if (patch.start || patch.end) {
+      return t("plan-move-date-detail", "Move dates: start {start}, end {end}", {
+        start: patch.start ? app.fmtDate(patch.start) : "—",
+        end: patch.end ? app.fmtDate(patch.end) : "—",
+      });
+    }
+    return "";
+  }
+
+  function preview(taskId, patch) {
+    var task = taskById(taskId);
+    if (!task) return;
+    var affected = dependents(taskId);
+    var blockedBy = blockers(taskId);
+    state.selectedId = taskId;
+    state.preview = { id: taskId, patch: patch };
+    var bar = ensureBar();
+    if (!bar) return;
+    bar.querySelector(".plan-move-title").textContent = t("plan-move-preview", "Preview: {task}", { task: task.title });
+    bar.querySelector(".plan-move-detail").textContent = describe(patch) +
+      " · " + t("plan-move-not-saved", "not saved yet");
+    var deps = affected.map(function (item) { return item.title; });
+    var blockersText = blockedBy.map(function (item) { return item.title; });
+    var lines = [];
+    if (deps.length) lines.push(t("plan-move-affected", "Linked tasks affected: {list}", { list: deps.join(", ") }));
+    if (blockersText.length) lines.push(t("plan-move-blockers", "Still blocked by: {list}", { list: blockersText.join(", ") }));
+    if (!lines.length) lines.push(t("plan-move-no-deps", "No linked task changes with this move."));
+    bar.querySelector(".plan-move-deps").textContent = lines.join(" ");
+    bar.querySelector("[data-plan-apply]").textContent = t("action-apply", "Apply move");
+    bar.querySelector("[data-plan-cancel]").textContent = t("action-cancel", "Cancel");
+    bar.querySelector("[data-plan-apply]").disabled = false;
+    paint();
+    bar.scrollIntoView({ block: "nearest" });
+  }
+
+  function applyPreview() {
+    var pending = state.preview;
+    if (!pending) return;
+    var task = taskById(pending.id);
+    if (!task) {
+      hideBar();
+      return;
+    }
+    var bar = document.getElementById(BAR_ID);
+    var status = bar && bar.querySelector(".plan-move-status");
+    if (status) status.textContent = t("plan-saving", "Saving…");
+    app.Store.updateTask(pending.id, pending.patch);
+    if (window.GBCollab && window.GBCollab.isConnected && window.GBCollab.isConnected()) {
+      window.GBCollab.send("plan_update", {
+        content: JSON.stringify(Object.assign({ type: "task", id: pending.id }, pending.patch)),
+      });
+    }
+    app.syncTaskToBackend(Object.assign({ id: pending.id }, pending.patch, {
+      title: task.title,
+      priority: task.priority,
+      assignee: task.assignee || null,
+      tags: task.tags || [],
+      start: pending.patch.start || task.start,
+      end: pending.patch.end || task.end,
+    }), "update");
+    hideBar();
+    select(pending.id);
+  }
+
+  function focusSelected() {
+    var node = document.querySelector('#plan-content .plan-card.is-selected, #plan-content .plan-gantt-bar.is-selected, #plan-content tr.is-selected');
+    if (node && typeof node.focus === "function") node.focus({ preventScroll: true });
+  }
+
+  function moveStatus(delta) {
+    var task = taskById(state.selectedId);
+    if (!task) return;
+    var ids = (app.STATUSES || []).map(function (status) { return status.id; });
+    var at = ids.indexOf(task.status);
+    var next = Math.max(0, Math.min(ids.length - 1, at + delta));
+    if (next === at) return;
+    preview(task.id, { status: ids[next] });
+  }
+
+  function shiftDates(days) {
+    var task = taskById(state.selectedId);
+    if (!task) return;
+    var patch = {
+      start: (task.start || app.today()) + days * 86400000,
+      end: (task.end || app.today() + 86400000) + days * 86400000,
+    };
+    preview(task.id, patch);
+  }
+
+  function scrollSnapshot() {
+    var scroll = document.querySelector("#plan-content .plan-gantt-scroll");
+    if (scroll) state.scrollLeft = scroll.scrollLeft || 0;
+  }
+
+  function restoreScroll() {
+    var scroll = document.querySelector("#plan-content .plan-gantt-scroll");
+    if (scroll && state.scrollLeft) scroll.scrollLeft = state.scrollLeft;
+  }
+
+  function editedPatch(modal) {
+    function value(selector) {
+      var input = modal.querySelector(selector);
+      return input ? input.value : "";
+    }
+    var task = taskById(state.selectedId);
+    if (!task) return null;
+    return {
+      status: value("#f-status") || task.status,
+      priority: value("#f-priority") || task.priority,
+      assignee: value("#f-assignee").trim(),
+      start: value("#f-start") ? new Date(value("#f-start")).getTime() : task.start,
+      end: value("#f-end") ? new Date(value("#f-end")).getTime() : task.end,
+      progress: Math.max(0, Math.min(100, parseInt(value("#f-progress"), 10) || 0)),
+      tags: value("#f-tags").split(",").map(function (part) { return part.trim(); }).filter(Boolean),
+      title: value("#f-title").trim() || task.title,
+    };
+  }
+
+  function interceptSave(event) {
+    var button = event.target.closest && event.target.closest("#plan-save");
+    if (!button) return;
+    var modal = document.getElementById("plan-modal-container");
+    if (!modal || !state.selectedId) return;
+    var patch = editedPatch(modal);
+    if (!patch) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    var changes = {};
+    if (patch.status) changes.status = patch.status;
+    if (patch.start) changes.start = patch.start;
+    if (patch.end) changes.end = patch.end;
+    preview(state.selectedId, changes);
+  }
+
+  function onContentClick(event) {
+    var node = event.target.closest && event.target.closest(".plan-card[data-id], .plan-gantt-bar[data-id], .plan-list-table tr[data-id]");
+    if (node) select(node.dataset.id || node.getAttribute("data-id"));
+  }
+
+  function onDrop(event) {
+    var list = event.target.closest && event.target.closest(".plan-kanban-col-list");
+    if (!list) return;
+    var id = event.dataTransfer && event.dataTransfer.getData("text/plain");
+    if (!id) return;
+    event.preventDefault();
+    event.stopPropagation();
+    preview(id, { status: list.dataset.status });
+  }
+
+  function onKey(event) {
+    var tag = (event.target && event.target.tagName) || "";
+    if (/INPUT|TEXTAREA|SELECT/.test(tag) || (event.target && event.target.isContentEditable)) return;
+    if (event.key === "Escape" && state.preview) {
+      event.preventDefault();
+      hideBar();
+      return;
+    }
+    if (!state.selectedId) return;
+    if (event.altKey && event.key === "ArrowUp") {
+      event.preventDefault();
+      moveStatus(-1);
+    } else if (event.altKey && event.key === "ArrowDown") {
+      event.preventDefault();
+      moveStatus(1);
+    } else if (event.altKey && event.key === "ArrowLeft") {
+      event.preventDefault();
+      shiftDates(-1);
+    } else if (event.altKey && event.key === "ArrowRight") {
+      event.preventDefault();
+      shiftDates(1);
+    }
+  }
+
+  function openMoveChat() {
+    if (!window.GBEntityChat || typeof window.GBEntityChat.open !== "function") return;
+    var task = taskById(state.selectedId);
+    if (!task) return;
+    var planId = (app.Store.data && app.Store.data.id) || "default";
+    var proposed = state.preview && state.preview.id === task.id ? state.preview.patch : null;
+    window.GBEntityChat.open({
+      app: "plan",
+      title: t("plan-move-chat", "What changes if I move this task?"),
+      context: {
+        label: t("plan-move-context", "Plan {plan} · task {task} · proposed change {change} (not saved)", {
+          plan: String(planId).slice(0, 8),
+          task: String(task.id).slice(0, 8),
+          change: proposed ? describe(proposed) : t("plan-move-context-none", "none"),
+        }),
+      },
+      question: t("plan-move-question", "What changes if I move this task? Name the linked tasks and dates that move with it."),
+      placeholder: t("plan-move-placeholder", "Ask about this task or the proposed move"),
+      resolve: function () {
+        return taskById(task.id)
+          ? { allowed: true }
+          : { allowed: false, message: t("plan-move-lost", "The task changed, so the draft was not created.") };
+      },
+    });
+  }
+
+  function ensureToolbarButton() {
+    if (document.getElementById("planMoveChatBtn")) return;
+    var bar = document.querySelector(".plan-toolbar-center");
+    if (!bar) return;
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "plan-btn plan-btn-secondary";
+    button.id = "planMoveChatBtn";
+    button.setAttribute("data-i18n-title", "plan-move-chat");
+    button.setAttribute("data-i18n-aria-label", "plan-move-chat");
+    button.title = t("plan-move-chat", "What changes if I move this task?");
+    button.setAttribute("aria-label", button.title);
+    button.textContent = t("plan-move-chat-short", "Move impact");
+    button.addEventListener("click", openMoveChat);
+    bar.appendChild(button);
+  }
+
+  var Observer = window.MutationObserver || window.WebKitMutationObserver;
+  if (Observer) {
+    new Observer(function () {
+      ensureToolbarButton();
+      paint();
+      restoreScroll();
+    }).observe(document.body || document.documentElement, { childList: true, subtree: true });
+  }
+  document.addEventListener("click", onContentClick, true);
+  document.addEventListener("click", interceptSave, true);
+  document.addEventListener("drop", onDrop, true);
+  document.addEventListener("keydown", onKey);
+  document.addEventListener("scroll", scrollSnapshot, true);
+  window.addEventListener("DOMContentLoaded", function () {
+    ensureToolbarButton();
+    paint();
+  });
+
+  Object.assign(app, {
+    selectTask: select,
+    selectedTask: function () { return state.selectedId; },
+    previewMove: preview,
+    openMoveChat: openMoveChat,
+  });
+  window.PlanMove = { select: select, preview: preview, apply: applyPreview };
+})(window.__gbPlan = window.__gbPlan || {});

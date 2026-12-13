@@ -6,7 +6,7 @@
 //! call [`statement_of_applicability`]. Keeping the rules pure means the mapping
 //! is regression-tested offline, with no database and no running server.
 //!
-//! The three concepts the module keeps separate:
+//! The four concepts the module keeps separate:
 //!
 //! * **Risk register** ([`risk_register`]) — every identified risk, its owner,
 //!   treatment option and the Annex A controls the treatment selects.
@@ -15,30 +15,58 @@
 //!   linked risks.
 //! * **Evidence maturity** ([`evidence`]) — whether each control is merely
 //!   documented, has been tested, and is operating today.
+//! * **Supplier assurance** ([`supplier`]) — one representative external
+//!   integration per category, its data boundary, assurance dates and the
+//!   synthetic offboarding decision.
 //!
 //! The JSON Schemas shipped next to the crate (`schemas/`) are the portable
-//! contract for both exports; the constants below embed them so a unit test can
+//! contracts for the exports; the constants below embed them so a unit test can
 //! prove they parse without touching the filesystem.
 
+pub mod criteria;
 pub mod evidence;
 pub mod risk_register;
 pub mod soa;
+pub mod supplier;
+pub mod trace;
+pub mod treatment;
 
+pub use criteria::{
+    AcceptanceAuthority, AcceptanceDefect, BandRule, RiskBand, ScaleCriterion, band_rules,
+    check_acceptance, check_scores, impact_criterion, likelihood_criterion, risk_score,
+};
 pub use evidence::{
-    classify_control, AssurancePolicy, AssuranceStage, ControlAssurance, EvidenceItem, EvidenceKind,
+    AssurancePolicy, AssuranceStage, ControlAssurance, EvidenceItem, EvidenceKind, classify_control,
 };
 pub use risk_register::{
     RiskLifecycle, RiskRecord, RiskRegister, RiskRegisterDefect, TreatmentStrategy,
 };
 pub use soa::{
-    statement_of_applicability, ControlRecord, LinkedRisk, MissingControl, SoaApplicability,
-    SoaEntry, SoaSummary, StatementOfApplicability,
+    ControlRecord, LinkedRisk, MissingControl, SoaApplicability, SoaEntry, SoaSummary,
+    StatementOfApplicability, statement_of_applicability,
+};
+pub use supplier::{
+    ContractCommitments, DataClassification, OffboardingDecision, OffboardingExercise,
+    PermissionMapping, RegisterStatus, SubprocessorReview, SupplierAssurance, SupplierCategory,
+    SupplierDefect, SupplierRecord, SupplierRegister, SupplierRegisterSummary, SupplierStatus,
+};
+pub use trace::{
+    ControlTrace, ControlTraceLink, EvidenceRequest, LinkedRiskTrace, RiskTrace,
+    RiskTreatmentTrace, TraceStatus, TraceSummary, trace_register,
+};
+pub use treatment::{
+    ControlLink, MissingRecord, RiskTreatment, RiskTreatmentRegister, TreatmentDefect,
 };
 
 /// Portable JSON Schema for the risk register contract.
 pub const RISK_REGISTER_SCHEMA: &str = include_str!("../../schemas/risk-register.schema.json");
 /// Portable JSON Schema for the generated Statement of Applicability.
 pub const SOA_SCHEMA: &str = include_str!("../../schemas/soa.schema.json");
+/// Portable JSON Schema for the private supplier assurance register.
+pub const SUPPLIER_REGISTER_SCHEMA: &str =
+    include_str!("../../schemas/supplier-register.schema.json");
+/// Portable JSON Schema for the treatment record and its evidence links.
+pub const RISK_TREATMENT_SCHEMA: &str = include_str!("../../schemas/risk-treatment.schema.json");
 
 #[cfg(test)]
 mod tests {
@@ -51,7 +79,11 @@ mod tests {
             parsed["$schema"], "https://json-schema.org/draft/2020-12/schema",
             "schemas must use JSON Schema 2020-12"
         );
-        assert!(parsed["title"].as_str().is_some_and(|title| !title.is_empty()));
+        assert!(
+            parsed["title"]
+                .as_str()
+                .is_some_and(|title| !title.is_empty())
+        );
     }
 
     #[test]
@@ -62,6 +94,11 @@ mod tests {
     #[test]
     fn the_soa_schema_is_valid_json_schema() {
         assert_schema(SOA_SCHEMA);
+    }
+
+    #[test]
+    fn the_risk_treatment_schema_is_valid_json_schema() {
+        assert_schema(RISK_TREATMENT_SCHEMA);
     }
 
     #[test]

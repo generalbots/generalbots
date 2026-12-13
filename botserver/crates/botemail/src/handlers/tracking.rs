@@ -366,7 +366,7 @@ pub async fn get_tracking_status(
     Ok(Json(ApiResponse { success: true, data: Some(record), message: None }))
 }
 
-fn get_tracking_record(
+pub(crate) fn get_tracking_record(
     pool: Arc<crate::models::DbPool>,
     user_id: Uuid,
     tracking_id: Uuid,
@@ -485,7 +485,7 @@ pub(crate) fn tracking_list_sql(read_filter: &str) -> String {
     )
 }
 
-fn list_tracking_records(
+pub(crate) fn list_tracking_records(
     pool: Arc<crate::models::DbPool>,
     user_id: Uuid,
     query: ListTrackingQuery,

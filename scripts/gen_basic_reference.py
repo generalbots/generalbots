@@ -155,7 +155,7 @@ def index_page(inv: dict, pages: dict[str, str]) -> str:
               "them. A name in that list is not proof of implementation; this table is the",
               "drift report, not a feature list.", ""]
     if inv["documented_only"]:
-        lines += ["| Name | `.bas` templates using it |", "|---|---|"]
+        lines += ["| Name | `.bas` files with a statement |", "|---|---|"]
         for name in inv["documented_only"]:
             lines.append(f"| `{name}` | {inv['template_usage'].get(name, 0)} |")
     else:
@@ -172,7 +172,7 @@ def index_page(inv: dict, pages: dict[str, str]) -> str:
               "executes them. A script using one fails at compile time; the last column",
               "names the registered surface to use instead.", ""]
     if inv["unavailable"]:
-        lines += ["| Verb | Alternative | `.bas` templates using it |", "|---|---|---|"]
+        lines += ["| Verb | Alternative | `.bas` files with a statement |", "|---|---|---|"]
         for entry in inv["unavailable"]:
             name = entry["name"]
             lines.append(f"| `{name}` | {entry['alternative'] or '—'} | "
@@ -223,7 +223,9 @@ def grammar_page(inv: dict) -> str:
         lines.append(f"| `{token}` | " + "<br>".join(f"`{k['signature']}`" for k in collisions[token]) + " |")
     lines += ["", "## Compiler directives", "",
               "Directives are consumed by `preprocess_basic.rs`, not by the Rhai engine, and",
-              "are validated for conflicts in `directive_conflicts.rs`.", "",
+              "are validated for conflicts in `basic_errors.rs`. Only variants the",
+              "preprocessor actually handles are listed; the enum's help strings are not",
+              "runtime syntax.", "",
               "| Directive | Source |", "|---|---|"]
     for d in inv["directives"]:
         lines.append(f"| `{d['name']}` | `{d['source']}` |")
@@ -262,10 +264,18 @@ def main() -> int:
         book_src = REPO / "botbook" / "src"
         unregistered = [p for p in files
                         if book_src in p.parents and f"(./{p.relative_to(book_src)})" not in summary_text]
+        sources: set[str] = set()
+        for entry in inv["keywords"] + inv["directives"]:
+            sources.add(entry["source"])
+        for entry in inv["functions"]:
+            sources.update(entry["sources"])
+        missing_sources = sorted(s for s in sources if not (REPO / s).is_file())
         for p in stale:
             print(f"stale: {p.relative_to(REPO)}")
         for p in unregistered:
             print(f"not in SUMMARY.md: {p.relative_to(book_src)}")
+        for source in missing_sources:
+            print(f"source does not exist: {source}")
         for claim in inv["doc_claims"]:
             print(f"documented but not registered: {claim['name']} "
                   f"(botbook/src/04-basic-scripting/{claim['page']})")
@@ -275,7 +285,7 @@ def main() -> int:
         for name in inv["advertised_unavailable"]:
             print(f"advertised and listed unavailable: {name} "
                   "(a name cannot be both)")
-        return 1 if (stale or unregistered or inv["doc_claims"]
+        return 1 if (stale or unregistered or missing_sources or inv["doc_claims"]
                      or inv["reactivated"] or inv["advertised_unavailable"]) else 0
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     for path, body in sorted(files.items()):

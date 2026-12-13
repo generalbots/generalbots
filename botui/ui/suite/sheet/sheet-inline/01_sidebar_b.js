@@ -79,7 +79,7 @@ function GBSheetCreateNamedRange(sheetId) {
         : 'Name this range:';
     var asked = (window.GBModal && typeof window.GBModal.prompt === 'function')
         ? window.GBModal.prompt(message, { defaultValue: '', title: message })
-        : Promise.resolve(window.prompt(message, ''));
+        : Promise.resolve(null);
     return asked.then(function (entered) {
         if (!entered || !String(entered).trim()) return;
         GBSheetApplyNamedRange(ctx, sheetId, String(entered).trim());
@@ -161,8 +161,8 @@ function deleteCurrentSheet(arg) {
         : 'Delete this workbook for everyone it is shared with?';
     if (window.GBModal && window.GBModal.confirm) {
         window.GBModal.confirm(prompt, done);
-    } else if (window.confirm(prompt)) {
-        done();
+    } else {
+        window.gbLogError ? window.gbLogError(new Error('GBModal unavailable'), 'sheet:delete') : null;
     }
 }
 document.addEventListener('keydown', function(e) {

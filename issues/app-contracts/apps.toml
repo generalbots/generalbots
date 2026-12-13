@@ -56,7 +56,9 @@ issue = 2119
 routes = ["/api/calendar", "/api/calendar/calendars", "/api/calendar/conflicts"]
 
 [app.campaigns]
-routes = ["/api/crm/campaigns", "/api/instagram/campaigns"]
+# #3327 — the /api/crm/* campaign surface was renamed to /api/xrm/* (#3329);
+# the old prefix now answers 410 with this canonical path.
+routes = ["/api/xrm/campaigns", "/api/instagram/campaigns"]
 
 [app.canvas]
 routes = ["/api/canvas", "/api/canvas/ai/design", "/api/canvas/collaborators"]
@@ -67,8 +69,9 @@ routes = ["/api/chat", "/api/chat/context", "/api/chat/attachments/preview"]
 [app.clock]
 routes = ["/api/timeclock/clock", "/api/timeclock/forms/clock-in", "/api/timeclock/forms/clock-out"]
 
-[app.crm]
-routes = ["/api/crm", "/api/crm/accounts", "/api/crm/accounts/search"]
+[app.xrm]
+# #3327 — the app id and its API were renamed from CRM to XRM (#3329).
+routes = ["/api/xrm/contacts", "/api/xrm/accounts", "/api/xrm/accounts/search"]
 
 [app.database]
 routes = ["/api/database", "/api/database/query", "/api/database/schema"]
@@ -116,7 +119,7 @@ routes = ["/api/kyc", "/api/kyc/certificates", "/api/kyc/signatures"]
 routes = ["/api/learn", "/api/learn/ai-assist", "/api/learn/badges"]
 
 [app.lists]
-routes = ["/api/crm/lists"]
+routes = ["/api/xrm/lists"]
 
 [app.mail]
 routes = ["/api/mail", "/api/mail/send"]
@@ -213,9 +216,6 @@ routes = ["/api/tasks", "/api/ui/tasks/stats"]
 [app.tax]
 routes = ["/api/tax", "/api/tax/calculate", "/api/billing/tax-rates"]
 
-[app.templates]
-routes = ["/api/templates", "/api/templates/list"]
-
 [app.terminal]
 routes = ["/api/terminal/exec", "/api/terminal/audit", "/api/terminal/create"]
 
@@ -232,6 +232,11 @@ routes = ["/api/timeclock", "/api/timeclock/clock", "/api/timeclock/forms/break-
 no_api = true
 reason = "countdown widget driven entirely by the browser event loop, no persistence"
 issue = 2119
+
+[app.vault]
+# #3321 — legacy credential metadata imported by scripts/vault/import_credentials.py
+# (#3327 parity); reveal/rotate/share stay audited server-side.
+routes = ["/api/vault/items", "/api/vault/import"]
 
 [app.vibe]
 routes = ["/api/vibe", "/api/vibe/agents", "/api/vibe/browser-driver/runs"]

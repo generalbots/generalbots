@@ -10,7 +10,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::RwLock;
 
-pub use executor::{ToolHandler, VibeToolExecutor};
 pub(crate) use executor::RegisteredTool;
+pub use executor::{ToolHandler, VibeToolExecutor};
 pub(crate) use project_admin::stamp_acting_user;
-pub use registry::{ToolCategory, ToolDescriptor, ToolFuture, ToolRegistry, ToolSchema, ToolSchemaExt};
+pub use registry::{
+    ToolCategory, ToolDescriptor, ToolFuture, ToolRegistry, ToolSchema, ToolSchemaExt,
+};

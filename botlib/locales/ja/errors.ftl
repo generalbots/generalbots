@@ -351,6 +351,8 @@ error-collab-recipient-outside-workspace = そのアカウントは別のワー�
 # --- #3427 attendant flow errors ---
 error-attendance-not-queued = この会話は担当者を待っていません。
 error-attendance-already-claimed = 別の担当者がこの会話を引き受けています。
+error-attendance-queue-empty = キューに待機中の会話はありません。
+error-attendance-unavailable = 担当キューは現在利用できません。もう一度お試しください。
 error-attendance-join-required = この会話を引き受ける前に担当者として参加してください。
 error-attendance-not-owner = この会話は別の担当者のものです。
 error-attendance-agent-not-found = その担当者はコンソールに参加していません。

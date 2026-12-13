@@ -213,9 +213,28 @@ function editTask(taskId) {
       document.getElementById("task-edit-priority").value = priorityToIndex(
         task.priority,
       );
-      document.getElementById("task-edit-due").value = task.due_date
-        ? toDatetimeLocal(task.due_date)
-        : "";
+      const dueField = document.getElementById("task-edit-due");
+      const allDayField = document.getElementById("task-edit-all-day");
+      const dueKind =
+        typeof window.GBDateTime !== "undefined" && window.GBDateTime.kindOf
+          ? window.GBDateTime.kindOf(task.due_date)
+          : task.due_date
+            ? "instant"
+            : "";
+      if (allDayField) allDayField.checked = dueKind === "date";
+      if (allDayField && !allDayField.dataset.gbBound) {
+        allDayField.dataset.gbBound = "1";
+        allDayField.addEventListener("change", syncDueInputKind);
+      }
+      if (dueField) {
+        dueField.type = dueKind === "date" ? "date" : "datetime-local";
+        dueField.value =
+          dueKind === "date"
+            ? toDateInput(task.due_date)
+            : task.due_date
+              ? toDatetimeLocal(task.due_date)
+              : "";
+      }
       // #3211 — person picker, not a raw UUID field.
       setAssigneePicker("task-edit-assignee", task.assignee_id || "");
       document.getElementById("task-edit-parent").value = task.parent_id || "";
@@ -252,7 +271,10 @@ function saveTaskEdit() {
   // #3211 — `tasks.priority` is a text column ("low".."urgent"); the old code
   // posted the index as a number, which the API rejects, so no edit ever saved.
   const priorityValues = ["low", "medium", "high", "urgent"];
-  const due = document.getElementById("task-edit-due").value;
+  const dueField = document.getElementById("task-edit-due");
+  const allDayField = document.getElementById("task-edit-all-day");
+  const due = dueField ? dueField.value : "";
+  const dueKind = allDayField && allDayField.checked ? "date" : "instant";
   const assignee = document.getElementById("task-edit-assignee").value.trim();
   const parent = document.getElementById("task-edit-parent").value.trim();
 
@@ -261,7 +283,7 @@ function saveTaskEdit() {
     description: description ? description : null,
     priority: priorityIdx === "" ? null : priorityValues[parseInt(priorityIdx, 10)] || null,
     assignee_id: assignee ? assignee : null,
-    due_date: due ? new Date(due).toISOString() : null,
+    due_date: due ? serializeDueInput(due, dueKind) : null,
     parent_id: parent ? parent : null,
   };
 
@@ -424,5 +446,43 @@ function toDatetimeLocal(iso) {
     `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` +
     `T${pad(d.getHours())}:${pad(d.getMinutes())}`
   );
+}
+
+// A date-only deadline ("2026-12-31") names a day, not an instant. Building it
+// from local components keeps the same day in every time zone; `toISOString()`
+// would move it to the previous day west of UTC.
+function toDateInput(value) {
+  if (!value) return "";
+  if (typeof window.GBDateTime !== "undefined" && window.GBDateTime.dateOnly) {
+    return window.GBDateTime.dateOnly(value);
+  }
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function syncDueInputKind() {
+  const field = document.getElementById("task-edit-due");
+  const allDay = document.getElementById("task-edit-all-day");
+  if (!field || !allDay) return;
+  if (allDay.checked) {
+    const day = field.value ? toDateInput(field.value) : toDateInput(new Date());
+    field.type = "date";
+    field.value = day;
+    return;
+  }
+  const previous = field.value;
+  field.type = "datetime-local";
+  if (previous && previous.length === 10) field.value = previous + "T09:00";
+}
+
+function serializeDueInput(value, kind) {
+  if (typeof window.GBDateTime !== "undefined" && window.GBDateTime.fromInputValue) {
+    return window.GBDateTime.fromInputValue(value, kind);
+  }
+  if (kind === "date") return toDateInput(value);
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 

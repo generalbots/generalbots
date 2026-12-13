@@ -165,7 +165,11 @@ fn finalize(ctx: &RunCtx, report: ExecReport, verdict: Option<serde_json::Value>
     let artifacts: Vec<String> = report
         .outcomes
         .iter()
-        .filter_map(|o| o.output.as_deref().map(|out| out.chars().take(400).collect()))
+        .filter_map(|o| {
+            o.output
+                .as_deref()
+                .map(|out| out.chars().take(400).collect())
+        })
         .collect();
     let failed_count = report.outcomes.iter().filter(|o| !o.ok).count();
     let result_summary = format!(
@@ -221,8 +225,7 @@ fn finalize(ctx: &RunCtx, report: ExecReport, verdict: Option<serde_json::Value>
                 return;
             };
             let doc =
-                delivery::dispatch(delivery_state.clone(), schedule_ref.as_ref(), &run_final)
-                    .await;
+                delivery::dispatch(delivery_state.clone(), schedule_ref.as_ref(), &run_final).await;
             if let Some(mut conn) = pool_conn(&delivery_state, "delivery status") {
                 if let Err(e) = delivery::save_delivery_status(&mut conn, run_id, &doc) {
                     tracing::warn!(
@@ -285,15 +288,12 @@ pub async fn execute_run(state: Arc<AutomationService>, run_id: Uuid) {
     let exec_future = exec::run_plan(ctx.clone(), plan_steps);
     match tokio::time::timeout(Duration::from_secs(max_runtime_secs), exec_future).await {
         Err(_) => {
-            tracing::error!(
-                "automation run {run_id} exceeded the {max_runtime_secs}s watchdog"
-            );
+            tracing::error!("automation run {run_id} exceeded the {max_runtime_secs}s watchdog");
             finalize(&ctx, ExecReport::default(), None, true);
         }
         Ok(report) => {
             let cancelled = ctx.cancel.load(Ordering::Relaxed);
-            let verified =
-                verify::verify_and_repair(ctx.clone(), report.outcomes).await;
+            let verified = verify::verify_and_repair(ctx.clone(), report.outcomes).await;
             finalize(
                 &ctx,
                 ExecReport {

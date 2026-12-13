@@ -115,10 +115,18 @@ pub fn validate_trace(rows: &[Value]) -> TraceReport {
         let env = text(row, "env");
         let track = text(row, "track");
         if at.is_empty() {
-            problems.push(problem("missing_at", &at, "record has no timestamp".to_string()));
+            problems.push(problem(
+                "missing_at",
+                &at,
+                "record has no timestamp".to_string(),
+            ));
         }
         if env.is_empty() {
-            problems.push(problem("missing_env", &at, "record has no environment".to_string()));
+            problems.push(problem(
+                "missing_env",
+                &at,
+                "record has no environment".to_string(),
+            ));
         }
         if index > 0 {
             let newer = text(&rows[index - 1], "at");
@@ -147,6 +155,15 @@ pub fn validate_trace(rows: &[Value]) -> TraceReport {
                         "missing_requested_env",
                         &at,
                         "deploy record does not carry the original request environment".to_string(),
+                    ));
+                }
+                if env == "production"
+                    && row.get("approved").and_then(Value::as_bool) != Some(true)
+                {
+                    problems.push(problem(
+                        "production_not_approved",
+                        &at,
+                        "production deploy record does not carry an approval".to_string(),
                     ));
                 }
             }
@@ -214,6 +231,7 @@ mod tests {
             "track": TRACK_DEPLOY,
             "deploy_rev": rev,
             "requested_env": env,
+            "approved": true,
         })
     }
 
@@ -233,7 +251,11 @@ mod tests {
     #[test]
     fn a_request_deploy_rollback_chain_is_valid() {
         let rows = vec![
-            rollback("2026-12-13T12:05:00+00:00", "production", "2026-12-13T12:00:00+00:00"),
+            rollback(
+                "2026-12-13T12:05:00+00:00",
+                "production",
+                "2026-12-13T12:00:00+00:00",
+            ),
             deploy("2026-12-13T12:00:00+00:00", "production", "abc123"),
             deploy("2026-12-12T12:00:00+00:00", "production", "def456"),
         ];
@@ -246,7 +268,11 @@ mod tests {
     #[test]
     fn a_rollback_without_its_target_is_reported() {
         let rows = vec![
-            rollback("2026-12-13T12:05:00+00:00", "production", "2026-12-13T12:00:00+00:00"),
+            rollback(
+                "2026-12-13T12:05:00+00:00",
+                "production",
+                "2026-12-13T12:00:00+00:00",
+            ),
             deploy("2026-12-13T11:00:00+00:00", "production", "abc123"),
         ];
         let report = validate_trace(&rows);
@@ -260,8 +286,16 @@ mod tests {
     #[test]
     fn a_rollback_cannot_target_another_rollback() {
         let rows = vec![
-            rollback("2026-12-13T12:05:00+00:00", "production", "2026-12-13T12:00:00+00:00"),
-            rollback("2026-12-13T12:00:00+00:00", "production", "2026-12-13T11:00:00+00:00"),
+            rollback(
+                "2026-12-13T12:05:00+00:00",
+                "production",
+                "2026-12-13T12:00:00+00:00",
+            ),
+            rollback(
+                "2026-12-13T12:00:00+00:00",
+                "production",
+                "2026-12-13T11:00:00+00:00",
+            ),
             deploy("2026-12-13T11:00:00+00:00", "production", "abc123"),
         ];
         let report = validate_trace(&rows);
@@ -284,6 +318,24 @@ mod tests {
         let codes: Vec<_> = report.problems.iter().map(|p| p.code).collect();
         assert!(codes.contains(&"missing_deploy_rev"));
         assert!(codes.contains(&"missing_requested_env"));
+    }
+
+    #[test]
+    fn a_production_deploy_without_approval_is_reported() {
+        let rows = vec![json!({
+            "env": "production",
+            "at": "2026-12-13T12:00:00+00:00",
+            "track": TRACK_DEPLOY,
+            "deploy_rev": "abc123",
+            "requested_env": "production",
+            "approved": false,
+        })];
+        let report = validate_trace(&rows);
+        assert!(!report.valid);
+        assert!(report
+            .problems
+            .iter()
+            .any(|problem| problem.code == "production_not_approved"));
     }
 
     #[test]

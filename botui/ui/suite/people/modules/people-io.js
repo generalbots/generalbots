@@ -113,7 +113,9 @@
             explain.textContent = peopleT("people-import-review-desc",
                 "These rows have no email or phone, so they cannot be matched or de-duplicated. Add them manually.");
             const list = document.createElement("ul");
-            rows.slice(0, 20).forEach((row) => {
+            // Every unclassified row stays visible for review; the list
+            // scrolls inside the notice instead of silently dropping rows.
+            rows.forEach((row) => {
                 const item = document.createElement("li");
                 item.textContent = peopleT("people-import-review-row", "Line {line}: {values}", {
                     line: row.line,

@@ -9,13 +9,13 @@ Base URL: `http://localhost:8080` — see
 
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
-| GET | `/sync/accounts` | schema not modeled | no | `botserver/crates/botcontacts/src/sync_routes.rs` |
-| POST | `/sync/accounts` | schema not modeled | no | `botserver/crates/botcontacts/src/sync_routes.rs` |
-| DELETE | `/sync/accounts/:param` | schema not modeled | no | `botserver/crates/botcontacts/src/sync_routes.rs` |
-| GET | `/sync/accounts/:param` | schema not modeled | no | `botserver/crates/botcontacts/src/sync_routes.rs` |
-| GET | `/sync/accounts/:param/conflicts` | schema not modeled | no | `botserver/crates/botcontacts/src/sync_routes.rs` |
-| GET | `/sync/accounts/:param/history` | schema not modeled | no | `botserver/crates/botcontacts/src/sync_routes.rs` |
-| POST | `/sync/accounts/:param/sync` | schema not modeled | no | `botserver/crates/botcontacts/src/sync_routes.rs` |
-| POST | `/sync/mappings/:param/resolve` | schema not modeled | no | `botserver/crates/botcontacts/src/sync_routes.rs` |
+| GET | `/sync/accounts` | schema not modeled | no | `botserver/crates/botxrm/src/sync_routes.rs` |
+| POST | `/sync/accounts` | schema not modeled | no | `botserver/crates/botxrm/src/sync_routes.rs` |
+| DELETE | `/sync/accounts/:param` | schema not modeled | no | `botserver/crates/botxrm/src/sync_routes.rs` |
+| GET | `/sync/accounts/:param` | schema not modeled | no | `botserver/crates/botxrm/src/sync_routes.rs` |
+| GET | `/sync/accounts/:param/conflicts` | schema not modeled | no | `botserver/crates/botxrm/src/sync_routes.rs` |
+| GET | `/sync/accounts/:param/history` | schema not modeled | no | `botserver/crates/botxrm/src/sync_routes.rs` |
+| POST | `/sync/accounts/:param/sync` | schema not modeled | no | `botserver/crates/botxrm/src/sync_routes.rs` |
+| POST | `/sync/mappings/:param/resolve` | schema not modeled | no | `botserver/crates/botxrm/src/sync_routes.rs` |
 
 [All families](./README.md)

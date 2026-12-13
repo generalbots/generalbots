@@ -36,10 +36,7 @@ fn zip_with(entries: &[(&str, &[u8])]) -> Vec<u8> {
             .expect("test zip entry must start");
         std::io::Write::write_all(&mut writer, body).expect("test zip entry must write");
     }
-    writer
-        .finish()
-        .expect("test zip must finish")
-        .into_inner()
+    writer.finish().expect("test zip must finish").into_inner()
 }
 
 fn docx() -> Vec<u8> {
@@ -51,8 +48,9 @@ fn docx() -> Vec<u8> {
 
 #[test]
 fn a_real_png_is_accepted() {
-    let upload = validate_without_scanner(UploadClass::ChatAttachment, "photo.png", "image/png", PNG)
-        .expect("a real PNG must be accepted");
+    let upload =
+        validate_without_scanner(UploadClass::ChatAttachment, "photo.png", "image/png", PNG)
+            .expect("a real PNG must be accepted");
 
     assert_eq!(upload.extension, "png");
     assert_eq!(upload.mime, "image/png");
@@ -61,8 +59,9 @@ fn a_real_png_is_accepted() {
 
 #[test]
 fn a_png_whose_bytes_are_a_pdf_is_rejected() {
-    let error = validate_without_scanner(UploadClass::ChatAttachment, "photo.png", "image/png", PDF)
-        .expect_err("a PNG extension over PDF bytes must be refused");
+    let error =
+        validate_without_scanner(UploadClass::ChatAttachment, "photo.png", "image/png", PDF)
+            .expect_err("a PNG extension over PDF bytes must be refused");
 
     assert!(
         matches!(error, UploadError::TypeMismatch { .. }),
@@ -85,8 +84,9 @@ fn an_unknown_extension_is_rejected() {
 #[test]
 fn a_double_extension_is_rejected() {
     // The last extension decides: `.html` is not on any image allowlist.
-    let error = validate_without_scanner(UploadClass::ChatAttachment, "a.png.html", "image/png", PNG)
-        .expect_err("a double extension must be refused");
+    let error =
+        validate_without_scanner(UploadClass::ChatAttachment, "a.png.html", "image/png", PNG)
+            .expect_err("a double extension must be refused");
 
     assert!(
         matches!(error, UploadError::ExtensionNotAllowed { .. }),
@@ -96,7 +96,14 @@ fn a_double_extension_is_rejected() {
 
 #[test]
 fn blocked_executable_extensions_are_rejected_before_any_other_check() {
-    for name in ["shell.php", "page.jsp", "setup.exe", "lib.so", "run.sh", "macro.docm"] {
+    for name in [
+        "shell.php",
+        "page.jsp",
+        "setup.exe",
+        "lib.so",
+        "run.sh",
+        "macro.docm",
+    ] {
         let error = validate_without_scanner(UploadClass::Drive, name, "", PDF)
             .expect_err("an executable extension must be refused");
         assert!(
@@ -108,16 +115,26 @@ fn blocked_executable_extensions_are_rejected_before_any_other_check() {
 
 #[test]
 fn an_extension_outside_the_endpoint_allowlist_is_rejected() {
-    let error = validate_without_scanner(UploadClass::SpreadsheetImport, "clip.mp4", "video/mp4", b"ftyp")
-        .expect_err("the spreadsheet importer must refuse video");
+    let error = validate_without_scanner(
+        UploadClass::SpreadsheetImport,
+        "clip.mp4",
+        "video/mp4",
+        b"ftyp",
+    )
+    .expect_err("the spreadsheet importer must refuse video");
 
     assert!(matches!(error, UploadError::ExtensionNotAllowed { .. }));
 }
 
 #[test]
 fn a_declared_type_that_contradicts_the_extension_is_rejected() {
-    let error = validate_without_scanner(UploadClass::ChatAttachment, "photo.png", "application/pdf", PNG)
-        .expect_err("a declared type must agree with the extension");
+    let error = validate_without_scanner(
+        UploadClass::ChatAttachment,
+        "photo.png",
+        "application/pdf",
+        PNG,
+    )
+    .expect_err("a declared type must agree with the extension");
 
     assert!(matches!(error, UploadError::TypeMismatch { .. }));
 }
@@ -177,7 +194,10 @@ fn a_hidden_or_empty_filename_is_rejected() {
         let error = validate_without_scanner(UploadClass::Drive, name, "", PNG)
             .expect_err("an unsafe filename must be refused");
         assert!(
-            matches!(error, UploadError::FilenameInvalid | UploadError::UnknownExtension { .. }),
+            matches!(
+                error,
+                UploadError::FilenameInvalid | UploadError::UnknownExtension { .. }
+            ),
             "{name}: got {error:?}"
         );
     }
@@ -186,8 +206,7 @@ fn a_hidden_or_empty_filename_is_rejected() {
 #[test]
 fn a_docx_container_is_accepted_and_must_be_a_real_zip() {
     let bytes = docx();
-    let declared =
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    let declared = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
     // The container check is what this test covers; keep it independent of the
     // fail-closed malware requirement (no scanner is registered in unit tests).
@@ -221,8 +240,9 @@ fn a_docx_container_is_accepted_and_must_be_a_real_zip() {
 fn a_zip_with_an_escaping_entry_name_is_refused() {
     let bytes = zip_with(&[("../../etc/passwd", b"root")]);
 
-    let error = validate_without_scanner(UploadClass::Drive, "archive.zip", "application/zip", &bytes)
-        .expect_err("a zip-slip entry must be refused");
+    let error =
+        validate_without_scanner(UploadClass::Drive, "archive.zip", "application/zip", &bytes)
+            .expect_err("a zip-slip entry must be refused");
 
     assert!(
         matches!(error, UploadError::ArchiveUnsafe { .. }),
@@ -242,12 +262,14 @@ fn legacy_office_ole_files_are_accepted() {
 fn html_is_only_accepted_where_the_endpoint_asks_for_it() {
     let page = b"<!DOCTYPE html><html><body>hi</body></html>";
 
-    let error = validate_without_scanner(UploadClass::ChatAttachment, "page.html", "text/html", page)
-        .expect_err("a chat attachment must never be HTML");
+    let error =
+        validate_without_scanner(UploadClass::ChatAttachment, "page.html", "text/html", page)
+            .expect_err("a chat attachment must never be HTML");
     assert!(matches!(error, UploadError::ExtensionNotAllowed { .. }));
 
-    let upload = validate_without_scanner(UploadClass::DocumentImport, "page.html", "text/html", page)
-        .expect("the document importer accepts HTML explicitly");
+    let upload =
+        validate_without_scanner(UploadClass::DocumentImport, "page.html", "text/html", page)
+            .expect("the document importer accepts HTML explicitly");
     assert_eq!(upload.extension, "html");
 }
 
@@ -377,7 +399,10 @@ fn client_mime_aliases_are_canonicalized() {
         .expect("audio/x-wav must be accepted for .wav");
 
     let png_alias = validate_without_scanner(UploadClass::Image, "avatar.jpg", "image/jpg", PNG);
-    assert!(png_alias.is_err(), "an image/jpg claim over PNG bytes must fail");
+    assert!(
+        png_alias.is_err(),
+        "an image/jpg claim over PNG bytes must fail"
+    );
 }
 
 #[test]
@@ -408,8 +433,9 @@ fn cfb_bytes_with_a_legacy_office_extension_keep_their_current_behavior() {
 fn cfb_bytes_with_a_non_office_extension_are_not_treated_as_encrypted() {
     // The helper requires a zip-based Office extension; a mislabeled binary
     // must still fail the ordinary magic-byte check, not look encrypted.
-    let error = validate_without_scanner(UploadClass::ChatAttachment, "payload.png", "image/png", OLE)
-        .expect_err("CFB bytes named .png are a type mismatch");
+    let error =
+        validate_without_scanner(UploadClass::ChatAttachment, "payload.png", "image/png", OLE)
+            .expect_err("CFB bytes named .png are a type mismatch");
     assert!(
         matches!(error, UploadError::TypeMismatch { .. }),
         "expected TypeMismatch, got {error:?}"

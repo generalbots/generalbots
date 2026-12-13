@@ -411,3 +411,12 @@ modal-cancel = 취소
 # #3370/#3371 share notifications
 share-notify-failed = 공유는 저장되었지만 앱 내 알림을 보낼 수 없습니다.
 share-email-failed = 공유는 저장되었지만 이메일을 보낼 수 없습니다.
+
+# #3464/#3465 — 공유 선택 계약 및 상황별 채팅 인계
+ctxmenu-cut = 잘라내기
+ctxmenu-ask-chat = 채팅에 질문
+selection-pill-ask = 채팅에 질문
+selection-pill-dismiss = 선택 해제
+selection-pill-label = 선택됨: { $title }
+selection-opened-chat = 선택 항목을 채팅에 추가했습니다. 봇에는 아무것도 전송되지 않았습니다.
+selection-unavailable = 이 선택을 사용하려면 채팅을 여세요.

@@ -63,6 +63,12 @@
 
     var gridState = {};
 
+    // #3604 — a new filter/search/sort produces a different result version.
+    // Clear the previous selection instead of letting it silently carry over.
+    function selectionChanged(grid) {
+        if (window.GBBulkSelection) window.GBBulkSelection.filtersChanged(grid);
+    }
+
     function gridBody(grid) {
         var map = {
             deals: 'deals-table-body',
@@ -107,6 +113,7 @@
         searchTimer = setTimeout(function() {
             gridState[grid] = gridState[grid] || {};
             gridState[grid].search = value;
+            selectionChanged(grid);
             window.reloadXrmGrid(grid);
         }, 300);
     });
@@ -120,6 +127,7 @@
             } else {
                 gridState[grid].stage = e.target.value;
             }
+            selectionChanged(grid);
             window.reloadXrmGrid(grid);
         }
     });
@@ -132,6 +140,7 @@
         gridState[grid] = gridState[grid] || {};
         gridState[grid].dir = (gridState[grid].sort === sort && gridState[grid].dir === 'asc') ? 'desc' : 'asc';
         gridState[grid].sort = sort;
+        selectionChanged(grid);
         window.reloadXrmGrid(grid);
     });
 

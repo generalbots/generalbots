@@ -787,3 +787,22 @@ templates-channel-whatsapp = WhatsApp
 templates-channel-social = 社交
 templates-empty-catalog = 还没有消息模板 — 创建第一个模板。
 templates-unknown-variable = [变量]
+
+# #3614 — 模板更改影响定时消息之前的预览。
+templates-impact-title = 受影响的定时消息
+templates-impact-summary = 仍有 { $count } 条定时消息使用此模板。保存更改会更新它们的发送内容。
+templates-impact-checking = 正在检查受影响的定时消息…
+templates-impact-failed = 无法检查受影响的定时消息：{ $reason }
+templates-impact-confirm = 保存并更新 { $count } 条消息
+templates-impact-cancel = 继续编辑
+templates-impact-unscheduled = 未设置发送时间
+templates-impact-status = 状态
+templates-impact-channel = 渠道
+templates-impact-scheduled-for = 定时发送
+
+# #3593 — 表格名称、结果数量和排序方向
+table-result-count = { $count } 条结果
+table-result-count-one = 1 条结果
+table-no-results = 无结果
+table-sort-ascending = 已按 { $column } 升序排序
+table-sort-descending = 已按 { $column } 降序排序

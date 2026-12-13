@@ -107,8 +107,14 @@ impl AgentRegistry {
             system_prompt: req.system_prompt.clone(),
             created_at: now_secs(),
         };
-        self.agents.write().await.insert(agent.agent_id, agent.clone());
-        self.usage.write().await.insert(agent.agent_id, AgentUsage::default());
+        self.agents
+            .write()
+            .await
+            .insert(agent.agent_id, agent.clone());
+        self.usage
+            .write()
+            .await
+            .insert(agent.agent_id, AgentUsage::default());
         Ok(agent)
     }
 
@@ -132,7 +138,12 @@ impl AgentRegistry {
     }
 
     pub async fn runs(&self, agent_id: &Uuid) -> Vec<AgentRun> {
-        self.runs.read().await.get(agent_id).cloned().unwrap_or_else(Vec::new)
+        self.runs
+            .read()
+            .await
+            .get(agent_id)
+            .cloned()
+            .unwrap_or_else(Vec::new)
     }
 
     pub async fn usage(&self, agent_id: &Uuid) -> Option<AgentUsage> {
@@ -173,16 +184,23 @@ impl AgentRegistry {
                         Some(format!("endpoint HTTP {}", r.status())),
                         0,
                     ),
-                    Err(e) => (String::new(), "failed".to_string(), Some(format!("endpoint error: {e}")), 0),
+                    Err(e) => (
+                        String::new(),
+                        "failed".to_string(),
+                        Some(format!("endpoint error: {e}")),
+                        0,
+                    ),
                 }
             }
             // Sandboxed in-process agent: LLM executor, traced and metered.
             None => {
                 let settings = req.llm.settings();
-                let system = agent
-                    .system_prompt
-                    .clone()
-                    .unwrap_or_else(|| format!("You are the '{}' agent. Answer the user's request directly.", agent.name));
+                let system = agent.system_prompt.clone().unwrap_or_else(|| {
+                    format!(
+                        "You are the '{}' agent. Answer the user's request directly.",
+                        agent.name
+                    )
+                });
                 match chat_completion(&settings, &system, &req.input).await {
                     Ok(out) => {
                         let tokens = estimate_tokens(&out);
@@ -208,7 +226,12 @@ impl AgentRegistry {
             timestamp: now_secs(),
         };
 
-        self.runs.write().await.entry(*agent_id).or_default().push(run.clone());
+        self.runs
+            .write()
+            .await
+            .entry(*agent_id)
+            .or_default()
+            .push(run.clone());
         {
             let mut guard = self.usage.write().await;
             let usage = guard.entry(*agent_id).or_default();
@@ -218,7 +241,12 @@ impl AgentRegistry {
             usage.total_latency_ms += latency_ms;
         }
         if status == "failed" {
-            log::error!("Agent {} run {} failed: {}", agent.name, run_id, error.clone().unwrap_or_else(String::new));
+            log::error!(
+                "Agent {} run {} failed: {}",
+                agent.name,
+                run_id,
+                error.clone().unwrap_or_else(String::new)
+            );
         }
         Ok(run)
     }

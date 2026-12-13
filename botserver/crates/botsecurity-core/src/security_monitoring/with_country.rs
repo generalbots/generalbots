@@ -29,7 +29,12 @@ impl GeoLocation {
     }
 
     pub fn distance_km(&self, other: &GeoLocation) -> Option<f64> {
-        match (self.latitude, self.longitude, other.latitude, other.longitude) {
+        match (
+            self.latitude,
+            self.longitude,
+            other.latitude,
+            other.longitude,
+        ) {
             (Some(lat1), Some(lon1), Some(lat2), Some(lon2)) => {
                 Some(haversine_distance(lat1, lon1, lat2, lon2))
             }

@@ -66,6 +66,12 @@ pub fn configure_xrm_api_routes() -> Router<Arc<CrateState>> {
             "/api/xrm/pipelines/:id/stages",
             put(crate::pipelines::update_pipeline_stages),
         )
+        // #3343 — pipeline/portfolio integrity audit and deterministic repair.
+        .route("/api/xrm/integrity", get(crate::integrity::get_integrity))
+        .route(
+            "/api/xrm/integrity/repair",
+            post(crate::integrity::repair_integrity),
+        )
         // #3328 — content entities.
         .route("/api/xrm/ideas", get(crate::content::list_ideas).post(crate::content::create_idea))
         .route(
@@ -171,7 +177,9 @@ pub fn configure_all_routes() -> Router<Arc<CrateState>> {
         .merge(configure_xrm_api_routes())
         .merge(configure_xrm_ui_routes())
         // #2540 — tombstoned /api/sales/* routes; only 410 + migration hint.
-        .merge(configure_sales_routes());
+        .merge(configure_sales_routes())
+        // #3327 — pre-#3329 /api/crm/* callers get 410 + the /api/xrm/* hint.
+        .merge(crate::compat::configure_legacy_routes());
 
     #[cfg(feature = "calendar")]
     let router = router.merge(configure_calendar_routes());

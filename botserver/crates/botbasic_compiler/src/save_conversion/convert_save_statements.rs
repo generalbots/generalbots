@@ -39,6 +39,15 @@ impl BasicCompiler {
             return Ok(None);
         }
 
+        // `SAVE FROM UNSTRUCTURED` is a different verb (it extracts a record
+        // from free text with the LLM). Treating it as the row upsert made the
+        // compiler read `FROM UNSTRUCTURED "table"` as the table name; the
+        // statement then never compiled. The multiword rewrite turns this form
+        // into `save_from_unstructured(table, text)` instead.
+        if upper.starts_with("SAVE FROM UNSTRUCTURED") {
+            return Ok(None);
+        }
+
         let content = &trimmed[4..].trim();
 
         // Handle SAVE ... TO ... WHERE ... pattern

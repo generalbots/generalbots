@@ -9,27 +9,27 @@
 //! provisioning of WSL2 + Debian + the Incus package. Set
 //! `GBO_WSL_DISTRO` to select another installed distro.
 
+mod deploy_node;
 mod health;
 mod isolation;
 mod isolation_host;
 mod linux;
-mod web_entry;
-mod windows;
-mod deploy_node;
 mod run_deploy;
 mod run_health;
+mod web_entry;
+mod windows;
 
-#[cfg(target_os = "windows")]
-use std::sync::OnceLock;
-use crate::harness::cmd::{run, GuardError, RunOutput};
-use sha2::{Digest, Sha256};
 #[cfg(target_os = "windows")]
 use crate::harness::cmd::spawn_persistent;
+use crate::harness::cmd::{run, GuardError, RunOutput};
 use crate::vm_lifecycle::VmLifecycle;
+use sha2::{Digest, Sha256};
+#[cfg(target_os = "windows")]
+use std::sync::OnceLock;
 
-pub(crate) use health::{HEALTH_PROBE_JS, checked_run};
+pub(crate) use health::{checked_run, HEALTH_PROBE_JS};
 pub(crate) use web_entry::{
-    HEALTH_PROBE_PYTHON, exec_start_line, resolve_web_entry, validate_manifest_entries,
+    exec_start_line, resolve_web_entry, validate_manifest_entries, HEALTH_PROBE_PYTHON,
 };
 #[cfg(target_os = "windows")]
 pub(crate) use windows::{ensure_wsl_keepalive, windows_path_to_wsl, wsl_distro, wsl_exec_args};

@@ -16,6 +16,13 @@ player-next = 다음
 player-volume = 볼륨
 settings-shared-links = 공유 링크
 workspace-members = 구성원
+workspace-members-loading = 구성원 불러오는 중...
+workspace-members-empty-title = 아직 구성원이 없습니다
+workspace-members-empty-desc = 이 작업 공간에서 함께 작업할 사람을 초대하세요.
+workspace-members-restricted-title = 구성원 액세스가 제한됨
+workspace-members-restricted-desc = 역할에 이 작업 공간의 구성원을 볼 권한이 없습니다.
+workspace-members-unavailable-title = 구성원을 사용할 수 없음
+workspace-members-unavailable-desc = 구성원 목록을 불러오지 못했습니다.
 
 # ---- #2303: app logic i18n (tax/fraud/vision/minutes/brazil/timeclock/plan/docs) ----
 tax-empty-nfe = NF-e를 찾을 수 없습니다

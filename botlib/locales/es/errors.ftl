@@ -374,6 +374,8 @@ error-collab-recipient-outside-workspace = Esa cuenta pertenece a otro espacio d
 # --- #3427 attendant flow errors ---
 error-attendance-not-queued = Esta conversación no está esperando a un agente.
 error-attendance-already-claimed = Otro agente ya ha tomado esta conversación.
+error-attendance-queue-empty = No hay conversaciones en espera en la cola.
+error-attendance-unavailable = La cola de atención no está disponible en este momento. Inténtalo de nuevo.
 error-attendance-join-required = Únete como agente antes de tomar esta conversación.
 error-attendance-not-owner = Esta conversación pertenece a otro agente.
 error-attendance-agent-not-found = Ese agente no se ha unido a la consola.

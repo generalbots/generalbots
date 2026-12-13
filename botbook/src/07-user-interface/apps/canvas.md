@@ -75,6 +75,32 @@ imported as freehand strokes. SVGs that rely on gradients, filters or
 patterns (referenced through `url(#…)`) cannot be represented by the canvas
 fill/stroke model and are kept as the canvas background instead.
 
+### Stored board format
+
+A saved board is the Drive `project.draw`/`.draw` document. Version 3 keeps
+the same values as version 2 but stores them under the short keys documented
+in `botui/ui/suite/canvas/modules/00_draw_codec.js`: `i` (id), `t` (numeric
+type code), `x`/`y`, `w`/`h`, `a`/`b`/`c`/`d` (line endpoints), `s`/`f`
+(stroke/fill), `k` (stroke width), `r` (rotation), `o` (opacity), `z` (font
+size), `e` (text), `p` (flat path points), `m` (image source) and `l`
+(layer). Unknown fields are kept under `"$x"`, so loading and saving a document
+never drops a value the codec does not recognise. Numbers are passed through
+unchanged; `NaN`, the infinities and negative zero use the sentinels
+`"~nan"`, `"~inf"`, `"~-inf"` and `"~-0"`.
+
+Loading accepts version 2 and version 3 and keeps the in-memory element shape
+(`type` label, `width`, `height`, `strokeWidth`, `points` as `{x, y}` objects).
+The next save writes version 3, so a board migrates in place without a
+precision loss or a coordinate rewrite.
+
+The server-side `canvas_elements` table applies the same idea to its typed
+rows: the element type is the `smallint` code from
+`ElementType::code()` (`botserver/crates/botcanvas/src/models.rs`) and the
+JSONB property keys use the compact codes in
+`botserver/crates/botcanvas/src/properties_codec.rs`. Geometry columns stay
+`DOUBLE PRECISION`; migration
+`botserver/migrations/6.9.46-canvas-element-storage` is reversible.
+
 ### Collaborate
 
 | Feature | Description |

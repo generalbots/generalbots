@@ -344,7 +344,9 @@
             activeSource: "mcp",
             mcpServers: [],
             sourcesHtml: "",
-            lastFocus: null
+            tabScroll: {},
+            lastFocus: null,
+            lastFocusProviderId: ""
         };
         namespace.states.set(root, state);
         return state;

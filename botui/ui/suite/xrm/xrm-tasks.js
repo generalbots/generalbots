@@ -71,6 +71,7 @@
             var openLabel = task.browser_session_id
                 ? t("xrm-task-focus-browser", "Focus in Browser")
                 : t("xrm-task-open-browser", "Open in Browser");
+            var canSubmit = !!payload.run_id && task.status !== "blocked";
             return '<article class="xrm-task-card" data-task-id="' + esc(task.id) + '">' +
                 "<header><h3>" + esc(task.title || task.task_key) + "</h3>" +
                     '<span class="xrm-task-status" data-status="' + esc(task.status) + '">' + esc(task.status) + "</span></header>" +
@@ -80,6 +81,10 @@
                 "<details><summary>" + esc(t("xrm-task-evidence", "Evidence")) + "</summary><pre>" + esc(evidenceJson) + "</pre></details>" +
                 '<div class="xrm-task-actions">' +
                     '<button type="button" class="btn-primary" data-action="open">' + esc(openLabel) + "</button>" +
+                    (canSubmit
+                        ? '<button type="button" class="btn-secondary" data-action="fill-submit">' +
+                            esc(t("xrm-task-fill-submit", "Fill and submit")) + "</button>"
+                        : "") +
                     '<button type="button" class="btn-secondary" data-action="submitted">' + esc(t("xrm-task-submitted", "Submitted")) + "</button>" +
                     '<button type="button" class="btn-secondary" data-action="failed">' + esc(t("xrm-task-failed", "Not submitted")) + "</button>" +
                     '<button type="button" class="btn-secondary" data-action="done">' + esc(t("xrm-task-mark-done", "Mark done")) + "</button>" +
@@ -118,6 +123,8 @@
         var pending;
         if (action === "open" && window.xrmOpenInBrowser) {
             pending = window.xrmOpenInBrowser(task);
+        } else if (action === "fill-submit" && window.xrmSubmitRun) {
+            pending = window.xrmSubmitRun(task);
         } else if (action === "submitted" && window.xrmConfirmRun) {
             pending = window.xrmConfirmRun(task, true);
         } else if (action === "failed" && window.xrmConfirmRun) {

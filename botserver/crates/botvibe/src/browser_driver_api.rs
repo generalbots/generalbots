@@ -24,14 +24,24 @@ type ApiResult = (StatusCode, Json<DriverResponse>);
 fn ok_run(run: DriverRun) -> ApiResult {
     (
         StatusCode::OK,
-        Json(DriverResponse { success: true, run: Some(run), runs: None, error: None }),
+        Json(DriverResponse {
+            success: true,
+            run: Some(run),
+            runs: None,
+            error: None,
+        }),
     )
 }
 
 fn ok_runs(runs: Vec<DriverRun>) -> ApiResult {
     (
         StatusCode::OK,
-        Json(DriverResponse { success: true, run: None, runs: Some(runs), error: None }),
+        Json(DriverResponse {
+            success: true,
+            run: None,
+            runs: Some(runs),
+            error: None,
+        }),
     )
 }
 
@@ -39,7 +49,12 @@ fn err(msg: String) -> ApiResult {
     log::error!("Vibe browser-driver API error: {msg}");
     (
         StatusCode::OK,
-        Json(DriverResponse { success: false, run: None, runs: None, error: Some(msg) }),
+        Json(DriverResponse {
+            success: false,
+            run: None,
+            runs: None,
+            error: Some(msg),
+        }),
     )
 }
 
@@ -48,8 +63,14 @@ pub fn browser_driver_router(driver: BrowserDriverRef) -> Router {
         .route("/api/vibe/browser-driver/start", post(start))
         .route("/api/vibe/browser-driver/runs", get(list_runs))
         .route("/api/vibe/browser-driver/runs/:run_id", get(get_run))
-        .route("/api/vibe/browser-driver/runs/:run_id/step", post(report_step))
-        .route("/api/vibe/browser-driver/runs/:run_id/complete", post(complete))
+        .route(
+            "/api/vibe/browser-driver/runs/:run_id/step",
+            post(report_step),
+        )
+        .route(
+            "/api/vibe/browser-driver/runs/:run_id/complete",
+            post(complete),
+        )
         .layer(Extension(driver))
 }
 

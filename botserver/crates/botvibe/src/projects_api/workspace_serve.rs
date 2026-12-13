@@ -150,10 +150,12 @@ pub(crate) async fn project_run_history(
         .into_iter()
         .map(|r| {
             totals.tokens = totals.tokens.saturating_add(r.tokens_total.max(0) as u64);
-            totals.input_tokens =
-                totals.input_tokens.saturating_add(r.tokens_input.max(0) as u64);
-            totals.output_tokens =
-                totals.output_tokens.saturating_add(r.tokens_output.max(0) as u64);
+            totals.input_tokens = totals
+                .input_tokens
+                .saturating_add(r.tokens_input.max(0) as u64);
+            totals.output_tokens = totals
+                .output_tokens
+                .saturating_add(r.tokens_output.max(0) as u64);
             ProjectRunRow {
                 run_id: r.run_id,
                 state: r.state,

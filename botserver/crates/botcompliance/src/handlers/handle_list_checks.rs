@@ -271,9 +271,14 @@ pub async fn handle_create_issue(
 pub async fn handle_update_issue(
     State(pool): State<Arc<crate::DbPool>>,
     headers: HeaderMap,
+    Extension(user): Extension<AuthenticatedUser>,
     Path(issue_id): Path<Uuid>,
     Json(req): Json<UpdateIssueRequest>,
 ) -> Result<Json<ComplianceIssueResult>, ComplianceError> {
+    // The request cannot set the verifier: closure is bound to the
+    // authenticated principal and checked with the ISO 10.2 gate below.
+    let verifier_id = user.user_id;
+    let resolution_notes = req.resolution_notes.clone();
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool
             .get()
@@ -306,10 +311,33 @@ pub async fn handle_update_issue(
             db_issue.assigned_to = Some(assigned_to);
         }
         if let Some(status) = req.status {
-            if status == "resolved" {
+            let evidence = resolution_notes
+                .as_deref()
+                .or(db_issue.resolution_notes.as_deref());
+            crate::iso::validate_issue_closure(
+                db_issue.assigned_to,
+                Some(verifier_id),
+                evidence,
+                &status,
+            )
+            .map_err(|blockers| {
+                ComplianceError::Validation(
+                    blockers
+                        .iter()
+                        .map(|blocker| blocker.message())
+                        .collect::<Vec<_>>()
+                        .join("; "),
+                )
+            })?;
+
+            if status == "resolved" || status == "closed" {
                 db_issue.resolved_at = Some(now);
+                db_issue.resolved_by = Some(verifier_id);
             }
             db_issue.status = status;
+        }
+        if let Some(notes) = resolution_notes {
+            db_issue.resolution_notes = Some(notes);
         }
         db_issue.updated_at = now;
 

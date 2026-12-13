@@ -47,9 +47,9 @@ pub async fn handle_get_soa(
     .await
     .map_err(|e| ComplianceError::Internal(e.to_string()))??;
 
-    serde_json::to_value(&statement)
-        .map(Json)
-        .map_err(|e| ComplianceError::Internal(e.to_string()))
+    let value = serde_json::to_value(&statement)
+        .map_err(|e| ComplianceError::Internal(e.to_string()))?;
+    Ok(Json(value))
 }
 
 /// `GET /api/compliance/frameworks/:framework_id/soa.csv`
@@ -317,17 +317,25 @@ fn risk_from_db(row: DbRisk) -> RiskRecord {
 
 fn control_ids_from_json(value: &serde_json::Value) -> Vec<String> {
     match value {
-        serde_json::Value::Array(items) => items
-            .iter()
-            .filter_map(|item| item.as_str())
-            .map(str::trim)
-            .filter(|item| !item.is_empty())
-            .map(String::from)
-            .collect(),
-        serde_json::Value::String(item) if !item.trim().is_empty() => {
-            vec![item.trim().to_string()]
-        }
-        _ => Vec::new(),
+        serde_json::Value::Array(items) => items.iter().filter_map(control_id_from_value).collect(),
+        other => control_id_from_value(other).into_iter().collect(),
+    }
+}
+
+fn control_id_from_value(value: &serde_json::Value) -> Option<String> {
+    let text = match value {
+        serde_json::Value::String(text) => text.as_str(),
+        serde_json::Value::Object(map) => map
+            .get("control_id")
+            .or_else(|| map.get("id"))
+            .and_then(serde_json::Value::as_str)?,
+        _ => return None,
+    };
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(trimmed.to_string())
     }
 }
 

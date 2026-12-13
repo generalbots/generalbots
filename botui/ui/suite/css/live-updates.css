@@ -1,0 +1,60 @@
+/* #3609 — shared live-view controls. Tokens only; no ad-hoc colours. */
+.gb-live-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--id-space-2);
+  font-size: var(--id-text-xs);
+  color: var(--id-muted);
+}
+
+.gb-live-pause {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--id-space-1);
+  padding: 2px var(--id-space-2);
+  border: var(--id-stroke) solid var(--id-line);
+  border-radius: var(--id-radius-pill);
+  background: var(--id-surface);
+  color: var(--id-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.gb-live-pause:hover {
+  border-color: var(--id-gray-300);
+  color: var(--id-ink);
+}
+
+.gb-live-pause[aria-pressed="true"] {
+  border-color: var(--id-warn);
+  background: var(--id-warn-soft);
+  color: var(--id-warn-text);
+}
+
+.gb-live-pause:focus-visible {
+  box-shadow: var(--id-focus);
+  outline: none;
+}
+
+.gb-live-pending {
+  color: var(--id-warn-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.gb-live-pending[hidden] {
+  display: none;
+}
+
+/* Pausing the view also stops decorative motion; the data keeps flowing. */
+[data-live-paused="true"] [aria-hidden="true"],
+[data-live-paused="true"] .gb-live-motion {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gb-live-pause,
+  [data-live-paused] * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

@@ -84,9 +84,10 @@ pub async fn process_llm_response(
         fallback_key.len()
     );
     match bot_llm_provider.or_else(|| {
-        state.llm_provider.clone().map(move |p| {
-            (p, fallback_key.clone(), fallback_model.clone())
-        })
+        state
+            .llm_provider
+            .clone()
+            .map(move |p| (p, fallback_key.clone(), fallback_model.clone()))
     }) {
         Some((llm, llm_key, llm_model)) => {
             // #1948 — keep owned copies of the resolved provider so the title

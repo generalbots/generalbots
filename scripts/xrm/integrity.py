@@ -40,16 +40,6 @@ LEAD_CATEGORY = "lead"
 
 NAME_FIELD = {"accounts": "name", "contacts": "full_name", "leads": "title"}
 
-# Every unrepairable issue the caller must show to a human.
-MANUAL_CODES = frozenset(
-    {
-        "contact_without_account",
-        "duplicate_default_pipeline",
-        "empty_pipeline",
-        "unknown_category",
-    }
-)
-
 
 def as_flag(value: object) -> int:
     """Return a 0/1 SQLite flag from any legacy boolean spelling."""
@@ -63,8 +53,10 @@ def as_flag(value: object) -> int:
 def normalize_tags(value: object) -> str:
     """Return a canonical JSON array string for a tags column."""
     items: list[str] = []
+    parsed_list = False
     if isinstance(value, (list, tuple, set)):
         items = [str(item).strip() for item in value]
+        parsed_list = True
     else:
         text = str(value or "").strip()
         if text.startswith("["):
@@ -74,7 +66,8 @@ def normalize_tags(value: object) -> str:
                 parsed = None
             if isinstance(parsed, list):
                 items = [str(item).strip() for item in parsed]
-        if not items:
+                parsed_list = True
+        if not parsed_list:
             items = [part.strip() for part in text.replace(";", ",").split(",")]
     seen: list[str] = []
     for item in items:
@@ -99,14 +92,14 @@ def expected_category(table: str, row: dict[str, Any]) -> str:
     stored = str(row.get("category") or "").strip()
     if table == "leads":
         return LEAD_CATEGORY
-    if is_canonical(stored) and stored != LEAD_CATEGORY:
-        return stored
     legacy_kind = str(row.get("legacy_kind") or "").strip()
     legacy_type = str(row.get("legacy_contact_type") or "").strip()
-    mapped = map_category(legacy_kind, legacy_type)
-    if mapped == LEAD_CATEGORY:
-        return "other"
-    return mapped
+    if legacy_kind or legacy_type:
+        mapped = map_category(legacy_kind, legacy_type)
+        return "other" if mapped == LEAD_CATEGORY else mapped
+    if is_canonical(stored) and stored != LEAD_CATEGORY:
+        return stored
+    return "other"
 
 
 def plan_row(table: str, row: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:

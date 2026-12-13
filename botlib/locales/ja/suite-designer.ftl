@@ -36,3 +36,23 @@ designer-node-parallel = 並列
 
 # semantic i18n key (#2542)
 designer-node-knowledge-base = ナレッジベース
+
+designer-align-title = 整列
+designer-align-left = 左揃え
+designer-align-center = 中央揃え
+designer-align-right = 右揃え
+designer-align-top = 上揃え
+designer-align-middle = 中央（縦）
+designer-align-bottom = 下揃え
+designer-hierarchy-title = キャンバス上のコンポーネント
+designer-hierarchy-empty = コンポーネントはまだありません
+designer-locked = ロックされた要素は移動できません
+designer-align-needs-selection = 整列するには2つ以上のコンポーネントを選択してください
+designer-select-first = 先にコンポーネントを選択してください。
+designer-no-better-alignment = このコンポーネントはすでに隣接要素と整列しています。
+designer-align-x = X方向に移動
+designer-align-y = Y方向に移動
+designer-align-preview = プレビューは「適用」を選んだときだけ反映されます。
+designer-suggest-alignment = より良い整列を提案
+designer-geometry = ジオメトリ
+designer-lock = 位置をロック

@@ -6,6 +6,21 @@ var certifications=[];
 var progress={};
 var currentTab='courses';
 var selectedCourse=null;
+var draftState=null;
+var draftSnapshot=null;
+var draftOrigin=null;
+var contentRequestInFlight=false;
+var aiRequestInFlight=false;
+var aiRequestToken=0;
+var lastApiStatus=0;
+
+function tr(key,fallback,params){
+    if(typeof window.gbT==='function')return window.gbT(key,fallback,params);
+    if(!params)return fallback;
+    return fallback.replace(/\{\s*\$?([^{}]+?)\s*\}/g,function(token,name){
+        return Object.prototype.hasOwnProperty.call(params,name)?String(params[name]):token;
+    });
+}
 
 function showFeedback(msg,type){
     var el=document.getElementById('la-feedback');
@@ -26,16 +41,104 @@ function showFeedback(msg,type){
     setTimeout(function(){el.style.opacity='0'},3000);
 }
 
+function apiErrorMessage(status){
+    if(status===401)return tr('learn-app-error-signin','Sign in to create or save learning content.');
+    if(status===403)return tr('learn-app-error-restricted','You do not have permission to author learning content. Ask an administrator for access.');
+    return tr('learn-app-error-request','The request could not be completed. Please try again.');
+}
+
 async function apiCall(url,options){
+    lastApiStatus=0;
     try{
         var request=(window.GBSession&&typeof window.GBSession.fetch==='function')
             ? window.GBSession.fetch(url,options)
             : fetch(url,options);
         var r=await request;
-        if(!r.ok)throw new Error('HTTP '+r.status);
+        if(!r.ok){
+            lastApiStatus=r.status;
+            throw new Error('HTTP '+r.status);
+        }
         var t=await r.text();
         return t?JSON.parse(t):null;
-    }catch(e){showFeedback('API error: '+e.message,'error');return null}
+    }catch(e){
+        showFeedback(apiErrorMessage(lastApiStatus),'error');
+        return null;
+    }
+}
+
+function setCreatorStatus(msg,isError){
+    var el=document.getElementById('la-creator-status');
+    if(!el)return;
+    el.textContent=msg;
+    el.setAttribute('role',isError?'alert':'status');
+    el.setAttribute('aria-live',isError?'assertive':'polite');
+    if(isError)el.setAttribute('data-tone','error');
+    else el.removeAttribute('data-tone');
+}
+
+function authoringRestriction(){
+    var auth=(window.GBSession&&window.GBSession.auth)||window.__GB_SESSION__||null;
+    if(!auth)return '';
+    var role=String(auth.role||'').toLowerCase();
+    if(role==='guest'||role==='anonymous'||role==='viewer'||role==='read-only'||role==='readonly'){
+        return tr('learn-app-error-restricted','You do not have permission to author learning content. Ask an administrator for access.');
+    }
+    if(auth.is_authenticated===false||auth.authenticated===false||auth.status==='anonymous'){
+        return tr('learn-app-error-signin','Sign in to create or save learning content.');
+    }
+    return '';
+}
+
+function readEditor(){
+    var title=document.getElementById('la-content-title');
+    var desc=document.getElementById('la-content-desc');
+    var type=document.getElementById('la-content-type');
+    return {title:title?title.value:'',description:desc?desc.value:'',type:type?type.value:'lesson'};
+}
+
+function writeEditor(snapshot){
+    if(!snapshot)return;
+    var title=document.getElementById('la-content-title');
+    var desc=document.getElementById('la-content-desc');
+    var type=document.getElementById('la-content-type');
+    if(title)title.value=snapshot.title||'';
+    if(desc)desc.value=snapshot.description||'';
+    if(type)type.value=snapshot.type||'lesson';
+}
+
+function templateLabel(type){
+    if(type==='quiz')return tr('learn-app-quiz','Quiz');
+    if(type==='video')return tr('nav-video','Video');
+    if(type==='document')return tr('learn-app-document','Document');
+    if(type==='interactive')return tr('learn-app-interactive','Interactive');
+    if(type==='assistant')return tr('learn-app-ai-assist','AI Assist');
+    return tr('learn-app-lesson','Lesson');
+}
+
+function setTemplateSelection(type){
+    document.querySelectorAll('.learn-app-template-card').forEach(function(card){
+        card.setAttribute('aria-pressed',card.getAttribute('data-template')===type?'true':'false');
+    });
+}
+
+function focusEditorTitle(){
+    var title=document.getElementById('la-content-title');
+    if(title&&typeof title.focus==='function')title.focus();
+}
+
+function updateAiControls(){
+    var assistant=!!(draftState&&draftState.assistant);
+    var aiBtn=document.getElementById('la-ai-draft');
+    var review=document.getElementById('la-ai-review');
+    if(aiBtn)aiBtn.hidden=!assistant;
+    if(review&&!assistant)review.hidden=true;
+}
+
+function setEditorBusy(busy){
+    ['la-save-draft','la-publish-content','la-cancel-draft','la-ai-draft','la-ai-apply'].forEach(function(id){
+        var el=document.getElementById(id);
+        if(el)el.disabled=!!busy;
+    });
 }
 
 function switchTab(tab,btn){
@@ -155,42 +258,183 @@ async function enrollCourse(){
     if(data){hideModal('la-preview-modal');showFeedback('Enrolled successfully','success');loadCourses();loadProgress()}
 }
 
-function createContent(type){
+function createContent(type,trigger){
+    var denied=authoringRestriction();
+    if(denied){
+        setCreatorStatus(denied,true);
+        showFeedback(denied,'error');
+        if(trigger&&typeof trigger.focus==='function')trigger.focus();
+        return;
+    }
+    if(draftState&&draftState.type===type){
+        draftOrigin=trigger||draftOrigin;
+        setCreatorStatus(tr('learn-app-draft-already','This draft is already open in the editor.'),false);
+        focusEditorTitle();
+        return;
+    }
     var title=document.getElementById('la-content-title');
     var desc=document.getElementById('la-content-desc');
     var typeEl=document.getElementById('la-content-type');
-    if(title)title.value='';
-    if(desc)desc.value='';
-    if(typeEl)typeEl.value=type||'lesson';
-    showFeedback('Content editor ready for: '+type,'success');
+    if(!draftState){
+        draftSnapshot=readEditor();
+        if(title)title.value='';
+        if(desc)desc.value='';
+    }
+    draftOrigin=trigger||draftOrigin;
+    draftState={type:type,assistant:type==='assistant',savedId:null,savedSignature:null};
+    if(typeEl)typeEl.value=(type==='assistant'?'lesson':type);
+    var review=document.getElementById('la-ai-review');
+    var suggestion=document.getElementById('la-ai-suggestion');
+    if(review)review.hidden=true;
+    if(suggestion)suggestion.value='';
+    setTemplateSelection(type);
+    updateAiControls();
+    setCreatorStatus(tr('learn-app-draft-open','Draft open: { $type }. Review the text before saving.',{type:templateLabel(type)}),false);
+    focusEditorTitle();
 }
 
-async function aiAssist(){
-    showFeedback('AI assist is analyzing your content...','success');
-    var data=await apiCall('/api/learn/ai-assist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:document.getElementById('la-content-title').value,description:document.getElementById('la-content-desc').value})});
-    if(data&&data.suggestion){
-        var desc=document.getElementById('la-content-desc');
-        if(desc)desc.value=data.suggestion;
-        showFeedback('AI suggestion applied','success');
+function cancelDraft(){
+    if(!draftState){
+        setCreatorStatus(tr('learn-app-draft-choose','Choose a template to start a draft.'),false);
+        return;
     }
+    var origin=draftOrigin;
+    var canceledType=draftState.type;
+    aiRequestToken++;
+    aiRequestInFlight=false;
+    contentRequestInFlight=false;
+    writeEditor(draftSnapshot);
+    draftSnapshot=null;
+    draftState=null;
+    setTemplateSelection(null);
+    updateAiControls();
+    var review=document.getElementById('la-ai-review');
+    var suggestion=document.getElementById('la-ai-suggestion');
+    if(review)review.hidden=true;
+    if(suggestion)suggestion.value='';
+    setEditorBusy(false);
+    setCreatorStatus(tr('learn-app-draft-canceled','Draft canceled. Your previous editor content was restored.'),false);
+    var target=(origin&&origin.isConnected)?origin:document.querySelector('.learn-app-template-card[data-template="'+canceledType+'"]');
+    if(target&&typeof target.focus==='function')target.focus();
+}
+
+async function requestAiSuggestion(){
+    if(aiRequestInFlight)return;
+    if(!draftState){
+        setCreatorStatus(tr('learn-app-draft-choose','Choose a template to start a draft.'),true);
+        return;
+    }
+    var titleEl=document.getElementById('la-content-title');
+    var descEl=document.getElementById('la-content-desc');
+    var title=titleEl?titleEl.value:'';
+    if(!title){
+        setCreatorStatus(tr('learn-app-title-required','Enter a title before saving, publishing or asking AI.'),true);
+        if(titleEl)titleEl.focus();
+        return;
+    }
+    var draft=draftState;
+    var token=++aiRequestToken;
+    aiRequestInFlight=true;
+    setEditorBusy(true);
+    setCreatorStatus(tr('learn-app-ai-working','Creating an AI suggestion…'),false);
+    var data=await apiCall('/api/learn/ai-assist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:title,description:descEl?descEl.value:''})});
+    if(token!==aiRequestToken||draftState!==draft){
+        aiRequestInFlight=false;
+        setEditorBusy(false);
+        return;
+    }
+    aiRequestInFlight=false;
+    setEditorBusy(false);
+    if(!data||!data.suggestion){
+        if(lastApiStatus)setCreatorStatus(apiErrorMessage(lastApiStatus),true);
+        return;
+    }
+    var suggestion=document.getElementById('la-ai-suggestion');
+    var review=document.getElementById('la-ai-review');
+    if(suggestion)suggestion.value=data.suggestion;
+    if(review)review.hidden=false;
+    setCreatorStatus(tr('learn-app-ai-review','Review the suggestion, then apply it if it helps.'),false);
+    if(suggestion)suggestion.focus();
+}
+
+function applyAiSuggestion(){
+    var suggestion=document.getElementById('la-ai-suggestion');
+    var desc=document.getElementById('la-content-desc');
+    if(!draftState||!suggestion||!suggestion.value)return;
+    if(desc)desc.value=suggestion.value;
+    draftState.savedId=null;
+    draftState.savedSignature=null;
+    var review=document.getElementById('la-ai-review');
+    if(review)review.hidden=true;
+    setCreatorStatus(tr('learn-app-ai-applied','Suggestion applied to the draft. Review it before saving.'),false);
+    if(desc)desc.focus();
 }
 
 async function saveDraft(){
-    var title=document.getElementById('la-content-title').value;
-    var desc=document.getElementById('la-content-desc').value;
-    var type=document.getElementById('la-content-type').value;
-    if(!title){showFeedback('Title is required','error');return}
+    if(contentRequestInFlight)return;
+    if(!draftState){
+        setCreatorStatus(tr('learn-app-draft-choose','Choose a template to start a draft.'),true);
+        return;
+    }
+    var titleEl=document.getElementById('la-content-title');
+    var descEl=document.getElementById('la-content-desc');
+    var typeEl=document.getElementById('la-content-type');
+    var title=titleEl?titleEl.value:'';
+    var desc=descEl?descEl.value:'';
+    var type=typeEl?typeEl.value:'lesson';
+    if(!title){
+        setCreatorStatus(tr('learn-app-title-required','Enter a title before saving, publishing or asking AI.'),true);
+        if(titleEl)titleEl.focus();
+        return;
+    }
+    var signature=JSON.stringify([title,desc,type]);
+    if(draftState.savedSignature===signature&&draftState.savedId){
+        setCreatorStatus(tr('learn-app-saved-already','This draft was already saved.'),false);
+        return;
+    }
+    var draft=draftState;
+    contentRequestInFlight=true;
+    setEditorBusy(true);
     var data=await apiCall('/api/learn/content',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:title,description:desc,type:type,status:'draft'})});
-    if(data){showFeedback('Draft saved','success')}
+    contentRequestInFlight=false;
+    setEditorBusy(false);
+    if(draftState!==draft)return;
+    if(data){
+        draft.savedId=data.id||true;
+        draft.savedSignature=signature;
+        setCreatorStatus(tr('learn-app-draft-saved','Draft saved. You can continue editing.'),false);
+        showFeedback(tr('learn-app-draft-saved','Draft saved. You can continue editing.'),'success');
+    }else if(lastApiStatus){
+        setCreatorStatus(apiErrorMessage(lastApiStatus),true);
+    }
 }
 
 async function publishContent(){
-    var title=document.getElementById('la-content-title').value;
-    var desc=document.getElementById('la-content-desc').value;
-    var type=document.getElementById('la-content-type').value;
-    if(!title){showFeedback('Title is required','error');return}
+    if(contentRequestInFlight)return;
+    var titleEl=document.getElementById('la-content-title');
+    var descEl=document.getElementById('la-content-desc');
+    var typeEl=document.getElementById('la-content-type');
+    var title=titleEl?titleEl.value:'';
+    if(!title){
+        setCreatorStatus(tr('learn-app-title-required','Enter a title before saving, publishing or asking AI.'),true);
+        if(titleEl)titleEl.focus();
+        return;
+    }
+    var desc=descEl?descEl.value:'';
+    var type=typeEl?typeEl.value:'lesson';
+    var draft=draftState;
+    contentRequestInFlight=true;
+    setEditorBusy(true);
     var data=await apiCall('/api/learn/content',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:title,description:desc,type:type,status:'published'})});
-    if(data){showFeedback('Content published','success')}
+    contentRequestInFlight=false;
+    setEditorBusy(false);
+    if(draftState!==draft)return;
+    if(data){
+        setCreatorStatus(tr('learn-app-published','Content published.'),false);
+        showFeedback(tr('learn-app-published','Content published.'),'success');
+    }else if(lastApiStatus){
+        setCreatorStatus(apiErrorMessage(lastApiStatus),true);
+    }
 }
 
 function showModal(id){var el=document.getElementById(id);if(el)el.style.display='flex'}
@@ -198,6 +442,6 @@ function hideModal(id){var el=document.getElementById(id);if(el)el.style.display
 
 function loadAll(){loadCourses();loadCertifications();loadProgress()}
 
-window._learnApp={switchTab:switchTab,previewCourse:previewCourse,enrollCourse:enrollCourse,createContent:createContent,aiAssist:aiAssist,saveDraft:saveDraft,publishContent:publishContent,showModal:showModal,hideModal:hideModal,loadCourses:loadCourses,loadCertifications:loadCertifications,loadProgress:loadProgress,loadAll:loadAll};
+window._learnApp={switchTab:switchTab,previewCourse:previewCourse,enrollCourse:enrollCourse,createContent:createContent,cancelDraft:cancelDraft,requestAiSuggestion:requestAiSuggestion,applyAiSuggestion:applyAiSuggestion,saveDraft:saveDraft,publishContent:publishContent,showModal:showModal,hideModal:hideModal,loadCourses:loadCourses,loadCertifications:loadCertifications,loadProgress:loadProgress,loadAll:loadAll};
 loadAll();
 })();

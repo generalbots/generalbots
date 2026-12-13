@@ -398,13 +398,13 @@ mod tests {
     }
 }
 
-mod webhook_config;
-mod is_active;
-mod to_json;
-mod mark_success;
-mod is_valid;
-mod sign_payload;
-mod register_endpoint;
 mod generate_webhook_secret;
+mod is_active;
+mod is_valid;
+mod mark_success;
+mod register_endpoint;
+mod sign_payload;
+mod to_json;
+mod webhook_config;
 
 pub use generate_webhook_secret::*;

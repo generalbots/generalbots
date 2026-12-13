@@ -91,10 +91,10 @@ pub(super) fn marker_exists(
     use super::types::UuidRow;
     diesel::sql_query(
         "SELECT id FROM okr_checkins \
-          WHERE key_result_id = $1 AND note LIKE $2 LIMIT 1",
+          WHERE key_result_id = $1 AND split_part(note, ' ', 1) = $2 LIMIT 1",
     )
     .bind::<SqlUuid, _>(key_result)
-    .bind::<Text, _>(format!("%{marker}%"))
+    .bind::<Text, _>(marker)
     .get_result::<UuidRow>(conn)
     .optional()
     .map(|row| row.map(|row| row.id))

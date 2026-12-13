@@ -95,6 +95,7 @@
     var status = document.getElementById("weatherStatus");
     if (!status) return;
     status.className = "weather-status" + (isError ? " weather-status-error" : "");
+    while (status.children && status.children.length) status.removeChild(status.children[0]);
     status.textContent = "";
     if (!message) return;
     var label = document.createElement("span");

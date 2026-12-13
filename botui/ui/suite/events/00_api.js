@@ -63,7 +63,10 @@
   function streamUrl(types) {
     var scheme = window.location.protocol === "https:" ? "wss:" : "ws:";
     var host = window.location.port === "3000" ? "localhost:8080" : window.location.host;
-    var query = "?types=" + encodeURIComponent(types || "sheets.exported");
+    // #3475 — "" subscribes to every type (the admin timeline); an omitted
+    // argument keeps the historical sheet.exported default.
+    var selected = types === undefined ? "sheets.exported" : types;
+    var query = "?types=" + encodeURIComponent(selected);
     var bearer = token();
     if (bearer) query += "&access_token=" + encodeURIComponent(bearer);
     return scheme + "//" + host + "/ws/events" + query;
@@ -188,6 +191,7 @@
     publish: publish,
     streamUrl: streamUrl,
     openStream: openStream,
+    openAllStream: function (onEnvelope) { return openStream("", onEnvelope); },
     ApiDelivery: ApiDelivery,
     ApiQueue: ApiQueue
   };

@@ -100,10 +100,8 @@ pub(super) async fn stream_attempt(request: Attempt<'_>) -> AttemptOutcome {
     // #3279 — this attempt is a person's chat turn: it is admitted ahead of
     // agent/background work. The gate reports queue transitions so a turn that
     // is only waiting for a slot is shown as waiting, not as generating.
-    let (queue_tx, mut queue_rx) =
-        tokio::sync::mpsc::channel::<botllm::admission::QueueNotice>(8);
-    let call = botllm::admission::CallContext::interactive(tenant)
-        .with_notices(queue_tx);
+    let (queue_tx, mut queue_rx) = tokio::sync::mpsc::channel::<botllm::admission::QueueNotice>(8);
+    let call = botllm::admission::CallContext::interactive(tenant).with_notices(queue_tx);
 
     let spawn_llm = llm.clone();
     let spawn_prompt = prompt.to_string();

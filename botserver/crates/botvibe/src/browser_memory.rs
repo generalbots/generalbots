@@ -73,7 +73,9 @@ fn default_domains() -> Vec<String> {
 
 impl BrowserMemory {
     pub fn new() -> Self {
-        Self { entries: Arc::new(RwLock::new(HashMap::new())) }
+        Self {
+            entries: Arc::new(RwLock::new(HashMap::new())),
+        }
     }
 
     pub async fn remember(&self, req: &RememberRequest) -> MemoryEntry {
@@ -142,7 +144,11 @@ impl BrowserMemory {
             .filter(|c| c.starts_with("http"))
             .collect();
         let memory_used = relevant.len();
-        Ok(CitedAnswer { answer, citations, memory_used })
+        Ok(CitedAnswer {
+            answer,
+            citations,
+            memory_used,
+        })
     }
 
     pub async fn clear(&self, domain: Option<&str>) {
@@ -168,7 +174,13 @@ fn split_citations(raw: &str) -> (String, Vec<String>) {
         let cited = &raw[idx + "CITED:".len()..];
         let urls: Vec<String> = cited
             .lines()
-            .map(|l| l.trim().trim_start_matches('-').trim().trim_matches('"').to_string())
+            .map(|l| {
+                l.trim()
+                    .trim_start_matches('-')
+                    .trim()
+                    .trim_matches('"')
+                    .to_string()
+            })
             .filter(|l| !l.is_empty())
             .collect();
         (answer, urls)

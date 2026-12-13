@@ -5,13 +5,25 @@ impl std::fmt::Display for ValidationError {
         match self {
             Self::Required(field) => write!(f, "Field '{}' is required", field),
             Self::TooShort { field, min, actual } => {
-                write!(f, "Field '{}' is too short: {} < {} chars", field, actual, min)
+                write!(
+                    f,
+                    "Field '{}' is too short: {} < {} chars",
+                    field, actual, min
+                )
             }
             Self::TooLong { field, max, actual } => {
-                write!(f, "Field '{}' is too long: {} > {} chars", field, actual, max)
+                write!(
+                    f,
+                    "Field '{}' is too long: {} > {} chars",
+                    field, actual, max
+                )
             }
             Self::InvalidFormat { field, expected } => {
-                write!(f, "Field '{}' has invalid format, expected: {}", field, expected)
+                write!(
+                    f,
+                    "Field '{}' has invalid format, expected: {}",
+                    field, expected
+                )
             }
             Self::InvalidRange { field, min, max } => {
                 write!(f, "Field '{}' must be between {} and {}", field, min, max)

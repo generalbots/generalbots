@@ -245,6 +245,7 @@
       img.alt = state.path;
       img.src = state.objectUrl;
       body.appendChild(img);
+      applyView();
       return;
     }
     if (mime === "application/pdf") {
@@ -291,7 +292,8 @@
     name.textContent = String(state.path || "").split("/").pop();
     var size = document.createElement("div");
     size.className = "gb-preview-filesize";
-    size.textContent = (bytes.length / 1024).toFixed(1) + " KB · opens after download";
+    size.textContent = (bytes.length / 1024).toFixed(1) + " KB · " +
+      label("preview-fallback-open-after-download", "Preview is not available for this type; download or open in an app.");
     var button = document.createElement("button");
     button.type = "button";
     button.className = "gb-preview-btn";
@@ -349,4 +351,9 @@
   N.csvPreview = csvPreview;
   N.render = render;
   N.signatureOf = signatureOf;
+  N.siblingPaths = siblingPaths;
+  N.discoverSiblings = discoverSiblings;
+  N.isImageMime = isImageMime;
+  N.applyView = applyView;
+  N.setZoom = setZoom;
 })(window, document);

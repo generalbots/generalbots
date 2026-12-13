@@ -103,19 +103,19 @@ impl ManagementReview {
                 "the review period must not end before it starts",
             ));
         }
-        if self.scheduled_on < self.period_start || self.scheduled_on > self.period_end {
+        if self.scheduled_on < self.period_start {
             defects.push(InternalAuditDefect::new(
                 &self.id,
                 "review.scheduled_on",
-                "the scheduled review must fit inside the review period",
+                "the scheduled review must not precede the review period",
             ));
         }
         if let Some(held_on) = self.held_on {
-            if held_on < self.period_start || held_on > self.period_end {
+            if held_on < self.period_start {
                 defects.push(InternalAuditDefect::new(
                     &self.id,
                     "review.held_on",
-                    "the held review must fit inside the review period",
+                    "the held review must not precede the review period",
                 ));
             }
             match self.next_review_on {

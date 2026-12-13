@@ -14,17 +14,19 @@ use serde_json::{json, Value};
 /// Intent-type → execution steps mapping used by the heuristic plan builder.
 fn steps_for(intent_type: botautotask::intent_classifier::IntentType, name: &str) -> Vec<Value> {
     use botautotask::intent_classifier::IntentType;
-    let base = |id: u32, label: &str, minutes: i32, approval: bool| json!({
-        "id": format!("{id}"),
-        "order": id,
-        "name": label,
-        "description": format!("{label} for '{name}'"),
-        "keywords": [label.to_lowercase()],
-        "priority": if approval { "high" } else { "medium" },
-        "risk_level": if approval { "high" } else { "low" },
-        "estimated_minutes": minutes,
-        "requires_approval": approval,
-    });
+    let base = |id: u32, label: &str, minutes: i32, approval: bool| {
+        json!({
+            "id": format!("{id}"),
+            "order": id,
+            "name": label,
+            "description": format!("{label} for '{name}'"),
+            "keywords": [label.to_lowercase()],
+            "priority": if approval { "high" } else { "medium" },
+            "risk_level": if approval { "high" } else { "low" },
+            "estimated_minutes": minutes,
+            "requires_approval": approval,
+        })
+    };
     let mut steps: Vec<Value> = Vec::new();
     match intent_type {
         IntentType::Schedule => {
@@ -169,60 +171,75 @@ fn create_and_execute() -> ToolHandler {
 /// Registration triplets for the autotask group.
 pub fn autotask_tools() -> Vec<(String, ToolSchema, ToolHandler)> {
     use crate::types::VibeUseCase;
-    let cases = vec![VibeUseCase::SoftwareDevelopment, VibeUseCase::CustomerSupport];
+    let cases = vec![
+        VibeUseCase::SoftwareDevelopment,
+        VibeUseCase::CustomerSupport,
+    ];
     vec![
         (
             "classify_intent".into(),
-            ToolSchema::new("classify_intent", "Classifies user intent using the AutoTask engine")
-                .with_parameters(json!({
-                    "type": "object",
-                    "properties": {
-                        "intent": {"type": "string", "description": "Raw user intent text"}
-                    },
-                    "required": ["intent"]
-                }))
-                .with_use_cases(cases.clone()),
+            ToolSchema::new(
+                "classify_intent",
+                "Classifies user intent using the AutoTask engine",
+            )
+            .with_parameters(json!({
+                "type": "object",
+                "properties": {
+                    "intent": {"type": "string", "description": "Raw user intent text"}
+                },
+                "required": ["intent"]
+            }))
+            .with_use_cases(cases.clone()),
             classify_intent(),
         ),
         (
             "compile_plan".into(),
-            ToolSchema::new("compile_plan", "Compiles an execution plan from the classified intent")
-                .with_parameters(json!({
-                    "type": "object",
-                    "properties": {
-                        "intent": {"type": "string", "description": "Raw user intent text"}
-                    },
-                    "required": ["intent"]
-                }))
-                .with_use_cases(cases.clone()),
+            ToolSchema::new(
+                "compile_plan",
+                "Compiles an execution plan from the classified intent",
+            )
+            .with_parameters(json!({
+                "type": "object",
+                "properties": {
+                    "intent": {"type": "string", "description": "Raw user intent text"}
+                },
+                "required": ["intent"]
+            }))
+            .with_use_cases(cases.clone()),
             compile_plan(),
         ),
         (
             "execute_plan".into(),
-            ToolSchema::new("execute_plan", "Executes a compiled plan (generates the executable BASIC artifact)")
-                .with_parameters(json!({
-                    "type": "object",
-                    "properties": {
-                        "intent": {"type": "string", "description": "Raw user intent text"}
-                    },
-                    "required": ["intent"]
-                }))
-                .with_approval()
-                .with_use_cases(cases.clone()),
+            ToolSchema::new(
+                "execute_plan",
+                "Executes a compiled plan (generates the executable BASIC artifact)",
+            )
+            .with_parameters(json!({
+                "type": "object",
+                "properties": {
+                    "intent": {"type": "string", "description": "Raw user intent text"}
+                },
+                "required": ["intent"]
+            }))
+            .with_approval()
+            .with_use_cases(cases.clone()),
             execute_plan(),
         ),
         (
             "create_and_execute".into(),
-            ToolSchema::new("create_and_execute", "Classify + compile + execute in one flow")
-                .with_parameters(json!({
-                    "type": "object",
-                    "properties": {
-                        "intent": {"type": "string", "description": "Raw user intent text"}
-                    },
-                    "required": ["intent"]
-                }))
-                .with_approval()
-                .with_use_cases(cases),
+            ToolSchema::new(
+                "create_and_execute",
+                "Classify + compile + execute in one flow",
+            )
+            .with_parameters(json!({
+                "type": "object",
+                "properties": {
+                    "intent": {"type": "string", "description": "Raw user intent text"}
+                },
+                "required": ["intent"]
+            }))
+            .with_approval()
+            .with_use_cases(cases),
             create_and_execute(),
         ),
     ]

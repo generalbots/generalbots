@@ -199,6 +199,12 @@ action-register = 注册
 notifications-title = 通知
 notifications-clear = 全部清除
 notifications-empty = 无通知
+notifications-clear-read = 清除已读
+notifications-clear-item = 清除
+notifications-state-delivered = 新
+notifications-state-seen = 已查看
+notifications-state-acted = 已完成
+notifications-mark-unread = 标记为未读
 
 # #1853 — desktop chrome, launchers and notification settings.
 window-ready = 就绪

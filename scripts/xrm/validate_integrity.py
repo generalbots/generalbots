@@ -174,11 +174,11 @@ def _pipeline_report(target: Target, dry_run: bool) -> dict[str, Any]:
     report["rows"] = {"pipelines": len(pipelines), "pipeline_stages": len(stages), "deals": len(deals)}
 
     pipelines, pipeline_updates, pipeline_issues = stage_rules.plan_pipelines(pipelines)
-    stages, stage_updates, stage_inserts, stage_issues = stage_rules.plan_stages(stages, pipelines)
+    stages, stage_updates, stage_inserts = stage_rules.plan_stages(stages, pipelines)
     deal_updates, deal_issues = stage_rules.plan_deals(deals, stages, pipelines)
 
     issues: list[dict[str, Any]] = []
-    for issue in pipeline_issues + stage_issues + deal_issues:
+    for issue in pipeline_issues + deal_issues:
         issue.setdefault("table", "pipeline_stages")
         issues.append(issue)
 

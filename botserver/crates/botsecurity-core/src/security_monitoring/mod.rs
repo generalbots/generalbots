@@ -159,7 +159,9 @@ mod tests {
 
         assert!(alert.is_none());
 
-        let events = monitor.get_recent_events(Some(SecurityEventType::LoginSuccess), None, 10).await;
+        let events = monitor
+            .get_recent_events(Some(SecurityEventType::LoginSuccess), None, 10)
+            .await;
         assert!(!events.is_empty());
     }
 
@@ -240,11 +242,7 @@ mod tests {
 
     #[test]
     fn test_alert_creation() {
-        let mut alert = SecurityAlert::new(
-            AlertSeverity::High,
-            "Test Alert",
-            "Test description",
-        );
+        let mut alert = SecurityAlert::new(AlertSeverity::High, "Test Alert", "Test description");
 
         assert!(!alert.acknowledged);
         assert!(!alert.resolved);
@@ -258,10 +256,8 @@ mod tests {
 
     #[test]
     fn test_geo_location_distance() {
-        let loc1 = GeoLocation::new()
-            .with_coordinates(40.7128, -74.0060);
-        let loc2 = GeoLocation::new()
-            .with_coordinates(51.5074, -0.1278);
+        let loc1 = GeoLocation::new().with_coordinates(40.7128, -74.0060);
+        let loc2 = GeoLocation::new().with_coordinates(51.5074, -0.1278);
 
         let distance = loc1.distance_km(&loc2).unwrap();
         assert!(distance > 5500.0 && distance < 5600.0);
@@ -365,16 +361,16 @@ mod tests {
     }
 }
 
-mod security_monitoring_config;
-mod severity;
-mod score;
-mod with_user;
-mod with_country;
+mod haversine_distance;
 mod is_expired;
-mod with_event;
+mod is_ip_blocked;
 mod is_known_ip;
 mod record_event;
-mod is_ip_blocked;
-mod haversine_distance;
+mod score;
+mod security_monitoring_config;
+mod severity;
+mod with_country;
+mod with_event;
+mod with_user;
 
 use haversine_distance::*;

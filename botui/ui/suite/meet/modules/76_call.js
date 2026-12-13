@@ -232,7 +232,7 @@
         var question = t("meet-call-end-confirm", "End the call for everyone?");
         var asked = (window.GBModal && typeof window.GBModal.confirm === "function")
             ? window.GBModal.confirm(question, { destructive: true })
-            : Promise.resolve(window.confirm(question));
+            : Promise.resolve(false);
         asked.then(function (confirmed) {
             if (!confirmed) return;
             MM.api(MM.callPath("/" + call.id + "/end"), { method: "POST", body: "{}" })

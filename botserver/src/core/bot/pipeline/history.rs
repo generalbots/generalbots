@@ -19,9 +19,8 @@ pub(super) async fn append_conversation_history(
     // Settings → Knowledge owns the turn budget (#3237): the stored value, else
     // the documented default. Neither the retired file nor the environment is
     // read, so a stray `HISTORY_LIMIT` cannot change what the model is sent.
-    let history_limit = i64::from(
-        botcore::kb::settings::retrieval_settings(bot_uuid, &state.conn).history_limit,
-    );
+    let history_limit =
+        i64::from(botcore::kb::settings::retrieval_settings(bot_uuid, &state.conn).history_limit);
 
     // The history read is blocking Diesel work; run it on the blocking pool so
     // a long conversation does not pin a runtime worker (#3280). The manager is

@@ -26,14 +26,24 @@ type ApiResult = (StatusCode, Json<PlannerResponse>);
 fn ok_run(run: PlannerRun) -> ApiResult {
     (
         StatusCode::OK,
-        Json(PlannerResponse { success: true, run: Some(run), runs: None, error: None }),
+        Json(PlannerResponse {
+            success: true,
+            run: Some(run),
+            runs: None,
+            error: None,
+        }),
     )
 }
 
 fn ok_runs(runs: Vec<PlannerRun>) -> ApiResult {
     (
         StatusCode::OK,
-        Json(PlannerResponse { success: true, run: None, runs: Some(runs), error: None }),
+        Json(PlannerResponse {
+            success: true,
+            run: None,
+            runs: Some(runs),
+            error: None,
+        }),
     )
 }
 
@@ -41,7 +51,12 @@ fn err(msg: String) -> ApiResult {
     log::error!("Vibe planner API error: {msg}");
     (
         StatusCode::OK,
-        Json(PlannerResponse { success: false, run: None, runs: None, error: Some(msg) }),
+        Json(PlannerResponse {
+            success: false,
+            run: None,
+            runs: None,
+            error: Some(msg),
+        }),
     )
 }
 

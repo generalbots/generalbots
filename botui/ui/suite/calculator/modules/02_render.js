@@ -4,6 +4,10 @@
 (function (app) {
   var engine = window.GBCalcEngine;
 
+  function normalizeDecimal(value) {
+    return String(value).replace(/(\d),(\d)/g, "$1.$2");
+  }
+
   function t(key, fallback, params) {
     return window.gbT ? window.gbT(key, fallback, params || {}) : fallback;
   }
@@ -49,7 +53,7 @@
     preview.innerHTML = "&nbsp;";
     if (!app.state.expr || !engine) return;
     try {
-      var value = engine.evaluate(app.state.expr, { angle: app.state.angle });
+      var value = engine.evaluate(normalizeDecimal(app.state.expr), { angle: app.state.angle });
       preview.textContent = "= " + engine.format(value);
       app.state.lastResult = value;
     } catch (e) {
@@ -66,7 +70,7 @@
     app.state.lastResult = null;
     if (!app.state.expr || !engine) return;
     try {
-      var value = engine.evaluate(app.state.expr, { angle: app.state.angle });
+      var value = engine.evaluate(normalizeDecimal(app.state.expr), { angle: app.state.angle });
       preview.textContent = "= " + engine.format(value);
       app.state.lastResult = value;
     } catch (e) {   }
@@ -197,6 +201,11 @@
       li.appendChild(resultBtn);
       list.appendChild(li);
     });
+    var ask = box.querySelector("#gb-calc-history-ask");
+    if (ask) {
+      var selected = app.state.selectedHistory;
+      ask.disabled = !(selected >= 0 && app.history[selected]);
+    }
     app.renderModeHint();
   };
 
@@ -253,6 +262,7 @@
     if (!box) return;
     var out = box.querySelector("#gb-calc-conv-out");
     if (!out) return;
+    app.renderModeHint();
     var amount = parseFloat(box.querySelector("#gb-calc-conv-amt").value);
     var from = box.querySelector("#gb-calc-conv-from").value;
     var to = box.querySelector("#gb-calc-conv-to").value;

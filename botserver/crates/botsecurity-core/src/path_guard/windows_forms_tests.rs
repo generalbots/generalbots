@@ -76,7 +76,9 @@ fn hostile_forms_are_refused_by_validate_relative_under() {
             continue;
         }
         assert!(
-            guard.validate_relative_under(&base, Path::new(form)).is_err(),
+            guard
+                .validate_relative_under(&base, Path::new(form))
+                .is_err(),
             "{form:?} must be refused"
         );
     }
@@ -116,9 +118,18 @@ fn is_rooted_matches_every_form_that_replaces_a_base_on_join() {
     assert!(!is_rooted(Path::new("a/b.txt")));
     assert!(!is_rooted(Path::new("./a")));
     #[cfg(windows)]
-    for form in [r"\etc\passwd", "C:foo", r"C:\Windows", r"\\server\share\x", r"\\?\C:\x"] {
+    for form in [
+        r"\etc\passwd",
+        "C:foo",
+        r"C:\Windows",
+        r"\\server\share\x",
+        r"\\?\C:\x",
+    ] {
         assert!(is_rooted(Path::new(form)), "{form:?}");
         let joined = Path::new(r"C:\stack").join(form);
-        assert!(!joined.starts_with(r"C:\stack"), "{form:?} replaces the base");
+        assert!(
+            !joined.starts_with(r"C:\stack"),
+            "{form:?} replaces the base"
+        );
     }
 }

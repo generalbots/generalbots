@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 impl RoleCompetenceService {
     pub fn check_handover(&self, request: &HandoverRequest) -> Result<HandoverCheck> {

@@ -560,3 +560,12 @@ chat-drive-parity-copy-link = Copy link
 chat-oauth-connected = Provider connected successfully.
 chat-oauth-not-completed = Provider connection was not completed.
 chat-oauth-retry = Try again
+
+# #3465 — active selection handed to Chat without sending or losing the draft
+selection-context-label = { $app } · { $type } · { $title }
+selection-context-remove = Remove context
+selection-context-announce = Context added: { $title }. Your draft was kept.
+selection-context-cleared = Context removed.
+selection-prefill-line = [Context: { $app } · { $type } · { $title } · #{ $id }]
+selection-type-text = text
+selection-type-item = item

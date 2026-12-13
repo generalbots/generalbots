@@ -199,6 +199,12 @@ action-register = 登録する
 notifications-title = 通知
 notifications-clear = すべてクリア
 notifications-empty = 通知はありません
+notifications-clear-read = 既読を消去
+notifications-clear-item = 消去
+notifications-state-delivered = 新着
+notifications-state-seen = 閲覧済み
+notifications-state-acted = 対応済み
+notifications-mark-unread = 未読にする
 
 # #1853 — desktop chrome, launchers and notification settings.
 window-ready = 準備完了

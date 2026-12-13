@@ -5,6 +5,7 @@
 <link rel="stylesheet" href="/suite/research/research-inline-sidebar.css?v=1" />
 <link rel="stylesheet" href="/suite/research/research-inline-results.css?v=1" />
 <link rel="stylesheet" href="/suite/research/research-inline-responsive.css?v=1" />
+<link rel="stylesheet" href="/suite/research/research-pins.css?v=1" />
 
 <!-- Research - AI-Powered Search & Discovery -->
 <div class="research-container gb-app" id="research-app" data-gb-app="research">
@@ -20,6 +21,7 @@
                 id="research-form"
                 hx-post="/api/ui/research/search"
                 hx-target="#main-results"
+                hx-sync="this:replace"
                 hx-indicator="#search-indicator"
             >
                 <div class="search-input-wrapper">
@@ -190,6 +192,20 @@
             <div class="sources-actions">
                 <button
                     class="btn-icon-sm"
+                    id="research-return"
+                    type="button"
+                    title="Return to reading"
+                    data-i18n-title="research-return-reading"
+                    aria-label="Return to reading"
+                    data-i18n-aria-label="research-return-reading"
+                    hidden>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <polyline points="9 14 4 9 9 4"></polyline>
+                        <path d="M20 20v-7a4 4 0 0 0-4-4H4"></path>
+                    </svg>
+                </button>
+                <button
+                    class="btn-icon-sm"
                     id="export-citations"
                     type="button"
                     title="Export Citations"
@@ -225,6 +241,15 @@
                     </svg>
                 </button>
             </div>
+        </div>
+        <div class="sources-pinned" id="research-pinned" hidden>
+            <div class="sources-pinned-head">
+                <h4 data-i18n="research-pinned">Pinned sources</h4>
+                <button type="button" class="btn-text" id="research-compare-pinned" data-i18n="research-compare-pinned">Compare pinned</button>
+                <button type="button" class="btn-text" id="research-clear-pinned" data-i18n="research-clear-pinned">Clear</button>
+            </div>
+            <ul class="sources-pinned-list" id="research-pinned-list" role="list"></ul>
+            <div id="research-pinned-chat" hidden></div>
         </div>
         <div class="sources-list" id="sources-list">
             <div class="sources-empty">Run a search to see its sources</div>
@@ -339,4 +364,6 @@
 <div class="gb-state gb-state-loading" role="status" aria-live="polite" aria-atomic="true"><span class="gb-state-msg" data-i18n="research-loading">Loading Research…</span></div>
 <div class="gb-state gb-state-error" role="alert" aria-live="assertive" aria-atomic="true"><span class="gb-state-msg" data-i18n="research-service-unavailable">Research service unavailable</span></div>
 <script src="/suite/research/research-templates.js?v=1"></script>
+<script src="/suite/js/entity-chat.js?v=1"></script>
 <script src="/suite/research/research-inline.js?v=1"></script>
+<script src="/suite/research/research-pins.js?v=1"></script>

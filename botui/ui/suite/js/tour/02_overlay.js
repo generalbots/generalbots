@@ -61,15 +61,17 @@
   function showPrompt(appId, def, options) {
     if (!def || !def.steps || !def.steps.length) return;
     options = options || {};
-    if (!options.force && T.isComplete(appId)) return;
+    if (!options.force && T.isSuppressed(appId)) return;
     if (R.state || R.promptState) return;
+    var available = typeof T.availability === "function" ? T.availability(appId) : { ok: true };
+    if (!available.ok) return false;
 
     clearLayer();
     R.promptState = { appId: appId, def: def };
     if (!R.lastFocused && document.activeElement && document.activeElement !== document.body) {
       R.lastFocused = document.activeElement;
     }
-    if (!T.isComplete(appId)) T.mark(appId, "seen");
+    if (!T.status(appId)) T.mark(appId, "seen");
 
     var overlay = makeElement("div", "gb-tour-prompt-layer");
     overlay.setAttribute("data-gb-tour", "prompt");
@@ -94,9 +96,26 @@
     translatedText(body, "tour-welcome-body", "A few short steps to show you around this app. You can skip at any time.");
     card.appendChild(body);
 
+    var suggestion = typeof T.suggest === "function" ? T.suggest(appId) : null;
+    if (suggestion && suggestion.title) {
+      var first = makeElement("p", "gb-tour-prompt-body gb-tour-prompt-first");
+      var firstText = T.translate("tour-first-action", "Try this first: { $title }", {
+        title: suggestion.title,
+      });
+      first.textContent = firstText;
+      card.appendChild(first);
+    }
+
+    var record = typeof T.progress === "function" ? T.progress(appId) : null;
+    var resumable = !!(record && (record.status === "in_progress" || record.status === "skipped"));
     var actions = makeElement("div", "gb-tour-prompt-actions");
     actions.appendChild(makeButton("skip", "tour-skip", "Skip", "ghost"));
-    actions.appendChild(makeButton("start-tour", "tour-start", "Start tour", "primary"));
+    actions.appendChild(makeButton(
+      "start-tour",
+      resumable ? "tour-resume" : "tour-start",
+      resumable ? "Resume" : "Start tour",
+      "primary"
+    ));
     card.appendChild(actions);
 
     overlay.appendChild(card);
@@ -106,7 +125,7 @@
       event.preventDefault();
       var action = button.getAttribute("data-tour-action");
       if (action === "start-tour" && R.promptState) {
-        start(R.promptState.appId, { force: true });
+        start(R.promptState.appId, { force: true, resume: resumable });
       } else if (action === "skip" && R.promptState) {
         skipPrompt();
       }
@@ -122,23 +141,28 @@
     T.mark(R.promptState.appId, "skipped");
     close();
   }
-
   function start(appId, options) {
     options = options || {};
     var def = T.definitions[appId];
     if (!def || !def.steps || !def.steps.length) return false;
     var root = options.root || T.appRoot(appId);
     if (!root) return false;
+    var available = typeof T.availability === "function" ? T.availability(appId) : { ok: true };
+    if (!available.ok) return false;
+
+    if (options.restart) T.reset(appId);
+    var record = options.resume && typeof T.progress === "function" ? T.progress(appId) : null;
+    var index = record && record.index > 0 ? Math.min(record.index, def.steps.length - 1) : 0;
 
     clearLayer();
     R.promptState = null;
     if (!R.lastFocused && document.activeElement && document.activeElement !== document.body) {
       R.lastFocused = document.activeElement;
     }
-    R.state = { appId: appId, def: def, root: root, index: 0, currentTarget: null };
-    if (!T.isComplete(appId)) T.mark(appId, "seen");
+    R.state = { appId: appId, def: def, root: root, index: index, currentTarget: null };
+    T.mark(appId, "in_progress", { index: index });
     bindGlobalListeners();
-    renderStep(0, 1);
+    renderStep(index, 1);
     return true;
   }
 
@@ -159,12 +183,13 @@
     }
 
     if (found < 0) {
-      finish();
+      close();
       return;
     }
 
     R.state.index = found;
     R.state.currentTarget = target;
+    T.mark(R.state.appId, "in_progress", { index: found });
     buildLayer(steps[found]);
     scrollToTarget(target);
     position();
@@ -327,13 +352,13 @@
 
   function skip() {
     if (!R.state) return;
-    T.mark(R.state.appId, "skipped");
+    T.mark(R.state.appId, "skipped", { index: R.state.index });
     close();
   }
 
   function finish() {
     if (!R.state) return;
-    T.mark(R.state.appId, "completed");
+    T.mark(R.state.appId, "completed", { index: R.state.index });
     close();
   }
 

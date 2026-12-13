@@ -14,7 +14,7 @@ use uuid::Uuid;
 
 use crate::conversation::{build_conversations, Conversation, MessageFacts};
 use crate::conversation_labels::{by_conversation, matches_filter};
-use crate::conversation_render::{list_rows, styles_from};
+use crate::conversation_render::{list_rows, styles_from, AccountStyles};
 use crate::conversation_store::{
     account_rows, label_assignments, load_user_messages, StoredMessage, CONVERSATION_SCAN_LIMIT,
 };
@@ -40,6 +40,80 @@ struct HealthRow {
     last_error: Option<String>,
 }
 
+fn escape(raw: &str) -> String {
+    botsecurity_core::validation::sanitize_html(raw)
+}
+
+/// One locally composed draft (#3483). Drafts live in `email_drafts`, not in
+/// the synced message cache, so the Drafts view reads them directly.
+#[derive(diesel::QueryableByName)]
+struct DraftRow {
+    #[diesel(sql_type = diesel::sql_types::Uuid)]
+    id: Uuid,
+    #[diesel(sql_type = diesel::sql_types::Uuid)]
+    account_id: Uuid,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    to_address: String,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Varchar>)]
+    subject: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    body: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Timestamptz)]
+    updated_at: chrono::DateTime<chrono::Utc>,
+}
+
+fn load_local_drafts(
+    pool: &crate::models::DbPool,
+    user_id: Uuid,
+) -> Result<Vec<DraftRow>, String> {
+    let mut conn = pool.get().map_err(|error| format!("DB connection error: {error}"))?;
+    diesel::sql_query(
+        "SELECT id, account_id, to_address, subject, body, updated_at \
+         FROM email_drafts WHERE user_id = $1 \
+         ORDER BY updated_at DESC LIMIT 100",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(user_id)
+    .load::<DraftRow>(&mut conn)
+    .map_err(|error| format!("Draft query failed: {error}"))
+}
+
+/// Rows for the Drafts view. A draft has no conversation yet, so clicking one
+/// reopens the composer instead of the reading pane.
+fn draft_rows_html(drafts: &[DraftRow], styles: &AccountStyles) -> String {
+    use std::fmt::Write;
+    let mut html = String::new();
+    for draft in drafts {
+        let style = styles.get(&draft.account_id);
+        let color = style.map(|value| value.color.as_str()).unwrap_or("#6b7280");
+        let account_label = escape(style.map(|value| value.label.as_str()).unwrap_or_default());
+        let to = escape(&draft.to_address);
+        let subject = match draft
+            .subject
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        {
+            Some(value) => escape(value),
+            None => r#"<span data-i18n="mail-no-subject">(No subject)</span>"#.to_string(),
+        };
+        let date = draft.updated_at.format("%b %d, %H:%M").to_string();
+        if let Err(e) = write!(
+            html,
+            r##"<div class="mail-item mail-item-draft" data-draft-id="{id}" data-account-id="{account}" role="button" tabindex="0" onclick="openMailDraft('{id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openMailDraft('{id}');}"><div class="mail-header"><span class="account-dot" style="background:{color};" title="{account_label}"></span><span class="mail-from" data-i18n="mail-drafts">Drafts</span><span class="mail-time">{date}</span></div><div class="mail-subject">{subject}</div><div class="mail-preview">{to}</div></div>"##,
+            id = draft.id,
+            account = draft.account_id,
+            color = color,
+            account_label = account_label,
+            date = escape(&date),
+            subject = subject,
+            to = to,
+        ) {
+            log::warn!("Failed to render a draft row: {e}");
+        }
+    }
+    html
+}
+
 /// Which conversations a folder view shows. The conversation itself always
 /// covers every folder of the account; the view only decides which rows appear.
 fn matches_view(conversation: &Conversation, folder: &str) -> bool {
@@ -50,7 +124,17 @@ fn matches_view(conversation: &Conversation, folder: &str) -> bool {
         "archive" => conversation.has_folder("archive"),
         "starred" => conversation.is_flagged,
         "inbox" => conversation.has_folder("INBOX"),
-        _ => true,
+        // Spam is a real mailbox on most providers; its name varies.
+        "spam" | "junk" => {
+            conversation.has_folder("Spam")
+                || conversation.has_folder("Junk")
+                || conversation.has_folder("Junk Email")
+        }
+        "scheduled" => conversation.has_folder("Scheduled"),
+        // The unified view is the only view that intentionally shows every
+        // folder. An unknown folder must not fall back to "everything".
+        "unified" | "" => true,
+        _ => false,
     }
 }
 
@@ -73,12 +157,21 @@ pub(crate) async fn render_mail_list_filtered(
     label: Option<&str>,
 ) -> Html<String> {
     let folder = folder.to_string();
-    let label = label.map(str::to_string);
+    let categories: Vec<String> = label
+        .map(|value| {
+            value
+                .split(',')
+                .map(|name| name.trim().to_string())
+                .filter(|name| !name.is_empty())
+                .collect()
+        })
+        .unwrap_or_default();
     let pool = state.pool.clone();
     let loaded = tokio::task::spawn_blocking(move || {
         let messages = load_user_messages(&pool, user_id, CONVERSATION_SCAN_LIMIT)?;
         let accounts = account_rows(&pool, user_id)?;
         let labels = label_assignments(&pool, user_id)?;
+        let drafts = load_local_drafts(&pool, user_id)?;
         let mut conn = pool.get().map_err(|error| format!("DB connection error: {error}"))?;
         let health = diesel::sql_query(
             "SELECT id, email, last_sync_at, last_error FROM user_email_accounts \
@@ -88,11 +181,11 @@ pub(crate) async fn render_mail_list_filtered(
         .bind::<diesel::sql_types::Uuid, _>(user_id)
         .load::<HealthRow>(&mut conn)
         .map_err(|error| format!("Mailbox health query failed: {error}"))?;
-        Ok::<_, String>((messages, accounts, health, labels))
+        Ok::<_, String>((messages, accounts, health, labels, drafts))
     })
     .await;
 
-    let (messages, accounts, health, labels) = match loaded {
+    let (messages, accounts, health, labels, drafts) = match loaded {
         Ok(Ok(value)) => value,
         Ok(Err(error)) => {
             log::error!("Email list query error: {error}");
@@ -130,20 +223,61 @@ pub(crate) async fn render_mail_list_filtered(
         .collect();
     let conversations = build_conversations(&facts);
     let styles = styles_from(&accounts);
-    let category = label.clone().unwrap_or_default();
+    // Drafts are local rows, not synced conversations: the Drafts view must
+    // show what the composer actually saved, or Save Draft looks lost.
+    if folder.eq_ignore_ascii_case("drafts") {
+        let mut html = state_marker(&health);
+        html.push_str(&banner_html(&health, &folder));
+        html.push_str(&draft_rows_html(&drafts, &styles));
+        if drafts.is_empty() {
+            html.push_str(&empty_state(
+                "mail-state-empty-title",
+                "This folder is empty",
+                "mail-state-empty-desc",
+                "New messages arrive here. Write one yourself if you need to start the conversation.",
+            ));
+        }
+        return Html(html);
+    }
+    let category = !categories.is_empty();
     let visible: Vec<Conversation> = conversations
         .into_iter()
         .filter(|conversation| matches_view(conversation, &folder))
-        .filter(|conversation| matches_filter(conversation, &labels, &category))
+        .filter(|conversation| matches_filter(conversation, &labels, &categories))
         .collect();
     let chips = by_conversation(&labels, &visible);
 
     let mut html = state_marker(&health);
     html.push_str(&banner_html(&health, &folder));
+    // #3468 — Sent shows the estimated opens, separated from unattributed
+    // activity. The rows themselves never claim a read.
+    if folder.eq_ignore_ascii_case("sent") {
+        let pool = state.pool.clone();
+        let records = tokio::task::spawn_blocking(move || {
+            crate::handlers::tracking::list_tracking_records(
+                pool,
+                user_id,
+                crate::types::ListTrackingQuery {
+                    account_id: None,
+                    limit: Some(25),
+                    offset: Some(0),
+                    filter: None,
+                },
+            )
+        })
+        .await;
+        match records {
+            Ok(Ok(records)) => {
+                html.push_str(&crate::handlers::tracking_views::sent_summary_html(&records))
+            }
+            Ok(Err(error)) => log::warn!("Sent activity summary unavailable: {error}"),
+            Err(error) => log::warn!("Sent activity summary task failed: {error}"),
+        }
+    }
     html.push_str(&list_rows(&visible, &styles, &folder, &chips));
 
     if visible.is_empty() {
-        if category.trim().is_empty() {
+        if !category {
             html.push_str(&empty_state(
                 "mail-state-empty-title",
                 "This folder is empty",

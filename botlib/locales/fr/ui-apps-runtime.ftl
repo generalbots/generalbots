@@ -787,3 +787,22 @@ templates-channel-whatsapp = WhatsApp
 templates-channel-social = Social
 templates-empty-catalog = Aucun modèle de message pour l’instant — créez le premier.
 templates-unknown-variable = [variable]
+
+# #3614 — aperçu de l'impact avant qu'une modification de modèle n'atteigne les messages planifiés.
+templates-impact-title = Messages planifiés concernés
+templates-impact-summary = { $count } message(s) planifié(s) utilise(nt) encore ce modèle. Enregistrer la modification changera ce qu'ils enverront.
+templates-impact-checking = Vérification des messages planifiés concernés…
+templates-impact-failed = Impossible de vérifier les messages planifiés concernés : { $reason }
+templates-impact-confirm = Enregistrer et mettre à jour { $count } message(s)
+templates-impact-cancel = Continuer la modification
+templates-impact-unscheduled = Aucune date d'envoi
+templates-impact-status = Statut
+templates-impact-channel = Canal
+templates-impact-scheduled-for = Planifié pour
+
+# #3593 — noms de tableau, nombre de résultats et sens du tri
+table-result-count = { $count } résultats
+table-result-count-one = 1 résultat
+table-no-results = Aucun résultat
+table-sort-ascending = Trié par { $column }, croissant
+table-sort-descending = Trié par { $column }, décroissant

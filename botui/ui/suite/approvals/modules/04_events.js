@@ -9,8 +9,25 @@
     return el ? el.value.trim() : "";
   }
 
+  // #3363 — the list had only two outcomes: rows or a stale panel. Loading,
+  // empty, denied and unavailable are now explicit states, and a failed list
+  // clears the previous rows instead of leaving them looking current.
+  function setListState(state) {
+    A.state.listState = state;
+    if (state === "loading") {
+      A.state.records = [];
+      A.state.selectedId = null;
+      A.state.record = null;
+    }
+    A.render.renderAll();
+  }
+
   function refresh() {
+    var recovering = A.state.listState === "denied" || A.state.listState === "unavailable";
+    setListState("loading");
+    if (recovering) A.setStatus("", false);
     return api.listApprovals().then(function (payload) {
+      A.state.listState = "ready";
       A.state.records = payload.approvals || [];
       var keep = A.state.selectedId;
       var found = keep && A.state.records.some(function (r) { return r.id === keep; });
@@ -26,9 +43,26 @@
         A.state.record = detail.approval;
         A.render.renderAll();
         return detail.approval;
+      }).catch(function (err) {
+        // The list answered; only the detail read failed. Keep the list usable
+        // and say why the selected approval could not be opened.
+        A.state.selectedId = null;
+        A.state.record = null;
+        A.render.renderAll();
+        A.setStatus(err.message, true);
+        return null;
       });
-    }).catch(function (err) {
-      A.setStatus(err.message, true);
+    }, function (err) {
+      var status = err && err.status;
+      var denied = status === 401 || status === 403;
+      A.state.listState = denied ? "denied" : "unavailable";
+      A.state.records = [];
+      A.state.selectedId = null;
+      A.state.record = null;
+      A.render.renderAll();
+      A.setStatus(denied
+        ? t("error-permission-denied", "You don't have permission to perform this action.")
+        : t("app-service-unavailable", "Service unavailable"), true);
       return null;
     });
   }
@@ -258,6 +292,7 @@
     var action = target.getAttribute("data-action");
     var id = target.getAttribute("data-id");
     if (action === "view") return select(id);
+    if (action === "retry") return refresh();
     if (action === "approve") return decide("approve", target);
     if (action === "reject") return decide("reject", target);
     if (action === "changes") return decide("request_changes", target);

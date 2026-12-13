@@ -25,21 +25,39 @@ type ApiResult = (StatusCode, Json<ProactivityResponse>);
 fn ok_trigger(trigger: TriggerDef) -> ApiResult {
     (
         StatusCode::OK,
-        Json(ProactivityResponse { success: true, trigger: Some(trigger), triggers: None, cards: None, error: None }),
+        Json(ProactivityResponse {
+            success: true,
+            trigger: Some(trigger),
+            triggers: None,
+            cards: None,
+            error: None,
+        }),
     )
 }
 
 fn ok_triggers(triggers: Vec<TriggerDef>) -> ApiResult {
     (
         StatusCode::OK,
-        Json(ProactivityResponse { success: true, trigger: None, triggers: Some(triggers), cards: None, error: None }),
+        Json(ProactivityResponse {
+            success: true,
+            trigger: None,
+            triggers: Some(triggers),
+            cards: None,
+            error: None,
+        }),
     )
 }
 
 fn ok_cards(cards: Vec<SuggestionCard>) -> ApiResult {
     (
         StatusCode::OK,
-        Json(ProactivityResponse { success: true, trigger: None, triggers: None, cards: Some(cards), error: None }),
+        Json(ProactivityResponse {
+            success: true,
+            trigger: None,
+            triggers: None,
+            cards: Some(cards),
+            error: None,
+        }),
     )
 }
 
@@ -47,7 +65,13 @@ fn err(msg: String) -> ApiResult {
     log::error!("Vibe proactivity API error: {msg}");
     (
         StatusCode::OK,
-        Json(ProactivityResponse { success: false, trigger: None, triggers: None, cards: None, error: Some(msg) }),
+        Json(ProactivityResponse {
+            success: false,
+            trigger: None,
+            triggers: None,
+            cards: None,
+            error: Some(msg),
+        }),
     )
 }
 
@@ -64,11 +88,20 @@ pub struct ConsentRequest {
 
 pub fn proactivity_router(engine: ProactivityRef) -> Router {
     Router::new()
-        .route("/api/vibe/proactivity/triggers", get(list_triggers).post(register_trigger))
-        .route("/api/vibe/proactivity/triggers/:trigger_id/consent", post(set_consent))
+        .route(
+            "/api/vibe/proactivity/triggers",
+            get(list_triggers).post(register_trigger),
+        )
+        .route(
+            "/api/vibe/proactivity/triggers/:trigger_id/consent",
+            post(set_consent),
+        )
         .route("/api/vibe/proactivity/cards", get(list_cards))
         .route("/api/vibe/proactivity/cards/:card_id/seen", post(mark_seen))
-        .route("/api/vibe/proactivity/cards", axum::routing::delete(clear_cards))
+        .route(
+            "/api/vibe/proactivity/cards",
+            axum::routing::delete(clear_cards),
+        )
         .layer(Extension(engine))
 }
 

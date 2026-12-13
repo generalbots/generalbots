@@ -114,14 +114,20 @@
             const fields = row.custom_fields || {};
             const stage = stageFor(row);
             const due = fields.follow_up_date;
-            const overdue = due && new Date(due + "T23:59:59") < new Date();
+            const deadline = window.GBDateTime && window.GBDateTime.formatDeadline
+                ? window.GBDateTime.formatDeadline(due)
+                : null;
+            const overdue = deadline
+                ? deadline.days < 0
+                : due && new Date(due + "T23:59:59") < new Date();
+            const dueText = deadline && deadline.date ? deadline.date : due;
             const context = [row.company || row.industry, row.email || row.phone].filter(Boolean).join(" · ");
             return `<button type="button" class="xr-row" data-record="${esc(row.id)}" draggable="true">
                 <span class="xr-person"><strong>${esc(displayName(row))}</strong><small>${esc(context)}</small></span>
                 ${state.mode === "list" ? `<span>${esc(stage?.label || stage?.name) || unassigned}</span>` : ""}
                 ${state.mode === "board" ? `<span class="xr-facts">${highlights(fields)}</span>` : ""}
                 <span>${esc(fields.next_action)}</span>
-                ${due ? `<time class="${overdue ? "xr-late" : ""}">${overdue ? label("overdue", "Overdue") + " · " : ""}${esc(due)}</time>` : ""}
+                ${due ? `<time class="${overdue ? "xr-late" : ""}">${overdue ? label("overdue", "Overdue") + " · " : ""}${esc(dueText)}</time>` : ""}
             </button>`;
         }
 

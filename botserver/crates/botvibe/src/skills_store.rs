@@ -12,7 +12,9 @@ use diesel::prelude::*;
 
 /// Upserts one skill row (dedupe by name via the UNIQUE constraint).
 pub fn save_skill(pool: &DbPool, skill: &VibeSkill) -> Result<(), String> {
-    let mut conn = pool.get().map_err(|e| format!("skill persist: pool get: {e}"))?;
+    let mut conn = pool
+        .get()
+        .map_err(|e| format!("skill persist: pool get: {e}"))?;
     let triggers = serde_json::to_value(&skill.triggers)
         .map_err(|e| format!("skill persist: triggers serialize: {e}"))?;
     diesel::sql_query(
@@ -37,7 +39,9 @@ pub fn save_skill(pool: &DbPool, skill: &VibeSkill) -> Result<(), String> {
 
 /// Deletes one skill row by name. Returns false when nothing matched.
 pub fn delete_skill(pool: &DbPool, name: &str) -> Result<bool, String> {
-    let mut conn = pool.get().map_err(|e| format!("skill delete: pool get: {e}"))?;
+    let mut conn = pool
+        .get()
+        .map_err(|e| format!("skill delete: pool get: {e}"))?;
     let rows = diesel::sql_query("DELETE FROM vibe_skills WHERE name = $1")
         .bind::<diesel::sql_types::Text, _>(name)
         .execute(&mut conn)
@@ -62,7 +66,9 @@ pub fn load_skills(pool: &DbPool) -> Result<Vec<VibeSkill>, String> {
         #[diesel(sql_type = diesel::sql_types::Bool)]
         enabled: bool,
     }
-    let mut conn = pool.get().map_err(|e| format!("skill load: pool get: {e}"))?;
+    let mut conn = pool
+        .get()
+        .map_err(|e| format!("skill load: pool get: {e}"))?;
     let rows = diesel::sql_query(
         "SELECT skill_id, name, description, content, triggers, enabled \
          FROM vibe_skills ORDER BY name",
@@ -76,11 +82,10 @@ pub fn load_skills(pool: &DbPool) -> Result<Vec<VibeSkill>, String> {
             name: r.name,
             description: r.description,
             content: r.content,
-            triggers: serde_json::from_value(r.triggers)
-                .unwrap_or_else(|e| {
-                    log::warn!("skill triggers decode failed: {e}");
-                    Vec::new()
-                }),
+            triggers: serde_json::from_value(r.triggers).unwrap_or_else(|e| {
+                log::warn!("skill triggers decode failed: {e}");
+                Vec::new()
+            }),
             enabled: r.enabled,
         })
         .collect())

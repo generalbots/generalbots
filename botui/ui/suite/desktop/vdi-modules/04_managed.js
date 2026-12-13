@@ -277,7 +277,7 @@ function confirmAction(message, onYes) {
         window.GBModal.confirm(message, onYes, function () {});
         return;
     }
-    if (window.confirm(message)) onYes();
+    window.gbLogError ? window.gbLogError(new Error("GBModal unavailable"), "vdi:confirm") : null;
 }
 
 function openManagedWizard() {

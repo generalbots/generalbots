@@ -88,13 +88,12 @@ pub async fn chat_completion(
         });
         return Err(format!("LLM HTTP {status}: {text}"));
     }
-    let json: Value = resp.json().await.map_err(|e| format!("response json: {e}"))?;
+    let json: Value = resp
+        .json()
+        .await
+        .map_err(|e| format!("response json: {e}"))?;
     let message = &json["choices"][0]["message"];
-    let mut content = message["content"]
-        .as_str()
-        .unwrap_or("")
-        .trim()
-        .to_string();
+    let mut content = message["content"].as_str().unwrap_or("").trim().to_string();
     if content.is_empty() {
         // Reasoning models can return the whole answer inside
         // `reasoning_content` (with the final result at the end); fall back

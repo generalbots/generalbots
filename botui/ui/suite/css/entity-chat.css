@@ -78,3 +78,61 @@
   .gb-entity-chat-panel { align-items: stretch; }
   .gb-entity-question { flex-basis: 100%; }
 }
+
+/* Floating mount used by app toolbars (VDI, Player, Meet). */
+.gb-entity-chat-popover {
+  position: fixed;
+  right: var(--id-space-4, 16px);
+  bottom: var(--id-space-4, 16px);
+  z-index: 2140;
+  width: min(380px, calc(100vw - 24px));
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: var(--id-space-3, 12px);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-card);
+  background: var(--id-surface-solid);
+  color: var(--id-ink);
+  box-shadow: var(--id-shadow-float);
+}
+
+.gb-entity-chat-popover-head {
+  display: flex;
+  align-items: center;
+  gap: var(--id-space-2, 8px);
+  margin-bottom: var(--id-space-2, 8px);
+}
+
+.gb-entity-chat-popover-title {
+  flex: 1;
+  margin: 0;
+  font-size: var(--id-text-sm, 13px);
+  font-weight: 600;
+}
+
+.gb-entity-chat-popover-close {
+  border: 0;
+  background: transparent;
+  color: var(--id-muted);
+  font-size: var(--id-text-md, 16px);
+  line-height: 1;
+  padding: 4px 6px;
+  border-radius: var(--id-radius-sm);
+  cursor: pointer;
+}
+
+.gb-entity-chat-popover-close:hover,
+.gb-entity-chat-popover-close:focus-visible {
+  background: var(--id-fill);
+  color: var(--id-ink);
+  box-shadow: var(--id-focus);
+  outline: none;
+}
+
+.gb-entity-chat-popover .gb-entity-chat-panel {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+

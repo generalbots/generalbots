@@ -5,7 +5,10 @@ const MAX_FILE_SIZE: usize = 100 * 1024 * 1024;
 static MAGIC_BYTES: LazyLock<Vec<(&'static [u8], &'static str)>> = LazyLock::new(|| {
     vec![
         (&[0xFF, 0xD8, 0xFF], "image/jpeg"),
-        (&[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A], "image/png"),
+        (
+            &[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A],
+            "image/png",
+        ),
         (b"GIF87a", "image/gif"),
         (b"GIF89a", "image/gif"),
         (b"BM", "image/bmp"),
@@ -27,9 +30,21 @@ static MAGIC_BYTES: LazyLock<Vec<(&'static [u8], &'static str)>> = LazyLock::new
         (&[0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C], "application/7z"),
         (b"ftyp", "video/mp4"),
         (&[0x1A, 0x45, 0xDF, 0xA3], "video/webm"),
-        (&[0x30, 0x26, 0xB2, 0x75, 0x8E, 0x66, 0xCF, 0x11, 0xA6, 0xD9, 0x00, 0xAA, 0x00, 0x62, 0xCE, 0x6C], "video/asf"),
-        (&[0x00, 0x00, 0x00, 0x1C, 0x66, 0x74, 0x79, 0x70], "video/mp4"),
-        (&[0x00, 0x00, 0x00, 0x20, 0x66, 0x74, 0x79, 0x70], "video/mp4"),
+        (
+            &[
+                0x30, 0x26, 0xB2, 0x75, 0x8E, 0x66, 0xCF, 0x11, 0xA6, 0xD9, 0x00, 0xAA, 0x00, 0x62,
+                0xCE, 0x6C,
+            ],
+            "video/asf",
+        ),
+        (
+            &[0x00, 0x00, 0x00, 0x1C, 0x66, 0x74, 0x79, 0x70],
+            "video/mp4",
+        ),
+        (
+            &[0x00, 0x00, 0x00, 0x20, 0x66, 0x74, 0x79, 0x70],
+            "video/mp4",
+        ),
         (b"ID3", "audio/mpeg"),
         (&[0xFF, 0xFB], "audio/mpeg"),
         (&[0xFF, 0xFA], "audio/mpeg"),
@@ -37,10 +52,30 @@ static MAGIC_BYTES: LazyLock<Vec<(&'static [u8], &'static str)>> = LazyLock::new
         (&[0xFF, 0xF2], "audio/mpeg"),
         (b"OggS", "audio/ogg"),
         (b"fLaC", "audio/flac"),
-        (&[0x00, 0x00, 0x00, 0x14, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6F, 0x6D], "audio/mp4"),
-        (&[0x00, 0x00, 0x00, 0x20, 0x66, 0x74, 0x79, 0x70, 0x6D, 0x70, 0x34, 0x32], "audio/mp4"),
-        (&[0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x6D, 0x70, 0x34, 0x32], "audio/mp4"),
-        (&[0x00, 0x00, 0x00, 0x1C, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6F, 0x6D], "audio/mp4"),
+        (
+            &[
+                0x00, 0x00, 0x00, 0x14, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6F, 0x6D,
+            ],
+            "audio/mp4",
+        ),
+        (
+            &[
+                0x00, 0x00, 0x00, 0x20, 0x66, 0x74, 0x79, 0x70, 0x6D, 0x70, 0x34, 0x32,
+            ],
+            "audio/mp4",
+        ),
+        (
+            &[
+                0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x6D, 0x70, 0x34, 0x32,
+            ],
+            "audio/mp4",
+        ),
+        (
+            &[
+                0x00, 0x00, 0x00, 0x1C, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6F, 0x6D,
+            ],
+            "audio/mp4",
+        ),
         (b"RIFF", "audio/wav"),
         (&[0xE0, 0x00, 0x00, 0x00], "audio/aiff"),
     ]
@@ -128,7 +163,10 @@ pub fn validate_file_upload(
                 ));
             }
 
-            if content_type != detected && !content_type.starts_with("text/plain") && !content_type.starts_with("application/octet-stream") {
+            if content_type != detected
+                && !content_type.starts_with("text/plain")
+                && !content_type.starts_with("application/octet-stream")
+            {
                 result.warnings.push(format!(
                     "Content-Type header '{}' does not match detected file type '{}'",
                     content_type, detected
@@ -144,12 +182,14 @@ pub fn validate_file_upload(
         );
     }
 
-    if config.defang_pdf && content_type == "application/pdf"
-        && has_potential_malicious_pdf_content(data) {
-            result.warnings.push(
+    if config.defang_pdf
+        && content_type == "application/pdf"
+        && has_potential_malicious_pdf_content(data)
+    {
+        result.warnings.push(
                 "PDF file may contain potentially malicious content (JavaScript, forms, or embedded files)".into(),
             );
-        }
+    }
 
     result
 }
@@ -225,13 +265,75 @@ pub fn detect_mime_type(data: &[u8]) -> Option<String> {
 #[must_use]
 pub fn blocked_extensions() -> &'static [&'static str] {
     &[
-        "exe", "dll", "so", "dylib", "app", "deb", "rpm", "dmg", "pkg", "msi", "scr", "bat",
-        "cmd", "com", "pif", "vbs", "vbe", "js", "jse", "ws", "wsf", "wsc", "wsh", "ps1",
-        "ps1xml", "ps2", "ps2xml", "psc1", "psc2", "msh", "msh1", "msh2", "mshxml", "msh1xml",
-        "msh2xml", "scf", "lnk", "inf", "reg", "docm", "dotm", "xlsm", "xltm", "xlam",
-        "pptm", "potm", "ppam", "ppsm", "sldm", "jar", "appx", "appxbundle", "msix",
-        "msixbundle", "sh", "csh", "bash", "zsh", "fish", "php", "php3", "php4", "php5",
-        "phtml", "jsp", "jspx", "asp", "aspx", "cgi",
+        "exe",
+        "dll",
+        "so",
+        "dylib",
+        "app",
+        "deb",
+        "rpm",
+        "dmg",
+        "pkg",
+        "msi",
+        "scr",
+        "bat",
+        "cmd",
+        "com",
+        "pif",
+        "vbs",
+        "vbe",
+        "js",
+        "jse",
+        "ws",
+        "wsf",
+        "wsc",
+        "wsh",
+        "ps1",
+        "ps1xml",
+        "ps2",
+        "ps2xml",
+        "psc1",
+        "psc2",
+        "msh",
+        "msh1",
+        "msh2",
+        "mshxml",
+        "msh1xml",
+        "msh2xml",
+        "scf",
+        "lnk",
+        "inf",
+        "reg",
+        "docm",
+        "dotm",
+        "xlsm",
+        "xltm",
+        "xlam",
+        "pptm",
+        "potm",
+        "ppam",
+        "ppsm",
+        "sldm",
+        "jar",
+        "appx",
+        "appxbundle",
+        "msix",
+        "msixbundle",
+        "sh",
+        "csh",
+        "bash",
+        "zsh",
+        "fish",
+        "php",
+        "php3",
+        "php4",
+        "php5",
+        "phtml",
+        "jsp",
+        "jspx",
+        "asp",
+        "aspx",
+        "cgi",
     ]
 }
 
@@ -288,7 +390,6 @@ fn has_potential_malicious_pdf_content(data: &[u8]) -> bool {
         || lower.contains("/efilename")
 }
 
-
 #[cfg(test)]
 mod file_validation_tests {
     use super::*;
@@ -325,7 +426,10 @@ mod file_validation_tests {
     fn a_disallowed_detected_type_is_refused() {
         let result = validate_file_upload("clip.mp4", "video/mp4", b"ftypisom", &cfg());
         assert!(!result.is_valid);
-        assert!(result.errors.iter().any(|e| e.contains("not in the allowed types")));
+        assert!(result
+            .errors
+            .iter()
+            .any(|e| e.contains("not in the allowed types")));
     }
 
     #[test]
@@ -375,7 +479,12 @@ mod file_validation_tests {
 
     #[test]
     fn html_is_detected_even_though_it_starts_with_a_bracket() {
-        let result = validate_file_upload("page.html", "text/html", b"<!DOCTYPE html><html></html>", &cfg());
+        let result = validate_file_upload(
+            "page.html",
+            "text/html",
+            b"<!DOCTYPE html><html></html>",
+            &cfg(),
+        );
         assert_eq!(result.detected_type.as_deref(), Some("text/html"));
     }
 

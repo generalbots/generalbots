@@ -44,15 +44,19 @@ pub async fn run_tool_exec(identity: &SessionIdentity<'_>, tool_name: &str) {
     }
 
     if !ast_content.is_empty() {
-        // Declarative gate: only execute tools the bot script associated
-        // with this session via USE TOOL (e.g. inside IF role = "admin").
-        if !crate::core::bot::tool_context::is_tool_associated_with_session(
+        // #3574 — a chip is a request, not a grant: the session association
+        // (`USE TOOL`, usually inside a role branch) is the authority.
+        let associated = crate::core::bot::tool_context::is_tool_associated_with_session(
             &state.conn,
             &session_id,
             tool_name,
-        ) {
+        );
+        if let Err(denial) =
+            crate::core::bot::tool_authority::tool_action_is_authorized(associated, true)
+        {
             botlog::safe_info!(
-                "TOOL_EXEC: tool '{tool_name}' not associated with session {session_id}, skipping"
+                "TOOL_EXEC: refusing '{tool_name}' for session {session_id}: {}",
+                denial.code()
             );
             // The user pressed a button; silence would look like a broken bot.
             let message = format!("A ação '{tool_name}' não está disponível para esta conversa.");

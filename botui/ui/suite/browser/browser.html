@@ -1,6 +1,8 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/browser.css?v=2">
 <link rel="stylesheet" href="/suite/css/browser-vm.css?v=1">
+<link rel="stylesheet" href="/suite/browser/browser-embed.css?v=1">
+<link rel="stylesheet" href="/suite/js/entity-chat.css" />
 
 <div class="gb-app browser-root" data-gb-app="browser">
     <div class="browser-toolbar">
@@ -13,9 +15,10 @@
         <div class="browser-url-bar">
             <span class="browser-protocol-icon" id="protocol-icon">&#128274;</span>
             <input type="text" id="browser-url" class="browser-url-input" data-i18n-placeholder="browser-url-placeholder" autocomplete="off" spellcheck="false" aria-label="Address bar" data-gb-field="address bar" title="Address bar">
-            <button class="browser-go-btn" id="btn-go">Go</button>
+            <button class="browser-go-btn" id="btn-go" data-i18n="browser-go">Go</button>
         </div>
         <div class="browser-toolbar-right">
+            <div id="browser-chat-mount"></div>
             <button class="browser-nav-btn" id="btn-screenshot" title="Screenshot" data-i18n-title="browser-action-screenshot" aria-label="Screenshot" data-i18n-aria-label="browser-action-screenshot">&#128247;</button>
             <button class="browser-nav-btn" id="btn-bookmark" title="Bookmark">&#9734;</button>
             <button class="browser-nav-btn" id="btn-agentic" title="Agentic panel (memory, cited answers, browser driver)">&#129302;</button>
@@ -81,7 +84,7 @@
         <span id="browser-status-text" data-i18n="status-ready">Ready</span>
         <span class="browser-status-sep">|</span>
         <span id="browser-loading-indicator" style="display:none">
-            <span class="browser-spinner"></span> Loading...
+            <span class="browser-spinner"></span> <span data-i18n="browser-loading">Loading…</span>
         </span>
         <span id="browser-page-info"></span>
         <span style="flex:1"></span>
@@ -91,6 +94,7 @@
 
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
+<script src="/suite/js/entity-chat.js?v=1"></script>
 <script src="/suite/browser/browser-inline.js"></script>
 <script src="/suite/browser/vm-tabs.js?v=1"></script>
 <script src="/suite/browser/browser-agentic.js?v=1"></script>

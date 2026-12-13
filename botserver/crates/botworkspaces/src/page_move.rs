@@ -60,11 +60,7 @@ pub fn sibling_ids(
 
 /// Inserts `moving` into `sibling_ids` at `index`. A missing index appends and
 /// an out-of-range index clamps to the end, matching drag-to-empty behaviour.
-pub fn order_after_move(
-    sibling_ids: &[Uuid],
-    moving: Uuid,
-    index: Option<usize>,
-) -> Vec<Uuid> {
+pub fn order_after_move(sibling_ids: &[Uuid], moving: Uuid, index: Option<usize>) -> Vec<Uuid> {
     let mut ids: Vec<Uuid> = sibling_ids
         .iter()
         .copied()
@@ -172,16 +168,13 @@ pub(crate) async fn workspace_page_move(
         .position(|id| *id == page_id)
         .unwrap_or(0) as i32;
 
-    if req.parent_id == page.parent_id {
-        let current_order = sibling_ids(&rows, page.parent_id, None);
-        if target_order == current_order {
-            return Json(serde_json::json!({
-                "ok": true,
-                "moved": current,
-                "undo": serde_json::Value::Null,
-            }))
-            .into_response();
-        }
+    if req.parent_id == page.parent_id && target_order == sibling_ids(&rows, page.parent_id, None) {
+        return Json(serde_json::json!({
+            "ok": true,
+            "moved": current,
+            "undo": serde_json::Value::Null,
+        }))
+        .into_response();
     }
 
     let mut updates = Vec::new();

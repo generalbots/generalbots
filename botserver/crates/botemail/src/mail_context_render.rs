@@ -48,10 +48,42 @@ pub fn panel_html(context: &ContextData, folder: &str, notice: Option<&str>) -> 
             log::warn!("Failed to render the context notice: {error}");
         }
     }
+    html.push_str(&assist_html(context));
     html.push_str(&linked_html(context, &folder));
     html.push_str(&search_html(thread, &context.contact_matches));
     html.push_str(&audit_html(context));
     html.push_str("</section>");
+    html
+}
+
+/// "Ask about this thread" launcher: editable intent and reference plus the
+/// message scope. The buttons call `MailContext.assist(mode)`.
+fn assist_html(context: &ContextData) -> String {
+    let thread = context.thread_id;
+    let reference = escape(&context.participants.join("; "));
+    let mut scope = String::new();
+    for (index, message) in context.messages.iter().enumerate() {
+        let checked = if index == 0 { " checked" } else { "" };
+        if let Err(error) = write!(
+            scope,
+            r#"<label class="mail-assist-scope-item"><input type="checkbox" class="mail-assist-scope" value="{id}"{checked} /><span>{label}</span></label>"#,
+            id = message.id,
+            checked = checked,
+            label = escape(&message.label),
+        ) {
+            log::warn!("Failed to render a message scope row: {error}");
+        }
+    }
+    let mut html = format!(
+        r##"<div class="mail-assist-launcher" data-thread-id="{thread}"><div class="mail-assist-launcher-head"><h4 data-i18n="mail-assist-title">Ask about this thread</h4><span class="mail-assist-scope-note" data-i18n="mail-assist-scope-note">Only the messages you tick are read; Bcc and tracking stay out.</span></div><label class="mail-assist-field"><span data-i18n="mail-assist-intent">Intent</span><textarea class="mail-assist-intent" rows="2" data-i18n-placeholder="mail-assist-intent-placeholder" placeholder="What do you want to know or draft?"></textarea></label><label class="mail-assist-field"><span data-i18n="mail-assist-reference">Reference</span><input type="text" class="mail-assist-reference" value="{reference}" /></label><fieldset class="mail-assist-scope"><legend data-i18n="mail-assist-scope">Messages in scope</legend>{scope}</fieldset><div class="mail-assist-launcher-actions"><button type="button" class="btn-secondary" data-mode="ask" data-i18n="mail-assist-mode-ask">Ask about thread</button><button type="button" class="btn-secondary" data-mode="summarize" data-i18n="mail-assist-mode-summarize">Summarize</button><button type="button" class="btn-secondary" data-mode="commitments" data-i18n="mail-assist-mode-commitments">Find commitments</button><button type="button" class="btn-secondary" data-mode="draft" data-i18n="mail-assist-mode-draft">Draft reply</button></div><div id="mail-assist-result-{thread}" class="mail-assist-result" role="status" aria-live="polite"></div></div>"##,
+        thread = thread,
+        reference = reference,
+        scope = scope,
+    );
+    // Follow-up actions prepare a destination; nothing is claimed as created.
+    html.push_str(&format!(
+        r##"<div class="mail-followup-launcher" data-thread-id="{thread}"><span class="mail-followup-label" data-i18n="mail-followup-title">Create from this conversation</span><button type="button" class="btn-secondary" data-followup="task" data-i18n="mail-followup-task">Task</button><button type="button" class="btn-secondary" data-followup="calendar" data-i18n="mail-followup-calendar">Calendar invitation</button><button type="button" class="btn-secondary" data-followup="meet" data-i18n="mail-followup-meet">Meet follow-up</button><button type="button" class="btn-secondary" data-followup="drive" data-i18n="mail-followup-drive">Drive copy</button><div id="mail-followup-result-{thread}" role="status" aria-live="polite"></div></div>"##
+    ));
     html
 }
 
@@ -181,6 +213,12 @@ mod tests {
             subject: "Budget".to_string(),
             participants: vec!["ana@example.com".to_string()],
             message_count: 2,
+            messages: vec![
+                crate::mail_context::ScopeMessage {
+                    id: Uuid::nil(),
+                    label: "2026-12-01T10:00:00+00:00 · ana@example.com".to_string(),
+                },
+            ],
             linked: vec![crate::mail_context::LinkRow {
                 kind: "contact".to_string(),
                 record_id: Uuid::nil(),

@@ -53,6 +53,42 @@ fn metrics_object(value: Option<Value>) -> serde_json::Map<String, Value> {
         .unwrap_or_else(Default::default)
 }
 
+/// An approval is real only when the server recorded a named requester, a
+/// named reviewer and the decision timestamp. Legacy metrics that carry a bare
+/// `{"state":"approved"}` are not a decision and must never unlock a send.
+pub(crate) fn approval_is_backed(metrics: Option<&Value>) -> bool {
+    let Some(approval) = metrics.and_then(|value| value.get("approval")) else {
+        return false;
+    };
+    approval.get("state").and_then(Value::as_str) == Some("approved")
+        && approval
+            .get("requested_by")
+            .and_then(Value::as_str)
+            .is_some_and(|value| !value.trim().is_empty())
+        && approval
+            .get("decided_by")
+            .and_then(Value::as_str)
+            .is_some_and(|value| !value.trim().is_empty())
+        && approval
+            .get("decided_at")
+            .and_then(Value::as_str)
+            .is_some_and(|value| !value.trim().is_empty())
+}
+
+/// The reviewed audience fingerprint must still match the approval record.
+pub(crate) fn approved_for(metrics: Option<&Value>, fingerprint: &str) -> bool {
+    approval_is_backed(metrics)
+        && metrics
+            .and_then(|value| value.get("approval"))
+            .and_then(|approval| approval.get("fingerprint"))
+            .and_then(Value::as_str)
+            == Some(fingerprint)
+}
+
+fn note_of(note: Option<&str>) -> Option<String> {
+    note.map(|value| value.chars().take(2000).collect())
+}
+
 /// `POST /api/xrm/campaigns/:id/approval` — request, approve or reject a draft.
 pub async fn set_campaign_approval(
     State(state): State<Arc<AppState>>,
@@ -65,9 +101,29 @@ pub async fn set_campaign_approval(
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
     let campaign = load_campaign(&mut conn, &headers, id)?;
+    // A campaign that is already delivering or delivered can no longer change
+    // its review decision; otherwise a late request could overwrite the
+    // approval that authorised the send.
+    if campaign.sent_at.is_some()
+        || matches!(
+            campaign.status.as_deref(),
+            Some("sending" | "sent" | "completed")
+        )
+    {
+        return Err(conflict());
+    }
     let actor = crate::scope::email_from_jwt(&headers)
         .or_else(|| crate::scope::email_from_session(&headers))
         .unwrap_or_else(|| "unknown".to_string());
+    // A decision must belong to a verified principal. Recording "unknown" as
+    // the approver would be a fake approval and must never unlock a send.
+    if matches!(req.action.as_str(), "approve" | "reject") && actor == "unknown" {
+        return Err((
+            StatusCode::FORBIDDEN,
+            "a verified reviewer is required".to_string(),
+        ));
+    }
+    let note = note_of(req.note.as_deref());
     let now = Utc::now().to_rfc3339();
     let mut metrics = metrics_object(campaign.metrics.clone());
     let previous = metrics
@@ -76,6 +132,10 @@ pub async fn set_campaign_approval(
         .and_then(Value::as_str)
         .unwrap_or("none")
         .to_string();
+    let previous_fingerprint = metrics
+        .get("approval")
+        .and_then(|a| a.get("fingerprint"))
+        .cloned();
 
     if targeted(&campaign) {
         if campaign.status.as_deref() != Some("draft") || campaign.sent_at.is_some() {
@@ -100,7 +160,7 @@ pub async fn set_campaign_approval(
                 "state": "pending",
                 "requested_by": actor,
                 "requested_at": now,
-                "note": req.note,
+                "note": note,
             })
         }
         "approve" | "reject" => {
@@ -110,6 +170,15 @@ pub async fn set_campaign_approval(
                     "approval not pending".to_string(),
                 ));
             }
+            let requested_by = metrics
+                .get("approval")
+                .and_then(|a| a.get("requested_by"))
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .unwrap_or("");
+            if requested_by.is_empty() {
+                return Err(conflict());
+            }
             let state = if req.action == "approve" {
                 "approved"
             } else {
@@ -117,17 +186,21 @@ pub async fn set_campaign_approval(
             };
             json!({
                 "state": state,
-                "requested_by": metrics.get("approval").and_then(|a| a.get("requested_by")).cloned().unwrap_or(json!(null)),
+                "requested_by": requested_by,
                 "requested_at": metrics.get("approval").and_then(|a| a.get("requested_at")).cloned().unwrap_or(json!(null)),
                 "decided_by": actor,
                 "decided_at": now,
-                "note": req.note,
+                "note": note,
             })
         }
         _ => return Err((StatusCode::BAD_REQUEST, "unknown approval action".to_string())),
     };
     if targeted(&campaign) {
-        approval["fingerprint"] = json!(req.fingerprint);
+        let fingerprint = match req.action.as_str() {
+            "reject" => req.fingerprint.clone().or(previous_fingerprint.clone()),
+            _ => req.fingerprint.clone(),
+        };
+        approval["fingerprint"] = fingerprint.map(Value::String).unwrap_or(Value::Null);
     }
     metrics.insert("approval".to_string(), approval.clone());
     let changed = diesel::update(
@@ -225,4 +298,54 @@ pub async fn campaign_recipients(
         "approval": approval,
         "branch_id": campaign.branch_id,
     })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bare_approved_state_is_not_a_decision() {
+        let metrics = json!({"approval": {"state": "approved"}});
+        assert!(!approval_is_backed(Some(&metrics)));
+    }
+
+    #[test]
+    fn a_decision_needs_a_requester_reviewer_and_timestamp() {
+        let complete = json!({"approval": {
+            "state": "approved",
+            "requested_by": "author@example.org",
+            "decided_by": "reviewer@example.org",
+            "decided_at": "2026-12-13T10:00:00Z",
+            "fingerprint": "f1"
+        }});
+        assert!(approval_is_backed(Some(&complete)));
+        assert!(approved_for(Some(&complete), "f1"));
+        assert!(!approved_for(Some(&complete), "f2"));
+
+        let missing_reviewer = json!({"approval": {
+            "state": "approved",
+            "requested_by": "author@example.org",
+            "decided_by": "  ",
+            "decided_at": "2026-12-13T10:00:00Z",
+            "fingerprint": "f1"
+        }});
+        assert!(!approval_is_backed(Some(&missing_reviewer)));
+        assert!(!approved_for(Some(&missing_reviewer), "f1"));
+    }
+
+    #[test]
+    fn pending_or_rejected_never_counts_as_approved() {
+        for state in ["pending", "rejected", "none"] {
+            let metrics = json!({"approval": {
+                "state": state,
+                "requested_by": "author@example.org",
+                "decided_by": "reviewer@example.org",
+                "decided_at": "2026-12-13T10:00:00Z",
+                "fingerprint": "f1"
+            }});
+            assert!(!approval_is_backed(Some(&metrics)), "{state}");
+        }
+        assert!(!approval_is_backed(None));
+    }
 }

@@ -5,11 +5,21 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 
 fn ok(data: Value) -> VibeToolResult {
-    VibeToolResult { success: true, data, error: None, latency_ms: 0 }
+    VibeToolResult {
+        success: true,
+        data,
+        error: None,
+        latency_ms: 0,
+    }
 }
 
 fn err(msg: String) -> VibeToolResult {
-    VibeToolResult { success: false, data: Value::Null, error: Some(msg), latency_ms: 0 }
+    VibeToolResult {
+        success: false,
+        data: Value::Null,
+        error: Some(msg),
+        latency_ms: 0,
+    }
 }
 
 fn user_agent() -> &'static str {
@@ -78,11 +88,19 @@ fn web_search() -> ToolHandler {
     Arc::new(move |args: Value, _state: &dyn VibeState| {
         let args = args.clone();
         Box::pin(async move {
-            let query = args.get("query").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let query = args
+                .get("query")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
             if query.is_empty() {
                 return err("query is required".into());
             }
-            let max = args.get("max_results").and_then(|v| v.as_u64()).unwrap_or(5).min(20) as usize;
+            let max = args
+                .get("max_results")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(5)
+                .min(20) as usize;
             // #1592: the agent tool and the chat pipeline share one provider
             // chain (TinyFish → DuckDuckGo → Wikipedia → Mojeek) so they cannot
             // silently drift apart.
@@ -115,11 +133,18 @@ fn web_crawl() -> ToolHandler {
     Arc::new(move |args: Value, _state: &dyn VibeState| {
         let args = args.clone();
         Box::pin(async move {
-            let url = args.get("url").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let url = args
+                .get("url")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
             if url.is_empty() || !(url.starts_with("http://") || url.starts_with("https://")) {
                 return err("url must be a full http(s) URL".into());
             }
-            let max_chars = args.get("max_chars").and_then(|v| v.as_u64()).unwrap_or(4000) as usize;
+            let max_chars = args
+                .get("max_chars")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(4000) as usize;
             // #2131 — the URL comes from the LLM tool call, so it must pass the
             // shared SSRF guard (public http(s), per-hop redirect checks, body cap).
             let policy = FetchPolicy::default()

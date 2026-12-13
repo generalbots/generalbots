@@ -1592,3 +1592,49 @@ clock-ask-question = 時計に表示されるタイムゾーンを変更する�
 clock-ask-context = 時計 · {mode}
 clock-chat-unavailable = ここではチャットを利用できません。デスクトップからチャットを開いてタイムゾーンについて質問してください。
 clock-lap = ラップ {n}
+
+# semantic i18n key (#3600)
+kyc-signature-purpose = 目的：ここに表示された文書に署名し、確認したことを証明します。
+kyc-signature-instructions = 枠内に署名を描くか、キーボードを使用してください。署名は確認ステップに表示された文書リビジョンにのみ紐付けられます。
+kyc-signature-status-label = 署名ステータス
+kyc-signature-status-ready = 準備完了 — 署名はまだ記録されていません。
+kyc-signature-status-drawing = 下書き中 — 送信されていません。
+kyc-signature-status-review = 確認が必要 — 署名前に正確な文書リビジョンを確認してください。
+kyc-signature-status-submitting = 署名を送信中…
+kyc-signature-status-submitted = 署名が正常に送信されました。
+kyc-signature-status-error = 何も送信されていません。下書きは保持されています。接続を確認して再試行してください。
+kyc-signature-status-restored = この文書の下書きを復元しました — 送信されていません。
+kyc-signature-keyboard-help = キーボード署名：パッドにフォーカスし、矢印キーで移動、スペースまたは Enter で点を追加、Escape でストロークを終了、Backspace で元に戻します。
+kyc-signature-alt-summary = 承認済みの代替手段または支援署名
+kyc-signature-alt-body = ポリシーが承認済みの代替手段を許可する場合は、コンプライアンスチームが提供する方法を使用してください。ここで名前を入力しても署名にはならず、本人確認の保証が下がることはありません。描画もキーボードも使用できない場合は支援署名を依頼してください。承認済みの方法が完了するまで文書は未署名のままです。
+kyc-signature-review-title = 署名前の確認
+kyc-signature-review-hint = 署名する正確なリビジョンであることを確認してください。送信すると、このリビジョンに対して署名が記録されます。
+kyc-signature-review-document = 文書
+kyc-signature-review-revision = リビジョン
+kyc-signature-review-signer = 署名者
+kyc-signature-review-method = 方法
+kyc-signature-review-confirm = この正確な文書リビジョンを確認し、署名を確定します。
+kyc-signature-review-back = 署名に戻る
+kyc-signature-review-submit = 確認して署名
+kyc-signature-clear-confirm = この署名の下書きを破棄しますか？送信されていません。
+kyc-signature-leave-confirm = 署名パッドを閉じますか？下書きは保持され、何も送信されません。
+kyc-signature-draw-required = 確認に進む前に署名を追加してください。
+kyc-signature-no-document = 文書が選択されていません。署名待ちの文書を選択してください。
+kyc-signature-method-draw = 描画
+kyc-signature-method-keyboard = キーボード
+kyc-signature-method-mixed = 描画とキーボード
+kyc-action-undo-signature = 元に戻す
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+calculator-history-empty = 計算履歴はまだありません。
+calculator-edit-expression = この式を編集
+calculator-insert-result = カーソル位置に結果を挿入
+calculator-clear-entry = 入力をクリア
+calculator-invalid = この式は評価できません。編集して再試行してください。
+calculator-explain = 説明
+calculator-explain-title = この計算を説明
+calculator-explain-question = この計算の仕組みを説明してもらえますか？
+calculator-explain-context = 計算: {label}
+calculator-chat-unavailable = ここではチャットを利用できません。デスクトップからチャットを開いて計算を説明してください。

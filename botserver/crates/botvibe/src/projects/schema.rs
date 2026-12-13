@@ -30,18 +30,30 @@ CREATE INDEX IF NOT EXISTS idx_vibe_projects_source_control ON vibe_projects(sou
 "#;
 
 pub(crate) fn validate_project_limits(limits: &serde_json::Value) -> Result<(), String> {
-    let limits = limits.as_object().ok_or_else(|| "project limits must be an object".to_string())?;
-    if limits.keys().any(|key| !matches!(key.as_str(), "run_timeout_secs" | "llm_cost_per_1m_tokens")) {
+    let limits = limits
+        .as_object()
+        .ok_or_else(|| "project limits must be an object".to_string())?;
+    if limits
+        .keys()
+        .any(|key| !matches!(key.as_str(), "run_timeout_secs" | "llm_cost_per_1m_tokens"))
+    {
         return Err("project limits contain an unsupported field".into());
     }
     if let Some(value) = limits.get("run_timeout_secs") {
-        if !value.as_u64().is_some_and(|seconds| (1..=3600).contains(&seconds)) {
+        if !value
+            .as_u64()
+            .is_some_and(|seconds| (1..=3600).contains(&seconds))
+        {
             return Err("run_timeout_secs must be an integer between 1 and 3600".into());
         }
     }
     if let Some(value) = limits.get("llm_cost_per_1m_tokens") {
-        let n = value.as_f64().ok_or_else(|| "llm_cost_per_1m_tokens must be a non-negative number".to_string())?;
-        if !n.is_finite() || n < 0.0 { return Err("llm_cost_per_1m_tokens must be a non-negative number".into()); }
+        let n = value
+            .as_f64()
+            .ok_or_else(|| "llm_cost_per_1m_tokens must be a non-negative number".to_string())?;
+        if !n.is_finite() || n < 0.0 {
+            return Err("llm_cost_per_1m_tokens must be a non-negative number".into());
+        }
     }
     Ok(())
 }

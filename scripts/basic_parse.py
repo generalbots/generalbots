@@ -19,6 +19,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from basic_statements import parse_directives, template_usage
+
 REPO = Path(__file__).resolve().parent.parent
 BOTSERVER = REPO / "botserver"
 CRATES = BOTSERVER / "crates"
@@ -271,18 +273,30 @@ def parse_advertised() -> list[str]:
 
 
 def parse_unavailable() -> list[dict]:
-    """`get_unavailable_keywords()` pairs: name -> implemented alternative."""
-    if not KEYWORDS_MOD.is_file():
-        return []
-    text = read(KEYWORDS_MOD)
-    m = re.search(r"fn get_unavailable_keywords\(\)[^{]*\{", text)
-    if not m:
-        return []
-    end = text.find("\n}", m.end())
-    body = text[m.end():end if end > 0 else len(text)]
-    pairs = re.findall(r'\(\s*"([^"]+)"\s*,\s*"([^"]*)"\s*,?\s*\)', body, re.S)
-    return [{"name": " ".join(name.split()), "alternative": " ".join(alt.split())}
-            for name, alt in sorted(pairs)]
+    """Removed verbs: `get_unavailable_keywords()` plus the compiler table.
+
+    The catalog function chains `botbasic_compiler::unsupported_syntax::UNAVAILABLE_STATEMENTS`,
+    so the generator must read both sources or the removed governance phrases
+    disappear from the reference.
+    """
+    pairs: list[tuple[str, str]] = []
+    if KEYWORDS_MOD.is_file():
+        text = read(KEYWORDS_MOD)
+        m = re.search(r"fn get_unavailable_keywords\(\)[^{]*\{", text)
+        if m:
+            end = text.find("\n}", m.end())
+            body = text[m.end():end if end > 0 else len(text)]
+            pairs.extend(re.findall(r'\(\s*"([^"]+)"\s*,\s*"([^"]*)"\s*,?\s*\)', body, re.S))
+    unsupported = CRATES / "botbasic_compiler" / "src" / "unsupported_syntax.rs"
+    if unsupported.is_file():
+        text = read(unsupported)
+        m = re.search(r"UNAVAILABLE_STATEMENTS[^=]*=\s*&\[(.*?)\n\];", text, re.S)
+        if m:
+            pairs.extend(re.findall(r'\(\s*"([^"]+)"\s*,\s*"([^"]*)"\s*,?\s*\)', m.group(1), re.S))
+    unique: dict[str, str] = {}
+    for name, alternative in pairs:
+        unique.setdefault(" ".join(name.split()), " ".join(alternative.split()))
+    return [{"name": name, "alternative": unique[name]} for name in sorted(unique)]
 
 
 def parse_builtins() -> list[str]:
@@ -297,32 +311,7 @@ def parse_builtins() -> list[str]:
     return sorted(set(re.findall(r'"([^"]+)"', m.group(1))))
 
 
-def parse_directives() -> list[dict]:
-    """Compiler directives: consumed by preprocess_basic.rs, not the Rhai engine."""
-    out = []
-    for name in ("directive_conflicts.rs", "basic_errors.rs"):
-        path = CRATES / "botbasic_compiler" / "src" / name
-        if not path.is_file():
-            continue
-        for m in re.finditer(r'Directive::\w+\s*=>\s*"([^"]+)"', read(path)):
-            out.append({"name": m.group(1),
-                        "source": path.relative_to(REPO).as_posix()})
-    unique: dict[str, dict] = {}
-    for entry in out:
-        unique.setdefault(entry["name"], entry)
-    return [unique[name] for name in sorted(unique)]
 
-
-def template_usage(names: set[str]) -> dict[str, int]:
-    counts: dict[str, int] = {}
-    if not TEMPLATES.is_dir():
-        return counts
-    for path in sorted(TEMPLATES.rglob("*.bas")):
-        body = read(path).upper()
-        for name in names:
-            if name in body:
-                counts[name] = counts.get(name, 0) + 1
-    return counts
 
 
 def form_prefixes(parts: list[str]) -> set[str]:
@@ -392,13 +381,13 @@ def build_inventory() -> dict:
             continue
         missing.append(name)
     unavailable = parse_unavailable()
-    usage = template_usage(set(missing) | {e["name"] for e in unavailable})
+    usage = template_usage(TEMPLATES, set(missing) | {e["name"] for e in unavailable})
     for entry in keywords:
         entry["status"] = "registered"
     alias_targets = {a["function"] for a in aliases}
     for entry in functions:
         entry["status"] = "alias-of-rewrite" if entry["name"].lower() in alias_targets else "registered"
-    directives = parse_directives()
+    directives = parse_directives(CRATES / "botbasic_compiler" / "src", REPO)
     existing = {p.name for p in DOCS.glob("keyword-*.md")}
     for directive in directives:
         add(directive["name"])

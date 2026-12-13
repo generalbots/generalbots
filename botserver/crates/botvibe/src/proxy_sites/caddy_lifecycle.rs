@@ -23,7 +23,11 @@ pub async fn promote_site_test_to_prod(
         validate_project_site_name(&project.name)?;
         // The test payload must exist and be vibe-owned.
         let marker = proxy_exec(
-            &["test".to_string(), "-f".to_string(), format!("{dir}/{MARKER_FILE}", dir = test.dir)],
+            &[
+                "test".to_string(),
+                "-f".to_string(),
+                format!("{dir}/{MARKER_FILE}", dir = test.dir),
+            ],
             15,
         )?;
         if marker.exit_code != Some(0) {
@@ -57,13 +61,27 @@ pub async fn promote_site_test_to_prod(
             120,
         )?;
         let new_dir = format!("{}.new", prod.dir);
-        if let Err(e) = must_run("cleanup promote staging", &["rm".to_string(), "-rf".to_string(), new_dir.clone()], 30) {
+        if let Err(e) = must_run(
+            "cleanup promote staging",
+            &["rm".to_string(), "-rf".to_string(), new_dir.clone()],
+            30,
+        ) {
             log::warn!("Vibe promote: clean staging dir failed: {e}");
         }
-        must_run("mkdir promote staging", &["mkdir".to_string(), "-p".to_string(), new_dir.clone()], 20)?;
+        must_run(
+            "mkdir promote staging",
+            &["mkdir".to_string(), "-p".to_string(), new_dir.clone()],
+            20,
+        )?;
         let extract = must_run(
             "extract promote staging",
-            &["tar".to_string(), "-xf".to_string(), arch.clone(), "-C".to_string(), new_dir.clone()],
+            &[
+                "tar".to_string(),
+                "-xf".to_string(),
+                arch.clone(),
+                "-C".to_string(),
+                new_dir.clone(),
+            ],
             120,
         );
         if let Err(e) = proxy_exec(&["rm".to_string(), "-f".to_string(), arch.clone()], 20) {
@@ -71,7 +89,10 @@ pub async fn promote_site_test_to_prod(
         }
         extract?;
         // The marker must survive the copy; add it if the archive missed it.
-        if let Err(e) = proxy_exec(&["touch".to_string(), format!("{new_dir}/{MARKER_FILE}")], 15) {
+        if let Err(e) = proxy_exec(
+            &["touch".to_string(), format!("{new_dir}/{MARKER_FILE}")],
+            15,
+        ) {
             log::warn!("Vibe promote: write ownership marker failed: {e}");
         }
         // Refresh the prod release ring and swap payloads.
@@ -83,7 +104,11 @@ pub async fn promote_site_test_to_prod(
         if let Err(e) = proxy_exec(&["mv".to_string(), prod.dir.clone(), old_dir.clone()], 20) {
             log::warn!("Vibe promote: move current payload to old dir failed: {e}");
         }
-        must_run("promote test→prod", &["mv".to_string(), new_dir, prod.dir.clone()], 20)?;
+        must_run(
+            "promote test→prod",
+            &["mv".to_string(), new_dir, prod.dir.clone()],
+            20,
+        )?;
         if let Err(e) = proxy_exec(&["rm".to_string(), "-rf".to_string(), old_dir], 30) {
             log::warn!("Vibe promote: remove retired old dir failed: {e}");
         }
@@ -103,13 +128,25 @@ pub async fn promote_site_test_to_prod(
                 &project.name,
                 SiteEnv::Production.as_str(),
             )?;
-            ensure_python_service_for(&slug, &prod.dir, port, SiteEnv::Production, Some(&database_url))?;
+            ensure_python_service_for(
+                &slug,
+                &prod.dir,
+                port,
+                SiteEnv::Production,
+                Some(&database_url),
+            )?;
             probe_python_service(port)?;
             service_note = format!("gb-vibe-{slug}@127.0.0.1:{port}");
         }
-        upsert_site_config(&prod.host, &site_block_for_target(&prod, &slug, py, tls_internal_from_env()))?;
+        upsert_site_config(
+            &prod.host,
+            &site_block_for_target(&prod, &slug, py, tls_internal_from_env()),
+        )?;
         verify_route_serving(&prod.host)?;
-        log::info!("Vibe promote {slug}: test release promoted to {}", prod.host);
+        log::info!(
+            "Vibe promote {slug}: test release promoted to {}",
+            prod.host
+        );
         Ok(format!("https://{}/ ({service_note})", prod.host))
     })
     .await
@@ -118,13 +155,24 @@ pub async fn promote_site_test_to_prod(
 }
 
 /// Blocking core of the rollback entry points — #1290: env-aware via target.
-pub(crate) fn rollback_site_for_sync(slug: &str, target: &SiteTarget, env: SiteEnv) -> Result<String, String> {
+pub(crate) fn rollback_site_for_sync(
+    slug: &str,
+    target: &SiteTarget,
+    env: SiteEnv,
+) -> Result<String, String> {
     let _guard = lock_publish();
     validate_slug(slug)?;
     let site_dir = target.dir.clone();
     // `.prev-1` must exist and be vibe-owned.
     let prev = format!("{site_dir}.prev-1");
-    let marker = proxy_exec(&["test".to_string(), "-f".to_string(), format!("{prev}/{MARKER_FILE}")], 15)?;
+    let marker = proxy_exec(
+        &[
+            "test".to_string(),
+            "-f".to_string(),
+            format!("{prev}/{MARKER_FILE}"),
+        ],
+        15,
+    )?;
     if marker.exit_code != Some(0) {
         return Err(format!(
             "no previous release retained for '{}' ({}) — nothing to roll back",
@@ -137,20 +185,32 @@ pub(crate) fn rollback_site_for_sync(slug: &str, target: &SiteTarget, env: SiteE
     if let Err(e) = proxy_exec(&["rm".to_string(), "-rf".to_string(), old_dir.clone()], 30) {
         log::warn!("Vibe rollback: remove stale old dir failed: {e}");
     }
-    if let Err(e) = proxy_exec(&["mv".to_string(), site_dir.to_string(), old_dir.clone()], 20) {
+    if let Err(e) = proxy_exec(
+        &["mv".to_string(), site_dir.to_string(), old_dir.clone()],
+        20,
+    ) {
         log::warn!("Vibe rollback: move current payload to old dir failed: {e}");
     }
-    must_run("promote previous", &["mv".to_string(), prev.clone(), site_dir.to_string()], 20)?;
+    must_run(
+        "promote previous",
+        &["mv".to_string(), prev.clone(), site_dir.to_string()],
+        20,
+    )?;
     if let Err(e) = proxy_exec(&["mv".to_string(), old_dir, prev], 20) {
         log::warn!("Vibe rollback: restore previous release ring failed: {e}");
     }
     // Determine whether the payload is python (app.py present) and refresh
     // the service + route accordingly.
     let py = proxy_exec(
-        &["test".to_string(), "-f".to_string(), format!("{site_dir}/app.py")],
+        &[
+            "test".to_string(),
+            "-f".to_string(),
+            format!("{site_dir}/app.py"),
+        ],
         15,
     )?
-    .exit_code == Some(0);
+    .exit_code
+        == Some(0);
     if py {
         let port = python_port_for(target, slug);
         // #1386 — rollback rewrites the unit file; the database URL lives in
@@ -159,10 +219,16 @@ pub(crate) fn rollback_site_for_sync(slug: &str, target: &SiteTarget, env: SiteE
         ensure_python_service_for(slug, &site_dir, port, env, None)?;
         probe_python_service(port)?;
     }
-    upsert_site_config(&target.host, &site_block_for_target(target, slug, py, tls_internal_from_env()))?;
+    upsert_site_config(
+        &target.host,
+        &site_block_for_target(target, slug, py, tls_internal_from_env()),
+    )?;
     verify_route_serving(&target.host)?;
     let url = format!("https://{}/", target.host);
-    log::info!("Vibe rollback {slug} ({}): previous release reactivated", env.as_str());
+    log::info!(
+        "Vibe rollback {slug} ({}): previous release reactivated",
+        env.as_str()
+    );
     Ok(url)
 }
 
@@ -170,7 +236,11 @@ pub(crate) fn rollback_site_for_sync(slug: &str, target: &SiteTarget, env: SiteE
 /// refresh its Caddy route / python service. Serialized with publishes.
 pub async fn rollback_site(slug: &str) -> Result<String, String> {
     let slug = slug.to_string();
-    let target = SiteTarget::new(&slug, SiteEnv::Production, &crate::publish::published_domain());
+    let target = SiteTarget::new(
+        &slug,
+        SiteEnv::Production,
+        &crate::publish::published_domain(),
+    );
     tokio::task::spawn_blocking(move || rollback_site_for_sync(&slug, &target, SiteEnv::Production))
         .await
         .map_err(|e| format!("rollback task: {e}"))?
@@ -186,7 +256,12 @@ pub async fn rollback_site_test(slug: &str) -> Result<String, String> {
 }
 
 /// Blocking core of [`unpublish_site`] — #1290: env-aware via the target.
-pub(crate) fn unpublish_site_for_sync(slug: &str, purge: bool, target: &SiteTarget, env: SiteEnv) -> Result<(), String> {
+pub(crate) fn unpublish_site_for_sync(
+    slug: &str,
+    purge: bool,
+    target: &SiteTarget,
+    env: SiteEnv,
+) -> Result<(), String> {
     let _guard = lock_publish();
     validate_slug(slug)?;
     let site_dir = target.dir.clone();
@@ -205,7 +280,11 @@ pub(crate) fn unpublish_site_for_sync(slug: &str, purge: bool, target: &SiteTarg
     }
     // Guard: only vibe-managed sites may be unpublished.
     let marker = proxy_exec(
-        &["test".to_string(), "-f".to_string(), format!("{site_dir}/{MARKER_FILE}")],
+        &[
+            "test".to_string(),
+            "-f".to_string(),
+            format!("{site_dir}/{MARKER_FILE}"),
+        ],
         15,
     )?;
     if marker.exit_code != Some(0) {
@@ -250,7 +329,11 @@ pub(crate) fn unpublish_site_for_sync(slug: &str, purge: bool, target: &SiteTarg
     //    explicit request.
     if purge {
         if let Err(e) = proxy_exec(
-            &["rm".to_string(), "-rf".to_string(), format!("{site_dir}.prev-*")],
+            &[
+                "rm".to_string(),
+                "-rf".to_string(),
+                format!("{site_dir}.prev-*"),
+            ],
             120,
         ) {
             log::warn!("Vibe unpublish: purge release history failed: {e}");
@@ -266,7 +349,10 @@ pub(crate) fn unpublish_site_for_sync(slug: &str, purge: bool, target: &SiteTarg
     ) {
         log::warn!("Vibe unpublish: retire payload dir failed: {e}");
     }
-    log::info!("Vibe unpublish {slug} ({}): route removed, payload retired (purge={purge})", env.as_str());
+    log::info!(
+        "Vibe unpublish {slug} ({}): route removed, payload retired (purge={purge})",
+        env.as_str()
+    );
     Ok(())
 }
 
@@ -274,7 +360,11 @@ pub(crate) fn unpublish_site_for_sync(slug: &str, purge: bool, target: &SiteTarg
 /// (retained as `<site>.unpublished` unless `purge` is set).
 pub async fn unpublish_site(slug: &str, purge: bool) -> Result<(), String> {
     let slug = slug.to_string();
-    let target = SiteTarget::new(&slug, SiteEnv::Production, &crate::publish::published_domain());
+    let target = SiteTarget::new(
+        &slug,
+        SiteEnv::Production,
+        &crate::publish::published_domain(),
+    );
     tokio::task::spawn_blocking(move || {
         unpublish_site_for_sync(&slug, purge, &target, SiteEnv::Production)
     })

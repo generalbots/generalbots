@@ -241,7 +241,10 @@
       applied.push({ key: change.key, value: next });
     }
     if (!applied.length) {
-      return { ok: false, reason: "overwritten", applied: [], skipped: skipped };
+      // Keep an honest, unspent step when every target was overwritten: the
+      // caller can compare it and retry after the peer is out of the way.
+      source.push(record);
+      return { ok: false, reason: "overwritten", applied: [], skipped: skipped, retained: true };
     }
     target.push(record);
     return { ok: true, applied: applied, skipped: skipped };
@@ -249,6 +252,15 @@
 
   Engine.prototype.undo = function () { return this.step("undo"); };
   Engine.prototype.redo = function () { return this.step("redo"); };
+
+  /** Read-only preview of the next step; filled in by collab-undo-preview.js. */
+  Engine.prototype.preview = function (direction, actor, describe) {
+    if (typeof this.plan === "function") return this.plan(direction, actor, describe);
+    return {
+      ok: false, reason: "unavailable", direction: direction === "redo" ? "redo" : "undo",
+      items: [], restorable: [], conflicts: [], gone: [], foreign: [], total: 0, needsReview: false,
+    };
+  };
 
   Engine.prototype.undoDepth = function (actor) {
     return this.stacksFor(actor || this.actorId).undo.length;

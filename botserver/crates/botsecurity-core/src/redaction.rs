@@ -122,7 +122,10 @@ mod tests {
             "topsecretvalue",
         );
         assert_masked("postgres://admin:hunter2@db:5432/app", "hunter2");
-        assert_masked("jwt eyJhbGciOiJIUzI1NiJ9.cGF5bG9hZA.c2ln", "eyJhbGciOiJIUzI1NiJ9");
+        assert_masked(
+            "jwt eyJhbGciOiJIUzI1NiJ9.cGF5bG9hZA.c2ln",
+            "eyJhbGciOiJIUzI1NiJ9",
+        );
     }
 
     #[test]

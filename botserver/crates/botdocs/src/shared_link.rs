@@ -101,7 +101,7 @@ pub async fn handle_shared_document(
     }
 
     let link = load_link(&state, &token).await?;
-    if link.resource_type != DOCS_RESOURCE {
+    if !link.resource_type.eq_ignore_ascii_case(DOCS_RESOURCE) {
         return Err(not_found());
     }
     // #2452 — refuse an expired link through the same generic error used for

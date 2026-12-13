@@ -2,7 +2,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("fraud");
 (function() {
 'use strict';
 const API_BASE = '/api/fraud';
-const state = { transactions: [], rules: [], blocklist: [], reports: [] };
+const state = { transactions: [], rules: [], blocklist: [], reports: [], events: [] };
 
 document.querySelectorAll('.tab').forEach(tab => {
   tab.addEventListener('click', () => {
@@ -296,17 +296,19 @@ async function fetchData(endpoint, stateKey) {
 }
 
 async function loadAll() {
-  const [transactions, rules, blocklist, reports] = await Promise.all([
+  const [transactions, rules, blocklist, reports, events] = await Promise.all([
     fetchData('transactions', 'transactions'),
     fetchData('rules', 'rules'),
     fetchData('blocklist', 'blocklist'),
-    fetchData('reports', 'reports')
+    fetchData('reports', 'reports'),
+    fetchData('events', 'events')
   ]);
   renderTransactions(transactions);
   renderRules(rules);
   renderBlocklist(blocklist);
   renderReports(reports);
   updateStats();
+  if (window.GBFraudReview && window.GBFraudReview.reload) window.GBFraudReview.reload(events);
 }
 
 async function loadRules() {
@@ -415,4 +417,17 @@ document.getElementById('btnSaveBlocklist').addEventListener('click', saveBlockl
 document.getElementById('btnGerarRelatorio').addEventListener('click', gerarRelatorio);
 
 loadAll();
+
+var fraudAssistantHost = document.getElementById('fraudAssistant');
+if (window.GBFraudReview && typeof window.GBFraudReview.mount === 'function') {
+  window.GBFraudReview.mount(fraudAssistantHost);
+}
+if (window.GBEntityChat && fraudAssistantHost) {
+  window.GBEntityChat.mount(fraudAssistantHost, {
+    entity: 'fraud',
+    label: t('fraud-workflow-stage', 'Review stage'),
+    context: t('fraud-review-state-pending', 'Pending review'),
+    question: t('fraud-assistant-question', 'Explain the review procedure for this stage')
+  });
+}
 })();

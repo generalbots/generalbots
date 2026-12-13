@@ -36,9 +36,15 @@ pub(crate) async fn list_teams(
     Extension(user): Extension<AuthenticatedUser>,
 ) -> Json<TeamsResponse> {
     if user.user_id.is_nil() {
-        return Json(TeamsResponse { success: false, teams: Vec::new() });
+        return Json(TeamsResponse {
+            success: false,
+            teams: Vec::new(),
+        });
     }
-    Json(TeamsResponse { success: true, teams: routes.teams.list().await })
+    Json(TeamsResponse {
+        success: true,
+        teams: routes.teams.list().await,
+    })
 }
 
 pub(crate) async fn get_team(
@@ -47,10 +53,22 @@ pub(crate) async fn get_team(
     axum::extract::Path(team_id): axum::extract::Path<Uuid>,
 ) -> Json<TeamResponse> {
     if user.user_id.is_nil() {
-        return Json(TeamResponse { success: false, team: None, error: Some("forbidden: anonymous".into()) });
+        return Json(TeamResponse {
+            success: false,
+            team: None,
+            error: Some("forbidden: anonymous".into()),
+        });
     }
     match routes.teams.get(team_id).await {
-        Some(team) => Json(TeamResponse { success: true, team: Some(team), error: None }),
-        None => Json(TeamResponse { success: false, team: None, error: Some("Team not found".into()) }),
+        Some(team) => Json(TeamResponse {
+            success: true,
+            team: Some(team),
+            error: None,
+        }),
+        None => Json(TeamResponse {
+            success: false,
+            team: None,
+            error: Some("Team not found".into()),
+        }),
     }
 }

@@ -411,3 +411,12 @@ modal-cancel = Annuler
 # #3370/#3371 share notifications
 share-notify-failed = Le partage a été enregistré, mais la notification dans l'application n'a pas pu être envoyée.
 share-email-failed = Le partage a été enregistré, mais l'e-mail n'a pas pu être envoyé.
+
+# #3464/#3465 — contrat de sélection partagé et transfert contextuel vers le chat
+ctxmenu-cut = Couper
+ctxmenu-ask-chat = Demander au chat à ce sujet
+selection-pill-ask = Demander au chat
+selection-pill-dismiss = Ignorer la sélection
+selection-pill-label = Sélection : { $title }
+selection-opened-chat = Sélection ajoutée au chat. Rien n'a été envoyé au bot.
+selection-unavailable = Ouvrez le chat pour utiliser cette sélection.

@@ -15,11 +15,11 @@
 //! The boot backfill lives in `bootstrap_backfill.rs`; both share the
 //! `pub(crate)` SQL helpers in this module.
 
+pub(crate) use crate::projects::Project;
 pub(crate) use diesel::connection::SimpleConnection;
 pub(crate) use diesel::prelude::*;
 pub(crate) use diesel::OptionalExtension;
 pub(crate) use uuid::Uuid;
-pub(crate) use crate::projects::Project;
 
 /// Fallback `vibe_projects` DDL for cold-start bootstraps (the registry's
 /// schema ensure runs at boot; this keeps the bootstrap self-sufficient when
@@ -67,17 +67,17 @@ struct ProjectIdRow {
     id: Uuid,
 }
 
-mod slug;
 mod bot_ref;
-mod insert_find;
-mod ensure;
 mod default_project;
+mod ensure;
+mod insert_find;
 mod pool;
+mod slug;
 #[cfg(test)]
 mod tests;
 
-pub use slug::*;
-use insert_find::*;
-pub use ensure::*;
 pub(crate) use default_project::*;
+pub use ensure::*;
+use insert_find::*;
 pub use pool::*;
+pub use slug::*;

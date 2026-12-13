@@ -179,9 +179,8 @@ function updateClaimNextButton() {
     const box = document.getElementById("queueClaimNext");
     const button = document.getElementById("claimNextBtn");
     if (!box || !button) return;
-    const waiting = conversations.filter((c) => c.status === "waiting" || c.status === "queued").length;
     box.hidden = !attendantJoined;
-    button.disabled = !attendantJoined || waiting === 0 || claimNextInFlight;
+    button.disabled = !attendantJoined || claimNextInFlight;
     button.setAttribute("aria-busy", claimNextInFlight ? "true" : "false");
 }
 

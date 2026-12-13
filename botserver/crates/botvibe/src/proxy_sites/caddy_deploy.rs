@@ -34,7 +34,10 @@ pub(crate) fn ensure_python_service_for(
         180,
     )?;
     let requirements = format!("{site_dir}/requirements.txt");
-    let has_req = proxy_exec(&["test".to_string(), "-f".to_string(), requirements.clone()], 15)?;
+    let has_req = proxy_exec(
+        &["test".to_string(), "-f".to_string(), requirements.clone()],
+        15,
+    )?;
     if has_req.exit_code == Some(0) {
         must_run(
             "pip install",
@@ -68,7 +71,11 @@ pub(crate) fn ensure_python_service_for(
         // owned by `env_tmp`; its Drop removes them on every exit path.
         let env_tmp = SecureEnvFile::create(&env_content)?;
         if let Err(e) = proxy_exec(
-            &["mkdir".to_string(), "-p".to_string(), "/etc/gb-vibe".to_string()],
+            &[
+                "mkdir".to_string(),
+                "-p".to_string(),
+                "/etc/gb-vibe".to_string(),
+            ],
             15,
         ) {
             log::warn!("Vibe python service: create /etc/gb-vibe failed: {e}");
@@ -106,7 +113,11 @@ pub(crate) fn ensure_python_service_for(
     // by another uid (EACCES) — seen when a previous botserver ran as a
     // different user.
     if let Err(e) = proxy_exec(
-        &["rm".to_string(), "-f".to_string(), format!("/etc/systemd/system/gb-vibe-{unit_name}.service")],
+        &[
+            "rm".to_string(),
+            "-f".to_string(),
+            format!("/etc/systemd/system/gb-vibe-{unit_name}.service"),
+        ],
         15,
     ) {
         log::warn!("Vibe python service: pre-delete systemd unit failed: {e}");
@@ -127,10 +138,18 @@ pub(crate) fn ensure_python_service_for(
     if pushed.exit_code != Some(0) {
         return Err(format!("unit push failed: {}", pushed.stderr.trim()));
     }
-    must_run("daemon-reload", &["systemctl".to_string(), "daemon-reload".to_string()], 30)?;
+    must_run(
+        "daemon-reload",
+        &["systemctl".to_string(), "daemon-reload".to_string()],
+        30,
+    )?;
     must_run(
         "service restart",
-        &["systemctl".to_string(), "restart".to_string(), format!("gb-vibe-{unit_name}")],
+        &[
+            "systemctl".to_string(),
+            "restart".to_string(),
+            format!("gb-vibe-{unit_name}"),
+        ],
         60,
     )?;
     Ok(port)
@@ -148,7 +167,10 @@ pub(crate) fn probe_python_service(port: u16) -> Result<(), String> {
     let tmp = std::env::temp_dir().join(format!("gb-probe-{}.py", std::process::id()));
     std::fs::write(&tmp, script).map_err(|e| format!("write probe: {e}"))?;
     let proxy_path = "/tmp/gb-vibe-probe.py";
-    if let Err(e) = proxy_exec(&["rm".to_string(), "-f".to_string(), proxy_path.to_string()], 15) {
+    if let Err(e) = proxy_exec(
+        &["rm".to_string(), "-f".to_string(), proxy_path.to_string()],
+        15,
+    ) {
         log::warn!("Vibe proxy probe: remove stale script failed: {e}");
     }
     let pushed = crate::harness::cmd::run(
@@ -181,7 +203,9 @@ pub(crate) fn probe_python_service(port: u16) -> Result<(), String> {
         }
         std::thread::sleep(std::time::Duration::from_millis(1500 * attempt));
     }
-    Err(format!("python service on :{port} did not come up inside proxy"))
+    Err(format!(
+        "python service on :{port} did not come up inside proxy"
+    ))
 }
 
 /// Post-publish verification THROUGH Caddy: the site host must complete a
@@ -197,7 +221,10 @@ pub(crate) fn verify_route_serving(site_host: &str) -> Result<(), String> {
     let tmp = std::env::temp_dir().join(format!("gb-verify-{}.py", std::process::id()));
     std::fs::write(&tmp, script).map_err(|e| format!("write verify probe: {e}"))?;
     let proxy_path = "/tmp/gb-vibe-verify.py";
-    if let Err(e) = proxy_exec(&["rm".to_string(), "-f".to_string(), proxy_path.to_string()], 15) {
+    if let Err(e) = proxy_exec(
+        &["rm".to_string(), "-f".to_string(), proxy_path.to_string()],
+        15,
+    ) {
         log::warn!("Vibe proxy probe: remove stale script failed: {e}");
     }
     let pushed = crate::harness::cmd::run(
@@ -232,7 +259,9 @@ pub(crate) fn verify_route_serving(site_host: &str) -> Result<(), String> {
         // issuance before the first successful TLS handshake.
         std::thread::sleep(std::time::Duration::from_millis(1500 * attempt));
     }
-    Err(format!("route for {site_host} does not serve through Caddy yet"))
+    Err(format!(
+        "route for {site_host} does not serve through Caddy yet"
+    ))
 }
 
 /// Blocking core of [`deploy_site_to_proxy_env`] — runs under the publish lock.
@@ -286,7 +315,10 @@ pub(crate) fn deploy_site_to_target_sync(
         let unit_slug = site_unit_name(&slug, env);
         service_note = format!("gb-vibe-{unit_slug}@127.0.0.1:{port}");
     }
-    upsert_site_config(&target.host, &site_block_for_target(target, &slug, python, tls_internal_from_env()))?;
+    upsert_site_config(
+        &target.host,
+        &site_block_for_target(target, &slug, python, tls_internal_from_env()),
+    )?;
     if verify {
         verify_route_serving(&target.host)?;
     }

@@ -21,7 +21,9 @@ pub(crate) async fn turn_llm_url(
     let from_vault = botcore::config::ConfigManager::new(state.conn.clone())
         .get_config(&bot_uuid, "llm-url", Some(""))
         .unwrap_or_else(|e| {
-            log::warn!("BOT {bot_uuid} llm-url config unavailable; attachments stay text-only: {e}");
+            log::warn!(
+                "BOT {bot_uuid} llm-url config unavailable; attachments stay text-only: {e}"
+            );
             String::new()
         });
     if from_vault.trim().is_empty() {

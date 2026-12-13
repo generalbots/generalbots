@@ -36,3 +36,23 @@ designer-node-parallel = Parallel
 
 # semantic i18n key (#2542)
 designer-node-knowledge-base = Wissensdatenbank
+
+designer-align-title = Ausrichten
+designer-align-left = Linksbündig
+designer-align-center = Zentrieren
+designer-align-right = Rechtsbündig
+designer-align-top = Oben ausrichten
+designer-align-middle = Mittig ausrichten
+designer-align-bottom = Unten ausrichten
+designer-hierarchy-title = Komponenten auf der Fläche
+designer-hierarchy-empty = Noch keine Komponenten
+designer-locked = Gesperrte Elemente können nicht verschoben werden
+designer-align-needs-selection = Wähle mindestens zwei Komponenten zum Ausrichten
+designer-select-first = Wähle zuerst eine Komponente.
+designer-no-better-alignment = Diese Komponente ist bereits an ihren Nachbarn ausgerichtet.
+designer-align-x = X verschieben um
+designer-align-y = Y verschieben um
+designer-align-preview = Die Vorschau wird nur mit Anwenden übernommen.
+designer-suggest-alignment = Besseres Ausrichten vorschlagen
+designer-geometry = Geometrie
+designer-lock = Position sperren

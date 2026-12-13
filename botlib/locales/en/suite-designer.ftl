@@ -36,3 +36,23 @@ designer-node-parallel = Parallel
 
 # semantic i18n key (#2542)
 designer-node-knowledge-base = Knowledge Base
+
+designer-align-title = Align
+designer-align-left = Align left
+designer-align-center = Align center
+designer-align-right = Align right
+designer-align-top = Align top
+designer-align-middle = Align middle
+designer-align-bottom = Align bottom
+designer-hierarchy-title = Components on canvas
+designer-hierarchy-empty = No components yet
+designer-locked = Locked elements cannot be moved
+designer-align-needs-selection = Select at least two components to align
+designer-select-first = Select a component first.
+designer-no-better-alignment = This component is already aligned with its neighbours.
+designer-align-x = Move on X by
+designer-align-y = Move on Y by
+designer-align-preview = Preview applies only when you choose Apply.
+designer-suggest-alignment = Suggest a better alignment
+designer-geometry = Geometry
+designer-lock = Lock position

@@ -10,6 +10,10 @@
     C.layers = [{ id: "layer_1", name: "Layer 1", hidden: false }];
     C.activeLayerId = "layer_1";
     C.selectedElement = null;
+    C.selectedElements = new Set();
+    C.dragSnapshot = null;
+    C.snapGuides = [];
+    C.gapHints = [];
     C.clipboard = null;
     C.history = [];
     C.historyIndex = -1;
@@ -196,9 +200,17 @@
         C.startY = p.y;
         C.points = [{ x: C.startX, y: C.startY }];
         C.isDrawing = true;
+        C.dragMoved = false;
         if (C.currentTool === "select") {
-            C.selectedElement = C.findElementAt(C.startX, C.startY);
+            const hit = C.findElementAt(C.startX, C.startY);
+            if (hit) {
+                C.selectElement(hit, e.shiftKey || e.ctrlKey || e.metaKey);
+            } else if (!(e.shiftKey || e.ctrlKey || e.metaKey)) {
+                C.clearSelection();
+            }
+            C.dragSnapshot = C.snapshotSelection();
             C.showElementProperties(C.selectedElement);
+            C.updateSelectionToolbar();
         } else if (C.currentTool === "pan") {
             document.getElementById("canvas-container").style.cursor =
                 "grabbing";
@@ -215,9 +227,16 @@
         } else if (C.currentTool === "pencil" || C.currentTool === "brush" || C.currentTool === "eraser") {
             C.points.push(p);
             C.redraw();
-        } else if (C.currentTool === "select" && C.selectedElement) {
-            C.selectedElement.x = p.x - (C.startX - C.selectedElement.x);
-            C.selectedElement.y = p.y - (C.startY - C.selectedElement.y);
+        } else if (C.currentTool === "select" && C.dragSnapshot && C.dragSnapshot.length) {
+            let dx = p.x - C.startX;
+            let dy = p.y - C.startY;
+            if (C.snapToGrid) {
+                dx = Math.round(dx / 20) * 20;
+                dy = Math.round(dy / 20) * 20;
+            }
+            const snap = C.computeSnap ? C.computeSnap(dx, dy) : { dx: dx, dy: dy };
+            C.applySelectionMove(snap.dx, snap.dy);
+            C.dragMoved = C.dragMoved || Math.abs(snap.dx) > 0 || Math.abs(snap.dy) > 0;
             C.redraw();
         }
     }
@@ -233,7 +252,15 @@
             document.getElementById("canvas-container").style.cursor = "grab";
             return;
         }
-        if (C.currentTool === "select") return;
+        if (C.currentTool === "select") {
+            if (C.dragSnapshot && C.dragMoved) C.saveHistory();
+            C.dragSnapshot = null;
+            C.snapGuides = [];
+            C.gapHints = [];
+            C.updateSelectionToolbar();
+            C.redraw();
+            return;
+        }
 
         const base = {
             id: Date.now(),
@@ -340,7 +367,12 @@
     }
 
     C.handleKeyDown = function handleKeyDown(e) {
-        if (e.key === "Delete" && C.selectedElement) {
+        if (e.key === "Escape" && C.dragSnapshot) {
+            e.preventDefault();
+            C.cancelSelectionMove();
+            return;
+        }
+        if (e.key === "Delete" && C.selectedElements && C.selectedElements.size) {
             C.deleteSelected();
         }
         if (e.ctrlKey && e.key === "z") C.undo();
@@ -348,6 +380,15 @@
         if (e.ctrlKey && e.key === "c" && C.selectedElement) C.copySelected();
         if (e.ctrlKey && e.key === "v") C.pasteClipboard();
         if (e.ctrlKey && e.key === "d" && C.selectedElement) C.duplicateSelected();
+        if (e.ctrlKey && e.key.toLowerCase() === "g" && C.selectedElements && C.selectedElements.size) {
+            e.preventDefault();
+            if (e.shiftKey) C.ungroupSelection();
+            else C.groupSelection();
+        }
+        if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "l" && C.selectedElements && C.selectedElements.size) {
+            e.preventDefault();
+            C.toggleLockSelected();
+        }
         if (e.ctrlKey && e.key.toLowerCase() === "s") {
             e.preventDefault();
             if (typeof window.saveCanvas === "function") window.saveCanvas();

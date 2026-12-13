@@ -16,6 +16,13 @@ player-next = Avanti
 player-volume = Volume
 settings-shared-links = Collegamenti condivisi
 workspace-members = Membri
+workspace-members-loading = Caricamento membri...
+workspace-members-empty-title = Nessun membro ancora
+workspace-members-empty-desc = Invita persone a collaborare in questo spazio di lavoro.
+workspace-members-restricted-title = L'accesso ai membri e limitato
+workspace-members-restricted-desc = Il tuo ruolo non puo vedere i membri di questo spazio di lavoro.
+workspace-members-unavailable-title = Membri non disponibili
+workspace-members-unavailable-desc = Impossibile caricare l'elenco dei membri.
 
 # ---- #2303: app logic i18n (tax/fraud/vision/minutes/brazil/timeclock/plan/docs) ----
 tax-empty-nfe = Non è stato trovato NF-e

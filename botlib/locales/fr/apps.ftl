@@ -1592,3 +1592,49 @@ clock-ask-question = Comment changer le fuseau horaire affiché dans l’Horloge
 clock-ask-context = Horloge · {mode}
 clock-chat-unavailable = Le Chat n’est pas disponible ici. Ouvrez le Chat depuis le bureau pour poser une question sur les fuseaux horaires.
 clock-lap = Tour {n}
+
+# semantic i18n key (#3600)
+kyc-signature-purpose = Objet : signez le document affiché ici pour confirmer que vous l’avez examiné.
+kyc-signature-instructions = Dessinez votre signature dans le cadre ou utilisez le clavier. Votre signature n’est liée qu’à la révision du document affichée à l’étape de vérification.
+kyc-signature-status-label = État de la signature
+kyc-signature-status-ready = Prêt — aucune signature enregistrée pour le moment.
+kyc-signature-status-drawing = Brouillon en cours — rien n’a été envoyé.
+kyc-signature-status-review = Vérification requise — confirmez la révision exacte du document avant de signer.
+kyc-signature-status-submitting = Envoi de la signature…
+kyc-signature-status-submitted = Signature envoyée avec succès.
+kyc-signature-status-error = Rien n’a été envoyé. Votre brouillon est conservé ; vérifiez la connexion et réessayez.
+kyc-signature-status-restored = Brouillon restauré pour ce document — rien n’a été envoyé.
+kyc-signature-keyboard-help = Signature au clavier : placez le focus sur la zone, déplacez-vous avec les flèches, appuyez sur Espace ou Entrée pour ajouter un point, sur Échap pour terminer un trait et sur Retour arrière pour annuler.
+kyc-signature-alt-summary = Alternative approuvée ou signature assistée
+kyc-signature-alt-body = Si la politique autorise une alternative approuvée, utilisez la méthode fournie par votre équipe de conformité. Saisir un nom ici ne constitue pas une signature et ne réduit jamais la garantie d’identité. Si vous ne pouvez ni dessiner ni utiliser le clavier, demandez une signature assistée ; le document reste non signé jusqu’à la réalisation de la méthode approuvée.
+kyc-signature-review-title = Vérifier avant de signer
+kyc-signature-review-hint = Confirmez qu’il s’agit bien de la révision exacte que vous souhaitez signer. L’envoi enregistre votre signature sur cette révision.
+kyc-signature-review-document = Document
+kyc-signature-review-revision = Révision
+kyc-signature-review-signer = Signataire
+kyc-signature-review-method = Méthode
+kyc-signature-review-confirm = J’ai examiné cette révision exacte du document et je confirme ma signature.
+kyc-signature-review-back = Revenir à la signature
+kyc-signature-review-submit = Confirmer et signer
+kyc-signature-clear-confirm = Supprimer ce brouillon de signature ? Il n’a pas été envoyé.
+kyc-signature-leave-confirm = Fermer la zone de signature ? Votre brouillon est conservé et rien n’est envoyé.
+kyc-signature-draw-required = Ajoutez votre signature avant de passer à la vérification.
+kyc-signature-no-document = Aucun document sélectionné. Choisissez un document en attente de signature.
+kyc-signature-method-draw = Dessinée
+kyc-signature-method-keyboard = Clavier
+kyc-signature-method-mixed = Dessinée et clavier
+kyc-action-undo-signature = Annuler
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+calculator-history-empty = Aucun calcul pour l’instant.
+calculator-edit-expression = Modifier cette expression
+calculator-insert-result = Insérer le résultat au curseur
+calculator-clear-entry = Effacer la saisie
+calculator-invalid = Cette expression ne peut pas être évaluée. Modifiez-la et réessayez.
+calculator-explain = Expliquer
+calculator-explain-title = Expliquer ce calcul
+calculator-explain-question = Pouvez-vous expliquer comment ce calcul fonctionne ?
+calculator-explain-context = Calcul : {label}
+calculator-chat-unavailable = Le Chat n’est pas disponible ici. Ouvrez le Chat depuis le bureau pour expliquer un calcul.

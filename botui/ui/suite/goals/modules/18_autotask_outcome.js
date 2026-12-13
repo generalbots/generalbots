@@ -109,7 +109,7 @@
       }).join("") + "</ul>";
   }
 
-  function proposalHtml(data) {
+  function proposalHtml(data, kr) {
     const proposal = data.proposal;
     if (!proposal) {
       return '<p class="empty-message">' + escapeHtml(tr(
@@ -140,6 +140,18 @@
           when: when(proposal.measured_at),
         },
       )) + "</p>" +
+      '<dl class="review-facts goals-outcome-proposal-facts">' +
+      '<div><dt>' + escapeHtml(tr("goals-outcome-expected", "Expected outcome")) + "</dt><dd>" +
+      escapeHtml(num(previous) + " → " + num(proposed) + (unit ? " " + unit : "")) + "</dd></div>" +
+      '<div><dt>' + escapeHtml(tr("goals-outcome-scope", "Scope")) + "</dt><dd>" +
+      escapeHtml(tr("goals-outcome-scope-value", "Key result {title}, checkpoint {slot}", {
+        title: (kr && kr.title) || "—",
+        slot: proposal.slot,
+      })) + "</dd></div>" +
+      '<div><dt>' + escapeHtml(tr("goals-outcome-approval", "Approval status")) + "</dt><dd>" +
+      escapeHtml(data.can_apply
+        ? tr("goals-outcome-approval-waiting", "Waiting for review")
+        : tr("goals-outcome-approval-readonly", "Read-only — another owner must approve")) + "</dd></div></dl>" +
       (proposal.output ? '<pre class="outcome-proposal-evidence">' +
         escapeHtml(proposal.output) + "</pre>" : "") +
       '<label class="outcome-field">' + escapeHtml(tr("goals-outcome-value", "Check-in value")) +
@@ -194,7 +206,7 @@
       '<dl class="review-facts goals-outcome-facts">' + runFacts + "</dl>" +
       taskLink(data.task) +
       "<h4>" + escapeHtml(tr("goals-outcome-proposal", "Waiting for review")) + "</h4>" +
-      proposalHtml(data) +
+      proposalHtml(data, kr) +
       "<h4>" + escapeHtml(tr("goals-outcome-evidence-title", "Evidence")) + "</h4>" +
       evidenceHtml(data.evidence) +
       historyHtml(data.history) +
@@ -216,6 +228,10 @@
   async function load(keyResultId) {
     const node = host();
     if (!node) return;
+    // #3508 — switching key results invalidates the open approval before the
+    // new read starts: an Apply click can never target the previous proposal.
+    if (currentKeyResult && currentKeyResult !== String(keyResultId)) node.innerHTML = "";
+    currentKeyResult = String(keyResultId);
     node.innerHTML = '<div class="goals-outcome-modal" role="dialog" aria-modal="true">' +
       '<p class="empty-message">' + escapeHtml(tr("goals-outcome-loading", "Loading the outcome…")) +
       "</p></div>";

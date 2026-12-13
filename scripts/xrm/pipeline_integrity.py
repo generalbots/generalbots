@@ -195,10 +195,10 @@ def plan_stages(
     stages: list[dict[str, Any]],
     pipelines: list[dict[str, Any]],
     seed_missing: bool = True,
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
     """Normalise stages and seed empty pipelines.
 
-    Returns ``(normalized, updates, inserts, issues)``.
+    Returns ``(normalized, updates, inserts)``.
     """
     category_of = {
         str(row.get("id") or ""): str(row.get("category_slug") or "").strip()
@@ -211,7 +211,6 @@ def plan_stages(
 
     updates: list[dict[str, Any]] = []
     inserts: list[dict[str, Any]] = []
-    issues: list[dict[str, Any]] = []
     normalized: list[dict[str, Any]] = []
 
     def add_inserts(group: tuple[str, str | None], phases: tuple[Phase, ...], start: int) -> None:
@@ -284,6 +283,21 @@ def plan_stages(
 
         won_rows = sorted((row for row in group if _flag(row.get("is_won"))), key=_sort_key)
         lost_rows = sorted((row for row in group if _flag(row.get("is_lost"))), key=_sort_key)
+
+        def keeper(rows: list[dict[str, Any]], won: bool) -> list[dict[str, Any]]:
+            if not rows:
+                return rows
+            terminal = _terminal(category, won)
+            wanted = {terminal.key.casefold(), ("won" if won else "lost")}
+            preferred = [
+                row for row in rows
+                if str(row.get("key") or "").casefold() in wanted
+                or str(row.get("name") or "").casefold() in wanted
+            ]
+            return [*preferred, *(row for row in rows if row not in preferred)]
+
+        won_rows = keeper(won_rows, True)
+        lost_rows = keeper(lost_rows, False)
         for extra in won_rows[1:]:
             extra["is_won"] = 0
             updates.append({"id": str(extra.get("id") or ""), "values": {"is_won": 0}})
@@ -306,7 +320,7 @@ def plan_stages(
             if phases:
                 groups[(branch, pipeline_id)] = []
                 add_inserts((branch, pipeline_id), phases, 1)
-    return normalized, updates, inserts, issues
+    return normalized, updates, inserts
 
 
 def plan_deals(

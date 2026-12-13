@@ -41,7 +41,12 @@ impl ExercisePhase {
     pub fn accepts_notification_handoff(self) -> bool {
         matches!(
             self,
-            Self::Escalated | Self::EvidencePreserved | Self::CommunicationReview
+            Self::Escalated
+                | Self::EvidencePreserved
+                | Self::CommunicationReview
+                | Self::RecoveryAuthorized
+                | Self::Verified
+                | Self::Retrospective
         )
     }
 }
@@ -117,6 +122,43 @@ pub struct ExerciseScenario {
 pub struct SeverityCriterion {
     pub severity: IncidentSeverity,
     pub condition: String,
+}
+
+impl SeverityCriterion {
+    /// Baseline tabletop criteria. The operator may replace them for a
+    /// deployment after the risk treatment is approved, but an exercise always
+    /// starts from a written table instead of an improvised decision.
+    pub fn predefined_incident_criteria() -> Vec<Self> {
+        vec![
+            Self {
+                severity: IncidentSeverity::Critical,
+                condition:
+                    "Protected information is exposed or an intruder is active in the service."
+                        .to_string(),
+            },
+            Self {
+                severity: IncidentSeverity::High,
+                condition:
+                    "A service serving protected information is disrupted and exposure is possible."
+                        .to_string(),
+            },
+            Self {
+                severity: IncidentSeverity::Medium,
+                condition:
+                    "A service is degraded without confirmed access to protected information."
+                        .to_string(),
+            },
+            Self {
+                severity: IncidentSeverity::Low,
+                condition:
+                    "A contained event has no confirmed protected-information impact.".to_string(),
+            },
+            Self {
+                severity: IncidentSeverity::Informational,
+                condition: "The report is a support request or a request for guidance.".to_string(),
+            },
+        ]
+    }
 }
 
 /// Decisions the tabletop must assign to an owner role.

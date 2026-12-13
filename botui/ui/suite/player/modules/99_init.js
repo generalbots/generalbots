@@ -78,7 +78,7 @@ function plBindProgress() {
         return (event.clientX - rect.left) / rect.width;
     };
     track.addEventListener("pointerdown", (event) => {
-        if (!PL.player) return;
+        if (!PL.player || PL.seekable === false) return;
         dragging = true;
         plSeekToRatio(ratio(event));
         if (typeof track.setPointerCapture === "function") track.setPointerCapture(event.pointerId);
@@ -94,7 +94,7 @@ function plBindProgress() {
         dragging = false;
     });
     track.addEventListener("keydown", (event) => {
-        if (!PL.player) return;
+        if (!PL.player || PL.seekable === false) return;
         if (event.key === "ArrowRight") {
             event.preventDefault();
             plSeekBy(5);
@@ -107,6 +107,70 @@ function plBindProgress() {
         } else if (event.key === "End") {
             event.preventDefault();
             plSeekToRatio(1);
+        }
+    });
+}
+
+function plBindSeekPreview() {
+    const track = document.getElementById("progressTrack");
+    const preview = document.getElementById("seek-preview");
+    if (!track || !preview) return;
+    const ratioAt = (event) => {
+        const rect = track.getBoundingClientRect();
+        if (!rect.width) return 0;
+        return Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+    };
+    const show = (event) => {
+        if (!PL.player || PL.seekable === false) return;
+        if (!isFinite(PL.player.duration) || PL.player.duration <= 0) return;
+        const ratio = ratioAt(event);
+        preview.textContent = plFormatTime(ratio * PL.player.duration);
+        preview.style.left = (ratio * 100) + "%";
+        preview.hidden = false;
+    };
+    const hide = () => { preview.hidden = true; };
+    track.addEventListener("pointermove", show);
+    track.addEventListener("pointerdown", show);
+    track.addEventListener("pointerleave", hide);
+    track.addEventListener("blur", hide);
+    track.addEventListener("keydown", (event) => {
+        if (!PL.player || !isFinite(PL.player.duration) || PL.player.duration <= 0) return;
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight" && event.key !== "Home" && event.key !== "End") return;
+        window.setTimeout(() => {
+            const ratio = PL.player.duration ? PL.player.currentTime / PL.player.duration : 0;
+            preview.textContent = plFormatTime(PL.player.currentTime);
+            preview.style.left = (Math.min(1, Math.max(0, ratio)) * 100) + "%";
+            preview.hidden = false;
+        }, 0);
+    });
+}
+
+function plAskAboutPlayback() {
+    if (!window.GBEntityChat || typeof window.GBEntityChat.mount !== "function") return;
+    const current = PL.current;
+    const seconds = PL.player && isFinite(PL.player.currentTime) ? PL.player.currentTime : 0;
+    const time = plFormatTime(seconds);
+    const label = current
+        ? plTr("player-help-context", "{name} at {time}", { name: current.name, time })
+        : plTr("player-help-context-empty", "Playback at {time}", { time });
+    window.GBEntityChat.mount({
+        id: "player-playback",
+        title: plTr("player-help-title", "Help with this point in playback"),
+        entity: {
+            type: "app",
+            id: "player",
+            name: current ? current.name : label
+        },
+        context: label,
+        question: plTr("player-help-question", "Explain what is happening at this point."),
+        recheck: () => {
+            if (!current) {
+                return { allowed: false, message: plTr("player-help-denied", "Choose media before asking about a playback point.") };
+            }
+            const available = (PL.media || []).some((item) => item.path === current.path);
+            return available
+                ? { allowed: true }
+                : { allowed: false, message: plTr("player-help-denied", "This media is no longer in your library.") };
         }
     });
 }
@@ -176,6 +240,8 @@ function plBindActions() {
     plOn("btn-prev", "click", () => plQueueStep(-1, false));
     plOn("btn-next", "click", () => plQueueStep(1, false));
     plOn("btn-mute", "click", () => plToggleMute());
+    plOn("btn-captions", "click", () => plToggleCaptions());
+    plOn("btn-player-help", "click", () => plAskAboutPlayback());
     plOn("slide-prev", "click", () => plSeekBy(-10));
     plOn("slide-next", "click", () => plSeekBy(10));
     plOn("volume-slider", "input", (event) => plSetVolume(event.target.value));
@@ -264,6 +330,7 @@ async function plInit() {
     }
     plBindActions();
     plBindProgress();
+    plBindSeekPreview();
     plBindKeyboard();
     plBindLifecycle();
     if (plIsWide()) plToggleQueue(true);

@@ -92,6 +92,9 @@
     .admin-layout { grid-template-columns: 1fr; }
     .admin-sidebar {
         width: min(280px, 86vw);
+        /* Keep the closed drawer fully off-screen: the 1024px rule leaves it
+           at -260px, which would expose a 20px sliver at phone widths. */
+        left: calc(-1 * min(280px, 86vw));
         box-shadow: var(--id-shadow-float);
     }
     .admin-content,

@@ -94,7 +94,13 @@ impl ThreadChannel {
 
 impl RunBus {
     /// See [`ThreadChannel::admit`].
-    pub fn admit(&self, thread_id: &str, text: &str, card_waiting: bool, new_run: &str) -> Admission {
+    pub fn admit(
+        &self,
+        thread_id: &str,
+        text: &str,
+        card_waiting: bool,
+        new_run: &str,
+    ) -> Admission {
         self.thread(thread_id).admit(text, card_waiting, new_run)
     }
 
@@ -134,10 +140,17 @@ mod tests {
         let channel = ThreadChannel::default();
         assert_eq!(channel.admit("first", false, "run-1"), Admission::Start);
         assert_eq!(channel.current_run_id().as_deref(), Some("run-1"));
-        assert_eq!(channel.admit("new question", true, "run-2"), Admission::Replace);
+        assert_eq!(
+            channel.admit("new question", true, "run-2"),
+            Admission::Replace
+        );
         assert!(channel.is_cancelled());
         assert_eq!(channel.current_run_id().as_deref(), Some("run-1"));
-        assert_eq!(channel.take_steering(), None, "the stopped turn must not consume it");
+        assert_eq!(
+            channel.take_steering(),
+            None,
+            "the stopped turn must not consume it"
+        );
         assert_eq!(channel.admit("and this", false, "run-3"), Admission::Steer);
         channel.finish(RunState::Succeeded);
         assert_eq!(channel.state(), RunState::Cancelled);

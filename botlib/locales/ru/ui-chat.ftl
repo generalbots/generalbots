@@ -560,3 +560,12 @@ chat-drive-parity-copy-link = Скопировать ссылку
 chat-oauth-connected = Поставщик успешно подключён.
 chat-oauth-not-completed = Подключение поставщика не было завершено.
 chat-oauth-retry = Повторить попытку
+
+# #3465 — активное выделение передаётся в чат без отправки и без потери черновика
+selection-context-label = { $app } · { $type } · { $title }
+selection-context-remove = Удалить контекст
+selection-context-announce = Контекст добавлен: { $title }. Ваш черновик сохранён.
+selection-context-cleared = Контекст удалён.
+selection-prefill-line = [Контекст: { $app } · { $type } · { $title } · #{ $id }]
+selection-type-text = текст
+selection-type-item = элемент

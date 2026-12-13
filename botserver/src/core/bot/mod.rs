@@ -1,18 +1,18 @@
 pub use botcorebot::*;
-mod bounded;
 pub mod api_catalog;
 pub mod api_exec;
 pub mod api_exec_assertion;
+mod bounded;
 pub mod commands_derived;
-pub mod xrm_commands;
 pub mod endpoint_inventory;
 mod endpoint_inventory_directory;
+pub mod xrm_commands;
 // #2036 — test-only guard: the prefix map has no runtime consumer.
-#[cfg(test)]
-mod endpoint_prefix_map;
 mod endpoint_inventory_editor_email;
 mod endpoint_inventory_minutes;
 mod endpoint_inventory_ui_billing;
+#[cfg(test)]
+mod endpoint_prefix_map;
 pub mod manager;
 pub mod manager_ops;
 pub mod mcp_apps;
@@ -20,6 +20,7 @@ pub mod messaging_gateway;
 pub mod multimedia;
 pub mod runs;
 pub mod sandbox;
+pub mod tool_authority;
 pub mod tool_context;
 pub mod ws;
 
@@ -147,21 +148,21 @@ pub mod channels {
 
 #[cfg(feature = "agent-vm")]
 pub mod agent_vm_hook;
-pub mod engine_precheck;
 pub mod answer_mode;
 pub mod answer_mode_config;
 pub mod answer_mode_ops;
+#[cfg(feature = "drive")]
+pub mod artifact_scope;
 #[cfg(feature = "consent")]
 pub mod consent_gate;
 #[cfg(feature = "drive")]
-pub mod artifact_scope;
-#[cfg(feature = "drive")]
 pub mod drive_bridge;
-#[cfg(feature = "drive")]
-pub mod person_drive;
+pub mod engine_precheck;
 pub mod kb_context;
 #[cfg(feature = "memory-os")]
 pub mod memory_hook;
+#[cfg(feature = "drive")]
+pub mod person_drive;
 pub mod pipeline;
 
 pub struct BotOrchestrator;

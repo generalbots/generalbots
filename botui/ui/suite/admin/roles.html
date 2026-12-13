@@ -144,7 +144,7 @@ Export </button>
 <button class="close-btn" onclick="this.closest('dialog').close()" data-i18n-aria-label="action-close" data-i18n-title="action-close"> <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
 <line x1="18" y1="6" x2="6" y2="18"></line> <line x1="6" y1="6" x2="18" y2="18"></line>
 </svg> </button>
-</div> <form hx-post="/api/rbac/roles" hx-target="#roles-list" hx-swap="innerHTML" hx-on::after-request="this.closest('dialog').close(); this.reset();">
+</div> <form hx-post="/api/rbac/roles" hx-target="#roles-list" hx-swap="innerHTML" hx-on::after-request="if (event.detail.successful) { this.closest('dialog').close(); this.reset(); }">
 <div class="form-group"> <label for="create-role-name">Role Name <span class="required">*</span></label>
 <input id="create-role-name" type="text" name="name" data-i18n-placeholder="admin-roles-placeholder-name-example" required pattern="[a-z_]+" title="Lowercase letters and underscores only" autocomplete="off"> <p class="help-text" data-i18n="admin-roles-name-help">Lowercase, no spaces (use underscores)</p>
 </div> <div class="form-group">

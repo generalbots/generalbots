@@ -7,6 +7,7 @@ pub mod llm;
 pub mod handlers;
 pub mod ai_handlers;
 pub mod export;
+pub mod export_files;
 pub mod templates;
 pub mod utils;
 

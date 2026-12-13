@@ -538,3 +538,12 @@ chat-drive-parity-copy-link = Link kopieren
 chat-oauth-connected = Anbieter erfolgreich verbunden.
 chat-oauth-not-completed = Die Verbindung zum Anbieter wurde nicht abgeschlossen.
 chat-oauth-retry = Erneut versuchen
+
+# #3465 — aktive Auswahl an den Chat übergeben, ohne zu senden oder den Entwurf zu verlieren
+selection-context-label = { $app } · { $type } · { $title }
+selection-context-remove = Kontext entfernen
+selection-context-announce = Kontext hinzugefügt: { $title }. Dein Entwurf bleibt erhalten.
+selection-context-cleared = Kontext entfernt.
+selection-prefill-line = [Kontext: { $app } · { $type } · { $title } · #{ $id }]
+selection-type-text = Text
+selection-type-item = Element

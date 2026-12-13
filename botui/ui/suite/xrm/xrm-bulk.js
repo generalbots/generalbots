@@ -44,7 +44,11 @@
                 bar: cfg.bar,
                 count: cfg.count,
                 selectAll: cfg.all,
-                notice: function(text) { notice(grid, text); }
+                notice: function(text) { notice(grid, text); },
+                onResult: function(result) {
+                    notice(grid, selections[grid].summary(result));
+                    if (result.succeeded || result.skipped) window.reloadXrmGrid(grid);
+                }
             });
         });
     }
@@ -64,51 +68,27 @@
         setTimeout(function() { if (el) el.textContent = ''; }, 8000);
     }
 
-    document.addEventListener('change', function(e) {
-        var grid = gridForCheckbox(e.target);
-        if (!grid) return;
-        var cfg = config(grid);
-        if (e.target.getAttribute('id') === cfg.all) {
-            var body = document.getElementById(cfg.body);
-            if (body) {
-                Array.prototype.slice.call(body.querySelectorAll('input.opp-select')).forEach(function(cb) {
-                    cb.checked = e.target.checked;
-                });
-            }
-        }
-        refreshCount(grid);
-    });
-
-    function gridForCheckbox(el) {
-        if (!el || el.type !== 'checkbox') return null;
-        var elId = el.getAttribute ? el.getAttribute('id') : null;
-        var headerMatch = Object.keys(GRIDS).filter(function(g) { return GRIDS[g].all === elId; });
-        if (headerMatch[0]) return headerMatch[0];
-        var body = el.closest('tbody');
-        if (!body) return null;
-        var match = Object.keys(GRIDS).filter(function(g) { return GRIDS[g].body === body.id; });
-        return match[0] || null;
-    }
-
     function bulk(grid, action, extra) {
         var ids = selectedIds(grid);
+        var sel = selection(grid);
         if (!ids.length) { notice(grid, 'Select rows first'); return; }
-        fetch('/api/xrm/leads/bulk', {
-            method: 'POST',
-            headers: headers(true),
-            body: JSON.stringify(Object.assign({ ids: ids, action: action }, extra || {}))
-        }).then(function(resp) {
-            if (!resp.ok) { notice(grid, 'Bulk action failed (' + resp.status + ')'); return; }
-            return resp.json().then(function(r) {
-                notice(grid, 'Updated ' + (r.updated || 0) + ', deleted ' + (r.deleted || 0) +
-                    (r.failed && r.failed.length ? ', failed ' + r.failed.length : ''));
-                window.reloadXrmGrid(grid);
+        var endpoint = grid === 'contacts' ? '/api/xrm/contacts/bulk' : '/api/xrm/leads/bulk';
+        function submit(chunk) {
+            return fetch(endpoint, {
+                method: 'POST',
+                headers: headers(true),
+                body: JSON.stringify(Object.assign({ ids: chunk, action: action }, extra || {}))
+            }).then(function(resp) {
+                if (!resp.ok) throw new Error('Bulk action failed (' + resp.status + ')');
+                return resp.json();
             });
-        })
-          .catch(function (fetchError) {
+        }
+        var run = sel ? sel.runBatched(ids, submit) : Promise.resolve(null);
+        run.catch(function (fetchError) {
+            notice(grid, 'Bulk action failed — no rows changed');
             window.gbLogError ? gbLogError(fetchError, "bulk")
-                                : console.error("if", fetchError);
-          });
+                              : console.error("bulk", fetchError);
+        });
     }
 
     var LOST_REASONS = [
@@ -182,24 +162,22 @@
             });
             return;
         }
-        var done = 0;
-        var failed = 0;
-        ids.forEach(function(id) {
-            fetch('/api/xrm/opportunities/' + id + '/close', {
+        var sel = selection('opportunities');
+        function submit(chunk) {
+            return fetch('/api/xrm/opportunities/' + chunk[0] + '/close', {
                 method: 'POST',
                 headers: headers(true),
                 body: JSON.stringify({ won: won, lost_reason: won ? null : lostReason })
             }).then(function(resp) {
-                if (resp.ok) done++; else failed++;
-                if (done + failed === ids.length) {
-                    notice('opportunities', 'Closed ' + done + (failed ? ', failed ' + failed : ''));
-                    window.reloadXrmGrid('opportunities');
-                }
-            })
-              .catch(function (fetchError) {
-                window.gbLogError ? gbLogError(fetchError, "askLostReason")
-                                    : console.error("askLostReason", fetchError);
-              });
+                if (!resp.ok) throw new Error('Close failed (' + resp.status + ')');
+                return { updated: 1, failed: [] };
+            });
+        }
+        var run = sel ? sel.runBatched(ids, submit, 1) : Promise.resolve(null);
+        run.catch(function (fetchError) {
+            notice('opportunities', 'Close failed — no rows changed');
+            window.gbLogError ? gbLogError(fetchError, "closeOpportunities")
+                                : console.error("closeOpportunities", fetchError);
         });
     }
 
@@ -226,38 +204,21 @@
     onClick('opps-close-won-btn', function() { closeOpportunities(true); });
     onClick('opps-close-lost-btn', function() { closeOpportunities(false); });
     onClick('opps-bulk-delete-btn', function() {
-        gbConfirm('Delete the selected records? This is recorded in the audit trail.', function() {
+        gbConfirm(previewDelete('opportunities'), function() {
             bulk('opportunities', 'delete');
         });
     });
 
     onClick('deals-bulk-stage-btn', function() { bulk('deals', 'stage', { stage: 'won' }); });
     onClick('deals-bulk-delete-btn', function() {
-        gbConfirm('Delete the selected deals? This is recorded in the audit trail.', function() {
+        gbConfirm(previewDelete('deals'), function() {
             bulk('deals', 'delete');
         });
     });
 
     onClick('contacts-bulk-delete-btn', function() {
-        var ids = selectedIds('contacts');
-        if (!ids.length) { notice('contacts', 'Select rows first'); return; }
-        gbConfirm('Delete the selected contacts? This is recorded in the audit trail.', function() {
-            fetch('/api/xrm/contacts/bulk', {
-                method: 'POST',
-                headers: headers(true),
-                body: JSON.stringify({ ids: ids, action: 'delete' })
-            }).then(function(resp) {
-                if (!resp.ok) { notice('contacts', 'Delete failed (' + resp.status + ')'); return; }
-                return resp.json().then(function(r) {
-                    notice('contacts', 'Deleted ' + (r.deleted || 0) +
-                        (r.failed && r.failed.length ? ', failed ' + r.failed.length : ''));
-                    window.reloadXrmGrid('contacts');
-                });
-            })
-              .catch(function (fetchError) {
-                window.gbLogError ? gbLogError(fetchError, "gbConfirm")
-                                    : console.error("gbConfirm", fetchError);
-              });
+        gbConfirm(previewDelete('contacts'), function() {
+            bulk('contacts', 'delete');
         });
     });
 
@@ -334,5 +295,7 @@
     if (contactsImport) {
         contactsImport.addEventListener('change', function() { importCsv('contacts', '/api/xrm/contacts/import', contactsImport); });
     }
+
+    registerSelections();
 
 })();

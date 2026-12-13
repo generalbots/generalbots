@@ -177,19 +177,30 @@ mod tests {
         let defs = bootstrap_skill_definitions();
         assert_eq!(defs.len(), 6);
         let names: Vec<&str> = defs.iter().map(|d| d.0.as_str()).collect();
-        for expected in ["security-review", "lint-test-loop", "release-checklist", "domain-deploy", "autotask-authoring", "issue-triage"] {
+        for expected in [
+            "security-review",
+            "lint-test-loop",
+            "release-checklist",
+            "domain-deploy",
+            "autotask-authoring",
+            "issue-triage",
+        ] {
             assert!(names.contains(&expected), "missing {expected}");
         }
         for (name, _, content, triggers) in &defs {
             assert!(!name.is_empty());
             assert!(!content.is_empty());
-            assert!(!triggers.is_empty(), "bootstrap skill {name} needs triggers");
+            assert!(
+                !triggers.is_empty(),
+                "bootstrap skill {name} needs triggers"
+            );
         }
     }
 
     #[test]
     fn skill_from_markdown_builds_vibeskill() {
-        let md = "---\nname: post-deploy\ndescription: Checks\ntriggers:\n  - deploy\n---\nBody here";
+        let md =
+            "---\nname: post-deploy\ndescription: Checks\ntriggers:\n  - deploy\n---\nBody here";
         let skill = skill_from_markdown(md).unwrap();
         assert_eq!(skill.name, "post-deploy");
         assert_eq!(skill.content, "Body here");

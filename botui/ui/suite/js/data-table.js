@@ -15,6 +15,10 @@
  * cheap to traverse as they look.
  */
 (function (window, document) {
+  if (window.GBDataTable && window.GBDataTable.__loaded) {
+    window.GBDataTable.init(document);
+    return;
+  }
   var seq = 0;
   var lastFocus = new WeakMap();
   var announced = new WeakMap();
@@ -306,7 +310,8 @@
     enhance: enhance,
     announce: announce,
     announceCount: announceCount,
-    setSort: setSort
+    setSort: setSort,
+    __loaded: true
   };
 
   if (document.readyState === "loading") {

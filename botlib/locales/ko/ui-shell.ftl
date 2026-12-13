@@ -198,6 +198,12 @@ action-register = 등록
 notifications-title = 알림
 notifications-clear = 모두 지우기
 notifications-empty = 알림 없음
+notifications-clear-read = 읽은 항목 지우기
+notifications-clear-item = 지우기
+notifications-state-delivered = 새 항목
+notifications-state-seen = 확인함
+notifications-state-acted = 완료됨
+notifications-mark-unread = 읽지 않음으로 표시
 
 # #1853 — desktop chrome, launchers and notification settings.
 window-ready = 준비됨

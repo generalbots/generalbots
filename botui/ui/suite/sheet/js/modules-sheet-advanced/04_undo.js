@@ -415,6 +415,11 @@
     showToast: showToast,
     me: me,
     engine: engine,
+    // #3607 — preview peeks without popping; a refused step keeps the local entry.
+    peekEntry: function (direction) {
+      return peekMine(direction === "redo" ? redoStack : undoStack);
+    },
+    restoreEntry: function (direction, entry) { if (entry) (direction === "redo" ? redoStack : undoStack).push(entry); },
   };
 
   function updateButtons() {

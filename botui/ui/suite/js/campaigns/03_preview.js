@@ -146,6 +146,13 @@ window.CampStudio.preview = {
     window.CampStudio.events.on("content-changed", function () { self.render(); });
     window.CampStudio.events.on("channel-changed", function () { self.render(); });
     window.CampStudio.events.on("device-changed", function () { self.render(); });
+    var subject = document.getElementById("campaign-subject");
+    if (subject) {
+      subject.addEventListener("input", function () {
+        self.render();
+        window.CampStudio.events.emit("subject-changed", subject.value);
+      });
+    }
   },
 };
 

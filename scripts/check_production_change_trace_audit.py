@@ -30,7 +30,8 @@ TRACE = f"{VIBE}/change_trace.rs"
 ENTRY = f"{VIBE}/publish/publish_entry.rs"
 FLOW = f"{VIBE}/publish/publish_flow.rs"
 REGISTRY = f"{VIBE}/projects/registry.rs"
-OPS_TOOLS = f"{VIBE}/ops_tools.rs"
+DEPLOYMENTS = f"{VIBE}/projects/deployments.rs"
+OPS_TOOLS = f"{VIBE}/ops_tools/mod.rs"
 OPS_API = f"{VIBE}/ops_api.rs"
 OPS_METRICS = "botserver/crates/botanalytics/src/ops_metrics.rs"
 RUNBOOK = "botbook/src/10-configuration-deployment/operations/runbook-deploy-rollback.md"
@@ -71,6 +72,11 @@ def check_request_provenance() -> str:
         f"{ENTRY} does not write the resolved deploy revision into history",
     )
     require(
+        line_of(entry, r'"approved":\s*approved') > 0,
+        assertion,
+        f"{ENTRY} does not record whether production was approved",
+    )
+    require(
         line_of(entry, r'"requested_env":\s*env\.clone\(\)') > 0,
         assertion,
         f"{ENTRY} does not write requested_env into history",
@@ -82,7 +88,8 @@ def check_request_provenance() -> str:
     )
     require(
         line_of(flow, r'"deploy_rev":\s*deploy_rev\.clone\(\)\.unwrap_or_default\(\)') > 0
-        and line_of(flow, r'"requested_env":\s*env') > 0,
+        and line_of(flow, r'"requested_env":\s*env') > 0
+        and line_of(flow, r'"approved":\s*approved') > 0,
         assertion,
         f"{FLOW} (site/promote path) does not record request provenance",
     )
@@ -100,6 +107,7 @@ def check_trace_validator() -> str:
     for code in (
         "missing_deploy_rev",
         "missing_requested_env",
+        "production_not_approved",
         "missing_rollback_of",
         "rollback_target_missing",
         "rollback_target_not_deploy",
@@ -138,12 +146,14 @@ def check_tool_rollback_path() -> str:
     body = text[list_at:]
     gate = line_of(body, r"change_trace::validate_rollback_target\(target, &env\)")
     publish = line_of(body, r"crate::publish::do_publish\(")
+    revision = line_of(body, r'"deploy_rev":\s*target\.get\("deploy_rev"\)')
     record = line_of(body, r"change_trace::rollback_record\(&env, target, index\)")
     append = line_of(body, r"append_deployment\(pid, &note\)")
     require(
-        0 < gate < publish < record < append,
+        0 < gate < publish < revision < record < append,
         assertion,
-        f"rollback order must be gate -> publish -> record -> append (got {gate}/{publish}/{record}/{append})",
+        "rollback order must be gate -> publish(recorded revision) -> record -> append "
+        f"(got {gate}/{publish}/{revision}/{record}/{append})",
     )
     history = source(OPS_TOOLS)
     require(
@@ -154,7 +164,8 @@ def check_tool_rollback_path() -> str:
     base = text.count("\n", 0, list_at) + 1
     return (
         f"ops_tools.rs:{base + gate - 1} target gate -> :{base + publish - 1} redeploy "
-        f"-> :{base + record - 1} record -> :{base + append - 1} append"
+        f"(rev at :{base + revision - 1}) -> :{base + record - 1} record "
+        f"-> :{base + append - 1} append"
     )
 
 
@@ -192,7 +203,7 @@ def check_http_rollback_path() -> str:
 def check_deploy_and_version_apis() -> str:
     """The records ride existing deploy/version APIs, not a parallel store."""
     assertion = "existing-deploy-version-apis"
-    registry = source(REGISTRY)
+    registry = source(DEPLOYMENTS)
     require(
         line_of(registry, r"pub fn append_deployment\(") > 0
         and line_of(registry, r"pub fn list_deployments\(") > 0,
@@ -205,7 +216,7 @@ def check_deploy_and_version_apis() -> str:
         "list_deployments no longer returns newest first (trace order contract)",
     )
     metrics = source(OPS_METRICS)
-    marker = line_of(metrics, r'"INSERT INTO ops_deploy_markers \(version, commit_hash, build_date\)"')
+    marker = line_of(metrics, r"INSERT INTO ops_deploy_markers \(version, commit_hash, build_date\)")
     build = line_of(metrics, r"pub fn build_version\(\)")
     require(
         marker > 0 and build > 0,
@@ -232,8 +243,8 @@ def gap_live_trace() -> str:
     return (
         "A real request->deploy->rollback across the deployment API needs a live "
         "Vibe project and VM: "
-        f"{ENTRY}:{line_of(entry, r'crate::publish::do_publish')} posts to the deployment API, "
-        f"{api}:{line_of(api, r'validate_rollback_target')} then redeploys. "
+        f"{ENTRY}:{line_of(entry, r'/api/deployment/deploy')} posts to the deployment API, "
+        f"{OPS_API}:{line_of(api, r'validate_rollback_target')} then redeploys. "
         "This audit proves the committed chain and its gates, not the live run "
         "(GAP: live deploy/rollback UAT + ops_deploy_markers row)."
     )

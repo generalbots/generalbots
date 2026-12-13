@@ -181,7 +181,12 @@
                             var startInput = modal.querySelector('input[name="start"]');
                             var endInput = modal.querySelector('input[name="end"]');
                             if (startInput && endInput) {
-                                var dateStr = CS.selectedDate.toISOString().slice(0, 10);
+                                var dateStr = window.GBDateTime && window.GBDateTime.dateOnly
+                                    ? window.GBDateTime.dateOnly(CS.selectedDate)
+                                    : (function () {
+                                        var pad = function (n) { return String(n).padStart(2, '0'); };
+                                        return CS.selectedDate.getFullYear() + '-' + pad(CS.selectedDate.getMonth() + 1) + '-' + pad(CS.selectedDate.getDate());
+                                    })();
                                 startInput.value = dateStr + 'T09:00';
                                 endInput.value = dateStr + 'T10:00';
                             }
@@ -226,10 +231,14 @@
                 // (`CalendarEventInput.calendar_id: Option<Uuid>`). A friendly
                 // "personal/work/family" string is never sent.
                 var calendarId = (calendarSelect && calendarSelect.value) || null;
+                var allDayInstant = function (value) {
+                    var day = String(value || "").slice(0, 10);
+                    return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day + "T00:00:00.000Z" : "";
+                };
                 var body = {
                     title: title,
-                    start_time: new Date(startVal).toISOString(),
-                    end_time: new Date(endVal).toISOString(),
+                    start_time: allDay ? allDayInstant(startVal) : new Date(startVal).toISOString(),
+                    end_time: allDay ? allDayInstant(endVal) : new Date(endVal).toISOString(),
                     all_day: allDay,
                     location: location,
                     description: description,

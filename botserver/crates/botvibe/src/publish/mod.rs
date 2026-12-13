@@ -8,37 +8,39 @@
 //! #772 reads the same records).
 
 mod collect;
-mod site;
 mod publish_entry;
 mod publish_flow;
+mod site;
 #[cfg(test)]
 mod tests;
 
-use std::path::Path;
-use std::sync::Arc;
-use std::time::Duration;
+use crate::domains::{BindDomainRequest, ProjectDomains};
+use crate::harness;
+use crate::projects::{Project, ProjectRegistry};
+use crate::tool_executor::{ToolHandler, ToolSchema};
+use crate::types::DbPool;
+use crate::types::{VibeState, VibeToolResult, VibeUseCase};
+use crate::vm_lifecycle::{CreateVmRequest, VmLifecycle};
 use axum::extract::{Extension, Path as AxumPath};
 use axum::http::{header, StatusCode};
 use axum::routing::get;
 use axum::Router;
 use diesel::RunQueryDsl;
 use serde_json::Value;
+use std::path::Path;
+use std::sync::Arc;
+use std::time::Duration;
 use uuid::Uuid;
-use crate::types::DbPool;
-use crate::domains::{BindDomainRequest, ProjectDomains};
-use crate::harness;
-use crate::projects::{Project, ProjectRegistry};
-use crate::tool_executor::{ToolHandler, ToolSchema};
-use crate::types::{VibeState, VibeToolResult, VibeUseCase};
-use crate::vm_lifecycle::{CreateVmRequest, VmLifecycle};
 
-pub use collect::{publish_project_tool};
-pub(crate) use collect::{PUBLISH_DEFAULT_ENV, publish_max_bytes_budget, walk_workspace};
 #[cfg(not(target_os = "windows"))]
-pub(crate) use collect::{api_base};
-pub use site::{PUBLISH_PRODUCTION_STAMP, publish_project_schema, publish_router, published_domain};
-pub(crate) use site::{collect_workspace_files, production_approved};
-pub(crate) use publish_entry::{do_publish};
+pub(crate) use collect::api_base;
+pub use collect::publish_project_tool;
+pub(crate) use collect::{publish_max_bytes_budget, walk_workspace, PUBLISH_DEFAULT_ENV};
+pub(crate) use publish_entry::do_publish;
 #[cfg(not(target_os = "windows"))]
 pub(crate) use publish_flow::start_prod_app;
 pub(crate) use publish_flow::SitePublish;
+pub(crate) use site::{collect_workspace_files, production_approved};
+pub use site::{
+    publish_project_schema, publish_router, published_domain, PUBLISH_PRODUCTION_STAMP,
+};

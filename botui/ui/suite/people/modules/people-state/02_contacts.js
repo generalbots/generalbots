@@ -90,6 +90,12 @@
             const badge = duplicates
                 ? `<span class="duplicate-badge">${escapeHtml(peopleT("people-duplicate-badge", "Duplicate"))}</span>`
                 : "";
+            const kindLabel = typeof scope.contactKindLabel === "function"
+                ? scope.contactKindLabel(contact)
+                : "";
+            const kindBadge = kindLabel
+                ? `<span class="contact-kind-badge">${escapeHtml(kindLabel)}</span>`
+                : "";
             const subtitle = [contact.title, contact.company].filter(Boolean).join(" · ");
             const status = contact.status
                 ? `<span class="contact-status-mini">${escapeHtml(contact.status)}</span>`
@@ -104,6 +110,7 @@
                 <span class="contact-detail">${escapeHtml(contact.email || contact.phone || "")}</span>
                 ${subtitle ? `<span class="contact-sub">${escapeHtml(subtitle)}</span>` : ""}
                 ${status}
+                ${kindBadge}
                 ${badge}
             </span>
         </button>
@@ -113,7 +120,7 @@
                     <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
                 </svg>
             </button>
-            <button class="icon-btn small" onclick="event.stopPropagation(); window.sendEmail('${escapeAttr(contact.email || "")}')" title="${escapeAttr(peopleT("people-email-action", "Email"))}" aria-label="${escapeAttr(peopleT("people-email-action", "Email"))}">
+            <button class="icon-btn small" data-gb-send-email data-to="${escapeAttr(contact.email || "")}" data-app="people" data-entity="contact" data-record-id="${escapeAttr(contact.id)}" data-record-label="${escapeAttr(name)}" ${contact.email ? "" : "hidden"} title="${escapeAttr(peopleT("people-email-action", "Email"))}" aria-label="${escapeAttr(peopleT("people-email-action", "Email"))}">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
                     <polyline points="22,6 12,13 2,6"/>

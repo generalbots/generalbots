@@ -10,114 +10,16 @@
   var running = false;
   var cancelRequested = false;
 
-  function t(key, fallback, params) {
-    if (window.gbT) return window.gbT(key, fallback, params);
-    if (!params) return fallback;
-    return String(fallback).replace(/\{\s*\$?([^{}]+?)\s*\}/g, function (token, name) {
-      return Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : token;
-    });
-  }
-
-  function escapeHtml(value) {
-    if (window.GBShared && window.GBShared.html) return window.GBShared.html.escape(value);
-    return String(value == null ? "" : value)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
-  }
-
-  function escapeAttr(value) {
-    return escapeHtml(value);
-  }
-
-  function toast(key, fallback, kind, params) {
-    if (window.GBToasts && window.GBToasts.show) {
-      window.GBToasts.show(t("recycle-title", "Recycle Bin"), t(key, fallback, params), kind);
-    }
-  }
-
-  function postJson(url, body) {
-    return fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      credentials: "same-origin",
-      body: JSON.stringify(body || {}),
-    }).then(function (response) {
-      return response
-        .json()
-        .catch(function () {
-          return {};
-        })
-        .then(function (data) {
-          if (response.ok) return data;
-          var message =
-            data && (data.error || data.message)
-              ? String(data.error || data.message)
-              : "HTTP " + response.status;
-          var error = new Error(message);
-          error.status = response.status;
-          error.data = data;
-          throw error;
-        });
-    });
-  }
-
-  function itemName(item) {
-    var path = item.original_path || item.path || "";
-    var parts = path.replace(/\/+$/, "").split("/");
-    return parts[parts.length - 1] || path;
-  }
-
-  function setStatus(text, actions) {
-    var region = document.getElementById("recycleStatus");
-    if (!region) return;
-    region.hidden = false;
-    region.textContent = "";
-    var label = document.createElement("span");
-    label.className = "recycle-status-text";
-    label.textContent = text;
-    region.appendChild(label);
-    (actions || []).forEach(function (action) {
-      var button = document.createElement("button");
-      button.type = "button";
-      button.className = "recycle-status-action";
-      button.textContent = action.label;
-      button.addEventListener("click", action.run);
-      region.appendChild(button);
-    });
-  }
-
-  function hideStatus() {
-    var region = document.getElementById("recycleStatus");
-    if (!region) return;
-    region.hidden = true;
-    region.textContent = "";
-  }
-
-  function confirmDialog(message) {
-    return new Promise(function (resolve) {
-      if (window.GBModal && typeof window.GBModal.confirm === "function") {
-        try {
-          window.GBModal.confirm(
-            message,
-            t("recycle-title", "Recycle Bin"),
-            function () {
-              resolve(true);
-            },
-            function () {
-              resolve(false);
-            },
-          );
-          return;
-        } catch (err) {
-          console.debug("[recycle] modal unavailable", err);
-        }
-      }
-      resolve(window.confirm ? window.confirm(message) : false);
-    });
-  }
+  var helpers = window.GBRecycleHelpers || {};
+  var t = helpers.t;
+  var escapeHtml = helpers.escapeHtml;
+  var escapeAttr = helpers.escapeAttr;
+  var toast = helpers.toast;
+  var postJson = helpers.postJson;
+  var itemName = helpers.itemName;
+  var setStatus = helpers.setStatus;
+  var hideStatus = helpers.hideStatus;
+  var confirmDialog = helpers.confirmDialog;
 
   function render(items) {
     var list = document.getElementById("recycleList");
@@ -196,7 +98,8 @@
   function load() {
     var list = document.getElementById("recycleList");
     if (!list) return Promise.resolve();
-    if (!running && !pending) hideStatus();
+    if (running) return Promise.resolve();
+    if (!pending) hideStatus();
     list.innerHTML = '<div class="recycle-empty">' + escapeHtml(t("label-loading", "Loading…")) + "</div>";
     return fetch("/api/files/trash?scope=user&_=" + Date.now(), {
       headers: { Accept: "application/json" },

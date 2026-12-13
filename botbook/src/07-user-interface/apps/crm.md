@@ -46,7 +46,7 @@ The default view shows your sales pipeline as a Kanban board with drag-and-drop 
 | **Won** | Successfully closed deals |
 | **Lost** | Deals that didn't close |
 
-**Drag cards between columns** to update opportunity stages instantly.
+**Drag a card between columns, or use its *Move to stage* button (mouse, keyboard or touch),** to open the forecast preview. The side panel shows the deal value, the win probability before and after, the expected close, the change to the weighted forecast and any fields the target stage requires, while keeping the account and an eligible contact visible. The move only happens after **Move deal** is confirmed; a rejected move restores the card, the column counts and the selection.
 
 ### Leads Management
 

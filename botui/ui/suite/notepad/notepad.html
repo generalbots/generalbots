@@ -4,8 +4,26 @@
     <div class="gb-notepad-bar">
         <span class="gb-notepad-title" data-i18n="notepad-title">Notepad</span>
         <select id="gb-notepad-files" class="gb-notepad-select" aria-label="Note" data-i18n-aria-label="contacts-activity-note"></select>
+        <button type="button" class="gb-notepad-btn" id="gb-notepad-find-open" data-i18n="notepad-find" aria-keyshortcuts="Control+F">Find</button>
+        <button type="button" class="gb-notepad-btn" id="gb-notepad-rewrite" data-i18n="notepad-rewrite-selection" disabled>Rewrite selection</button>
         <button type="button" class="gb-notepad-btn" id="gb-notepad-new" data-i18n="notepad-new">New</button>
         <button type="button" class="gb-notepad-btn warn" id="gb-notepad-del" data-i18n="action-delete">Delete</button>
+    </div>
+    <!-- #3540 — inline search strip; the writing surface stays ready on open. -->
+    <div class="gb-notepad-find" id="gb-notepad-find" role="search" aria-label="Find and replace" data-i18n-aria-label="notepad-find-replace" hidden>
+        <input type="search" id="gb-notepad-find-input" class="gb-notepad-find-input" autocomplete="off"
+               placeholder="Find" data-i18n-placeholder="notepad-find-placeholder"
+               aria-label="Find text" data-i18n-aria-label="notepad-find-placeholder" />
+        <span id="gb-notepad-find-count" class="gb-notepad-find-count" role="status" aria-live="polite" aria-atomic="true"></span>
+        <button type="button" class="gb-notepad-btn" id="gb-notepad-find-prev" data-i18n="notepad-find-prev">Previous</button>
+        <button type="button" class="gb-notepad-btn" id="gb-notepad-find-next" data-i18n="notepad-find-next">Next</button>
+        <input type="text" id="gb-notepad-replace-input" class="gb-notepad-find-input" autocomplete="off"
+               placeholder="Replace with" data-i18n-placeholder="notepad-replace-placeholder"
+               aria-label="Replace with" data-i18n-aria-label="notepad-replace-placeholder" />
+        <button type="button" class="gb-notepad-btn" id="gb-notepad-replace-one" data-i18n="notepad-replace-one">Replace</button>
+        <button type="button" class="gb-notepad-btn" id="gb-notepad-replace-all" data-i18n="notepad-replace-all">Replace all</button>
+        <button type="button" class="gb-notepad-btn" id="gb-notepad-replace-undo" data-i18n="action-undo" hidden>Undo</button>
+        <button type="button" class="gb-notepad-btn" id="gb-notepad-find-close" data-i18n="action-close" aria-keyshortcuts="Escape">Close</button>
     </div>
     <textarea id="gb-notepad-text" class="gb-notepad-text" spellcheck="false" data-gb-field="text" placeholder="Plain notes, saved locally…" data-i18n-placeholder="notepad-placeholder"></textarea>
     <div class="gb-notepad-foot">
@@ -13,5 +31,6 @@
         <button type="button" class="gb-notepad-btn" id="gb-notepad-retry" data-i18n="notepad-retry" hidden>Retry</button>
     </div>
 </div>
-<script src="/suite/notepad/notepad.js?v=3"></script>
+<script src="/suite/notepad/modules/20_find.js?v=1"></script>
+<script src="/suite/notepad/notepad.js?v=4"></script>
 <script src="/suite/notepad/modules/13_delta.js?v=4"></script>

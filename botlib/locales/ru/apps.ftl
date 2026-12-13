@@ -1595,3 +1595,49 @@ clock-ask-question = Как изменить часовой пояс в Часа
 clock-ask-context = Часы · {mode}
 clock-chat-unavailable = Чат здесь недоступен. Откройте Чат на рабочем столе, чтобы спросить о часовых поясах.
 clock-lap = Круг {n}
+
+# semantic i18n key (#3600)
+kyc-signature-purpose = Назначение: подпишите показанный документ, подтверждая, что вы его проверили.
+kyc-signature-instructions = Нарисуйте подпись в поле или используйте клавиатуру. Подпись привязывается только к той версии документа, которая показана на шаге проверки.
+kyc-signature-status-label = Статус подписи
+kyc-signature-status-ready = Готово — подпись ещё не записана.
+kyc-signature-status-drawing = Черновик создаётся — ничего не отправлено.
+kyc-signature-status-review = Требуется проверка — подтвердите точную версию документа перед подписанием.
+kyc-signature-status-submitting = Отправка подписи…
+kyc-signature-status-submitted = Подпись успешно отправлена.
+kyc-signature-status-error = Ничего не отправлено. Черновик сохранён; проверьте соединение и повторите попытку.
+kyc-signature-status-restored = Черновик восстановлен для этого документа — ничего не отправлено.
+kyc-signature-keyboard-help = Подпись с клавиатуры: установите фокус на поле, перемещайтесь стрелками, нажимайте пробел или Enter для добавления точки, Escape для завершения штриха и Backspace для отмены.
+kyc-signature-alt-summary = Одобренная альтернатива или подпись с помощью сотрудника
+kyc-signature-alt-body = Если политика допускает одобренную альтернативу, используйте метод, предоставленный вашей службой комплаенса. Ввод имени здесь не является подписью и никогда не снижает гарантии идентичности. Если вы не можете рисовать или использовать клавиатуру, запросите подпись с помощью сотрудника; документ остаётся неподписанным до завершения одобренного метода.
+kyc-signature-review-title = Проверка перед подписанием
+kyc-signature-review-hint = Подтвердите, что это именно та версия, которую вы собираетесь подписать. При отправке подпись будет привязана к этой версии.
+kyc-signature-review-document = Документ
+kyc-signature-review-revision = Версия
+kyc-signature-review-signer = Подписант
+kyc-signature-review-method = Метод
+kyc-signature-review-confirm = Я проверил эту точную версию документа и подтверждаю свою подпись.
+kyc-signature-review-back = Вернуться к подписанию
+kyc-signature-review-submit = Подтвердить и подписать
+kyc-signature-clear-confirm = Удалить черновик подписи? Он не был отправлен.
+kyc-signature-leave-confirm = Закрыть поле подписи? Черновик сохранится, ничего не будет отправлено.
+kyc-signature-draw-required = Добавьте подпись, прежде чем перейти к проверке.
+kyc-signature-no-document = Документ не выбран. Выберите документ, ожидающий подписи.
+kyc-signature-method-draw = Нарисована
+kyc-signature-method-keyboard = Клавиатура
+kyc-signature-method-mixed = Нарисована и клавиатура
+kyc-action-undo-signature = Отменить
+
+# ---------------------------------------------------------------------------
+# #3533-#3547 utility app interaction improvements
+# ---------------------------------------------------------------------------
+calculator-history-empty = Вычислений пока нет.
+calculator-edit-expression = Изменить это выражение
+calculator-insert-result = Вставить результат в позицию курсора
+calculator-clear-entry = Очистить ввод
+calculator-invalid = Это выражение нельзя вычислить. Измените его и попробуйте снова.
+calculator-explain = Объяснить
+calculator-explain-title = Объяснить это вычисление
+calculator-explain-question = Можете объяснить, как выполняется это вычисление?
+calculator-explain-context = Вычисление: {label}
+calculator-chat-unavailable = Чат здесь недоступен. Откройте Чат на рабочем столе, чтобы объяснить вычисление.

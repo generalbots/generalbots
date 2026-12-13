@@ -186,7 +186,7 @@ pub async fn handle_delete_presentation<D: DriveOps>(
 
     // Deleting is an owner action; an editor grant covers edits, not removal.
     let scope = crate::access::resolve_deck_scope_with_own(&state, id, &user).await;
-    if scope.role != "owner" {
+    if !scope.role.trim().eq_ignore_ascii_case("owner") {
         return Err(crate::handlers::slides_acl_denied());
     }
 

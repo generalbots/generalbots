@@ -225,10 +225,7 @@ fn coverage_requires_two_distinct_current_holders() {
 fn coverage_reports_missing_and_expired_holders() {
     let mut service = service();
     service
-        .register_role(role(
-            "operator",
-            &[SecurityResponsibility::ServiceRecovery],
-        ))
+        .register_role(role("operator", &[SecurityResponsibility::ServiceRecovery]))
         .expect("role is registered");
     assign(
         &mut service,

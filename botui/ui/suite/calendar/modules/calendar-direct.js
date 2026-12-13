@@ -51,6 +51,20 @@
         return date.toISOString();
     }
 
+    // All-day events serialize the civil day at UTC midnight; the date part
+    // stays the same for every viewer.
+    function civilDayIso(date) {
+        var pad = function (n) { return String(n).padStart(2, "0"); };
+        return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate()) + "T00:00:00.000Z";
+    }
+
+    function civilDay(value, addDays) {
+        var day = String(value || "").slice(0, 10);
+        var parts = day.split("-");
+        if (parts.length !== 3) return new Date(value);
+        return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]) + (addDays || 0), 12, 0, 0, 0);
+    }
+
     function eventById(id) {
         return (CS.events || []).filter(function (row) { return String(row.id) === String(id); })[0] || null;
     }
@@ -61,12 +75,12 @@
     }
 
     function notifyToast(message, actionLabel, action) {
-        var api = prompt();
+        var api = calendarPromptApi();
         if (api.toast) api.toast(message, actionLabel, action);
         else announce(message);
     }
 
-    function prompt() {
+    function calendarPromptApi() {
         return window.CalendarPrompt || {};
     }
 
@@ -164,8 +178,8 @@
         } else {
             end = new Date(withMinutes(day, startMinutes).getTime() + 60 * 60000);
         }
-        if (prompt().openQuickCreate) {
-            prompt().openQuickCreate(day, startMinutes, (end - withMinutes(day, 0)) / 60000);
+        if (calendarPromptApi().openQuickCreate) {
+            calendarPromptApi().openQuickCreate(day, startMinutes, (end - withMinutes(day, 0)) / 60000);
         }
         announce(t("calendar-create-announce", "New event at {time}", {
             time: withMinutes(day, startMinutes).toLocaleTimeString()
@@ -252,8 +266,8 @@
 
     function applyTimeChange(evt, start, end, before, quiet) {
         var guests = Array.isArray(evt.attendees) ? evt.attendees.length : 0;
-        var ask = prompt().askNotify
-            ? prompt().askNotify("update", guests)
+        var ask = calendarPromptApi().askNotify
+            ? calendarPromptApi().askNotify("update", guests)
             : Promise.resolve("never");
         ask.then(function (decision) {
             if (decision === "cancel") {
@@ -262,15 +276,16 @@
             }
             var rolledBackStart = evt.start_time;
             var rolledBackEnd = evt.end_time;
-            evt.start_time = iso(start);
-            evt.end_time = iso(end);
+            var writeTime = evt.all_day === true ? civilDayIso : iso;
+            evt.start_time = writeTime(start);
+            evt.end_time = writeTime(end);
             window.CalendarModule.drawEvents();
             var body = {
                 title: evt.title,
                 description: evt.description || "",
                 location: evt.location || "",
-                start_time: iso(start),
-                end_time: iso(end),
+                start_time: writeTime(start),
+                end_time: writeTime(end),
                 all_day: evt.all_day === true,
                 recurrence: evt.recurrence || null,
                 reminder_minutes: evt.reminder_minutes || null,
@@ -331,6 +346,21 @@
         if (!chip) return;
         var evt = eventById(chip.getAttribute("data-event-id"));
         if (!evt) return;
+        // An all-day event moves in whole days; shifting it by minutes would
+        // also turn its civil day into an arbitrary instant.
+        if (evt.all_day === true) {
+            if (event.altKey) return;
+            event.preventDefault();
+            event.stopPropagation();
+            var shift = (event.key === "ArrowLeft" || event.key === "ArrowUp") ? -1 : 1;
+            var allStart = civilDay(evt.start_time, shift);
+            var allEnd = civilDay(evt.end_time || evt.start_time, shift);
+            applyTimeChange(evt, allStart, allEnd, {
+                start: civilDay(evt.start_time),
+                end: civilDay(evt.end_time || evt.start_time)
+            });
+            return;
+        }
         var delta = 0;
         if (event.key === "ArrowUp" || event.key === "ArrowLeft") delta = -SNAP;
         else if (event.key === "ArrowDown" || event.key === "ArrowRight") delta = SNAP;
@@ -412,16 +442,16 @@
 
         window.CalendarDirect = {
             confirmNotify: function (kind, guests) {
-                return prompt().askNotify ? prompt().askNotify(kind, guests) : Promise.resolve("never");
+                return calendarPromptApi().askNotify ? calendarPromptApi().askNotify(kind, guests) : Promise.resolve("never");
             },
             settleNotify: function (choice) {
-                if (prompt().settleNotify) prompt().settleNotify(choice);
+                if (calendarPromptApi().settleNotify) calendarPromptApi().settleNotify(choice);
             },
             openQuickCreate: function (day, start, end) {
-                if (prompt().openQuickCreate) prompt().openQuickCreate(day, start, end);
+                if (calendarPromptApi().openQuickCreate) calendarPromptApi().openQuickCreate(day, start, end);
             },
             closeQuickCreate: function () {
-                if (prompt().closeQuickCreate) prompt().closeQuickCreate();
+                if (calendarPromptApi().closeQuickCreate) calendarPromptApi().closeQuickCreate();
             },
             applyTimeChange: applyTimeChange,
             announce: announce

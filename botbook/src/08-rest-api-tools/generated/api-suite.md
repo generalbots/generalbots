@@ -2,7 +2,7 @@
 
 # API / suite
 
-185 routes in the `suite` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+186 routes in the `suite` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -77,6 +77,7 @@ Base URL: `http://localhost:8080` — see
 | GET | `/suite/minutes/fragments/attendance/:param` | schema not modeled | no | `botserver/crates/botuifragments/src/ui_fragments/minutes_app.rs` |
 | GET | `/suite/minutes/fragments/documents` | schema not modeled | no | `botserver/crates/botuifragments/src/ui_fragments/minutes_app.rs` |
 | GET | `/suite/minutes/fragments/live` | schema not modeled | no | `botserver/crates/botuifragments/src/ui_fragments/minutes_app.rs` |
+| GET | `/suite/minutes/fragments/meeting/:param` | schema not modeled | no | `botserver/crates/botuifragments/src/ui_fragments/minutes_app.rs` |
 | GET | `/suite/minutes/fragments/signatures` | schema not modeled | no | `botserver/crates/botuifragments/src/ui_fragments/minutes_app.rs` |
 | GET | `/suite/minutes/fragments/templates` | schema not modeled | no | `botserver/crates/botuifragments/src/ui_fragments/minutes_app.rs` |
 | GET | `/suite/minutes/fragments/transcripts` | schema not modeled | no | `botserver/crates/botuifragments/src/ui_fragments/minutes_app.rs` |

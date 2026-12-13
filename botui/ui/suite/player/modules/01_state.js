@@ -61,6 +61,7 @@ const PL = {
     queueIndex: -1,
     skippedMissing: 0,
     positionSavedAt: 0,
+    seekable: null,
     loadingLibrary: false,
     libraryRequest: 0,
     observer: null,

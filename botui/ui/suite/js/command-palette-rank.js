@@ -8,8 +8,13 @@
  *   2. prefix beats word-start, word-start beats substring, and a loose
  *      subsequence match loses to all of them;
  *   3. a tie prefers the focused app's action, then the stable group order
- *      application → action → help, then localized title order, then the
+ *      action → application → help, then localized title order, then the
  *      command name/id, so two identically titled rows never swap places.
+ *
+ * Rows stay grouped: after ranking, each group is emitted as one contiguous
+ * block. The block that owns the best-ranked row comes first, so an exact
+ * result is never pushed past the page limit by broad matches in another
+ * group (a query with no exact row keeps action → application → help).
  *
  * The caller passes only already-authorized entries; nothing here widens the
  * catalog.
@@ -81,7 +86,10 @@
     return names;
   }
 
-  /** Required (non-optional) deep-link placeholders, in declaration order. */
+  /**
+   * Required (non-optional) deep-link placeholders, in declaration order.
+   * Optional {key?} placeholders are skipped, so they never prompt.
+   */
   function commandNeeds(command) {
     if (!command.deep_link) return [];
     return (command.deep_link.match(/\{([^}]+)\}/g) || [])
@@ -89,9 +97,50 @@
       .filter(function (p) { return p.charAt(p.length - 1) !== "?"; });
   }
 
+  function compareOrder(a, b) {
+    return a < b ? -1 : (a > b ? 1 : 0);
+  }
+
+  /** Score and tie-break comparison for two candidate rows. */
+  function compareRows(a, b) {
+    if (b.score !== a.score) return b.score - a.score;
+    if (a.exact !== b.exact) return a.exact ? -1 : 1;
+    if (a.focused !== b.focused) return a.focused ? -1 : 1;
+    var group = GROUP_ORDER[a.group] - GROUP_ORDER[b.group];
+    if (group !== 0) return group;
+    var byTitle = compareText(a.title, b.title);
+    if (byTitle !== 0) return byTitle;
+    return compareOrder(a.order, b.order);
+  }
+
   /**
-   * options = { query, apps, catalog, tours:[{id,title}], focused, appFilter }
-   * Returns every matching row, sorted. Slicing is the caller's decision.
+   * Keep one contiguous block per group, ordered by that group's best row.
+   * Broad matches in a high-volume group can therefore never displace the
+   * group that holds the exact result.
+   */
+  function orderRows(rows) {
+    var ranked = rows.slice().sort(compareRows);
+    var groupRank = {};
+    var nextRank = 0;
+    ranked.forEach(function (row) {
+      if (!Object.prototype.hasOwnProperty.call(groupRank, row.group)) {
+        groupRank[row.group] = nextRank;
+        nextRank += 1;
+      }
+    });
+    rows.sort(function (a, b) {
+      var group = groupRank[a.group] - groupRank[b.group];
+      if (group !== 0) return group;
+      return compareRows(a, b);
+    });
+    return rows;
+  }
+
+  /**
+   * options = { query, apps, catalog, tours:[{id,title,appTitle,summary}],
+   *             focused, appFilter }
+   * Returns every matching row, grouped and sorted. Slicing is the caller's
+   * decision so the palette can offer the rest of the list on demand.
    */
   function rank(options) {
     var opts = options || {};
@@ -105,24 +154,27 @@
     (opts.apps || []).forEach(function (app) {
       if (opts.appFilter && app.id !== opts.appFilter) return;
       var title = app.title || app.id;
-      var appScore = bestScore([title, app.id].concat(app.aliases || []), needle);
-      var appBroad = bestScore([app.keywords || "", app.description || ""], needle);
+      // Curated keywords are aliases (same class as a label); the prose
+      // description is a broad match and ranks below either.
+      var appScore = bestScore([title, app.id].concat(app.aliases || [], [app.keywords || ""]), needle);
+      var appBroad = bestScore([app.description || ""], needle);
       var score = Math.max(appScore, appBroad > 0 ? appBroad - 100 : 0);
       if (!needle) score = 1;
-      if (score <= 0) return;
-      rows.push({
-        type: "app",
-        group: "application",
-        appId: app.id,
-        title: title,
-        appTitle: title,
-        app: app,
-        score: score,
-        exact: appScore === 1000,
-        focused: app.id === focused,
-        order: title + "\u0000" + app.id,
-        needs: [],
-      });
+      if (score > 0) {
+        rows.push({
+          type: "app",
+          group: "application",
+          appId: app.id,
+          title: title,
+          appTitle: title,
+          app: app,
+          score: score,
+          exact: appScore === 1000,
+          focused: app.id === focused,
+          order: title + "\u0000" + app.id,
+          needs: [],
+        });
+      }
 
       (cmdByApp[app.id] || []).forEach(function (command) {
         var label = command.label || command.name || "";
@@ -145,7 +197,7 @@
           score: value,
           exact: labelScore === 1000 || aliasScore === 1000,
           focused: app.id === focused,
-          order: label + "\u0000" + String(command.name || ""),
+          order: label + "\u0000" + String(command.name || "") + "\u0000" + app.id,
           destination: title + (command.name ? " · " + command.name : ""),
           needs: commandNeeds(command),
         });
@@ -154,36 +206,27 @@
 
     (opts.tours || []).forEach(function (tour) {
       if (opts.appFilter && tour.id !== opts.appFilter) return;
-      var score = bestScore([tour.title, tour.id], needle);
+      var title = tour.title || tour.id;
+      var score = bestScore([title, tour.id], needle);
       if (!needle) score = 1;
       if (score <= 0) return;
       rows.push({
         type: "tour",
         group: "help",
         appId: tour.id,
-        appTitle: tour.title,
-        title: tour.title,
-        summary: "",
+        appTitle: tour.appTitle || tour.id,
+        title: title,
+        summary: tour.summary || "",
         score: score,
-        exact: false,
+        exact: bestScore([title], needle) === 1000,
         focused: tour.id === focused,
-        order: tour.title + "\u0000" + tour.id,
-        destination: tour.title,
+        order: title + "\u0000" + tour.id,
+        destination: tour.appTitle || tour.id,
         needs: [],
       });
     });
 
-    rows.sort(function (a, b) {
-      if (b.score !== a.score) return b.score - a.score;
-      if (a.exact !== b.exact) return a.exact ? -1 : 1;
-      if (a.focused !== b.focused) return a.focused ? -1 : 1;
-      var group = GROUP_ORDER[a.group] - GROUP_ORDER[b.group];
-      if (group !== 0) return group;
-      var byTitle = compareText(a.title, b.title);
-      if (byTitle !== 0) return byTitle;
-      return a.order < b.order ? -1 : (a.order > b.order ? 1 : 0);
-    });
-    return rows;
+    return orderRows(rows);
   }
 
   window.GBPaletteRank = {
@@ -191,6 +234,7 @@
     fold: fold,
     compareText: compareText,
     scoreText: scoreText,
+    compareRows: compareRows,
     commandNeeds: commandNeeds,
     GROUP_ORDER: GROUP_ORDER,
   };

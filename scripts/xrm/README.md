@@ -10,9 +10,16 @@ and writes the result to a GB XRM SQLite target.
 | Path | Purpose |
 |------|---------|
 | `scripts/xrm/import_entities.py` | Importer CLI and SQLite target writer |
+| `scripts/xrm/import_forms.py` | Legacy form runs/prompts importer (dry run by default) |
 | `scripts/xrm/categories.py` | Canonical taxonomy and legacy `kind`/`contact_type` mapping |
+| `scripts/xrm/integrity.py` | Pure portfolio rules (category, name, flags, tags) |
+| `scripts/xrm/pipeline_integrity.py` | Pure pipeline stage/deal rules and default phases |
+| `scripts/xrm/validate_integrity.py` | Integrity validator and repair CLI |
 | `scripts/xrm/fixtures/sample_contacts.jsonl` | Synthetic fixture (example.com only) |
+| `scripts/xrm/fixtures/sample_forms.jsonl` | Synthetic form-run/prompt fixture (example.com only) |
 | `scripts/tests/test_xrm_import_entities.py` | Offline unit tests |
+| `scripts/tests/test_xrm_import_forms.py` | Offline form-state importer tests |
+| `scripts/tests/test_xrm_validate_integrity.py` | Offline integrity/repair tests |
 
 ## Usage
 
@@ -162,10 +169,78 @@ example:
   `kind`/`contact_type`, `source`, `status`, `tags`, `owner`, `domain` and
   `do_not_contact`.
 
+## Form runs and prompts (autopilot state)
+
+`scripts/xrm/import_forms.py` imports the legacy autopilot state that the
+runtime stores in `xrm_form_fill_runs` and `xrm_prompts`. It is dry-run by
+default and never sends or submits anything:
+
+```bash
+python3 scripts/xrm/import_forms.py --source scripts/xrm/fixtures/sample_forms.jsonl
+python3 scripts/xrm/import_forms.py --source scripts/xrm/fixtures/sample_forms.jsonl \
+  --target /tmp/xrm_forms_target.db --apply
+```
+
+Records use `kind: form_run` or `kind: prompt`. A run is keyed by `legacy_id`
+and must have a `url`; a prompt is keyed by `(slug, version)`. Missing facts,
+the field map, evidence, the Browser session and the screenshot URL are kept as
+JSON. A historical `submitted` run is never reopened by a later draft status.
+Prompts are versioned; the runtime loads the active version by slug.
+
+## Integrity validation and repair (portfolios and pipelines)
+
+`scripts/xrm/validate_integrity.py` validates the migrated target and repairs a
+deterministic subset of defects. It is dry-run by default: an existing target is
+opened read-only and nothing is created or written. `--apply` persists the plan;
+running it again reports zero repairs, because every repair is derived from the
+stored rows.
+
+```bash
+# Dry run: report violations and the repair plan
+python3 scripts/xrm/validate_integrity.py --target /tmp/xrm_target.db
+
+# Apply, then verify idempotency
+python3 scripts/xrm/validate_integrity.py --target /tmp/xrm_target.db --apply
+python3 scripts/xrm/validate_integrity.py --target /tmp/xrm_target.db
+```
+
+The portfolio checks read `accounts`, `contacts` and `leads` (the tables the
+importer writes):
+
+| Check | Repair |
+|-------|--------|
+| `category` is the canonical slug implied by `legacy_kind`/`legacy_contact_type` | rewrite `category` |
+| a lead lives only in `leads`, and a portfolio row is never a lead | rewrite `category` (`other` when the legacy row really was a lead) |
+| `normalized_name` equals the normalised display name | rewrite it |
+| `do_not_contact` is a 0/1 flag | normalise it |
+| `tags` is a JSON array | normalise it |
+| a contact points at an existing account | reported as **unrepairable** (never clears a real link) |
+
+Pipeline checks run only when `pipelines`, `pipeline_stages` and/or `deals`
+exist (`xrm_`-prefixed names are also accepted). The phase catalogue mirrors
+`botxrm/src/pipeline_defaults.rs` and the six legacy stages mirror
+`botxrm/src/stages.rs`:
+
+| Check | Repair |
+|-------|--------|
+| stage order is unique/contiguous | renumber 1..N by the stored order |
+| stage `key` is unique and non-empty; `label` is set | derive from the name, suffix duplicates |
+| `probability` is 0..100 and terminal semantics agree | clamp; won = 100, lost = 0; only one won and one lost stage |
+| a pipeline has no stages | seed the category's default phases |
+| a pipeline has no won/lost stage | insert the category's terminal phase (deterministic id) |
+| a deal disagrees with its stage | sync `stage_id`, `stage`, `probability`, `won` |
+| a deal references an unknown stage | fall back to the pipeline's first stage |
+| duplicate default pipelines / unknown category | reported as **unrepairable** |
+
+Exit status: `0` when nothing is unrepairable, `1` when a manual issue remains,
+`2` on an unreadable target.
+
 ## Tests
 
 ```bash
 python3 -m unittest scripts.tests.test_xrm_import_entities -v
+python3 -m unittest scripts.tests.test_xrm_import_forms -v
+python3 -m unittest scripts.tests.test_xrm_validate_integrity -v
 ```
 
 The suite is offline and covers category mapping, org/person splitting,

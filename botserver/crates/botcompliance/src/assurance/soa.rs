@@ -16,7 +16,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 use crate::assurance::evidence::{
-    classify_control, AssurancePolicy, ControlAssurance, EvidenceItem,
+    AssurancePolicy, ControlAssurance, EvidenceItem, classify_control,
 };
 use crate::assurance::risk_register::{RiskLifecycle, RiskRecord};
 

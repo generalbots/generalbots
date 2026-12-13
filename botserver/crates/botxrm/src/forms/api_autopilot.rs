@@ -169,6 +169,7 @@ fn advance_task(
         }
     }
     let mut field_map = map::build(&fields, &facts, &hints);
+    field_map.submit_selector = scan::submit_selector(html);
     let low_confidence = field_map
         .fields
         .iter()

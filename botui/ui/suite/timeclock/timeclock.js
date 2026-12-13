@@ -45,20 +45,27 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("timeclock");
         var z = document.getElementById("tc-zone");
         var now = new Date();
         if (c) {
-            var h = String(now.getHours()).padStart(2, "0");
-            var m = String(now.getMinutes()).padStart(2, "0");
-            var s = String(now.getSeconds()).padStart(2, "0");
-            c.textContent = h + ":" + m + ":" + s;
+            if (typeof window.GBDateTime !== "undefined" && window.GBDateTime.formatClock) {
+                c.textContent = window.GBDateTime.formatClock(now);
+            } else {
+                var h = String(now.getHours()).padStart(2, "0");
+                var m = String(now.getMinutes()).padStart(2, "0");
+                var s = String(now.getSeconds()).padStart(2, "0");
+                c.textContent = h + ":" + m + ":" + s;
+            }
         }
         if (d) {
             try {
-                var opts = { weekday: "long", year: "numeric", month: "long", day: "numeric" };
-                d.textContent = gbFormatDate(now, opts);
+                d.textContent =
+                    typeof window.GBDateTime !== "undefined" && window.GBDateTime.formatDateLong
+                        ? window.GBDateTime.formatDateLong(now)
+                        : gbFormatDate(now, { weekday: "long", year: "numeric", month: "long", day: "numeric" });
             } catch (e) {
                 d.textContent = now.toDateString();
             }
         }
-        if (z && !z.textContent) {
+        if (z) {
+            // Refresh every tick: the offset changes at a DST transition.
             var tz = "UTC";
             var offsetMin = -now.getTimezoneOffset();
             try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch (e) { tz = "UTC"; }
@@ -106,7 +113,20 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("timeclock");
     });
     async function loadEmployees() {
         var select = document.getElementById("tc-employee");
+        var manual = document.getElementById("tc-employee-manual");
         if (!select) return;
+        function useManual(message) {
+            select.hidden = true;
+            select.disabled = true;
+            select.removeAttribute("name");
+            if (manual) {
+                manual.hidden = false;
+                manual.disabled = false;
+                manual.focus();
+            }
+            setStatus(message, true);
+            if (manual) manual.setAttribute("aria-describedby", "tc-status");
+        }
         try {
             var resp = await fetch("/api/hr/employees", { credentials: "same-origin" });
             if (!resp.ok) throw new Error("HTTP " + resp.status);
@@ -121,10 +141,20 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("timeclock");
                 option.textContent = emp.name || emp.full_name || emp.email || emp.id;
                 select.appendChild(option);
             });
+            if (!list.length) {
+                useManual(t("timeclock-employees-failed", "Could not load employees. Enter an employee id instead."));
+                return;
+            }
+            select.hidden = false;
+            select.disabled = false;
+            select.name = "employee_id";
+            if (manual) {
+                manual.hidden = true;
+                manual.disabled = true;
+            }
             if (current) select.value = current;
         } catch (err) {
-            setStatus(t("timeclock-employees-failed", "Could not load employees. Enter an employee id instead."), true);
-            select.setAttribute("aria-describedby", "tc-status");
+            useManual(t("timeclock-employees-failed", "Could not load employees. Enter an employee id instead."));
         }
     }
 

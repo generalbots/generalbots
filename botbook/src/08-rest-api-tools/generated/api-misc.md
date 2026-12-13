@@ -192,12 +192,12 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
-| GET | `/api/contacts/:param/tasks` | schema not modeled | no | `botserver/crates/botcontacts/src/tasks_routes.rs` |
-| POST | `/api/contacts/:param/tasks/create` | schema not modeled | no | `botserver/crates/botcontacts/src/tasks_routes.rs` |
-| GET | `/api/contacts/:param/tasks/stats` | schema not modeled | no | `botserver/crates/botcontacts/src/tasks_routes.rs` |
-| GET | `/api/contacts/:param/tasks/workload` | schema not modeled | no | `botserver/crates/botcontacts/src/tasks_routes.rs` |
+| GET | `/api/contacts/:param/tasks` | schema not modeled | no | `botserver/crates/botxrm/src/tasks_routes.rs` |
+| POST | `/api/contacts/:param/tasks/create` | schema not modeled | no | `botserver/crates/botxrm/src/tasks_routes.rs` |
+| GET | `/api/contacts/:param/tasks/stats` | schema not modeled | no | `botserver/crates/botxrm/src/tasks_routes.rs` |
+| GET | `/api/contacts/:param/tasks/workload` | schema not modeled | no | `botserver/crates/botxrm/src/tasks_routes.rs` |
 | GET | `/api/contacts/search` | registered in src/main_module/routes/misc_handlers.rs | yes | `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` |
-| GET | `/contacts/:param/events` | schema not modeled | no | `botserver/crates/botcontacts/src/calendar_routes.rs` |
+| GET | `/contacts/:param/events` | schema not modeled | no | `botserver/crates/botxrm/src/calendar_routes.rs` |
 
 ## `conversation-autotasks`
 
@@ -206,6 +206,14 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 | GET | `/api/conversation-autotasks` | schema not modeled | no | `botserver/src/main_module/routes/conversation_autotasks/mod.rs` |
 | ANY | `/api/conversation-autotasks/:param` | schema not modeled | no | `botserver/src/main_module/routes/conversation_autotasks/mod.rs` |
 | POST | `/api/conversation-autotasks/:param/cancel` | schema not modeled | no | `botserver/src/main_module/routes/conversation_autotasks/mod.rs` |
+
+## `crm`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| ANY | `/api/crm/:param` | schema not modeled | no | `botserver/crates/botxrm/src/compat/mod.rs` |
+| GET | `/crm` | schema not modeled | no | `botserver/src/main_module/server/run_axum_server.rs` |
+| GET | `/crm/:param` | schema not modeled | no | `botserver/src/main_module/server/run_axum_server.rs` |
 
 ## `deploy`
 
@@ -249,12 +257,5 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 | GET | `/api/dns/list` | schema not modeled | no | `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` |
 | POST | `/api/dns/register` | schema not modeled | no | `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` |
 | POST | `/api/dns/remove` | schema not modeled | no | `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` |
-| GET | `/api/dns/search` | schema not modeled | no | `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` |
-
-## `domains`
-
-| Method | Path | Summary | Inventory | Registered in |
-|---|---|---|---|---|
-| GET | `/api/domains/resolve` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
 
 [All families](./README.md)

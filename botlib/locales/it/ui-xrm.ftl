@@ -369,6 +369,13 @@ xrm-task-open-failed = Impossibile aprire il Browser
 xrm-task-no-url = Questo task non ha un URL
 xrm-task-no-run = Questo task non ha un'esecuzione di compilazione
 xrm-task-record-failed = Impossibile registrare l'esito
+xrm-task-fill-submit = Compila e invia
+xrm-task-submit-confirm = Compilare la pagina e inviarla nel Browser? Verifica prima il consenso.
+xrm-task-submit-blocked = Questo modulo non è ancora pronto per l'invio
+xrm-task-no-submit-control = Impossibile trovare il pulsante di invio
+xrm-task-fill-failed = Impossibile compilare il modulo
+xrm-task-submit-failed = Impossibile inviare il modulo
+xrm-task-no-session = Apri prima il modulo nel Browser
 
 # #3473 — pipeline move with forecast preview
 xrm-move-stage = Sposta alla fase
@@ -389,3 +396,16 @@ xrm-move-required = Campi obbligatori
 xrm-move-missing = Campi obbligatori mancanti: {$fields}
 xrm-move-preview-failed = Anteprima non disponibile. Riprova.
 xrm-move-same-stage = Già in questa fase
+
+# #3604 — ambito esplicito della selezione multipla
+bulk-select-page = Seleziona questa pagina
+bulk-clear-selection = Cancella selezione
+bulk-scope-none = Nessuna riga selezionata
+bulk-scope-page = {$count} selezionati in questa pagina
+bulk-scope-mixed = {$count} selezionati, {$offPage} fuori da questa pagina
+bulk-selected-page = {$count} righe selezionate in questa pagina
+bulk-cleared = Selezione cancellata
+bulk-scope-filter-cleared = I filtri sono cambiati. Selezione cancellata — rivedi le nuove righe prima di agire.
+bulk-preview-delete = Eliminare {$count} record selezionati? {$offPage} sono fuori dalla pagina corrente. Questa azione non può essere annullata.
+bulk-result-summary = {$succeeded} riusciti, {$skipped} saltati, {$failed} non riusciti.
+bulk-retry-failed = Riprova {$count} non riusciti

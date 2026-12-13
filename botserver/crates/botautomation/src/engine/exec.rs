@@ -31,7 +31,12 @@ struct SpanFinish {
 mod exec_helpers;
 use exec_helpers::*;
 
-fn meter(state: &crate::state::AutomationService, org_id: Option<Uuid>, tokens: (i32, i32), vm_seconds: i32) {
+fn meter(
+    state: &crate::state::AutomationService,
+    org_id: Option<Uuid>,
+    tokens: (i32, i32),
+    vm_seconds: i32,
+) {
     let total = tokens.0.saturating_add(tokens.1);
     if total == 0 && vm_seconds == 0 {
         return;
@@ -46,9 +51,7 @@ fn meter(state: &crate::state::AutomationService, org_id: Option<Uuid>, tokens: 
         }
     }
     if vm_seconds > 0 {
-        if let Err(e) =
-            metering::record_usage(&mut conn, org_id, "vm_seconds", vm_seconds as f64)
-        {
+        if let Err(e) = metering::record_usage(&mut conn, org_id, "vm_seconds", vm_seconds as f64) {
             tracing::error!("automation metering vm_seconds failed: {e}");
         }
     }
@@ -138,11 +141,7 @@ async fn deliver_call(ctx: &Arc<RunCtx>) -> StepResult {
     Ok((doc.to_string(), 0, 0))
 }
 
-async fn fork_call(
-    ctx: &Arc<RunCtx>,
-    step: &PlanStep,
-    parent_span: Option<Uuid>,
-) -> StepResult {
+async fn fork_call(ctx: &Arc<RunCtx>, step: &PlanStep, parent_span: Option<Uuid>) -> StepResult {
     let children = match step.input.get("children").and_then(|c| c.as_array()) {
         Some(children) => children.clone(),
         None => Vec::new(),
@@ -161,7 +160,10 @@ async fn fork_call(
             .and_then(|n| n.as_str())
             .unwrap_or("child")
             .to_string();
-        let tool = child.get("tool").and_then(|t| t.as_str()).map(str::to_string);
+        let tool = child
+            .get("tool")
+            .and_then(|t| t.as_str())
+            .map(str::to_string);
         let input = child.get("input").cloned().unwrap_or_else(|| json!({}));
         let child_step = PlanStep {
             id: format!("{}:{}", step.id, name),
@@ -175,10 +177,16 @@ async fn fork_call(
         set.spawn(async move {
             let input_ref =
                 serde_json::to_string(&child_step.input).unwrap_or_else(|_| "{}".to_string());
-            let span = pool_conn(&ctx2.state, "fork child span")
-                .and_then(|mut c| {
-                    insert_span(&mut c, ctx2.run_id, parent_span, "fork", &child_step.name, &input_ref)
-                });
+            let span = pool_conn(&ctx2.state, "fork child span").and_then(|mut c| {
+                insert_span(
+                    &mut c,
+                    ctx2.run_id,
+                    parent_span,
+                    "fork",
+                    &child_step.name,
+                    &input_ref,
+                )
+            });
             let result = match child_step.kind.as_str() {
                 "tool" => tool_call(&ctx2, &child_step),
                 _ => llm_call(&ctx2, &child_step),
@@ -320,8 +328,7 @@ pub(crate) async fn run_plan(ctx: Arc<RunCtx>, plan: Vec<PlanStep>) -> ExecRepor
             }
             // No progress possible: circular or unresolved dependency graph.
             for step in &todo {
-                let reason =
-                    format!("skipped: circular or unresolved dependencies ({})", step.id);
+                let reason = format!("skipped: circular or unresolved dependencies ({})", step.id);
                 outcomes.insert(step.id.clone(), StepOutcome::skipped(step, reason));
             }
             todo.clear();
@@ -342,10 +349,7 @@ pub(crate) async fn run_plan(ctx: Arc<RunCtx>, plan: Vec<PlanStep>) -> ExecRepor
             let sem2 = sem.clone();
             set.spawn(async move {
                 let Ok(permit) = sem2.acquire_owned().await else {
-                    return StepOutcome::skipped(
-                        &step,
-                        "executor semaphore closed".to_string(),
-                    );
+                    return StepOutcome::skipped(&step, "executor semaphore closed".to_string());
                 };
                 let outcome = execute_step(ctx2, step, dep_outputs).await;
                 drop(permit);

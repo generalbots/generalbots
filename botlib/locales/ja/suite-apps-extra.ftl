@@ -16,6 +16,13 @@ player-next = 次へ
 player-volume = 音量
 settings-shared-links = 共有リンク
 workspace-members = メンバー
+workspace-members-loading = メンバーを読み込み中...
+workspace-members-empty-title = メンバーはまだいません
+workspace-members-empty-desc = このワークスペースで共同作業する人を招待してください。
+workspace-members-restricted-title = メンバーへのアクセスは制限されています
+workspace-members-restricted-desc = あなたのロールではこのワークスペースのメンバーを表示できません。
+workspace-members-unavailable-title = メンバーを利用できません
+workspace-members-unavailable-desc = メンバー一覧を読み込めませんでした。
 
 # ---- #2303: app logic i18n (tax/fraud/vision/minutes/brazil/timeclock/plan/docs) ----
 tax-empty-nfe = NF-eが見つかりません

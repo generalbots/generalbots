@@ -1,5 +1,7 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/memory/memory-layout.css?v=1" />
+<link rel="stylesheet" href="/suite/memory/memory-layout.css?v=2" />
+<link rel="stylesheet" href="/suite/memory/memory-review.css?v=1" />
+<link rel="stylesheet" href="/suite/css/entity-chat-app.css" />
 
 <div class="gb-app mem-app" id="memory-app" data-gb-app="memory">
   <header class="mem-header">
@@ -8,28 +10,47 @@
       <span class="mem-subtitle" id="mem-count" aria-live="polite"></span>
     </div>
     <div class="mem-header-actions">
-      <!-- #1886 — Settings → Memory is the single editor. The app keeps its
-           read/export value and hands every edit to Settings. -->
+      <button type="button" class="mem-btn ghost" id="mem-ask" data-entity-chat-trigger
+              data-i18n="entity-chat-open">Ask assistant</button>
       <button type="button" class="mem-btn ghost" id="mem-manage" data-i18n="memory-edit-in-settings">Edit in Settings</button>
       <button type="button" class="mem-btn ghost" id="mem-export" data-i18n="action-export">Export</button>
       <button type="button" class="mem-btn ghost" id="mem-import" data-i18n="action-import">Import</button>
-      <button type="button" class="mem-btn primary" id="mem-add">Add</button>
+      <button type="button" class="mem-btn primary" id="mem-add" data-i18n="action-add">Add</button>
     </div>
   </header>
 
   <div class="mem-privacy-banner" role="note">
-    <strong data-i18n="memory-privacy-label">Privacy:</strong> memories are scoped to your workspace branch. Private items are visible only to you;
-    shared branch items are visible to members of the same workspace. Nothing is published across organizations.
+    <strong data-i18n="memory-privacy-label">Privacy:</strong> <span data-i18n="memory-privacy-body">memories are scoped to your workspace branch. Private items are visible only to you; shared branch items are visible to members of the same workspace.</span>
   </div>
 
   <div class="mem-toolbar">
     <input type="search" id="mem-search" data-i18n-placeholder="memory-placeholder-search" data-i18n-aria-label="memory-placeholder-search" />
+    <label class="mem-filter">
+      <span data-i18n="memory-filter-source">Source</span>
+      <select id="mem-source-filter" data-i18n-aria-label="memory-filter-source">
+        <option value="" data-i18n="memory-filter-all-sources">All sources</option>
+      </select>
+    </label>
+    <label class="mem-filter">
+      <span data-i18n="memory-filter-date">Date</span>
+      <select id="mem-date-filter" data-i18n-aria-label="memory-filter-date">
+        <option value="" data-i18n="memory-filter-any-date">Any date</option>
+        <option value="today" data-i18n="memory-filter-today">Today</option>
+        <option value="7d" data-i18n="memory-filter-7d">Last 7 days</option>
+        <option value="30d" data-i18n="memory-filter-30d">Last 30 days</option>
+      </select>
+    </label>
     <div class="mem-chip-row" id="mem-kind-chips" role="group" data-i18n-aria-label="memory-aria-filter-kind"></div>
   </div>
 
-  <div class="mem-state" id="mem-state" role="status"></div>
+  <div class="mem-state" id="mem-state" role="status" aria-live="polite"></div>
 
-  <div class="mem-grid" id="mem-grid"></div>
+  <div class="mem-layout">
+    <div class="mem-list" id="mem-list" role="listbox" data-i18n-aria-label="memory-list-label"></div>
+    <section class="mem-detail" id="mem-detail" aria-live="polite" data-i18n-aria-label="memory-detail-label">
+      <div class="mem-detail-empty" data-i18n="memory-detail-empty">Select a memory to review it.</div>
+    </section>
+  </div>
 
   <div class="mem-modal" id="mem-modal" role="dialog" aria-modal="true" aria-labelledby="mem-modal-title">
     <div class="mem-backdrop" data-mem-close="1"></div>
@@ -63,7 +84,7 @@
     <div class="mem-modal-box">
       <h3 class="mem-modal-title" id="mem-import-title" data-i18n="memory-import-title">Import Memories</h3>
       <div class="mem-field">
-        <label for="mem-import-file">JSON file (array of {kind, content} objects)</label>
+        <label for="mem-import-file" data-i18n="memory-import-file-label">JSON file (array of {kind, content} objects)</label>
         <input type="file" id="mem-import-file" accept=".json,application/json" />
       </div>
       <div class="mem-field mem-check-field">
@@ -79,10 +100,11 @@
   </div>
 </div>
 
-<script src="/suite/memory/memory-state.js?v=1"></script>
-<script src="/suite/memory/memory-modals.js?v=1"></script>
+<script src="/suite/js/entity-chat.js?v=1"></script>
+<script src="/suite/js/entity-chat-app.js?v=1"></script>
+<script src="/suite/memory/memory-state.js?v=2"></script>
+<script src="/suite/memory/memory-modals.js?v=2"></script>
 <script>
-  // #1886 — manage deep-links to Settings; Add uses the local modal (no capture-phase override).
   (function () {
     "use strict";
     function openSettingsMemory() {
@@ -93,8 +115,6 @@
       window.location.href = "/suite/settings/index.html#memory";
     }
     var manage = document.getElementById("mem-manage");
-    if (manage) {
-      manage.addEventListener("click", openSettingsMemory);
-    }
+    if (manage) manage.addEventListener("click", openSettingsMemory);
   })();
 </script>

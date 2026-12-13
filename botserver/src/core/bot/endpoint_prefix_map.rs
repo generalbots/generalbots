@@ -30,6 +30,8 @@ pub(crate) static ENDPOINT_PREFIX_APPS: &[(&str, &str)] = &[
     ("/api/cloud", "store"),
     ("/api/compliance", "compliance"),
     ("/api/contacts", "people"),
+    // #3327 — pre-#3329 /api/crm/* is a 410 tombstone pointing at /api/xrm/*.
+    ("/api/crm", "xrm"),
     ("/api/xrm", "xrm"),
     ("/api/dashboards", "analytics"),
     ("/api/database", "database"),

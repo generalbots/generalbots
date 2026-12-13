@@ -133,9 +133,14 @@
             select.disabled = save.disabled = reload.disabled = body.disabled = true;
             info.textContent = publish ? t.pending : t.loading;
             const slug = select.value;
+            const previous = current();
             try {
                 const record = await api("prompts/" + slug, publish ?
-                    { body: body.value, version: current().version } : undefined, publish ? "PUT" : "GET");
+                    { body: body.value, version: previous.version } : undefined, publish ? "PUT" : "GET");
+                if (publish && (!record || record.source !== "branch" || !record.can_edit
+                    || !(record.version > previous.version) || record.body !== body.value)) {
+                    throw Object.assign(new Error(), { status: 409 });
+                }
                 drafts.set(slug, { ...record, draft: record.body });
                 body.value = record.body;
                 sync(publish ? t.published : "");
@@ -296,8 +301,11 @@
                     save.disabled = true;
                     message.textContent = t.pending;
                     try {
-                        await api("hunt/apply", { url, lane: selected, confirm: true, expected_proposal: proposal });
-                        message.textContent = t.saved;
+                        const applied = await api("hunt/apply", { url, lane: selected, confirm: true, expected_proposal: proposal });
+                        if (!applied || applied.written !== true || !applied.run_id || applied.status !== "applied") {
+                            throw Object.assign(new Error(), { status: 409 });
+                        }
+                        message.textContent = t.saved + " · " + String(applied.run_id).slice(0, 8);
                         explain.remove();
                         save.remove();
                         await reloadQueue();

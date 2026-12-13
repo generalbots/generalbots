@@ -33,10 +33,16 @@ pub async fn apply_autotask_outcome(
     let (org_id, branch_id) = get_bot_context();
     let user_id = user.user_id;
     let is_admin = user.is_admin();
-    if body.run_id.trim().is_empty() {
+    let requested_run = body.run_id.trim();
+    if requested_run.is_empty() {
         return Err(GoalsError::Validation("run_required".to_string()));
     }
-    let run_id = body.run_id.clone();
+    // Canonicalize the UUID so a replayed approval with different casing or
+    // braces derives the same `goal-run:<run>:<slot>` marker (#3375).
+    let run_id = requested_run
+        .parse::<Uuid>()
+        .map_err(|_| GoalsError::Validation("invalid_run_id".to_string()))?
+        .to_string();
     let marker_text = marker(&run_id, body.slot);
 
     let result = tokio::task::spawn_blocking(move || {

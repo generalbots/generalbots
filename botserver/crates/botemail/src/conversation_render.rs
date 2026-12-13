@@ -409,6 +409,18 @@ pub(crate) fn detail_html(
         }
     }
 
+    // #3486 — the context panel resolves access again when it loads: the
+    // conversation was already checked for this caller, and the panel repeats
+    // the check for the related records and the assistant.
+    if let Err(e) = write!(
+        html,
+        r##"<div class="mail-thread-context-slot" hx-get="/api/ui/email/thread/{id}/context?folder={folder}" hx-trigger="load" hx-swap="innerHTML"><div class="loading-state" role="status" aria-live="polite"><div class="spinner" aria-hidden="true"></div><span data-i18n="gb-state-loading">Loading…</span></div></div>"##,
+        id = conversation.id,
+        folder = botsecurity_core::validation::sanitize_html(folder),
+    ) {
+        log::warn!("Failed to render the conversation context slot: {e}");
+    }
+
     html.push_str("</div>");
     html
 }

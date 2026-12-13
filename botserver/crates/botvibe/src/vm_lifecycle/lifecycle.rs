@@ -155,9 +155,26 @@ impl VmLifecycle {
     /// otherwise collide with a production container and break the host.
     pub fn is_protected_container_name(name: &str) -> bool {
         const PROTECTED: &[&str] = &[
-            "bot", "system", "tables", "cache", "drive", "vault", "directory",
-            "proxy", "dns", "email", "meet", "vectordb", "llm", "alm",
-            "alm-ci", "table-editor", "vibe", "vibe-runner", "host", "incus",
+            "bot",
+            "system",
+            "tables",
+            "cache",
+            "drive",
+            "vault",
+            "directory",
+            "proxy",
+            "dns",
+            "email",
+            "meet",
+            "vectordb",
+            "llm",
+            "alm",
+            "alm-ci",
+            "table-editor",
+            "vibe",
+            "vibe-runner",
+            "host",
+            "incus",
         ];
         let lower = name.to_ascii_lowercase();
         PROTECTED.contains(&lower.as_str())
@@ -278,7 +295,11 @@ impl VmLifecycle {
     /// #924 — optional lookup that distinguishes "no row" (Ok(None)) from a
     /// real database failure (Err), so callers never treat a transient DB
     /// error as "not found".
-    pub(crate) fn lookup_opt(&self, project_id: &Uuid, env: &str) -> Result<Option<VmInstance>, String> {
+    pub(crate) fn lookup_opt(
+        &self,
+        project_id: &Uuid,
+        env: &str,
+    ) -> Result<Option<VmInstance>, String> {
         let mut conn = self.conn()?;
         let result = diesel::sql_query(
             "SELECT id, project_id, org_id, branch_id, project_name, env, tier, status, container_name, runner_enabled, error, created_at, updated_at
@@ -297,7 +318,10 @@ impl VmLifecycle {
     /// #2648 — find the tenant that owns a container name. Used before an
     /// existing Incus instance is adopted so one branch cannot take over
     /// another branch's VM.
-    pub(crate) fn lookup_by_container_name(&self, container_name: &str) -> Result<Option<VmInstance>, String> {
+    pub(crate) fn lookup_by_container_name(
+        &self,
+        container_name: &str,
+    ) -> Result<Option<VmInstance>, String> {
         let mut conn = self.conn()?;
         let result = diesel::sql_query(
             "SELECT id, project_id, org_id, branch_id, project_name, env, tier, status, container_name, runner_enabled, error, created_at, updated_at

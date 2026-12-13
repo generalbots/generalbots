@@ -214,6 +214,11 @@ pub(super) static XRM_SALES_AND_COMPLIANCE: &[ApiEndpoint] = &[
             summary: "List channel templates (email, WhatsApp, social, SMS)",
         },
         ApiEndpoint {
+            method: "GET",
+            path: "/api/xrm/templates/:id/impact",
+            summary: "List scheduled messages a template edit would affect",
+        },
+        ApiEndpoint {
             method: "POST",
             path: "/api/xrm/templates",
             summary: "Create a channel template with variables",
@@ -289,6 +294,21 @@ pub(super) static XRM_SALES_AND_COMPLIANCE: &[ApiEndpoint] = &[
             method: "GET",
             path: "/api/compliance/frameworks/:framework_id/export.csv",
             summary: "Audit-ready compliance scorecard CSV export",
+        },
+        ApiEndpoint {
+            method: "GET",
+            path: "/api/compliance/frameworks/:framework_id/soa",
+            summary: "ISO 27001 Statement of Applicability generated from the risk register",
+        },
+        ApiEndpoint {
+            method: "GET",
+            path: "/api/compliance/frameworks/:framework_id/soa.csv",
+            summary: "Statement of Applicability CSV with documented/tested/operating evidence status",
+        },
+        ApiEndpoint {
+            method: "GET",
+            path: "/api/compliance/risks/register",
+            summary: "Normalized ISO 27001 risk register with validation defects",
         },
         ApiEndpoint {
             method: "POST",

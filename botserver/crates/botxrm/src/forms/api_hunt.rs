@@ -3,17 +3,19 @@
 use std::sync::Arc;
 
 use axum::{
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
     Json,
 };
 use diesel::prelude::*;
 use serde::Deserialize;
 use serde_json::Value;
+use uuid::Uuid;
 
 use crate::CrateState;
 
-use super::api::{bad_request, bot_for_branch, db_err, not_found, scope};
+use super::api::{bad_request, bot_for_branch, db_err, not_found, org_for_branch, scope};
+use super::harvest_runs;
 use super::hunt;
 use super::prompts;
 use super::scan;
@@ -52,8 +54,9 @@ pub(super) async fn hunt_dry_run(
     })))
 }
 
-// A rotating page nonce changes the raw HTML hash and derived task key,
-// even when every reviewed contact, field and routing choice is identical.
+// A rotating page nonce changes the raw HTML fingerprint even when every
+// reviewed contact, field and routing choice is identical. The reviewed fields
+// exclude the fingerprint; the task key is derived from the URL, not the HTML.
 fn reviewed_fields(mut proposal: Value) -> Value {
     if let Some(object) = proposal.as_object_mut() {
         object.remove("fingerprint");
@@ -77,29 +80,37 @@ pub(super) async fn hunt_apply(
     if request.url.trim().is_empty() {
         return Err(bad_request("url is required"));
     }
+    let expected = request.expected_proposal.clone().ok_or_else(|| {
+        bad_request("preview the page first; expected_proposal is required to apply")
+    })?;
     let html = hunt_html(&request).await?;
     let mut proposal = hunt::analyze(&request.url, &html);
-    if let Some(expected) = request.expected_proposal {
-        let fresh = serde_json::to_value(&proposal).map_err(db_err)?;
-        if reviewed_fields(expected) != reviewed_fields(fresh) {
-            return Err((StatusCode::CONFLICT, "page changed since preview".to_string()));
-        }
+    let fresh = serde_json::to_value(&proposal).map_err(db_err)?;
+    if reviewed_fields(expected) != reviewed_fields(fresh) {
+        return Err((StatusCode::CONFLICT, "page changed since preview".to_string()));
     }
-    if let Some(lane) = request.lane.filter(|value| !value.trim().is_empty()) {
+    if let Some(raw) = request.lane.filter(|value| !value.trim().is_empty()) {
+        let lane = hunt::normalize_lane(&raw)
+            .ok_or_else(|| bad_request("unknown lane"))?
+            .to_string();
         proposal.lane = lane.clone();
         proposal.programme_form.lane = lane.clone();
         proposal.task.lane = lane;
         proposal.task.priority = hunt::lane_priority(&proposal.task.lane);
     }
+    let actor = crate::scope::email_from_jwt(&headers)
+        .or_else(|| crate::scope::email_from_session(&headers));
     let mut conn = state.db_pool.get().map_err(db_err)?;
     let (org_id, branch_id) = scope(&headers, &mut conn);
     let bot_id = bot_for_branch(&mut conn, branch_id);
     let result = conn
-        .transaction(|db| hunt::apply(db, org_id, branch_id, bot_id, &proposal))
+        .transaction(|db| hunt::apply(db, org_id, branch_id, bot_id, &proposal, actor.as_deref()))
         .map_err(db_err)?;
     Ok(Json(serde_json::json!({
         "dry_run": false,
         "written": true,
+        "run_id": result.run_id,
+        "status": super::harvest_runs::RUN_APPLIED,
         "programme_form_id": result.programme_form_id,
         "contact_id": result.contact_id,
         "task_id": result.task_id,
@@ -117,14 +128,31 @@ fn check_slug(slug: &str) -> Result<(), (StatusCode, String)> {
     }
 }
 
-fn prompt_json(slug: &str, prompt: prompts::XrmPrompt, can_edit: bool) -> Json<Value> {
+fn prompt_json(
+    slug: &str,
+    prompt: prompts::XrmPrompt,
+    can_edit: bool,
+    source: &str,
+) -> Json<Value> {
     Json(serde_json::json!({
+        "id": prompt.id,
         "slug": slug,
         "version": prompt.version,
         "body": prompt.body,
+        "is_active": prompt.is_active,
         "metadata": prompt.metadata,
+        "source": source,
+        "published_at": prompt.created_at,
         "can_edit": can_edit,
     }))
+}
+
+fn authenticated_branch(
+    headers: &HeaderMap,
+    conn: &mut PgConnection,
+) -> Result<Uuid, (StatusCode, String)> {
+    crate::scope::branch_from_jwt(headers, conn)
+        .ok_or((StatusCode::UNAUTHORIZED, "authentication required".to_string()))
 }
 
 pub(super) async fn active_prompt(
@@ -139,17 +167,102 @@ pub(super) async fn active_prompt(
         let key = format!("{id}:{slug}");
         let can_edit = crate::authz::caller_visibility(&mut conn, &headers).is_admin;
         if let Some(prompt) = prompts::load_active(&mut conn, &key).map_err(db_err)? {
-            return Ok(prompt_json(&slug, prompt, can_edit));
+            return Ok(prompt_json(&slug, prompt, can_edit, "branch"));
         }
         let seed = prompts::load_active(&mut conn, &slug).map_err(db_err)?;
         return seed
-            .map(|p| prompt_json(&slug, p, can_edit))
+            .map(|p| prompt_json(&slug, p, can_edit, "seed"))
             .ok_or_else(|| not_found("prompt"));
     }
     prompts::load_active(&mut conn, &slug)
         .map_err(db_err)?
-        .map(|p| prompt_json(&slug, p, false))
+        .map(|p| prompt_json(&slug, p, false, "seed"))
         .ok_or_else(|| not_found("prompt"))
+}
+
+/// `GET /api/xrm/prompts/:slug/versions` — the immutable version history an
+/// administrator can use to verify what was published and when.
+pub(super) async fn prompt_versions(
+    State(state): State<Arc<CrateState>>,
+    Path(slug): Path<String>,
+    headers: HeaderMap,
+) -> Result<Json<Value>, (StatusCode, String)> {
+    check_slug(&slug)?;
+    let mut conn = state.db_pool.get().map_err(db_err)?;
+    let branch = authenticated_branch(&headers, &mut conn)?;
+    let viewer = crate::authz::caller_visibility(&mut conn, &headers);
+    if !viewer.is_admin {
+        return Err((StatusCode::FORBIDDEN, "branch admin required".to_string()));
+    }
+    let key = format!("{branch}:{slug}");
+    let mut versions = prompts::list_versions(&mut conn, &key).map_err(db_err)?;
+    let mut source = "branch";
+    if versions.is_empty() {
+        versions = prompts::list_versions(&mut conn, &slug).map_err(db_err)?;
+        source = "seed";
+    }
+    let items: Vec<Value> = versions
+        .into_iter()
+        .map(|prompt| {
+            serde_json::json!({
+                "id": prompt.id,
+                "version": prompt.version,
+                "body": prompt.body,
+                "is_active": prompt.is_active,
+                "metadata": prompt.metadata,
+                "published_at": prompt.created_at,
+            })
+        })
+        .collect();
+    Ok(Json(serde_json::json!({
+        "slug": slug,
+        "source": source,
+        "can_edit": true,
+        "versions": items,
+    })))
+}
+
+#[derive(Debug, Deserialize)]
+pub(super) struct RunQuery {
+    #[serde(default)]
+    pub limit: Option<i64>,
+}
+
+/// `GET /api/xrm/harvest/runs` — newest first, authenticated branch only.
+pub(super) async fn list_harvest_runs(
+    State(state): State<Arc<CrateState>>,
+    headers: HeaderMap,
+    Query(query): Query<RunQuery>,
+) -> Result<Json<Value>, (StatusCode, String)> {
+    let mut conn = state.db_pool.get().map_err(db_err)?;
+    let branch_id = authenticated_branch(&headers, &mut conn)?;
+    let org_id = org_for_branch(&mut conn, branch_id);
+    let runs = harvest_runs::list(
+        &mut conn,
+        org_id,
+        branch_id,
+        query.limit.unwrap_or(harvest_runs::DEFAULT_LIST_LIMIT),
+    )
+    .map_err(db_err)?;
+    Ok(Json(serde_json::json!({
+        "branch_id": branch_id,
+        "runs": runs,
+    })))
+}
+
+/// `GET /api/xrm/harvest/runs/:id` — verify one applied harvest.
+pub(super) async fn get_harvest_run(
+    State(state): State<Arc<CrateState>>,
+    Path(id): Path<Uuid>,
+    headers: HeaderMap,
+) -> Result<Json<Value>, (StatusCode, String)> {
+    let mut conn = state.db_pool.get().map_err(db_err)?;
+    let branch_id = authenticated_branch(&headers, &mut conn)?;
+    let org_id = org_for_branch(&mut conn, branch_id);
+    harvest_runs::get(&mut conn, org_id, branch_id, id)
+        .map_err(db_err)?
+        .map(|run| Json(serde_json::json!({ "run": run })))
+        .ok_or_else(|| not_found("harvest run"))
 }
 
 #[derive(Deserialize)]
@@ -178,34 +291,51 @@ pub(super) async fn save_prompt(
     }
     let key = format!("{branch}:{slug}");
     let result = conn.transaction::<_, diesel::result::Error, _>(|db| {
-        // The seed exists even for the first edit. Lock it before reading
-        // the current branch version so two simultaneous editors cannot win.
+        // The seed exists even for the first edit. Lock the newest active seed
+        // before reading the current branch version so two simultaneous
+        // editors cannot win, and so a branch override always advances past
+        // the newest global seed version instead of silently rolling back.
         let seed = p::table
             .filter(p::slug.eq(&slug))
             .filter(p::is_active.eq(true))
+            .order(p::version.desc())
             .for_update()
-            .first::<prompts::XrmPrompt>(db)?;
-        let current = prompts::load_active(db, &key)?.unwrap_or(seed);
+            .first::<prompts::XrmPrompt>(db)
+            .optional()?;
+        let Some(seed) = seed else {
+            return Ok(None);
+        };
+        let current = prompts::load_active(db, &key)?.unwrap_or_else(|| seed.clone());
         if current.version != edit.version {
             return Ok(None);
         }
+        // Advance past both the reviewed branch version and the newest global
+        // seed, so publishing never reuses an existing (slug, version) pair.
+        let next = current
+            .version
+            .max(seed.version)
+            .checked_add(1)
+            .ok_or(diesel::result::Error::RollbackTransaction)?;
         diesel::update(p::table.filter(p::slug.eq(&key)).filter(p::is_active.eq(true)))
             .set(p::is_active.eq(false))
             .execute(db)?;
         let saved = diesel::insert_into(p::table)
             .values((
                 p::slug.eq(&key),
-                p::version.eq(current.version + 1),
+                p::version.eq(next),
                 p::body.eq(&edit.body),
                 p::is_active.eq(true),
-                p::metadata.eq(serde_json::json!({"edited_by": viewer.user_id})),
+                p::metadata.eq(serde_json::json!({
+                    "edited_by": viewer.user_id,
+                    "previous_version": current.version
+                })),
             ))
             .get_result::<prompts::XrmPrompt>(db)?;
         Ok(Some(saved))
     });
     result
         .map_err(db_err)?
-        .map(|p| prompt_json(&slug, p, true))
+        .map(|p| prompt_json(&slug, p, true, "branch"))
         .ok_or_else(|| (StatusCode::CONFLICT, "prompt version changed".to_string()))
 }
 

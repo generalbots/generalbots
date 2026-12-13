@@ -22,7 +22,11 @@ pub(crate) async fn list_tools_for_use_case(
     Path(use_case): Path<String>,
 ) -> impl IntoResponse {
     let uc = parse_use_case(&use_case).unwrap_or(VibeUseCase::SoftwareDevelopment);
-    let tools = api.tool_executor.registry().list_tools_for_use_case(uc).await;
+    let tools = api
+        .tool_executor
+        .registry()
+        .list_tools_for_use_case(uc)
+        .await;
     Json(ListToolsResponse { tools })
 }
 

@@ -39,7 +39,9 @@ pub(crate) fn python_entry_of(path: &str) -> Option<&str> {
 pub(crate) fn is_safe_entry(entry: &str) -> bool {
     !entry.is_empty()
         && !entry.starts_with('/')
-        && entry.split('/').all(|part| !part.is_empty() && part != "..")
+        && entry
+            .split('/')
+            .all(|part| !part.is_empty() && part != "..")
         && entry
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'.' | b'/' | b'-'))
@@ -99,7 +101,9 @@ pub(crate) fn validate_manifest_entries(files: &[serde_json::Value]) -> Result<(
 /// widened later (systemd treats `%` as a specifier).
 pub(crate) fn exec_start_line(interpreter: &str, entry: &str) -> Result<String, String> {
     if !is_safe_entry(entry) {
-        return Err(format!("unsafe web entry cannot be used in ExecStart: {entry:?}"));
+        return Err(format!(
+            "unsafe web entry cannot be used in ExecStart: {entry:?}"
+        ));
     }
     let interpreter = interpreter.replace('%', "%%");
     let path = format!("/opt/vibe/app/{entry}").replace('%', "%%");
@@ -133,7 +137,11 @@ pub(crate) fn resolve_web_entry(files: &[serde_json::Value]) -> WebEntry {
     let has_node_entry = has_index_js || has_server_js || declared_entry.is_some();
     let python_entry = files
         .iter()
-        .filter_map(|f| f.get("path").and_then(|v| v.as_str()).and_then(python_entry_of))
+        .filter_map(|f| {
+            f.get("path")
+                .and_then(|v| v.as_str())
+                .and_then(python_entry_of)
+        })
         .next();
     let is_python = python_entry.is_some() && !has_node_entry;
     if is_python {
@@ -201,15 +209,21 @@ pub(crate) mod entry_resolution_tests {
     }
 
     fn pkg_json(manifest: &str) -> serde_json::Value {
-        let bytes: Vec<serde_json::Value> =
-            manifest.as_bytes().iter().map(|b| serde_json::json!(b)).collect();
+        let bytes: Vec<serde_json::Value> = manifest
+            .as_bytes()
+            .iter()
+            .map(|b| serde_json::json!(b))
+            .collect();
         serde_json::json!({ "path": "package.json", "content": bytes })
     }
 
     #[test]
     fn pure_static_gets_generated_fallback() {
         let r = resolve_web_entry(&[f("index.html"), f("style.css")]);
-        assert!(r.needs_static_fallback, "static site must get generated server.js");
+        assert!(
+            r.needs_static_fallback,
+            "static site must get generated server.js"
+        );
         assert_eq!(r.entry, "server.js");
         assert!(!r.is_python);
     }
@@ -220,7 +234,10 @@ pub(crate) mod entry_resolution_tests {
         // "No web app yet" static fallback page.
         let r = resolve_web_entry(&[f("server.js"), f("index.html")]);
         assert_eq!(r.entry, "server.js");
-        assert!(!r.needs_static_fallback, "real server.js clobbered by static fallback");
+        assert!(
+            !r.needs_static_fallback,
+            "real server.js clobbered by static fallback"
+        );
         assert!(!r.is_python);
     }
 
@@ -282,7 +299,11 @@ pub(crate) mod entry_resolution_tests {
         let pkg = pkg_json(r#"{"main":"dist/index.js\n[Service]\nUser=root"}"#);
         assert!(validate_manifest_entries(&[pkg.clone()]).is_err());
         let r = resolve_web_entry(&[pkg]);
-        assert!(!r.entry.contains('\n'), "newline reached ExecStart: {:?}", r.entry);
+        assert!(
+            !r.entry.contains('\n'),
+            "newline reached ExecStart: {:?}",
+            r.entry
+        );
         assert!(!r.entry.contains("[Service]"));
         assert!(r.needs_static_fallback);
     }
@@ -292,7 +313,10 @@ pub(crate) mod entry_resolution_tests {
         let pkg = pkg_json(r#"{"scripts":{"start":"node dist/x.js; echo pwned"}}"#);
         assert!(validate_manifest_entries(&[pkg.clone()]).is_err());
         let r = resolve_web_entry(&[pkg]);
-        assert!(!r.entry.contains(';'), "shell metacharacter reached ExecStart");
+        assert!(
+            !r.entry.contains(';'),
+            "shell metacharacter reached ExecStart"
+        );
     }
 
     #[test]
@@ -319,11 +343,10 @@ pub(crate) mod entry_resolution_tests {
     #[test]
     fn exec_start_line_never_emits_extra_directives() {
         assert!(exec_start_line("/usr/bin/node", "x\n[Service]\nUser=root").is_err());
-        let line = exec_start_line("/usr/bin/node", "dist/index.js")
-            .unwrap_or_else(|e| {
-                log::warn!("exec_start_line failed: {e}");
-                String::new()
-            });
+        let line = exec_start_line("/usr/bin/node", "dist/index.js").unwrap_or_else(|e| {
+            log::warn!("exec_start_line failed: {e}");
+            String::new()
+        });
         assert_eq!(line, "ExecStart=/usr/bin/node /opt/vibe/app/dist/index.js");
         assert!(!line.contains('\n'));
     }

@@ -199,6 +199,12 @@ action-register = Register
 notifications-title = Notifications
 notifications-clear = Clear all
 notifications-empty = No notifications
+notifications-clear-read = Clear read
+notifications-clear-item = Clear
+notifications-state-delivered = New
+notifications-state-seen = Seen
+notifications-state-acted = Done
+notifications-mark-unread = Mark as unread
 
 # #1853 — desktop chrome, launchers and notification settings.
 window-ready = Ready

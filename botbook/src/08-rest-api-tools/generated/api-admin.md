@@ -2,7 +2,7 @@
 
 # API / admin
 
-31 routes in the `admin` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+35 routes in the `admin` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -34,6 +34,10 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/admin/invitations/bulk` | registered in crates/botsettings/src/admin_dashboard/mod.rs | yes | `botserver/crates/botsettings/src/admin_dashboard/mod.rs` |
 | POST | `/api/admin/invitations/resend/:param` | registered in crates/botsettings/src/admin_dashboard/mod.rs | yes | `botserver/crates/botsettings/src/admin_dashboard/mod.rs` |
 | POST | `/api/admin/migrate/office365` | registered in src/main_module/routes/api_setup.rs | yes | `botserver/src/main_module/routes/api_setup.rs` |
+| GET | `/api/admin/migrations` | schema not modeled | no | `botserver/src/main_module/migration/handlers.rs` |
+| POST | `/api/admin/migrations` | schema not modeled | no | `botserver/src/main_module/migration/handlers.rs` |
+| GET | `/api/admin/migrations/:param` | schema not modeled | no | `botserver/src/main_module/migration/handlers.rs` |
+| GET | `/api/admin/migrations/:param/report` | schema not modeled | no | `botserver/src/main_module/migration/handlers.rs` |
 | GET | `/api/admin/prompt-security/signals` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
 | GET | `/api/admin/stats/bots` | registered in crates/botsettings/src/admin_dashboard/mod.rs | yes | `botserver/crates/botsettings/src/admin_dashboard/mod.rs` |
 | GET | `/api/admin/stats/groups` | registered in crates/botsettings/src/admin_dashboard/mod.rs | yes | `botserver/crates/botsettings/src/admin_dashboard/mod.rs` |

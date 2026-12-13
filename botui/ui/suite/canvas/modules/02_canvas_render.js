@@ -48,7 +48,12 @@
         if (C.currentTool === "pencil" || C.currentTool === "brush" || C.currentTool === "eraser") {
             C.drawInProgress();
         }
-        if (C.selectedElement) C.drawSelection(C.selectedElement);
+        if (C.selectedElements && C.selectedElements.size && C.drawSelectionSet) {
+            C.drawSelectionSet();
+        } else if (C.selectedElement) {
+            C.drawSelection(C.selectedElement);
+        }
+        if (C.drawSnapGuides) C.drawSnapGuides();
         C.ctx.restore();
         C.drawMiniMap();
     }

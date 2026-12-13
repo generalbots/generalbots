@@ -13,7 +13,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from recovery_objectives import (
+from recovery_exercise_schema import (
     DEPENDENCIES,
     INTEGRITY_KINDS,
     STEP_REQUIREMENTS,
@@ -111,7 +111,11 @@ def workflow_findings(workflow: dict, objective: dict, outage: datetime, exercis
     if ready and times and ready < max(times):
         problems.append(f"workflow `{identifier}` ready_at is before its last recovery step")
 
-    measurement = {"id": identifier, "kind": kind, "steps": sorted(steps)}
+    measurement = {"id": identifier, "kind": kind, "steps": []}
+    if isinstance(kind, str) and kind in STEP_REQUIREMENTS:
+        required = STEP_REQUIREMENTS[kind]
+        measurement["steps"] = [step for step in required if step in steps]
+        measurement["steps"] += sorted(set(steps) - set(required))
     if ready and newest:
         rto_actual = max(0.0, (ready - outage).total_seconds())
         rpo_actual = max(0.0, (outage - newest).total_seconds())

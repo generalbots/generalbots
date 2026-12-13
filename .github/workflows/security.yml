@@ -99,6 +99,13 @@ jobs:
       security-events: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Every security exception has an owner and an expiry (#3579)
+        # A suppression without an accountable person or a date is permanent
+        # risk. Validate the registers before any scanner can honour them.
+        run: |
+          set -euo pipefail
+          python3 scripts/check_security_exceptions.py --self-test
+          python3 scripts/check_security_exceptions.py
       - name: Install osv-scanner 2.7.0 (checksum verified)
         run: |
           set -euo pipefail

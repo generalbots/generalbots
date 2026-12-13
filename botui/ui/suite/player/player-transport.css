@@ -1,0 +1,121 @@
+/* Compact transport bar (#3501): seek preview, captions, up-next cue.
+   Tokens only — no ad-hoc colours, fonts, radii or shadows. */
+
+.playback-controls {
+    position: relative;
+    flex-shrink: 0;
+}
+
+.playback-controls:focus-within {
+    box-shadow: inset 0 0 0 1px var(--id-line);
+}
+
+.progress-track {
+    position: relative;
+    touch-action: none;
+}
+
+.progress-track.not-seekable {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
+.progress-track.not-seekable .progress-handle {
+    display: none;
+}
+
+.seek-preview {
+    position: absolute;
+    bottom: calc(100% + var(--id-space-2));
+    left: 0;
+    padding: 2px var(--id-space-2);
+    transform: translateX(-50%);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-ink);
+    color: var(--id-paper);
+    font-family: var(--id-font-mono);
+    font-size: var(--id-text-xs);
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.seek-preview[hidden] {
+    display: none;
+}
+
+.player-next {
+    margin: 0 0 var(--id-space-2);
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+    text-align: center;
+}
+
+.player-next[hidden] {
+    display: none;
+}
+
+.control-btn:focus-visible,
+#btn-captions:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
+#btn-captions[aria-pressed="true"] {
+    background: var(--id-accent-soft);
+    color: var(--id-accent-text);
+}
+
+#btn-captions:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.queue-now-playing {
+    margin: 0 0 var(--id-space-2);
+    padding: var(--id-space-1) var(--id-space-2);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-accent-soft);
+    color: var(--id-ink);
+    font-size: var(--id-text-xs);
+    font-weight: 600;
+}
+
+.queue-now-playing[hidden] {
+    display: none;
+}
+
+.playlist-item.up-next {
+    border-color: var(--id-accent);
+    box-shadow: inset 0 0 0 1px var(--id-accent-soft);
+}
+
+.queue-next-badge {
+    padding: 1px 6px;
+    border-radius: var(--id-radius-pill);
+    background: var(--id-accent-soft);
+    color: var(--id-accent-text);
+    font-size: var(--id-text-xs);
+    white-space: nowrap;
+}
+
+.queue-next-state {
+    color: var(--id-success-text);
+    font-size: var(--id-text-xs);
+    white-space: nowrap;
+}
+
+.playlist-item.playing .playlist-item-index {
+    color: var(--id-accent-text);
+    font-weight: 700;
+}
+
+@media (max-width: 768px) {
+    .seek-preview {
+        font-size: var(--id-text-sm);
+    }
+
+    .queue-next-badge,
+    .queue-next-state {
+        flex-basis: 100%;
+    }
+}
