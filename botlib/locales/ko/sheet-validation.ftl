@@ -15,3 +15,5 @@ sheet-dv-operator = 연산자
 sheet-dv-value = 값
 sheet-dv-value2 = 두 번째 값(범위 사이)
 sheet-dv-error = 오류 메시지
+sheet-cf-between-limits-required = 최솟값과 최댓값을 모두 입력하세요.
+sheet-cf-between-order = 끝 값은 시작 값보다 크거나 같아야 합니다.

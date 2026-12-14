@@ -15,3 +15,5 @@ sheet-dv-operator = Operator
 sheet-dv-value = Value
 sheet-dv-value2 = Second value (for Between)
 sheet-dv-error = Error message
+sheet-cf-between-limits-required = Enter both the minimum and the maximum.
+sheet-cf-between-order = The end value must be greater than or equal to the start value.
