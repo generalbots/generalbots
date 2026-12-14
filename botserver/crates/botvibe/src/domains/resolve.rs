@@ -189,9 +189,9 @@ impl ProjectDomains {
         let project = self.project_row(project_id)?;
         let branch = project.branch_id;
         // GHSA-79rf-pwwm-hg8j: a platform-managed hostname is owned only by a
-        // project that actually owns the label (its branch-tagged slug or its
-        // own bots rows). `project.name` alone is caller-chosen and unique
-        // only per branch, so it is never sufficient.
+        // project that actually owns the label (its branch-tagged slug, its own
+        // untagged slug while unambiguous, or its own bots rows). `project.name`
+        // alone is caller-chosen and unique only per branch, never sufficient.
         if let Some(label) =
             domain.strip_suffix(&format!(".{}", crate::publish::published_domain()))
         {

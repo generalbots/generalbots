@@ -13,13 +13,17 @@
 //! * the project's branch-tagged site slug (`site_slug(name, branch_id)`,
 //!   production or `-test` twin) — unique across branches by construction
 //!   (#2648); or
-//! * the project's own untagged slug (`site_slug_base(name)`) while no other
-//!   branch owns a project with that name and no other tenant's bot already
-//!   holds it; or
+//! * the project's own untagged slug (`VmLifecycle::alm_repo(name)`) while no
+//!   other branch owns a project with that name and no other tenant's bot
+//!   already holds it; or
 //! * for `bot` projects, a `bots` row in the project's org/branch matching the
 //!   project's bot slug (`{bot}` / `{bot}-test`) — `bots.slug` is globally
 //!   unique and the row is created/adopted by the platform, never by the
 //!   caller.
+//!
+//! All three are exclusivity-checked: a label that another branch's bot or
+//! branch-tagged site slug already owns is refused even when the candidate
+//! project could derive it from its own name.
 
 use super::*;
 
@@ -44,6 +48,9 @@ pub(crate) struct PlatformLabelFacts<'a> {
     pub(crate) bot_slug: &'a str,
     /// Lowercased `name`/`slug` of the project's own `bots` rows.
     pub(crate) owned_bot_labels: &'a [String],
+    /// `true` when another branch's project owns this label as its branch-tagged
+    /// site slug, so an untagged or bot claim would shadow that host.
+    pub(crate) foreign_site_slug_owns_label: bool,
     /// `false` when another branch owns a project with the same name.
     pub(crate) name_unique_across_branches: bool,
     /// `true` when a project in another branch is literally named the label, so
@@ -64,14 +71,18 @@ pub(crate) fn platform_label_is_owned(facts: &PlatformLabelFacts<'_>) -> bool {
             return true;
         }
     }
-    // Another tenant's bot already owns this host slug; it is not ours.
-    if facts.foreign_bot_owns_label {
+    // Another tenant's host already owns this label; it is not ours.
+    if facts.foreign_site_slug_owns_label || facts.foreign_bot_owns_label {
         return false;
     }
     let is_bot = facts.project_type.eq_ignore_ascii_case("bot");
+    // The label must still derive from the project's own bot slug; an owned row
+    // for any other bot never authorizes this project.
+    let bot = facts.bot_slug.to_ascii_lowercase();
+    let bot_label = is_bot && !bot.is_empty() && (label == bot || label == format!("{bot}-test"));
     // A `bots` row the platform created for this exact project is proof of
     // ownership even when the caller-chosen project name is shared elsewhere.
-    if is_bot
+    if bot_label
         && facts
             .owned_bot_labels
             .iter()
@@ -84,18 +95,15 @@ pub(crate) fn platform_label_is_owned(facts: &PlatformLabelFacts<'_>) -> bool {
     if !facts.name_unique_across_branches || facts.foreign_project_named_label {
         return false;
     }
-    if is_bot {
-        if facts.bot_slug.is_empty() {
-            return false;
-        }
-        let bot = facts.bot_slug.to_ascii_lowercase();
-        label == bot || label == format!("{bot}-test")
-    } else if facts.project_base_slug.is_empty() {
-        false
-    } else {
-        let base = facts.project_base_slug.to_ascii_lowercase();
-        label == base || label == format!("{base}-test")
+    if bot_label {
+        // Legacy fallback: no bots row yet, but the name is unambiguous.
+        return true;
     }
+    if is_bot || facts.project_base_slug.is_empty() {
+        return false;
+    }
+    let base = facts.project_base_slug.to_ascii_lowercase();
+    label == base || label == format!("{base}-test")
 }
 
 impl ProjectDomains {
@@ -116,11 +124,19 @@ impl ProjectDomains {
             return Err(format!("'{label}' is a reserved platform label"));
         }
         let project_slug = crate::proxy_sites::site_slug(&project.name, project.branch_id);
+        // Fast path: the branch-tagged site slug is owned by construction, so
+        // no ownership lookups are needed.
+        let tagged = project_slug.to_ascii_lowercase();
+        if lower == tagged || lower == format!("{tagged}-test") {
+            return Ok(());
+        }
         let project_base_slug = VmLifecycle::alm_repo(&project.name);
         let bot_slug = crate::bootstrap::bot_slug(&project.name);
         let mut conn = self.conn()?;
         let owned_bot_labels = Self::owned_bot_labels(&mut conn, project, &bot_slug)?;
         let foreign_bot_owns_label = Self::foreign_bot_owns_label(&mut conn, project, &lower)?;
+        let foreign_site_slug_owns_label =
+            Self::foreign_site_slug_owns_label(&mut conn, project, &lower)?;
         let foreign_project_named_label =
             Self::foreign_project_named_label(&mut conn, project, &lower)?;
         let name_unique_across_branches = match count_rows(
@@ -145,6 +161,7 @@ impl ProjectDomains {
             bot_slug: &bot_slug,
             owned_bot_labels: &owned_bot_labels,
             name_unique_across_branches,
+            foreign_site_slug_owns_label,
             foreign_project_named_label,
             foreign_bot_owns_label,
         };
@@ -224,6 +241,32 @@ impl ProjectDomains {
         .map_err(|e| format!("platform label conflict lookup: {e}"))?;
         Ok(n > 0)
     }
+
+    /// `true` when another branch's project owns this label as its branch-tagged
+    /// site slug (`{slug}-{8 hex tag}`), so a bot or untagged claim must not
+    /// shadow that host.
+    fn foreign_site_slug_owns_label(
+        conn: &mut diesel::PgConnection,
+        project: &ProjectRow,
+        label: &str,
+    ) -> Result<bool, String> {
+        let tag = match label.rsplit_once('-') {
+            Some((_, tag)) if tag.len() == 8 && tag.chars().all(|c| c.is_ascii_hexdigit()) => tag,
+            _ => return Ok(false),
+        };
+        let rows = diesel::sql_query(
+            "SELECT name, branch_id FROM vibe_projects \
+             WHERE branch_id <> $1 \
+               AND substr(replace(branch_id::text, '-', ''), 1, 8) = $2",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(project.branch_id)
+        .bind::<diesel::sql_types::Text, _>(tag)
+        .load::<ProjectBranchRow>(conn)
+        .map_err(|e| format!("platform site-slug conflict lookup: {e}"))?;
+        Ok(rows.iter().any(|row| {
+            crate::proxy_sites::site_slug(&row.name, row.branch_id).eq_ignore_ascii_case(label)
+        }))
+    }
 }
 
 /// Single-column `COUNT(...)` helper (PostgreSQL returns `BIGINT`).
@@ -241,6 +284,14 @@ struct BotLabelRow {
     name: String,
     #[diesel(sql_type = diesel::sql_types::Text)]
     slug: String,
+}
+
+#[derive(diesel::QueryableByName)]
+struct ProjectBranchRow {
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    name: String,
+    #[diesel(sql_type = diesel::sql_types::Uuid)]
+    branch_id: Uuid,
 }
 
 #[derive(diesel::QueryableByName)]

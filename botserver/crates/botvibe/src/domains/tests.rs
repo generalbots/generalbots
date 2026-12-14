@@ -41,6 +41,7 @@ struct LabelCase<'a> {
     bot_slug: &'a str,
     owned_bot_labels: Vec<String>,
     name_unique_across_branches: bool,
+    foreign_site_slug_owns_label: bool,
     foreign_project_named_label: bool,
     foreign_bot_owns_label: bool,
 }
@@ -55,6 +56,7 @@ impl LabelCase<'_> {
             bot_slug: self.bot_slug,
             owned_bot_labels: &self.owned_bot_labels,
             name_unique_across_branches: self.name_unique_across_branches,
+            foreign_site_slug_owns_label: self.foreign_site_slug_owns_label,
             foreign_project_named_label: self.foreign_project_named_label,
             foreign_bot_owns_label: self.foreign_bot_owns_label,
         };
@@ -71,6 +73,7 @@ fn app_case(label: &str) -> LabelCase<'_> {
         bot_slug: "shop",
         owned_bot_labels: Vec::new(),
         name_unique_across_branches: true,
+        foreign_site_slug_owns_label: false,
         foreign_project_named_label: false,
         foreign_bot_owns_label: false,
     }
@@ -85,6 +88,7 @@ fn bot_case(label: &str) -> LabelCase<'_> {
         bot_slug: "victim",
         owned_bot_labels: Vec::new(),
         name_unique_across_branches: true,
+        foreign_site_slug_owns_label: false,
         foreign_project_named_label: false,
         foreign_bot_owns_label: false,
     }
@@ -163,6 +167,23 @@ fn untagged_label_cannot_shadow_another_branchs_project() {
     owned.foreign_project_named_label = true;
     owned.owned_bot_labels = vec!["victim".to_string()];
     assert!(owned.check());
+}
+
+#[test]
+fn bot_label_cannot_shadow_another_branchs_site_slug() {
+    let mut shadow = bot_case("victim-ffffffff");
+    shadow.bot_slug = "victim-ffffffff";
+    shadow.owned_bot_labels = vec!["victim-ffffffff".to_string()];
+    shadow.name_unique_across_branches = false;
+    shadow.foreign_site_slug_owns_label = true;
+    assert!(!shadow.check());
+
+    // Same label without a foreign site owner stays the bot's own host.
+    let mut own = bot_case("victim-ffffffff");
+    own.bot_slug = "victim-ffffffff";
+    own.owned_bot_labels = vec!["victim-ffffffff".to_string()];
+    own.name_unique_across_branches = false;
+    assert!(own.check());
 }
 
 #[test]
