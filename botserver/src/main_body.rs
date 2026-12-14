@@ -349,9 +349,11 @@ pub(super) async fn main() -> std::io::Result<()> {
                         Err(_) => {
                             // Fall back to persisted API keys (issue #889): a
                             // `gb_` secret created via the settings UI resolves
-                            // to its owning user + scopes, so keys work against
-                            // the API without a login session.
-                            if let Some((user_id, _scopes)) =
+                            // to its owning user, so keys work against the API
+                            // without a login session. The resolver also returns
+                            // the stored scopes; they are discarded here on
+                            // purpose (see the SECURITY note below).
+                            if let Some((user_id, _)) =
                                 botsettings::settings_credentials::resolve_api_key(
                                     &session_pool,
                                     token,

@@ -112,16 +112,6 @@ pub fn resolve_user_role(pool: &DbPool, user_id: Uuid) -> String {
     ROLE_USER.to_string()
 }
 
-/// Resolves the effective role for an authenticated user, falling back to the
-/// canonical `users` row matched by email when the supplied (derived) user_id
-/// has no group memberships.
-///
-/// Background: cloud JWTs carry numeric Zitadel `sub` claims that are mapped
-/// to a deterministic UUIDv5. Older deployments created the `users` row (and
-/// its `rbac_user_groups` memberships) under a *different* derivation, so the
-/// derived id finds no groups and every role-gated endpoint 403s even for
-/// real admins. Matching the canonical row by email keeps role resolution
-/// robust to identity-id derivation drift.
 /// Resolves the role a caller may claim **inside one bot's tenant**.
 ///
 /// SECURITY (GHSA-x7gf-79ph-f85m): the global resolver returns `admin` for any
@@ -173,7 +163,9 @@ pub fn resolve_user_role_for_bot(
     }
     let is_tenant_admin = |conn: &mut diesel::PgConnection, org: Uuid| -> bool {
         diesel::sql_query(
-            "SELECT COUNT(*) AS count FROM user_organizations              WHERE user_id = $1 AND org_id = $2                AND lower(role) IN ('owner', 'admin')",
+            "SELECT COUNT(*) AS count FROM user_organizations \
+             WHERE user_id = $1 AND org_id = $2 \
+               AND lower(role) IN ('owner', 'admin')",
         )
         .bind::<diesel::sql_types::Uuid, _>(user_id)
         .bind::<diesel::sql_types::Uuid, _>(org)
@@ -196,6 +188,16 @@ pub fn resolve_user_role_for_bot(
     ROLE_USER.to_string()
 }
 
+/// Resolves the effective role for an authenticated user, falling back to the
+/// canonical `users` row matched by email when the supplied (derived) user_id
+/// has no group memberships.
+///
+/// Background: cloud JWTs carry numeric Zitadel `sub` claims that are mapped
+/// to a deterministic UUIDv5. Older deployments created the `users` row (and
+/// its `rbac_user_groups` memberships) under a *different* derivation, so the
+/// derived id finds no groups and every role-gated endpoint 403s even for
+/// real admins. Matching the canonical row by email keeps role resolution
+/// robust to identity-id derivation drift.
 pub fn resolve_user_role_with_email(pool: &DbPool, user_id: Uuid, email: Option<&str>) -> String {
     if resolve_user_role(pool, user_id) == ROLE_ADMIN {
         return ROLE_ADMIN.to_string();

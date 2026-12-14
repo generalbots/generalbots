@@ -58,7 +58,9 @@ const MAX_ARGS: usize = 64;
 /// a missing binary rather than a missing `PATH` entry.
 ///
 /// Constant, never inherited from the botserver process: the guard decides what
-/// the child can see.
+/// the child can see. Unix only: Windows keeps `PATH`/`PATHEXT` from its own
+/// environment block (see `prepare_command`).
+#[cfg(not(target_os = "windows"))]
 const CHILD_PATH: &str = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
 
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -114,6 +114,63 @@ pub fn branch_from_claims(headers: &HeaderMap) -> Option<Uuid> {
     verified_claims(headers)?.branch_id
 }
 
+/// Extracts the session token from the same transports [`verified_claims`]
+/// accepts (Bearer first, then the `gb-access-token` cookie).
+fn request_token(headers: &HeaderMap) -> Option<String> {
+    headers
+        .get("authorization")
+        .or_else(|| headers.get("Authorization"))
+        .and_then(|value| value.to_str().ok())
+        .and_then(token_from_authorization)
+        .or_else(|| token_from_cookie(headers))
+}
+
+/// Tenant organization for a request, covering **opaque** `gb_*` sessions.
+///
+/// GHSA-32c7-r3gr-p2wq: only signed JWTs carried claims, so an opaque suite
+/// session resolved to `None` and every caller fell back to the global
+/// default. The session cache is populated by the login and persisted-session
+/// paths and carries the caller's organization; missing scope stays `None`
+/// so callers can fail closed instead of silently selecting global data.
+pub fn org_from_request(headers: &HeaderMap) -> Option<Uuid> {
+    if let Some(claims) = verified_claims(headers) {
+        if claims.org_id.is_some() {
+            return claims.org_id;
+        }
+    }
+    let token = request_token(headers)?;
+    crate::lookup_session_cache(&token)?
+        .organization_id
+        .filter(|org| !org.is_nil())
+}
+
+/// Branch for a request, resolving an opaque session's organization to its
+/// first active workspace branch. JWT claims keep precedence.
+pub fn branch_from_request(headers: &HeaderMap, conn: &mut diesel::PgConnection) -> Option<Uuid> {
+    use diesel::prelude::*;
+    if let Some(claims) = verified_claims(headers) {
+        if claims.branch_id.is_some() {
+            return claims.branch_id;
+        }
+    }
+    let org = org_from_request(headers)?;
+    #[derive(diesel::QueryableByName)]
+    struct BranchRow {
+        #[diesel(sql_type = diesel::sql_types::Uuid)]
+        id: Uuid,
+    }
+    diesel::sql_query(
+        "SELECT id FROM branches WHERE org_id = $1 AND is_active = true \
+         ORDER BY created_at ASC LIMIT 1",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(org)
+    .get_result::<BranchRow>(conn)
+    .optional()
+    .ok()
+    .flatten()
+    .map(|row| row.id)
+}
+
 /// Returns the owning tenant organization id from the verified JWT claims.
 pub fn org_from_claims(headers: &HeaderMap) -> Option<Uuid> {
     verified_claims(headers)?.org_id

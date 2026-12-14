@@ -29,9 +29,23 @@ pub(super) fn sh_is_not_allowlisted() {
 
 #[test]
 pub(super) fn interpreters_and_host_orchestrators_are_not_allowlisted() {
-    for cmd in ["node", "npm", "npx", "python", "python3", "cargo", "incus", "caddy",
-                "botserver", "botc", "wsl"] {
-        assert!(!ALLOWED_COMMANDS.contains(cmd), "{cmd} must not run on the host");
+    for cmd in [
+        "node",
+        "npm",
+        "npx",
+        "python",
+        "python3",
+        "cargo",
+        "incus",
+        "caddy",
+        "botserver",
+        "botc",
+        "wsl",
+    ] {
+        assert!(
+            !ALLOWED_COMMANDS.contains(cmd),
+            "{cmd} must not run on the host"
+        );
     }
 }
 
@@ -86,10 +100,13 @@ pub(super) fn child_path_covers_the_npm_global_prefix() {
 
 #[cfg(target_os = "windows")]
 #[test]
-pub(super) fn runs_npm_without_a_command_shell() {
+pub(super) fn refuses_npm_on_the_host() {
+    // npm is no longer allowlisted (GHSA-hw47-fqcr-xc6x): the Windows path must
+    // refuse it like every other host binary, not spawn `node.exe` with it.
     let cwd = std::env::temp_dir();
-    let out =
-        run("npm", &["--version".to_string()], &cwd, 30).expect("npm should run through node.exe");
-    assert_eq!(out.exit_code, Some(0));
-    assert!(!out.stdout.trim().is_empty());
+    let out = run("npm", &["--version".to_string()], &cwd, 30);
+    assert!(
+        matches!(&out, Err(GuardError::CommandNotAllowed(_))),
+        "npm must not run on the host: {out:?}"
+    );
 }

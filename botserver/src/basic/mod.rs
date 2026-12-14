@@ -46,12 +46,18 @@ impl ScriptService {
 
         // GHSA-x7gf-79ph-f85m — resolve `ROLE` in the target bot's tenant, not
         // globally: a tenant-A admin must enter a public tenant-B bot as `user`.
+        // The `security` feature owns the RBAC tables; a `scripting`-only
+        // profile (the documented `no-security` build) has no resolver, so
+        // every script enters as `user` there.
+        #[cfg(feature = "security")]
         let role = crate::security::user_role::resolve_user_role_for_bot(
             &state.conn,
             user.user_id,
             user.bot_id,
             user.org_id,
         );
+        #[cfg(not(feature = "security"))]
+        let role = String::from("user");
 
         let state_for_local = state.clone();
         let runtime: Arc<dyn BasicRuntime> = Arc::new(AppStateBasicRuntime(state));
