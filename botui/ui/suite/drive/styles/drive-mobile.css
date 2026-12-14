@@ -1,0 +1,230 @@
+/* Drive mobile / narrow-window layout (#3747).
+   Loaded from drive.css. Kept separate so bots-folder.css stays under the
+   450-line limit. Selectors carry #drive-app because drive-identity.css
+   loads after drive.css and styles the same toolbar and tab components. */
+
+/* ── Explorer mobile / narrow window (#3747) ────────────────────
+   The source strip keeps ONE row and scrolls inside itself, so labels never
+   overlap; each tab keeps its full label and a 44px touch target. The toolbar
+   wraps into breadcrumb, actions and a full-width search row, and the sidebar
+   gives its width back to the listing. Selectors carry #drive-app because
+   drive-identity.css loads after drive.css and styles the same components. */
+@media (max-width: 720px) {
+    #drive-app .drive-sidebar {
+        display: none;
+    }
+
+    #drive-app .drive-top-tabs {
+        height: auto;
+        min-height: 48px;
+        max-width: 100%;
+        padding-inline: 8px;
+        gap: 6px;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        overflow-y: hidden;
+        overscroll-behavior-inline: contain;
+        scrollbar-width: thin;
+    }
+
+    #drive-app .drive-top-tabs .top-tab {
+        flex: 0 0 auto;
+        min-inline-size: max-content;
+        min-height: 44px;
+        padding-inline: 12px;
+        gap: 7px;
+        white-space: nowrap;
+    }
+
+    #drive-app .drive-top-tabs .top-tab:focus-visible {
+        outline: none;
+        box-shadow: var(--id-focus);
+    }
+
+    #drive-app .drive-toolbar {
+        flex-wrap: wrap;
+        align-items: stretch;
+        gap: 8px;
+        padding: 8px;
+    }
+
+    #drive-app .drive-toolbar-left {
+        flex: 1 1 auto;
+        min-width: 0;
+        order: 1;
+    }
+
+    #drive-app .drive-breadcrumb {
+        min-width: 0;
+        min-height: 44px;
+        padding-inline: 0;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: none;
+    }
+
+    #drive-app .breadcrumb-item {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 auto;
+        min-width: 44px;
+        min-height: 44px;
+        padding-inline: 8px;
+    }
+
+    #drive-app .drive-toolbar-right {
+        flex: 1 1 auto;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        order: 2;
+        min-width: 0;
+    }
+
+    #drive-app .drive-toolbar-right .btn-icon,
+    #drive-app .drive-toolbar-right .view-toggle {
+        flex: 0 0 auto;
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    #drive-app .drive-toolbar-center {
+        flex: 1 1 100%;
+        min-inline-size: 0;
+        order: 3;
+        padding: 0;
+        justify-content: stretch;
+    }
+
+    #drive-app .drive-toolbar .search-box,
+    #drive-app .drive-toolbar .drive-search {
+        inline-size: 100%;
+        max-width: none;
+        min-height: 44px;
+        box-sizing: border-box;
+        padding: 0;
+        border-radius: var(--id-radius-sm);
+    }
+
+    #drive-app .drive-toolbar .search-box input,
+    #drive-app .drive-toolbar .drive-search input {
+        inline-size: 100%;
+        min-height: 44px;
+        box-sizing: border-box;
+        padding-right: 12px;
+    }
+
+    #drive-app .drive-search-kbd {
+        display: none;
+    }
+}
+
+/* Same contract when a narrow window lives inside a wide desktop (the shell
+   toggles .gb-window-narrow on the window body, not the viewport). */
+.gb-window-narrow #drive-app .drive-sidebar {
+    display: none;
+}
+
+.gb-window-narrow #drive-app .drive-top-tabs {
+    height: auto;
+    min-height: 48px;
+    max-width: 100%;
+    padding-inline: 8px;
+    gap: 6px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
+}
+
+.gb-window-narrow #drive-app .drive-top-tabs .top-tab {
+    flex: 0 0 auto;
+    min-inline-size: max-content;
+    min-height: 44px;
+    padding-inline: 12px;
+    gap: 7px;
+    white-space: nowrap;
+}
+
+.gb-window-narrow #drive-app .drive-top-tabs .top-tab:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
+.gb-window-narrow #drive-app .drive-toolbar {
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 8px;
+    padding: 8px;
+}
+
+.gb-window-narrow #drive-app .drive-toolbar-left {
+    flex: 1 1 auto;
+    min-width: 0;
+    order: 1;
+}
+
+.gb-window-narrow #drive-app .drive-breadcrumb {
+    min-width: 0;
+    min-height: 44px;
+    padding-inline: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+}
+
+.gb-window-narrow #drive-app .breadcrumb-item {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    min-width: 44px;
+    min-height: 44px;
+    padding-inline: 8px;
+}
+
+.gb-window-narrow #drive-app .drive-toolbar-right {
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    order: 2;
+    min-width: 0;
+}
+
+.gb-window-narrow #drive-app .drive-toolbar-right .btn-icon,
+.gb-window-narrow #drive-app .drive-toolbar-right .view-toggle {
+    flex: 0 0 auto;
+    min-width: 44px;
+    min-height: 44px;
+}
+
+.gb-window-narrow #drive-app .drive-toolbar-center {
+    flex: 1 1 100%;
+    min-inline-size: 0;
+    order: 3;
+    padding: 0;
+    justify-content: stretch;
+}
+
+.gb-window-narrow #drive-app .drive-toolbar .search-box,
+.gb-window-narrow #drive-app .drive-toolbar .drive-search {
+    inline-size: 100%;
+    max-width: none;
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: 0;
+    border-radius: var(--id-radius-sm);
+}
+
+.gb-window-narrow #drive-app .drive-toolbar .search-box input,
+.gb-window-narrow #drive-app .drive-toolbar .drive-search input {
+    inline-size: 100%;
+    min-height: 44px;
+    box-sizing: border-box;
+    padding-right: 12px;
+}
+
+.gb-window-narrow #drive-app .drive-search-kbd {
+    display: none;
+}

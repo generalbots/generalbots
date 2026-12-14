@@ -1,11 +1,21 @@
 "use strict";
 
+/* #3747 — the narrow tab strip scrolls inside itself; bring the selected
+   source into view after a switch so the current location is never guessed. */
+function revealActiveTopTab() {
+    var active = document.querySelector(".drive-top-tabs .top-tab.active");
+    if (active && typeof active.scrollIntoView === "function") {
+        active.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+}
+
 function bindTopTabs() {
     document.querySelectorAll(".top-tab").forEach(function(tab) {
         tab.addEventListener("click", function() {
             document.querySelectorAll(".top-tab").forEach(function(t) { t.classList.remove("active"); });
             this.classList.add("active");
             currentTab = this.dataset.tab;
+            revealActiveTopTab();
             sessionStorage.setItem("drive-tab", currentTab);
             selectedFiles.clear();
             currentPath = "";
@@ -71,6 +81,7 @@ function bindTopTabs() {
     document.querySelectorAll(".top-tab").forEach(function(t) {
         t.classList.toggle("active", t.dataset.tab === savedTab);
     });
+    revealActiveTopTab();
 }
 
 function switchTab(tabName) {
