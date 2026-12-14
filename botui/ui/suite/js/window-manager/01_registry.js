@@ -174,6 +174,21 @@ var CORE_APP_IDS = ["about", "auth", "settings"];
 function isCoreAppId(id) {
   return CORE_APP_IDS.indexOf(id) !== -1;
 }
+/* #3669 — one transport answer for the window manager. The lookup lives in
+ * js/app-transport.js (loaded before this file); the window manager never
+ * guesses from injected markup whether an app owns its own transport. */
+function appTransportOf(appId) {
+  if (window.GBAppTransport && typeof window.GBAppTransport.of === "function") {
+    return window.GBAppTransport.of(appId);
+  }
+  return "unknown";
+}
+function appTransportReason(appId) {
+  if (window.GBAppTransport && typeof window.GBAppTransport.reason === "function") {
+    return window.GBAppTransport.reason(appId);
+  }
+  return "Transport registry unavailable.";
+}
 function isPreviewId(id) {
   if (isCoreAppId(id)) return false;
   if (catalogApps) {
@@ -373,6 +388,24 @@ const CATEGORY_LABELS = {
   dev: "Development",
   system: "System & Tools",
 };
+  // #3741 — split eligibility is measured against each app's compact minimum,
+  // not guessed from the viewport breakpoint alone. The fallback covers every
+  // app that has no explicit compact footprint yet.
+  WM.LAYOUT_LIMITS = {
+    divider: 8,
+    minPaneWidth: 300,
+    minPaneHeight: 360,
+    appMinimums: {
+      chat: { width: 320, height: 380 },
+      docs: { width: 360, height: 380 },
+      mail: { width: 360, height: 380 },
+      xrm: { width: 360, height: 380 },
+      drive: { width: 360, height: 360 },
+      sheet: { width: 420, height: 360 },
+      settings: { width: 480, height: 420 },
+      admin: { width: 480, height: 420 },
+    },
+  };
   WM.APPS_REGISTRY = APPS_REGISTRY;
   WM.CATEGORY_LABELS = CATEGORY_LABELS;
   WM.GBPreviewMode = GBPreviewMode;
@@ -388,6 +421,9 @@ const CATEGORY_LABELS = {
   WM.canSeeAdminApps = canSeeAdminApps;
   WM.isInternalAppId = isInternalAppId;
   WM.isAdminAppId = isAdminAppId;
+  // #3669 — shared transport contract for window creation and app actions.
+  WM.appTransportOf = appTransportOf;
+  WM.appTransportReason = appTransportReason;
   // #3436 — the admin role arrives with the auth probe; re-render the
   // launchers when it lands so an administrator sees the event stream.
   window.addEventListener("gb:session:ready", function () {

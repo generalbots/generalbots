@@ -94,11 +94,24 @@
     return (rec && rec.title) || id;
   }
 
+  /* #3669 — read the shared transport contract. The old code guessed from
+   * whether the window body happened to contain an iframe. */
+  function transportOf(id) {
+    if (window.GBAppTransport && typeof window.GBAppTransport.of === "function") {
+      return window.GBAppTransport.of(id);
+    }
+    return "unknown";
+  }
+
   function refresh(id) {
-    window.dispatchEvent(new CustomEvent("gb:app-refresh", { detail: { appId: id } }));
+    var transport = transportOf(id);
+    window.dispatchEvent(new CustomEvent("gb:app-refresh", { detail: { appId: id, transport: transport } }));
     var body = document.getElementById("window-body-" + id);
     var frame = body && body.querySelector("iframe");
-    if (frame && frame.contentWindow) {
+    /* Only a stateful surface (or a window without a recorded contract, such
+     * as an embedded widget) can own a document the shell must reload.
+     * htmx-first and hybrid surfaces refresh from the app-refresh event. */
+    if (transport !== "htmx-first" && transport !== "hybrid" && frame && frame.contentWindow) {
       try { frame.contentWindow.location.reload(); } catch (e) {   }
     }
     toastText(t("app-actions-refreshed", "Refreshed"), "success");
@@ -203,5 +216,10 @@
     if (e.key === "Escape") closeAll();
   });
 
-  window.GBAppActions = { open: open, close: closeAll, diagnostics: diagnostics };
+  window.GBAppActions = {
+    open: open,
+    close: closeAll,
+    diagnostics: diagnostics,
+    transport: transportOf,
+  };
 })(window, document);

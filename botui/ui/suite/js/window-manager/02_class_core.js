@@ -191,22 +191,30 @@ class WindowManager {
       sheet: { width: 1260, height: 840 },
     };
     const defSize = APP_DEFAULT_SIZE[id];
-    if (defSize) {
-      // #3661 — windows are absolutely positioned inside #desktop-content, so
-      // they must be sized against the workspace rect. Sizing against 100vw at
-      // a 1280px viewport can produce a 1240px window in a 1000px workspace,
-      // pushing its right/bottom edge off-screen.
-      const wsMargin = 8;
-      const wsWidth = Math.round(wRect.width) > 0
-        ? Math.round(wRect.width)
-        : Math.max(160, window.innerWidth);
-      const wsHeight = Math.round(wRect.height) > 0
-        ? Math.round(wRect.height)
-        : Math.max(120, window.innerHeight);
-      const maxWidth = Math.max(160, wsWidth - wsMargin * 2);
-      const maxHeight = Math.max(120, wsHeight - wsMargin * 2);
-      windowEl.style.width = `${Math.min(defSize.width, maxWidth)}px`;
-      windowEl.style.height = `${Math.min(defSize.height, maxHeight)}px`;
+    // #3661 — windows are absolutely positioned inside #desktop-content, so
+    // every size (default or explicit `opts.width/height`) is clamped to the
+    // workspace rect. Sizing against 100vw at a 1280px viewport can produce a
+    // 1240px window in a 1000px workspace, pushing its right/bottom edge off.
+    const wsMargin = 8;
+    const wsWidth = Math.round(wRect.width) > 0
+      ? Math.round(wRect.width)
+      : Math.max(160, window.innerWidth);
+    const wsHeight = Math.round(wRect.height) > 0
+      ? Math.round(wRect.height)
+      : Math.max(120, window.innerHeight);
+    const maxWidth = Math.max(160, wsWidth - wsMargin * 2);
+    const maxHeight = Math.max(120, wsHeight - wsMargin * 2);
+    const wantWidth = typeof opts.width === "number"
+      ? opts.width
+      : defSize ? defSize.width : null;
+    const wantHeight = typeof opts.height === "number"
+      ? opts.height
+      : defSize ? defSize.height : null;
+    if (wantWidth !== null) {
+      windowEl.style.width = `${Math.min(wantWidth, maxWidth)}px`;
+    }
+    if (wantHeight !== null) {
+      windowEl.style.height = `${Math.min(wantHeight, maxHeight)}px`;
     }
     // Apply the workspace clamp immediately, before the idle settle pass, so
     // the first painted frame already keeps the window inside the workspace.
@@ -225,8 +233,10 @@ class WindowManager {
     this.focus(id);
     if (!opts.tool) this._trackRecent(id, title);
     const settleLayout = () => {
-      this._clampWindowIntoView(id);
       this._applyWindowPreference(id);
+      // #3661 — the settle pass always ends inside the workspace, after any
+      // preference (e.g. maximizing Chat) and after the launch geometry settled.
+      this._clampWindowIntoView(id);
     };
     if (typeof window.requestIdleCallback === "function") {
       window.requestIdleCallback(settleLayout, { timeout: 800 });

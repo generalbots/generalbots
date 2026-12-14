@@ -733,6 +733,14 @@ jobs:
           set -euo pipefail
           node scripts/check-app-manifest.mjs
 
+      # #3735 — the project CSV importer must use the csv crate (quoted
+      # commas/newlines/`""` escapes) and read the progress column the
+      # exporter writes; the gate fails if either side drifts back.
+      - name: Project CSV contract (#3735)
+        run: |
+          set -euo pipefail
+          node scripts/check-project-csv-contract.mjs
+
       # #2103 — Cargo.toml is the single source of truth for the product
       # version. Every other version-bearing file must agree with it, and the
       # simulated-tag selftest proves `sync` writes the tag it is given.
@@ -1343,6 +1351,9 @@ jobs:
           # in storage or a navigation URL, no token in the proxy log, no tool
           # arguments or org settings at INFO, constant-time secret compares.
           node botui/ui/suite/tests/issue_3622_security_hygiene_test.js
+          # #3670 — one readable-credential resolver: transport modules delegate
+          # to GBSecurity.getToken(); a new independent token-key lookup fails.
+          node botui/ui/suite/tests/issue_3670_transport_offline.js
           # #3298 — the Mail outbox strip: a queued message shows its waiting
           # time and next retry from the spool entry, a dead-letter is announced.
           node botui/ui/suite/tests/webtest-mail-queue-status.js
@@ -1405,6 +1416,14 @@ jobs:
           set -euo pipefail
           node botui/ui/suite/tests/issue_3657_offline.js
 
+      # #3671 — a window close disposes by instance id, not by app id. The
+      # offline vm suite opens/closes the same app ten times and asserts the
+      # named pollers leave no timer or listener behind.
+      - name: "Guard: window lifecycle instance disposers (#3671)"
+        run: |
+          set -euo pipefail
+          node botui/ui/suite/tests/issue_3671_offline.js
+
       # #2457 — Office search (#2505) and office translation (#2511) offline
       # harnesses currently run only ad-hoc. Wire both into every PR: they
       # execute the shipped suite modules in a Node vm with stubbed browser
@@ -1422,6 +1441,13 @@ jobs:
         run: |
           set -euo pipefail
           node botui/ui/suite/tests/issue_3724_docs_paste_offline.js
+
+      # #3738 — replace-undo is bound to {editor instance, docId, revision}:
+      # replacing in A, switching to B and undoing leaves B and storage intact.
+      - name: "Guard: Docs replace-undo document isolation (#3738)"
+        run: |
+          set -euo pipefail
+          node botui/ui/suite/tests/issue_3738_undo_isolation_offline.js
 
       # #2531 — large-document degradation harnesses were only run ad-hoc.
       # Both are offline Node suites over the shipped suite modules, so a
@@ -1478,6 +1504,15 @@ jobs:
         run: |
           set -euo pipefail
           node botui/ui/suite/tests/issue_3661_offline.js
+
+      # #3669 — one transport lookup for the 71-app window-manager registry:
+      # the 25 #2337 verdicts stay exact, every other registry app is listed as
+      # explicitly unknown with a reason, and the window manager reads the
+      # contract instead of guessing from injected markup.
+      - name: "Guard: app transport registry reconciliation (#3669)"
+        run: |
+          set -euo pipefail
+          node botui/ui/suite/tests/issue_3669_transport_reconcile_offline.js
 
       # #3344/#3372/#3373/#3375/#3468/#3469/#3485/#3486/#3554 — the offline
       # harnesses for XRM harvesting/prompts, Goals consent/history/outcomes,
