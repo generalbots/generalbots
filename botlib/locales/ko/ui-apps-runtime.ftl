@@ -821,6 +821,7 @@ sheet-new = + 새로 만들기
 sheet-none = 아직 스프레드시트가 없습니다. 만들어 시작하세요.
 sheet-panel-load-error = 패널을 불러오는 중 오류가 발생했습니다.
 sheet-pivot-table = 피벗 테이블
+sheet-pivot-stale-sheet = 이 피벗은 다른 워크시트에 속합니다. 피벗을 닫았다가 다시 여세요.
 sheet-print = 인쇄
 sheet-protection = 보호
 sheet-sheets-count = {count}개 시트

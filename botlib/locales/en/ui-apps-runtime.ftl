@@ -138,6 +138,7 @@ sheet-strikethrough = Strikethrough
 sheet-merge-cells = Merge Cells
 sheet-merge-refresh-failed = Could not refresh sheet after merge
 sheet-pivot-table = Pivot Table
+sheet-pivot-stale-sheet = This pivot belongs to another worksheet. Close and reopen the pivot.
 sheet-ai-assistant = AI Assistant
 sheet-insert-chart = Insert Chart
 sheet-custom-format = Custom Number Format

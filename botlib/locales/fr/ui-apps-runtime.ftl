@@ -967,3 +967,4 @@ collab-undo-present = present
 collab-undo-deleted = deleted
 collab-undo-element-change = Element change
 sheet-open-failed-kept = Le classeur précédent reste ouvert et n'a pas été modifié. Réessayez d'ouvrir le fichier demandé.
+sheet-pivot-stale-sheet = Ce tableau croisé dynamique appartient à une autre feuille. Fermez-le et rouvrez-le.

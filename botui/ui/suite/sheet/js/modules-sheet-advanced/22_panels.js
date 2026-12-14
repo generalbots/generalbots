@@ -32,6 +32,40 @@
     );
   }
 
+  // #3788 — bind the pivot to the tab active when the dialog opens, not at Run.
+  function pivotContext() {
+    var defaults = window.SheetDefaults, inst = null;
+    try {
+      inst = defaults && defaults.getActiveSheetInstance ? defaults.getActiveSheetInstance() : null;
+    } catch (error) {
+      window.gbLogError ? gbLogError(error, "pivotContext") : console.error("pivotContext", error);
+    }
+    var sheet = (inst && inst.loadedSheet) || window.__LOADED_SHEET || null;
+    var index = inst && typeof inst.worksheetIndex === "number" ? inst.worksheetIndex : 0;
+    var worksheet = sheet && sheet.worksheets ? sheet.worksheets[index] || null : null;
+    return {
+      sheet: sheet, worksheet: worksheet,
+      worksheetIndex: index >= 0 ? Math.floor(index) : 0, worksheetName: worksheet ? worksheet.name : "",
+      sheetId: (inst && ((inst.loadedSheet && inst.loadedSheet.id) || inst.sheetId)) || liveSheetId(),
+    };
+  }
+
+  function pivotContextStale(modal) {
+    var bound = modal.__pivotSource;
+    if (!bound) return false;
+    var live = pivotContext(), ws = live.sheet && live.sheet.worksheets ? live.sheet.worksheets[bound.worksheetIndex] || null : null;
+    return live.sheetId !== bound.sheetId || !ws || (!!bound.worksheetName && ws.name !== bound.worksheetName);
+  }
+
+  function sourceLabel(source) {
+    return [source.worksheetName, source.sheet && source.sheet.name].filter(Boolean).join(" \u00b7 ");
+  }
+
+  function stalePivotMessage() {
+    var text = "This pivot belongs to another worksheet. Close and reopen the pivot.", t = window.SheetI18n && window.SheetI18n.t ? window.SheetI18n.t : window.gbT;
+    return typeof t === "function" ? t("sheet-pivot-stale-sheet", text) : text;
+  }
+
   function label(key, fallback) {
     if (typeof window._t === "function") {
       var text = window._t(key, fallback);
@@ -218,16 +252,19 @@
   }
 
   function openPivot() {
-    if (!window.__LOADED_SHEET) {
+    var source = pivotContext();
+    if (!source.sheet || !source.worksheet) {
       notify(label("sidebar.load_first", "Load a spreadsheet first."), true);
       return;
     }
+    // Snapshot the workbook and the active tab; Run() reuses it, never the live tab.
     var host = document.getElementById("sheet-modal-container") || document.body;
     var existing = document.getElementById("pivot-modal");
     if (existing) existing.remove();
     var modal = document.createElement("div");
     modal.className = "ss-modal";
     modal.id = "pivot-modal";
+    modal.__pivotSource = source;
     modal.style.cssText =
       "position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:var(--z-dropdown);display:flex;align-items:center;justify-content:center;";
     modal.innerHTML =
@@ -240,6 +277,7 @@
       "</div>" +
       '<form id="pivot-form" style="padding:16px;display:flex;flex-direction:column;gap:10px;">' +
       fieldRow("pivot.source_range", "Source range", "source_range", "A1:C10", true) +
+      '<div id="pivot-source" data-pivot-source="1" style="color:var(--sheet-muted, #94a3b8);font-size: var(--id-text-xs);overflow-wrap:anywhere;"></div>' +
       fieldRow("pivot.rows", "Rows (comma-separated headers)", "rows", "Category", false) +
       fieldRow("pivot.cols", "Columns (optional)", "cols", "Region", false) +
       fieldRow("pivot.values", "Values (header)", "value_field", "Amount", true) +
@@ -258,6 +296,8 @@
     host.appendChild(modal);
     var form = modal.querySelector("#pivot-form");
     if (form && form.elements.source_range) form.elements.source_range.value = defaultRange();
+    var sourceBox = modal.querySelector("#pivot-source");
+    if (sourceBox) sourceBox.textContent = sourceLabel(source);
     modal.querySelectorAll("[data-pivot-close]").forEach(function (button) {
       button.addEventListener("click", function () {
         modal.remove();
@@ -357,8 +397,17 @@
     var form = modal.querySelector("#pivot-form");
     var resultBox = modal.querySelector("#pivot-result");
     var submit = form.querySelector('button[type="submit"]');
+    // Use the source captured when the dialog opened. Never re-resolve the
+    // active tab here: that is how a pivot started on "Actual" read "Plan".
+    var source = modal.__pivotSource || pivotContext();
+    if (pivotContextStale(modal)) {
+      resultBox.textContent = stalePivotMessage();
+      return;
+    }
     var body = {
-      sheet_id: liveSheetId(),
+      sheet_id: source.sheetId,
+      worksheet_index: source.worksheetIndex,
+      worksheet_name: source.worksheetName,
       source_range: form.elements.source_range.value.trim(),
       rows: csvList(form.elements.rows.value),
       cols: csvList(form.elements.cols.value),

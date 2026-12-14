@@ -138,6 +138,7 @@ sheet-strikethrough = Зачеркивание
 sheet-merge-cells = Объединить ячейки
 sheet-merge-refresh-failed = Невозможно освежить лист после слияния
 sheet-pivot-table = Таблица с поворотом
+sheet-pivot-stale-sheet = Эта сводная таблица относится к другому листу. Закройте и снова откройте её.
 sheet-ai-assistant = Помощник по вопросам МА
 sheet-insert-chart = Вставить график
 sheet-custom-format = Формат конкретного номера

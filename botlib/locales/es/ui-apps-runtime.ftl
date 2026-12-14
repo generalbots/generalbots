@@ -138,6 +138,7 @@ sheet-strikethrough = Tachado
 sheet-merge-cells = Combinar Celdas
 sheet-merge-refresh-failed = No se pudo actualizar la hoja después de combinar
 sheet-pivot-table = Tabla Dinámica
+sheet-pivot-stale-sheet = Esta tabla dinámica pertenece a otra hoja. Cierre y vuelva a abrir la tabla dinámica.
 sheet-ai-assistant = Asistente de IA
 sheet-insert-chart = Insertar Gráfico
 sheet-custom-format = Formato Numérico Personalizado

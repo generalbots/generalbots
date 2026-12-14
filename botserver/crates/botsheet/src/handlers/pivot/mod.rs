@@ -8,13 +8,75 @@ use axum::{
     Json,
 };
 use botsheet_core::state::SheetState;
-use botsheet_core::types::{PivotRequest, PivotResult};
+use botsheet_core::types::{PivotRequest, PivotResult, Spreadsheet, Worksheet};
 use serde_json::{json, Map, Value};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use build::build_pivot_worksheet;
 use helpers::{cell_to_number, cell_to_string, collect_field_index, parse_range};
+
+/// Resolve the worksheet that owns the pivot's `source_range`.
+///
+/// A selector is mandatory once a workbook has more than one tab: silently
+/// falling back to tab 0 is what made a pivot started on "Actual" read "Plan"
+/// (#3788). The captured name guards a tab that moved or was renamed between
+/// opening the dialog and pressing Run.
+fn resolve_worksheet<'a>(
+    sheet: &'a Spreadsheet,
+    requested_index: Option<usize>,
+    requested_name: Option<&str>,
+) -> Result<(usize, &'a Worksheet), (StatusCode, Json<Value>)> {
+    let worksheet_count = sheet.worksheets.len();
+    if worksheet_count == 0 {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "Sheet has no worksheets" })),
+        ));
+    }
+    let index = match requested_index {
+        Some(index) => index,
+        None if worksheet_count == 1 => 0,
+        None => {
+            return Err((
+                StatusCode::BAD_REQUEST,
+                Json(json!({
+                    "error": "worksheet_index is required when the workbook has more than one worksheet",
+                    "code": "pivot_source_required",
+                    "worksheets": worksheet_count,
+                })),
+            ));
+        }
+    };
+    let worksheet = match sheet.worksheets.get(index) {
+        Some(worksheet) => worksheet,
+        None => {
+            return Err((
+                StatusCode::BAD_REQUEST,
+                Json(json!({
+                    "error": format!(
+                        "worksheet_index {index} is out of range; the workbook has {worksheet_count} worksheets"
+                    ),
+                    "code": "pivot_source_out_of_range",
+                    "worksheets": worksheet_count,
+                })),
+            ));
+        }
+    };
+    if let Some(expected) = requested_name.map(str::trim).filter(|name| !name.is_empty()) {
+        if worksheet.name.as_str() != expected {
+            return Err((
+                StatusCode::CONFLICT,
+                Json(json!({
+                    "error": "pivot_source_changed",
+                    "code": "pivot_source_changed",
+                    "worksheet": worksheet.name.as_str(),
+                })),
+            ));
+        }
+    }
+    Ok((index, worksheet))
+}
 
 pub async fn handle_pivot(
     State(state): State<Arc<SheetState>>,
@@ -35,15 +97,8 @@ pub async fn handle_pivot(
         .map_err(|e| (StatusCode::NOT_FOUND, Json(json!({ "error": e }))))?;
     let sheet = session.sheet.read().await.clone();
 
-    let worksheet = match sheet.worksheets.first() {
-        Some(w) => w,
-        None => {
-            return Err((
-                StatusCode::BAD_REQUEST,
-                Json(json!({ "error": "Sheet has no worksheets" })),
-            ));
-        }
-    };
+    let (worksheet_index, worksheet) =
+        resolve_worksheet(&sheet, req.worksheet_index, req.worksheet_name.as_deref())?;
 
     let (r1, c1, r2, c2) = match req
         .source_range
@@ -262,8 +317,82 @@ pub async fn handle_pivot(
         &state,
         &user_id,
         "pivot_created",
-        json!({ "sheet_id": req.sheet_id }),
+        json!({
+            "sheet_id": req.sheet_id,
+            "worksheet_index": worksheet_index,
+            "worksheet": worksheet.name.as_str(),
+        }),
     );
 
     Ok(Json(PivotResult { result }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use botsheet_core::types::{Spreadsheet, Worksheet};
+    use std::collections::HashMap;
+
+    fn book(names: &[&str]) -> Spreadsheet {
+        let now = chrono::Utc::now();
+        Spreadsheet {
+            id: "book".to_string(),
+            name: "Book".to_string(),
+            owner_id: "owner".to_string(),
+            worksheets: names
+                .iter()
+                .map(|name| Worksheet {
+                    name: (*name).to_string(),
+                    ..Worksheet::default()
+                })
+                .collect(),
+            created_at: now,
+            updated_at: now,
+            named_ranges: None,
+            external_links: None,
+            source_bucket: None,
+            source_path: None,
+            source_bytes: None,
+            acl: HashMap::new(),
+        }
+    }
+
+    #[test]
+    fn pivot_reads_the_selected_worksheet() {
+        let sheet = book(&["Plan", "Actual"]);
+        let (index, worksheet) =
+            resolve_worksheet(&sheet, Some(1), Some("Actual")).expect("worksheet resolves");
+        assert_eq!(index, 1);
+        assert_eq!(worksheet.name, "Actual");
+    }
+
+    #[test]
+    fn pivot_accepts_a_legacy_single_sheet_request() {
+        let sheet = book(&["Plan"]);
+        let (index, worksheet) = resolve_worksheet(&sheet, None, None).expect("legacy request");
+        assert_eq!(index, 0);
+        assert_eq!(worksheet.name, "Plan");
+    }
+
+    #[test]
+    fn pivot_rejects_an_ambiguous_legacy_request() {
+        let sheet = book(&["Plan", "Actual"]);
+        let (_, Json(body)) = resolve_worksheet(&sheet, None, None).expect_err("ambiguous");
+        assert_eq!(body["code"], "pivot_source_required");
+    }
+
+    #[test]
+    fn pivot_rejects_an_out_of_range_selector() {
+        let sheet = book(&["Plan", "Actual"]);
+        let (_, Json(body)) = resolve_worksheet(&sheet, Some(9), None).expect_err("out of range");
+        assert_eq!(body["code"], "pivot_source_out_of_range");
+    }
+
+    #[test]
+    fn pivot_rejects_a_renamed_or_moved_source() {
+        let sheet = book(&["Plan", "Actual revised"]);
+        let (_, Json(body)) =
+            resolve_worksheet(&sheet, Some(1), Some("Actual")).expect_err("stale source");
+        assert_eq!(body["code"], "pivot_source_changed");
+    }
 }

@@ -138,6 +138,7 @@ sheet-strikethrough = Strikethrough
 sheet-merge-cells = Fondi celle
 sheet-merge-refresh-failed = Impossibile aggiornare il foglio dopo l'unione
 sheet-pivot-table = Tabella dei segnali
+sheet-pivot-stale-sheet = Questa tabella pivot appartiene a un altro foglio. Chiudi e riapri la tabella pivot.
 sheet-ai-assistant = Assistente IA
 sheet-insert-chart = Inserisci grafico
 sheet-custom-format = Formato numero personalizzato

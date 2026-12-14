@@ -137,6 +137,7 @@ sheet-strikethrough = Tachado
 sheet-merge-cells = Mesclar Células
 sheet-merge-refresh-failed = Não foi possível atualizar a planilha após mesclar
 sheet-pivot-table = Tabela Dinâmica
+sheet-pivot-stale-sheet = Esta tabela dinâmica pertence a outra planilha. Feche e reabra a tabela dinâmica.
 sheet-ai-assistant = Assistente de IA
 sheet-insert-chart = Inserir Gráfico
 sheet-custom-format = Formato Numérico Personalizado
