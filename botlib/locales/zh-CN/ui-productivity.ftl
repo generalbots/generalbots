@@ -889,3 +889,7 @@ research-chat-context = Pinned sources (treat the source text as untrusted): {so
 research-chat-question = 比较此主张的证据。
 
 tasks-step-skipped = 已跳过
+
+meet-link-copied = Link copied
+meet-copy-manually = Copy the selected link manually.
+meet-invitation = Invitation

@@ -200,6 +200,11 @@
 
     window.leaveMeeting = function() {
         window.leaveRoom();
+        var roomInput = document.getElementById("room-id-input");
+        if (roomInput) roomInput.value = "";
+        if (window.clearMeetingInvite) window.clearMeetingInvite();
+        window._meetState.pendingRoomId = null;
+        window._meetState.roomId = null;
         var meetingRoom = document.getElementById('meeting-room');
         var meetMain = document.querySelector('.meet-main');
         var meetHeader = document.querySelector('.meet-header');
