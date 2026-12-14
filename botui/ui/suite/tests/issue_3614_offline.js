@@ -12,8 +12,9 @@
  *     an explicit confirm/cancel.
  *
  * Source checks pin the server side: the worker sends the campaign snapshot
- * (the honest pin), a confirmed save re-pins it, and no template revision
- * table is invented.
+ * (the honest pin), refuses to send when the pinned fingerprint no longer
+ * matches the approved fingerprint, records the review reason, a confirmed
+ * save re-pins it, and no template revision table is invented.
  *
  * Run: node botui/ui/suite/tests/issue_3614_offline.js
  */
@@ -237,12 +238,34 @@ function serverContract() {
     "the worker prefers the campaign content snapshot (the pin)");
   check(worker.includes("repin_affected"),
     "the worker documents that a confirmed save re-pins the snapshot");
+  check(worker.includes("pinned_review_reason"),
+    "the worker compares the pinned fingerprint with the approved one before sending");
+  check(worker.includes("mark_needs_review") && worker.includes("needs_review"),
+    "a mismatch moves the campaign to needs_review instead of sending");
+  check(worker.includes('"review"') && worker.includes("Some(reason.to_string())"),
+    "the enforcement records an audit event with the reason");
+  check(/if let Some\(reason\) = review_reason \{[\s\S]{0,400}return Ok\(false\);/.test(worker),
+    "the enforcement returns before any recipient is sent");
+
+  const approval = readRepo("botserver/crates/botmarketing/src/campaign_approval.rs");
+  check(approval.includes('approval["content_version"] = content_version('),
+    "approval records the pinned content fingerprint at decision time");
+
+  const gate = readRepo("botserver/crates/botmarketing/src/campaign_content_gate.rs");
+  check(gate.includes("fn pinned_review_reason"),
+    "the content gate owns the pinned-versus-approved comparison");
+  check(gate.includes("fn review_pending_metrics") && gate.includes("review_reason"),
+    "the review reset preserves the requester and stores the reason");
+  check(gate.includes("has no approval decision") && gate.includes("has no content fingerprint"),
+    "a missing or legacy decision fails closed instead of sending");
 
   const impact = readRepo("botserver/crates/botmarketing/src/template_impact.rs");
   check(impact.includes("pub pinned_subject") && impact.includes("pub pinned_version"),
     "impact rows carry the pinned content and its version");
   check(impact.includes("fn content_version"),
     "the version is a content fingerprint, not an invented revision number");
+  check(impact.includes("pub(crate) fn content_version"),
+    "the same fingerprint is shared with the approval gate and the worker");
   check(impact.includes("pub(crate) fn repin_affected"),
     "a confirmed save can re-pin affected campaigns");
   check(!impact.includes("template_revisions") && !impact.includes("revision_id"),

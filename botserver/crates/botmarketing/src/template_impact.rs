@@ -77,7 +77,10 @@ fn approval_state(metrics: Option<&Value>) -> Option<String> {
 /// A short, stable fingerprint of the pinned content. Two campaigns scheduled
 /// with the same subject/body share a version without inventing a revision
 /// number the database cannot back.
-fn content_version(subject: Option<&str>, body: Option<&str>) -> Option<String> {
+///
+/// The approval model records this fingerprint when a campaign is approved and
+/// the worker compares it with the pinned content before every send (#3614).
+pub(crate) fn content_version(subject: Option<&str>, body: Option<&str>) -> Option<String> {
     if subject.is_none() && body.is_none() {
         return None;
     }

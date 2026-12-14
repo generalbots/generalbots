@@ -142,10 +142,15 @@ impl CampaignWorker {
 
             let result = self.send_remaining(id, &campaign_type, offset.unwrap_or(0)).await;
             match result {
-                Ok(()) => {
+                Ok(true) => {
                     self.set_campaign_status(id, "completed").await?;
                     self.log_event(id, &campaign_type, "send", None, Some("completed"), None)
                         .await?;
+                }
+                Ok(false) => {
+                    // #3614 — the pinned content no longer matches the approved
+                    // fingerprint. `send_remaining` already persisted the
+                    // `needs_review` state and the audit event.
                 }
                 Err(e) => {
                     log::error!("Campaign {id} sending failed: {e}");
@@ -160,7 +165,7 @@ impl CampaignWorker {
         campaign_id: Uuid,
         campaign_type: &str,
         start_offset: i32,
-    ) -> Result<(), String> {
+    ) -> Result<bool, String> {
         let mut conn = self
             .state
             .conn
@@ -274,13 +279,35 @@ impl CampaignWorker {
             }
         }
 
-        drop(conn);
-
         let default_metrics = serde_json::json!({});
         let metrics = campaign
             .as_ref()
             .map(|(m, _, _)| m.as_ref().unwrap_or(&default_metrics))
             .unwrap_or(&default_metrics);
+
+        // #3614 — the pin is only safe while it is still the content the
+        // reviewer approved. A template edit (or any path that rewrites the
+        // snapshot without a new decision) leaves the old approval in place, so
+        // compare the pinned fingerprint with the approved one before the first
+        // send. A mismatch never sends: the campaign goes back to review with
+        // the reason on the approval record and in the event log.
+        let pinned_version = crate::template_impact::content_version(
+            metrics.get("subject").and_then(|value| value.as_str()),
+            metrics.get("body").and_then(|value| value.as_str()),
+        );
+        let review_reason = crate::campaign_content_gate::pinned_review_reason(
+            Some(metrics),
+            pinned_version.as_deref(),
+        );
+
+        drop(conn);
+
+        if let Some(reason) = review_reason {
+            self.mark_needs_review(campaign_id, campaign_type, metrics, &reason)
+                .await?;
+            return Ok(false);
+        }
+
         let stored_subject = metrics
             .get("subject")
             .and_then(|s| s.as_str())
@@ -410,7 +437,7 @@ impl CampaignWorker {
         log::info!(
             "Campaign {campaign_id} worker sent {sent} ok, {failed} failed, {skipped} skipped, {total} total"
         );
-        Ok(())
+        Ok(true)
     }
 
     fn email_interval(&self) -> u64 {
@@ -453,6 +480,51 @@ impl CampaignWorker {
             ))
             .execute(&mut conn)
             .map_err(|e| format!("Update error: {e}"))?;
+        Ok(())
+    }
+
+    /// #3614 — stops a campaign whose pinned content no longer matches the
+    /// approved fingerprint. The approval goes back to `pending` with the
+    /// reason preserved, and the event log records the same reason so the
+    /// decision is auditable instead of a silent skip.
+    async fn mark_needs_review(
+        &self,
+        campaign_id: Uuid,
+        channel: &str,
+        metrics: &serde_json::Value,
+        reason: &str,
+    ) -> Result<(), String> {
+        let mut conn = self
+            .state
+            .conn
+            .get()
+            .map_err(|e| format!("DB pool error: {e}"))?;
+        let now = Utc::now();
+        let reviewed = crate::campaign_content_gate::review_pending_metrics(
+            Some(metrics),
+            reason,
+            &now.to_rfc3339(),
+        );
+        diesel::update(marketing_campaigns::table.filter(marketing_campaigns::id.eq(campaign_id)))
+            .set((
+                marketing_campaigns::status.eq(Some("needs_review".to_string())),
+                marketing_campaigns::metrics.eq(Some(reviewed)),
+                marketing_campaigns::started_at.eq(None::<chrono::DateTime<Utc>>),
+                marketing_campaigns::updated_at.eq(Some(now)),
+            ))
+            .execute(&mut conn)
+            .map_err(|e| format!("Update error: {e}"))?;
+        drop(conn);
+        self.log_event(
+            campaign_id,
+            channel,
+            "review",
+            None,
+            Some("needs_review"),
+            Some(reason.to_string()),
+        )
+        .await?;
+        log::warn!("Campaign {campaign_id} needs review before sending: {reason}");
         Ok(())
     }
 

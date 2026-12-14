@@ -24,6 +24,7 @@ use crate::campaigns::XrmCampaign;
 use crate::schema::marketing_campaigns;
 use crate::segment::{preview_wire_segment, suppressed_xrm_emails, WireSegment};
 use crate::state::AppState;
+use crate::template_impact::content_version;
 
 #[derive(Debug, Deserialize)]
 pub struct ApprovalRequest {
@@ -195,6 +196,17 @@ pub async fn set_campaign_approval(
         }
         _ => return Err((StatusCode::BAD_REQUEST, "unknown approval action".to_string())),
     };
+    if req.action == "approve" {
+        // #3614 — bind the decision to the pinned content the reviewer saw.
+        // The durable worker compares this fingerprint with the snapshot before
+        // it sends, so a later content rewrite cannot inherit the approval.
+        approval["content_version"] = content_version(
+            metrics.get("subject").and_then(Value::as_str),
+            metrics.get("body").and_then(Value::as_str),
+        )
+        .map(Value::String)
+        .unwrap_or(Value::Null);
+    }
     if targeted(&campaign) {
         let fingerprint: Option<Value> = match req.action.as_str() {
             // On reject keep the previously reviewed fingerprint unless the

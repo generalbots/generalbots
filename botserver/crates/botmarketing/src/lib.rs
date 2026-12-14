@@ -6,6 +6,7 @@ pub mod campaign_activity;
 mod campaign_audience;
 pub mod campaign_send;
 pub mod campaign_approval;
+pub(crate) mod campaign_content_gate;
 pub mod campaigns;
 pub mod click_sign;
 pub mod compliance;
