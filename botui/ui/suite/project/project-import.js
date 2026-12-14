@@ -28,18 +28,123 @@ async function removeDependency(taskId, predecessorId) {
     }
 }
 
+/* #3771 — task progress is only confirmed after the write is acknowledged.
+ * A failed or late response must never leave the slider showing a value the
+ * server rejected; the last confirmed value is restored and Retry is offered. */
+var taskProgressEditSeq = {};
+
+function findCurrentTask(taskId) {
+    var tasks = (typeof currentTasks !== 'undefined' && currentTasks) || [];
+    for (var i = 0; i < tasks.length; i += 1) {
+        if (String(tasks[i].id) === String(taskId)) return tasks[i];
+    }
+    return null;
+}
+
+function confirmedTaskProgress(taskId) {
+    var task = findCurrentTask(taskId);
+    if (!task) return null;
+    var value = task.percent_complete != null ? task.percent_complete : task.percentComplete;
+    var pct = parseInt(value, 10);
+    if (isNaN(pct)) pct = 0;
+    return Math.max(0, Math.min(100, pct));
+}
+
+function taskProgressPanel(taskId) {
+    var panel = document.getElementById('task-details');
+    if (!panel) return null;
+    var shown = panel.getAttribute('data-task-id');
+    if (shown != null && String(shown) !== String(taskId)) return null;
+    return panel;
+}
+
+function setTaskProgressFeedback(taskId, message, tone, retryPct) {
+    if (!taskProgressPanel(taskId)) return;
+    var node = document.getElementById('td-progress-feedback');
+    if (!node) return;
+    node.textContent = message || '';
+    if (tone) node.setAttribute('data-tone', tone);
+    else node.removeAttribute('data-tone');
+    if (retryPct == null) return;
+    var retry = document.createElement('button');
+    retry.setAttribute('type', 'button');
+    retry.className = 'btn-secondary td-progress-retry';
+    retry.textContent = projectT('project-task-progress-retry', 'Retry');
+    retry.addEventListener('click', function () {
+        updateTaskProgress(taskId, retryPct);
+    });
+    node.appendChild(retry);
+}
+
+function setTaskProgressSlider(taskId, pct) {
+    if (!taskProgressPanel(taskId)) return;
+    var input = document.getElementById('td-progress-input');
+    if (input && String(input.getAttribute('data-task-id')) === String(taskId)) {
+        input.value = String(pct);
+    }
+    var label = document.getElementById('td-progress-label');
+    if (label) label.textContent = pct + '%';
+    var val = document.getElementById('td-progress-val');
+    if (val) val.textContent = pct + '%';
+}
+
+function commitTaskProgress(taskId, pct) {
+    var task = findCurrentTask(taskId);
+    if (!task) return;
+    task.percent_complete = pct;
+    task.percentComplete = pct;
+}
+
 async function updateTaskProgress(taskId, pct) {
     if (typeof projectIsLoaded === 'function' && !projectIsLoaded()) return;
+    var requested = parseInt(pct, 10);
+    if (isNaN(requested)) return;
+    requested = Math.max(0, Math.min(100, requested));
+    var seq = (taskProgressEditSeq[String(taskId)] || 0) + 1;
+    taskProgressEditSeq[String(taskId)] = seq;
+    setTaskProgressSlider(taskId, requested);
+    setTaskProgressFeedback(
+        taskId,
+        projectT('project-task-progress-saving', 'Saving ' + requested + '%…', { percent: requested }),
+        'info',
+        null
+    );
     try {
         const resp = await fetch(`/api/tasks/${taskId}/progress`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ percent_complete: parseInt(pct, 10) })
+            body: JSON.stringify({ percent_complete: requested })
         });
-        if (resp.ok) {
-            loadProjectData(currentProjectId);
-        }
+        // A newer edit for this task owns the UI now; a late failure from an
+        // older write must not undo the newer acknowledgement.
+        if (taskProgressEditSeq[String(taskId)] !== seq) return;
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        commitTaskProgress(taskId, requested);
+        setTaskProgressSlider(taskId, requested);
+        setTaskProgressFeedback(
+            taskId,
+            projectT('project-task-progress-saved', 'Progress saved: ' + requested + '%.', { percent: requested }),
+            'success',
+            null
+        );
+        // Reload so the detail, rollup and reopened task agree on the write.
+        loadProjectData(currentProjectId);
     } catch (e) {
+        if (taskProgressEditSeq[String(taskId)] !== seq) return;
+        var confirmed = confirmedTaskProgress(taskId);
+        if (confirmed == null) confirmed = 0;
+        var reason = e && e.message ? e.message : 'network error';
+        setTaskProgressSlider(taskId, confirmed);
+        setTaskProgressFeedback(
+            taskId,
+            projectT(
+                'project-task-progress-failed',
+                'Could not save progress: ' + reason + '. The task is still at ' + confirmed + '%.',
+                { error: reason, percent: confirmed }
+            ),
+            'error',
+            requested
+        );
         console.error('Failed to update progress:', e);
     }
 }
@@ -233,34 +338,156 @@ async function createTask() {
     }
 }
 
+/* ── Project list request lifecycle (#3768) ──────────────────────────────
+ * The sidebar list is a live region. Busy applies only while the newest
+ * request for the current window is outstanding: every settled state clears
+ * aria-busy, and a delayed earlier query can neither replace a newer query's
+ * rows nor clear that newer request's busy state. Closing Project swaps the
+ * list element, so an old request can never settle the next window's list.
+ */
+var projectListRequestSeq = 0;
+var projectListRequestCurrent = null;
+
+function projectListEsc(value) {
+    return String(value == null ? '' : value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function beginProjectListRequest(container, query) {
+    projectListRequestSeq += 1;
+    projectListRequestCurrent = {
+        id: projectListRequestSeq,
+        container: container,
+        query: typeof query === 'string' ? query : ''
+    };
+    container.setAttribute('aria-busy', 'true');
+    return projectListRequestCurrent;
+}
+
+function isCurrentProjectListRequest(request) {
+    return !!request && request === projectListRequestCurrent &&
+        document.getElementById('project-list') === request.container;
+}
+
+function clearProjectListBusy(request) {
+    if (request && request.container && typeof request.container.setAttribute === 'function') {
+        request.container.setAttribute('aria-busy', 'false');
+    }
+}
+
+function bindProjectListAction(request, selector, handler) {
+    var button = request.container.querySelector(selector);
+    if (button && typeof button.addEventListener === 'function') {
+        button.addEventListener('click', function (event) {
+            if (event && typeof event.preventDefault === 'function') event.preventDefault();
+            handler();
+        });
+    }
+    return button;
+}
+
+function renderProjectListLoading(container) {
+    container.innerHTML = '<div class="loading-placeholder" role="status">' +
+        projectListEsc(projectT('project-loading-projects', 'Loading projects...')) + '</div>';
+}
+
+function renderProjectListEmpty(container) {
+    container.innerHTML = '<div class="empty-state-inline project-list-state" role="status">' +
+        projectListEsc(projectT('project-list-empty', 'No projects found')) + '</div>';
+}
+
+function renderProjectListError(request, messageKey, fallback, unauthorized) {
+    var container = request.container;
+    var label = unauthorized
+        ? projectT('project-list-sign-in', 'Sign in')
+        : projectT('project-list-retry', 'Retry');
+    var actionClass = unauthorized ? 'project-list-sign-in' : 'project-list-retry';
+    container.innerHTML =
+        '<div class="empty-state-inline project-list-state project-list-error' +
+            (unauthorized ? ' project-list-unauthorized' : '') + '" role="alert">' +
+            '<p>' + projectListEsc(projectT(messageKey, fallback)) + '</p>' +
+            '<button type="button" class="btn-secondary ' + actionClass + '">' +
+                projectListEsc(label) + '</button>' +
+        '</div>';
+    if (unauthorized) {
+        bindProjectListAction(request, '.project-list-sign-in', projectListSignIn);
+    } else {
+        bindProjectListAction(request, '.project-list-retry', function () {
+            loadProjectList(request.query);
+        });
+    }
+}
+
+function renderProjectListRows(container, projects) {
+    var html = '';
+    for (const p of projects) {
+        const id = projectListEsc(p.id);
+        html += `
+            <div class="project-list-item" onclick="selectProject('${id}')">
+                <div class="project-item-name">${projectListEsc(p.name || 'Unnamed')}</div>
+                <div class="project-item-meta">${projectListEsc(p.status || 'Active')}${p.organization_name ? ' · ' + projectListEsc(p.organization_name) : ''}</div>
+            </div>
+        `;
+    }
+    container.innerHTML = html;
+}
+
+function projectListSignIn() {
+    var url = '/login';
+    if (window.GBAuthGuard && typeof window.GBAuthGuard.loginUrl === 'function') {
+        url = window.GBAuthGuard.loginUrl();
+    } else if (window.GB_LOGIN_URL) {
+        var here = window.location
+            ? (window.location.pathname || '') + (window.location.search || '') + (window.location.hash || '')
+            : '';
+        url = window.GB_LOGIN_URL + (here ? '?return_to=' + encodeURIComponent(here) : '');
+    }
+    window.location.href = url;
+}
+
 async function loadProjectList(query) {
     const container = document.getElementById('project-list');
     if (!container) return;
 
+    const request = beginProjectListRequest(container, query);
+    renderProjectListLoading(container);
+
     try {
-        const url = query ? `/api/projects?q=${encodeURIComponent(query)}` : '/api/projects';
+        const url = request.query ? `/api/projects?q=${encodeURIComponent(request.query)}` : '/api/projects';
         const resp = await fetch(url);
+        if (!isCurrentProjectListRequest(request)) return;
+
+        if (resp.status === 401 || resp.status === 403) {
+            renderProjectListError(request, 'project-list-session-expired',
+                'Your session expired. Sign in to view projects.', true);
+            clearProjectListBusy(request);
+            return;
+        }
         if (!resp.ok) {
-            container.innerHTML = '<div class="empty-state-inline">Failed to load projects</div>';
+            renderProjectListError(request, 'project-list-load-failed', 'Failed to load projects', false);
+            clearProjectListBusy(request);
             return;
         }
+
         const projects = await resp.json();
+        if (!isCurrentProjectListRequest(request)) return;
+
         if (!projects || projects.length === 0) {
-            container.innerHTML = '<div class="empty-state-inline">No projects found</div>';
-            return;
+            renderProjectListEmpty(container);
+        } else {
+            renderProjectListRows(container, projects);
         }
-        let html = '';
-        for (const p of projects) {
-            html += `
-                <div class="project-list-item" onclick="selectProject('${p.id}')">
-                    <div class="project-item-name">${p.name || 'Unnamed'}</div>
-                    <div class="project-item-meta">${p.status || 'Active'}${p.organization_name ? ' · ' + p.organization_name : ''}</div>
-                </div>
-            `;
-        }
-        container.innerHTML = html;
+        clearProjectListBusy(request);
     } catch (e) {
-        container.innerHTML = '<div class="empty-state-inline">Error loading projects</div>';
+        if (!isCurrentProjectListRequest(request)) return;
+        renderProjectListError(request, 'project-list-error', 'Error loading projects', false);
+        clearProjectListBusy(request);
+    } finally {
+        if (isCurrentProjectListRequest(request)) clearProjectListBusy(request);
     }
 }
 

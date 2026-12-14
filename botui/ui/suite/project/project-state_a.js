@@ -20,12 +20,95 @@ var currentProjectData = null;
 var projectLoadGeneration = 0;
 var taskNameCache = {};
 var currentTasks = [];
+var currentTasksLoaded = false;
 var resourceById = {};
 
 // Edit and export may only act on a project whose load actually finished.
+// #3786 — the task list is required: a header alone is not a loaded schedule.
 function projectIsLoaded() {
-    return !!(currentProjectId && currentProjectData &&
+    return !!(currentProjectId && currentProjectData && currentTasksLoaded &&
         String(currentProjectData.id || '') === String(currentProjectId));
+}
+
+function setProjectActionsEnabled(enabled) {
+    const addBtn = document.getElementById('add-task-btn');
+    if (addBtn) addBtn.disabled = !enabled;
+    const exportBtn = document.getElementById('project-export-btn');
+    if (exportBtn) exportBtn.disabled = !enabled;
+    const commentsBtn = document.getElementById('projectCommentsBtn');
+    if (commentsBtn) commentsBtn.disabled = !enabled;
+}
+
+function taskLoadErrorMarkup(projectId, messageKey, fallback) {
+    const id = String(projectId == null ? '' : projectId).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    return '<div class="task-load-error" role="alert">' +
+        '<span role="status">' + projectT(messageKey, fallback) + '</span>' +
+        '<button type="button" class="btn-secondary" onclick="retryProjectTasks(\'' + id + '\')">' +
+        projectT('action-retry', 'Retry') + '</button>' +
+        '</div>';
+}
+
+function renderTaskLoadingState() {
+    const loading = '<div class="empty-state-inline" role="status">' +
+        projectT('project-loading-tasks', 'Loading tasks…') + '</div>';
+    ['gantt-table-body', 'gantt-chart-body', 'list-container', 'timeline-container',
+        'board-tasks-not-started', 'board-tasks-in-progress', 'board-tasks-completed'
+    ].forEach((id) => {
+        const container = document.getElementById(id);
+        if (container) container.innerHTML = loading;
+    });
+    const header = document.getElementById('gantt-timeline-header');
+    if (header) {
+        header.innerHTML = '';
+        header.style.width = '';
+    }
+    const chart = document.getElementById('gantt-chart-body');
+    if (chart) chart.style.width = '';
+    const resources = document.getElementById('resource-container');
+    if (resources) {
+        resources.innerHTML = '<div class="empty-state-inline" role="status">' +
+            projectT('project-loading-resources', 'Loading resources…') + '</div>';
+    }
+}
+
+// #3786 — an explicit, retryable state shared by Gantt, list, board and
+// timeline. It never claims the project has zero tasks and never leaves the
+// previous project's rows interactive.
+function showTaskLoadError(project, projectId, generation, messageKey, fallback) {
+    if (generation !== projectLoadGeneration) return;
+    if (String(projectId) !== String(currentProjectId)) return;
+
+    currentProjectData = null;
+    currentTasksLoaded = false;
+    currentTasks = [];
+    resourceById = {};
+    setProjectActionsEnabled(false);
+    renderProjectHeader(project || null, []);
+
+    const error = taskLoadErrorMarkup(projectId, messageKey || 'project-tasks-load-failed',
+        fallback || 'Could not load this project\'s tasks.');
+    ['gantt-table-body', 'gantt-chart-body', 'list-container', 'timeline-container',
+        'board-tasks-not-started', 'board-tasks-in-progress', 'board-tasks-completed'
+    ].forEach((id) => {
+        const container = document.getElementById(id);
+        if (container) container.innerHTML = error;
+    });
+    const header = document.getElementById('gantt-timeline-header');
+    if (header) {
+        header.innerHTML = '';
+        header.style.width = '';
+    }
+    const chart = document.getElementById('gantt-chart-body');
+    if (chart) chart.style.width = '';
+
+    // Resources are an optional read; let that view report its own state.
+    renderResourceView();
+}
+
+function retryProjectTasks(projectId) {
+    if (!currentProjectId) return;
+    if (projectId != null && String(projectId) !== String(currentProjectId)) return;
+    return loadProjectData(currentProjectId);
 }
 
 function switchView(view) {
@@ -81,44 +164,90 @@ async function loadProjectData(projectId) {
     // #3362 — a slow response for project A must not render over project B
     // (or authorize Edit/Export while A was denied). Only the latest selection
     // may commit.
+    // #3786 — stage the header and task rows locally and commit only once the
+    // required task list has loaded as an array. A failed task read is an
+    // error state, not an empty plan.
     const generation = ++projectLoadGeneration;
     currentProjectId = projectId;
     currentProjectData = null;
+    currentTasksLoaded = false;
+    currentTasks = [];
+    resourceById = {};
+    taskNameCache = {};
     const appRoot = document.querySelector('.project-app');
     if (appRoot) appRoot.classList.add('has-project');
-    const addBtn = document.getElementById('add-task-btn');
-    if (addBtn) addBtn.disabled = true;
-    const exportBtn = document.getElementById('project-export-btn');
-    if (exportBtn) exportBtn.disabled = true;
+    setProjectActionsEnabled(false);
+    renderTaskLoadingState();
+
+    let phase = 'project';
+    let stagedProject = null;
 
     try {
         const resp = await fetch(`/api/projects/${projectId}`);
         if (generation !== projectLoadGeneration) return;
         if (!resp.ok) {
             projectAlert(projectT('project-load-failed', 'Could not load the selected project.'));
-            renderProjectHeader(null, []);
+            showTaskLoadError(null, projectId, generation,
+                'project-load-failed', 'Could not load the selected project.');
             return;
         }
-        currentProjectData = await resp.json();
+        stagedProject = await resp.json();
         if (generation !== projectLoadGeneration) return;
-        if (!currentProjectData || String(currentProjectData.id || '') !== String(projectId)) {
+        if (!stagedProject || String(stagedProject.id || '') !== String(projectId)) {
             throw new Error('project id mismatch');
         }
 
+        phase = 'tasks';
         const tasksResp = await fetch(`/api/projects/${projectId}/tasks`);
         if (generation !== projectLoadGeneration) return;
-        let tasks = [];
-        if (tasksResp.ok) tasks = await tasksResp.json();
+        if (!tasksResp.ok) {
+            showTaskLoadError(stagedProject, projectId, generation,
+                'project-tasks-load-failed', 'Could not load this project\'s tasks.');
+            return;
+        }
 
-        const resResp = await fetch(`/api/projects/${projectId}/resources`);
+        let tasks;
+        try {
+            tasks = await tasksResp.json();
+        } catch (invalidJson) {
+            if (generation !== projectLoadGeneration) return;
+            showTaskLoadError(stagedProject, projectId, generation,
+                'project-tasks-load-failed', 'Could not load this project\'s tasks.');
+            return;
+        }
+        // Recheck the generation after parsing JSON, not just after the fetch.
         if (generation !== projectLoadGeneration) return;
+        if (!Array.isArray(tasks)) {
+            showTaskLoadError(stagedProject, projectId, generation,
+                'project-tasks-load-failed', 'Could not load this project\'s tasks.');
+            return;
+        }
+
+        // Resources are optional and must not turn into a task-load failure.
+        phase = 'resources';
         let resources = [];
-        if (resResp.ok) resources = await resResp.json();
-        resourceById = {};
+        try {
+            const resResp = await fetch(`/api/projects/${projectId}/resources`);
+            if (generation !== projectLoadGeneration) return;
+            if (resResp.ok) {
+                const parsedResources = await resResp.json();
+                if (generation !== projectLoadGeneration) return;
+                if (Array.isArray(parsedResources)) resources = parsedResources;
+            }
+        } catch (resourceError) {
+            if (generation !== projectLoadGeneration) return;
+            console.warn('Failed to load project resources:', resourceError);
+        }
+
+        // Commit the staged project and rows only after every required read
+        // completed, then paint every view.
+        currentProjectData = stagedProject;
+        currentTasksLoaded = true;
         resources.forEach((r) => { resourceById[r.id] = r.name || r.email || r.id; });
 
         tasks.forEach((t) => { taskNameCache[t.id] = t.name || t.title || t.id; });
         currentTasks = tasks;
+        setProjectActionsEnabled(true);
 
         renderProjectHeader(currentProjectData, tasks);
         renderGanttTable(tasks);
@@ -129,13 +258,17 @@ async function loadProjectData(projectId) {
         renderResourceView();
         if (window.ProjectStatusPanel) window.ProjectStatusPanel.render();
         bindProjectCommentsBadge();
-        if (addBtn) addBtn.disabled = false;
-        if (exportBtn) exportBtn.disabled = false;
     } catch (e) {
         if (generation !== projectLoadGeneration) return;
         console.error('Failed to load project data:', e);
+        if (phase === 'tasks') {
+            showTaskLoadError(stagedProject, projectId, generation,
+                'project-tasks-load-failed', 'Could not load this project\'s tasks.');
+            return;
+        }
         projectAlert(projectT('project-load-failed', 'Could not load the selected project.'));
-        renderProjectHeader(null, []);
+        showTaskLoadError(null, projectId, generation,
+            'project-load-failed', 'Could not load the selected project.');
     }
 }
 
@@ -392,9 +525,11 @@ function showTaskDetail(taskId) {
     if (!panel) return;
     const task = currentTasks.find((t) => t.id === taskId);
     if (!task) {
+        panel.removeAttribute('data-task-id');
         panel.innerHTML = '<p class="empty-message">' + projectT('project-task-not-found', 'Task not found') + '</p>';
         return;
     }
+    panel.setAttribute('data-task-id', taskId);
     const pct = task.percent_complete || task.percentComplete || 0;
     const deps = task.dependencies || [];
     const otherTasks = currentTasks.filter((t) => t.id !== taskId);
@@ -424,12 +559,14 @@ function showTaskDetail(taskId) {
             <div><label>Status</label><span>${task.status || '-'}</span></div>
             <div><label>Assignee</label><span>${assigneeNames(task)}</span></div>
         </div>
-        <div class="form-group">
-            <label>Progress: ${pct}%</label>
-            <input type="range" min="0" max="100" value="${pct}"
-                oninput="document.getElementById('td-progress-val').textContent = this.value + '%'"
+        <div class="form-group td-progress">
+            <label for="td-progress-input">Progress: <span id="td-progress-label">${pct}%</span></label>
+            <input type="range" id="td-progress-input" min="0" max="100" value="${pct}"
+                data-task-id="${taskId}" aria-describedby="td-progress-feedback"
+                oninput="document.getElementById('td-progress-label').textContent = this.value + '%'; document.getElementById('td-progress-val').textContent = this.value + '%'"
                 onchange="updateTaskProgress('${taskId}', this.value)" />
-            <span id="td-progress-val" class="td-progress-val">${pct}%</span>
+            <span id="td-progress-val" class="td-progress-val" aria-hidden="true">${pct}%</span>
+            <p id="td-progress-feedback" class="td-progress-feedback" role="status" aria-live="polite"></p>
         </div>
         <div class="td-section">
             <h5>Dependencies</h5>
