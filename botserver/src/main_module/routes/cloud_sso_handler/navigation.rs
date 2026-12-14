@@ -196,9 +196,12 @@ mod navigation_tests {
             ),
             (None, Some("https://evil.example/steal"), false),
             (Some("cross-site"), Some("not a url"), false),
-            // Cross-site with no Referer cannot be attributed to a foreign page.
-            (Some("cross-site"), None, true),
-            (Some("cross-site"), Some("https://app.example.test/"), true),
+            // GHSA-4632-79jh-vx6g: the header wins — a genuinely cross-site
+            // navigation is refused even when `Referer` is suppressed or forged.
+            (Some("cross-site"), None, false),
+            (Some("cross-site"), Some("https://app.example.test/"), false),
+            (Some(" CROSS-SITE "), None, false),
+            // Unknown values stay on the documented permissive arm.
             (Some("other"), Some("https://evil.example/"), true),
         ];
         for (fetch_site, referer, expected) in cases {
@@ -211,5 +214,56 @@ mod navigation_tests {
         let mut hostless = headers(Some("cross-site"), Some("https://evil.example/"));
         hostless.remove("x-forwarded-host");
         assert!(!browser_top_level_navigation(&hostless));
+        // Without a host the `Referer` fallback cannot be judged as this host.
+        let mut hostless_fallback = headers(None, Some("https://app.example.test/"));
+        hostless_fallback.remove("x-forwarded-host");
+        assert!(!browser_top_level_navigation(&hostless_fallback));
+    }
+
+    /// GHSA-4632-79jh-vx6g — every shape that lets a foreign page drive the
+    /// top-level hop is refused, and `Sec-Fetch-Site` always wins over a
+    /// `Referer` the page can forge.
+    #[test]
+    fn browser_top_level_navigation_truth_table() {
+        // (1) cross-site + no Referer (`rel=noreferrer`): still refused.
+        assert!(!browser_top_level_navigation(&headers(
+            Some("cross-site"),
+            None
+        )));
+        // (2) cross-site + same-origin Referer: the header wins, refused.
+        assert!(!browser_top_level_navigation(&headers(
+            Some("cross-site"),
+            Some("https://app.example.test/drive"),
+        )));
+        // (3) no Sec-Fetch-Site + foreign Referer: refused.
+        assert!(!browser_top_level_navigation(&headers(
+            None,
+            Some("https://evil.example/drive"),
+        )));
+        // (4) no Sec-Fetch-Site + same-origin Referer: accepted.
+        assert!(browser_top_level_navigation(&headers(
+            None,
+            Some("https://app.example.test/drive"),
+        )));
+        // (5) same-origin / none fetch-site: accepted.
+        assert!(browser_top_level_navigation(&headers(
+            Some("same-origin"),
+            None
+        )));
+        assert!(browser_top_level_navigation(&headers(Some("none"), None)));
+        // (6) An unreadable header is not a bypass: `fetch_site` treats it as
+        // absent, the `Referer` check still decides, and a foreign or
+        // unparseable source is refused (fail-closed).
+        let opaque = HeaderValue::from_bytes(b"cross\xffsite").expect("opaque header bytes");
+        assert!(
+            opaque.to_str().is_err(),
+            "opaque bytes are not visible ASCII"
+        );
+        let mut unreadable_foreign = headers(None, Some("https://evil.example/drive"));
+        unreadable_foreign.insert("sec-fetch-site", opaque.clone());
+        assert!(!browser_top_level_navigation(&unreadable_foreign));
+        let mut unreadable_garbage = headers(None, Some("not a url"));
+        unreadable_garbage.insert("sec-fetch-site", opaque);
+        assert!(!browser_top_level_navigation(&unreadable_garbage));
     }
 }
