@@ -100,8 +100,24 @@ pub async fn list_users_with_roles(
 
 pub async fn get_effective_permissions(
     State(state): State<Arc<AppState>>,
+    user: AuthenticatedUser,
     Path(user_id): Path<Uuid>,
 ) -> impl IntoResponse {
+    // #3633 — the path id is a target, not an identity. A self-service caller
+    // may only read their own effective permissions; an administrator may read
+    // anyone. Before this check any authenticated user could enumerate UUIDs
+    // and read every user's roles, groups and permissions.
+    let user_id = match botsecurity::access_policy::self_service_user_id(&user, user_id) {
+        Ok(target) => target,
+        Err(reason) => {
+            log::warn!(
+                "rbac: user {} may not read effective permissions for another user: {}",
+                user.user_id,
+                reason.as_str()
+            );
+            return (StatusCode::FORBIDDEN, "forbidden").into_response();
+        }
+    };
     let conn = state.conn.clone();
     let result = tokio::task::spawn_blocking(move || -> Result<Vec<RbacPermission>, String> {
         let mut db_conn = conn.get().map_err(|e| format!("DB error: {e}"))?;
