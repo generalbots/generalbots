@@ -288,8 +288,12 @@ pub async fn restore_trash(
             // #2799 — restore writes the saved bytes back to `destination`;
             // links minted for that key must not serve them afterwards.
             revoke_links_for_key(&state, &row.bucket, &destination)?;
-            // #1640 — restoring over a live file must not destroy it silently.
-            snapshot_before_write(drive, &row.bucket, &destination, &scope, &uid).await;
+            // #1640 / #3762 — restoring over a live file must not destroy it
+            // silently. A missing previous revision refuses this child so the
+            // trash entry stays retriable.
+            require_previous_revision(
+                snapshot_before_write(drive, &row.bucket, &destination, &scope, &uid).await,
+            )?;
             drive
                 .put_object(&row.bucket, &destination, data, None)
                 .await
@@ -312,6 +316,10 @@ pub async fn restore_trash(
         if restores_as_empty_folder(listed, restored, row.size) {
             let marker = folder_marker(&row.original_path);
             revoke_links_for_key(&state, &row.bucket, &marker)?;
+            // The marker can exist from an earlier restore: keep it too.
+            require_previous_revision(
+                snapshot_before_write(drive, &row.bucket, &marker, &scope, &uid).await,
+            )?;
             drive
                 .put_object(&row.bucket, &marker, Vec::new(), None)
                 .await
@@ -327,7 +335,11 @@ pub async fn restore_trash(
         // #2799 — the restored bytes land on `original_path`; a pre-existing
         // link to that key would otherwise keep resolving to the new content.
         revoke_links_for_key(&state, &row.bucket, &row.original_path)?;
-        snapshot_before_write(drive, &row.bucket, &row.original_path, &scope, &uid).await;
+        // #3762 — the restored bytes replace `original_path`; refuse the write
+        // when its previous revision cannot be stored.
+        require_previous_revision(
+            snapshot_before_write(drive, &row.bucket, &row.original_path, &scope, &uid).await,
+        )?;
         drive
             .put_object(&row.bucket, &row.original_path, data, None)
             .await

@@ -231,9 +231,10 @@ pub async fn upload_file_to_drive(
     // #2799 / GHSA-7g4m-qrx4-c49j — the overwrite below would otherwise let
     // an old public link serve the new bytes; revoke first, fail closed (500).
     revoke_links_for_key(&state, &bucket, &key)?;
-    // GB7-14 — the previous revision becomes restorable history before the
-    // overwrite. The snapshot never blocks the write.
-    snapshot_before_write(drive, &bucket, &key, &scope, &uid).await;
+    // GB7-14 / #3762 — a failed history write refuses the replace; the live
+    // bytes stay untouched and success is never acknowledged without it.
+    let snapshot = snapshot_before_write(drive, &bucket, &key, &scope, &uid).await;
+    require_previous_revision(snapshot)?;
     // A personal bucket may not exist yet (the local/email user id produces
     // user-<slug>, created on first use). Mirrors list_files: create on
     // NoSuchBucket and retry once instead of failing the upload (#1709).

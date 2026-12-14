@@ -143,7 +143,7 @@ pub async fn snapshot_before_write(
     uid: &str,
 ) -> SnapshotOutcome {
     let outcome = snapshot_current(drive, bucket, key, scope, uid).await;
-    if matches!(outcome, SnapshotOutcome::Preserved { .. }) {
+    if matches!(&outcome, SnapshotOutcome::Preserved { .. }) {
         prune_versions(drive, bucket, scope, uid, key, None).await;
     }
     outcome
