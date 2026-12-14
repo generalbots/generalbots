@@ -276,12 +276,10 @@ function initWebSocket() {
   }
 
   const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-  const gbToken =
-    window.localStorage.getItem("gb-access-token") ||
-    window.sessionStorage.getItem("gb-access-token") ||
-    "";
-  const gbAuth = gbToken ? "?access_token=" + encodeURIComponent(gbToken) : "";
-  const wsUrl = `${protocol}//${window.location.host}/ws/task-progress${gbAuth}`;
+  /* #3622 — same-origin socket: the browser sends the HttpOnly
+   * `gb-access-token` cookie and the botui proxy forwards it, so the JWT never
+   * goes in the query string. */
+  const wsUrl = `${protocol}//${window.location.host}/ws/task-progress`;
 
   gbLog.debug("[Tasks WS] Creating SINGLETON WebSocket connection to:", wsUrl);
 

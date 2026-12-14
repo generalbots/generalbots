@@ -131,7 +131,11 @@ pub(crate) fn decode_llm_oauth_state(token: &str, secret: &str) -> Result<LlmOAu
         return Err((StatusCode::BAD_REQUEST, "Invalid OAuth state".to_string()));
     }
     let signing_input = format!("{}.{}", parts[0], parts[1]);
-    if jwt_sign_inner(&signing_input, secret.as_bytes()) != parts[2] {
+    // #3624 — the OAuth state carries an HMAC; compare it without the
+    // early exit that would leak the expected signature's prefix. An empty
+    // HMAC means the crypto backend failed, so fail closed.
+    let expected = jwt_sign_inner(&signing_input, secret.as_bytes());
+    if expected.is_empty() || !botsecurity::constant_time::eq_str(&expected, parts[2]) {
         return Err((StatusCode::BAD_REQUEST, "Invalid OAuth state".to_string()));
     }
     let payload = base64_url_decode(parts[1])

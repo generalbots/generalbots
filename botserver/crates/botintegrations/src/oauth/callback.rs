@@ -46,7 +46,9 @@ async fn callback_inner(
         )
     })?;
     let expected = sign(encoded, &signing_key()?)?;
-    if expected != signature {
+    // #3624 — the state signature is an HMAC; `!=` short-circuits on the
+    // first differing byte and leaks the expected prefix through timing.
+    if !botsecurity_core::constant_time::eq_str(&expected, signature) {
         return Err(error_response(
             StatusCode::UNAUTHORIZED,
             IntegrationError::Validation("state signature mismatch".to_string()),

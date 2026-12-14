@@ -84,9 +84,9 @@
                 var files = (data && data.files) || [];
                 var hasIndex = files.some(function (f) { return f === "index.html"; });
                 if (!hasIndex) return null;
-                var token = (typeof window.getGBAccessToken === "function" && window.getGBAccessToken()) || localStorage.getItem("token") || localStorage.getItem("id_token") || localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") || "";
-                var base = window.location.origin + "/api/vibe/projects/" + encodeURIComponent(projectId) + "/serve/index.html";
-                return token ? base + "?token=" + encodeURIComponent(token) : base;
+                /* #3622 — same-origin serve route: the HttpOnly session cookie
+                 * authenticates the iframe, so the JWT never goes in the URL. */
+                return window.location.origin + "/api/vibe/projects/" + encodeURIComponent(projectId) + "/serve/index.html";
             })
             .catch(function () { return null; });
     }

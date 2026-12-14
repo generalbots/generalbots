@@ -250,16 +250,11 @@
       });
       var body = {}; try { body = await response.json(); } catch {   }
       if (response.ok && body && body.access_token) {
-        jsonPut(ATTEMPT_KEY, { count: 0, until: 0 }, "session"); var local = area("local"), session = area("session");
-        try {
-          if (local) local.setItem(TOKEN_KEY, body.access_token);
-          if (session) session.setItem(TOKEN_KEY, body.access_token);
-          var wsToken = body.session_token || body.token || "";
-          if (wsToken.indexOf("eyJ") === 0) {
-            if (local) local.setItem("gb-ws-token", wsToken);
-            if (session) session.setItem("gb-ws-token", wsToken);
-          }
-        } catch (error) { logErr(error, "lock:token"); }
+        jsonPut(ATTEMPT_KEY, { count: 0, until: 0 }, "session");
+        /* #3622 — `/api/auth/login` sets the HttpOnly `gb-access-token` cookie
+         * on this same-origin response. The JWT and the legacy `gb-ws-token`
+         * copy stay out of localStorage/sessionStorage; later requests are
+         * authenticated by the cookie. */
         audit("unlock:ok"); unlock(); return;
       }
       var count = (attempts.count || 0) + 1, next = { count: count, until: 0 };

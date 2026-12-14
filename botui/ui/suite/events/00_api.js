@@ -69,9 +69,10 @@
     // #3475 — "" subscribes to every type (the admin timeline); an omitted
     // argument keeps the historical sheet.exported default.
     var selected = types === undefined ? "sheets.exported" : types;
+    /* #3622 — the event socket is same-origin (the suite's /ws proxy forwards
+     * the HttpOnly `gb-access-token` cookie to the backend), so the session
+     * token never goes in the query string. */
     var query = "?types=" + encodeURIComponent(selected);
-    var bearer = token();
-    if (bearer) query += "&access_token=" + encodeURIComponent(bearer);
     return scheme + "//" + host + "/ws/events" + query;
   }
 

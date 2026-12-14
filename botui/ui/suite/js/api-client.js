@@ -26,14 +26,6 @@
     return token || null;
   }
 
-  function setAuthToken(token, persistent = true) {
-    if (persistent) {
-      localStorage.setItem(AUTH_TOKEN_KEY, token);
-    } else {
-      sessionStorage.setItem(AUTH_TOKEN_KEY, token);
-    }
-  }
-
   function clearAuthToken() {
     localStorage.removeItem(AUTH_TOKEN_KEY);
     sessionStorage.removeItem(AUTH_TOKEN_KEY);
@@ -284,13 +276,9 @@
   }
 
   function initFromLoginResponse(response) {
-    if (response.access_token) {
-      setAuthToken(response.access_token, response.remember !== false);
-    }
-    var wsToken = response.session_token || response.token || "";
-    if (wsToken.indexOf("eyJ") === 0) {
-      localStorage.setItem("gb-ws-token", wsToken);
-    }
+    /* #3622 — the same-origin login endpoint already set the HttpOnly
+     * `gb-access-token` cookie. Never copy the JWT into `gb-access-token`/
+     * `gb-ws-token` storage: a readable copy defeats the HttpOnly guarantee. */
     if (response.session_id) {
       setSessionId(response.session_id, response.remember !== false);
     }
@@ -321,7 +309,6 @@
     delete: del,
     upload,
     getAuthToken,
-    setAuthToken,
     clearAuthToken,
     getSessionId,
     setSessionId,

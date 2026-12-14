@@ -72,7 +72,13 @@ async fn cloud_jwt_middleware(
             let (header_b64, sig_b64) = (parts[0], parts[2]);
             let message = format!("{}.{}", header_b64, parts[1]);
             let expected_sig = jwt_sign_inner(&message, jwt_secret.as_bytes());
-            if sig_b64 != expected_sig {
+            // #3624 — the signature is an HMAC over the token, so a `!=`
+            // comparison would let a remote caller recover it byte by byte
+            // from response timing. An empty HMAC means the crypto backend
+            // failed, so fail closed instead of matching an empty signature.
+            if expected_sig.is_empty()
+                || !botsecurity::constant_time::eq_str(sig_b64, &expected_sig)
+            {
                 let err = serde_json::json!({"error": "Invalid token signature"});
                 return (StatusCode::UNAUTHORIZED, Json(err)).into_response();
             }

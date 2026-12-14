@@ -123,13 +123,16 @@ pub async fn handle_unprotect_sheet(
                 let provided_hash = hash_password(password, &user_id);
                 // Verify against the current scheme first; fall back to the
                 // legacy SipHash digest so sheets protected before the SHA-256
-                // upgrade still unlock.
+                // upgrade still unlock. Both are password digests, so compare
+                // them without an early exit (#3624).
                 let legacy = {
                     let mut h = std::collections::hash_map::DefaultHasher::new();
                     std::hash::Hash::hash(password, &mut h);
                     format!("{:x}", h.finish())
                 };
-                if provided_hash != *hash && legacy != *hash {
+                let matches = botsecurity_core::constant_time::eq_str(&provided_hash, hash)
+                    || botsecurity_core::constant_time::eq_str(&legacy, hash);
+                if !matches {
                     return Err((
                         StatusCode::UNAUTHORIZED,
                         Json(serde_json::json!({ "error": "Invalid password" })),

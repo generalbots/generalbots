@@ -55,6 +55,26 @@ var ORG_RS = "botserver/src/main_module/routes/org_handlers/handle_get_organizat
 var CLOUD_LOGIN_RS = "botserver/crates/botcloud/src/api/login.rs";
 var TOOLBAR_JS = "botui/ui/suite/vibe/vibe-shell/toolbar/01_shared.js";
 var TASK_WS_JS = "botui/ui/suite/vibe/vibe-websocket.js";
+var CLOUD_API_RS = "botserver/crates/botcloud/src/api/mod.rs";
+var CLOUD_BYOK_RS = "botserver/crates/botcloud/src/api/byok.rs";
+var CLOUD_LOGIN_HELPERS_RS = "botserver/crates/botcloud/src/api/login_helpers.rs";
+var INTEGRATION_OAUTH_RS = "botserver/crates/botintegrations/src/oauth/callback.rs";
+var EVENT_SUBSCRIPTION_RS = "botserver/crates/botevents/src/office/subscription.rs";
+var LOCAL_ADMIN_RS = "botserver/crates/botcoredirectory/src/auth_routes/local_admin.rs";
+var LOGIN_LOCAL_ADMIN_RS =
+  "botserver/crates/botcoredirectory/src/auth_routes/login/local_admin.rs";
+var SHEET_ADVANCED_RS = "botserver/crates/botsheet/src/handlers/advanced.rs";
+var MEET_ROOM_JS = "botui/ui/suite/meet/modules/30_room.js";
+var TERMINAL_JS = "botui/ui/suite/vibe/vibe-dialog-terminal.js";
+var BROWSER_JS = "botui/ui/suite/vibe/vibe-dialog-browser.js";
+var RUN_TRANSPORT_JS = "botui/ui/suite/vibe/run/04_transport.js";
+var EVENTS_API_JS = "botui/ui/suite/events/00_api.js";
+var TASKS_STATE_JS = "botui/ui/suite/tasks/tasks-state.js";
+var TASKS_SCOPED_JS = "botui/ui/suite/tasks/tasks-scoped-state.js";
+var API_CLIENT_JS = "botui/ui/suite/js/api-client.js";
+var LOCK_SCREEN_JS = "botui/ui/suite/js/lock-screen.js";
+var WORKSPACE_PREVIEW_RS =
+  "botserver/crates/botvibe/src/projects_api/workspace_preview.rs";
 
 check("#3622 login page never stores the JWT or appends it to the URL", function () {
   absent(LOGIN_PAGE,
@@ -85,6 +105,47 @@ check("#3622 same-origin preview/WS hand-offs avoid token queries", function () 
   absent(TASK_WS_JS, /\?access_token=/, "task-progress token query");
 });
 
+check("#3622 follow-up meet/terminal sockets rely on the cookie", function () {
+  absent(MEET_ROOM_JS, /\?token=/, "meet signaling token query");
+  absent(MEET_ROOM_JS, /localStorage\.getItem\(\s*["']gb-access-token/,
+    "meet reads a URL token from storage");
+  absent(TERMINAL_JS, /[&?]token=/, "terminal WS token query");
+  present(TERMINAL_JS, /capability=/, "terminal capability credential");
+});
+
+check("#3622 follow-up same-origin workspace iframes avoid token queries", function () {
+  absent(BROWSER_JS, /token\s*\?\s*base\s*\+\s*"\?token="/,
+    "browser dialog serve token query");
+  absent(RUN_TRANSPORT_JS, /token\s*\?\s*base\s*\+\s*"\?token="/,
+    "run transport serve token query");
+  absent(BROWSER_JS, /localStorage\.getItem\("gb-access-token"\)/,
+    "browser dialog reads the JWT from storage");
+  absent(RUN_TRANSPORT_JS, /gb-access-token/,
+    "run transport reads the JWT from storage");
+});
+
+check("#3622 follow-up event/task sockets avoid access_token queries", function () {
+  absent(EVENTS_API_JS, /access_token=/, "events socket token query");
+  absent(TASKS_STATE_JS, /access_token=/, "tasks state socket token query");
+  absent(TASKS_SCOPED_JS, /access_token=/, "scoped tasks socket token query");
+});
+
+check("#3622 follow-up vm-preview never injects the JWT into the page", function () {
+  absent(WORKSPACE_PREVIEW_RS, /&token=/, "preview asset token query");
+  absent(WORKSPACE_PREVIEW_RS, /token_q/, "preview token shim value");
+});
+
+check("#3622 follow-up login responses do not persist gb-ws-token", function () {
+  absent(API_CLIENT_JS, /setItem\(\s*["']gb-ws-token/,
+    "api-client ws-token write");
+  absent(API_CLIENT_JS, /setItem\(\s*AUTH_TOKEN_KEY/,
+    "api-client access-token write");
+  absent(LOCK_SCREEN_JS, /setItem\(\s*["']gb-ws-token/,
+    "lock-screen ws-token write");
+  absent(LOCK_SCREEN_JS, /setItem\(TOKEN_KEY/,
+    "lock-screen access-token write");
+});
+
 check("#3623 tool arguments are not logged", function () {
   absent(TOOL_CALL_RS, /context_data: \{:\?\}/, "context_data log");
 });
@@ -107,6 +168,64 @@ check("#3624 deploy keys are compared in constant time", function () {
 check("#3624 bootstrap secret is compared in constant time", function () {
   present(BOOTSTRAP_RS, /constant_time::eq_str/, "constant-time compare");
   absent(BOOTSTRAP_RS, /req\.bootstrap_secret\s*!=/, "short-circuit comparison");
+});
+
+check("#3624 cloud JWT and OAuth state signatures use a constant-time compare", function () {
+  present(CLOUD_API_RS,
+    /constant_time::eq_str\(sig_b64, &expected_sig\)/,
+    "JWT signature compare");
+  absent(CLOUD_API_RS, /sig_b64\s*!=\s*expected_sig/, "short-circuit JWT compare");
+  present(CLOUD_BYOK_RS,
+    /constant_time::eq_str\(&expected, parts\[2\]\)/,
+    "OAuth state compare");
+  absent(CLOUD_BYOK_RS,
+    /jwt_sign_inner\([^)]*\)\s*!=\s*parts\[2\]/,
+    "short-circuit OAuth state compare");
+});
+
+check("#3624 integration OAuth callback verifies its HMAC state in constant time", function () {
+  present(INTEGRATION_OAUTH_RS,
+    /constant_time::eq_str\(&expected, signature\)/,
+    "state HMAC compare");
+  absent(INTEGRATION_OAUTH_RS, /expected\s*!=\s*signature/, "short-circuit state HMAC");
+});
+
+check("#3624 webhook secrets are matched in constant time", function () {
+  present(EVENT_SUBSCRIPTION_RS,
+    /signing::constant_time_eq\(secret\.value\.as_bytes\(\), value\.as_bytes\(\)\)/,
+    "constant-time secret compare");
+  absent(EVENT_SUBSCRIPTION_RS, /secret\.value\s*==\s*value/, "short-circuit secret compare");
+});
+
+check("#3624 legacy admin password digests are compared in constant time", function () {
+  present(LOCAL_ADMIN_RS,
+    /constant_time::eq_str\(&salted_digest\(salt, password\), hash\)/,
+    "salted digest compare");
+  present(LOCAL_ADMIN_RS,
+    /constant_time::eq_str\(file_password, password\)/,
+    "legacy plaintext compare");
+  present(LOGIN_LOCAL_ADMIN_RS,
+    /constant_time::eq_str\(file_password, password\)/,
+    "login legacy plaintext compare");
+  absent(LOCAL_ADMIN_RS, /file_password\s*==\s*password/, "short-circuit plaintext compare");
+  present(CLOUD_LOGIN_HELPERS_RS,
+    /constant_time::eq_str\(&format!/,
+    "legacy SHA-256 digest compare");
+  absent(CLOUD_LOGIN_HELPERS_RS,
+    /finalize\(\)\)\s*==\s*hash/,
+    "short-circuit SHA-256 digest compare");
+});
+
+check("#3624 sheet protection password digests are compared in constant time", function () {
+  present(SHEET_ADVANCED_RS,
+    /constant_time::eq_str\(&provided_hash, hash\)/,
+    "SHA-256 password compare");
+  present(SHEET_ADVANCED_RS,
+    /constant_time::eq_str\(&legacy, hash\)/,
+    "legacy password compare");
+  absent(SHEET_ADVANCED_RS,
+    /provided_hash\s*!=\s*\*hash\s*&&\s*legacy\s*!=\s*\*hash/,
+    "short-circuit password digest compare");
 });
 
 if (failures > 0) {

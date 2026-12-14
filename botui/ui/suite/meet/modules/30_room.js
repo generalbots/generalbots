@@ -45,18 +45,11 @@
         }
 
         var protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        /* #3622 — the meet signaling socket is same-origin, so the browser
+         * sends the HttpOnly `gb-access-token` cookie on the upgrade. The
+         * server binds the connection to that verified user; never put the
+         * session token in the URL. */
         var wsUrl = protocol + '//' + window.location.host + '/ws/meet/' + encodeURIComponent(roomId);
-        var meetToken = '';
-        try {
-            if (typeof window.getGBAccessToken === 'function') {
-                meetToken = window.getGBAccessToken() || '';
-            }
-            if (!meetToken) {
-                meetToken = window.localStorage.getItem('gb-access-token') ||
-                    window.sessionStorage.getItem('gb-access-token') || '';
-            }
-        } catch (e) { meetToken = ''; }
-        if (meetToken) wsUrl += '?token=' + encodeURIComponent(meetToken);
 
         state.signalingSocket = new WebSocket(wsUrl);
 

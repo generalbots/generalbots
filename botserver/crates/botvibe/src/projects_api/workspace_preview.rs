@@ -61,10 +61,10 @@ pub(crate) async fn run_website_via_proxy(
 /// as a real process in the container and exposes it through a host proxy
 /// device (`localhost:{port}`); the generic browser proxy refuses private
 /// hosts, so this route fetches the dev-VM host address server-side and
-/// streams the response back — authenticated exactly like the workspace
-/// `serve` route (Bearer header from the desktop, or `?token=` from the
-/// embedded iframe). Only ports from the dev-VM range are accepted; RBAC
-/// still gates access.
+/// streams the response back — authenticated by the HttpOnly session cookie
+/// (same-origin iframe), with `?token=` kept only as the header-less legacy
+/// fallback. Only ports from the dev-VM range are accepted; RBAC still gates
+/// access.
 pub(crate) async fn preview_vm_app(
     Extension(registry): Extension<ProjectRegistryRef>,
     Extension(rbac): Extension<ProjectRbac>,
@@ -181,11 +181,11 @@ pub(crate) async fn preview_vm_app(
         }
     };
     let body: axum::body::Body = if content_type.to_lowercase().contains("html") {
-        match (std::str::from_utf8(&bytes), query.token.as_deref()) {
-            (Ok(text), Some(token)) => serve_inject_preview(text, token, project_id, port)
+        match std::str::from_utf8(&bytes) {
+            Ok(text) => serve_inject_preview(text, project_id, port)
                 .into_bytes()
                 .into(),
-            _ => bytes.into(),
+            Err(_) => bytes.into(),
         }
     } else {
         bytes.into()
@@ -205,8 +205,9 @@ pub(crate) async fn preview_vm_app(
 // Play/Preview resolves a project to this route when its workspace has source
 // files, so the LLM-generated app runs in the Browser window without needing a
 // VM. Files are streamed from `settings::workspace_root()/{slug}/` with the correct
-// MIME type; HTML responses have relative asset URLs rewritten to carry the
-// auth token (iframes cannot set headers).
+// MIME type; relative asset URLs are left on the same origin so the iframe's
+// HttpOnly session cookie authenticates each one (#3622). The `?token=` query
+// below is only the server-side fallback for header-less legacy clients.
 /// #1340 — resolve the iframe-auth `?token=` capability for the two
 /// same-origin Vibe routes (`serve`, `vm-preview`). A browser iframe cannot
 /// set an Authorization header, and the auth middleware runs before the
@@ -258,20 +259,23 @@ pub(crate) fn resolve_iframe_user(token: Option<String>) -> Option<Authenticated
 /// 1. Root-relative `src`/`href` URLs (`/style.css`) and inline `fetch('/api/..')`
 ///    calls resolve against the botserver origin, hit the `/api/*` auth middleware
 ///    and return `missing_token`. They are rewritten to route back through the
-///    preview proxy itself (`path=` + `token=`), exactly like the workspace
-///    `serve` route does for relative assets.
+///    preview proxy itself (`path=`), exactly like the workspace `serve` route
+///    does for relative assets.
 /// 2. Relative asset URLs (`app.js`) are also routed through the proxy (they
 ///    would otherwise resolve against `/api/vibe/projects/...` and 404).
-pub(crate) fn serve_inject_preview(html: &str, token: &str, project_id: Uuid, port: u16) -> String {
-    if token.is_empty() {
-        return html.to_string();
-    }
+///
+/// #3622 — the rewritten URLs deliberately carry no `token=` query: the iframe
+/// and every sub-resource it loads are same-origin, so the browser sends the
+/// HttpOnly `gb-access-token` cookie on each one. The `?token=` query stays a
+/// server-side fallback for header-less legacy clients, never something this
+/// handler copies into the page (that would leak the JWT into DOM, history and
+/// proxy logs).
+pub(crate) fn serve_inject_preview(html: &str, project_id: Uuid, port: u16) -> String {
     let proxy_base = format!("/api/vibe/projects/{project_id}/vm-preview?port={port}&path=");
     let shim = format!(
         r##"<script>/* gb vm-preview proxy shim */
 (function(){{
   var base = {proxy_base_q:?};
-  var token = {token_q:?};
   function proxify(u) {{
     if (typeof u !== "string" || !u) return u;
     if (u.indexOf("http://") === 0 || u.indexOf("https://") === 0 ||
@@ -279,7 +283,7 @@ pub(crate) fn serve_inject_preview(html: &str, token: &str, project_id: Uuid, po
         u.indexOf("blob:") === 0 || u.indexOf("#") === 0 ||
         u.indexOf("/api/vibe/projects/") === 0) return u;
     var p = u.charAt(0) === "/" ? u : "/" + u;
-    return base + encodeURIComponent(p) + "&token=" + token;
+    return base + encodeURIComponent(p);
   }}
   var of = window.fetch;
   if (of) window.fetch = function(input, init) {{
@@ -294,7 +298,6 @@ pub(crate) fn serve_inject_preview(html: &str, token: &str, project_id: Uuid, po
   }}
 }})();</script>"##,
         proxy_base_q = proxy_base,
-        token_q = token,
     );
     let mut out = String::with_capacity(html.len() + shim.len() + 64);
     let mut rest = html;
@@ -331,8 +334,6 @@ pub(crate) fn serve_inject_preview(html: &str, token: &str, project_id: Uuid, po
                     };
                     out.push_str(&proxy_base);
                     out.push_str(&urlencode_path(&p));
-                    out.push_str("&token=");
-                    out.push_str(token);
                 } else {
                     out.push_str(url);
                 }
