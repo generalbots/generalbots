@@ -64,7 +64,15 @@ async function loadAgents() {
         const rows = await attendantApi("/api/attendance/agents");
         attendants = Array.isArray(rows) ? rows : [];
     } catch (error) {
+        // #3427 — a failed roster fetch used to be swallowed, so a 401/403 or
+        // an unavailable service looked like a workspace with no attendants.
+        // Surface the real reason in the join panel (and as a toast when the
+        // console is already joined) instead of a silent blank console.
         attendants = [];
+        const message = attendantApiError(error);
+        setJoinState(message, "error");
+        showToast(message, "error");
+        renderJoinPanel();
         return;
     }
     if (!attendantJoined) {
