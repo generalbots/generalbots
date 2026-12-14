@@ -124,15 +124,24 @@ pub(super) fn authorize_bot_access(
     headers: &HeaderMap,
     bot_id: uuid::Uuid,
 ) -> Result<(), (StatusCode, Json<serde_json::Value>)> {
-    let caller_branch = match botcore::shared::tenant::branch_from_claims(headers) {
-        Some(branch) if branch != uuid::Uuid::nil() => branch,
-        _ => return Ok(()),
-    };
-
     let pool = db::pool().map_err(|(code, msg)| (code, Json(serde_json::json!({"error": msg}))))?;
     let mut conn = pool
         .get()
         .map_err(|e| internal_error(&format!("Main DB connection error: {e}")))?;
+
+    // GHSA-32c7-r3gr-p2wq: opaque gb_* sessions carry no JWT claims. Resolve
+    // their branch from the session cache instead of treating 'no claim' as
+    // global access; only an explicit nil claim (platform admin) is global.
+    let caller_branch = match botcore::shared::tenant::branch_from_request(headers, &mut conn) {
+        Some(branch) if branch != uuid::Uuid::nil() => branch,
+        Some(_) => return Ok(()),
+        None => {
+            return Err((
+                StatusCode::FORBIDDEN,
+                Json(serde_json::json!({"error": "No workspace scope for this session"})),
+            ));
+        }
+    };
 
     #[derive(diesel::QueryableByName)]
     struct BotRow {

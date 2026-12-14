@@ -47,6 +47,15 @@ pub async fn move_file(
 
     let from_key = scoped_key(&prefix, &req.source_path);
     let to_key = scoped_key(&prefix, &req.dest_path);
+    // GHSA-p3r3-8r4v-hmp2: a bot-scope request must not move or copy another
+    // user's `users/<owner>/` subtree just because no user_id was supplied.
+    if !is_platform_admin(&state, &user) {
+        for key in [&from_key, &to_key] {
+            if !crate::tenant_access::path_belongs_to_owner(key, &caller_id) {
+                return Err(err(StatusCode::FORBIDDEN, "Access denied for this path"));
+            }
+        }
+    }
 
     // Listings send folder paths without the trailing slash; treat a path as
     // a folder when its marker object exists or children live under it.
