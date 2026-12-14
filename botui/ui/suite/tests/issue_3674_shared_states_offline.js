@@ -249,6 +249,47 @@ test("retail paints loading, empty, filtered and denied through gbStates", async
     assert(deniedCalls() === beforeDenied + 2, "retry did not issue the original stock request again");
 });
 
+/* --------------------------------------------------------------- pricing */
+
+const PRICING_EMPTY = "No Pricing Rules";
+const PRICING_DESC = "Configure price tiers and branch-specific pricing";
+
+test("retail pricing empty state uses gbStates instead of the legacy .retail-empty node", async function () {
+    const calls = [];
+    const routes = new Map();
+    const boot = bootRetail(routes, calls);
+    const app = boot.app;
+    const grid = boot.document.getElementById("pricing-grid");
+    await flush();
+
+    grid.innerHTML = '<div class="retail-empty"><h3>Loading pricing rules...</h3></div>';
+    app.state.branches = [];
+    app.state.currentBranch = "all";
+    app.renderPricing();
+
+    const block = empty(grid, PRICING_EMPTY);
+    assert(block.getAttribute("aria-live") === "polite", "pricing empty block is not polite");
+    const desc = block.querySelector(".empty-state-message");
+    assert(desc, "pricing empty block has no description");
+    assert(desc.textContent.trim() === PRICING_DESC, "pricing empty description was " +
+        JSON.stringify(desc.textContent.trim()) + ", expected " + JSON.stringify(PRICING_DESC));
+    assert(grid.querySelector(".retail-empty") === null,
+        "legacy .retail-empty node is still rendered in the pricing panel");
+    assert(grid.querySelector("h3") === null,
+        "legacy hardcoded pricing heading is still rendered in the pricing panel");
+
+    app.state.branches = [{
+        id: "b1", code: "B1", name: "Branch One",
+        pricing_rules: [{ name: "Downtown retail margin", margin: 25, min_margin: 10, markup: 1.3 }],
+    }];
+    app.renderPricing();
+    rows(grid, ".retail-card", 1);
+    assert(grid.querySelector(".retail-empty") === null,
+        "legacy .retail-empty node survived a pricing data render");
+    assert(grid.querySelector(".retail-card h4").textContent.trim() === "Downtown retail margin",
+        "pricing card lost its rule name");
+});
+
 /* ------------------------------------------------------------------- kyc */
 
 const KYC_DENIED = "KYC data unavailable";

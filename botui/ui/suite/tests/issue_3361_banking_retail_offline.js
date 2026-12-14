@@ -307,6 +307,8 @@ function bootRetail() {
     };
     sandbox.window = sandbox;
     const context = vm.createContext(sandbox);
+    vm.runInContext(src("js/gb-states.js"), context, { filename: "js/gb-states.js" });
+    vm.runInContext(src("retail/retail-states.js"), context, { filename: "retail/retail-states.js" });
     vm.runInContext(src("retail/retail-metrics.js"), context, { filename: "retail/retail-metrics.js" });
     vm.runInContext(src("retail/retail.js"), context, { filename: "retail/retail.js" });
     return { retail: sandbox._retail, document, grid, note };
