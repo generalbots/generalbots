@@ -219,3 +219,373 @@ selector = '[data-gb-app="workspace"]'
 
 [app.xrm]
 selector = '[data-gb-app="xrm"]'
+
+# #3753 — mobile command audit contract.
+#
+# One [mobile.<id>] table per registry app. `primary` is the task that must stay
+# immediately discoverable. Every id in `desktop_only` is a desktop-only
+# interaction; each one must map to exactly one `touch_alternative` or one
+# `disabled_reason` entry of the form "<desktop-only-id>=<text>". The canonical
+# desktop-only ids are declared in issue_3753_mobile_command_audit.test.js:
+#   hover-only, drag-only, right-click, keyboard-chord, multi-pane,
+#   permanent-rail, desktop-shortcut, fixed-layout, desktop-drop, free-float,
+#   desktop-command, device-feature.
+#
+# This file does not replace the runtime proof in #3753: the browser checks still
+# need a touch device, keyboard and seeded data. The audit fails when a registry
+# app, a desktop-only interaction, or its alternative/reason is missing.
+
+[mobile.about]
+primary = "Read version and copy support details"
+desktop_only = ["hover-only"]
+touch_alternative = ["hover-only=Tap the version/build row to expand long build info."]
+
+[mobile.analytics]
+primary = "Choose report and inspect one metric"
+desktop_only = ["multi-pane", "hover-only"]
+touch_alternative = ["multi-pane=Use a focused chart with a values table instead of the chart wall.", "hover-only=Tap a value to open its detail instead of hovering."]
+
+[mobile.approvals]
+primary = "Read item, review and respond"
+desktop_only = ["multi-pane"]
+touch_alternative = ["multi-pane=Step through item, review and response; Cancel stays visible."]
+
+[mobile.attendant]
+primary = "Pick queue, read conversation and reply"
+desktop_only = ["multi-pane", "permanent-rail"]
+touch_alternative = ["multi-pane=Show the queue, then one conversation instead of permanent columns.", "permanent-rail=Back returns to the queue and preserves the draft."]
+
+[mobile.automations]
+primary = "Check last run and inspect a step"
+desktop_only = ["drag-only"]
+touch_alternative = ["drag-only=Use Move up/down and a separate step editor."]
+
+[mobile.banking]
+primary = "Filter a date range and read an entry"
+desktop_only = ["multi-pane"]
+touch_alternative = ["multi-pane=Move secondary columns into entry details; Refresh stays in the compact menu."]
+
+[mobile.billing]
+primary = "Find an invoice and open a draft"
+desktop_only = ["multi-pane"]
+touch_alternative = ["multi-pane=Use a section picker and keep totals visible."]
+
+[mobile.browser]
+primary = "Enter an address and navigate Back"
+desktop_only = ["desktop-shortcut"]
+touch_alternative = ["desktop-shortcut=Collapse secondary navigation while typing; the address field expands."]
+
+[mobile.calculator]
+primary = "Enter and correct an expression"
+desktop_only = ["multi-pane"]
+touch_alternative = ["multi-pane=Open History as a sheet with large keys."]
+
+[mobile.calendar]
+primary = "Switch calendars and start a draft event"
+desktop_only = ["permanent-rail"]
+touch_alternative = ["permanent-rail=Use the visible New Event action outside the drawer (#3752)."]
+
+[mobile.campaigns]
+primary = "Choose audience and preview a draft"
+desktop_only = ["multi-pane"]
+touch_alternative = ["multi-pane=Preview in a separate step before sending."]
+
+[mobile.canvas]
+primary = "Pan, select a shape and save"
+desktop_only = ["hover-only", "multi-pane", "drag-only"]
+touch_alternative = ["hover-only=Tap a shape to select it instead of hover handles.", "multi-pane=Open properties in a sheet instead of a permanent panel.", "drag-only=Use zoom buttons and named move controls for precision."]
+
+[mobile.chat]
+primary = "Read a thread, type and attach a file"
+desktop_only = ["keyboard-chord"]
+touch_alternative = ["keyboard-chord=Fold tools behind Plus and keep the composing line above the keyboard."]
+
+[mobile.clock]
+primary = "Compare two time zones"
+desktop_only = ["fixed-layout"]
+touch_alternative = ["fixed-layout=Stack local times and use a date picker instead of the horizontal strip."]
+
+[mobile.database]
+primary = "Choose a table, inspect a row and return"
+desktop_only = ["permanent-rail", "multi-pane"]
+touch_alternative = ["permanent-rail=Use a table picker instead of the permanent schema tree.", "multi-pane=Open a row detail sheet; keep Clear outside the scroll region."]
+
+[mobile.designer]
+primary = "Select a node and inspect a connection"
+desktop_only = ["drag-only", "right-click"]
+touch_alternative = ["drag-only=Use Add and Connect to with a step list.", "right-click=Use explicit Connect to and node actions instead of a context menu."]
+
+[mobile.desktop]
+primary = "Review the remote connection and exit"
+desktop_only = ["desktop-shortcut"]
+disabled_reason = ["desktop-shortcut=Remote-desktop keyboard shortcuts have no touch equivalent and are hidden; Fit screen, on-screen keyboard and Disconnect remain visible."]
+
+[mobile.docs]
+primary = "Type, select text, save and reopen"
+desktop_only = ["multi-pane"]
+touch_alternative = ["multi-pane=Use contextual Format and Insert sheets (#3748)."]
+
+[mobile.drive]
+primary = "Switch source, search, preview and upload"
+desktop_only = ["desktop-shortcut", "drag-only", "multi-pane"]
+touch_alternative = ["desktop-shortcut=Suppress desktop shortcut hints.", "drag-only=Suppress drag hints and use the upload action.", "multi-pane=Replace compressed tabs with a source picker or local scroll (#3747)."]
+
+[mobile.editor]
+primary = "Edit a file and search within it"
+desktop_only = ["multi-pane", "keyboard-chord"]
+touch_alternative = ["multi-pane=Switch between tree and preview views.", "keyboard-chord=Use tap commands instead of key chord labels."]
+
+[mobile.events]
+primary = "Inspect a delivery and its details as an administrator"
+desktop_only = ["multi-pane"]
+touch_alternative = ["multi-pane=Use a filtered list and separate payload detail; keep replay behind review."]
+
+[mobile.fraud]
+primary = "Review a flagged transaction and its explanation"
+desktop_only = ["multi-pane"]
+touch_alternative = ["multi-pane=Move the rules grid to a separate view; use expandable fields."]
+
+[mobile.goals]
+primary = "Choose a period and update a key result"
+desktop_only = ["multi-pane"]
+touch_alternative = ["multi-pane=Make the alignment graph optional; keep period and progress on the list."]
+
+[mobile.handoff]
+primary = "Choose a reporting range and read transfer trends"
+desktop_only = ["hover-only", "multi-pane"]
+touch_alternative = ["hover-only=Tap a metric to open its detail instead of hovering.", "multi-pane=Stack analytics instead of side-by-side charts."]
+
+[mobile.hr]
+primary = "Find an employee and inspect a record"
+desktop_only = ["multi-pane"]
+touch_alternative = ["multi-pane=Use search then record; Back restores the filters."]
+
+[mobile.integrations]
+primary = "Choose a connection and review its state"
+desktop_only = ["fixed-layout"]
+touch_alternative = ["fixed-layout=Use a searchable list with step-by-step configuration."]
+
+[mobile.jukebox]
+primary = "Find a track and control playback"
+desktop_only = ["hover-only", "multi-pane"]
+touch_alternative = ["hover-only=Tap the persistent mini player instead of hover playback buttons.", "multi-pane=Open the queue as an expandable sheet."]
+
+[mobile.kyc]
+primary = "Review the next step and a document preview"
+desktop_only = ["desktop-drop"]
+touch_alternative = ["desktop-drop=Use a file picker or camera; keep Retry and Cancel reachable."]
+
+[mobile.learn]
+primary = "Open a course and resume a lesson"
+desktop_only = ["multi-pane", "permanent-rail"]
+touch_alternative = ["multi-pane=Use a section selector instead of horizontal course tabs.", "permanent-rail=Fold the outline into a drawer."]
+
+[mobile.lists]
+primary = "Find an item and update a field"
+desktop_only = ["multi-pane", "hover-only"]
+touch_alternative = ["multi-pane=Collapse optional columns into item detail.", "hover-only=Tap a Fields button instead of header hover menus."]
+
+[mobile.mail]
+primary = "Open folders, read, reply and return"
+desktop_only = ["multi-pane"]
+touch_alternative = ["multi-pane=Stack the panes; suppress bulk tools at zero selection and keep Clear visible (#3751)."]
+
+[mobile.meet]
+primary = "Join a fixture meeting and reach mute and leave"
+desktop_only = ["hover-only", "multi-pane"]
+touch_alternative = ["hover-only=Tap pinned Mute and Leave instead of hover-only meeting chrome.", "multi-pane=Move participants into a sheet."]
+
+[mobile.memory]
+primary = "Search entries, inspect and edit one"
+desktop_only = ["multi-pane"]
+touch_alternative = ["multi-pane=Use a separate edit view with an explicit Cancel."]
+
+[mobile.migration]
+primary = "Review a mapping and resume a saved plan"
+desktop_only = ["multi-pane"]
+touch_alternative = ["multi-pane=Step through one source/target pair at a time and finish with a review summary."]
+
+[mobile.minutes]
+primary = "Read minutes and review a signature request"
+desktop_only = ["multi-pane"]
+touch_alternative = ["multi-pane=Use a section chooser; keep review and confirmation separate."]
+
+[mobile.monitoring]
+primary = "Locate one live view and return to the list"
+desktop_only = ["multi-pane"]
+touch_alternative = ["multi-pane=Focus one live view and use a tap switcher to change view."]
+
+[mobile.notepad]
+primary = "Type, find and save a note"
+desktop_only = ["keyboard-chord"]
+touch_alternative = ["keyboard-chord=Keep title, save state and an expandable actions menu instead of shortcut hints."]
+
+[mobile.notes]
+primary = "Open and edit a sticky note"
+desktop_only = ["free-float"]
+touch_alternative = ["free-float=Use list then note with explicit reorder; disable free-floating overlap in compact mode."]
+
+[mobile.o365]
+primary = "Review connection state, files and upcoming meetings"
+desktop_only = ["multi-pane"]
+touch_alternative = ["multi-pane=Separate connection, files and meetings; return to the same section after configuration."]
+
+[mobile.paper]
+primary = "Choose a note, write and insert content"
+desktop_only = ["permanent-rail", "keyboard-chord"]
+touch_alternative = ["permanent-rail=Use a note picker instead of the persistent sidebar.", "keyboard-chord=Use a tappable Insert action instead of slash-key dependency."]
+
+[mobile.people]
+primary = "Search a person and review contact fields"
+desktop_only = ["multi-pane"]
+touch_alternative = ["multi-pane=Switch between list and record; expand secondary field groups."]
+
+[mobile.photos]
+primary = "Open an image, zoom and return"
+desktop_only = ["hover-only"]
+touch_alternative = ["hover-only=Use explicit Select and Back; keep zoom inside the viewer."]
+
+[mobile.plan]
+primary = "Pick a task and change its stage"
+desktop_only = ["drag-only", "multi-pane"]
+touch_alternative = ["drag-only=Use Move to instead of drag-only Kanban.", "multi-pane=Default to a list and keep Gantt on demand."]
+
+[mobile.player]
+primary = "Play, seek and pause media"
+desktop_only = ["multi-pane"]
+touch_alternative = ["multi-pane=Keep playback on touch and open the playlist as a sheet in a short window."]
+
+[mobile.plugins]
+primary = "Find a plugin and review its settings"
+desktop_only = ["hover-only"]
+touch_alternative = ["hover-only=Use an accessible detail view and explicit confirmation."]
+
+[mobile.pos]
+primary = "Find an item and review a cart"
+desktop_only = ["multi-pane"]
+touch_alternative = ["multi-pane=Keep a persistent cart summary and a dedicated review step."]
+
+[mobile.preview]
+primary = "Open a file from its owner and return to that row"
+desktop_only = ["desktop-command"]
+disabled_reason = ["desktop-command=Commands the previewed format does not support are hidden; Fit and Open in app remain available."]
+
+[mobile.products]
+primary = "Search a product and edit a draft"
+desktop_only = ["multi-pane"]
+touch_alternative = ["multi-pane=Move wide inventory columns into detail; keep New Product outside clipped toolbars."]
+
+[mobile.project]
+primary = "Open a schedule, edit a task and inspect dependencies"
+desktop_only = ["multi-pane", "drag-only"]
+touch_alternative = ["multi-pane=Default to a task list with a view picker and task detail.", "drag-only=Use named link controls instead of dragging dependencies (#3749)."]
+
+[mobile.recycle]
+primary = "Inspect an item and open restore confirmation"
+desktop_only = ["right-click"]
+touch_alternative = ["right-click=Use explicit actions; separate irreversible confirmation from swipe and Back."]
+
+[mobile.research]
+primary = "Search, review sources and return to a result"
+desktop_only = ["permanent-rail"]
+touch_alternative = ["permanent-rail=Open sources in a sheet and preserve the reading position."]
+
+[mobile.retail]
+primary = "Choose a branch and inspect performance"
+desktop_only = ["multi-pane"]
+touch_alternative = ["multi-pane=Use summary cards with a branch picker and drill-down."]
+
+[mobile.settings]
+primary = "Find a setting, change a draft and return"
+desktop_only = ["device-feature"]
+disabled_reason = ["device-feature=Controls for device features this client does not expose are hidden and explained; they cannot be invoked by touch."]
+
+[mobile.sheet]
+primary = "Select a range, edit a formula and sort records"
+desktop_only = ["drag-only", "multi-pane"]
+touch_alternative = ["drag-only=Use range inputs instead of precision grips (#3743).", "multi-pane=Keep horizontal scroll in the grid only and sort through an explicit scope."]
+
+[mobile.slides]
+primary = "Edit text, add a slide and present"
+desktop_only = ["multi-pane"]
+touch_alternative = ["multi-pane=Use explicit sheets and tap navigation instead of the permanent filmstrip (#3748)."]
+
+[mobile.social]
+primary = "Draft a post and preview it per channel"
+desktop_only = ["multi-pane"]
+touch_alternative = ["multi-pane=Use a channel picker and a separate preview."]
+
+[mobile.store]
+primary = "Search the catalog and read app details"
+desktop_only = ["hover-only"]
+touch_alternative = ["hover-only=Use tap details; keep install confirmation and return to results."]
+
+[mobile.tasks]
+primary = "Find, assign and update a task"
+desktop_only = ["hover-only", "drag-only"]
+touch_alternative = ["hover-only=Tap a task sheet instead of hover actions.", "drag-only=Use Move to instead of drag-only reorder."]
+
+[mobile.tax]
+primary = "Choose a period and inspect a document"
+desktop_only = ["multi-pane"]
+touch_alternative = ["multi-pane=Use summary rows and detail; put exports behind a named action."]
+
+[mobile.terminal]
+primary = "Read output, focus input and leave terminal mode"
+desktop_only = ["keyboard-chord", "fixed-layout"]
+touch_alternative = ["keyboard-chord=Keep a visible keyboard-release action and offer tap modifiers.", "fixed-layout=Use local horizontal scroll for long lines instead of a fixed desktop layout."]
+
+[mobile.tickets]
+primary = "Filter a queue and review a ticket"
+desktop_only = ["multi-pane"]
+touch_alternative = ["multi-pane=Use a filter sheet and ticket detail; preserve priority and SLA visibility."]
+
+[mobile.timeclock]
+primary = "Read current clock state and review history"
+desktop_only = ["multi-pane"]
+touch_alternative = ["multi-pane=Use a picker instead of permanent team and audit tabs; guard repeated punches."]
+
+[mobile.timer]
+primary = "Set duration, start and pause"
+desktop_only = ["fixed-layout"]
+touch_alternative = ["fixed-layout=Collapse optional notification settings; keep time and controls visible in landscape."]
+
+[mobile.translation]
+primary = "Choose languages, review a segment and export"
+desktop_only = ["multi-pane"]
+touch_alternative = ["multi-pane=Switch between source and translation; keep review and Cancel scrollable (#3750)."]
+
+[mobile.vault]
+primary = "Find an item and inspect metadata"
+desktop_only = ["multi-pane"]
+touch_alternative = ["multi-pane=Move auxiliary fields into a detail sheet; keep sensitive values concealed."]
+
+[mobile.vibe]
+primary = "Create a project and select a tool"
+desktop_only = ["hover-only", "desktop-shortcut"]
+touch_alternative = ["hover-only=Tap Tools instead of hover tabs.", "desktop-shortcut=Verify the existing mobile bar after dynamic mount and keep preview separate."]
+
+[mobile.video]
+primary = "Review a generation job and preview output"
+desktop_only = ["multi-pane"]
+touch_alternative = ["multi-pane=Use switchable steps for configuration and preview; preserve job progress."]
+
+[mobile.vision]
+primary = "Pick an image and inspect recognized results"
+desktop_only = ["drag-only"]
+touch_alternative = ["drag-only=Use a file picker and switch between image and results."]
+
+[mobile.weather]
+primary = "Choose a location and inspect a forecast"
+desktop_only = ["hover-only"]
+touch_alternative = ["hover-only=Use day summaries and tap for hourly detail instead of hover-only charts."]
+
+[mobile.workspace]
+primary = "Find a page, open it and create a draft"
+desktop_only = ["permanent-rail"]
+touch_alternative = ["permanent-rail=Use a page picker; keep New Page outside the offscreen drawer."]
+
+[mobile.xrm]
+primary = "Find a record, edit it and move a deal"
+desktop_only = ["drag-only", "multi-pane"]
+touch_alternative = ["drag-only=Disable drag-only pipelines and use a stage selector (#3740).", "multi-pane=Use list then record then edit with a scrollable confirmation."]
