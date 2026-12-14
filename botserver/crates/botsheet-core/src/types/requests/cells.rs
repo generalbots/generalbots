@@ -51,6 +51,9 @@ pub struct ExportRequest {
     /// ignored by the data exporters and default to portrait / 100% in PDF.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub orientation: Option<String>,
+    /// Dialog percentage (`10` = 10%, `200` = 200%); the print handler converts
+    /// it once to the PDF writer's fraction. A value below `1.0` is accepted as
+    /// the legacy writer factor.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scale: Option<String>,
 }

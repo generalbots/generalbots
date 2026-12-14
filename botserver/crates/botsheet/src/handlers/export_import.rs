@@ -142,12 +142,9 @@ pub async fn handle_print_preview(
         .as_deref()
         .map(|value| value.eq_ignore_ascii_case("landscape") || value == "horizontal")
         .unwrap_or(false);
-    let scale = req
-        .scale
-        .as_deref()
-        .and_then(|value| value.trim().trim_end_matches('%').parse::<f32>().ok())
-        .map(|value| if value > 10.0 { value / 100.0 } else { value })
-        .unwrap_or(1.0);
+    // #3807 — the dialog sends a percentage; the writer takes a fraction.
+    // Never forward the percentage itself (10 would become a 200% factor).
+    let scale = super::print_scale::from_request(req.scale.as_deref())?;
     let watermark = super::policy::export_watermark(&sheet.id);
     let pdf = export_to_pdf_data_with(&sheet, landscape, scale, watermark.as_deref()).map_err(|error| {
         (

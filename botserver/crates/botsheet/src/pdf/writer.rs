@@ -56,7 +56,7 @@ impl PdfWriter {
             (PAGE_WIDTH, PAGE_HEIGHT)
         };
         let scale = if options.scale.is_finite() {
-            options.scale.clamp(0.5, 2.0)
+            options.scale.clamp(0.1, 2.0)
         } else {
             1.0
         };

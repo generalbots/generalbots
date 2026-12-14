@@ -282,7 +282,7 @@ pub async fn handle_print_preview_form(
 </select>
 </label>
 <label style="color:var(--sheet-fg, #f8fafc);font-size:13px;">{scale}
-<input type="number" name="scale" value="100" min="10" max="200" style="width:100%;padding:8px;background:var(--sheet-bg, #0f172a);border:1px solid var(--sheet-border, #334155);border-radius:4px;color:var(--sheet-fg, #f8fafc);margin-top:4px;" />
+<input type="number" name="scale" value="100" min="10" max="200" step="1" required style="width:100%;padding:8px;background:var(--sheet-bg, #0f172a);border:1px solid var(--sheet-border, #334155);border-radius:4px;color:var(--sheet-fg, #f8fafc);margin-top:4px;" />
 </label>
 <button type="submit" style="background:#3b82f6;color:white;border:none;padding:10px;border-radius:4px;cursor:pointer;font-weight:600;">{submit}</button>
 </form>"##,
