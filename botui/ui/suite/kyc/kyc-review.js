@@ -204,10 +204,20 @@
         if (!grid) return;
         var rows = Array.isArray(verifications) ? verifications : [];
         if (!rows.length) {
-            grid.innerHTML = '<div class="kyc-empty"><h3>' +
-                esc(t('xrm-kyc-no-verifications', 'No Verifications')) + '</h3><p>' +
-                esc(t('xrm-kyc-no-pending', 'No pending verifications at this time')) +
-                '</p></div>';
+            if (window.gbStates) {
+                window.gbStates.empty(grid, {
+                    icon: 'search',
+                    titleKey: 'xrm-kyc-no-verifications',
+                    titleFallback: 'No Verifications',
+                    descKey: 'xrm-kyc-no-pending',
+                    descFallback: 'No pending verifications at this time',
+                });
+            } else {
+                grid.innerHTML = '<div class="kyc-empty"><h3>' +
+                    esc(t('xrm-kyc-no-verifications', 'No Verifications')) + '</h3><p>' +
+                    esc(t('xrm-kyc-no-pending', 'No pending verifications at this time')) +
+                    '</p></div>';
+            }
             renderDetail(null);
             return;
         }

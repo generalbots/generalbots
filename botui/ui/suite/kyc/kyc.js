@@ -11,6 +11,43 @@ function gbT(key,fallback){ return typeof window.gbT==='function'?window.gbT(key
 function escapeHtml(str){ return kit.escapeHtml(str); }
 function showFeedback(msg,type){ return kit.showFeedback('kyc', msg, type); }
 function apiCall(url,options){ return kit.apiCall('kyc', url, options); }
+function apiDetailed(url,options){
+    if(kit && typeof kit.apiCallDetailed==='function') return kit.apiCallDetailed('kyc', url, options);
+    return apiCall(url,options).then(function(data){ return {ok:data!==null,status:data!==null?200:0,data:data}; });
+}
+
+function resetStateHost(host){ if(host) host.innerHTML=''; }
+function renderLoadingState(host,shape){
+    if(!host) return null;
+    resetStateHost(host);
+    if(window.gbStates) return window.gbStates.skeleton(host, shape||'list');
+    host.innerHTML='<div class="kyc-empty" role="status" aria-live="polite">'+escapeHtml(gbT('xrm-loading','Loading…'))+'</div>';
+    return null;
+}
+function renderEmptyState(host,spec){
+    if(!host) return null;
+    var options=spec||{};
+    resetStateHost(host);
+    if(window.gbStates) return window.gbStates.empty(host, options);
+    host.innerHTML='<div class="kyc-empty" role="status" aria-live="polite">'+escapeHtml(gbT(options.titleKey, options.titleFallback))+'</div>';
+    return null;
+}
+function renderErrorState(host,retry,shape){
+    if(!host) return null;
+    resetStateHost(host);
+    var options={shape:shape||'list',retry:retry};
+    if(window.gbStates) return window.gbStates.error(host, options);
+    host.innerHTML='<div class="kyc-empty" role="alert" aria-live="assertive">'+escapeHtml(gbT('gb-state-error-title','Could not load this content'))+'</div>';
+    return null;
+}
+function renderDeniedState(host,retry,shape){
+    if(!host) return null;
+    resetStateHost(host);
+    var options={errorTitleKey:'xrm-kyc-unavailable',errorTitleFallback:'KYC data unavailable',shape:shape||'list',retry:retry};
+    if(window.gbStates) return window.gbStates.error(host, options);
+    host.innerHTML='<div class="kyc-empty" role="alert" aria-live="assertive">'+escapeHtml(gbT('xrm-kyc-unavailable','KYC data unavailable'))+'</div>';
+    return null;
+}
 
 function switchTab(tab,btn){
     currentTab=tab;
@@ -35,14 +72,24 @@ function updateStats(){
     Object.keys(values).forEach(function(id){ var el=document.getElementById(id); if(el) el.textContent=String(values[id]); });
 }
 
-function renderVerifications(){
+function renderVerifications(list){
+    var rows=Array.isArray(list)?list:verifications;
     if (window.GBKycReview && typeof window.GBKycReview.render === 'function') {
-        return window.GBKycReview.render(verifications);
+        return window.GBKycReview.render(rows);
     }
     var grid=document.getElementById('verifications-grid');
     if(!grid)return;
-    if(verifications.length===0){grid.innerHTML='<div class="kyc-empty"><div class="kyc-empty-icon" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("search", 34) : "") + '</div><h3>No Verifications</h3><p>No pending verifications at this time</p></div>';return}
-    grid.innerHTML=verifications.map(function(v){
+    if(rows.length===0){
+        renderEmptyState(grid,{
+            icon:'search',
+            titleKey:'xrm-kyc-no-verifications',
+            titleFallback:'No Verifications',
+            descKey:'xrm-kyc-no-pending',
+            descFallback:'No pending verifications at this time'
+        });
+        return;
+    }
+    grid.innerHTML=rows.map(function(v){
         var level=v.risk_level||'low';
         var statusClass=v.status==='approved'?'verified':(v.status==='rejected'?'failed':'pending');
         var id = escapeHtml(String(v.id == null ? '' : v.id));
@@ -70,7 +117,13 @@ function renderVerifications(){
 function renderSignatures(){
     var tbody=document.getElementById('kyc-signatures-tbody');
     if(!tbody)return;
-    if(signatures.length===0){tbody.innerHTML='<tr><td colspan="5" class="kyc-empty">No documents awaiting signature</td></tr>';return}
+    if(signatures.length===0){
+        renderEmptyState(tbody,{
+            titleKey:'kyc-no-signatures',
+            titleFallback:'No documents awaiting signature'
+        });
+        return;
+    }
     tbody.innerHTML=signatures.map(function(s){
         var id = escapeHtml(String(s.id == null ? '' : s.id));
         return '<tr>'
@@ -86,7 +139,14 @@ function renderSignatures(){
 function renderCertificates(){
     var grid=document.getElementById('kyc-certificates-grid');
     if(!grid)return;
-    if(certificates.length===0){grid.innerHTML='<div class="kyc-empty"><div class="kyc-empty-icon" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("files", 34) : "") + '</div><h3>No Certificates</h3><p>No digital certificates found</p></div>';return}
+    if(certificates.length===0){
+        renderEmptyState(grid,{
+            icon:'files',
+            titleKey:'kyc-no-certificates',
+            titleFallback:'No digital certificates found'
+        });
+        return;
+    }
     grid.innerHTML=certificates.map(function(c){
         var isExpired=new Date(c.expiry_date)<new Date();
         var isExpiring=new Date(c.expiry_date)<new Date(Date.now()+30*24*60*60*1000);
@@ -130,18 +190,42 @@ async function showDecisionHistory(id){
 }
 
 async function loadVerifications(){
-    var data=await apiCall('/api/kyc/verifications');
-    if(data){verifications=Array.isArray(data)?data:[];updateStats();renderVerifications()}
+    var grid=document.getElementById('verifications-grid');
+    renderLoadingState(grid,'cards');
+    var result=await apiDetailed('/api/kyc/verifications');
+    if(!result.ok){
+        verifications=[];updateStats();
+        if(result.status===401||result.status===403) renderDeniedState(grid,loadVerifications,'cards');
+        else renderErrorState(grid,loadVerifications,'cards');
+        return;
+    }
+    verifications=Array.isArray(result.data)?result.data:[];updateStats();renderVerifications();
 }
 
 async function loadSignatures(){
-    var data=await apiCall('/api/kyc/signatures');
-    if(data){signatures=Array.isArray(data)?data:[];renderSignatures()}
+    var tbody=document.getElementById('kyc-signatures-tbody');
+    renderLoadingState(tbody,'table');
+    var result=await apiDetailed('/api/kyc/signatures');
+    if(!result.ok){
+        signatures=[];
+        if(result.status===401||result.status===403) renderDeniedState(tbody,loadSignatures,'table');
+        else renderErrorState(tbody,loadSignatures,'table');
+        return;
+    }
+    signatures=Array.isArray(result.data)?result.data:[];renderSignatures();
 }
 
 async function loadCertificates(){
-    var data=await apiCall('/api/kyc/certificates');
-    if(data){certificates=Array.isArray(data)?data:[];renderCertificates()}
+    var grid=document.getElementById('kyc-certificates-grid');
+    renderLoadingState(grid,'cards');
+    var result=await apiDetailed('/api/kyc/certificates');
+    if(!result.ok){
+        certificates=[];
+        if(result.status===401||result.status===403) renderDeniedState(grid,loadCertificates,'cards');
+        else renderErrorState(grid,loadCertificates,'cards');
+        return;
+    }
+    certificates=Array.isArray(result.data)?result.data:[];renderCertificates();
 }
 
 function confirmDecision(message, onConfirm){
@@ -319,6 +403,6 @@ function init(){
     loadAll();
 }
 
-window._kyc={switchTab:switchTab,verifyUser:verifyUser,rejectUser:rejectUser,openSignaturePad:openSignaturePad,clearSignature:clearSignature,undoSignature:undoSignature,cancelSigning:cancelSigning,submitSignature:submitSignature,showRenewModal:showRenewModal,renewCertificate:renewCertificate,showModal:showModal,hideModal:hideModal,loadVerifications:loadVerifications,loadSignatures:loadSignatures,loadCertificates:loadCertificates,loadAll:loadAll,getVerifications:function(){return verifications;},apiCall:apiCall,showFeedback:showFeedback};
+window._kyc={switchTab:switchTab,verifyUser:verifyUser,rejectUser:rejectUser,openSignaturePad:openSignaturePad,clearSignature:clearSignature,undoSignature:undoSignature,cancelSigning:cancelSigning,submitSignature:submitSignature,showRenewModal:showRenewModal,renewCertificate:renewCertificate,showModal:showModal,hideModal:hideModal,loadVerifications:loadVerifications,loadSignatures:loadSignatures,loadCertificates:loadCertificates,renderVerifications:renderVerifications,renderSignatures:renderSignatures,renderCertificates:renderCertificates,loadAll:loadAll,getVerifications:function(){return verifications;},apiCall:apiCall,apiDetailed:apiDetailed,showFeedback:showFeedback};
 init();
 })();

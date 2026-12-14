@@ -1,0 +1,317 @@
+#!/usr/bin/env node
+"use strict";
+
+/*
+ * #3674 — Retail and KYC must paint loading, empty, filtered and denied
+ * through the shared suite renderer (js/gb-states.js) instead of hardcoded
+ * innerHTML. This harness boots both apps in the tiny offline DOM, runs the
+ * same state contract against their hosts and checks the retry control keeps
+ * issuing the original request.
+ *
+ * Run: node botui/ui/suite/tests/issue_3674_shared_states_offline.js
+ */
+
+const assert = require("assert");
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+const mini = require("../../../tests/lib/mini_dom.js");
+
+const SUITE = path.resolve(__dirname, "..");
+const STATE_BLOCK = "[data-gb-states-block]";
+
+function src(relative) {
+    return fs.readFileSync(path.join(SUITE, relative), "utf8");
+}
+
+function t(key, fallback) {
+    return fallback === undefined || fallback === null ? String(key || "") : String(fallback);
+}
+
+function esc(value) {
+    return String(value === null || value === undefined ? "" : value)
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+async function flush() {
+    for (let i = 0; i < 24; i += 1) await Promise.resolve();
+    await new Promise((resolve) => setImmediate(resolve));
+    for (let i = 0; i < 8; i += 1) await Promise.resolve();
+}
+
+const results = { pass: 0, fail: 0 };
+const pendingTests = [];
+function test(name, fn) {
+    pendingTests.push((async function () {
+        try {
+            await fn();
+            results.pass += 1;
+            console.log("[PASS] " + name);
+        } catch (error) {
+            results.fail += 1;
+            console.log("[FAIL] " + name + " :: " + (error && error.message ? error.message : error));
+        }
+    })());
+}
+
+function element(document, tag, id) {
+    const node = document.createElement(tag || "div");
+    if (id) node.setAttribute("id", id);
+    document.body.appendChild(node);
+    return node;
+}
+
+function deferred() {
+    let release;
+    const promise = new Promise((resolve) => { release = resolve; });
+    return { promise, release };
+}
+
+function sandboxFor(document, routes, calls) {
+    function resolveRoute(url) {
+        const route = routes.get(url) || routes.get(String(url).split("?")[0]);
+        const value = typeof route === "function" ? route(url) : route;
+        return value && typeof value.then === "function"
+            ? value
+            : Promise.resolve(value || { ok: true, status: 200, data: [] });
+    }
+    const sandbox = {
+        document,
+        console: { log() {}, info() {}, warn() {}, error() {} },
+        setTimeout,
+        clearTimeout,
+        Intl,
+        Date,
+        Math,
+        JSON,
+        Promise,
+        localStorage: { getItem() { return null; }, setItem() {} },
+        __GB_SESSION__: { role: "admin" },
+    };
+    sandbox.window = sandbox;
+    sandbox.gbT = t;
+    sandbox.GBAppLifecycle = { begin() {} };
+    sandbox.GBAppKit = {
+        escapeHtml: esc,
+        showFeedback() {},
+        switchTab() {},
+        setStatValues() { return false; },
+        showModal() {},
+        hideModal() {},
+        apiCallDetailed(appId, url) {
+            calls.push(url);
+            return resolveRoute(url);
+        },
+        apiCall(appId, url) {
+            calls.push(url);
+            return resolveRoute(url).then((result) => (result.ok ? result.data : null));
+        },
+    };
+    return vm.createContext(sandbox);
+}
+
+function bootRetail(routes, calls) {
+    const document = mini.createDocument();
+    ["stock-tbody", "branches-tbody", "promos-tbody", "suppliers-tbody",
+        "top-products-list", "branch-performance", "stock-alerts", "pricing-grid",
+        "retail-stock-scope", "retail-branch-filter"].forEach((id) => {
+        const tag = id.endsWith("tbody") ? "tbody" : id === "retail-branch-filter" ? "select" : "div";
+        element(document, tag, id);
+    });
+    const context = sandboxFor(document, routes, calls);
+    vm.runInContext(src("js/gb-states.js"), context, { filename: "js/gb-states.js" });
+    vm.runInContext(src("retail/retail-states.js"), context, { filename: "retail/retail-states.js" });
+    vm.runInContext(src("retail/retail-dashboard.js"), context, { filename: "retail/retail-dashboard.js" });
+    vm.runInContext(src("retail/retail.js"), context, { filename: "retail/retail.js" });
+    return { document, app: context.window._retail, context };
+}
+
+function bootKyc(routes, calls) {
+    const document = mini.createDocument();
+    ["verifications-grid", "kyc-signatures-tbody", "kyc-certificates-grid",
+        "kyc-review-detail"].forEach((id) => {
+        element(document, id === "kyc-signatures-tbody" ? "tbody" : "div", id);
+    });
+    const context = sandboxFor(document, routes, calls);
+    vm.runInContext(src("js/gb-states.js"), context, { filename: "js/gb-states.js" });
+    vm.runInContext(src("kyc/kyc.js"), context, { filename: "kyc/kyc.js" });
+    return { document, app: context.window._kyc, context };
+}
+
+/* ------------------------------------------------------------ one contract */
+
+function blocks(host) {
+    return host.querySelectorAll(STATE_BLOCK);
+}
+function singleBlock(host) {
+    const list = blocks(host);
+    assert(list.length === 1, "expected exactly one shared state block, found " + list.length);
+    return list[0];
+}
+function titleOf(block) {
+    const node = block.querySelector(".empty-state-title");
+    assert(node, "shared state block has no .empty-state-title");
+    return node.textContent.trim();
+}
+function loading(host) {
+    const block = singleBlock(host);
+    assert(block.getAttribute("data-gb-states-block") === "loading", "block is not loading");
+    assert(block.getAttribute("role") === "status", "loading block is not a status region");
+    assert(block.getAttribute("aria-live") === "polite", "loading block is not polite");
+    assert(host.getAttribute("aria-busy") === "true", "host is not aria-busy while loading");
+    assert(block.querySelectorAll(".skeleton").length > 0, "loading block has no skeleton");
+    return block;
+}
+function empty(host, expectedTitle) {
+    const block = singleBlock(host);
+    assert(block.getAttribute("data-gb-states-block") === "empty", "block is not empty");
+    assert(block.getAttribute("role") === "status", "empty block is not a status region");
+    assert(host.getAttribute("aria-busy") === null, "host stayed aria-busy after empty");
+    assert(titleOf(block) === expectedTitle, "empty title was " + JSON.stringify(titleOf(block)) +
+        ", expected " + JSON.stringify(expectedTitle));
+    assert(!block.querySelector(".empty-state-action"), "empty state unexpectedly offers retry");
+    return block;
+}
+function denied(host, expectedTitle) {
+    const block = singleBlock(host);
+    assert(block.getAttribute("data-gb-states-block") === "error", "denied block is not error");
+    assert(block.getAttribute("role") === "alert", "denied block is not an alert");
+    assert(block.getAttribute("aria-live") === "assertive", "denied block is not assertive");
+    assert(host.getAttribute("aria-busy") === null, "host stayed aria-busy after denial");
+    assert(titleOf(block) === expectedTitle, "denied title was " + JSON.stringify(titleOf(block)) +
+        ", expected " + JSON.stringify(expectedTitle));
+    const retry = block.querySelector(".empty-state-action");
+    assert(retry, "denied block has no retry control");
+    assert(retry.textContent.trim() === "Try again", "retry label is not the shared label");
+    return retry;
+}
+function rows(host, selector, expected) {
+    assert(blocks(host).length === 0, "stale shared state block left over data rows");
+    assert(host.querySelectorAll(selector).length === expected,
+        "expected " + expected + " " + selector + " rows");
+}
+
+/* ---------------------------------------------------------------- retail */
+
+const DENIED_TEXT = "Branch access was denied. The filter stays empty instead of showing every branch.";
+const RETAIL_EMPTY = "No stock entries for this branch and period.";
+
+test("retail paints loading, empty, filtered and denied through gbStates", async function () {
+    const calls = [];
+    const routes = new Map();
+    const boot = bootRetail(routes, calls);
+    const app = boot.app;
+    const stock = boot.document.getElementById("stock-tbody");
+    await flush();
+
+    const gate = deferred();
+    routes.set("/api/retail/stock", () => gate.promise);
+    const pending = app.loadStock();
+    loading(stock);
+
+    gate.release({ ok: true, status: 200, data: [] });
+    await pending;
+    await flush();
+    empty(stock, RETAIL_EMPTY);
+
+    app.state.branches = [
+        { id: "b1", code: "B1", name: "Branch One" },
+        { id: "b2", code: "B2", name: "Branch Two" },
+    ];
+    app.state.currentBranch = "b1";
+    app.state.stock = [
+        { sku: "SKU-1", product: "Tea", branch_id: "b1", branch_name: "Branch One", available: 4, min: 2 },
+        { sku: "SKU-2", product: "Coffee", branch_id: "b2", branch_name: "Branch Two", available: 1, min: 2 },
+    ];
+    app.renderStock();
+    rows(stock, "tr[data-retail-key]", 1);
+    assert(stock.querySelector("tr[data-retail-key]").getAttribute("data-retail-key") === "SKU-1",
+        "filtered stock did not keep only the selected branch row");
+
+    app.state.stock = [{ sku: "SKU-2", product: "Coffee", branch_id: "b2" }];
+    app.renderStock();
+    empty(stock, RETAIL_EMPTY);
+
+    const deniedCalls = () => calls.filter((url) => url.indexOf("/api/retail/stock") === 0).length;
+    const beforeDenied = deniedCalls();
+    routes.set("/api/retail/stock", () => ({ ok: false, status: 403, data: null, error: "HTTP 403" }));
+    await app.loadStock();
+    await flush();
+    const retry = denied(stock, DENIED_TEXT);
+    assert(deniedCalls() === beforeDenied + 1, "the denied request was not issued once");
+
+    routes.set("/api/retail/stock", () => ({ ok: true, status: 200, data: [] }));
+    retry.click();
+    loading(stock);
+    await flush();
+    empty(stock, RETAIL_EMPTY);
+    assert(deniedCalls() === beforeDenied + 2, "retry did not issue the original stock request again");
+});
+
+/* ------------------------------------------------------------------- kyc */
+
+const KYC_DENIED = "KYC data unavailable";
+const KYC_EMPTY = "No Verifications";
+
+test("kyc paints loading, empty, filtered and denied through gbStates", async function () {
+    const calls = [];
+    const routes = new Map();
+    const boot = bootKyc(routes, calls);
+    const app = boot.app;
+    const grid = boot.document.getElementById("verifications-grid");
+    await flush();
+
+    const gate = deferred();
+    routes.set("/api/kyc/verifications", () => gate.promise);
+    const pending = app.loadVerifications();
+    loading(grid);
+
+    gate.release({ ok: true, status: 200, data: [] });
+    await pending;
+    await flush();
+    empty(grid, KYC_EMPTY);
+
+    app.renderVerifications([{ id: "case-1", status: "approved", kind: "Identity check" }]);
+    rows(grid, ".kyc-card", 1);
+    app.renderVerifications([]);
+    empty(grid, KYC_EMPTY);
+
+    const deniedCalls = () => calls.filter((url) => url.indexOf("/api/kyc/verifications") === 0).length;
+    const beforeDenied = deniedCalls();
+    routes.set("/api/kyc/verifications", () => ({ ok: false, status: 403, data: null, error: "HTTP 403" }));
+    await app.loadVerifications();
+    await flush();
+    const retry = denied(grid, KYC_DENIED);
+    assert(deniedCalls() === beforeDenied + 1, "the denied request was not issued once");
+
+    routes.set("/api/kyc/verifications", () => ({ ok: true, status: 200, data: [] }));
+    retry.click();
+    loading(grid);
+    await flush();
+    empty(grid, KYC_EMPTY);
+    assert(deniedCalls() === beforeDenied + 2, "retry did not issue the original verification request again");
+});
+
+test("kyc signatures and certificates use the same empty contract", async function () {
+    const calls = [];
+    const routes = new Map();
+    const boot = bootKyc(routes, calls);
+    const app = boot.app;
+    const signatures = boot.document.getElementById("kyc-signatures-tbody");
+    const certificates = boot.document.getElementById("kyc-certificates-grid");
+
+    await app.loadSignatures();
+    await flush();
+    empty(signatures, "No documents awaiting signature");
+
+    await app.loadCertificates();
+    await flush();
+    empty(certificates, "No digital certificates found");
+});
+
+(async function main() {
+    for (const pending of pendingTests) await pending;
+    console.log("issue #3674 shared states offline: " + results.pass + " passed, " + results.fail + " failed");
+    if (results.fail) process.exitCode = 1;
+})();
