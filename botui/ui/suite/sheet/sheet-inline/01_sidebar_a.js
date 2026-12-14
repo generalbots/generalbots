@@ -105,24 +105,206 @@ function newSheet(arg) {
                             : console.error("newSheet", fetchError);
       });
 }
+function _sheetCatalogState(body) {
+    if (!body) return null;
+    if (!body.__gbSheetCatalog) {
+        body.__gbSheetCatalog = {
+            items: null,
+            listSeq: 0,
+            listError: null,
+            persisted: Object.create(null)
+        };
+    }
+    return body.__gbSheetCatalog;
+}
+function _sheetIsRealWorkbookId(id) {
+    var value = String(id == null ? "" : id).trim();
+    return value !== "" && value !== "current" && value !== "loading";
+}
+function _sheetUpdatedAtMs(item) {
+    var raw = item && (item.updated_at || item.updatedAt);
+    var time = raw ? Date.parse(raw) : NaN;
+    return isNaN(time) ? 0 : time;
+}
+function _sheetSortWorkbooks(items) {
+    items.sort(function (a, b) {
+        var byTime = _sheetUpdatedAtMs(b) - _sheetUpdatedAtMs(a);
+        if (byTime) return byTime;
+        var byName = String((a && a.name) || "").localeCompare(String((b && b.name) || ""));
+        if (byName) return byName;
+        return String((a && a.id) || "").localeCompare(String((b && b.id) || ""));
+    });
+    return items;
+}
+function _sheetNormalizeWorkbooks(items) {
+    var out = [];
+    var seen = Object.create(null);
+    (Array.isArray(items) ? items : []).forEach(function (item) {
+        if (!item || !_sheetIsRealWorkbookId(item.id)) return;
+        var copy = {};
+        Object.keys(item).forEach(function (key) { copy[key] = item[key]; });
+        copy.id = String(copy.id);
+        if (!seen[copy.id]) {
+            out.push(copy);
+        } else {
+            for (var i = 0; i < out.length; i += 1) {
+                if (out[i].id === copy.id) { out[i] = copy; break; }
+            }
+        }
+        seen[copy.id] = true;
+    });
+    return out;
+}
+function _sheetMergePersistedWorkbooks(state, items) {
+    var merged = _sheetNormalizeWorkbooks(items);
+    if (!state || !state.persisted) return _sheetSortWorkbooks(merged);
+    Object.keys(state.persisted).forEach(function (id) {
+        var saved = state.persisted[id];
+        if (!saved || !_sheetIsRealWorkbookId(saved.id)) {
+            delete state.persisted[id];
+            return;
+        }
+        // The save already invalidates list requests that were in flight. This
+        // one-shot merge only covers the first catalogue read issued after the
+        // save, which may still lag the sidecar write. It expires immediately
+        // after, so a later delete can never be undone by this cache.
+        if ((state.listSeq || 0) - (saved.__savedAtSeq || 0) > 1) {
+            delete state.persisted[id];
+            return;
+        }
+        var found = -1;
+        for (var i = 0; i < merged.length; i += 1) {
+            if (merged[i].id === saved.id) { found = i; break; }
+        }
+        if (found < 0) {
+            merged.push(saved);
+        } else if (_sheetUpdatedAtMs(saved) >= _sheetUpdatedAtMs(merged[found])) {
+            merged[found] = saved;
+        } else {
+            // The catalogue is at least as new as the acknowledged save; it is
+            // authoritative now and the optimistic entry can retire.
+            delete state.persisted[id];
+        }
+    });
+    return _sheetSortWorkbooks(merged);
+}
+function _sheetSidebarHeader() {
+    return '<div class="ss-sidebar-header" style="display:flex;justify-content:space-between;align-items:center;padding:12px;border-bottom:1px solid var(--sheet-border, var(--id-ink));"><h3 style="margin:0;color:var(--sheet-fg, var(--id-gray-100));font-size: var(--id-text-sm);">' + _t('sheet-my-sheets', 'My Sheets') + '</h3><button class="btn-icon" onclick="newSheet()" style="background:var(--id-success);color:white;border:none;padding:4px 10px;border-radius: var(--id-radius-sm);cursor:pointer;font-size: var(--id-text-xs);">' + _t('sheet-new', '+ New') + '</button></div>';
+}
+function _sheetWorkbookCardHtml(m) {
+    var id = escHtml(m.id);
+    return '<div class="ss-metadata-card" role="button" tabindex="0" data-sheet-id="' + id + '" data-updated-at="' + escHtml(m.updated_at || '') + '" onclick="loadSheet(\'' + id + '\')" style="padding:12px;border:1px solid var(--sheet-border, var(--id-ink));border-radius: var(--id-radius-sm);background:var(--sheet-bg-elevated, var(--id-ink));cursor:pointer;"><div class="ss-card-name" style="font-weight:600;color:var(--sheet-fg, var(--id-gray-100));overflow-wrap:anywhere;">' + escHtml(m.name || m.id) + '</div><div style="font-size: var(--id-text-xs);color:var(--sheet-muted, var(--id-gray-400));margin-top:4px;">' + _t('sheet-sheets-count', '{0} sheet(s)', { count: m.worksheet_count || 0 }) + '</div></div>';
+}
+function _sheetRenderSidebar(ctx, state) {
+    var el = _q(ctx, '#sidebar-files') || document.getElementById('sidebar-files');
+    if (!el) return;
+    var oldBody = el.querySelector('.ss-sidebar-body');
+    var scrollTop = oldBody ? oldBody.scrollTop : 0;
+    var active = document.activeElement;
+    var focusId = active && active.getAttribute ? active.getAttribute('data-sheet-id') : null;
+    var items = _sheetSortWorkbooks(_sheetNormalizeWorkbooks((state && state.items) || []));
+    var html = '<div class="ss-sidebar">' + _sheetSidebarHeader();
+    html += '<div class="ss-sidebar-body" style="padding:8px;display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 200px);overflow-y:auto;">';
+    if (!items.length) {
+        html += '<div class="ss-empty-hint" style="padding:24px;text-align:center;color:var(--sheet-muted, var(--id-gray-400));font-style:italic;">' + _t('sheet-none', 'No spreadsheets yet. Create one to start.') + '</div>';
+    } else {
+        for (var i = 0; i < items.length; i += 1) html += _sheetWorkbookCardHtml(items[i]);
+    }
+    html += '</div>';
+    if (state && state.listError) {
+        html += '<div class="ss-list-error" role="alert" style="margin:8px;padding:10px;border-radius:var(--id-radius-sm);border:1px solid var(--id-danger-border, var(--sheet-border, var(--id-ink)));color:var(--id-danger-icon,#f87171);font-size:var(--id-text-xs);display:flex;align-items:center;justify-content:space-between;gap:8px;"><span>' + escHtml(state.listError.message || _t('sheet-sidebar-load-error', 'Error loading sheets.')) + '</span><button type="button" class="ss-list-retry" style="padding:4px 8px;border-radius:var(--id-radius-sm);border:1px solid var(--sheet-border, var(--id-ink));background:var(--sheet-bg-elevated, transparent);color:inherit;cursor:pointer;">' + _t('action-retry', 'Retry') + '</button></div>';
+    }
+    html += '</div>';
+    el.innerHTML = html;
+    var nextBody = el.querySelector('.ss-sidebar-body');
+    if (nextBody) nextBody.scrollTop = scrollTop;
+    var retry = el.querySelector('.ss-list-retry');
+    if (retry) retry.addEventListener('click', function () {
+        loadSidebar({ body: ctx.body, windowBody: ctx.body });
+    });
+    var cards = el.querySelectorAll('.ss-metadata-card');
+    for (var c = 0; c < cards.length; c += 1) {
+        (function (card) {
+            card.addEventListener('keydown', function (event) {
+                if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
+                    event.preventDefault();
+                    loadSheet(card.getAttribute('data-sheet-id'));
+                }
+            });
+        })(cards[c]);
+    }
+    if (focusId) {
+        var focused = el.querySelector('[data-sheet-id="' + focusId + '"]');
+        if (focused && focused.focus) focused.focus();
+    }
+}
+function _sheetUpsertWorkbookCard(ctx, item, previousId) {
+    var state = _sheetCatalogState(ctx && ctx.body);
+    if (!state || !item || !_sheetIsRealWorkbookId(item.id)) return false;
+    var copy = {};
+    Object.keys(item).forEach(function (key) { copy[key] = item[key]; });
+    copy.id = String(copy.id);
+    if (!copy.name) copy.name = copy.id;
+    if (!copy.updated_at) copy.updated_at = new Date().toISOString();
+    if (typeof copy.worksheet_count !== 'number') copy.worksheet_count = 0;
+    state.items = _sheetNormalizeWorkbooks(state.items || []);
+    if (previousId && previousId !== copy.id) {
+        delete state.persisted[previousId];
+        state.items = state.items.filter(function (entry) { return entry.id !== previousId; });
+    }
+    var replaced = false;
+    for (var i = 0; i < state.items.length; i += 1) {
+        if (state.items[i].id === copy.id) { state.items[i] = copy; replaced = true; break; }
+    }
+    if (!replaced) state.items.push(copy);
+    state.listError = null;
+    // Any list request already in flight predates this acknowledged save.
+    // Ignoring it is what keeps a stale catalogue from dropping the new row.
+    state.listSeq = (state.listSeq || 0) + 1;
+    copy.__savedAtSeq = state.listSeq;
+    state.persisted[copy.id] = copy;
+    _sheetSortWorkbooks(state.items);
+    _sheetRenderSidebar(ctx, state);
+    return true;
+}
+function _sheetRemoveWorkbookCard(ctx, id) {
+    var state = _sheetCatalogState(ctx && ctx.body);
+    if (!state || !id) return false;
+    state.items = _sheetNormalizeWorkbooks(state.items || []).filter(function (entry) { return entry.id !== id; });
+    delete state.persisted[id];
+    state.listSeq = (state.listSeq || 0) + 1;
+    _sheetRenderSidebar(ctx, state);
+    return true;
+}
 function loadSidebar(arg) {
     var ctx = _sheetCtx(arg);
     var el = _q(ctx, '#sidebar-files') || document.getElementById('sidebar-files');
     if (!el) return;
-    fetch('/api/sheet/list').then(function(r){ return r.json(); }).then(function(items){
-        if (!items || items.length === 0) {
-            el.innerHTML = '<div class="ss-empty-hint" style="padding:24px;text-align:center;color:var(--sheet-muted, var(--id-gray-400));font-style:italic;">' + _t('sheet-none', 'No spreadsheets yet. Create one to start.') + '</div>';
-            return;
-        }
-        var html = '<div class="ss-sidebar"><div class="ss-sidebar-header" style="display:flex;justify-content:space-between;align-items:center;padding:12px;border-bottom:1px solid var(--sheet-border, var(--id-ink));"><h3 style="margin:0;color:var(--sheet-fg, var(--id-gray-100));font-size: var(--id-text-sm);">' + _t('sheet-my-sheets', 'My Sheets') + '</h3><button class="btn-icon" onclick="newSheet()" style="background:var(--id-success);color:white;border:none;padding:4px 10px;border-radius: var(--id-radius-sm);cursor:pointer;font-size: var(--id-text-xs);">' + _t('sheet-new', '+ New') + '</button></div><div class="ss-sidebar-body" style="padding:8px;display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 200px);overflow-y:auto;">';
-        for (var i = 0; i < items.length; i++) {
-            var m = items[i];
-            html += '<div class="ss-metadata-card" onclick="loadSheet(\'' + m.id + '\')" style="padding:12px;border:1px solid var(--sheet-border, var(--id-ink));border-radius: var(--id-radius-sm);background:var(--sheet-bg-elevated, var(--id-ink));cursor:pointer;"><div style="font-weight:600;color:var(--sheet-fg, var(--id-gray-100));">' + escHtml(m.name) + '</div><div style="font-size: var(--id-text-xs);color:var(--sheet-muted, var(--id-gray-400));margin-top:4px;">' + _t('sheet-sheets-count', '{0} sheet(s)', { count: m.worksheet_count || 0 }) + '</div></div>';
-        }
-        html += '</div></div>';
-        el.innerHTML = html;
-    }).catch(function(){
-        el.innerHTML = '<div style="padding:24px;text-align:center;color:var(--sheet-muted, var(--id-gray-400));font-style:italic;">' + _t('sheet-sidebar-load-error', 'Error loading sheets.') + '</div>';
+    var state = _sheetCatalogState(ctx.body);
+    if (!state) return;
+    var seq = (state.listSeq || 0) + 1;
+    state.listSeq = seq;
+    fetch('/api/sheet/list').then(function(r){
+        return r.json().then(function(items){
+            if (!r.ok) throw new Error((items && items.error) || ('HTTP ' + r.status));
+            return items;
+        });
+    }).then(function(items){
+        if (!state || state.listSeq !== seq) return;
+        state.items = _sheetMergePersistedWorkbooks(state, items);
+        state.listError = null;
+        _sheetRenderSidebar(ctx, state);
+    }).catch(function(error){
+        if (!state || state.listSeq !== seq) return;
+        // The save may have succeeded even though the catalogue read did not.
+        // Keep the cards already shown (including an optimistic save) and
+        // offer a Retry that only re-reads the list.
+        state.listError = {
+            message: (error && error.message)
+                ? _t('sheet-sidebar-load-error', 'Error loading sheets.') + ' ' + error.message
+                : _t('sheet-sidebar-load-error', 'Error loading sheets.')
+        };
+        _sheetRenderSidebar(ctx, state);
     });
 }
 function escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
@@ -361,9 +543,31 @@ function renameSheet(arg) {
             if (!r.ok) throw new Error((j && j.error) || 'rename failed');
             return j;
         });
-    }).then(function() {
-        if (ctx.inst && ctx.inst.loadedSheet) ctx.inst.loadedSheet.name = name;
-        if (window.__LOADED_SHEET) window.__LOADED_SHEET.name = name;
+    }).then(function(j) {
+        if (j && j.success === false) throw new Error((j && j.message) || 'rename failed');
+        var renamedId = (j && j.id) || id;
+        if (ctx.inst && ctx.inst.loadedSheet) {
+            ctx.inst.loadedSheet.name = name;
+            ctx.inst.loadedSheet.id = renamedId;
+        }
+        if (ctx.inst) ctx.inst.sheetId = renamedId;
+        if (window.__LOADED_SHEET) {
+            window.__LOADED_SHEET.name = name;
+            window.__LOADED_SHEET.id = renamedId;
+        }
+        // A rejected rename never reaches this branch. A successful one is
+        // durable, so the card shows the new title immediately (and no old
+        // title is left behind) without waiting for a catalogue refresh.
+        if (typeof _sheetUpsertWorkbookCard === 'function' && typeof _sheetIsRealWorkbookId === 'function' &&
+                _sheetIsRealWorkbookId(renamedId)) {
+            var loadedForCount = (ctx.inst && ctx.inst.loadedSheet) || window.__LOADED_SHEET || null;
+            _sheetUpsertWorkbookCard(ctx, {
+                id: renamedId,
+                name: name,
+                updated_at: (j && j.updated_at) || new Date().toISOString(),
+                worksheet_count: (loadedForCount && loadedForCount.worksheets) ? loadedForCount.worksheets.length : 0
+            }, id !== renamedId ? id : null);
+        }
         sheetNotify('Renamed');
     }).catch(function(err) {
         sheetNotify('Rename failed: ' + (err && err.message ? err.message : 'unknown error'), true);

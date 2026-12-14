@@ -4,3 +4,22 @@
     box-sizing: border-box;
 }
 
+
+/* #3754 — My Sheets cards must stay readable in a narrow Files pane, and a
+   long synthetic workbook title must never push the panel wider. */
+.sheet-app .ss-metadata-card {
+    min-inline-size: 0;
+    min-block-size: 44px;
+    overflow-wrap: anywhere;
+}
+.sheet-app .ss-metadata-card:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+.sheet-app .ss-card-name {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+}
+.sheet-app .ss-list-error {
+    min-inline-size: 0;
+}

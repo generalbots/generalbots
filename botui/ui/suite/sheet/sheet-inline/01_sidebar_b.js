@@ -50,6 +50,7 @@ async function saveSheet(arg) {
         if (j.fidelity === "not_written") return false;
         if (revisions && revisions.get(id) === revision) revisions.delete(id);
         if (nameInput && nameInput.dataset && nameInput.value === name) delete nameInput.dataset.modified;
+        var savedId = j && j.id ? j.id : id;
         if (j && j.id) {
             if (ctx.inst) {
                 ctx.inst.sheetId = j.id;
@@ -60,6 +61,24 @@ async function saveSheet(arg) {
                 window.__SHEET_INITIAL_ID = j.id;
                 if (window.__LOADED_SHEET && window.__LOADED_SHEET.id === id) window.__LOADED_SHEET.id = j.id;
             }
+        }
+        // #3754 — the durable save is acknowledged, so the workbook belongs in
+        // this window's My Sheets now. Reconcile the returned id and confirmed
+        // display name in place; a list request issued before this save must
+        // never replace it with the older catalogue.
+        if (typeof _sheetUpsertWorkbookCard === 'function' && typeof _sheetIsRealWorkbookId === 'function' &&
+                _sheetIsRealWorkbookId(savedId)) {
+            var confirmedName = (j && j.name) || name || _t('sheet-untitled', 'Untitled Spreadsheet');
+            var loadedForCount = (ctx.inst && ctx.inst.loadedSheet) || window.__LOADED_SHEET || null;
+            var worksheetCount = j && typeof j.worksheet_count === 'number'
+                ? j.worksheet_count
+                : ((loadedForCount && loadedForCount.worksheets) ? loadedForCount.worksheets.length : 0);
+            _sheetUpsertWorkbookCard(ctx, {
+                id: savedId,
+                name: confirmedName,
+                updated_at: (j && j.updated_at) || new Date().toISOString(),
+                worksheet_count: worksheetCount
+            }, id !== savedId ? id : null);
         }
         if (typeof window.gbPerfSignal === "function") window.gbPerfSignal("sheet", "save");
         return true;
@@ -175,6 +194,10 @@ function deleteCurrentSheet(arg) {
             window.__LOADED_SHEET = null;
             window.__SHEET_INITIAL_ID = null;
             if (nameInput) nameInput.value = (typeof gbT === 'function' ? gbT('sheet-untitled', 'Untitled Spreadsheet') : 'Untitled Spreadsheet');
+            // The delete is authoritative: drop the card (and any pending
+            // optimistic save) instead of letting a later catalogue fetch
+            // resurrect it.
+            if (typeof _sheetRemoveWorkbookCard === 'function') _sheetRemoveWorkbookCard(ctx, id);
             if (window.loadSheetSidebar) window.loadSheetSidebar();
             else newSheet(ctx);
         }).catch(function (err) {
