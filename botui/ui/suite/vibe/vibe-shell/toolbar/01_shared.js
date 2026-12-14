@@ -49,9 +49,9 @@
                 var files = (data && data.files) || [];
                 var hasIndex = files.some(function (f) { return f === "index.html"; });
                 if (!hasIndex) return null;
-                var token = (typeof window.getGBAccessToken === "function" && window.getGBAccessToken()) || localStorage.getItem("token") || localStorage.getItem("id_token") || localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") || "";
-                var base = window.location.origin + "/api/vibe/projects/" + encodeURIComponent(projectId) + "/serve/index.html";
-                return token ? base + "?token=" + encodeURIComponent(token) : base;
+                /* #3622 — same-origin serve route: the HttpOnly session cookie
+                 * authenticates the iframe, so the JWT never goes in the URL. */
+                return window.location.origin + "/api/vibe/projects/" + encodeURIComponent(projectId) + "/serve/index.html";
             })
             .catch(function () { return null; });
     }
@@ -89,23 +89,11 @@
     }
 
     function withPreviewToken(url) {
-        try {
-            var u = new URL(url, window.location.href);
-            if (u.origin !== window.location.origin) return url;
-            var path = u.pathname;
-            var isPreview = /^\/api\/vibe\/projects\/[^\/]+\/(vm-preview|serve)/.test(path);
-            if (!isPreview || (u.search || "").indexOf("token=") !== -1) return url;
-            var tok = window.getGBAccessToken ? window.getGBAccessToken() : null;
-            if (!tok) {
-                tok = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") ||
-                    localStorage.getItem("management_token") || localStorage.getItem("token") || localStorage.getItem("gb_token") || "";
-            }
-            if (!tok) return url;
-            u.search = (u.search ? u.search + "&" : "?") + "token=" + encodeURIComponent(tok);
-            return u.toString();
-        } catch (e) {
-            return url;
-        }
+        /* #3622 — previews opened in the same origin carry the HttpOnly session
+         * cookie, so no `?token=` is appended. An external dev-VM URL belongs to
+         * another origin and is returned unchanged; it must use the server-side
+         * preview hop instead of receiving this JWT. */
+        return url;
     }
 
     function openProjectApp(projectId) {

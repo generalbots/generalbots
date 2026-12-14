@@ -1339,6 +1339,10 @@ jobs:
           node botui/ui/suite/tests/webtest-sanitize-xss.js
           node botui/ui/suite/tests/webtest-ui-aria.js
           node botui/ui/suite/tests/webtest-route-contract.js
+          # #3622/#3623/#3624 — credential/session/logging source guards: no JWT
+          # in storage or a navigation URL, no token in the proxy log, no tool
+          # arguments or org settings at INFO, constant-time secret compares.
+          node botui/ui/suite/tests/issue_3622_security_hygiene_test.js
           # #3298 — the Mail outbox strip: a queued message shows its waiting
           # time and next retry from the spool entry, a dead-letter is announced.
           node botui/ui/suite/tests/webtest-mail-queue-status.js

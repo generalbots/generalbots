@@ -1,16 +1,21 @@
 use super::*;
+use axum::http::HeaderMap;
+use axum::response::Response;
 
 pub(super) mod local_admin;
 mod resolve_organization;
 mod resolve_role;
+mod session_cookie;
 
 use resolve_organization::resolve_login_organization;
 use resolve_role::resolve_login_roles;
+use session_cookie::login_response_with_cookie;
 
 pub async fn login(
     State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
     Json(req): Json<LoginRequest>,
-) -> Result<Json<LoginResponse>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Response, (StatusCode, Json<ErrorResponse>)> {
     info!("Login attempt for: {}", req.email);
 
     // Desktop edition: the wizard's administrator record is the account of
@@ -18,7 +23,7 @@ pub async fn login(
     // the directory happens to accept the same password.
     if is_desktop_edition() {
         if let Some(response) = local_admin_login(&state, &req.email, &req.password).await {
-            return Ok(Json(response));
+            return Ok(login_response_with_cookie(response, &headers));
         }
     }
 
@@ -324,18 +329,21 @@ pub async fn login(
                 user_id_str
             );
 
-            return Ok(Json(LoginResponse {
-                success: true,
-                user_id: Some(user_id_str),
-                session_id: session_id.clone(),
-                access_token: Some(api_token),
-                refresh_token: None,
-                expires_in: Some(session_ttl_secs()),
-                requires_2fa: false,
-                session_token,
-                redirect: Some("/".to_string()),
-                message: Some("Login successful".to_string()),
-            }));
+            return Ok(login_response_with_cookie(
+                LoginResponse {
+                    success: true,
+                    user_id: Some(user_id_str),
+                    session_id: session_id.clone(),
+                    access_token: Some(api_token),
+                    refresh_token: None,
+                    expires_in: Some(session_ttl_secs()),
+                    requires_2fa: false,
+                    session_token,
+                    redirect: Some("/".to_string()),
+                    message: Some("Login successful".to_string()),
+                },
+                &headers,
+            ));
         } else {
             log::warn!(
                 "Zitadel sessions API failed for {}: {} — falling back to local credential check",
@@ -383,18 +391,21 @@ pub async fn login(
             req.email,
             user_id
         );
-        return Ok(Json(LoginResponse {
-            success: true,
-            user_id: Some(user_id),
-            session_id: None,
-            access_token: Some(api_token),
-            refresh_token: None,
-            expires_in: Some(session_ttl_secs()),
-            requires_2fa: false,
-            session_token: None,
-            redirect: Some("/".to_string()),
-            message: Some("Login successful".to_string()),
-        }));
+        return Ok(login_response_with_cookie(
+            LoginResponse {
+                success: true,
+                user_id: Some(user_id),
+                session_id: None,
+                access_token: Some(api_token),
+                refresh_token: None,
+                expires_in: Some(session_ttl_secs()),
+                requires_2fa: false,
+                session_token: None,
+                redirect: Some("/".to_string()),
+                message: Some("Login successful".to_string()),
+            },
+            &headers,
+        ));
     }
 
     // Zitadel sessions API failed — no fallback; Zitadel is the only auth provider

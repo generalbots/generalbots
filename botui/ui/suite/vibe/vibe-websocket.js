@@ -230,17 +230,9 @@ function vibeSendWs(content) {
 
 function connectTaskProgressWs(taskId) {
     var proto = location.protocol === "https:" ? "wss://" : "ws://";
-    var gbToken =
-        window.localStorage.getItem("gb-access-token") ||
-        window.sessionStorage.getItem("gb-access-token") ||
-        "";
-    var gbAuth = gbToken ? "?access_token=" + encodeURIComponent(gbToken) : "";
-    var url =
-        proto +
-        location.host +
-        "/ws/task-progress" +
-        (taskId ? "/" + taskId : "") +
-        gbAuth;
+    /* #3622 — the same-origin WebSocket handshake carries the HttpOnly session
+     * cookie; botui's proxy forwards it to the backend. Never append the JWT. */
+    var url = proto + location.host + "/ws/task-progress" + (taskId ? "/" + taskId : "");
     if (taskProgressWs) {
         try {
             taskProgressWs.close();
