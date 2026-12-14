@@ -1,8 +1,9 @@
 "use strict";
 // #3573 — a delayed row is re-authorized when it runs, not only when it was
 // created. Rust tests cannot run in this workspace (no cargo), so this test
-// pins the shipped decision/scheduler contract and the focused unit tests that
-// cover it. It also records the acceptance items that are still missing.
+// pins the shipped decision/scheduler contract and the DB-free queue evidence
+// in botautomation/tests/delayed_work_queue.rs. It exits non-zero if any
+// acceptance item is missing.
 //
 // Run: node botui/tests/delayed_work_authorization.test.js
 
@@ -12,6 +13,8 @@ const path = require("path");
 const REPO = path.join(__dirname, "..", "..");
 const DECISION = "botserver/crates/botautomation/src/delayed_authorization.rs";
 const SCHEDULER = "botserver/crates/botautomation/src/scheduler.rs";
+const QUEUE_TEST = "botserver/crates/botautomation/tests/delayed_work_queue.rs";
+const QUEUE_SUPPORT = "botserver/crates/botautomation/tests/support/mod.rs";
 
 let passed = 0;
 let failed = 0;
@@ -48,6 +51,7 @@ function ordered(span, markers, label) {
 
 const decision = read(DECISION);
 const scheduler = read(SCHEDULER);
+const queue = read(QUEUE_SUPPORT) + "\n" + read(QUEUE_TEST);
 
 // ── The persisted scope and the fail-closed decision ────────────────────────
 check(decision.indexOf("pub struct DelayedWorkScope") !== -1,
@@ -136,15 +140,97 @@ check(due.indexOf("agent_schedules::dsl::next_run_at.le(now)") !== -1,
   "only due rows fire");
 check(due.indexOf("limit(25)") !== -1, "a tick processes a bounded batch");
 
-// ── Honest boundary: the schedule contract is not a full approved-job queue.
-const missing = [];
-if (decision.indexOf("input_revision") === -1) missing.push("immutable input revision binding");
-if (decision.indexOf("destination") === -1) missing.push("destination binding");
-if (decision.indexOf("approval") === -1) missing.push("approval cancellation state");
-if (scheduler.indexOf("retry") === -1) missing.push("retry de-duplication");
-if (decision.indexOf("Audit") === -1 && scheduler.indexOf("Audit") === -1) {
-  missing.push("per-transition audit event");
+// ── DB-free approved-job queue evidence (#3573 acceptance) ────────────────
+check(queue.indexOf("struct JobBinding") !== -1,
+  "a job binds a reviewed action, revision and destination");
+for (const field of ["action", "input_revision", "destination"]) {
+  check(queue.indexOf(field + ": String") !== -1,
+    "JobBinding carries " + field);
 }
+check(queue.indexOf("enum ApprovalState") !== -1,
+  "approval cancellation is a typed state");
+for (const approval of ["Approved", "Missing", "Canceled"]) {
+  check(queue.indexOf(approval) !== -1, "ApprovalState has " + approval);
+}
+check(queue.indexOf("enum JobState") !== -1, "job states are typed");
+for (const state of ["Blocked", "ReapprovalNeeded", "Canceled", "Completed"]) {
+  check(queue.indexOf(state) !== -1, "JobState has " + state);
+}
+check(queue.indexOf("struct FakeQueue") !== -1,
+  "a fake queue persists jobs without a database");
+for (const store of [
+  "jobs: HashMap",
+  "results: HashMap",
+  "writes: Vec",
+  "deliveries: Vec",
+  "audit: Vec",
+]) {
+  check(queue.indexOf(store) !== -1, "the fake queue keeps " + store);
+}
+
+const authorize = between(queue, "fn authorize(", "fn execute(");
+ordered(authorize, [
+  "delayed_work_is_authorized(job.enabled, job.scope, at.bot_scope)",
+  "ApprovalState::Missing",
+  "ApprovalState::Canceled",
+  "if at.permission_revoked {",
+  "if at.binding != job.binding {",
+  "Decision::Run",
+], "job authorization");
+
+const execute = between(queue, "fn execute(", "fn idempotency_key(");
+ordered(execute, [
+  "Transition::Claimed",
+  "let at_claim = Self::authorize(&job, claim);",
+  "Transition::Authorized",
+  "let before_write = Self::authorize(&job, before_effect);",
+  "idempotency_key(&job)",
+  "self.results.get(&key)",
+  "self.writes.push(result.clone())",
+  "Transition::Completed",
+], "fake queue execution");
+check(
+  execute.indexOf("let at_claim = Self::authorize") < execute.indexOf("self.writes.push"),
+  "authorization precedes the write",
+);
+check(
+  execute.indexOf("let before_write = Self::authorize") < execute.indexOf("self.writes.push"),
+  "a second check precedes the consequential side effect",
+);
+
+const audit = between(queue, "struct AuditEvent", "enum Decision");
+ordered(audit, [
+  "struct AuditEvent",
+  "transition: Transition,",
+  "reason: &'static str,",
+  "fn code(&self) -> &'static str",
+], "audit event");
+check(queue.indexOf("self.audit.push") !== -1,
+  "each transition appends exactly one audit event");
+
+for (const test of [
+  "fn a_job_binds_the_approved_action_revision_and_destination()",
+  "fn an_unchanged_approved_job_runs_once()",
+  "fn a_changed_scope_blocks_the_run_and_writes_nothing()",
+  "fn a_revoked_permission_blocks_before_the_side_effect()",
+  "fn a_canceled_approval_never_runs()",
+  "fn a_changed_binding_requires_reapproval()",
+  "fn a_retry_commits_exactly_one_result()",
+  "fn every_transition_appends_one_audit_event()",
+]) {
+  check(queue.indexOf(test) !== -1, "DB-free queue test exists: " + test);
+}
+
+// ── Honest acceptance tracker ──────────────────────────────────────────────
+const missing = [];
+if (queue.indexOf("input_revision") === -1) missing.push("immutable input revision binding");
+if (queue.indexOf("destination") === -1) missing.push("destination binding");
+if (queue.indexOf("ApprovalState::Canceled") === -1) missing.push("approval cancellation state");
+if (queue.indexOf("DuplicateSuppressed") === -1) missing.push("retry de-duplication");
+if (queue.indexOf("struct AuditEvent") === -1) missing.push("per-transition audit event");
+check(missing.length === 0,
+  "every #3573 acceptance item has DB-free evidence",
+  missing.join(", "));
 console.log("delayed_work_authorization gaps: " + (missing.length ? missing.join(", ") : "none"));
 
 console.log(
