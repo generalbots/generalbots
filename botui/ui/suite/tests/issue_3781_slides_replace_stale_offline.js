@@ -1,0 +1,272 @@
+#!/usr/bin/env node
+"use strict";
+
+/*
+ * #3781 — Slides Replace used the replacement value snapshotted by an earlier
+ * Find, and Replace All applied a second regular expression over the full
+ * field. That changed words that were not in the current preview (EU inside
+ * EU-West, IVA inside IVAÇÃO) and could write the previous query.
+ *
+ * These cases run the shipped outline/find modules in the tiny DOM harness:
+ *   - typing the replacement before or after Find has identical results;
+ *   - every action re-reads both inputs and re-scans the current text;
+ *   - only spans produced by the current query are edited, with Unicode
+ *     letter/number/mark boundaries and the documented hyphen rule;
+ *   - a late click on a stale preview cannot write the old target or the old
+ *     replacement, and a changed source invalidates that target;
+ *   - notes and table cells share the same span list, and undo/redo is one step.
+ *
+ * No server, browser, database or cargo.
+ * Run: node botui/ui/suite/tests/issue_3781_slides_replace_stale_offline.js
+ */
+
+var h = require("./webtest-slides-outline/00_harness");
+
+var doc = h.document;
+var test = h.test;
+var assert = h.assert;
+var equal = h.equal;
+
+function element(type, text, id) {
+  var el = doc.createElement("div");
+  el.className = "sl-element";
+  el.setAttribute("data-type", type);
+  el.setAttribute("data-id", id);
+  var node = doc.createElement("p");
+  node.textContent = text;
+  el.appendChild(node);
+  return el;
+}
+
+function deck(texts) {
+  var app = h.fixture();
+  var host = doc.createElement("div");
+  host.id = "sidebar-thumbs";
+  app.appendChild(host);
+  var canvas = doc.createElement("div");
+  canvas.id = "slide-canvas";
+  canvas.setAttribute("data-slide-id", "0");
+  app.appendChild(canvas);
+  var thumb = doc.createElement("div");
+  thumb.className = "sl-thumb";
+  thumb.setAttribute("data-index", "0");
+  texts.forEach(function (spec) {
+    if (spec.type === "table") {
+      var table = doc.createElement("div");
+      table.className = "sl-element";
+      table.setAttribute("data-type", "table");
+      table.setAttribute("data-id", spec.id);
+      var cell = doc.createElement("td");
+      cell.textContent = spec.text;
+      table.appendChild(cell);
+      thumb.appendChild(table);
+    } else {
+      thumb.appendChild(element(spec.type, spec.text, spec.id));
+    }
+  });
+  host.appendChild(thumb);
+  return { app: app, host: host, thumb: thumb, canvas: canvas };
+}
+
+function openFind(find, replace, cases, whole) {
+  h.F.open();
+  doc.getElementById("slides-fr-find").value = find;
+  doc.getElementById("slides-fr-replace").value = replace || "";
+  doc.getElementById("slides-fr-case").checked = !!cases;
+  doc.getElementById("slides-fr-whole").checked = !!whole;
+  h.byKey("slides-outline-fr-find-btn").click();
+}
+
+function setReplace(value) { doc.getElementById("slides-fr-replace").value = value; }
+function matches() { return doc.querySelectorAll(".slides-fr-match"); }
+function replaceOne(index) {
+  matches()[index].querySelectorAll("button")[1].click();
+}
+function replaceAll() { h.byKey("slides-outline-fr-all").click(); }
+function textOf(d) { return d.thumb.querySelector("p").textContent; }
+
+test("[RUNTIME] #3781 replacement typed after Find is used by Replace", function () {
+  h.resetUndo();
+  h.clearStorage();
+  var d = deck([{ type: "text", text: "EU contract", id: "x0" }]);
+  openFind("EU", "", false, true);
+  equal(matches().length, 1, "one current match");
+  setReplace("NEW");
+  replaceOne(0);
+  equal(textOf(d), "NEW contract", "current replacement written, not the find-time value");
+});
+
+test("[RUNTIME] #3781 replacement typed before Find gives the same result", function () {
+  h.resetUndo();
+  h.clearStorage();
+  var d = deck([{ type: "text", text: "EU contract", id: "x0" }]);
+  openFind("EU", "NEW", false, true);
+  replaceOne(0);
+  equal(textOf(d), "NEW contract", "same result regardless of typing order");
+});
+
+test("[RUNTIME] #3781 Replace all keeps the hyphenated identifier EU-West", function () {
+  h.resetUndo();
+  h.clearStorage();
+  var d = deck([{ type: "text", text: "EU EU-West", id: "x0" }]);
+  openFind("EU", "", false, true);
+  equal(matches().length, 1, "preview only selects the standalone EU");
+  setReplace("NEW");
+  replaceAll();
+  equal(textOf(d), "NEW EU-West", "EU-West is not a whole-word match");
+});
+
+test("[RUNTIME] #3781 Replace all is independent of typing order", function () {
+  h.resetUndo();
+  h.clearStorage();
+  var d = deck([{ type: "text", text: "EU EU-West", id: "x0" }]);
+  openFind("EU", "NEW", false, true);
+  replaceAll();
+  equal(textOf(d), "NEW EU-West", "same result with NEW typed before Find");
+});
+
+test("[RUNTIME] #3781 IVA inside IVAÇÃO remains intact", function () {
+  h.resetUndo();
+  h.clearStorage();
+  var d = deck([{ type: "text", text: "IVA IVAÇÃO", id: "x0" }]);
+  openFind("IVA", "NEW", false, true);
+  equal(matches().length, 1, "accented letters are word characters");
+  replaceAll();
+  equal(textOf(d), "NEW IVAÇÃO", "the suffix is not a second match");
+});
+
+test("[RUNTIME] #3781 changing the query only replaces the current query", function () {
+  h.resetUndo();
+  h.clearStorage();
+  var d = deck([{ type: "text", text: "old old new", id: "x0" }]);
+  openFind("old", "X", false, false);
+  equal(matches().length, 2, "old query previewed first");
+  var query = doc.getElementById("slides-fr-find");
+  query.value = "new";
+  query.dispatchEvent({ type: "input" });
+  equal(matches().length, 0, "changing the query invalidates the preview");
+  setReplace("Y");
+  replaceAll();
+  equal(textOf(d), "old old Y", "stale old-query preview was not written");
+});
+
+test("[RUNTIME] #3781 a late Replace click cannot use the old query", function () {
+  h.resetUndo();
+  h.clearStorage();
+  var d = deck([{ type: "text", text: "EU IVA", id: "x0" }]);
+  openFind("EU", "OLD", false, true);
+  var late = matches()[0].querySelectorAll("button")[1];
+  doc.getElementById("slides-fr-find").value = "IVA";
+  setReplace("NEW");
+  late.click();
+  equal(textOf(d), "EU IVA", "the stale EU target was not written");
+  equal(matches().length, 1, "preview refreshed for the current query");
+  replaceOne(0);
+  equal(textOf(d), "EU NEW", "current IVA target can now be replaced");
+});
+
+test("[RUNTIME] #3781 a late Replace click uses the current replacement value", function () {
+  h.resetUndo();
+  h.clearStorage();
+  var d = deck([{ type: "text", text: "EU contract", id: "x0" }]);
+  openFind("EU", "OLD", false, true);
+  var late = matches()[0].querySelectorAll("button")[1];
+  setReplace("NEW");
+  late.click();
+  equal(textOf(d), "NEW contract", "current input value is read at commit time");
+});
+
+test("[RUNTIME] #3781 a changed source invalidates the previewed target", function () {
+  h.resetUndo();
+  h.clearStorage();
+  var d = deck([{ type: "text", text: "EU contract", id: "x0" }]);
+  openFind("EU", "NEW", false, true);
+  var late = matches()[0].querySelectorAll("button")[1];
+  d.thumb.querySelector("p").textContent = "EU revised";
+  late.click();
+  equal(textOf(d), "EU revised", "no write against a changed source");
+});
+
+test("[RUNTIME] #3781 deliberate empty replacement removes only the match", function () {
+  h.resetUndo();
+  h.clearStorage();
+  var d = deck([{ type: "text", text: "EU contract", id: "x0" }]);
+  openFind("EU", "OLD", false, true);
+  setReplace("");
+  replaceOne(0);
+  equal(textOf(d), " contract", "empty replacement is preserved");
+});
+
+test("[RUNTIME] #3781 literal $1 is not a regular-expression substitution", function () {
+  h.resetUndo();
+  h.clearStorage();
+  var d = deck([{ type: "text", text: "EU cost", id: "x0" }]);
+  openFind("EU", "", false, true);
+  setReplace("$1");
+  replaceAll();
+  equal(textOf(d), "$1 cost", "replacement is literal text");
+});
+
+test("[RUNTIME] #3781 repeated hits are all replaced in one pass", function () {
+  h.resetUndo();
+  h.clearStorage();
+  var d = deck([{ type: "text", text: "EU EU EU", id: "x0" }]);
+  openFind("EU", "", false, true);
+  setReplace("NEW");
+  replaceAll();
+  equal(textOf(d), "NEW NEW NEW", "every current span edited once");
+  assert(doc.getElementById("slides-tools-status").textContent.indexOf("3") >= 0,
+    "status reports the three actual matches changed");
+});
+
+test("[RUNTIME] #3781 notes and table cells use the same current spans", function () {
+  h.resetUndo();
+  h.clearStorage();
+  var d = deck([
+    { type: "text", text: "EU body", id: "x0" },
+    { type: "table", text: "EU", id: "tab0" }
+  ]);
+  h.O.save("notes", { "0": [{ id: "n1", text: "EU note" }] });
+  openFind("EU", "", false, true);
+  setReplace("NEW");
+  replaceAll();
+  equal(textOf(d), "NEW body", "text element");
+  equal(d.thumb.querySelector("td").textContent, "NEW", "table cell");
+  equal(h.O.load("notes", {})["0"][0].text, "NEW note", "note");
+});
+
+test("[RUNTIME] #3781 thumbnail and canvas copies of one field are grouped", function () {
+  h.resetUndo();
+  h.clearStorage();
+  var d = deck([{ type: "text", text: "EU contract", id: "x0" }]);
+  d.canvas.appendChild(element("text", "EU contract", "x0"));
+  openFind("EU", "", false, true);
+  equal(matches().length, 1, "one row for the logical field");
+  setReplace("NEW");
+  replaceAll();
+  equal(textOf(d), "NEW contract", "thumbnail updated");
+  equal(d.canvas.querySelector("p").textContent, "NEW contract", "canvas updated");
+});
+
+test("[RUNTIME] #3781 Replace all is one undo and redo step", function () {
+  h.resetUndo();
+  h.clearStorage();
+  var d = deck([{ type: "text", text: "EU EU", id: "x0" }]);
+  openFind("EU", "", false, true);
+  setReplace("NEW");
+  replaceAll();
+  equal(textOf(d), "NEW NEW", "replaced");
+  h.O.undo();
+  equal(textOf(d), "EU EU", "undo restored the exact text");
+  h.O.redo();
+  equal(textOf(d), "NEW NEW", "redo restored the replacement");
+});
+
+test("[STATIC] #3781 has one span engine and no second full-field regex", function () {
+  var src = h.readFile("slides/modules/22_find_replace.js");
+  assert(src.indexOf("function applyPreview") >= 0, "shared span application missing");
+  assert(src.indexOf("new RegExp") < 0, "full-field regex replacement came back");
+  assert(src.indexOf("readInputs()") >= 0, "action-time input read missing");
+});
+
+h.finish();
