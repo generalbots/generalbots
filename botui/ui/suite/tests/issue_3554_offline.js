@@ -68,10 +68,31 @@ test("lists keeps a successful zero and a nonzero server answer distinct", funct
     return preview(ns, { ok: true, status: 200, body: { matched: 0, suppressed: 0, matches: [] } }, false).then(function (zero) {
         assert(zero.source === "server", "server source survives");
         assert(zero.matched === 0 && zero.suppressed === 0, "zero is a real reading");
+        assert(zero.items.length === 0, "a successful empty answer adds no rows");
+        assert(ns.previewSourceLabel(zero).toLowerCase().indexOf("sample") < 0,
+            "a successful empty answer is not sample data");
         var ns2 = listsSandbox({ ok: true, status: 200, body: { matched: 7, suppressed: 2, matches: [] } }, false).ns;
         return preview(ns2, { ok: true, status: 200, body: { matched: 7, suppressed: 2, matches: [] } }, false);
     }).then(function (nonzero) {
         assert(nonzero.matched === 7 && nonzero.suppressed === 2, "nonzero totals match the response");
+    });
+});
+
+test("lists separates permission denial from an unavailable server", function () {
+    var forbidden = listsSandbox({ ok: false, status: 403 }, false).ns;
+    return preview(forbidden, { ok: false, status: 403 }, false).then(function (denied) {
+        assert(denied.source === "denied", "a 403 is a denial, not an outage: " + denied.source);
+        assert(denied.items.length === 0, "a denied preview shows no sample rows");
+        assert(denied.matched === null && denied.suppressed === null, "a denial invents no totals");
+        assert(forbidden.previewSourceLabel(denied).toLowerCase().indexOf("access denied") >= 0,
+            "the denial label names access, not just a missing server");
+        assert(forbidden.previewSourceLabel(denied).toLowerCase().indexOf("sample") < 0,
+            "a denial never falls back to the sample preview");
+        var unauthorized = listsSandbox({ ok: false, status: 401 }, false).ns;
+        return preview(unauthorized, { ok: false, status: 401 }, false);
+    }).then(function (unauthenticated) {
+        assert(unauthenticated.source === "denied", "a 401 is a denial too");
+        assert(unauthenticated.matched === null, "a 401 invents no totals");
     });
 });
 
@@ -181,6 +202,20 @@ test("banking transaction view is a scoped detail, not a placeholder toast", fun
     assert(detail.innerHTML.indexOf("12,50") >= 0, "the amount comes from the record");
     var source = src("banking/modules/05_reports_settings_boot.js");
     assert(source.indexOf("this.toast('Transaction ") < 0, "old placeholder toast stays removed");
+});
+
+test("an error never reports the success toast", function () {
+    var pair = banking();
+    var B = pair.app;
+    var messages = [];
+    B.toast = function (message) { messages.push(String(message)); };
+    B.loadAccounts = function () {};
+    B.api = function () { return Promise.reject(new Error("503")); };
+    return B.syncAllAccounts().then(function () {
+        assert(messages.length === 1, "the failure reports once: " + messages.join(" | "));
+        assert(messages[0].indexOf("Sync failed") === 0, "the toast names the failure: " + messages[0]);
+        assert(messages[0].indexOf("All accounts synced") < 0, "the success toast is not shown on error");
+    });
 });
 
 test("slides exposes simulation as local and never seeds a live audience", function () {
