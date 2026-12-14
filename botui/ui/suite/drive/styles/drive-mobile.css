@@ -7,13 +7,12 @@
    The source strip keeps ONE row and scrolls inside itself, so labels never
    overlap; each tab keeps its full label and a 44px touch target. The toolbar
    wraps into breadcrumb, actions and a full-width search row, and the sidebar
-   gives its width back to the listing. Selectors carry #drive-app because
-   drive-identity.css loads after drive.css and styles the same components. */
+   becomes the #3759 icon rail so the listing keeps the width. Selectors carry
+   #drive-app because drive-identity.css loads after drive.css and styles the
+   same components. */
 @media (max-width: 720px) {
-    #drive-app .drive-sidebar {
-        display: none;
-    }
-
+    /* #3759 — the sidebar is not removed: explorer-sidebar.css turns it into
+       the 56px icon rail and gives the files the majority of the width. */
     #drive-app .drive-top-tabs {
         height: auto;
         min-height: 48px;
@@ -121,10 +120,6 @@
 
 /* Same contract when a narrow window lives inside a wide desktop (the shell
    toggles .gb-window-narrow on the window body, not the viewport). */
-.gb-window-narrow #drive-app .drive-sidebar {
-    display: none;
-}
-
 .gb-window-narrow #drive-app .drive-top-tabs {
     height: auto;
     min-height: 48px;

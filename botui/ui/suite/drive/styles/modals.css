@@ -115,9 +115,7 @@
 
 /* Responsive */
 @media (max-width: 768px) {
-    .drive-sidebar {
-        display: none;
-    }
+    /* #3759 — explorer-sidebar.css owns the narrow sidebar (icon rail). */
 
     .file-grid {
         grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));

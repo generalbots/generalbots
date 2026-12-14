@@ -28,6 +28,7 @@ const path = require("path");
 const SUITE = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(SUITE, rel), "utf8");
 const css = read("drive/styles/drive-mobile.css");
+const sidebarCss = read("drive/styles/explorer-sidebar.css");
 const driveCss = read("drive/drive.css");
 const html = read("drive/drive.html");
 const tabsJs = read("drive/modules/07_events.js");
@@ -104,6 +105,9 @@ variants.forEach((variant) => {
         if (key === "stripNote") return;
         set[key] = blockAt(css, variant.prefix + "#drive-app " + SELECTORS[key]);
     });
+    /* #3759 moved the narrow sidebar from display:none to the 56px icon rail. */
+    set.sidebar = blockAt(sidebarCss,
+        variant.prefix + '#drive-app .drive-sidebar:not([data-drive-sidebar="overlay"])');
     blocks[variant.name] = set;
 });
 
@@ -129,8 +133,9 @@ variants.forEach((variant) => {
         "min-height was " + declaration(set.tab, "min-height"));
     check(/box-shadow\s*:\s*var\(--id-focus\)/.test(set.focus || ""),
         label + "keyboard focus stays visible");
-    check(/display\s*:\s*none/.test(set.sidebar || ""),
-        label + "sidebar width returns to the listing");
+    check(/width\s*:\s*var\(--drive-sidebar-rail-width\)/.test(set.sidebar || "") &&
+        !/display\s*:\s*none/.test(set.sidebar || ""),
+        label + "sidebar becomes the icon rail and returns width to the listing");
 });
 
 /* 2. Geometry: simulate tab rects from the declared metrics. */

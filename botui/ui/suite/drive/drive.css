@@ -12,6 +12,8 @@
 @import url("/suite/drive/styles/quick-open.css");
 /* #3747 — phone/narrow-window Explorer layout. */
 @import url("/suite/drive/styles/drive-mobile.css");
+/* #3759 — Explorer sidebar: real collapse + narrow icon rail. */
+@import url("/suite/drive/styles/explorer-sidebar.css");
 
 /* #2460 — removable media panel. */
 .drive-removable-panel { padding: 12px; border-top: 1px solid var(--border); }
