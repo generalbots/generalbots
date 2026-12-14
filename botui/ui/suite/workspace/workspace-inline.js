@@ -8,6 +8,8 @@
     var currentPageId = null;
     var currentBlocks = [];
     var saveTimer = null;
+    var pendingSave = null;
+    var pageRequestSeq = 0;
 
     function status(text) {
         var host = document.getElementById("page-save-status");
@@ -218,6 +220,7 @@
     function openWorkspacePage(pageId) {
         if (!pageId) return;
         currentPageId = pageId;
+        var ticket = ++pageRequestSeq;
         document.querySelectorAll(".page-title").forEach(function (link) {
             link.classList.toggle("active", link.dataset.pageId === pageId);
         });
@@ -230,6 +233,7 @@
                 return response.json();
             })
             .then(function (page) {
+                if (ticket !== pageRequestSeq) return;
                 var title = document.getElementById("page-title");
                 if (title) title.value = page.title || wsT("workspace-untitled", "Untitled");
                 renderBlocks(page.blocks || []);
@@ -238,13 +242,15 @@
                 refreshSidebar();
             })
             .catch(function () {
+                if (ticket !== pageRequestSeq) return;
                 status(wsT("workspace-open-failed", "Could not open page"));
             });
     }
 
-    function savePage(payload) {
-        if (!currentPageId) return Promise.resolve();
-        return fetch("/api/ui/pages/" + encodeURIComponent(currentPageId) + "/editor", {
+    function savePage(payload, pageId) {
+        var targetPageId = pageId || currentPageId;
+        if (!targetPageId) return Promise.resolve();
+        return fetch("/api/ui/pages/" + encodeURIComponent(targetPageId) + "/editor", {
             method: "PUT",
             credentials: "same-origin",
             headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -257,10 +263,16 @@
     }
 
     function scheduleBlockSave() {
+        var pageId = currentPageId;
+        if (!pageId) return;
+        pendingSave = { pageId: pageId, blocks: collectBlocks() };
         clearTimeout(saveTimer);
         saveTimer = setTimeout(function () {
+            var save = pendingSave;
             saveTimer = null;
-            savePage({ blocks: collectBlocks() }).catch(function () {
+            pendingSave = null;
+            if (!save) return;
+            savePage({ blocks: save.blocks }, save.pageId).catch(function () {
                 status(wsT("workspace-save-failed", "Save failed"));
             });
         }, 600);
@@ -270,9 +282,12 @@
     // a pending save and the server can keep writing placement columns only (#3550).
     function flushPendingSave() {
         if (!saveTimer) return Promise.resolve();
+        var save = pendingSave;
         clearTimeout(saveTimer);
         saveTimer = null;
-        return savePage({ blocks: collectBlocks() }).catch(function () {
+        pendingSave = null;
+        if (!save) return Promise.resolve();
+        return savePage({ blocks: save.blocks }, save.pageId).catch(function () {
             status(wsT("workspace-save-failed", "Save failed"));
             var error = new Error("save-failed");
             error.code = "save-failed";
