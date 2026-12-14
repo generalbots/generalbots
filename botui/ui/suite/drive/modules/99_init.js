@@ -9,15 +9,112 @@ function applyDesktopOnlyTabs() {
 }
 document.addEventListener("gb-product-config", applyDesktopOnlyTabs);
 
-async function init() {
+function driveRootElement() {
+    var root = document.getElementById("drive-app");
+    if (root) return root;
+    if (typeof document.querySelector === "function") {
+        return document.querySelector('[data-gb-app="explorer"], .drive-container');
+    }
+    return null;
+}
+
+function driveRootIsCurrent(mount) {
+    if (!mount || mount.generation !== driveMountGeneration) return false;
+    if (mount.root !== driveMountRoot) return false;
+    return typeof mount.root.isConnected === "boolean" ? mount.root.isConnected : true;
+}
+
+/*
+ * #3760 — every window body is a separate mount. Closing Drive removes the
+ * old body; reopening injects a new one while the scripts stay loaded. A new
+ * root must not inherit the previous path/bucket or an outstanding request.
+ */
+function beginDriveMount() {
+    var root = driveRootElement();
+    if (!root) return null;
+    if (driveMountRoot === root) return null;
+    driveMountRoot = root;
+    driveMountGeneration += 1;
+    if (typeof resetDriveDiscovery === "function") resetDriveDiscovery();
+    currentBucket = "";
+    currentGborgBucket = null;
+    currentGborgBranch = null;
+    currentBackend = "otterio";
+    currentPath = "";
+    selectedFiles.clear();
+    sharedCache = [];
+    if (typeof beginDriveListingRequest === "function") beginDriveListingRequest();
+    return { generation: driveMountGeneration, root: root };
+}
+
+function disposeDriveMount() {
+    if (!driveMountRoot && driveMountGeneration === 0) return;
+    driveMountRoot = null;
+    driveMountGeneration += 1;
+    if (typeof resetDriveDiscovery === "function") resetDriveDiscovery();
+    if (typeof beginDriveListingRequest === "function") beginDriveListingRequest();
+}
+
+function mountDriveIfNeeded() {
+    var root = driveRootElement();
+    if (!root) {
+        if (driveMountRoot) disposeDriveMount();
+        return null;
+    }
+    if (driveMountRoot === root) return null;
+    if (driveMountRoot) disposeDriveMount();
+    return init();
+}
+
+function scheduleDriveMount() {
+    try {
+        var pending = mountDriveIfNeeded();
+        if (pending && typeof pending.catch === "function") {
+            pending.catch(function (e) { console.error("[drive] mount failed:", e); });
+        }
+    } catch (e) {
+        console.error("[drive] mount failed:", e);
+    }
+}
+
+function watchDriveLifecycle() {
+    if (window.__gbDriveLifecycleWatched) return;
+    window.__gbDriveLifecycleWatched = true;
+    document.addEventListener("gb-window-close", function (event) {
+        var id = event && event.detail && event.detail.id;
+        if (!id) return;
+        if (id === "drive" || String(id).indexOf("drive-") === 0) disposeDriveMount();
+    });
+    document.addEventListener("gb-window-changed", function (event) {
+        var detail = event && event.detail;
+        if (!detail || detail.action !== "open") return;
+        var id = String(detail.id || "");
+        if (id !== "drive" && id.indexOf("drive-") !== 0) return;
+        if (typeof setTimeout === "function") setTimeout(scheduleDriveMount, 0);
+        else scheduleDriveMount();
+    });
+    if (typeof MutationObserver === "function" && document.body) {
+        new MutationObserver(scheduleDriveMount).observe(document.body, { childList: true, subtree: true });
+    }
+}
+
+function bindDriveControls() {
     applyDesktopOnlyTabs();
     bindTopTabs();
     bindNavigation();
     bindViewToggle();
     bindDragAndDrop();
+    /* The move binder keeps one document-level drag handler per desktop but
+       its drop target must point at the current window body. */
+    if (window.DriveMove) window.DriveMove.bound = false;
     bindDriveMove();
     bindContextMenu();
-    bindKeyboardShortcuts();
+    /* Document-level shortcuts are global: binding them once per desktop
+       stops a reopened window from running Delete/Copy twice. */
+    if (!driveKeyboardShortcutsBound) {
+        driveKeyboardShortcutsBound = true;
+        bindKeyboardShortcuts();
+    }
     bindUploadButton();
     bindOpenSelectedButton();
     bindNewFolderButton();
@@ -26,16 +123,11 @@ async function init() {
     bindBotSearchInput();
     bindNewBotBtn();
     if (window.DriveExternal && DriveExternal.bind) DriveExternal.bind();
+}
 
-    try {
-        await fetchUserInfo();
-    } catch (e) {
-        console.warn("[drive] user lookup failed; continuing with the cached user:", e);
-    }
-
+async function loadDriveInitialView(mount) {
     var rootTab = document.getElementById("tab-root");
     if (rootTab) rootTab.style.display = isAdmin ? "flex" : "none";
-
 
     var savedTab = sessionStorage.getItem("drive-tab") || TAB_BRANCHDRIVE;
     if (["bots", "root", "desktop", "external"].indexOf(savedTab) !== -1) {
@@ -46,6 +138,13 @@ async function init() {
         savedTab = TAB_MYFILES;
         sessionStorage.setItem("drive-tab", savedTab);
     }
+    /*
+     * #3760 — resolve the bucket before any tab builds its path. The tab
+     * helpers build their path first and only then call discoverBuckets, so a
+     * freshly reset mount would otherwise list the bare bucket root.
+     */
+    if (savedTab !== TAB_HOME && !currentBucket) await discoverBuckets();
+    if (!driveRootIsCurrent(mount)) return;
     switch (savedTab) {
         case TAB_BRANCHDRIVE:
             await loadBranchDriveTab();
@@ -85,13 +184,38 @@ async function init() {
             await loadMyFilesTab();
             break;
     }
+    if (!driveRootIsCurrent(mount)) return;
     loadStorageInfo();
     loadStarredPathSet();
+}
+
+async function init() {
+    /*
+     * An explicit init() (for example the Retry button's retryWithBackoff)
+     * is a fresh attempt on the same live root. The automatic mount watcher
+     * never reaches this path twice because it checks the root first.
+     */
+    var liveRoot = driveRootElement();
+    if (liveRoot && driveMountRoot === liveRoot) disposeDriveMount();
+    var mount = beginDriveMount();
+    if (!mount) return;
+    bindDriveControls();
+
+    try {
+        await fetchUserInfo();
+    } catch (e) {
+        console.warn("[drive] user lookup failed; continuing with the cached user:", e);
+    }
+    if (!driveRootIsCurrent(mount)) return;
+    await loadDriveInitialView(mount);
 }
 
 window.DriveModule = {
     selectedFiles: selectedFiles,
     init: init,
+    mountDriveApp: mountDriveIfNeeded,
+    checkDriveMount: mountDriveIfNeeded,
+    unmountDriveApp: disposeDriveMount,
     getRecentFileNames: getRecentFileNames,
     loadFiles: loadFiles,
     loadMoreFiles: loadMoreFiles,
@@ -203,25 +327,35 @@ if (__deepPath) {
     };
 }
 
+function restartDriveApp() {
+    disposeDriveMount();
+    return init();
+}
 window.addEventListener("storage", function (e) {
     if (e.key === "gb-access-token" && e.newValue && !e.oldValue) {
         bucketLayoutResolved = false;
         currentBucket = "";
-        fetchUserInfo().then(function () { init(); });
+        restartDriveApp();
     }
 });
 window.addEventListener("gb:auth:login", function () {
     bucketLayoutResolved = false;
     currentBucket = "";
-    fetchUserInfo().then(function () { init(); });
+    restartDriveApp();
 });
 
 function __safeInit() {
-    try { init(); } catch (e) { console.error("[drive] init failed:", e); }
+    try {
+        var pending = init();
+        if (pending && typeof pending.catch === "function") {
+            pending.catch(function (e) { console.error("[drive] init failed:", e); });
+        }
+    } catch (e) { console.error("[drive] init failed:", e); }
     if (typeof gbcQueueOfferRecovery === "function") {
         gbcQueueOfferRecovery().catch(function (e) { console.error("[drive] upload queue recovery failed:", e); });
     }
 }
+watchDriveLifecycle();
 if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", __safeInit);
 } else {

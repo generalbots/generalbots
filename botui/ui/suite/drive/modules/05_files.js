@@ -63,6 +63,8 @@ async function loadFiles(path, bucket) {
         } else if (currentBackend === "local") {
             content.innerHTML = '<div class="empty-state" role="alert" aria-live="assertive"><h3 data-i18n="drive-state-could-not-read-this-folder"></h3><p>' + escapeHtml(humanizeError(msg)) + '</p><button class="btn-primary" onclick="DriveModule.loadFiles(\'' + escapeJs(currentPath || "") + '\', \'' + escapeJs(localBucket(currentLocalRoot)) + '\')">Try again</button></div>';
         } else {
+            var retryLabel = typeof gbT === "function" ? gbT("action-retry", "Retry") : "Retry";
+            var failureHtml = '<div class="empty-state" role="alert" aria-live="assertive"><h3 data-i18n="drive-state-could-not-load-files"></h3><p>' + escapeHtml(humanizeError(msg)) + '</p><button class="btn-primary" onclick="DriveModule.loadFiles()">' + escapeHtml(retryLabel) + '</button></div>';
             if (window.DriveOfflineSync) {
                 DriveOfflineSync.getCachedListing(getEffectiveBucket(), currentPath).then(function (cached) {
                     if (!isDriveListingCurrent(target)) return;
@@ -70,12 +72,14 @@ async function loadFiles(path, bucket) {
                         renderFiles(cached.files);
                         showNotification("Showing cached files (offline)", "info");
                     } else {
-                        content.innerHTML = '<div class="empty-state" role="alert" aria-live="assertive"><h3 data-i18n="drive-state-could-not-load-files"></h3><p>' + escapeHtml(humanizeError(msg)) + '</p><button class="btn-primary" onclick="DriveModule.loadFiles()">Try again</button></div>';
+                        content.innerHTML = failureHtml;
                     }
+                }).catch(function () {
+                    if (isDriveListingCurrent(target)) content.innerHTML = failureHtml;
                 });
                 return;
             }
-            content.innerHTML = '<div class="empty-state" role="alert" aria-live="assertive"><h3 data-i18n="drive-state-could-not-load-files"></h3><p>' + escapeHtml(humanizeError(msg)) + '</p><button class="btn-primary" onclick="DriveModule.loadFiles()">Try again</button></div>';
+            content.innerHTML = failureHtml;
         }
     }
 }

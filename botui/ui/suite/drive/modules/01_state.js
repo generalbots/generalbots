@@ -44,3 +44,13 @@ let sharedCache = [];
  */
 let driveListingGeneration = 0;
 let driveListingScopeKey = "";
+
+/*
+ * #3760 — closing and reopening Drive replaces the window body while the
+ * modules stay loaded. The mount/generation pair lets the replacement body
+ * start its own discovery/listing wave and makes every request owned by the
+ * removed body stale, instead of reusing the finished window's state.
+ */
+let driveMountGeneration = 0;
+let driveMountRoot = null;
+let driveKeyboardShortcutsBound = false;

@@ -10,6 +10,17 @@ const DRIVE_PROBE_TTL_MS = 30000;
 let driveProbeListing = null;
 let driveNavigationId = 0;
 
+/*
+ * #3760 — a reopened window starts a new discovery wave. Drop the cached
+ * layout probe and let discoverBuckets resolve the bucket again instead of
+ * keeping the removed window's answer or an unfinished probe.
+ */
+function resetDriveDiscovery() {
+    driveNavigationId += 1;
+    driveProbeListing = null;
+    bucketLayoutResolved = false;
+}
+
 async function probeLayout(bucket, path, scope) {
     var probeScope = scope || "bot";
     var navigationId = ++driveNavigationId;
