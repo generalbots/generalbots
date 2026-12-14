@@ -198,6 +198,22 @@
         }
     }
 
+    // A failed poll is a state change like any other. While paused it must be
+    // folded into the same coalesced queue as successful snapshots, so the
+    // frozen view applies whichever state is latest only when it resumes.
+    // The offline marker keeps its critical severity on that single apply.
+    function offlinePayload() {
+        return { __telemetryOffline: true };
+    }
+
+    function applyPayload(payload) {
+        if (payload && payload.__telemetryOffline) {
+            markOffline();
+            return;
+        }
+        evaluate(payload);
+    }
+
     function markOffline() {
         setRootState("offline");
         var stamp = state.lastOk ? formatTime(state.lastOk) : "";
@@ -259,6 +275,14 @@
             .catch(function (error) {
                 if (error && error.name === "AbortError" && state.controller !== controller) return;
                 if (!state.root || !state.root.isConnected) return;
+                // Paused views stay frozen: hold the offline transition in the
+                // coalesced queue instead of mutating status now. On resume the
+                // latest queued state (this warning or a newer snapshot) is the
+                // one applied, so the critical warning is never hidden forever.
+                if (live && live.isPaused()) {
+                    live.offer(offlinePayload());
+                    return;
+                }
                 markOffline();
             })
             .finally(function () {
@@ -293,7 +317,7 @@
             root: root,
             pause: "#monitoring-pause-updates",
             pending: "#monitoring-pending",
-            onApply: evaluate,
+            onApply: applyPayload,
             onPause: function () { setRootState("paused"); },
             onResume: function () { poll(); }
         });

@@ -422,6 +422,11 @@
     restoreEntry: function (direction, entry) { if (entry) (direction === "redo" ? redoStack : undoStack).push(entry); },
   };
 
+  // #3607 — return the top of a stack without popping it.
+  function peekMine(stack) {
+    return Array.isArray(stack) && stack.length ? stack[stack.length - 1] : null;
+  }
+
   function updateButtons() {
     const u = document.getElementById("undoBtn");
     const r = document.getElementById("redoBtn");

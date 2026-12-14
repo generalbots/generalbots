@@ -210,21 +210,60 @@ async function monitoring() {
   check(shown === "80" && root.getAttribute("data-telemetry-state") === "live",
     "the resumed feed applies its own fresh sample once", shown);
 
+  // Paused failure: a failed poll must not change the frozen view. The offline
+  // transition is held as one pending critical state and applied on resume.
+  pause.click();
+  const statusNode = document.querySelector("#telemetry-status [data-telemetry-status-text]");
+  const frozenStatus = statusNode.textContent;
+  const frozenWrites = writes;
+  snapshotQueue.push({ kind: "offline", value: null });
+  sandbox.__gbLiveTelemetry.poll();
+  await settle();
+  check(root.getAttribute("data-telemetry-state") === "paused",
+    "a failed poll while paused does not change the status", root.getAttribute("data-telemetry-state"));
+  check(statusNode.textContent === frozenStatus,
+    "a failed poll while paused leaves the status text frozen", statusNode.textContent);
+  check(writes === frozenWrites && shown === "80",
+    "a failed poll while paused does not repaint", shown);
+  check(pending.hidden === false && pending.textContent === "1 updates pending",
+    "the offline transition is held as one pending critical state", pending.textContent);
+  check(panel.hidden === false && sandbox.__gbLiveDrilldown.current === "sessions",
+    "the selected item stays open during the paused failure");
+
+  // Resume applies the held offline state exactly once, then the restarted feed
+  // can recover. The critical warning is preserved rather than swallowed.
+  snapshotQueue.push({ kind: "snapshot", value: snapshot(81) });
+  pause.click();
+  check(root.getAttribute("data-telemetry-state") === "offline",
+    "resume applies the held offline state instead of dropping it", root.getAttribute("data-telemetry-state"));
+  check(statusNode.textContent.indexOf("Telemetry unavailable") === 0,
+    "the critical warning is preserved on resume", statusNode.textContent);
+  check(pending.hidden === true, "the pending indicator clears when the held failure applies");
+  check(panel.hidden === false && sandbox.__gbLiveDrilldown.current === "sessions",
+    "the selection survives the paused failure and resume");
+  await settle();
+  check(root.getAttribute("data-telemetry-state") === "live" && shown === "81",
+    "the resumed feed recovers to live after the held failure", shown);
+
   pause.click();
   snapshotQueue.push({ kind: "offline", value: null });
   sandbox.__gbLiveTelemetry.poll();
   await settle();
-  check(root.getAttribute("data-telemetry-state") === "offline", "a failed feed marks the view offline");
+  check(root.getAttribute("data-telemetry-state") === "paused",
+    "a second failed feed while paused still stays frozen", root.getAttribute("data-telemetry-state"));
   snapshotQueue.push({ kind: "snapshot", value: snapshot(90, "stale") });
   sandbox.__gbLiveTelemetry.poll();
   await settle();
-  check(pending.textContent === "1 updates pending" && shown === "80",
-    "the reconnect sample waits in the same single pending batch", pending.textContent + " / " + shown);
+  check(pending.textContent === "2 updates pending" && shown === "81",
+    "the reconnect sample waits in the same coalesced batch", pending.textContent + " / " + shown);
   snapshotQueue.push({ kind: "snapshot", value: snapshot(95) });
   const beforeReconnect = writes;
   pause.click();
   check(writes - beforeReconnect === 1 && shown === "90",
-    "reconnect applies one pending batch, not the whole backlog", shown);
+    "reconnect applies one pending batch (the latest), not the whole backlog", shown);
+  check(root.getAttribute("data-telemetry-state") === "stale",
+    "the applied batch is the latest successful state, not the superseded offline warning",
+    root.getAttribute("data-telemetry-state"));
   await settle();
   check(root.getAttribute("data-telemetry-state") === "live" && shown === "95",
     "the reconnected feed continues live after the batch", shown);
@@ -392,7 +431,8 @@ async function automations() {
   if (!/GBLiveUpdates\.create\(\{[\s\S]{0,220}\blist:/.test(telemetry)) {
     console.log("RESIDUAL: live-telemetry.js creates LiveView without a list, so GBLiveUpdates.withList focus/anchor restore is not wired into monitoring.");
   }
-  if (/\.catch\(function \(error\)[\s\S]{0,500}markOffline\(\)/.test(telemetry)) {
+  if (/\.catch\(function \(error\)[\s\S]{0,500}markOffline\(\)/.test(telemetry) &&
+      !/\.catch\(function \(error\)[\s\S]{0,500}live\.isPaused\(\)[\s\S]{0,120}live\.offer\(/.test(telemetry)) {
     console.log("RESIDUAL: a failed poll calls markOffline() outside offer(), so status changes to offline even while paused (critical warning bypasses pause).");
   }
   if (!/fetchTile|__gbLiveDrilldown/.test(telemetry)) {
