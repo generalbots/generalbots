@@ -1,16 +1,49 @@
 "use strict";
 
-async function probeLayout(bucket, path) {
+/*
+ * #3728 — the layout probe already returns the first Root page. Keep that
+ * page until the navigation that asked for it lists the same bucket, path and
+ * scope, then hand it to loadFiles once instead of issuing the same /list
+ * request a second time. A different location discards it.
+ */
+const DRIVE_PROBE_TTL_MS = 30000;
+let driveProbeListing = null;
+let driveNavigationId = 0;
+
+async function probeLayout(bucket, path, scope) {
+    var probeScope = scope || "bot";
+    var navigationId = ++driveNavigationId;
+    driveProbeListing = null;
     try {
         const items = await apiRequest(
             "/list?bucket=" + encodeURIComponent(bucket) +
-            "&path=" + encodeURIComponent(path) + "&scope=bot"
+            "&path=" + encodeURIComponent(path) +
+            "&scope=" + encodeURIComponent(probeScope)
         );
-        return (Array.isArray(items) && items.length > 0) ? "content" : "empty";
+        var files = Array.isArray(items) ? items : [];
+        driveProbeListing = {
+            navigationId: navigationId,
+            bucket: bucket,
+            path: path,
+            scope: probeScope,
+            files: files,
+            at: Date.now(),
+        };
+        return files.length > 0 ? "content" : "empty";
     } catch (err) {
         console.warn("Drive layout probe failed for " + bucket + "/" + path + ":", err);
         return "error";
     }
+}
+
+function takeDriveProbeListing(bucket, path, scope) {
+    var probe = driveProbeListing;
+    driveProbeListing = null;
+    if (!probe) return null;
+    if (probe.navigationId !== driveNavigationId) return null;
+    if (probe.bucket !== bucket || probe.path !== path || probe.scope !== scope) return null;
+    if (Date.now() - probe.at > DRIVE_PROBE_TTL_MS) return null;
+    return probe.files;
 }
 
 async function discoverBuckets() {

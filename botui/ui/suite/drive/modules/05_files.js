@@ -4,6 +4,8 @@ async function loadFiles(path, bucket) {
     if (path !== undefined) currentPath = path;
     if (bucket !== undefined) currentBucket = bucket;
 
+    var generation = beginDriveListingRequest();
+
     const localRoot = parseLocalBucket(currentBucket);
     if (localRoot) {
         currentBackend = "local";
@@ -11,7 +13,10 @@ async function loadFiles(path, bucket) {
     } else {
         currentBackend = "otterio";
         await discoverBuckets();
+        if (generation !== driveListingGeneration) return;
     }
+
+    var target = currentDriveListingTarget(generation);
 
     const content = document.getElementById("drive-content") || document.getElementById("file-grid");
     if (!content) return;
@@ -31,11 +36,17 @@ async function loadFiles(path, bucket) {
             params.set("scope", currentScope);
         }
 
-        var files = await apiRequest("/list?" + params.toString());
+        var files = null;
+        if (currentBackend !== "local" && typeof takeDriveProbeListing === "function") {
+            files = takeDriveProbeListing(getEffectiveBucket(), currentPath, currentScope);
+        }
+        if (!files) files = await apiRequest("/list?" + params.toString());
 
+        if (!isDriveListingCurrent(target)) return;
         if (currentBackend !== "local" && window.DriveOfflineSync) DriveOfflineSync.cacheFileListing(getEffectiveBucket(), currentPath, files);
         renderFiles(files);
     } catch (err) {
+        if (!isDriveListingCurrent(target)) return;
         var msg = err.message || '';
         if (msg.indexOf('NoSuchBucket') !== -1 || msg.indexOf('bucket does not exist') !== -1) {
             content.innerHTML = '<div class="empty-state" role="status" aria-live="polite"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="1.5" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg><h3 style="color:var(--id-muted);" data-i18n="drive-state-welcome-to-your-drive"></h3><p style="color:var(--id-muted);">Drag files here or click Upload to get started.</p></div>';
@@ -44,6 +55,7 @@ async function loadFiles(path, bucket) {
         } else {
             if (window.DriveOfflineSync) {
                 DriveOfflineSync.getCachedListing(getEffectiveBucket(), currentPath).then(function (cached) {
+                    if (!isDriveListingCurrent(target)) return;
                     if (cached && cached.files) {
                         renderFiles(cached.files);
                         showNotification("Showing cached files (offline)", "info");

@@ -35,3 +35,12 @@ let bucketLayoutResolved = false;
 
 let currentTab = "myfiles";
 let sharedCache = [];
+
+/*
+ * #3729 — a listing response is only allowed to paint the pane while its
+ * request is still the newest one for the same backend/bucket/path/scope.
+ * loadFiles bumps the generation at request time; a slow Root response that
+ * arrives after My Files was opened is dropped instead of replacing the rows.
+ */
+let driveListingGeneration = 0;
+let driveListingScopeKey = "";
