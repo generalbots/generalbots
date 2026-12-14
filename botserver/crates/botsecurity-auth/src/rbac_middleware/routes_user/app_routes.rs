@@ -18,22 +18,22 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/chat/history/**", "DELETE", ""),
         // #1682 — lock/unlock a conversation behind a PIN.
         RoutePermission::new("/api/chat/history/**", "POST", ""),
-
+        // #3639 — bot settings are tenant data: the route is authenticated and
+        // the handler checks the caller against the bot's organization before
+        // returning any configuration.
+        RoutePermission::new("/api/bot/config", "GET", ""),
         // #3321 — Vault credentials. Authenticated users reach the handlers;
         // ownership/share checks and the admin-only import are enforced there.
         RoutePermission::new("/api/vault/**", "GET", ""),
         RoutePermission::new("/api/vault/**", "POST", ""),
         RoutePermission::new("/api/vault/**", "PUT", ""),
         RoutePermission::new("/api/vault/**", "DELETE", ""),
-
         // i18n preference: the POST was in the public routes (GET only), so
         // setting a locale returned 403 for authenticated users (#2562).
         RoutePermission::new("/api/i18n/preference", "POST", ""),
-
         // Appearance: read and change the accent colour after setup.
         RoutePermission::new("/api/appearance", "GET", ""),
         RoutePermission::new("/api/appearance", "PUT", ""),
-
         // Drive / Files
         RoutePermission::new("/api/drive/**", "GET", ""),
         RoutePermission::new("/api/drive/**", "POST", ""),
@@ -75,7 +75,6 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/sandbox/revoke/**", "POST", ""),
         // Tool manifests for the native surface tools (#1678)
         RoutePermission::new("/api/runs/tools", "GET", ""),
-
         // Usage-ranked command/app statistics (#2372). Mounted by apps::installs::register
         // but were absent from the default-deny catalogue, so even admins got
         // 403 "No matching route permission found" before reaching the handler.
@@ -92,7 +91,6 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         // Built-in MCP server for generated apps (#1676)
         RoutePermission::new("/api/mcp/**", "GET", ""),
         RoutePermission::new("/api/mcp/**", "POST", ""),
-
         // Computer use (browser + terminal consent and execution)
         RoutePermission::new("/api/computer/**", "GET", ""),
         RoutePermission::new("/api/computer/**", "POST", ""),
@@ -151,32 +149,27 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/transfers/**", "POST", ""),
         RoutePermission::new("/api/integrations/transfers/**", "GET", ""),
         RoutePermission::new("/api/integrations/transfers/**", "POST", ""),
-
         // Editor
         RoutePermission::new("/api/editor/**", "GET", ""),
         RoutePermission::new("/api/editor/**", "POST", ""),
         RoutePermission::new("/api/editor/**", "PUT", ""),
         RoutePermission::new("/api/editor/**", "DELETE", ""),
-
         // Database grid + row edits (SQL/DDL admin-only, #3171).
         RoutePermission::new("/api/database/**", "GET", ""),
         RoutePermission::new("/api/database/table/{name}/row", "POST", ""),
         RoutePermission::new("/api/database/table/{name}/row", "PUT", ""),
         RoutePermission::new("/api/database/table/{name}/row/{id}", "PUT", ""),
         RoutePermission::new("/api/database/table/{name}/row/{id}", "DELETE", ""),
-
         // Git
         RoutePermission::new("/api/git/**", "GET", ""),
         RoutePermission::new("/api/git/**", "POST", ""),
         RoutePermission::new("/api/git/**", "PUT", ""),
         RoutePermission::new("/api/git/**", "DELETE", ""),
-
         // Mail
         RoutePermission::new("/api/mail/**", "GET", ""),
         RoutePermission::new("/api/mail/**", "POST", ""),
         RoutePermission::new("/api/mail/**", "PUT", ""),
         RoutePermission::new("/api/mail/**", "DELETE", ""),
-
         // Notifications — Web Push subscription backend (#1247): the Settings
         // app registers/unregisters the browser PushSubscription.
         RoutePermission::new("/api/notifications/push/**", "POST", ""),
@@ -187,7 +180,6 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/notifications/unread", "POST", ""),
         RoutePermission::new("/api/notifications/acted", "POST", ""),
         RoutePermission::new("/api/notifications/clear", "POST", ""),
-
         // Calendar
         RoutePermission::new("/api/calendar/**", "GET", ""),
         RoutePermission::new("/api/calendar/**", "POST", ""),
@@ -196,7 +188,6 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         // default-deny returned 403 for both owner and attendee (#3043).
         RoutePermission::new("/api/calendar/**", "PATCH", ""),
         RoutePermission::new("/api/calendar/**", "DELETE", ""),
-
         // Notes (#3038) — server-backed sticky notes are created, listed,
         // edited and deleted through the generic collab grants. Without these
         // rules default-deny rejected every call with "No matching route
@@ -205,14 +196,12 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/notes/**", "POST", ""),
         RoutePermission::new("/api/notes/**", "PATCH", ""),
         RoutePermission::new("/api/notes/**", "DELETE", ""),
-
         // Tasks
         RoutePermission::new("/api/tasks/**", "GET", ""),
         RoutePermission::new("/api/tasks/**", "POST", ""),
         RoutePermission::new("/api/tasks/**", "PUT", ""),
         RoutePermission::new("/api/tasks/**", "PATCH", ""),
         RoutePermission::new("/api/tasks/**", "DELETE", ""),
-
         // HTMX app fragments. /suite/docs/fragments/*, /suite/slides/fragments/*
         // and friends are rendered by botserver behind the botui proxy, but no
         // /suite prefix existed in the catalogue — default-deny answered
@@ -220,7 +209,6 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         // list its own documents (#2159).
         RoutePermission::new("/suite/**", "GET", ""),
         RoutePermission::new("/suite/**", "POST", ""),
-
         // Docs / Paper
         RoutePermission::new("/api/docs/**", "GET", ""),
         RoutePermission::new("/api/docs/**", "POST", ""),
@@ -277,7 +265,6 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/paper/**", "POST", ""),
         RoutePermission::new("/api/paper/**", "PUT", ""),
         RoutePermission::new("/api/paper/**", "DELETE", ""),
-
         // Sheet — personal workbooks. Never anonymous (#2127): every route
         // under /api/sheet is scoped by the verified user id, so the RBAC gate
         // must require authentication just like the auth middleware does.
@@ -285,32 +272,27 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/sheet/**", "POST", ""),
         RoutePermission::new("/api/sheet/**", "PUT", ""),
         RoutePermission::new("/api/sheet/**", "DELETE", ""),
-
         // Jukebox — was missing from the registry, so default_deny 403'd every
         // request (including /api/jukebox/health from the jukebox app).
         RoutePermission::new("/api/jukebox/**", "GET", ""),
         RoutePermission::new("/api/jukebox/**", "POST", ""),
         RoutePermission::new("/api/jukebox/**", "PUT", ""),
         RoutePermission::new("/api/jukebox/**", "DELETE", ""),
-
         // Slides
         RoutePermission::new("/api/slides/**", "GET", ""),
         RoutePermission::new("/api/slides/**", "POST", ""),
         RoutePermission::new("/api/slides/**", "PUT", ""),
         RoutePermission::new("/api/slides/**", "DELETE", ""),
-
         // Meet
         RoutePermission::new("/api/meet/**", "GET", ""),
         RoutePermission::new("/api/meet/**", "POST", ""),
         RoutePermission::new("/api/meet/**", "PUT", ""),
         RoutePermission::new("/api/meet/**", "DELETE", ""),
-
         // Research
         RoutePermission::new("/api/research/**", "GET", ""),
         RoutePermission::new("/api/research/**", "POST", ""),
         RoutePermission::new("/api/research/**", "PUT", ""),
         RoutePermission::new("/api/research/**", "DELETE", ""),
-
         // Sources
         RoutePermission::new("/api/sources/**", "GET", ""),
         RoutePermission::new("/api/sources/**", "POST", ""),
@@ -324,31 +306,26 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/connectors/**", "POST", ""),
         RoutePermission::new("/api/connectors/**", "PUT", ""),
         RoutePermission::new("/api/connectors/**", "DELETE", ""),
-
         // Canvas
         RoutePermission::new("/api/canvas/**", "GET", ""),
         RoutePermission::new("/api/canvas/**", "POST", ""),
         RoutePermission::new("/api/canvas/**", "PUT", ""),
         RoutePermission::new("/api/canvas/**", "DELETE", ""),
-
         // Video / Player
         RoutePermission::new("/api/video/**", "GET", ""),
         RoutePermission::new("/api/video/**", "POST", ""),
         RoutePermission::new("/api/player/**", "GET", ""),
         RoutePermission::new("/api/player/**", "POST", ""),
-
         // Workspaces
         RoutePermission::new("/api/workspaces/**", "GET", ""),
         RoutePermission::new("/api/workspaces/**", "POST", ""),
         RoutePermission::new("/api/workspaces/**", "PUT", ""),
         RoutePermission::new("/api/workspaces/**", "DELETE", ""),
-
         // Projects
         RoutePermission::new("/api/projects/**", "GET", ""),
         RoutePermission::new("/api/projects/**", "POST", ""),
         RoutePermission::new("/api/projects/**", "PUT", ""),
         RoutePermission::new("/api/projects/**", "DELETE", ""),
-
         // Office event stream (#2503). The JSON surface (DLQ summary, replay
         // and metadata-only publish) is mounted behind require_auth in
         // feature_merge_platform/commerce.rs. Without catalogue rows the
@@ -359,7 +336,6 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         // anonymously by routes_public.rs's /ws/** entry.
         RoutePermission::new("/api/events/**", "GET", ""),
         RoutePermission::new("/api/events/**", "POST", ""),
-
     ]
 }
 

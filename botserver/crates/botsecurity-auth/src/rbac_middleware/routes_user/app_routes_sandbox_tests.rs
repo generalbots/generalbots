@@ -11,9 +11,7 @@ fn sandbox_status_prefix_is_in_authenticated_catalogue_without_anonymous() {
     let routes = super::routes();
     assert!(
         routes.iter().any(|r| {
-            r.path_pattern == "/api/sandbox/status/**"
-                && r.method == "GET"
-                && !r.allow_anonymous
+            r.path_pattern == "/api/sandbox/status/**" && r.method == "GET" && !r.allow_anonymous
         }),
         "/api/sandbox/status/** GET must be in the authenticated catalogue with anonymous disabled"
     );

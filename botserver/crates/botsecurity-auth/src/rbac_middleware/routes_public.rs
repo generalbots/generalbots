@@ -8,7 +8,9 @@ pub(crate) fn anonymous_routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/version", "GET", "").with_anonymous(true),
         RoutePermission::new("/api/product", "GET", "").with_anonymous(true),
         RoutePermission::new("/api/weather", "GET", "").with_anonymous(true),
-        RoutePermission::new("/api/bot/config", "GET", "").with_anonymous(true),
+        // `/api/bot/config` is NOT anonymous: the handler authorizes the
+        // caller against the requested bot's tenant (#3639). The matching
+        // authenticated entry lives in routes_user/app_routes.rs.
         RoutePermission::new("/api/i18n/**", "GET", "").with_anonymous(true),
         // App catalog drives every launcher — must be reachable by any user
         RoutePermission::new("/api/apps/catalog", "GET", "").with_anonymous(true),
@@ -17,11 +19,9 @@ pub(crate) fn anonymous_routes() -> Vec<RoutePermission> {
         // public (#2760): config/status/revoke are management surfaces registered
         // in the authenticated catalogue (routes_user/app_routes.rs).
         RoutePermission::new("/sandbox/ui/**", "GET", "").with_anonymous(true),
-
         // WhatsApp webhook - anonymous for Meta verification and message delivery
         RoutePermission::new("/webhook/whatsapp/{bot_id}", "GET", "").with_anonymous(true),
         RoutePermission::new("/webhook/whatsapp/{bot_id}", "POST", "").with_anonymous(true),
-
         // Inbound channel webhooks - anonymous because the provider posts from
         // its own infrastructure and holds no token. The alternative is worse:
         // an unmatched path under `/api/...` is denied outright, so the
@@ -34,7 +34,6 @@ pub(crate) fn anonymous_routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/instagram/webhook", "GET", "").with_anonymous(true),
         RoutePermission::new("/api/instagram/webhook", "POST", "").with_anonymous(true),
         RoutePermission::new("/api/msteams/messages", "POST", "").with_anonymous(true),
-
         // CalDAV. Native clients (Thunderbird, Apple Calendar, DAVx5) probe
         // `/.well-known/caldav` and then speak the DAV verbs against `/caldav`,
         // authenticating with HTTP Basic — the only scheme they implement. The
@@ -52,16 +51,13 @@ pub(crate) fn anonymous_routes() -> Vec<RoutePermission> {
         RoutePermission::new("/caldav/**", "PROPFIND", ""),
         RoutePermission::new("/caldav/**", "PROPPATCH", ""),
         RoutePermission::new("/caldav/**", "REPORT", ""),
-
         // Integration OAuth: the provider redirects the user's browser here
         // with no Authorization header. The request is authenticated by the
         // HMAC-signed `state` issued by the start handler, which also carries
         // the bot id — hence one stable callback path for the whole platform.
         RoutePermission::new("/api/integrations/oauth/**", "GET", "").with_anonymous(true),
-
         // Auth routes - login must be anonymous
         RoutePermission::new("/api/auth", "GET", "").with_anonymous(true),
-
         RoutePermission::new("/api/auth/login", "POST", "").with_anonymous(true),
         RoutePermission::new("/api/cloud/auth/login", "POST", "").with_anonymous(true),
         RoutePermission::new("/api/cloud/auth/signup", "POST", "").with_anonymous(true),
@@ -79,13 +75,11 @@ pub(crate) fn anonymous_routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/cloud/tenant/settings/**", "GET", ""),
         RoutePermission::new("/api/cloud/tenant/settings/**", "POST", ""),
         RoutePermission::new("/api/cloud/tenant/settings/**", "PUT", ""),
-
         // #2723 — the advisory API is public, read-only and contains no
         // personal data. Operators and air-gapped CLIs must be able to query
         // it without a suite session.
         RoutePermission::new("/api/advisories", "GET", "").with_anonymous(true),
         RoutePermission::new("/api/advisories/{id}", "GET", "").with_anonymous(true),
-
         // Client error reporting (#2962). #2133 made this endpoint
         // authenticated-only on the client: a signed-in page sends its suite
         // token, a logged-out one keeps errors local and gets a 401. Both
@@ -100,18 +94,14 @@ pub(crate) fn anonymous_routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/auth/me", "GET", "").with_anonymous(true),
         RoutePermission::new("/api/auth/**", "GET", ""),
         RoutePermission::new("/api/auth/**", "POST", ""),
-
         // WebSocket - anonymous for chat support
         RoutePermission::new("/ws", "GET", "").with_anonymous(true),
         RoutePermission::new("/ws/**", "GET", "").with_anonymous(true),
-
         // Bot access check - anonymous so is_public bots can be accessed without login
         RoutePermission::new("/api/bots/{bot_name}/access", "GET", "").with_anonymous(true),
-
         // Chat - ANONYMOUS for customer support
         RoutePermission::new("/api/chat/**", "GET", "").with_anonymous(true),
         RoutePermission::new("/api/chat/**", "POST", "").with_anonymous(true),
-
         // Sessions - anonymous can create sessions for chat
         RoutePermission::new("/api/sessions", "POST", "").with_anonymous(true),
         RoutePermission::new("/api/sessions", "GET", ""),
@@ -177,5 +167,37 @@ mod tests {
                 "{method} must be allowed for a signed-in admin"
             );
         }
+    }
+
+    /// #3639 — tenant bot configuration must never be reachable anonymously.
+    /// The handler enforces the tenant scope, but this test keeps the route
+    /// itself from silently drifting back into the public table.
+    #[tokio::test]
+    async fn bot_config_is_authenticated_only() {
+        let routes = anonymous_routes();
+        assert!(
+            !routes
+                .iter()
+                .any(|r| r.path_pattern == "/api/bot/config" && r.method == "GET"),
+            "/api/bot/config must not be declared in the anonymous table"
+        );
+
+        let all = super::super::build_default_route_permissions();
+        assert!(
+            all.iter().any(|r| {
+                r.path_pattern == "/api/bot/config" && r.method == "GET" && !r.allow_anonymous
+            }),
+            "an authenticated route entry must let the handler run its tenant check"
+        );
+
+        let manager = RbacManager::with_defaults();
+        manager.register_routes(all).await;
+        assert!(
+            !manager
+                .check_route_access("/api/bot/config", "GET", &AuthenticatedUser::anonymous())
+                .await
+                .is_allowed(),
+            "anonymous callers must be rejected before the handler"
+        );
     }
 }
