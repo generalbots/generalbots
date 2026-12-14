@@ -55,8 +55,7 @@ fn signed_manifest_json(bot_id: Uuid, key_hex: &str) -> String {
     };
     let canonical = manifest.canonical_json().expect("canonical manifest");
     manifest.signature = Some(
-        plugin::sign_manifest_json_with_hex_key(&canonical, key_hex)
-            .expect("manifest signature"),
+        plugin::sign_manifest_json_with_hex_key(&canonical, key_hex).expect("manifest signature"),
     );
     serde_json::to_string(&manifest).expect("serialize manifest")
 }
@@ -232,5 +231,8 @@ fn plugin_call_records_denied_calls_as_failures() {
     let absent = usage.get("absent").expect("unknown plugin denial recorded");
     assert_eq!(absent.calls, 1);
     assert_eq!(absent.failures, 1);
-    assert_eq!(absent.last_error.as_deref(), Some("plugin is not authorized"));
+    assert_eq!(
+        absent.last_error.as_deref(),
+        Some("plugin is not authorized")
+    );
 }

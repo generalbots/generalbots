@@ -34,7 +34,11 @@ pub(super) fn render_list(
     // server that can manage plugins but cannot sign installs is still
     // `supported` while the install controls fail closed.
     html.push_str(r#" data-support="supported" data-signing=""#);
-    html.push_str(if ctx.signing_configured { "configured" } else { "missing" });
+    html.push_str(if ctx.signing_configured {
+        "configured"
+    } else {
+        "missing"
+    });
     html.push_str(r#"">"#);
 
     if !ctx.signing_configured {
@@ -126,7 +130,11 @@ fn render_card(manifest: &PluginManifest, ctx: &ListContext<'_>) -> String {
         "plugins-action-enable"
     };
     let toggle_label = if enabled { "Disable" } else { "Enable" };
-    let toggle_disabled = if ctx.signing_configured { "" } else { " disabled" };
+    let toggle_disabled = if ctx.signing_configured {
+        ""
+    } else {
+        " disabled"
+    };
     let enabled_state = if enabled { "enabled" } else { "disabled" };
     let usage = render_usage(manifest, ctx);
     let permissions_attr = manifest.permissions.join(", ");

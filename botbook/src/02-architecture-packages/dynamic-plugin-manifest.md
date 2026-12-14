@@ -111,18 +111,25 @@ At boot, `botcorepkg::plugin::discover_from_drive` scans the same `plugins/`
 prefix for manifests in the **runtime** schema (`authentication` and
 `functions[].method/path`) and registers each one that passes the signature,
 host, bot-scope and work-dir gates. Manifests written by this manager use the
-designer schema (`auth_type`, `functions[].params`); they are installable but
-are not executable by `PLUGIN_CALL`, and the manager reports them as
-**unknown** rather than claiming they are used. The runtime registry section of
-the page lists every plugin this process can actually reach.
+designer schema (`auth_type`, `functions[].params`), which the runtime cannot
+execute directly. Install and reload adapt that schema in memory
+(`botdesigner::plugin_manifest::adapter`): the bot scope comes from the
+server-owned default bot, the source path is the `plugins/<name>.json` key,
+`auth_type` maps to `authentication`, and each function gets an explicit
+`method`/`path` or the validated defaults `POST /functions/<name>`. The derived
+runtime manifest is re-signed with `GB_PLUGIN_SIGNING_KEY`, so a designer
+upload becomes callable without a second file and without bypassing any gate.
+Authenticated designer manifests still require `auth_vault_path`.
 
 The **Reload** action (`POST /api/ui/plugins/reload`) re-runs the same scan
-through `discover_from_loader` without restarting the server, so a runtime
-manifest that arrived out of band becomes reachable. It registers zero entries
-for designer-schema manifests by design; the listing itself is always read
-fresh from Drive. Removing a plugin deletes `plugins/<name>.json` and calls
-`PluginRegistry::unregister`, so `PLUGIN_CALL` stops resolving it in the same
-process instead of keeping the manifest until the next boot.
+through `discover_from_loader` with the adapter, so a designer manifest that
+arrived out of band becomes reachable too. Without a signing key or a
+resolvable bot scope the adapter cannot re-sign or scope anything, so reload
+falls back to the runtime-only scan (zero designer registrations). The listing
+itself is always read fresh from Drive. Removing a plugin deletes
+`plugins/<name>.json` and calls `PluginRegistry::unregister`, so `PLUGIN_CALL`
+stops resolving it in the same process instead of keeping the manifest until
+the next boot.
 
 A refused operation answers with an HTTP error, not a `200`: an upload without
 a signing key is `403`, a malformed or unsafe upload is `400`, an unsafe

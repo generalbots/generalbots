@@ -73,16 +73,13 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/ui/autotask/**", "POST", ""),
         RoutePermission::new("/api/ui/email/**", "GET", ""),
         RoutePermission::new("/api/ui/email/**", "POST", ""),
-
         // Search (global FTS index) — any authenticated user
         RoutePermission::new("/api/search/**", "GET", ""),
         RoutePermission::new("/api/search/**", "POST", ""),
-
         // DNS records (infrastructure) — any authenticated user
         RoutePermission::new("/api/dns/**", "GET", ""),
         RoutePermission::new("/api/dns/**", "POST", ""),
         RoutePermission::new("/api/dns/**", "PUT", ""),
-
         // o365 (unified office integration) — any authenticated user
         RoutePermission::new("/api/o365/**", "GET", ""),
         RoutePermission::new("/api/o365/**", "POST", ""),
@@ -98,7 +95,7 @@ pub(super) fn routes() -> Vec<RoutePermission> {
 
 #[cfg(test)]
 mod tests {
-    use crate::rbac_middleware::{RbacManager, build_default_route_permissions};
+    use crate::rbac_middleware::{build_default_route_permissions, RbacManager};
     use crate::{AuthenticatedUser, Role};
     use uuid::Uuid;
 

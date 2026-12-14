@@ -11,10 +11,12 @@
 // documented chain is removed or renamed, not if a route behaves differently
 // in a running server.
 //
-// It also pins the two #3383 gaps closed here: a refusal answers with a real
-// HTTP status while keeping the same fragment, and install/remove now have a
-// reload path that re-discovers Drive manifests and leaves the runtime
-// registry on removal.
+// It also pins the #3383 gaps closed here: a refusal answers with a real
+// HTTP status while keeping the same fragment; install/remove have a reload
+// path that re-discovers Drive manifests and leaves the runtime registry on
+// removal; the plugin API and suite page are administrator-only; `PLUGIN_CALL`
+// runs offline through a stub transport; and a designer-schema upload is
+// adapted to the runtime schema so it can actually register.
 //
 // Run: node botui/ui/suite/tests/issue_3383_offline.js
 //
@@ -41,6 +43,9 @@ const RBAC_UI = repo("botserver/crates/botsecurity-auth/src/rbac_middleware/rout
 const RBAC_APP = repo("botserver/crates/botsecurity-auth/src/rbac_middleware/routes_user/app_routes.rs");
 const RBAC_PLUGIN_TESTS = repo("botserver/crates/botsecurity-auth/src/rbac_middleware/routes_user/app_routes_plugins_tests.rs");
 const CALL_TESTS = repo("botserver/crates/botbasic_system/src/keywords/plugin_call_tests.rs");
+const ADAPTER = repo("botserver/crates/botdesigner/src/plugin_manifest/adapter.rs");
+const ADAPTER_TESTS = repo("botserver/crates/botdesigner/src/plugin_manifest/adapter_tests.rs");
+const DESIGNER_MOD = repo("botserver/crates/botdesigner/src/plugin_manifest/mod.rs");
 const WORKFLOW = repo("botui/ui/suite/plugins/plugins-workflow.js");
 const PAGE = repo("botui/ui/suite/plugins/plugins.html");
 const REGISTRY = repo("botui/ui/suite/js/window-manager/01_registry.js");
@@ -356,6 +361,64 @@ check("PLUGIN_CALL runs discovery to usage offline through a stub transport", ()
     must(CALL_TESTS, "last_success_at.is_some()", "success has a timestamp");
     must(CALL_TESTS, "plugin_call_records_denied_calls_as_failures",
         "denied calls are recorded as failures too");
+});
+
+check("a designer upload is adapted, registered and callable", () => {
+    // #3383 — the designer schema (`auth_type`, `functions[].params`) can never
+    // pass the runtime gates (`authentication`, `bot_id`, `source_path`,
+    // `functions[].method/path`). Install and reload adapt it in memory and
+    // re-sign the derived runtime manifest; Drive keeps the designer JSON the
+    // manager lists and toggles.
+    must(DESIGNER_MOD, "mod adapter;", "the adapter module is wired");
+    must(DESIGNER_MOD, "pub method: Option<String>", "an explicit method is accepted");
+    must(DESIGNER_MOD, "pub path: Option<String>", "an explicit path is accepted");
+    must(DESIGNER_MOD, "#[serde(default, skip_serializing_if = \"Option::is_none\")]",
+        "the new optional fields keep old signed manifests canonical");
+
+    must(ADAPTER, "pub fn designer_to_runtime(", "the schema mapping is a named unit");
+    must(ADAPTER, "AuthType::Bearer => runtime::AuthType::BearerToken",
+        "bearer auth is mapped");
+    must(ADAPTER, "AuthType::Basic => runtime::AuthType::BasicAuth",
+        "basic auth is mapped");
+    must(ADAPTER, "DEFAULT_API_KEY_HEADER", "api-key auth picks a real header");
+    must(ADAPTER, "DEFAULT_FUNCTION_METHOD", "a function method is synthesized");
+    must(ADAPTER, 'format!("/functions/{}", function.name)',
+        "a default path is synthesized");
+    must(ADAPTER, "SELECT id FROM bots WHERE is_default_for_branch = TRUE",
+        "the bot scope is the real default bot, not a client value");
+    must(ADAPTER, "(state.get_default_bot)(&mut conn)",
+        "the adapter falls back to the state's server-owned resolver");
+    must(ADAPTER, "bot_id: Some(bot_id.to_string())",
+        "the bot scope comes from server-owned context");
+    must(ADAPTER, "source_path: Some(source_path.to_string())",
+        "the Drive source path is derived, not client-supplied");
+    must(ADAPTER, "sign_manifest_json_with_hex_key", "the runtime shape is re-signed");
+    must(ADAPTER, "pub async fn register_uploaded(", "install can register immediately");
+    must(ADAPTER, "pub async fn discover_with_adapter", "reload shares the same adapter");
+    must(ADAPTER, "if key.ends_with('/')", "a directory listing is not adapted");
+    must(ADAPTER, "authenticated designer manifests require a non-empty auth_vault_path",
+        "authenticated manifests still need a Vault path");
+    must(ADAPTER, "needs an explicit path because its name is not URL-safe",
+        "synthesized paths are validated");
+
+    must(HANDLERS, "super::adapter::register_uploaded(", "install reaches the registry");
+    must(HANDLERS, "super::adapter::default_bot_id(", "install uses server-owned scope");
+    must(RELOAD, "super::adapter::discover_with_adapter(",
+        "reload adapts designer manifests");
+    must(RELOAD, "super::adapter::default_bot_id(", "reload uses server-owned scope");
+
+    must(ADAPTER_TESTS, "designer_manifest_registers_through_reload_and_usage_is_recorded",
+        "the Rust test installs, reloads and reads usage");
+    must(ADAPTER_TESTS, "discover_with_adapter(&registry, \"bot\", &bot_id, &key_hex, loader)",
+        "the test drives the reload entry point");
+    must(ADAPTER_TESTS, "assert_eq!(registered, 1,", "the designer manifest registers");
+    must(ADAPTER_TESTS, '.authorize("sample", &bot_id)',
+        "PLUGIN_CALL's lookup now resolves the upload");
+    must(ADAPTER_TESTS, "https://api.example.com/functions/lookup",
+        "the synthesized request is callable");
+    must(ADAPTER_TESTS, "usage_snapshot()", "usage telemetry is read back");
+    must(ADAPTER_TESTS, "install_registers_same_runtime_shape_without_waiting_for_reload",
+        "install is covered separately from reload");
 });
 
 // Residuals the committed code still does not cover. These are reported, not

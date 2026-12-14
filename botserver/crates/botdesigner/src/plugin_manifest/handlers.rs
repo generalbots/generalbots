@@ -9,14 +9,12 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::DesignerState;
 use super::paths::plugin_object_key;
 use super::render::{self, ListContext};
-use super::{
-    audit, html_escape, load_manifests_from_drive, parse_manifest, sign_manifest,
-};
+use super::{audit, html_escape, load_manifests_from_drive, parse_manifest, sign_manifest};
+use crate::DesignerState;
 
-fn signing_key() -> Result<String, String> {
+pub(super) fn signing_key() -> Result<String, String> {
     std::env::var("GB_PLUGIN_SIGNING_KEY")
         .ok()
         .filter(|value| !value.trim().is_empty())
@@ -81,7 +79,9 @@ pub async fn handle_toggle_plugin(
         Ok(plugins) => plugins,
         Err(error) => {
             log::error!("Failed to load plugins for toggle: {error}");
-            return handle_list_plugins(State(state.clone())).await.into_response();
+            return handle_list_plugins(State(state.clone()))
+                .await
+                .into_response();
         }
     };
 
@@ -132,10 +132,7 @@ pub async fn handle_toggle_plugin(
                 "Could not change the plugin state",
             );
             let view = handle_list_plugins(State(state.clone())).await.0;
-            return fragment(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                format!("{notice}{view}"),
-            );
+            return fragment(StatusCode::INTERNAL_SERVER_ERROR, format!("{notice}{view}"));
         }
 
         match serde_json::to_string_pretty(&updated) {
@@ -197,7 +194,9 @@ pub async fn handle_remove_plugin(
         Ok(plugins) => plugins,
         Err(error) => {
             log::error!("Failed to load plugins for removal: {error}");
-            return handle_list_plugins(State(state.clone())).await.into_response();
+            return handle_list_plugins(State(state.clone()))
+                .await
+                .into_response();
         }
     };
 
@@ -215,11 +214,7 @@ pub async fn handle_remove_plugin(
         match plugin_object_key(bucket, &manifest.name) {
             Ok(manifest_path) => match (state.delete_from_drive)(bucket, &manifest_path) {
                 Ok(()) => {
-                    log::info!(
-                        "Plugin removed: {} from bucket {}",
-                        manifest.name,
-                        bucket
-                    );
+                    log::info!("Plugin removed: {} from bucket {}", manifest.name, bucket);
                     // #3383 — removal must also leave the runtime registry, or
                     // `PLUGIN_CALL` keeps resolving a manifest that no longer
                     // exists in Drive. `unregister` only drops the map entry.
@@ -227,11 +222,7 @@ pub async fn handle_remove_plugin(
                         registry.unregister(&manifest.name).await;
                     }
                     audit::record("remove", &manifest.name, &manifest.version);
-                    notice = render::oob_status(
-                        "plugins-remove-done",
-                        "success",
-                        "Plugin removed",
-                    );
+                    notice = render::oob_status("plugins-remove-done", "success", "Plugin removed");
                 }
                 Err(error) => {
                     log::error!("Failed to remove plugin manifest: {error}");
@@ -326,10 +317,7 @@ pub async fn handle_upload_manifest(
 
     // The name becomes the Drive object key; keep the path gate before any
     // write even though `plugin_object_key` checks again below.
-    if manifest.name.contains('/')
-        || manifest.name.contains('\\')
-        || manifest.name.contains("..")
-    {
+    if manifest.name.contains('/') || manifest.name.contains('\\') || manifest.name.contains("..") {
         audit::record("denied", &manifest.name, "unsafe manifest name");
         return fragment(
             StatusCode::BAD_REQUEST,
@@ -377,6 +365,32 @@ pub async fn handle_upload_manifest(
         manifest.name,
         manifest.version
     );
+
+    // #3383 — installation must reach the runtime registry too, otherwise a
+    // designer upload is listed as installed but `PLUGIN_CALL` answers
+    // "plugin is not authorized" until a reload. The adapter derives the bot
+    // scope and source path from server-owned state and re-signs the runtime
+    // shape; a failure is logged but does not undo the Drive install.
+    if let Some(registry) = botcorepkg::plugin::global_registry() {
+        match super::adapter::default_bot_id(&state) {
+            Some(bot_id) => {
+                if let Err(error) =
+                    super::adapter::register_uploaded(registry, &manifest, &bot_id, &path, &key)
+                        .await
+                {
+                    log::error!(
+                        "Uploaded plugin '{}' could not enter the runtime registry: {error}",
+                        manifest.name
+                    );
+                }
+            }
+            None => log::warn!(
+                "Plugin '{}' installed but the default bot scope is unavailable",
+                manifest.name
+            ),
+        }
+    }
+
     audit::record("install", &manifest.name, &manifest.version);
     let view = render_listing(&state, Some("installed")).await;
     fragment(

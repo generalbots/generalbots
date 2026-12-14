@@ -37,7 +37,10 @@ fn plugin_suite_rules_precede_the_generic_suite_wildcard() {
             route.required_roles.iter().any(|role| role == "SuperAdmin"),
             "GET {pattern} must require SuperAdmin"
         );
-        assert!(!route.allow_anonymous, "GET {pattern} must require a session");
+        assert!(
+            !route.allow_anonymous,
+            "GET {pattern} must require a session"
+        );
     }
 }
 
@@ -56,10 +59,10 @@ async fn plugin_suite_page_denies_non_admin_before_the_wildcard() {
         .with_role(Role::User);
     let anonymous = AuthenticatedUser::anonymous();
 
-    for path in [
-        "/suite/plugins",
-        "/suite/plugins/plugins.html",
-        "/suite/plugins/plugins-workflow.js",
+    for (path, expected_rule) in [
+        ("/suite/plugins", "/suite/plugins"),
+        ("/suite/plugins/plugins.html", "/suite/plugins/**"),
+        ("/suite/plugins/plugins-workflow.js", "/suite/plugins/**"),
     ] {
         for privileged in [&admin, &super_admin] {
             let allowed = manager.check_route_access(path, "GET", privileged).await;
@@ -70,7 +73,7 @@ async fn plugin_suite_page_denies_non_admin_before_the_wildcard() {
             );
             assert_eq!(
                 allowed.matched_rule.as_deref(),
-                Some("/suite/plugins/**"),
+                Some(expected_rule),
                 "GET {path} must hit the plugin rule, not /suite/**"
             );
         }

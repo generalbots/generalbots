@@ -27,8 +27,7 @@ fn error_text(message: &str) -> String {
 
 /// A boxed response future for one plugin request. Kept in a type alias so the
 /// production transport and the offline stub share one object-safe signature.
-pub(crate) type TransportFuture<'a> =
-    Pin<Box<dyn Future<Output = Result<String, String>> + 'a>>;
+pub(crate) type TransportFuture<'a> = Pin<Box<dyn Future<Output = Result<String, String>> + 'a>>;
 
 /// The only seam between the keyword and the network. Returning the raw error
 /// keeps the exact messages the handler already reports ("request failed",
@@ -73,7 +72,10 @@ impl PluginTransport for ReqwestTransport {
             }
 
             let response = builder.send().await.map_err(|error| {
-                log::error!("[plugin_call] request failed for '{}': {error}", request.function_name);
+                log::error!(
+                    "[plugin_call] request failed for '{}': {error}",
+                    request.function_name
+                );
                 "request failed".to_string()
             })?;
             response.text().await.map_err(|error| {
@@ -139,12 +141,7 @@ pub(crate) fn call_and_record<T: PluginTransport>(
     // must be able to say which bot/function reached the plugin and what
     // the last failure was, instead of showing installation as usage.
     let error = result.strip_prefix("PluginError: ").map(str::to_string);
-    registry.record_call(
-        name,
-        &user.bot_id.to_string(),
-        fn_name,
-        error.as_deref(),
-    );
+    registry.record_call(name, &user.bot_id.to_string(), fn_name, error.as_deref());
     result
 }
 

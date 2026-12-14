@@ -17,8 +17,12 @@ use crate::DesignerState;
 /// is `502` and a build without a registry is `501`, both carrying the same
 /// fragment plus the matching status region. The client applies the fragment
 /// on a non-2xx response, so the browser still explains what happened.
-/// Designer-authored manifests are installable but not executable, so a
-/// successful scan may legitimately register zero.
+///
+/// #3383 — designer-authored manifests are adapted to the runtime schema on
+/// the way into the registry, so reload makes a fresh Designer upload callable.
+/// Without a signing key or a resolvable bot scope the scan falls back to the
+/// runtime-only loader: nothing can be registered unsigned, and a designer
+/// manifest cannot be scoped without a bot id.
 pub async fn handle_reload_plugins(State(state): State<Arc<DesignerState>>) -> Response {
     let load = state.load_from_drive.clone();
     let bucket = state.bucket_name.clone();
@@ -40,7 +44,24 @@ pub async fn handle_reload_plugins(State(state): State<Arc<DesignerState>>) -> R
         }
     };
 
-    match botcorepkg::plugin::discover_from_loader(registry, &bucket, &*load).await {
+    // #3383 — adapt designer manifests in memory before discovery so the same
+    // signature, host, bot-scope and work-dir gates apply to both schemas.
+    let adapted = match (
+        super::handlers::signing_key(),
+        super::adapter::default_bot_id(&state),
+    ) {
+        (Ok(key), Some(bot_id)) => {
+            super::adapter::discover_with_adapter(registry, &bucket, &bot_id, &key, &*load).await
+        }
+        _ => {
+            log::warn!(
+                "Plugin reload without a signing key or bot scope; designer manifests stay installable but unregistered"
+            );
+            botcorepkg::plugin::discover_from_loader(registry, &bucket, &*load).await
+        }
+    };
+
+    match adapted {
         Ok(count) => {
             log::info!("Plugin reload: re-discovered {count} executable manifest(s)");
             let view = handle_list_plugins(State(state.clone())).await.0;

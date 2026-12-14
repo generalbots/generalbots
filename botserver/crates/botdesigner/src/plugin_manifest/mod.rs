@@ -1,5 +1,6 @@
-pub mod handlers;
+mod adapter;
 mod audit;
+pub mod handlers;
 mod page;
 mod paths;
 mod reload;
@@ -50,6 +51,15 @@ pub struct ExposedFunction {
     pub description: String,
     pub params: Vec<FunctionParam>,
     pub return_type: String,
+    /// #3383 — optional explicit runtime HTTP method. Older designer manifests
+    /// omit it; the adapter then defaults to POST. Kept optional so existing
+    /// signed manifests canonicalize exactly as before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub method: Option<String>,
+    /// Optional explicit runtime HTTP path. The adapter defaults to
+    /// `/functions/<name>` when omitted, with URL-safety validation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -89,13 +99,12 @@ impl PluginManifest {
     /// Canonical signature payload. `enabled` is covered by the same signature,
     /// so flipping it in Drive without re-signing cannot enable a plugin (#2833).
     pub fn canonical_json_without_signature(&self) -> Result<String, String> {
-        let mut value = serde_json::to_value(self)
-            .map_err(|e| format!("manifest serialization error: {e}"))?;
+        let mut value =
+            serde_json::to_value(self).map_err(|e| format!("manifest serialization error: {e}"))?;
         if let Some(object) = value.as_object_mut() {
             object.remove("signature");
         }
-        serde_json::to_string(&value)
-            .map_err(|e| format!("manifest canonicalization error: {e}"))
+        serde_json::to_string(&value).map_err(|e| format!("manifest canonicalization error: {e}"))
     }
 
     /// Authenticated plugins must name a Vault path; no inline credential is
@@ -142,8 +151,7 @@ pub fn load_manifests_from_drive(
     bucket_name: &str,
     load_from_drive: &crate::LoadFromDriveFn,
 ) -> Result<Vec<PluginStateEntry>, String> {
-    let signing_key_hex =
-        std::env::var("GB_PLUGIN_SIGNING_KEY").unwrap_or_else(|_| String::new());
+    let signing_key_hex = std::env::var("GB_PLUGIN_SIGNING_KEY").unwrap_or_else(|_| String::new());
     load_manifests_from_drive_with_key(bucket_name, load_from_drive, &signing_key_hex)
 }
 
@@ -211,7 +219,11 @@ pub fn load_manifests_from_drive_with_key(
                             );
                             continue;
                         }
-                        log::info!("Loaded signed plugin manifest: {} v{}", manifest.name, manifest.version);
+                        log::info!(
+                            "Loaded signed plugin manifest: {} v{}",
+                            manifest.name,
+                            manifest.version
+                        );
                         plugins.push(PluginStateEntry {
                             manifest,
                             source_bucket: bucket_name.to_string(),
@@ -327,9 +339,12 @@ mod tests {
     fn unsigned_and_tampered_manifests_are_rejected() {
         let unsigned = serde_json::to_string(&manifest(None, AuthType::None)).unwrap();
         let loader = loader_for(unsigned);
-        assert!(load_manifests_from_drive_with_key("bot", &loader, KEY_HEX)
-            .unwrap()
-            .is_empty(), "unsigned manifest must be rejected");
+        assert!(
+            load_manifests_from_drive_with_key("bot", &loader, KEY_HEX)
+                .unwrap()
+                .is_empty(),
+            "unsigned manifest must be rejected"
+        );
 
         // Flip `enabled` after signing: the signature no longer covers the
         // stored bytes, so the manifest must not load.
@@ -337,23 +352,31 @@ mod tests {
         let mut value: serde_json::Value = serde_json::from_str(&signed).unwrap();
         value["enabled"] = serde_json::json!(true);
         let loader = loader_for(value.to_string());
-        assert!(load_manifests_from_drive_with_key("bot", &loader, KEY_HEX)
-            .unwrap()
-            .is_empty(), "tampered enabled flag must be rejected");
+        assert!(
+            load_manifests_from_drive_with_key("bot", &loader, KEY_HEX)
+                .unwrap()
+                .is_empty(),
+            "tampered enabled flag must be rejected"
+        );
 
         // A wrong signing key must also fail closed.
         let loader = loader_for(signed_json(AuthType::None));
-        assert!(load_manifests_from_drive_with_key("bot", &loader, "77616f6e67")
-            .unwrap()
-            .is_empty());
+        assert!(
+            load_manifests_from_drive_with_key("bot", &loader, "77616f6e67")
+                .unwrap()
+                .is_empty()
+        );
     }
 
     #[test]
     fn authenticated_manifest_requires_vault_path() {
         let loader = loader_for(signed_json(AuthType::ApiKey));
-        assert!(load_manifests_from_drive_with_key("bot", &loader, KEY_HEX)
-            .unwrap()
-            .is_empty(), "auth without auth_vault_path must be rejected");
+        assert!(
+            load_manifests_from_drive_with_key("bot", &loader, KEY_HEX)
+                .unwrap()
+                .is_empty(),
+            "auth without auth_vault_path must be rejected"
+        );
     }
 
     #[test]

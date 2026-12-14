@@ -24,6 +24,8 @@ fn entry(enabled: bool) -> PluginStateEntry {
                     required: false,
                 }],
                 return_type: "string".to_string(),
+                method: None,
+                path: None,
             }],
             enabled,
             signature: None,
