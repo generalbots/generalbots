@@ -132,6 +132,63 @@
 }
 
 /* =============================================================================
+   #3823 — MOBILE TYPOGRAPHY PANEL
+   The phone toolbar hides the format row, so the overflow menu opens this
+   visible editor instead of focusing a 0×0 original control. Every field and
+   action is a 44px touch target and can never widen the menu past the panel.
+   ============================================================================= */
+.sheet-type-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-width: 100%;
+    min-width: 0;
+    padding: 8px;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
+    box-sizing: border-box;
+}
+.sheet-type-panel .sheet-type-label {
+    font-size: var(--id-text-xs);
+    font-weight: 600;
+    color: var(--id-ink);
+}
+.sheet-type-panel .sheet-type-editor,
+.sheet-type-panel .sheet-type-apply,
+.sheet-type-panel .sheet-type-cancel {
+    min-height: 44px;
+    max-width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-paper);
+    color: var(--id-ink);
+    font: inherit;
+    font-size: 1rem;
+    box-sizing: border-box;
+}
+.sheet-type-panel .sheet-type-apply,
+.sheet-type-panel .sheet-type-cancel {
+    cursor: pointer;
+    touch-action: manipulation;
+}
+.sheet-type-panel .sheet-type-apply {
+    background: var(--id-accent);
+    border-color: var(--id-accent);
+    color: var(--id-on-accent);
+    font-weight: 600;
+}
+.sheet-type-panel .sheet-type-status {
+    min-height: 1.25em;
+    font-size: var(--id-text-xs);
+    color: var(--id-text-muted, var(--id-gray-400));
+}
+.sheet-type-panel .sheet-type-status[data-state="error"] {
+    color: var(--id-danger-text);
+}
+
+/* =============================================================================
    RESPONSIVE
    ============================================================================= */
 
@@ -214,6 +271,27 @@
         display: flex;
         align-items: center;
         padding: 10px 14px;
+    }
+
+    /* #3823 — keep the phone overflow sheet inside a 360/390px viewport and
+       give its typography editor full-width 44px controls. The menu itself
+       scrolls, so the command list is never clipped off-screen. */
+    .toolbar-overflow-menu {
+        max-width: calc(100vw - 16px);
+        max-height: min(70vh, calc(100dvh - 16px));
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+    }
+    .sheet-type-panel {
+        min-width: 0;
+        max-width: 100%;
+    }
+    .sheet-type-panel :is(select, input, button) {
+        min-height: 44px;
+        max-width: 100%;
+        font-size: 1rem;
+        box-sizing: border-box;
     }
 
     /* #2515 — the two wrapped rows demanded ~374px in a phone-sized desktop
