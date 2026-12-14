@@ -3,7 +3,7 @@
 //! [`crate::import`] — that round trip is the contract both sides share.
 use super::*;
 
-use crate::import::{ImportOptions, ProjectImportService};
+use crate::import::{ImportFormat, ImportOptions, ProjectImportService};
 
 fn date(y: i32, m: u32, d: u32) -> NaiveDate {
     NaiveDate::from_ymd_opt(y, m, d).expect("fixture date")
@@ -105,6 +105,7 @@ fn csv_escape_quotes_only_when_needed() {
     assert_eq!(csv_escape("a,b"), "\"a,b\"");
     assert_eq!(csv_escape("say \"hi\""), "\"say \"\"hi\"\"\"");
     assert_eq!(csv_escape("two\nlines"), "\"two\nlines\"");
+    assert_eq!(csv_escape("carriage\rreturn"), "\"carriage\rreturn\"");
 }
 
 #[test]
@@ -119,6 +120,34 @@ fn csv_export_writes_the_header_and_escaped_rows() {
         Some("\"Plan, phase 1\",2026-09-01,2026-09-03,2,40")
     );
     assert_eq!(lines.next(), None);
+}
+
+#[test]
+fn csv_export_round_trips_quoted_names_and_progress() {
+    let project = project();
+    let first = task(project.id, "Plan, phase 1", 2);
+    let mut second = task(project.id, "Review\nsign-off", 3);
+    second.percent_complete = 100;
+    second.status = TaskStatus::Completed;
+
+    let csv = export_csv(&project, &[first, second]);
+    let imported = ProjectImportService::new()
+        .import(
+            csv.as_bytes(),
+            ImportOptions {
+                format: ImportFormat::Csv,
+                ..ImportOptions::default()
+            },
+        )
+        .expect("the CSV exporter's own output must import");
+
+    assert_eq!(imported.tasks.len(), 2);
+    assert_eq!(imported.tasks[0].name, "Plan, phase 1");
+    assert_eq!(imported.tasks[0].percent_complete, 40);
+    assert_eq!(imported.tasks[0].status, TaskStatus::InProgress);
+    assert_eq!(imported.tasks[1].name, "Review\nsign-off");
+    assert_eq!(imported.tasks[1].percent_complete, 100);
+    assert_eq!(imported.tasks[1].status, TaskStatus::Completed);
 }
 
 #[test]

@@ -220,6 +220,7 @@ pub use limits::{
     MAX_IMPORT_RESOURCES, MAX_IMPORT_TASKS, MAX_IMPORT_WARNINGS,
 };
 mod import;
+mod import_csv;
 mod import_ms_project_mpp;
 mod import_ms_project_xml;
 mod parse_date_flexible;

@@ -3016,6 +3016,7 @@ dependencies = [
  "botsecurity-auth",
  "botsecurity-core",
  "chrono",
+ "csv",
  "diesel",
  "log",
  "quick-xml 0.42.0",
