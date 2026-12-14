@@ -42,13 +42,14 @@ h.staticTest("#2933 theme owner bridges on load without a 50 ms timer or its own
   var owner = h.readRepo(OWNER);
   var onload = span(owner, "link.onload = () => {", "link.onerror =");
 
-  contains(onload, "scheme.bridge(id, theme.name, announce);",
+  contains(onload, "scheme.bridge(theme.id, theme.name, announce);",
     "the bridge runs directly in the stylesheet load handler");
   absent(onload, "setTimeout", "the load handler never defers its bridge again");
   absent(owner, "}, 50);", "the 50 ms theme timer is removed from the owner");
   absent(owner, "setTimeout(() => {", "the deferred bridge wrapper is gone");
-  ordered(onload, ["getElementById(\"theme-css\")", "scheme.bridge(", "updateDropdown();"],
-    "single read, then one batched bridge/write, then dropdown sync");
+  ordered(onload, ["link.media = \"all\";", "applyThemeId(theme.id);", "old.remove();",
+    "link.id = \"theme-css\";", "scheme.bridge(", "updateDropdown();"],
+    "the atomic swap enables the staged sheet, applies the attribute, drops the old link, then bridges and syncs the dropdown");
 
   absent(owner, "getPropertyValue(", "the owner never reads a raw CSS property itself");
   LAYOUT_READS.forEach(function (read) {

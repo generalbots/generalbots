@@ -1125,6 +1125,8 @@ weba-error = Невозможно загрузить места:
 weba-submissions-count = Отправки: 
 weba-submissions-campaign = Кампания: 
 theme-high-contrast = Высокий контраст
+theme-load-failed-title = Тема не изменена
+theme-load-failed-body = Не удалось загрузить тему «{ $theme }». Предыдущая тема сохранена.
 
 # Shell switching (assistant / windowed suite)
 settings-shell-assistant = Ассистентский режим

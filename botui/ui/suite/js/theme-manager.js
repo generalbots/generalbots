@@ -107,46 +107,103 @@ const ThemeManager = (() => {
     loadTheme(resolve(value));
   }
 
+  let loadSeq = 0;
+  let pendingThemeLink = null;
+
+  function discardLink(link) {
+    if (!link) return;
+    link.onload = null;
+    link.onerror = null;
+    if (link.parentNode) link.parentNode.removeChild(link);
+  }
+
+  function themeLoadFailed(theme) {
+    const translate = typeof gbT === "function" ? gbT : null;
+    const title = translate ? translate("theme-load-failed-title", "Theme not changed") : "Theme not changed";
+    const message = translate
+      ? translate("theme-load-failed-body",
+        "The theme \"{theme}\" could not be loaded. The previous theme was kept.",
+        { theme: theme.name })
+      : "The theme \"" + theme.name + "\" could not be loaded. The previous theme was kept.";
+    console.error("✗ Theme failed:", theme.name);
+    if (window.GBToasts && typeof window.GBToasts.show === "function") {
+      window.GBToasts.show(title, message, "error");
+    }
+  }
+
   function loadTheme(id) {
     const theme = themes.find((t) => t.id === id);
     if (!theme) {
       console.warn("Theme not found:", id);
       return;
     }
-    applyThemeId(theme.id);
     const old = document.getElementById("theme-css");
     if (theme.file && old && old.getAttribute("data-gb-theme-id") === theme.id) {
+      loadSeq += 1;
+      discardLink(pendingThemeLink);
+      pendingThemeLink = null;
+      applyThemeId(theme.id);
       currentThemeId = theme.id;
       updateDropdown();
       return;
     }
     if (!theme.file) {
+      loadSeq += 1;
+      discardLink(pendingThemeLink);
+      pendingThemeLink = null;
       if (old) old.remove();
+      applyThemeId(theme.id);
       currentThemeId = theme.id;
       scheme.bridge(theme.id, theme.name, announce);
       updateDropdown();
       return;
     }
+    const token = ++loadSeq;
+    discardLink(pendingThemeLink);
+    pendingThemeLink = null;
+    const previousAttr = document.documentElement.getAttribute("data-theme");
+    if (!old) applyThemeId(theme.id);
     const link = document.createElement("link");
     link.rel = "stylesheet";
     link.href = `/suite/public/themes/${theme.file}?v=3`;
     link.setAttribute("data-gb-theme-id", theme.id);
-    if (old) old.removeAttribute("id");
-    link.id = "theme-css";
+    link.media = "not all";
+    pendingThemeLink = link;
     link.onload = () => {
-      if (document.getElementById("theme-css") !== link) return;
-      gbLog.debug("✓ Theme loaded:", theme.name);
-      currentThemeId = id;
-      scheme.bridge(id, theme.name, announce);
-      updateDropdown();
+      if (token !== loadSeq) {
+        discardLink(link);
+        return;
+      }
+      pendingThemeLink = null;
+      link.media = "all";
+      applyThemeId(theme.id);
       if (old && old !== link) old.remove();
+      link.id = "theme-css";
+      currentThemeId = theme.id;
+      gbLog.debug("✓ Theme loaded:", theme.name);
+      scheme.bridge(theme.id, theme.name, announce);
+      updateDropdown();
     };
-    link.onerror = () => console.error("✗ Failed:", theme.name);
+    link.onerror = () => {
+      if (token !== loadSeq) {
+        discardLink(link);
+        return;
+      }
+      pendingThemeLink = null;
+      discardLink(link);
+      if (!old && previousAttr && known(previousAttr) && previousAttr !== theme.id) {
+        applyThemeId(previousAttr);
+      }
+      themeLoadFailed(theme);
+      updateDropdown();
+    };
     document.head.appendChild(link);
   }
 
   function announce(themeId, themeName) {
-    const detail = { themeId: themeId, themeName: themeName };
+    const detail = themeId && typeof themeId === "object"
+      ? { themeId: themeId.themeId, themeName: themeId.themeName }
+      : { themeId: themeId, themeName: themeName };
     window.dispatchEvent(new CustomEvent("gb:themechange", { detail: detail }));
     window.dispatchEvent(new CustomEvent("gb-theme-changed", { detail: detail }));
     subscribers.forEach((cb) => cb(detail));

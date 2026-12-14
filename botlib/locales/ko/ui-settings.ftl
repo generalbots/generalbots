@@ -1125,6 +1125,8 @@ weba-error = Could not load sites:
 weba-submissions-count = 제출: 
 weba-submissions-campaign = 캠페인: 
 theme-high-contrast = 고대비
+theme-load-failed-title = 테마가 변경되지 않았습니다
+theme-load-failed-body = "{ $theme }" 테마를 불러오지 못했습니다. 이전 테마를 유지합니다.
 
 # Shell switching (assistant / windowed suite)
 settings-shell-assistant = 어시스턴트 모드

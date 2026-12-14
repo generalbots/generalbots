@@ -1125,6 +1125,8 @@ weba-error = Could not load sites:
 weba-submissions-count = 提交: 
 weba-submissions-campaign = 活动: 
 theme-high-contrast = 高对比度
+theme-load-failed-title = 主题未更改
+theme-load-failed-body = 无法加载主题“{ $theme }”。已保留之前的主题。
 
 # Shell switching (assistant / windowed suite)
 settings-shell-assistant = 助手模式

@@ -1397,6 +1397,14 @@ jobs:
           set -euo pipefail
           node botui/ui/suite/tests/webtest-office-fidelity.js
 
+      # #3657 — a theme switch is atomic: the old link/attribute stay until the
+      # new sheet loads, a failed sheet keeps the previous theme and raises a
+      # GBToasts failure, and stale A→B→C onload/onerror handlers are ignored.
+      - name: "Guard: atomic theme switch and stylesheet failure recovery (#3657)"
+        run: |
+          set -euo pipefail
+          node botui/ui/suite/tests/issue_3657_offline.js
+
       # #2457 — Office search (#2505) and office translation (#2511) offline
       # harnesses currently run only ad-hoc. Wire both into every PR: they
       # execute the shipped suite modules in a Node vm with stubbed browser
@@ -1461,6 +1469,15 @@ jobs:
         run: |
           set -euo pipefail
           node botui/ui/suite/tests/issue_3552_offline.js
+
+      # #3661 — windows are positioned inside #desktop-content, so default
+      # sizes and the clamp must use the workspace rect. Regression: a 1000px
+      # workspace at a 1280px viewport and a 390px viewport keep #window-sheet
+      # and #window-xrm inside the workspace.
+      - name: "Guard: window geometry stays inside the workspace (#3661)"
+        run: |
+          set -euo pipefail
+          node botui/ui/suite/tests/issue_3661_offline.js
 
       # #3344/#3372/#3373/#3375/#3468/#3469/#3485/#3486/#3554 — the offline
       # harnesses for XRM harvesting/prompts, Goals consent/history/outcomes,

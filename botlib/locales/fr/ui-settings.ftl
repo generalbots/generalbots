@@ -1125,6 +1125,8 @@ weba-error = Could not load sites:
 weba-submissions-count = Envois : 
 weba-submissions-campaign = Campagne : 
 theme-high-contrast = Contraste élevé
+theme-load-failed-title = Thème inchangé
+theme-load-failed-body = Impossible de charger le thème « { $theme } ». Le thème précédent a été conservé.
 
 # Shell switching (assistant / windowed suite)
 settings-shell-assistant = Mode assistant
