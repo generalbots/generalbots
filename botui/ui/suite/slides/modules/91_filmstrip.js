@@ -9,6 +9,7 @@
   var anchor = null;
   var drag = null;
   var previousOrder = null;
+  var savePromise = null;
   var bound = false;
 
   function t(key, fallback, params) {
@@ -233,13 +234,14 @@
 
   function save() {
     var list = host();
-    if (!list) return;
+    if (!list) return Promise.resolve();
+    if (savePromise) return savePromise;
     var payload = order();
     if (!previousOrder) previousOrder = identityOrder();
     status(t("slides-saving", "Saving…"), "info");
     var button = document.querySelector("#" + BAR_ID + ' [data-film="save"]');
     if (button) button.disabled = true;
-    fetch("/api/slides/slide/reorder", {
+    savePromise = fetch("/api/slides/slide/reorder", {
       method: "POST",
       headers: authHeaders(),
       credentials: "same-origin",
@@ -258,8 +260,15 @@
         status(t("slides-save-failed", "Save failed: {error}", { error: error.message }), "error");
       })
       .then(function () {
+        savePromise = null;
         if (button) button.disabled = false;
       });
+    return savePromise;
+  }
+
+  function flush() {
+    if (savePromise) return savePromise;
+    return previousOrder ? save() : Promise.resolve();
   }
 
   function undo() {
@@ -415,6 +424,7 @@
     selection: function () { return selected.slice(); },
     order: order,
     save: save,
+    flush: flush,
     undo: undo,
     clear: clearSelection,
   };

@@ -72,8 +72,78 @@ const suite = path.join(__dirname, "../ui/suite");
       return calls.map(([url]) => url);
     });
     assert.deepEqual(order, ["/api/sheet/format","/api/sheet/save"]);
+    await page.setContent('<div id="window-slides"><div data-gb-app="slides"><input id="presTitle" value="Deck"></div></div>');
+    await page.evaluate(() => {
+      window.__GBWindowManager = {WindowManager: class {}, defineMethods: Object.assign};
+      window.getSlidesPresentationId = () => "deck1";
+      window.gbT = (key, fallback) => fallback == null ? key : fallback;
+      window.slideMode = "ok";
+      window.slideRequests = [];
+      window.confirmCalls = [];
+      window.confirmAnswer = false;
+      window.GBModal = {confirm(message, options, onYes, onNo) {
+        confirmCalls.push({message, options});
+        setTimeout(() => confirmAnswer ? onYes() : onNo(), 0);
+        return Promise.resolve(confirmAnswer);
+      }};
+      window.fetch = async (url, options) => {
+        slideRequests.push([url, (options && options.method) || "GET"]);
+        if (url === "/api/slides/save") {
+          await new Promise(resolve => setTimeout(resolve, 15));
+          return Response.json({success: true, id: "deck1"});
+        }
+        await new Promise(resolve => setTimeout(resolve, 25));
+        if (slideMode === "fail") return new Response("", {status: 500});
+        return Response.json({success: true});
+      };
+    });
+    await load("js/window-manager/04_window_state.js");
+    await load("slides/modules/01b_save_close.js");
+    const slidesFlush = await page.evaluate(async () => {
+      const wm = new __GBWindowManager.WindowManager();
+      wm.openWindows = [{id: "slides"}];
+      const host = document.getElementById("window-slides");
+      window.slideWm = wm;
+      const write = fetch("/api/slides/element/update", {
+        method: "POST",
+        body: JSON.stringify({presentation_id: "deck1", slide_index: 0})
+      });
+      write.catch(() => {});
+      const closing = wm.close("slides");
+      const mountedWhileFlushing = host.isConnected;
+      await closing;
+      return [mountedWhileFlushing, host.isConnected, slideRequests.map(request => request[0])];
+    });
+    assert.deepEqual(slidesFlush, [true, false, ["/api/slides/element/update"]]);
+    await page.setContent('<div id="window-slides"><div data-gb-app="slides"><input id="presTitle" value="Deck"></div></div>');
+    await page.evaluate(() => {
+      window.slideMode = "fail";
+      window.slideRequests = [];
+      window.confirmCalls = [];
+      window.confirmAnswer = false;
+    });
+    await load("js/window-manager/04_window_state.js");
+    await load("slides/modules/01b_save_close.js");
+    const slidesCancel = await page.evaluate(async () => {
+      const wm = new __GBWindowManager.WindowManager();
+      wm.openWindows = [{id: "slides"}];
+      const host = document.getElementById("window-slides");
+      const write = fetch("/api/slides/element/update", {
+        method: "POST",
+        body: JSON.stringify({presentation_id: "deck1", slide_index: 0})
+      });
+      write.catch(() => {});
+      const closing = wm.close("slides");
+      await new Promise(resolve => setTimeout(resolve, 80));
+      const kept = host.isConnected;
+      const asked = confirmCalls.length;
+      confirmAnswer = true;
+      await Promise.all([closing, wm.close("slides")]);
+      return [kept, asked, host.isConnected];
+    });
+    assert.deepEqual(slidesCancel, [true, 1, false]);
     assert.deepEqual(errors, []);
-    console.log("PASS Docs multi-document save, close and formatted reopen; Sheet format before close");
+    console.log("PASS Docs multi-document save, close and formatted reopen; Sheet format before close; Slides flush and cancel before close");
   } finally {
     await browser.close();
   }

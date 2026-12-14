@@ -115,7 +115,7 @@
   }
   function persistNow() {
     var id = A.deckId();
-    if (!synced || !id || id === "current") return;
+    if (!synced || !id || id === "current") return Promise.resolve();
     var list = A.effects();
     var byElement = {};
     var dom = A.elements();
@@ -144,8 +144,8 @@
         return response.json();
       });
     });
-    if (!requests.length) { broadcast("saved"); return; }
-    Promise.all(requests)
+    if (!requests.length) { broadcast("saved"); return Promise.resolve(); }
+    return Promise.all(requests)
       .then(function () {
         A.state.lastSavedAt = Date.now();
         A.saveLocal();
@@ -155,6 +155,12 @@
         console.warn("[gb-slides-anim] deck save failed; keeping the local draft", error);
         broadcast("error", error && error.message ? error.message : t("slides-anim-save-failed", "Could not save to the deck"));
       });
+  }
+  function flush() {
+    if (!timer) return Promise.resolve();
+    clearTimeout(timer);
+    timer = null;
+    return persistNow();
   }
   function persistTransition(index, all) {
     var id = A.deckId();
@@ -252,6 +258,7 @@
     resetDeck: resetDeck,
     schedule: schedule,
     persistNow: persistNow,
+    flush: flush,
     persistTransition: persistTransition,
     status: function () { return state; },
     isSynced: function () { return synced; },
