@@ -21,13 +21,21 @@
             return root.querySelector('.browser-page[data-page="' + index + '"]');
         }
 
+        /* Index 0 is a real history position, so only null/undefined mean
+           "no entry yet". A truthiness test treated 0 as absent and dropped
+           the first entry on the second navigation. */
+        function historyIndex(page) {
+            return page && page.historyIndex != null ? page.historyIndex : -1;
+        }
+
         function syncHistory() {
             var page = activePage();
             if (!page) return;
             var back = q("btn-back");
             var forward = q("btn-forward");
-            if (back) back.disabled = (page.historyIndex || -1) <= 0;
-            if (forward) forward.disabled = (page.historyIndex || -1) >= page.history.length - 1;
+            var index = historyIndex(page);
+            if (back) back.disabled = index <= 0;
+            if (forward) forward.disabled = index >= page.history.length - 1;
         }
 
         function resolveAccessToken() {
@@ -115,7 +123,7 @@
             }
             if (!core.isUrl(url)) url = "https://www.google.com/search?q=" + encodeURIComponent(url);
             if (!skipHistory) {
-                page.history = page.history.slice(0, (page.historyIndex || -1) + 1);
+                page.history = page.history.slice(0, historyIndex(page) + 1);
                 page.history.push(url);
                 page.historyIndex = page.history.length - 1;
             }
@@ -258,7 +266,7 @@
 
         function goBack() {
             var page = activePage();
-            if (!page || (page.historyIndex || -1) <= 0) return;
+            if (!page || historyIndex(page) <= 0) return;
             page.historyIndex -= 1;
             navigateTo(page.history[page.historyIndex], true, page);
             syncHistory();
@@ -266,7 +274,7 @@
 
         function goForward() {
             var page = activePage();
-            if (!page || page.historyIndex >= page.history.length - 1) return;
+            if (!page || historyIndex(page) >= page.history.length - 1) return;
             page.historyIndex += 1;
             navigateTo(page.history[page.historyIndex], true, page);
             syncHistory();

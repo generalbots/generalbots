@@ -93,6 +93,8 @@
     var events = [];
     var selectedId = null;
     var baseRevision = 0;
+    var loadError = "";
+    var retryAction = null;
 
     function currentEntry(id) {
       var journal = readJournal();
@@ -108,6 +110,14 @@
     }
 
     function renderQueue() {
+      if (loadError) {
+        countEl.textContent = t("fraud-queue-error-count", "Signals unavailable");
+        queueEl.innerHTML = '<div class="empty-state gb-state-error" role="alert" aria-live="assertive">' +
+          '<span>' + esc(loadError) + "</span>" +
+          '<button type="button" class="btn btn-secondary btn-sm" data-retry-events>' +
+            esc(t("action-retry", "Try again")) + "</button></div>";
+        return;
+      }
       countEl.textContent = events.length
         ? t("fraud-queue-count", "{count} awaiting review", { count: String(events.length) })
         : t("fraud-queue-empty-count", "Nothing awaiting review");
@@ -240,6 +250,14 @@
     }
 
     queueEl.addEventListener("click", function (event) {
+      var retry = event.target.closest("[data-retry-events]");
+      if (retry) {
+        if (typeof retryAction === "function") {
+          retry.disabled = true;
+          retryAction();
+        }
+        return;
+      }
       var item = event.target.closest("[data-event-id]");
       if (!item) return;
       selectedId = item.getAttribute("data-event-id");
@@ -247,7 +265,10 @@
       renderDetail();
     });
 
-    function reload(nextEvents) {
+    function reload(nextEvents, options) {
+      options = options || {};
+      loadError = options.error ? String(options.error) : "";
+      if (typeof options.retry === "function") retryAction = options.retry;
       events = Array.isArray(nextEvents) ? nextEvents.filter(function (event) {
         return event && (event.risk_score != null || event.action_taken === "review" ||
           (Array.isArray(event.triggered_rules) && event.triggered_rules.length));
@@ -260,19 +281,21 @@
     }
 
     window.__fraudReviewMounted = { reload: reload };
-    reload(pendingEvents);
+    reload(pendingEvents, pendingOptions);
     return window.__fraudReviewMounted;
   }
 
   var pendingEvents = [];
+  var pendingOptions = {};
   var api = {
     mount: mount,
-    reload: function (events) {
+    reload: function (events, options) {
       if (window.__fraudReviewMounted && typeof window.__fraudReviewMounted.reload === "function") {
-        window.__fraudReviewMounted.reload(events);
+        window.__fraudReviewMounted.reload(events, options);
         return;
       }
       pendingEvents = Array.isArray(events) ? events : [];
+      pendingOptions = options || {};
     }
   };
   window.GBFraudReview = api;

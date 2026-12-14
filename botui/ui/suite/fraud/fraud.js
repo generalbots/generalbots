@@ -281,34 +281,51 @@ function updateStats() {
   document.getElementById('statAnalyzed').textContent = total;
 }
 
+async function requestData(endpoint) {
+  const resp = await fetch(`${API_BASE}/${endpoint}`);
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  const data = await resp.json();
+  return Array.isArray(data) ? data : (data.items || data.data || []);
+}
+
 async function fetchData(endpoint, stateKey) {
   try {
-    const resp = await fetch(`${API_BASE}/${endpoint}`);
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    const data = await resp.json();
-    state[stateKey] = Array.isArray(data) ? data : (data.items || data.data || []);
-    return state[stateKey];
+    state[stateKey] = await requestData(endpoint);
   } catch (err) {
     console.error(`Erro ao carregar ${endpoint}:`, err);
     state[stateKey] = [];
-    return [];
   }
+  return state[stateKey];
+}
+
+/* Signals feed the review queue; a silent [] would read as "nothing flagged". */
+let eventsError = "";
+
+async function loadEvents() {
+  try {
+    state.events = await requestData('events');
+    eventsError = "";
+  } catch (err) {
+    console.error('Erro ao carregar events:', err);
+    eventsError = t('fraud-queue-error', 'Signals are unavailable. Flagged transactions could not be loaded.');
+    showToast(eventsError, 'error');
+  }
+  if (window.GBFraudReview && window.GBFraudReview.reload) window.GBFraudReview.reload(state.events, { error: eventsError, retry: loadEvents });
 }
 
 async function loadAll() {
-  const [transactions, rules, blocklist, reports, events] = await Promise.all([
+  const [transactions, rules, blocklist, reports] = await Promise.all([
     fetchData('transactions', 'transactions'),
     fetchData('rules', 'rules'),
     fetchData('blocklist', 'blocklist'),
-    fetchData('reports', 'reports'),
-    fetchData('events', 'events')
+    fetchData('reports', 'reports')
   ]);
   renderTransactions(transactions);
   renderRules(rules);
   renderBlocklist(blocklist);
   renderReports(reports);
   updateStats();
-  if (window.GBFraudReview && window.GBFraudReview.reload) window.GBFraudReview.reload(events);
+  await loadEvents();
 }
 
 async function loadRules() {

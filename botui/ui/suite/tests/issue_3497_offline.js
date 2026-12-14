@@ -53,8 +53,9 @@ check(nav.includes("state.pages[state.activePage]") &&
 check(nav.includes("function goBack()") && nav.includes("function goForward()") &&
   nav.includes("navigateTo(page.history[page.historyIndex], true, page)"),
   "Back and Forward navigate the page they belong to");
-check(nav.includes("page.history = page.history.slice(0, (page.historyIndex || -1) + 1)"),
-  "a new navigation truncates that page's forward history only");
+check(nav.includes("function historyIndex(page)") &&
+  nav.includes("page.history = page.history.slice(0, historyIndex(page) + 1)"),
+  "a new navigation truncates that page's forward history only, keeping index 0 valid");
 check(nav.includes("function navigateTo(url, skipHistory, targetPage)") &&
   nav.includes("targetPage"),
   "navigation can target a specific window");
