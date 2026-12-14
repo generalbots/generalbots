@@ -44,35 +44,13 @@
     });
   }
   function loadSmartReplies(emailId) {
-    var container = document.getElementById("smart-reply-" + emailId);
-    if (!container) return;
-    fetch("/api/ai/generate-reply", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email_id: emailId })
-    }).then(function (r) { return r.json(); }).then(function (res) {
-      if (!res || !Array.isArray(res.suggestions) || !res.suggestions.length) return;
-      // #2953: model-produced text is untrusted; escape it before it becomes
-      // markup, otherwise an <img> tracking pixel can load.
-      var chips = res.suggestions.map(function (s) {
-        return '<button class="smart-reply-chip" onclick="useSmartReply(\'' +
-          mailJs(s) + '\')">' + mailText(s) + "</button>";
-      }).join("");
-      container.innerHTML = '<div class="smart-reply-label">Smart replies</div>' + chips;
-    }).catch(function (err) {
-      /* Best-effort smart-reply suggestions; compose remains fully usable. */
-      console.debug("[gb-mail] Smart reply fetch failed:", err);
-    });
+    if (window.GBMailSmartReply && typeof window.GBMailSmartReply.load === "function") {
+      window.GBMailSmartReply.load(emailId);
+    }
   }
   function useSmartReply(text) {
-    var body = document.getElementById("compose-body");
-    if (body) {
-      body.textContent = text;
-      body.focus();
-    }
-    if (typeof openCompose === "function") openCompose();
-    else {
-      var modal = document.getElementById("compose-modal");
-      if (modal && modal.showModal) modal.showModal();
+    if (window.GBMailSmartReply && typeof window.GBMailSmartReply.use === "function") {
+      window.GBMailSmartReply.use(text);
     }
   }
   function loadNudgesForEmail(emailId, userId) {

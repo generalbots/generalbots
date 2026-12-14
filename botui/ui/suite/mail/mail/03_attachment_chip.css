@@ -252,6 +252,16 @@
     margin-bottom: 4px;
 }
 
+.smart-reply-status {
+    width: 100%;
+    font-size: 0.8125rem;
+    color: var(--id-muted);
+}
+
+.smart-reply-status.is-error {
+    color: var(--id-warn-text);
+}
+
 .smart-reply-chip {
     background: var(--id-surface-solid);
     color: var(--id-muted);

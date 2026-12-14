@@ -206,28 +206,43 @@ pub async fn generate_smart_reply(
     State(_state): State<Arc<AppState>>,
     Json(req): Json<SmartReplyRequest>,
 ) -> Result<Json<SmartReplyResponse>, StatusCode> {
-    let suggestions = match call_llm_suggest_reply(req.email_id, req.context.as_deref()).await {
-        Ok(s) => s,
-        Err(_) => vec![
-            "Thank you for your email. I'll get back to you shortly.".to_string(),
-            "I appreciate you reaching out. Let me review this and respond soon.".to_string(),
-            "Thanks for the update. I'll take a look and follow up.".to_string(),
-        ],
-    };
+    // #3839 — a failed or ungrounded generation is reported as unavailable so
+    // the client can offer its explicit templates. Returning fixed English
+    // promises here made every mailbox look like it had answered already.
+    let suggestions = call_llm_suggest_reply(req.context.as_deref())
+        .await
+        .map_err(|reason| {
+            log::warn!("Smart reply unavailable: {reason}");
+            StatusCode::SERVICE_UNAVAILABLE
+        })?;
+    if suggestions.is_empty() {
+        log::warn!("Smart reply unavailable: model returned no suggestions");
+        return Err(StatusCode::SERVICE_UNAVAILABLE);
+    }
     Ok(Json(SmartReplyResponse { suggestions }))
 }
 
-async fn call_llm_suggest_reply(_email_id: Uuid, context: Option<&str>) -> Result<Vec<String>, String> {
+async fn call_llm_suggest_reply(context: Option<&str>) -> Result<Vec<String>, String> {
     let llm_url = match std::env::var("BOT_EMAIL_LLM_URL") {
         Ok(u) if !u.is_empty() => u,
         _ => return Err("no LLM URL".into()),
     };
 
-    let ctx = context.unwrap_or("responda de forma profissional e cordial");
+    // #3839 — the caller builds this from the selected message (intent,
+    // language and bounded text). Without it there is nothing to ground a
+    // suggestion in, so refuse instead of falling back to a generic prompt.
+    let ctx = context
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| "no grounded message context".to_string())?;
+    // The client bounds the message before sending it, but the server must not
+    // trust the request body: keep the model prompt bounded here as well.
+    let ctx: String = ctx.chars().take(4000).collect();
     let prompt = format!(
-        "Gere 3 sugestoes de resposta curtas para um email. Contexto: {}\n\
-         Responda apenas com as 3 sugestoes, uma por linha, sem numeracao.",
-        ctx
+        "Write three reply suggestions for the email below. Follow the intent and language instructions in the context.\n\
+         Use only facts stated in the message; never invent dates, names, amounts, attachments or commitments.\n\
+         Return exactly three suggestions, one per line, without numbering or quotes.\n\n\
+         Context:\n{ctx}"
     );
 
     let client = reqwest::Client::builder()
@@ -244,7 +259,12 @@ async fn call_llm_suggest_reply(_email_id: Uuid, context: Option<&str>) -> Resul
         .send().await.map_err(|e| e.to_string())?;
 
     let text = resp.text().await.map_err(|e| e.to_string())?;
-    Ok(text.lines().filter(|l| !l.is_empty()).map(|l| l.trim().to_string()).collect())
+    Ok(text.lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .take(3)
+        .map(|line| line.to_string())
+        .collect())
 }
 
 pub async fn handle_refine_draft(
