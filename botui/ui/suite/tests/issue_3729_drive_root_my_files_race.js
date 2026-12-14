@@ -120,11 +120,13 @@ async function main() {
     'currentTab = TAB_MYFILES;',
   ].join("\n"), sandbox, { filename: "#3729 setup" });
 
+  vm.runInContext('currentTab = TAB_ROOT;', sandbox, { filename: "#3729 open Root" });
   const rootLoad = sandbox.loadRootTab();
   await flush();
   check(pending.length === 1, "Root issued a listing request");
   check(pending[0].path === ROOT_PATH, "the first request is the Root listing");
 
+  vm.runInContext('currentTab = TAB_MYFILES;', sandbox, { filename: "#3729 open My Files" });
   const myFilesLoad = sandbox.loadMyFilesTab();
   await flush();
   check(pending.length === 2, "My Files issued the second listing request");

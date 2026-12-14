@@ -13,7 +13,7 @@
   var DEFERRED = {
     desktop: [
       "/suite/js/screensavers.js?v=2",
-      "/suite/js/snap-assist.js?v=1",
+      "/suite/js/snap-assist.js?v=2",
       "/suite/js/virtual-desktops.js?v=1",
       "/suite/js/control-center.js?v=1",
       "/suite/js/lock-screen.js?v=5",

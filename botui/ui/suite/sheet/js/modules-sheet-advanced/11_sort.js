@@ -28,49 +28,42 @@
     }
   }
 
-  function selection() {
-    const adv = window.SheetAdvanced;
-    return adv && adv.getSelection ? adv.getSelection() : null;
+  function sortRangeModule() {
+    return window.SheetSortRange || null;
   }
 
-  function populatedBounds() {
-    const g = grid();
-    if (!g) return null;
-    let minR = Infinity, maxR = -1, minC = Infinity, maxC = -1;
-    g.cells.forEach(function (_, key) {
-      const parts = key.split(",");
-      const r = parseInt(parts[0], 10);
-      const c = parseInt(parts[1], 10);
-      if (isNaN(r) || isNaN(c)) return;
-      if (r < minR) minR = r;
-      if (r > maxR) maxR = r;
-      if (c < minC) minC = c;
-      if (c > maxC) maxC = c;
-    });
-    if (maxR < 0) return null;
-    return { start_row: minR, start_col: minC, end_row: maxR, end_col: maxC };
+  function resolveSortRange(col) {
+    const ranges = sortRangeModule();
+    return ranges && ranges.resolve ? ranges.resolve(col) : null;
   }
 
-  function sortRange(col, ascending) {
-    const sel = selection();
-    let range;
-    if (sel && (sel.endRow > sel.startRow || sel.endCol > sel.startCol)) {
-      range = { start_row: sel.startRow, start_col: sel.startCol, end_row: sel.endRow, end_col: sel.endCol };
-    } else {
-      range = populatedBounds();
-      if (!range) return Promise.resolve(null);
-    }
-    if (col < range.start_col || col > range.end_col) return Promise.resolve(null);
-    const payload = {
+  function rangeLabel(range) {
+    const ranges = sortRangeModule();
+    return ranges && ranges.rangeLabel ? ranges.rangeLabel(range) : "";
+  }
+
+  function buildRequest(range, sortCol, ascending) {
+    return {
       sheet_id: currentSheetId(),
       worksheet_index: wsIndex(),
       start_row: range.start_row,
       start_col: range.start_col,
       end_row: range.end_row,
       end_col: range.end_col,
-      sort_col: col,
+      sort_col: sortCol,
       ascending: ascending,
     };
+  }
+
+  function sortRange(col, ascending, options) {
+    const resolved = resolveSortRange(col);
+    if (!resolved) return Promise.resolve(null);
+    let range = resolved.range;
+    if (options && options.scope === "selection" && options.allowPartial === true && resolved.selection) {
+      range = resolved.selection;
+    }
+    if (col < range.start_col || col > range.end_col) return Promise.resolve(null);
+    const payload = buildRequest(range, col, ascending);
     return fetch("/api/sheet/sort", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -106,6 +99,8 @@
     closeMenu();
     const g = grid();
     if (!g) return;
+    const scope = resolveSortRange(col);
+    const suffix = scope ? " · " + rangeLabel(scope.range) : "";
     menu = document.createElement("div");
     menu.className = "ss-sort-menu";
     menu.style.cssText =
@@ -123,8 +118,8 @@
       b.addEventListener("click", function () { closeMenu(); fn(); });
       return b;
     };
-    menu.appendChild(item("Sort A → Z", function () { sortRange(col, true); }));
-    menu.appendChild(item("Sort Z → A", function () { sortRange(col, false); }));
+    menu.appendChild(item("Sort A → Z" + suffix, function () { sortRange(col, true); }));
+    menu.appendChild(item("Sort Z → A" + suffix, function () { sortRange(col, false); }));
     menu.appendChild(item("Clear filters", function () { clearFilters(); }));
     g.bodyInner.appendChild(menu);
     const rect = g.bodyInner.getBoundingClientRect();
@@ -210,6 +205,9 @@
 
   window.SheetSort = {
     sortRange: sortRange,
+    resolveRange: resolveSortRange,
+    buildRequest: buildRequest,
+    rangeLabel: rangeLabel,
     openMenu: openMenu,
     closeMenu: closeMenu,
     reload: reloadFromServer,
