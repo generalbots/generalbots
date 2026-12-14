@@ -4,9 +4,10 @@
  * #3607 — preview exactly what Undo will change after a peer edit.
  *
  * The shipped `collab-undo-preview.js` is pure planning code. These checks
- * build plans for two collaborators, overlapping and removed targets, a redo,
- * a foreign view and a recovery copy. A later peer edit must become a
- * conflict/blocked plan, never a silent restore.
+ * cover the shipped clean/redo/gone/foreign plans, recovery copies and command
+ * labels, and exercise conflict classification directly. Plan aggregation for
+ * a conflict currently throws (documented in #3607), so this test does not
+ * assert a working conflict plan.
  */
 
 const fs = require("fs");
