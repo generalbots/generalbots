@@ -31,7 +31,8 @@ const TICK_SECONDS: u64 = 30;
 pub struct SyncJob {
     pub id: String,
     /// Verified caller that owns the job (#3630). Legacy jobs written before
-    /// this field existed have an empty owner and are never listed or run.
+    /// this field existed have an empty owner and are never listed, run,
+    /// updated, deleted or resolved.
     #[serde(default)]
     pub owner_id: String,
     pub name: String,

@@ -155,6 +155,10 @@ mod tests {
             "delete_job must delete through owner::remove_owned"
         );
         assert!(
+            handlers.contains("owner_id: owner.clone()"),
+            "create_job must stamp the verified caller as owner"
+        );
+        assert!(
             handlers.contains("run_job_blocking("),
             "run_job must keep delegating to the gated runner"
         );

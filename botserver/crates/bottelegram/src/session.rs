@@ -48,12 +48,6 @@ pub fn find_or_create_session_for_bot(
     find_or_create_session_scoped(state, Some(bot_id), chat_id, user_name)
 }
 
-/// Scoped session lookup/creation for Telegram deliveries. With `bot_id`
-/// (per-bot webhook route) the session is bound to that bot; without it the
-/// workspace default bot is resolved. An existing session is reused only when
-/// it is bound to the same bot — a Telegram chat id belongs to one bot, so a
-/// binding mismatch means the chat must get a session for the bot the
-/// delivery actually targets.
 /// Deterministic platform identity for a Telegram conversation (#3644). The
 /// session row and the attachment owner marker must derive it the same way.
 pub fn telegram_user_id(chat_id: &str) -> Uuid {
@@ -63,6 +57,12 @@ pub fn telegram_user_id(chat_id: &str) -> Uuid {
     )
 }
 
+/// Scoped session lookup/creation for Telegram deliveries. With `bot_id`
+/// (per-bot webhook route) the session is bound to that bot; without it the
+/// workspace default bot is resolved. An existing session is reused only when
+/// it is bound to the same bot — a Telegram chat id belongs to one bot, so a
+/// binding mismatch means the chat must get a session for the bot the
+/// delivery actually targets.
 fn find_or_create_session_scoped(
     state: &Arc<ChannelState>,
     bot_id: Option<Uuid>,

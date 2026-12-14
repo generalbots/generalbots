@@ -299,6 +299,13 @@ The Drive app's Local Sync view is the client
 `{ "success": false, "error": "<localised message>" }`
 (`routes/drive_sync/handlers.rs:39-80`).
 
+The job store is one process-wide `jobs.json`, so every route filters by the
+verified caller: a job is listed, run, updated, deleted or resolved only by the
+`owner_id` recorded when it was created (`routes/drive_sync/owner.rs`). A
+legacy job written before ownership existed has no owner and is visible to
+nobody; the background scheduler runs owned jobs for their stored owner and
+never a legacy one. An id alone is not authority.
+
 ## Admin-only routes
 
 Three bot-management routes sit behind `require_admin_middleware`

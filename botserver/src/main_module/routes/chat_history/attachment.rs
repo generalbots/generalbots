@@ -19,6 +19,12 @@ fn escape_preview_text(input: &str) -> String {
         .replace('>', "&gt;")
 }
 
+/// A marker that is absent or blank cannot authenticate an owner. Such a file
+/// predates ownership tracking and must stay fail-closed (#3644 follow-up).
+fn owner_unrecorded(marker: &str) -> bool {
+    marker.trim().is_empty()
+}
+
 /// Guess the MIME content type from a file extension.
 fn mime_from_ext(ext: &str) -> &'static str {
     match ext {
@@ -210,7 +216,7 @@ pub async fn handle_attachment_preview(
         // trustworthy uploader on Drive. It stays fail-closed (404, so it is
         // indistinguishable from a missing file); the header lets the chat
         // surface explain why and ask for a re-upload instead of failing mute.
-        if owner.trim().is_empty() {
+        if owner_unrecorded(&owner) {
             return Ok(axum::response::Response::builder()
                 .status(StatusCode::NOT_FOUND)
                 .header("X-GB-Attachment-Status", "owner-unrecorded")
@@ -341,4 +347,21 @@ pub async fn handle_attachment_preview(
                 format!("response: {error}"),
             )
         })
+}
+
+#[cfg(test)]
+mod owner_marker_tests {
+    use super::owner_unrecorded;
+
+    #[test]
+    fn a_missing_or_blank_marker_is_unrecorded() {
+        assert!(owner_unrecorded(""));
+        assert!(owner_unrecorded("   \n\t"));
+    }
+
+    #[test]
+    fn a_present_marker_is_not_treated_as_legacy() {
+        assert!(!owner_unrecorded("v1.aes-gcm.token"));
+        assert!(!owner_unrecorded("garbage"));
+    }
 }
