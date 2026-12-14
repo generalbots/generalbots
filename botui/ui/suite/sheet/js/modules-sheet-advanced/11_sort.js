@@ -42,6 +42,78 @@
     return ranges && ranges.rangeLabel ? ranges.rangeLabel(range) : "";
   }
 
+  // Deterministic total order shared with the server sort (#3767): typed
+  // numbers come first ascending, then numeric-looking text ordered by its
+  // numeric value, then non-numeric text in code-point order, then empty cells.
+  // Equal values tie-break on the display text and finally on the row's current
+  // position. Descending is the exact reverse of this comparator, so ascending
+  // and descending produce inverse orders and the displayed order always
+  // matches the server sort.
+  function cellSortText(cell) {
+    return cell && cell.value != null ? String(cell.value) : "";
+  }
+
+  function cellTypedNumber(cell) {
+    const typed = cell && cell.typed;
+    if (!typed || typeof typed !== "object" || typed.t !== "number") return null;
+    const n = Number(typed.v);
+    return isFinite(n) ? n : null;
+  }
+
+  function numericText(text) {
+    const trimmed = String(text == null ? "" : text).trim();
+    if (trimmed === "") return null;
+    if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(trimmed)) return null;
+    const n = Number(trimmed);
+    return isFinite(n) ? n : null;
+  }
+
+  function sortKey(cell) {
+    const text = cellSortText(cell);
+    const typed = cellTypedNumber(cell);
+    if (typed !== null) return { rank: 0, number: typed, text: text };
+    const numeric = numericText(text);
+    if (numeric !== null) return { rank: 1, number: numeric, text: text };
+    if (text.trim() === "") return { rank: 3, number: null, text: text };
+    return { rank: 2, number: null, text: text };
+  }
+
+  // Rust's `String::cmp` compares code points, so compare text by code point
+  // instead of UTF-16 code units to keep both sorts byte-for-byte compatible.
+  function compareText(a, b) {
+    let i = 0;
+    let j = 0;
+    while (i < a.length && j < b.length) {
+      const ca = a.codePointAt(i);
+      const cb = b.codePointAt(j);
+      if (ca !== cb) return ca < cb ? -1 : 1;
+      i += ca > 0xffff ? 2 : 1;
+      j += cb > 0xffff ? 2 : 1;
+    }
+    if (i < a.length) return 1;
+    if (j < b.length) return -1;
+    return 0;
+  }
+
+  function compareCells(a, b) {
+    const ka = sortKey(a);
+    const kb = sortKey(b);
+    if (ka.rank !== kb.rank) return ka.rank - kb.rank;
+    if (ka.number !== null && kb.number !== null && ka.number !== kb.number) {
+      return ka.number < kb.number ? -1 : 1;
+    }
+    return compareText(ka.text, kb.text);
+  }
+
+  function sortRows(rows, sortIndex, ascending) {
+    const decorated = rows.map(function (row, index) { return { row: row, index: index }; });
+    decorated.sort(function (a, b) {
+      const cmp = compareCells(a.row[sortIndex], b.row[sortIndex]) || (a.index - b.index);
+      return ascending ? cmp : -cmp;
+    });
+    return decorated.map(function (entry) { return entry.row; });
+  }
+
   function buildRequest(range, sortCol, ascending) {
     return {
       sheet_id: currentSheetId(),
@@ -208,6 +280,8 @@
     resolveRange: resolveSortRange,
     buildRequest: buildRequest,
     rangeLabel: rangeLabel,
+    compareCells: compareCells,
+    sortRows: sortRows,
     openMenu: openMenu,
     closeMenu: closeMenu,
     reload: reloadFromServer,

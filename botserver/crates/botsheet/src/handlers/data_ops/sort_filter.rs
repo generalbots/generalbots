@@ -86,6 +86,68 @@ fn translate_single_reference(raw: &str, dr: i64) -> String {
     }
 }
 
+/// Ordering classes for a sort key, in ascending order (#3767): typed numbers,
+/// numeric-looking text, non-numeric text, then empty cells.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum SortClass {
+    Number,
+    NumericText,
+    Text,
+    Empty,
+}
+
+struct SortKey {
+    class: SortClass,
+    number: Option<f64>,
+    text: String,
+}
+
+/// Accepts display text that is unambiguously numeric (optional sign, decimal
+/// part and exponent); non-finite values and forms the JS client cannot mirror
+/// (`inf`, hex, …) are deliberately not numeric text.
+fn numeric_text(text: &str) -> Option<f64> {
+    let trimmed = text.trim();
+    let first = trimmed.as_bytes().first()?;
+    if !(first.is_ascii_digit() || matches!(first, b'+' | b'-' | b'.')) {
+        return None;
+    }
+    let value = trimmed.parse::<f64>().ok()?;
+    value.is_finite().then_some(value)
+}
+
+fn sort_key(cell: Option<&CellData>) -> SortKey {
+    let text = cell.and_then(|c| c.value.clone()).unwrap_or_default();
+    let number = match cell.and_then(|c| c.typed.as_ref()) {
+        Some(CellValue::Number(n)) if n.is_finite() => Some(*n),
+        _ => None,
+    };
+    let (class, number) = match number {
+        Some(n) => (SortClass::Number, Some(n)),
+        None => match numeric_text(&text) {
+            Some(n) => (SortClass::NumericText, Some(n)),
+            None if text.trim().is_empty() => (SortClass::Empty, None),
+            None => (SortClass::Text, None),
+        },
+    };
+    SortKey { class, number, text }
+}
+
+/// Total order for one sort cell. Equal keys are broken by display text; the
+/// caller adds the row's current position so the order is total and stable.
+/// Descending is the reverse of this comparison, so asc/desc are exact inverses.
+fn compare_sort_cells(a: Option<&CellData>, b: Option<&CellData>) -> std::cmp::Ordering {
+    let key_a = sort_key(a);
+    let key_b = sort_key(b);
+    key_a
+        .class
+        .cmp(&key_b.class)
+        .then_with(|| match (key_a.number, key_b.number) {
+            (Some(left), Some(right)) => left.total_cmp(&right),
+            _ => std::cmp::Ordering::Equal,
+        })
+        .then_with(|| key_a.text.cmp(&key_b.text))
+}
+
 pub async fn handle_sort_range(
     State(state): State<Arc<SheetState>>,
     user: Option<Extension<SheetUser>>,
@@ -131,45 +193,14 @@ pub async fn handle_sort_range(
 
     let sort_col_idx = (req.sort_col - req.start_col) as usize;
     rows.sort_by(|a, b| {
-        let cell_a = a.1.get(sort_col_idx).and_then(|c| c.as_ref());
-        let cell_b = b.1.get(sort_col_idx).and_then(|c| c.as_ref());
-
-        // A typed Number sorts numerically; any other typed value (text, bool,
-        // error, empty) sorts by its display string so a text `0123` is not
-        // re-parsed into the number 123. Untyped cells (CSV/ODS) fall back to
-        // a numeric parse of the display value.
-        let num_a = match cell_a.and_then(|c| c.typed.as_ref()) {
-            Some(CellValue::Number(n)) => Some(*n),
-            Some(_) => None,
-            None => cell_a
-                .and_then(|c| c.value.as_deref())
-                .and_then(|v| v.parse::<f64>().ok()),
-        };
-        let num_b = match cell_b.and_then(|c| c.typed.as_ref()) {
-            Some(CellValue::Number(n)) => Some(*n),
-            Some(_) => None,
-            None => cell_b
-                .and_then(|c| c.value.as_deref())
-                .and_then(|v| v.parse::<f64>().ok()),
-        };
-
-        let cmp = match (num_a, num_b) {
-            (Some(na), Some(nb)) => na.partial_cmp(&nb).unwrap_or(std::cmp::Ordering::Equal),
-            _ => {
-                // Sparse grids legitimately have no cell/value here: treat a
-                // missing display value as the empty string, as before.
-                let str_a = match cell_a.and_then(|c| c.value.as_deref()) {
-                    Some(value) => value,
-                    None => "",
-                };
-                let str_b = match cell_b.and_then(|c| c.value.as_deref()) {
-                    Some(value) => value,
-                    None => "",
-                };
-                str_a.cmp(str_b)
-            }
-        };
-
+        // The row's current position breaks ties, making the order total and
+        // stable; reversing the whole comparison keeps descending the exact
+        // inverse of ascending (#3767).
+        let cmp = compare_sort_cells(
+            a.1.get(sort_col_idx).and_then(|c| c.as_ref()),
+            b.1.get(sort_col_idx).and_then(|c| c.as_ref()),
+        )
+        .then_with(|| a.0.cmp(&b.0));
         if req.ascending {
             cmp
         } else {
@@ -346,7 +377,52 @@ pub async fn handle_clear_filter(
 
 #[cfg(test)]
 mod tests {
-    use super::translate_formula;
+    use super::{compare_sort_cells, translate_formula};
+    use crate::types::CellData;
+    use botsheet_core::engine::value::CellValue;
+
+    fn cell(value: &str, typed: Option<CellValue>) -> CellData {
+        CellData { value: Some(value.to_string()), typed, ..Default::default() }
+    }
+
+    fn mixed_rows() -> Vec<(u32, CellData)> {
+        let number = |n| Some(CellValue::Number(n));
+        let text = |s: &str| Some(CellValue::Text(s.to_string()));
+        vec![
+            (1, cell("10", number(10.0))),
+            (2, cell("2", text("2"))),
+            (3, cell("2", number(2.0))),
+            (4, cell("10", text("10"))),
+            (5, cell("007", text("007"))),
+            (6, cell("apple", text("apple"))),
+            (7, cell("1", number(1.0))),
+            (8, cell("2", text("2"))),
+            (9, cell("banana", text("banana"))),
+            (10, CellData::default()),
+            (11, cell("10", number(10.0))),
+            (12, cell("010", text("010"))),
+            (13, cell("2", number(2.0))),
+        ]
+    }
+
+    fn sort_order(mut rows: Vec<(u32, CellData)>, ascending: bool) -> Vec<String> {
+        rows.sort_by(|a, b| {
+            let cmp = compare_sort_cells(Some(&a.1), Some(&b.1)).then_with(|| a.0.cmp(&b.0));
+            if ascending { cmp } else { cmp.reverse() }
+        });
+        rows.into_iter().map(|(_, c)| c.value.unwrap_or_default()).collect()
+    }
+
+    #[test]
+    fn mixed_numbers_and_text_follow_one_total_order() {
+        let ascending = sort_order(mixed_rows(), true);
+        assert_eq!(ascending, vec![
+            "1", "2", "2", "10", "10", "2", "2", "007", "010", "10", "apple", "banana", "",
+        ]);
+        let mut descending = ascending;
+        descending.reverse();
+        assert_eq!(sort_order(mixed_rows(), false), descending);
+    }
 
     #[test]
     fn sort_moves_relative_formula_rows_with_the_record() {

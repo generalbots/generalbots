@@ -165,22 +165,18 @@ function applySortToCells(cells, payload) {
     for (let c = payload.start_col; c <= payload.end_col; c++) {
       row.push(cells.get(r + "," + c) || null);
     }
-    rows.push({ sourceRow: r, cells: row });
+    row.sourceRow = r;
+    rows.push(row);
   }
   const sortIndex = payload.sort_col - payload.start_col;
-  rows.sort(function (a, b) {
-    const av = Number(a.cells[sortIndex] && a.cells[sortIndex].value);
-    const bv = Number(b.cells[sortIndex] && b.cells[sortIndex].value);
-    if (!isNaN(av) && !isNaN(bv)) return payload.ascending ? av - bv : bv - av;
-    const as = String(a.cells[sortIndex] && a.cells[sortIndex].value || "");
-    const bs = String(b.cells[sortIndex] && b.cells[sortIndex].value || "");
-    return payload.ascending ? as.localeCompare(bs) : bs.localeCompare(as);
-  });
+  // Use the same client prediction comparator the sheet exposes; the server
+  // (#3767) mirrors this exact order.
+  const sorted = env.window.SheetSort.sortRows(rows, sortIndex, payload.ascending);
   const out = new Map(cells);
-  rows.forEach(function (row, targetOffset) {
+  sorted.forEach(function (row, targetOffset) {
     const targetRow = payload.start_row + targetOffset;
     const dr = targetRow - row.sourceRow;
-    row.cells.forEach(function (cell, colOffset) {
+    row.forEach(function (cell, colOffset) {
       const key = targetRow + "," + (payload.start_col + colOffset);
       if (!cell) {
         out.delete(key);
@@ -197,6 +193,102 @@ function applySortToCells(cells, payload) {
 function invoiceRow(cells, row) {
   const vat = cells.get(row + ",2") || {};
   return [cells.get(row + ",0").value, Number(cells.get(row + ",1").value), Number(vat.value), vat.formula];
+}
+
+// Mixed fixture for #3767: typed numbers, numeric-looking text with value ties
+// (including leading zeros), non-numeric text and an empty cell in one column.
+function mixedCells() {
+  const num = function (n) { return { t: "number", v: n }; };
+  const txt = function (s) { return { t: "text", v: s }; };
+  return makeCellMap({
+    "0,0": { value: "Item" },
+    "0,1": { value: "Value" },
+    "1,0": { value: "n10" },
+    "1,1": { value: "10", typed: num(10) },
+    "2,0": { value: "t2b" },
+    "2,1": { value: "2", typed: txt("2") },
+    "3,0": { value: "n2" },
+    "3,1": { value: "2", typed: num(2) },
+    "4,0": { value: "t10" },
+    "4,1": { value: "10", typed: txt("10") },
+    "5,0": { value: "t007" },
+    "5,1": { value: "007", typed: txt("007") },
+    "6,0": { value: "apple" },
+    "6,1": { value: "apple", typed: txt("apple") },
+    "7,0": { value: "ca" },
+    "7,1": { value: "1", typed: num(1) },
+    "8,0": { value: "t2a" },
+    "8,1": { value: "2", typed: txt("2") },
+    "9,0": { value: "banana" },
+    "9,1": { value: "banana", typed: txt("banana") },
+    "11,0": { value: "n10b" },
+    "11,1": { value: "10", typed: num(10) },
+    "12,0": { value: "t010" },
+    "12,1": { value: "010", typed: txt("010") },
+    "13,0": { value: "n2b" },
+    "13,1": { value: "2", typed: num(2) },
+  });
+}
+
+function installMixedGrid() {
+  const g = {
+    cells: mixedCells(),
+    totalRows: 100,
+    totalCols: 26,
+    lastRenderedRange: null,
+    bodyInner: { style: {}, appendChild: function () {}, addEventListener: function () {} },
+    headerRow: { style: {}, appendChild: function () {}, addEventListener: function () {} },
+    requestRange: function () {},
+    selectCell: function () {},
+  };
+  env.window.SheetVirtualGrid = g;
+  env.window.SheetCore.setGrid(g);
+  env.window.__LOADED_SHEET = {
+    id: "mixed-sheet",
+    worksheets: [{
+      name: "Mixed",
+      tables: [{ id: "Mix", name: "Mix", start_row: 0, start_col: 0, end_row: 13, end_col: 1, has_header_row: true }],
+      autofilter: null,
+    }],
+  };
+  return g;
+}
+
+function mixedOrder(ascending, sourceCells) {
+  installMixedGrid();
+  return captureSort(1, 1, 1, 1, 1, ascending).then(function (calls) {
+    const payload = bodyOf(calls[0]);
+    return applySortToCells(sourceCells || mixedCells(), payload);
+  });
+}
+
+function mixedLabels(cells) {
+  const labels = [];
+  for (let row = 1; row <= 13; row++) {
+    const cell = cells.get(row + ",0");
+    labels.push(cell ? String(cell.value) : "");
+  }
+  return labels;
+}
+
+function runMixedSort() {
+  const expectedAsc = ["ca", "n2", "n2b", "n10", "n10b", "t2b", "t2a", "t007",
+    "t010", "t10", "apple", "banana", ""];
+  const original = mixedLabels(mixedCells());
+  return mixedOrder(true).then(function (ascCells) {
+    const asc = mixedLabels(ascCells);
+    assertEqual(asc, expectedAsc,
+      "mixed numbers and numeric text sort in one total order: numbers, numeric text by value, text, empty");
+    assertEqual(asc.slice().sort(), original.slice().sort(),
+      "mixed ascending sort is a permutation (no row lost or duplicated)");
+    return mixedOrder(true, ascCells).then(function (againCells) {
+      assertEqual(mixedLabels(againCells), asc, "repeated ascending sort is stable and idempotent");
+      return mixedOrder(false).then(function (descCells) {
+        const desc = mixedLabels(descCells);
+        assertEqual(desc, asc.slice().reverse(), "descending is the exact inverse of ascending");
+      });
+    });
+  });
 }
 
 function assertRange(actual, expected, label) {
@@ -257,7 +349,7 @@ function runSort() {
             captureSort(1, 1, 1, 1, 1, true).then(function (recordCalls) {
               assertRange(bodyOf(recordCalls[0]), [1, 0, 3, 2],
                 "contiguous records fallback sorts A2:C4 and leaves the far-away F9 sentinel outside the request");
-              finalize();
+              runMixedSort().then(finalize);
             });
           });
         });
