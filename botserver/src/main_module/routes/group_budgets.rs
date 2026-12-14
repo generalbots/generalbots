@@ -11,6 +11,11 @@
 //! - `POST /api/groups/:group/spend`   — attribute spend to a member/run;
 //! - `GET  /api/groups/:group/usage`   — pooled report with per-member rows.
 
+mod access;
+mod caps;
+
+use caps::{get_caps, put_caps};
+
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -77,6 +82,28 @@ fn user_from_headers(headers: &HeaderMap) -> Result<Uuid, ApiError> {
     ))
 }
 
+/// Reads, writes and reports for `:group` require membership, budget ownership
+/// or platform admin (#3634). A denial is a `404` so the group's existence and
+/// its tenant never leak; the body matches "no budget yet".
+fn require_group_access(
+    conn: &mut diesel::PgConnection,
+    group: &str,
+    user: Uuid,
+    locale: &botcore::i18n::Locale,
+) -> Result<(), ApiError> {
+    let allowed = access::may_manage_group(conn, group, user)
+        .map_err(|error| api_error_db(locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    if allowed {
+        Ok(())
+    } else {
+        Err(api_error(
+            locale,
+            StatusCode::NOT_FOUND,
+            "error-group-budget-not-found",
+        ))
+    }
+}
+
 #[derive(Debug, diesel::QueryableByName)]
 struct BudgetRow {
     #[diesel(sql_type = diesel::sql_types::BigInt)]
@@ -130,12 +157,13 @@ async fn get_budget(
     headers: HeaderMap,
     Path(group): Path<String>,
 ) -> Result<Json<Value>, ApiError> {
-    let _user = user_from_headers(&headers)?;
+    let user = user_from_headers(&headers)?;
     let locale = botcore::i18n::locale_from_headers(&headers);
     let mut conn = state
         .conn
         .get()
         .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    require_group_access(&mut conn, &group, user, &locale)?;
     let row = diesel::sql_query(
         "SELECT budget_milli, spent_milli FROM group_budgets WHERE group_name = $1",
     )
@@ -184,6 +212,7 @@ async fn put_budget(
         .conn
         .get()
         .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    require_group_access(&mut conn, &group, user, &locale)?;
     let row = diesel::sql_query(
         "INSERT INTO group_budgets (owner_id, group_name, budget_milli) \
          VALUES ($1, $2, $3) \
@@ -203,106 +232,9 @@ async fn put_budget(
     })))
 }
 
-#[derive(Debug, diesel::QueryableByName)]
-struct CapsRow {
-    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::BigInt>)]
-    max_tokens: Option<i64>,
-    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::BigInt>)]
-    max_seconds: Option<i64>,
-}
-
-fn caps_json(max_tokens: Option<i64>, max_seconds: Option<i64>) -> Value {
-    json!({
-        "max_tokens": max_tokens.unwrap_or(0).max(0),
-        "max_seconds": max_seconds.unwrap_or(0).max(0),
-    })
-}
-
-async fn get_caps(
-    State(state): State<Arc<AppState>>,
-    headers: HeaderMap,
-    Path(group): Path<String>,
-) -> Result<Json<Value>, ApiError> {
-    let _user = user_from_headers(&headers)?;
-    let locale = botcore::i18n::locale_from_headers(&headers);
-    let mut conn = state
-        .conn
-        .get()
-        .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
-    let row = diesel::sql_query(
-        "SELECT max_tokens, max_seconds FROM group_cap_policies WHERE group_name = $1",
-    )
-    .bind::<diesel::sql_types::Text, _>(&group)
-    .get_result::<CapsRow>(&mut conn);
-    match row {
-        Ok(row) => Ok(Json(json!({
-            "group": group,
-            "exists": true,
-            "caps": caps_json(row.max_tokens, row.max_seconds),
-        }))),
-        Err(diesel::result::Error::NotFound) => Ok(Json(json!({
-            "group": group,
-            "exists": false,
-            "caps": caps_json(None, None),
-        }))),
-        Err(error) => Err(api_error_db(
-            &locale,
-            StatusCode::INTERNAL_SERVER_ERROR,
-            error,
-        )),
-    }
-}
-
-#[derive(Debug, Deserialize)]
-struct CapsBody {
-    max_tokens: i64,
-    max_seconds: i64,
-}
-
-async fn put_caps(
-    State(state): State<Arc<AppState>>,
-    headers: HeaderMap,
-    Path(group): Path<String>,
-    Json(body): Json<CapsBody>,
-) -> Result<Json<Value>, ApiError> {
-    let _user = user_from_headers(&headers)?;
-    let locale = botcore::i18n::locale_from_headers(&headers);
-    if body.max_tokens < 0 || body.max_seconds < 0 {
-        return Err(api_error(
-            &locale,
-            StatusCode::BAD_REQUEST,
-            "error-group-budget-caps-invalid",
-        ));
-    }
-    let mut conn = state
-        .conn
-        .get()
-        .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
-    let row = diesel::sql_query(
-        "INSERT INTO group_cap_policies (group_name, max_tokens, max_seconds) \
-         VALUES ($1, $2, $3) \
-         ON CONFLICT (group_name) DO UPDATE \
-         SET max_tokens = EXCLUDED.max_tokens, max_seconds = EXCLUDED.max_seconds, \
-             updated_at = NOW() \
-         RETURNING max_tokens, max_seconds",
-    )
-    .bind::<diesel::sql_types::Text, _>(&group)
-    .bind::<diesel::sql_types::BigInt, _>(body.max_tokens)
-    .bind::<diesel::sql_types::BigInt, _>(body.max_seconds)
-    .get_result::<CapsRow>(&mut conn)
-    .map_err(|error| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
-    Ok(Json(json!({
-        "group": group,
-        "exists": true,
-        "caps": caps_json(row.max_tokens, row.max_seconds),
-    })))
-}
-
 #[derive(Debug, Deserialize)]
 struct SpendBody {
     amount_milli: i64,
-    #[serde(default)]
-    user_id: Option<Uuid>,
     #[serde(default)]
     run_id: Option<String>,
     #[serde(default)]
@@ -326,12 +258,13 @@ async fn add_spend(
             "error-group-budget-amount-invalid",
         ));
     }
-    let member = body.user_id.unwrap_or(caller);
+    let member = caller;
     let kind = body.kind.unwrap_or_else(|| "run".to_string());
     let mut conn = state
         .conn
         .get()
         .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    require_group_access(&mut conn, &group, caller, &locale)?;
 
     let updated = diesel::sql_query(
         "UPDATE group_budgets \
@@ -388,7 +321,7 @@ async fn usage(
     Path(group): Path<String>,
     Query(params): Query<HashMap<String, String>>,
 ) -> Result<Json<Value>, ApiError> {
-    let _user = user_from_headers(&headers)?;
+    let user = user_from_headers(&headers)?;
     let locale = botcore::i18n::locale_from_headers(&headers);
     let limit = params
         .get("limit")
@@ -399,6 +332,7 @@ async fn usage(
         .conn
         .get()
         .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    require_group_access(&mut conn, &group, user, &locale)?;
     let budget = diesel::sql_query(
         "SELECT id::text AS id, budget_milli, spent_milli \
          FROM group_budgets WHERE group_name = $1",
