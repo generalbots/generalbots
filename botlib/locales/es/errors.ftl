@@ -128,11 +128,11 @@ error-model-not-ready = El modelo local aún no está listo. Espera un momento e
 # =============================================================================
 
 error-email-send-failed = Error al enviar correo: { $message }
-mail-ui-no-account = No hay ninguna cuenta de correo seleccionada: configura una cuenta (smtp_server, smtp_port, username, password) en Configuración › Correo.
-mail-ui-not-configured = La cuenta de correo no está configurada: define { $keys } en Configuración › Correo.
-mail-ui-unreachable = No se pudo conectar con el servidor de correo { $server } en el puerto { $port }: revisa las opciones smtp_server y smtp_port de esta cuenta.
-mail-ui-auth-failed = El servidor de correo { $server } rechazó las credenciales: revisa las opciones username y password de esta cuenta.
-mail-ui-oauth-not-connected = La cuenta de correo no tiene token OAuth2: vuelve a conectar la cuenta en Configuración › Correo (auth_mode = oauth2).
+mail-ui-no-account = Añade una cuenta de correo para enviar este mensaje. No se envió nada.
+mail-ui-not-configured = Añade una cuenta de correo para enviar este mensaje. No se envió nada.
+mail-ui-unreachable = No se pudo contactar con el servidor de correo { $server } en el puerto { $port }. Comprueba tu conexión y vuelve a intentarlo.
+mail-ui-auth-failed = El servidor de correo { $server } rechazó el inicio de sesión. Vuelve a iniciar sesión y reinténtalo.
+mail-ui-oauth-not-connected = Tu sesión de correo ha caducado o fue rechazada. No se envió nada.
 mail-ui-queued = El servidor de correo no está accesible en este momento. El mensaje quedó en cola localmente y se enviará automáticamente: no hace falta reenviarlo.
 error-email-invalid-recipient = Dirección de correo del destinatario inválida: { $email }
 error-email-attachment-failed = Error al adjuntar archivo: { $filename }

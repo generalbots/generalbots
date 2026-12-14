@@ -128,11 +128,11 @@ error-model-not-ready = Das lokale Modell ist noch nicht bereit. Warte einen Mom
 # =============================================================================
 
 error-email-send-failed = E-Mail konnte nicht gesendet werden: { $message }
-mail-ui-no-account = Kein E-Mail-Konto ausgewählt: Richten Sie ein Konto ein (smtp_server, smtp_port, username, password) unter Einstellungen › Mail.
-mail-ui-not-configured = Das E-Mail-Konto ist nicht konfiguriert: { $keys } in Einstellungen › Mail festlegen.
-mail-ui-unreachable = Der Mailserver { $server } auf Port { $port } ist nicht erreichbar: prüfen Sie die Einstellungen smtp_server und smtp_port dieses Kontos.
-mail-ui-auth-failed = Der Mailserver { $server } hat die Anmeldedaten abgelehnt: prüfen Sie die Einstellungen username und password dieses Kontos.
-mail-ui-oauth-not-connected = Das E-Mail-Konto hat kein OAuth2-Token: verbinden Sie das Konto in Einstellungen › Mail erneut (auth_mode = oauth2).
+mail-ui-no-account = Fügen Sie ein E-Mail-Konto hinzu, um diese Nachricht zu senden. Es wurde nichts gesendet.
+mail-ui-not-configured = Fügen Sie ein E-Mail-Konto hinzu, um diese Nachricht zu senden. Es wurde nichts gesendet.
+mail-ui-unreachable = Der E-Mail-Server { $server } auf Port { $port } konnte nicht erreicht werden. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.
+mail-ui-auth-failed = Der E-Mail-Server { $server } hat die Anmeldung abgelehnt. Melden Sie sich erneut an und versuchen Sie es noch einmal.
+mail-ui-oauth-not-connected = Ihre E-Mail-Anmeldung ist abgelaufen oder wurde abgelehnt. Es wurde nichts gesendet.
 mail-ui-queued = Der Mailserver ist derzeit nicht erreichbar. Die Nachricht liegt lokal in der Warteschlange und wird automatisch gesendet: kein erneutes Senden nötig.
 error-email-invalid-recipient = Ungültige E-Mail-Adresse des Empfängers: { $email }
 error-email-attachment-failed = Datei konnte nicht angehängt werden: { $filename }

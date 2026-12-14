@@ -128,11 +128,11 @@ error-model-not-ready = 本地模型尚未就绪。请稍候再试。
 # =============================================================================
 
 error-email-send-failed = 发送邮件失败：{ $message }
-mail-ui-no-account = 未选择邮件账户：请在“设置 › 邮件”中配置账户（smtp_server、smtp_port、username、password）。
-mail-ui-not-configured = 邮件账户未配置：请在“设置 › 邮件”中设置 { $keys }。
-mail-ui-unreachable = 无法连接到邮件服务器 { $server }（端口 { $port }）：请检查此账户的 smtp_server 和 smtp_port 设置。
-mail-ui-auth-failed = 邮件服务器 { $server } 拒绝了登录凭据：请检查此账户的 username 和 password 设置。
-mail-ui-oauth-not-connected = 邮件账户没有 OAuth2 令牌：请在“设置 › 邮件”中重新连接该账户（auth_mode = oauth2）。
+mail-ui-no-account = 请添加电子邮件账户以发送此邮件。未发送任何内容。
+mail-ui-not-configured = 请添加电子邮件账户以发送此邮件。未发送任何内容。
+mail-ui-unreachable = 无法连接邮件服务器 { $server } 的端口 { $port }。请检查网络连接并重试。
+mail-ui-auth-failed = 邮件服务器 { $server } 拒绝了登录。请重新登录并重试。
+mail-ui-oauth-not-connected = 您的邮件登录已过期或被拒绝。未发送任何内容。
 mail-ui-queued = 邮件服务器暂时无法连接。邮件已保存在本地队列中，将自动发送，无需重发。
 error-email-invalid-recipient = 收件人电子邮件地址无效：{ $email }
 error-email-attachment-failed = 附加文件失败：{ $filename }

@@ -132,11 +132,11 @@ error-llm-empty-response = Scusa, non ho potuto elaborare il tuo messaggio ora. 
 # =============================================================================
 
 error-email-send-failed = Impossibile inviare l'email: { $message }
-mail-ui-no-account = Nessun account di posta selezionato: configura un account (smtp_server, smtp_port, username, password) in Impostazioni › Mail.
-mail-ui-not-configured = L'account di posta non è configurato: imposta { $keys } in Impostazioni › Mail.
-mail-ui-unreachable = Impossibile raggiungere il server di posta { $server } sulla porta { $port }: controlla le impostazioni smtp_server e smtp_port di questo account.
-mail-ui-auth-failed = Il server di posta { $server } ha rifiutato le credenziali: controlla le impostazioni username e password di questo account.
-mail-ui-oauth-not-connected = L'account di posta non ha un token OAuth2: riconnetti l'account in Impostazioni › Mail (auth_mode = oauth2).
+mail-ui-no-account = Aggiungi un account e-mail per inviare questo messaggio. Non è stato inviato nulla.
+mail-ui-not-configured = Aggiungi un account e-mail per inviare questo messaggio. Non è stato inviato nulla.
+mail-ui-unreachable = Impossibile raggiungere il server di posta { $server } sulla porta { $port }. Controlla la connessione e riprova.
+mail-ui-auth-failed = Il server di posta { $server } ha rifiutato l'accesso. Accedi di nuovo e riprova.
+mail-ui-oauth-not-connected = L'accesso e-mail è scaduto o è stato rifiutato. Non è stato inviato nulla.
 mail-ui-queued = Il server di posta non è raggiungibile in questo momento. Il messaggio è in coda localmente e verrà inviato automaticamente: non serve reinviarlo.
 error-email-invalid-recipient = Indirizzo email del destinatario non valido: { $email }
 error-email-attachment-failed = Impossibile allegare il file: { $filename }
