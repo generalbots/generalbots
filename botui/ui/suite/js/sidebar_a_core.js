@@ -384,6 +384,16 @@
           if (!resp.ok) throw new Error("Not authenticated");
           return resp.json();
         })
+        .then(function (user) {
+          // #3572 — the desktop shell never loaded auth-service/02_users.js,
+          // so no boot path called applyIdentity and an account switch on the
+          // same profile kept the previous chat/draft/notification state.
+          if (window.GBSessionIsolation &&
+              typeof window.GBSessionIsolation.applyIdentity === "function") {
+            window.GBSessionIsolation.applyIdentity(user);
+          }
+          return user;
+        })
         .then(renderUserSignedIn)
         .catch(renderUserSignedOut);
       identityCache[token] = pending;

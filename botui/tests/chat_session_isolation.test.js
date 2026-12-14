@@ -11,6 +11,7 @@ const UI = path.join(__dirname, "..", "ui", "suite");
 const ISOLATION = path.join(UI, "js", "session-isolation.js");
 const CHAT_INIT = path.join(UI, "chat", "chat-init_a.js");
 const CHAT_SESSION = path.join(UI, "chat", "chat-session.js");
+const SIDEBAR = path.join(UI, "js", "sidebar_a_core.js");
 
 let passed = 0;
 let failed = 0;
@@ -180,6 +181,12 @@ function seedAccountA(local, iso) {
     "chat boot does not forward a persisted session id");
   check(switchBot.indexOf("writeChatSession") !== -1,
     "switching bots stores the session id scoped");
+
+  const sidebar = fs.readFileSync(SIDEBAR, "utf8");
+  check(sidebar.indexOf("GBSessionIsolation.applyIdentity(user)") !== -1,
+    "desktop boot applies the server identity to the isolation scope");
+  check(sidebar.indexOf("/api/auth/me") !== -1,
+    "the identity applied is the authenticated /api/auth/me response");
 }
 
 console.log(
