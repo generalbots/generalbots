@@ -7,27 +7,24 @@
   if (!D || !M) return;
   var UI = NS.dialogs;
 
+  var INVALID_FALLBACK = "Could not read this CSV. Check the header row.";
+  var READ_ERROR_FALLBACK = "Could not read the file. Paste the CSV text instead.";
+
   UI.openMerge = function () {
     var shell = D.shell({ titleKey: "docs-forms-merge-title", titleFallback: "Mail merge" });
     var source = D.input("textarea", "docs-forms-merge-source-placeholder",
       "Paste CSV here; the first row holds column names", NS.state.csvText);
     shell.body.appendChild(D.field("docs-forms-merge-source", "Data source (CSV text)", source));
 
-    var upload = D.el("input", "gb-forms-input");
+    var upload = D.el("input", "gb-forms-input gb-forms-merge-upload");
     upload.setAttribute("type", "file");
+    upload.setAttribute("accept", ".csv,text/csv,text/plain");
     upload.setAttribute("data-i18n-aria-label", "docs-forms-merge-upload");
     upload.setAttribute("aria-label", NS.tr("docs-forms-merge-upload", "Upload CSV file"));
-    upload.addEventListener("change", function () {
-      var file = upload.files && upload.files[0];
-      if (!file || !window.FileReader) return;
-      var reader = new window.FileReader();
-      reader.onload = function () { source.value = String(reader.result || ""); load(); };
-      reader.readAsText(file);
-    });
-    shell.body.appendChild(upload);
+    shell.body.appendChild(D.field("docs-forms-merge-upload", "Upload CSV file", upload));
 
-    var load = D.button("docs-forms-merge-load", "Load data source", true);
-    shell.body.appendChild(load);
+    var loadButton = D.button("docs-forms-merge-load", "Load data source", true);
+    shell.body.appendChild(loadButton);
 
     var mapHost = D.el("div", "gb-forms-merge-map");
     var recordBar = D.el("div", "gb-forms-merge-record-bar");
@@ -40,6 +37,27 @@
 
     var records = [];
     var headers = [];
+
+    function clearPreview() {
+      NS.state.recordIndex = 0;
+      NS.state.merged = "";
+      result.textContent = "";
+      recordText.textContent = "";
+      recordBar.textContent = "";
+      mapHost.textContent = "";
+    }
+
+    function reject(error) {
+      records = [];
+      headers = [];
+      clearPreview();
+      NS.state.mapping = {};
+      NS.state.csvText = source.value;
+      NS.persist();
+      var key = error && error.key ? error.key : "docs-forms-merge-invalid";
+      var fallback = key === "docs-forms-merge-read-error" ? READ_ERROR_FALLBACK : INVALID_FALLBACK;
+      shell.status.textContent = NS.tr(key, fallback);
+    }
 
     function refreshRecord() {
       var view = M.previewRecord(records, NS.state.recordIndex);
@@ -91,15 +109,57 @@
       });
     }
 
-    function load() {
-      var parsed = M.load(source.value);
-      records = parsed.records;
-      headers = parsed.parsed.headers;
+    function loadSource() {
+      var loaded;
+      NS.state.merged = "";
+      result.textContent = "";
+      try {
+        loaded = M.load(source.value);
+      } catch (error) {
+        reject(error);
+        return false;
+      }
+      records = loaded.records;
+      headers = loaded.parsed.headers;
       renderMap();
       refreshRecord();
       shell.status.textContent = NS.tr("docs-forms-merge-count", "{ $count } records loaded",
         { count: records.length });
+      return true;
     }
+
+    function readFile(file) {
+      if (!file) return;
+      if (!window.FileReader) {
+        reject({ key: "docs-forms-merge-read-error" });
+        return;
+      }
+      var reader;
+      try {
+        reader = new window.FileReader();
+      } catch (error) {
+        reject({ key: "docs-forms-merge-read-error" });
+        return;
+      }
+      reader.onload = function () {
+        source.value = String(reader.result == null ? "" : reader.result);
+        loadSource();
+      };
+      reader.onerror = function () {
+        upload.value = "";
+        reject({ key: "docs-forms-merge-read-error" });
+      };
+      try {
+        reader.readAsText(file);
+      } catch (error) {
+        upload.value = "";
+        reject({ key: "docs-forms-merge-read-error" });
+      }
+    }
+
+    upload.addEventListener("change", function () {
+      readFile(upload.files && upload.files[0]);
+    });
 
     var prev = D.button("docs-forms-merge-prev", "Previous");
     prev.addEventListener("click", function () {
@@ -132,7 +192,7 @@
     nav.appendChild(next);
     shell.body.appendChild(nav);
     shell.body.appendChild(run);
-    load.addEventListener("click", load);
+    loadButton.addEventListener("click", loadSource);
     refreshRecord();
     return shell.close;
   };

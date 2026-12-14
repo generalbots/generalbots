@@ -5,7 +5,9 @@
   var M = (NS.merge = NS.merge || {});
 
   M.parseCSV = function (text) {
-    var source = String(text == null ? "" : text).replace(/\r\n?/g, "\n");
+    var source = String(text == null ? "" : text)
+      .replace(/^\uFEFF/, "")
+      .replace(/\r\n?/g, "\n");
     var headers = [];
     var rows = [];
     var row = [];
@@ -40,6 +42,25 @@
     }
     if (rows.length) headers = rows.shift().map(function (part) { return part.trim(); });
     return { headers: headers, rows: rows };
+  };
+
+  M.validateHeaders = function (headers) {
+    var names = (headers || []).map(function (part) {
+      return String(part == null ? "" : part).trim();
+    });
+    if (!names.length) return { ok: false, reason: "missing" };
+    for (var i = 0; i < names.length; i += 1) {
+      if (!names[i]) return { ok: false, reason: "blank", column: i + 1 };
+    }
+    var seen = Object.create(null);
+    for (var j = 0; j < names.length; j += 1) {
+      var folded = names[j].toLowerCase();
+      if (seen[folded]) {
+        return { ok: false, reason: "duplicate", header: names[j], column: j + 1 };
+      }
+      seen[folded] = true;
+    }
+    return { ok: true };
   };
 
   M.toRecords = function (parsed) {
@@ -93,6 +114,14 @@
 
   M.load = function (text) {
     var parsed = M.parseCSV(text);
+    var validation = M.validateHeaders(parsed.headers);
+    if (!validation.ok) {
+      var error = new Error("Invalid CSV headers: " + validation.reason);
+      error.code = validation.reason;
+      error.key = "docs-forms-merge-invalid";
+      error.validation = validation;
+      throw error;
+    }
     var records = M.toRecords(parsed);
     NS.state.csvText = String(text == null ? "" : text);
     NS.state.recordIndex = 0;
