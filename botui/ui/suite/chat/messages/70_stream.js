@@ -101,8 +101,9 @@ function updateStreaming(content) {
     var existingToolCard = msgContent.querySelector(".gb-tool-card[data-tool-kind='tool-exec']");
     if (existingToolCard) toolExecHeader = existingToolCard.outerHTML;
   }
+  if (!msgContent) return;
   var thinkingHtml = renderThinkingSection(ChatState.currentReasoning);
-  msgContent.innerHTML = thinkingHtml + toolExecHeader + parsed;
+  reconcileStreamingContent(msgContent, thinkingHtml + toolExecHeader, parsed);
   if (window.GBLiveArtifact) window.GBLiveArtifact.render(el, content);
   if (window.ChatCodeUX) {
     ChatCodeUX.enhance(msgContent);

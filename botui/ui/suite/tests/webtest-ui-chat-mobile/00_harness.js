@@ -14,6 +14,7 @@ var MODULES = [
   "chat/messages/10_scroll.js",
   "chat/messages/15_virtualize.js",
   "chat/messages/20_persist.js",
+  "chat/messages/70a_stream_reconcile.js",
   "chat/messages/70_stream.js",
 ];
 
