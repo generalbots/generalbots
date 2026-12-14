@@ -49,6 +49,9 @@ function mountSandbox(visible) {
 h.test("[UAT:CANVAS-01] first open mounts, draws and saves without a reload", function () {
   var mount = mountSandbox({ value: true });
   var app = mount.app;
+  // #3425 regression: these optional modules load after the canvas partial in
+  // the shipped app. Boot must still bind pointer input when they are absent.
+  h.assert(typeof app.renderLayers !== "function", "fixture should not load the layers module");
   h.assert(app._booted === true, "boot did not bind the mounted canvas");
   h.assert(app.canvas === mount.canvas, "boot did not use the mounted #main-canvas");
   h.assert((mount.canvas.listenerCount.pointerdown || []).length === 1, "pointerdown was not attached once");
