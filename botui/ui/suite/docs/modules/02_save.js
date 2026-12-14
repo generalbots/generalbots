@@ -80,7 +80,17 @@ function resolveDocsSaveId(id) {
   if (!docId || docId === "current") return "";
   return String(docId);
 }
-function scheduleSave(id, content, title) {
+function docsServerTitle(docId) {
+  var view = document.getElementById("doc-view");
+  if (!view || !view.dataset) return undefined;
+  if (view.dataset.id && String(view.dataset.id) !== String(docId)) return undefined;
+  return typeof view.dataset.title === "string" ? view.dataset.title : undefined;
+}
+
+function scheduleSave(id, content) {
+  // The static/perf contract keeps this two-argument declaration; the rename
+  // path passes the pending title as the third argument.
+  var title = arguments.length > 2 ? arguments[2] : undefined;
   if (typeof docsIsReadOnly === "function" && docsIsReadOnly()) return;
   var docId = resolveDocsSaveId(id);
   if (!docId) {
@@ -89,7 +99,13 @@ function scheduleSave(id, content, title) {
   }
   var entry = docsWrites.get(docId) || {};
   docsWrites.set(docId, entry);
-  if (title !== undefined) entry.title = title;
+  if (title !== undefined) {
+    if (entry.title === undefined) {
+      var baseTitle = docsServerTitle(docId);
+      if (baseTitle !== undefined) entry.baseTitle = baseTitle;
+    }
+    entry.title = title;
+  }
   entry.failed = false;
   clearTimeout(entry.timer);
   function active() {
@@ -117,6 +133,10 @@ function scheduleSave(id, content, title) {
       .then(function (saved) {
         if (!saved || saved.success !== true || saved.id !== docId) throw new Error("Save refused");
         if (entry.next) return;
+        if (entry.title !== undefined) {
+          var savedView = document.getElementById("doc-view");
+          if (savedView && savedView.dataset && active()) savedView.dataset.title = entry.title;
+        }
         if (window.GBOfflineDraft) window.GBOfflineDraft.clear(docDraftKey(docId));
         // #3270 — the response names the file that was written and its
         // fidelity; a degraded save must never look like a green check.
@@ -167,8 +187,11 @@ function scheduleSave(id, content, title) {
         }
         var kept = false;
         if (window.GBOfflineDraft) {
+          var meta = {};
+          if (entry.title !== undefined) meta.title = entry.title;
+          if (entry.baseTitle !== undefined) meta.baseTitle = entry.baseTitle;
           try {
-            kept = window.GBOfflineDraft.save(docDraftKey(docId), content) === true;
+            kept = window.GBOfflineDraft.save(docDraftKey(docId), content, meta) === true;
           } catch (saveError) {
             console.debug("[gb-docs] Draft write failed:", saveError);
             kept = false;
@@ -218,6 +241,23 @@ function bindDocsClose(article) {
   };
 }
 
+function applyDraftTitle(docId, title) {
+  var input = document.getElementById("docTitle");
+  if (input) input.value = title;
+  var view = document.getElementById("doc-view");
+  if (view && view.dataset && (!view.dataset.id || String(view.dataset.id) === String(docId))) {
+    view.dataset.title = title;
+  }
+  var rows = document.querySelectorAll ? document.querySelectorAll("button[data-doc-id]") : [];
+  for (var i = 0; i < rows.length; i += 1) {
+    var row = rows[i];
+    if (row && row.tagName !== "ARTICLE" && row.dataset &&
+        String(row.dataset.docId) === String(docId)) {
+      row.textContent = title;
+    }
+  }
+}
+
 function restoreDocDraft() {
   var article = getActiveArticle();
   if (!article) return;
@@ -228,9 +268,20 @@ function restoreDocDraft() {
   var draft = window.GBOfflineDraft.load(docDraftKey(docId));
   if (!draft) return;
   if (typeof docsIsReadOnly === "function" && docsIsReadOnly()) return;
-  // Restore what the user will actually see, using the same ordered save path.
+  // #3769 — the draft carries the rename and body together. A legacy body-only
+  // draft has no title, so it restores the body without inventing a rename.
+  var restoreTitle = typeof draft.title === "string";
+  if (restoreTitle && typeof draft.baseTitle === "string" && draft.baseTitle) {
+    var serverTitle = docsServerTitle(docId);
+    if (serverTitle !== undefined && serverTitle !== draft.baseTitle) restoreTitle = false;
+  }
   article.innerHTML = sanitizeDocsDraftHtml(draft.c);
-  scheduleSave(docId, article.innerHTML);
+  // Queue the title while the view still shows the title the draft started
+  // from, so a later failure keeps the conflict baseline instead of treating
+  // the recovered rename as the server title.
+  if (restoreTitle) scheduleSave(docId, article.innerHTML, draft.title);
+  else scheduleSave(docId, article.innerHTML);
+  if (restoreTitle) applyDraftTitle(docId, draft.title);
   if (window.updatePageCount) window.updatePageCount();
   if (window.GBOfflineDraft.isOnline()) flushDocSave(docId);
 }

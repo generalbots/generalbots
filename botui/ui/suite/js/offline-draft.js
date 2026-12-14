@@ -36,17 +36,23 @@
     return capturedScope === scope;
   }
 
-  function save(k, content) {
+  function save(k, content, meta) {
     var s = store();
     if (!s) return false;
     if (typeof content !== "string" || content.length > MAX_BYTES) return false;
     if (!scopeIsCurrent()) return false;
+    var record = {
+      t: Date.now(),
+      c: content,
+      s: capturedScope || "",
+    };
+    // #3769 — callers may keep a pending rename in the same record. It lives
+    // under the same identity-scoped key, so a body can never be restored
+    // without the title that was pending with it.
+    if (meta && typeof meta.title === "string") record.title = meta.title;
+    if (meta && typeof meta.baseTitle === "string") record.baseTitle = meta.baseTitle;
     try {
-      s.setItem(key(k), JSON.stringify({
-        t: Date.now(),
-        c: content,
-        s: capturedScope || "",
-      }));
+      s.setItem(key(k), JSON.stringify(record));
       return true;
     } catch (_) { return false; }
   }
