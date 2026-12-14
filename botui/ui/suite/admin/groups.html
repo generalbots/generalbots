@@ -62,7 +62,7 @@ hx-swap="innerHTML"> </div>
 </button> </div>
 <form hx-post="/api/directory/groups/create" hx-target="#groups-grid"
 hx-swap="innerHTML" hx-on::after-request="if(event.detail.successful) { document.getElementById('create-group-modal').close(); showToast('Group created successfully'); }">
-<div class="form-group"> <label></label>Group Name <span class="required">*</span></label>
+<div class="form-group"> <label data-i18n="label-group-name">Group Name <span class="required">*</span></label>
 <input type="text" name="name" required data-i18n-placeholder="admin-groups-placeholder-name"> </div>
 <div class="form-group"> <label data-i18n="label-description">Description</label>
 <textarea name="description" rows="3" data-i18n-placeholder="admin-groups-placeholder-description"></textarea> </div>
@@ -92,7 +92,7 @@ hx-swap="innerHTML" hx-on::after-request="if(event.detail.successful) { document
 <line x1="6" y1="6" x2="18" y2="18"></line> </svg>
 </button> </div>
 <form id="add-member-form" hx-post="/api/directory/groups/{group_id}/members/add"
-hx-target="#group-members-list" hx-swap="innerHTML"
+hx-swap="none"
 hx-on::after-request="if(event.detail.successful) { document.getElementById('add-member-modal').close(); showToast('Members added'); }"> <input type="hidden" name="group_id" id="add-member-group-id">
 <div class="form-group"> <label data-i18n="admin-groups-search-users">Search Users</label>
 <div class="user-search"> <input type="text"

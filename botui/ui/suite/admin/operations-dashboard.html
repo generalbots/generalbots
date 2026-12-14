@@ -244,6 +244,14 @@
 <div class="endpoint-metrics"> <div class="endpoint-metric">
 <span class="metric-value">523</span> <span class="metric-label" data-i18n="admin-ops-req-min">req/min</span>
 </div> <div class="endpoint-metric">
-<span class="metric-value warning">580ms <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
-<div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div> 
+<span class="metric-value warning">580ms</span> <span class="metric-label">P95</span>
+</div> <div class="endpoint-metric">
+<span class="metric-value warning">--</span> <span class="metric-label" data-i18n="admin-ops-errors-metric">errors</span>
+</div> </div>
+</div> </div>
+</div> </div>
+</section>
+
+<div class="gb-state gb-state-loading" role="status" aria-live="polite"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
+<div class="gb-state gb-state-error" role="alert"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/admin/admin-handlers.js"></script>

@@ -5,9 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Contacts - General Bots Suite</title>
     <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/admin/admin-layout.css?v=1" />
-<link rel="stylesheet" href="/suite/admin/admin-states-responsive.css?v=1" />
-<script src="/suite/js/vendor/htmx.min.js"></script>
+    <link rel="stylesheet" href="/suite/admin/admin-layout.css?v=1" />
+    <link rel="stylesheet" href="/suite/admin/admin-states-responsive.css?v=1" />
     <link rel="stylesheet" href="/suite/admin/contacts-inline/01_contacts_layout.css">
     <link rel="stylesheet" href="/suite/admin/contacts-inline/02_contacts_detail.css">
     <link rel="stylesheet" href="/suite/admin/contacts-inline/03_contacts_modals.css">
@@ -26,9 +25,10 @@
                         <circle cx="11" cy="11" r="8"></circle>
                         <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                     </svg>
-                    <input type="text" data-i18n-placeholder="xrm-placeholder-search-contacts" id="sidebarSearch"
-                           hx-get="/api/contacts/search"
+                    <input type="text" name="search" data-i18n-placeholder="xrm-placeholder-search-contacts" id="sidebarSearch"
+                           hx-get="/api/ui/xrm/contacts"
                            hx-trigger="keyup changed delay:300ms"
+                           hx-include="this"
                            hx-target="#contactsList">
                 </div>
             </div>
@@ -42,3 +42,48 @@
                             <circle cx="9" cy="7" r="4"></circle>
                             <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
                             <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                        </svg>
+                        <span data-i18n="xrm-contacts">Contacts</span>
+                        <span class="nav-item-count" id="contactsCount">0</span>
+                    </div>
+                </div>
+            </nav>
+        </aside>
+
+        <div class="contacts-main">
+            <div class="contacts-toolbar">
+                <div class="toolbar-left">
+                    <span class="toolbar-title" data-i18n="xrm-contacts">Contacts</span>
+                    <span class="toolbar-count" data-i18n="xrm-contacts-empty-desc">People you talk to live here: name, e-mail, phone and the account they belong to.</span>
+                </div>
+                <div class="toolbar-actions">
+                    <a class="btn btn-primary" href="/xrm" data-i18n="xrm-new-contact">New Contact</a>
+                </div>
+            </div>
+
+            <div class="contacts-list-container">
+                <table class="contacts-table" data-i18n-aria-label="xrm-contacts">
+                    <thead>
+                        <tr>
+                            <th><input type="checkbox" id="contacts-check-all" title="Select all" data-i18n-title="action-select-all" aria-label="Select all" data-i18n-aria-label="action-select-all"></th>
+                            <th data-i18n="xrm-col-name">Name</th>
+                            <th data-i18n="xrm-col-account">Company</th>
+                            <th data-i18n="xrm-col-title">Title</th>
+                            <th data-i18n="xrm-col-email">Email</th>
+                            <th data-i18n="xrm-col-phone">Phone</th>
+                            <th data-i18n="xrm-col-owner">Owner</th>
+                            <th data-i18n="xrm-col-actions">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="contactsList" role="status" aria-live="polite"
+                           hx-get="/api/ui/xrm/contacts" hx-trigger="load" hx-swap="innerHTML">
+                        <tr><td colspan="8" data-i18n="xrm-loading">Loading…</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="/suite/js/vendor/htmx.min.js"></script>
+</body>
+</html>

@@ -9,9 +9,14 @@ opens that app. This guard makes those corruptions a CI failure:
   (the ``<script></script>function ...`` artifact);
 * duplicate ``id`` values inside one file;
 * ``hx-target`` / ``hx-include`` / ``hx-indicator`` with a simple ``#id``
-  selector that is defined neither in the file nor in a sibling partial of the
-  same app directory;
-* block elements (``div``, ``table``, ...) directly inside ``<head>``.
+  selector that is defined neither in the file nor in a sibling partial (or the
+  parent page a partial belongs to) of the same app directory;
+* block elements (``div``, ``table``, ...) directly inside ``<head>``;
+* an empty structural element immediately followed by text and then a stray
+  closing tag (``<h1></h1>Title</h1>``);
+* a stray closing tag for a structural element (``</th></th>``);
+* a closing tag that silently drops an open non-optional element
+  (``<g>...</svg>``).
 
 It is intentionally dependency-free: only the standard library, no network,
 no database. Exit code 1 prints ``path:line: message``.
@@ -26,6 +31,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 UI = ROOT / "botui" / "ui"
+SCAN_ROOTS = (
+    UI,
+    ROOT / "botapp" / "ui",
+    ROOT / "bottemplates" / "sites",
+)
 VOID = {
     "area", "base", "br", "col", "embed", "hr", "img", "input", "link",
     "meta", "param", "source", "track", "wbr",
@@ -35,6 +45,11 @@ HEAD_BLOCK = {"div", "table", "section", "article", "main", "ul", "ol", "form", 
 SELECTOR_ATTRS = ("hx-target", "hx-include", "hx-indicator")
 SIMPLE_ID = re.compile(r"^#([A-Za-z0-9_:.\-]+)$")
 PREMATURE_SCRIPT = re.compile(r"<script(?:\s[^>]*)?>\s*</script>\s*(?=[^\s<])", re.I)
+# Structural tags that are never legitimately closed by an including partial.
+STRUCTURAL_CLOSE = {"h1", "h2", "h3", "h4", "h5", "h6", "label", "th", "td", "caption", "legend"}
+EMPTY_THEN_TEXT = re.compile(
+    r"<(h[1-6]|label|th|td|caption|legend)\b[^>]*>\s*</\1>\s*[^<\s]", re.I
+)
 
 # Current violations that predate the guard. The file is a ratchet: it may
 # only shrink. Regenerate deliberately with --update-baseline after fixing a
@@ -63,6 +78,8 @@ class Scan(HTMLParser):
         self.dupes: list[tuple[str, int]] = []
         self.head_blocks: list[tuple[str, int]] = []
         self.unclosed: list[tuple[str, int]] = []
+        self.strays: list[tuple[str, int]] = []
+        self.discarded: list[tuple[str, int, list[tuple[str, int]]]] = []
 
     def handle_starttag(self, tag: str, attrs):
         line = self.getpos()[0]
@@ -101,9 +118,18 @@ class Scan(HTMLParser):
             return
         for index in range(len(self.stack) - 1, -1, -1):
             if self.stack[index][0] == tag:
+                dropped = [
+                    item for item in self.stack[index + 1:]
+                    if item[0] not in OPTIONAL_END
+                ]
+                if dropped:
+                    self.discarded.append((tag, self.getpos()[0], dropped))
                 del self.stack[index:]
                 return
-        # A stray close is reported by the caller as unclosed stack noise.
+        # A stray close of a structural tag is corruption; container tags may
+        # legitimately be opened by the page that includes this fragment.
+        if tag in STRUCTURAL_CLOSE:
+            self.strays.append((tag, self.getpos()[0]))
 
     def finish(self):
         for tag, line in self.stack:
@@ -112,14 +138,19 @@ class Scan(HTMLParser):
 
 
 def sibling_ids(path: Path) -> set[str]:
-    app_dir = path.parent
+    """Ids visible to ``path``: its partial directory, plus the parent page
+    directory when the file is a partial of an app."""
+    directories = [path.parent]
+    if path.parent.name in {"partials", "modules"}:
+        directories.append(path.parent.parent)
     ids: set[str] = set()
-    for candidate in app_dir.rglob("*.html"):
-        try:
-            text = candidate.read_text(encoding="utf-8")
-        except OSError:
-            continue
-        ids.update(re.findall(r'\bid\s*=\s*["\']([^"\']+)["\']', text))
+    for directory in directories:
+        for candidate in directory.rglob("*.html"):
+            try:
+                text = candidate.read_text(encoding="utf-8")
+            except OSError:
+                continue
+            ids.update(re.findall(r'\bid\s*=\s*["\']([^"\']+)["\']', text))
     return ids
 
 
@@ -129,6 +160,12 @@ def check_file(path: Path) -> list[str]:
     for match in PREMATURE_SCRIPT.finditer(text):
         line = text.count("\n", 0, match.start()) + 1
         errors.append(f"{path.relative_to(ROOT)}:{line}: script closes before its JavaScript")
+    for match in EMPTY_THEN_TEXT.finditer(text):
+        line = text.count("\n", 0, match.start()) + 1
+        errors.append(
+            f"{path.relative_to(ROOT)}:{line}: empty <{match.group(1).lower()}> "
+            "immediately followed by text"
+        )
     scan = Scan(path)
     try:
         scan.feed(text)
@@ -143,6 +180,14 @@ def check_file(path: Path) -> list[str]:
         errors.append(f"{path.relative_to(ROOT)}:{line}: block element <{tag}> inside <head>")
     for tag, line in scan.unclosed:
         errors.append(f"{path.relative_to(ROOT)}:{line}: unclosed <{tag}>")
+    for tag, line in scan.strays:
+        errors.append(f"{path.relative_to(ROOT)}:{line}: stray closing </{tag}>")
+    for tag, line, dropped in scan.discarded:
+        names = ", ".join(f"<{name}> at line {at}" for name, at in dropped)
+        errors.append(
+            f"{path.relative_to(ROOT)}:{line}: </{tag}> closes {names} without "
+            f"its own closing tag"
+        )
     local = set(scan.ids)
     if scan.refs:
         siblings = sibling_ids(path)
@@ -156,15 +201,19 @@ def check_file(path: Path) -> list[str]:
 
 
 def main() -> int:
-    files = sorted(UI.rglob("*.html"))
+    files: list[Path] = []
+    for root in SCAN_ROOTS:
+        if root.is_dir():
+            files.extend(sorted(root.rglob("*.html")))
+    files = sorted(set(files))
     current: list[str] = []
     for path in files:
         current.extend(check_file(path))
     if "--update-baseline" in sys.argv:
+        header = "# #3619 ratchet: existing suite HTML findings. This file may only shrink."
+        entries = "\n".join(sorted(current))
         BASELINE_FILE.write_text(
-            "# #3619 ratchet: existing suite HTML findings. This file may only shrink.\n"
-            + "\n".join(sorted(current))
-            + "\n",
+            header + ("\n" + entries if entries else "") + "\n",
             encoding="utf-8",
         )
         print(f"suite HTML baseline updated: {len(current)} finding(s)")

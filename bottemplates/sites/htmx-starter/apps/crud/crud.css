@@ -185,3 +185,7 @@ body {
     gap: 8px;
     justify-content: flex-end;
 }
+
+.detail-panel:empty {
+    display: none;
+}
