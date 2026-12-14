@@ -237,6 +237,7 @@ handoff-resolved-transcript = 解決済み — トランスクリプト {id} を
 handoff-resolved = 会話を解決しました
 handoff-resolve-failed = 解決に失敗しました: {error}
 handoff-agents-empty = このワークスペースにはまだエージェントがいません。
+handoff-agents-error = エージェントを利用できません: {error}
 handoff-join-agent = エージェントとして参加
 handoff-you = あなた
 handoff-agent-joined = エージェントになりました

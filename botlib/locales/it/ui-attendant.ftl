@@ -237,6 +237,7 @@ handoff-resolved-transcript = Risolto — trascrizione {id} salvata
 handoff-resolved = Conversazione risolta
 handoff-resolve-failed = Risoluzione fallita: {error}
 handoff-agents-empty = Nessun agente in questo workspace.
+handoff-agents-error = Agenti non disponibili: {error}
 handoff-join-agent = Diventa agente
 handoff-you = tu
 handoff-agent-joined = Ora sei un agente

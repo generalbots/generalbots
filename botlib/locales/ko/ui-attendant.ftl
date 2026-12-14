@@ -237,6 +237,7 @@ handoff-resolved-transcript = 해결됨 — 기록 {id} 저장됨
 handoff-resolved = 대화가 해결되었습니다
 handoff-resolve-failed = 해결 실패: {error}
 handoff-agents-empty = 이 워크스페이스에는 아직 상담원이 없습니다.
+handoff-agents-error = 상담원을 사용할 수 없습니다: {error}
 handoff-join-agent = 상담원으로 참여
 handoff-you = 나
 handoff-agent-joined = 이제 상담원입니다

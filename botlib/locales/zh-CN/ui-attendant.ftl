@@ -237,6 +237,7 @@ handoff-resolved-transcript = 已解决 — 记录 {id} 已保存
 handoff-resolved = 对话已解决
 handoff-resolve-failed = 解决失败：{error}
 handoff-agents-empty = 此工作区尚无坐席。
+handoff-agents-error = 坐席不可用：{error}
 handoff-join-agent = 作为坐席加入
 handoff-you = 你
 handoff-agent-joined = 你现在是坐席

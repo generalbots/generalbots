@@ -299,8 +299,16 @@ Object.assign(app, {
             this.renderAgents();
         } catch (e) {
             if (e.status === 401) return;
+            // #3438 — a 403/5xx used to be rendered as "No agents in this
+            // workspace yet", hiding a real service/permission failure.
             this.state.agents = [];
-            this.renderAgents();
+            const tbody = document.getElementById('agents-body');
+            if (tbody) {
+                tbody.innerHTML = '<tr><td colspan="8" class="empty-state" role="alert"><p>' +
+                    this.esc(t('handoff-agents-error', 'Agents unavailable: {error}', { error: e.message })) +
+                    '</p></td></tr>';
+            }
+            this.renderStats();
         }
     },
 
