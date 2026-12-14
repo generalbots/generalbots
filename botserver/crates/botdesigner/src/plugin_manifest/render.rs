@@ -87,18 +87,14 @@ fn render_runtime_registry(ctx: &ListContext<'_>) -> String {
                 )
             })
             .unwrap_or_default();
+        // One raw string: `concat!` disables implicit identifier capture,
+        // and every value here is a local captured by the format string.
         rows.push_str(&format!(
-            concat!(
-                r##"<li><strong>{name}</strong>"##,
-                r##" · <span data-i18n="plugins-usage-calls">Calls since start</span>: {calls}"##,
-                r##" · <span data-i18n="plugins-usage-bots">Bots</span>: {bots}"##,
-                r##" · <span data-i18n="plugins-usage-functions">Functions called</span>: {functions}"##,
-                "{error}</li>",
-            ),
+            r##"<li><strong>{name}</strong> · <span data-i18n="plugins-usage-calls">Calls since start</span>: {calls} · <span data-i18n="plugins-usage-bots">Bots</span>: {bots} · <span data-i18n="plugins-usage-functions">Functions called</span>: {functions}"##,
             name = html_escape(name),
-            // `concat!` disables implicit identifier capture, so name it.
-            error = error,
         ));
+        rows.push_str(&error);
+        rows.push_str("</li>");
     }
     format!(
         concat!(
