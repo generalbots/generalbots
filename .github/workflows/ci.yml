@@ -1474,6 +1474,42 @@ jobs:
           node botui/ui/suite/mail/tests/3486_thread_context_test.js
           node botui/ui/suite/tests/issue_3554_offline.js
 
+      # #3361/#3363/#3383/#3464/#3614 — the app-audit, campaign-template and
+      # per-app workflow suites added in this wave. They run the shipped
+      # modules in a Node vm/MiniNode with controlled fetch: no server, browser,
+      # database or cargo. These are the tests that backed the #3361/#3363/
+      # #3464/#3614 closures, so they must regress the build.
+      - name: "Guard: app audits, campaigns and per-app workflows (#3361/#3363/#3383/#3464/#3614)"
+        run: |
+          set -euo pipefail
+          node botui/ui/suite/tests/issue_3361_offline.js
+          node botui/ui/suite/tests/issue_3361_handoff_kyc_offline.js
+          node botui/ui/suite/tests/issue_3361_clock_o365_offline.js
+          node botui/ui/suite/tests/issue_3361_banking_retail_offline.js
+          node botui/ui/suite/tests/issue_3361_confirmed_rows_offline.js
+          node botui/ui/suite/tests/issue_3383_offline.js
+          node botui/ui/suite/tests/issue_3363_settings_about_offline.js
+          node botui/ui/suite/tests/issue_3363_mobile_shell_offline.js
+          node botui/ui/suite/tests/issue_3363_analytics_events_offline.js
+          node botui/ui/suite/tests/issue_3363_campaigns_approvals_offline.js
+          node botui/ui/suite/tests/issue_3363_lists_launchers_offline.js
+          node botui/ui/suite/tests/issue_3464_billing_products_offline.js
+          node botui/ui/suite/tests/issue_3464_browser_fraud_offline.js
+          node botui/ui/suite/tests/issue_3464_hr_people_offline.js
+          node botui/ui/suite/tests/issue_3464_monitoring_automations_offline.js
+          node botui/ui/suite/tests/issue_3464_paper_plan_project_offline.js
+          node botui/ui/suite/tests/issue_3464_research_jukebox_offline.js
+          node botui/ui/suite/tests/issue_3614_offline.js
+          node botui/ui/suite/tests/issue_3463_offline.js
+          node botui/ui/suite/tests/issue_3525_offline.js
+          node botui/ui/suite/tests/issue_3528_offline.js
+          node botui/ui/suite/tests/issue_3529_offline.js
+          node botui/ui/suite/hr/tests/candidate_actions_test.js
+          node botui/ui/suite/hr/tests/candidate_review_test.js
+          node botui/ui/suite/tests/webtest-integrations-sharepoint-transfer.js
+          node botui/tests/issue_3478_attendant_drafts.test.js
+          node botui/tests/issue_3534_timeclock_contract.test.js
+
       # #2440/#2441/#2470/#2471/#2478 — the OS-shell static audits were only
       # run ad-hoc. Each one asserts its hard guarantees with file:line evidence
       # and prints honest GAP lines for hardware/runtime work it cannot prove.
